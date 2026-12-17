@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { reportCountVarianceSchema } from '@wms/contracts';
+import {
+  listCellText,
+  listFields,
+  reportCountVarianceQuerySchema,
+  reportCountVarianceSchema,
+} from '@wms/contracts';
 import { reportFixture } from './report-fixture.ts';
 
 const HASH = 'a'.repeat(64);
@@ -145,6 +150,11 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     assert.equal(diff.totals.differenceLines, 3);
     assert.equal(diff.totals.unreadLines, 1);
     assert.equal(diff.summary.accuracy?.value, 0.4);
+    assert.equal(
+      diff.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '5 行中 3 行 · 准确率 40.0%',
+      'P20-27/N12：准确率文案 1 位小数（全精度计算后格式化）',
+    );
     assert.equal(diff.totals.unconfirmedDocuments, 2);
     assert.equal(diff.totals.differencePackages, null, '存在未盘行时差异合计不补 0');
     assert.equal(diff.totals.surplusPackages, 3);
@@ -167,12 +177,90 @@ test('P9 盘点差异：默认只看差异行、准确率分母可见、行关�
     const all = await read({ scope: 'all' });
     assert.equal(all.items.length, 5);
     const unread = all.items.find((row) => row.actualPackages === null)!;
+    // 独立审查 01：未盘行不得显示为「无差异」；direction 仍为空、checkState 仍为不可验证、原因保持。
+    assert.equal(unread.directionLabel, '未盘');
+    assert.equal(unread.direction, null);
     assert.equal(unread.checkState, '不可验证');
     assert.ok(unread.reasons.some((reason) => reason.includes('尚未录入实盘数')));
+    // 已录且包吨均相等 → 相符（direction 仍为空、可验证、差值为 0）。
+    const equal = all.items.find((row) => row.productCode === String(b.code))!;
+    assert.equal(equal.actualPackages, 5);
+    assert.equal(equal.directionLabel, '相符');
+    assert.equal(equal.direction, null);
+    assert.equal(equal.checkState, '可验证');
+    assert.equal(equal.differencePackages, 0);
+    assert.equal(equal.differenceGrams, 0);
+    assert.equal(equal.reasons.length, 0);
+
+    // API 表格/导出同源：listCellText 读取同一 directionLabel（四态原样输出）。
+    const directionField = listFields['report-count-variance'].find((field) => field.key === 'directionLabel')!;
+    for (const row of all.items)
+      assert.equal(
+        listCellText('report-count-variance', directionField, row),
+        row.directionLabel,
+        `${row.productCode}/${row.actualPackages === null ? '未盘' : row.direction ?? '相符'} 导出同源`,
+      );
 
     const surplus = await read({ direction: 'surplus' });
     assert.equal(surplus.items.length, 1);
     assert.equal(surplus.items[0]!.productCode, String(d.code));
+    assert.equal(surplus.items[0]!.directionLabel, '盘盈');
+    assert.equal(surplus.items[0]!.direction, 'surplus');
+
+    // N11（P20）：表头排序（sortBy+sortDirection）与差异方向（direction）互不覆盖；
+    // 排序方向不得写入/解释为差异方向，旧排序 URL 的 direction=asc|desc 交由 Web 归一化（API 422）。
+    const parsed = reportCountVarianceQuerySchema.parse({
+      fromDay: base.fromDay,
+      toDay: base.toDay,
+    });
+    assert.equal(parsed.direction, 'all');
+    assert.equal(parsed.sortBy, 'countDate');
+    assert.equal(parsed.sortDirection, 'desc');
+    assert.equal(
+      'sortDirection' in reportCountVarianceQuerySchema.parse({ ...base, direction: 'surplus' }),
+      true,
+    );
+
+    const allByDateAsc = await read({ scope: 'all', sortBy: 'countDate', sortDirection: 'asc' });
+    const datesAsc = allByDateAsc.items.map((row) => row.countDate);
+    assert.deepEqual(datesAsc, [...datesAsc].sort(), 'countDate asc 行顺序');
+    const allByDateDesc = await read({ scope: 'all', sortBy: 'countDate', sortDirection: 'desc' });
+    assert.deepEqual(
+      allByDateDesc.items.map((row) => row.countDate),
+      [...allByDateDesc.items.map((row) => row.countDate)].sort().reverse(),
+      'countDate desc 行顺序',
+    );
+
+    // 差异方向筛选 + 排序方向组合：shortage 仅剩盘亏行，按盘点日期倒序；direction 未被 sortDirection 覆盖。
+    const shortageDesc = await read({ direction: 'shortage', sortBy: 'countDate', sortDirection: 'desc' });
+    assert.equal(shortageDesc.items.length, 2);
+    assert.ok(shortageDesc.items.every((row) => row.direction === 'shortage'));
+    assert.deepEqual(
+      shortageDesc.items.map((row) => row.countDate),
+      [...shortageDesc.items.map((row) => row.countDate)].sort().reverse(),
+    );
+    const shortageAsc = await read({ direction: 'shortage', sortBy: 'countDate', sortDirection: 'asc' });
+    assert.deepEqual(
+      shortageAsc.items.map((row) => row.countDate),
+      [...shortageDesc.items.map((row) => row.countDate)].sort(),
+    );
+    const surplusAsc = await read({ direction: 'surplus', sortBy: 'documentNo', sortDirection: 'asc' });
+    assert.deepEqual(
+      surplusAsc.items.map((row) => row.productCode),
+      [String(d.code)],
+    );
+
+    // 旧排序方向值不是差异方向值域；API 明确拒绝，由 Web 规范化旧 URL。
+    await f.api
+      .get('/api/v1/web/reports/count-variance')
+      .query({ ...base, direction: 'asc' })
+      .set('Cookie', f.cookie)
+      .expect(422);
+    await f.api
+      .get('/api/v1/web/reports/count-variance')
+      .query({ ...base, sortDirection: 'up' })
+      .set('Cookie', f.cookie)
+      .expect(422);
 
     await f.api
       .get('/api/v1/web/reports/count-variance')
@@ -237,6 +325,11 @@ test('P9 盘点差异：包差/吨差任一不同即差异行，方向先吨后�
     assert.equal(diff.totals.totalLines, 2);
     assert.equal(diff.totals.differenceLines, 2);
     assert.equal(diff.summary.accuracy?.value, 0);
+    assert.equal(
+      diff.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '2 行中 2 行 · 准确率 0.0%',
+      '真实零准确率输出 0.0%（不显示为未知）',
+    );
     const shortage = diff.items.find((row) => row.productCode === String(a.code))!;
     assert.equal(shortage.differencePackages, -2);
     assert.equal(shortage.differenceGrams, 0);
@@ -264,6 +357,14 @@ test('P9 盘点差异：包差/吨差任一不同即差异行，方向先吨后�
       [String(b.code)],
     );
     assert.equal((await read({ scope: 'all' })).items.length, 2);
+    const empty = await read({ fromDay: '2025-01-01', toDay: '2025-01-31' });
+    assert.equal(empty.totals.totalLines, 0);
+    assert.equal(empty.summary.accuracy?.value, null);
+    assert.equal(
+      empty.summary.kpis.find((item) => item.key === 'differenceLines')?.detail,
+      '0 行中 0 行 · 准确率不可计算',
+      '无盘点行时准确率不补 0/100%，未知文案保留',
+    );
     console.log(
       'P9_VARIANCE_DIFF_KIND',
       JSON.stringify({ packageOnly: shortage.differencePackages, gramOnly: surplus.differenceGrams }),

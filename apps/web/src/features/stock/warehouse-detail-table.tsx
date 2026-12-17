@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from '@umijs/max';
+import { useRef, useState } from 'react';
 import { Button, Dropdown, Pagination, Space, Table, Tooltip } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockWarehouseDetail } from '@wms/contracts';
@@ -10,6 +11,7 @@ import { countKnown, hasNextPage, pageLabel } from './detail-count-state';
 import { stockDetailCopy } from './stock-detail-copy';
 import { spacing } from '../../theme/design-tokens';
 import { internalDestination } from '../outbound/list-route';
+import { useFocusReturn } from './use-focus-return';
 
 type Row = StockWarehouseDetail['items'][number];
 
@@ -31,7 +33,7 @@ export function WarehouseDetailTable({
   params: WarehouseDetailParams;
   admin: boolean;
   change: (patch: Partial<WarehouseDetailParams>) => void;
-  onAdjust: (row: Row) => void;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
   onRough: (row: Row) => void;
   onRetryCounts: () => void;
 }) {
@@ -101,9 +103,9 @@ export function WarehouseDetailTable({
             ...sorter('weightGrams'),
             render: (_, row) => (
               <span data-testid="warehouse-row-stock">
-                {row.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -114,9 +116,9 @@ export function WarehouseDetailTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="warehouse-row-pending">
-                {row.pending.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.pending.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.pending.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -125,7 +127,7 @@ export function WarehouseDetailTable({
             key: 'available',
             width: 130,
             align: 'right',
-            render: (_, row) => <AvailableStock quantity={row.available} />,
+            render: (_, row) => <AvailableStock quantity={row.available} tonnesFirst />,
           },
           {
             title: stockDetailCopy.table.unaging,
@@ -155,21 +157,7 @@ export function WarehouseDetailTable({
                 <ListDetailLink to={productDetailHref(row.productCode, row.warehouseCode, row.ownerCode)}>
                   {stockDetailCopy.table.detail}
                 </ListDetailLink>
-                {admin && (
-                  <Dropdown
-                    menu={{
-                      items: [
-                        { key: 'adjust', label: stockDetailCopy.adjust },
-                        { key: 'rough', label: stockDetailCopy.updateRough },
-                      ],
-                      onClick: ({ key }) => (key === 'adjust' ? onAdjust(row) : onRough(row)),
-                    }}
-                  >
-                    <Button type="link" size="small" data-testid="warehouse-row-more">
-                      {stockDetailCopy.table.more}
-                    </Button>
-                  </Dropdown>
-                )}
+                {admin && <WarehouseRowMore row={row} onAdjust={onAdjust} onRough={onRough} />}
               </Space>
             ),
           },
@@ -187,12 +175,12 @@ export function WarehouseDetailTable({
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'baseline' }}>
           <span data-testid="warehouse-detail-subtotal-label">{stockDetailCopy.pageSubtotal}</span>
           <span data-testid="warehouse-detail-subtotal">
-            {pageLabel(data.items.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
-            {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
+            {pageLabel(data.items.length)} · {tonnes(data.pageSubtotal.weightGrams)}{' '}
+            {stockDetailCopy.tonnesUnit} / {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit}
           </span>
           <span data-testid="warehouse-detail-layer-subtotal">
-            聚合层 {data.layerSubtotal.aggregate.packages} 包 / {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 ·
-            件重桶 {data.layerSubtotal.bucket.packages} 件 / {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨
+            聚合层 {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 / {data.layerSubtotal.aggregate.packages} 包 ·{' '}
+            件重桶 {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨 / {data.layerSubtotal.bucket.packages} 件
           </span>
         </span>
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'center' }}>
@@ -234,5 +222,64 @@ export function WarehouseDetailTable({
         </span>
       </div>
     </div>
+  );
+}
+
+function WarehouseRowMore({
+  row,
+  onAdjust,
+  onRough,
+}: {
+  row: Row;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
+  onRough: (row: Row) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingOverlay = useRef(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  return (
+    <Dropdown
+      trigger={['click']}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) focus.remember(trigger.current);
+        setOpen(next);
+        if (!next) {
+          if (!openingOverlay.current) focus.returnFocus();
+          openingOverlay.current = false;
+        }
+      }}
+      menu={{
+        items: [
+          { key: 'adjust', label: stockDetailCopy.adjust },
+          { key: 'rough', label: stockDetailCopy.updateRough },
+        ],
+        onClick: ({ key }) => {
+          openingOverlay.current = true;
+          setOpen(false);
+          if (key === 'adjust') onAdjust(row, trigger.current);
+          else onRough(row);
+        },
+        onKeyDown: (event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setOpen(false);
+          focus.returnFocus();
+        },
+      }}
+    >
+      <Button
+        ref={trigger}
+        type="link"
+        size="small"
+        data-testid="warehouse-row-more"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => focus.remember(trigger.current)}
+      >
+        {stockDetailCopy.table.more}
+      </Button>
+    </Dropdown>
   );
 }

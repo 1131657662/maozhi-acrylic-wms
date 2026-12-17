@@ -1,4 +1,5 @@
 import {
+  reportSelections,
   stockJournalReportQuerySchema,
   stockJournalTypeLabels,
   type StockJournalReportQuery,
@@ -11,7 +12,7 @@ import { contains, rowToken } from './query.ts';
 import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 import { journalItem, journalOperationJoin, journalProductJoin } from '../stock/journal-row.ts';
 import { rememberReportSnapshot, reportSnapshot, snapshotLocalTime } from '../reports/snapshot.ts';
-import { kpi, summary } from '../reports/envelope.ts';
+import { kpi, relatedFor, summary } from '../reports/envelope.ts';
 import { loadProductModels } from '../reports/product-models.ts';
 
 const family = `CASE
@@ -43,9 +44,19 @@ function baseWhere(query: StockJournalReportQuery) {
     sql += " AND (j.warehouse_code LIKE ? ESCAPE '!' OR w.name LIKE ? ESCAPE '!')";
     values.push(contains(query.warehouse), contains(query.warehouse));
   }
+  // P20（S10/N05）：精确编码过滤与旧模糊 `warehouse`/`product` 并存并按 AND 生效。
+  const warehouseCodes = reportSelections(query.warehouseCodes);
+  if (warehouseCodes.length) {
+    sql += ` AND j.warehouse_code IN (${warehouseCodes.map(() => '?').join(',')})`;
+    values.push(...warehouseCodes);
+  }
   if (query.product) {
     sql += " AND (j.product_code LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!')";
     values.push(contains(query.product), contains(query.product));
+  }
+  if (query.productCode) {
+    sql += ' AND j.product_code=?';
+    values.push(query.productCode);
   }
   if (query.layer !== 'all') {
     sql += ' AND j.inventory_layer=?';
@@ -280,13 +291,13 @@ export function journalReportReader(query: StockJournalReportQuery) {
         totals.closingGrams === null ? '存在缺少变动后余额的流水，期末结存不补 0' : undefined,
       ),
     ]);
-    const params: Record<string, string> = {
-      fromDay: query.fromDay,
-      toDay: query.toDay,
-      ...(query.owner?.length ? { owner: query.owner.join(',') } : {}),
-      ...(query.warehouse ? { warehouse: query.warehouse } : {}),
-      ...(query.product ? { product: query.product } : {}),
-    };
+    // 相关分析按目标 schema 白名单产出：流水只有入账口径，目标明细/汇总默认库存范围。
+    // 流水自身没有 source/scope，而明细/汇总 schema 要求二者其一，故显式补 Web 默认 scope=inventory。
+    const related = relatedFor('stock-journal', {
+      ...query,
+      basis: 'posted',
+      scope: 'inventory',
+    });
     const viewToken = hash(JSON.stringify([stockJournalReportQuerySchema.parse(query), maxId, asOf, totals, rows.length]));
     rememberReportSnapshot(viewToken, query, snapshot, {
       kind: 'stock-journal',
@@ -306,10 +317,7 @@ export function journalReportReader(query: StockJournalReportQuery) {
       totals,
       facets: facetsOf(rows),
       emptyReason: rows.length === 0 ? ('no-data' as const) : null,
-      related: [
-        { kind: 'report-details' as const, label: '查看出入库明细', params },
-        { kind: 'report-stock-summary' as const, label: '查看收发存汇总', params },
-      ],
+      related,
     };
   };
 }

@@ -5,6 +5,13 @@
   align-items: flex-end;
 }
 
+/* P20 V12/N17：对账单页容器与弹层内键盘焦点环（仅 :focus-visible，不隐藏 outline）。 */
+:where(.ant-pro-page-container, .ant-modal, .ant-dropdown, .ant-popover)
+  :where(a, button, [role='button'], summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
+}
+
 .statement-section {
   display: grid;
   gap: var(--wms-space-16, 16px);

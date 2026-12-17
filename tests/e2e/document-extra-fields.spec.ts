@@ -78,7 +78,10 @@ test('B4e 入库表单保存类型、柜号和行备注，导出与筛选屏幕�
   await expect(page).toHaveURL(`/inbound/${receipt.id}`);
   await page.locator('.object-information summary').click();
   await expect(page.getByText('退货入库', { exact: true })).toBeVisible();
-  await expect(page.getByText('B4E-入柜', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: '关键信息' }).getByText('B4E-入柜', { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.object-information').getByText('B4E-入柜', { exact: true })).toBeVisible();
   await expect(page.getByText('B4E-入库行备注', { exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
@@ -101,9 +104,9 @@ async function fillPlan(page: Page) {
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('计划包数', { exact: true }).fill('1');
   await page.getByLabel('计划吨数', { exact: true }).fill('0.3025');
-  await page.getByLabel('车牌', { exact: true }).fill('B4E-出库车');
+  await page.getByLabel('车号', { exact: true }).fill('B4E-出库车');
   await openSupplement(page);
-  await page.getByLabel('柜号', { exact: true }).fill('B4E-出柜');
+  await page.getByLabel('柜号（选填）', { exact: true }).fill('B4E-出柜');
   await page.getByLabel('合同号', { exact: true }).fill('B4E-合同');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-出库行备注');
 }
@@ -126,7 +129,7 @@ test('B4e 出库表单与编辑保存扩展信息，保留商品和数量，导�
   await expect(page.getByLabel('计划包数', { exact: true })).toHaveCount(0);
   await openSupplement(page);
   await selectType(page, '样品出库');
-  await page.getByLabel('柜号', { exact: true }).fill('B4E-新柜号');
+  await page.getByLabel('柜号（选填）', { exact: true }).fill('B4E-新柜号');
   await page.getByLabel('合同号', { exact: true }).fill('B4E-新合同');
   await page.getByLabel('行备注', { exact: true }).fill('B4E-新行备注');
   await page.evaluate(() => window.scrollTo(0, 0));

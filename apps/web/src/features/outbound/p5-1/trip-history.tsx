@@ -33,6 +33,12 @@ export function TripHistory({
           { title: text.trips, width: 80, render: (_, trip) => text.tripNo(trip.tripNo) },
           { title: text.vehicle, dataIndex: 'vehicleNo', width: 110 },
           {
+            title: text.container,
+            dataIndex: 'containerNo',
+            width: 160,
+            render: (_, trip) => trip.containerNo?.trim() || text.noPending,
+          },
+          {
             title: text.tripStatus,
             width: 90,
             render: (_, trip) => <Tag color={statusColor[trip.status]}>{tripStatusLabels[trip.status]}</Tag>,

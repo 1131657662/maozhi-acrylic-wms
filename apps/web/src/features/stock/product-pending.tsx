@@ -9,9 +9,9 @@ type Quantity = { packages: number; weightGrams: number };
 function quantity(value: Quantity) {
   return (
     <span>
-      {value.packages} {stockDetailCopy.packagesUnit}
-      <br />
       {tonnes(value.weightGrams)} {stockDetailCopy.tonnesUnit}
+      <br />
+      {value.packages} {stockDetailCopy.packagesUnit}
     </span>
   );
 }

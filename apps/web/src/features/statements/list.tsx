@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { App, Button, DatePicker, Form, Select, Space, Table, Typography } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from '@umijs/max';
@@ -24,7 +24,9 @@ import { usePrintStatement, useStatementCoverage, useStatements } from './keys';
 import { statementColumns } from './list-columns';
 import { StatementOwnerFilter } from './owner-filter';
 import { StatementPrintModal } from './print';
+import { useFocusReturn } from '../stock/use-focus-return';
 import './statements.css';
+import '../../styles/p20-visual.css';
 
 const STATUS_OPTIONS = [
   { value: 'original', label: statementStatusLabels.original },
@@ -61,6 +63,25 @@ export function StatementList() {
   const print = usePrintStatement();
   const [printed, setPrinted] = useState<StatementPrintResult | null>(null);
   const [generating, setGenerating] = useState(false);
+  const generateTrigger = useRef<HTMLElement | null>(null);
+  const printFocus = useFocusReturn<HTMLElement>();
+  const openGenerate = (trigger: HTMLElement) => {
+    generateTrigger.current = trigger;
+    setGenerating(true);
+  };
+  const focusGenerateTrigger = () => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const node = generateTrigger.current;
+        if (node?.isConnected) node.focus({ preventScroll: true });
+      }),
+    );
+  };
+  const closeGenerate = () => {
+    setGenerating(false);
+    // 弹窗按条件挂载：关闭即卸载，不能依赖 afterClose；提交后在下一帧归还触发按钮焦点。
+    focusGenerateTrigger();
+  };
 
   const filtered = Boolean(ownerCode || status);
   const coverageData = coverage.data;
@@ -95,6 +116,7 @@ export function StatementList() {
   }
 
   async function reprint(row: StatementSummary) {
+    printFocus.rememberActive();
     try {
       setPrinted(await print.mutateAsync(row.statementId));
     } catch (error) {
@@ -160,7 +182,11 @@ export function StatementList() {
           }
           action={
             admin ? (
-              <Button size="small" onClick={() => setGenerating(true)} data-testid="statement-empty-generate">
+              <Button
+                size="small"
+                onClick={(event) => openGenerate(event.currentTarget)}
+                data-testid="statement-empty-generate"
+              >
                 {t.emptyState.generate}
               </Button>
             ) : null
@@ -186,7 +212,11 @@ export function StatementList() {
       content={t.description}
       extra={
         showHeaderGenerate ? (
-          <Button type="primary" onClick={() => setGenerating(true)} data-testid="statement-generate-entry">
+          <Button
+            type="primary"
+            onClick={(event) => openGenerate(event.currentTarget)}
+            data-testid="statement-generate-entry"
+          >
             {t.generate}
           </Button>
         ) : null
@@ -250,11 +280,19 @@ export function StatementList() {
         <StatementGenerateModal
           open
           initialPeriod={period}
-          onClose={() => setGenerating(false)}
+          onClose={closeGenerate}
           onView={(id) => navigate(`/statements/${id}`)}
         />
       ) : null}
-      {printed ? <StatementPrintModal result={printed} onClose={() => setPrinted(null)} /> : null}
+      {printed ? (
+        <StatementPrintModal
+          result={printed}
+          onClose={() => {
+            setPrinted(null);
+            printFocus.returnFocus();
+          }}
+        />
+      ) : null}
       {print.error ? <StatementError error={print.error} title={t.print.failed} /> : null}
     </PageContainer>
   );

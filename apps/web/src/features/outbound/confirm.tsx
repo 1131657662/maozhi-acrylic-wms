@@ -27,6 +27,7 @@ import { TripsSection } from './p5-1/trips-section';
 import { p51Copy } from './p5-1/copy';
 import { usePendingItems } from './p5-1/use-pending-items';
 import { useTripDetail, useTrips } from './p5-1/use-trips';
+import { shipmentTripBriefs } from './trip-summary';
 
 function DispatchFacts({ data }: { data?: ShipmentList }) {
   if (!data) return null;
@@ -65,6 +66,24 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     : trips.data
       ? p51Copy.confirmTripPending(trips.data.nextTripNo)
       : '本单';
+  // P21 §5.4/§6.2：
+  // - 061 新库：首趟无任何趟/已确认发货带入计划柜号；当前活动趟取其柜号；后续/已有趟为空；
+  // - 060 旧库（containerReady=false）：默认已知为空（不预填计划）；
+  // - trips 不可用且无法判定旧库：默认未知（undefined），不得当空值提交清空计划/当前趟。
+  const defaultContainerNo: string | null | undefined = trips.data
+    ? !trips.data.containerReady
+      ? null
+      : trip
+        ? trip.containerNo ?? null
+        : trips.data.items.length === 0 && (shipments?.items.length ?? 0) === 0 && trips.data.nextTripNo === 1
+          ? order.containerNo?.trim() || null
+          : null
+    : shipments?.containerReady === false
+      ? null
+      : undefined;
+  // 历史只读不查可写 /trips；从只读 /shipments 已加载的逐趟记录派生摘要输入。
+  const tripSummary =
+    trips.data?.items ?? (order.historyReadOnly && shipments ? shipmentTripBriefs(shipments.items) : undefined);
   const confirmBlock =
     trip?.status === 'weight_pending'
       ? p51Copy.confirmWeightPending
@@ -92,19 +111,23 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
     records.current.scrollIntoView({ block: 'nearest' });
     setFocusRecords(false);
   }, [focusRecords, entry, shipments]);
-  const editable =
+  const baseEditable =
     !!shipments &&
     !readOnly &&
     ['open', 'partially_shipped'].includes(shipments.status) &&
     ['open', 'partially_shipped'].includes(order.status);
+  // 新库 /trips 未就绪/失败时不能进入确认（避免用未知默认 null 清空计划/当前趟）；旧库由 containerReady=false 放行。
+  const confirmTripsReady = !!trips.data || shipments?.containerReady === false;
+  const editable = baseEditable && confirmTripsReady;
   const stale = shipments && entry && (entry.revision !== shipments.revision || entry.digest !== shipments.digest);
   async function prefill() {
+    if (!confirmTripsReady) return false;
     const result = await reload();
     if (!result.data || result.error || !['open', 'partially_shipped'].includes(result.data.status)) return false;
     setEntry(result.data);
     return true;
   }
-  const entering = entry && !readOnly && (editable || awaitingResult);
+  const entering = entry && !readOnly && (baseEditable || awaitingResult);
   // P3-3a：批次/等级/计量是计划行属性；实发行没有这些列，按 lineId 取计划行说明展示。
   const lineMeasures = new Map<string, string>();
   for (const line of order.lines) {
@@ -124,7 +147,15 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
   return (
     <>
       <OrderHeader order={order} data={shipments} readOnly={readOnly} />
-      <ShipmentMetrics order={order} data={shipments} error={shipmentError} onRetry={() => void reload()} />
+      <ShipmentMetrics
+        order={order}
+        data={shipments}
+        trips={tripSummary}
+        tripsError={order.historyReadOnly ? undefined : trips.error}
+        onRetryTrips={() => void trips.refetch()}
+        error={shipmentError}
+        onRetry={() => void reload()}
+      />
       {/* P15-D B 顺序①：摘要之后先给「本次发货」动作入口（清点工作台/按扫码预填/更多），再进商品明细。 */}
       <section className="outbound-dispatch" data-testid="dispatch-card" aria-label={text.dispatch}>
         <div className="receipt-audit-heading">
@@ -138,7 +169,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         <DispatchFacts data={shipments} />
         <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
           <Flex wrap gap="small" align="center">
-            {shipments && !entry && !readOnly && <Workbench order={order} prefill={prefill} />}
+            {shipments && !entry && !readOnly && confirmTripsReady && <Workbench order={order} prefill={prefill} />}
             {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
             <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
             {!remaining && shipments && editable && !entry && (
@@ -166,6 +197,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             tripId={trip?.id ?? null}
             tripDetail={tripDetail.data ?? null}
             tripLabel={tripLabel}
+            defaultContainerNo={defaultContainerNo}
             confirmBlock={confirmBlock}
             closedLineIds={closedLineIds}
             documentLabel={order.orderNo}
@@ -220,10 +252,10 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         <CustomFieldReadonlySection objectType="outbound_header" values={order.customFields} />
         <DocumentAudit kind="outbound" id={order.id} />
       </div>
-      {editable && !entering && shipments && (
+      {baseEditable && !entering && shipments && (
         <section className="object-confirm" aria-label={text.start}>
           <strong>{copy.balance('待发', shipments.remainingPackages, shipments.remainingWeightGrams)}</strong>
-          {remaining ? (
+          {remaining && confirmTripsReady ? (
             <Button
               type="primary"
               onClick={() => {
@@ -234,6 +266,17 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
             >
               {text.start}
             </Button>
+          ) : remaining ? (
+            <Flex gap="small" align="center" wrap>
+              <Typography.Text type="secondary">
+                {trips.isError ? text.confirmTripsFailed : text.confirmTripsLoading}
+              </Typography.Text>
+              {trips.isError && (
+                <Button onClick={() => void trips.refetch()} data-testid="confirm-trips-retry">
+                  {copy.retry}
+                </Button>
+              )}
+            </Flex>
           ) : (
             <CompleteShipmentAction id={order.id} number={order.orderNo} data={shipments} />
           )}

@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from '@umijs/max';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeftOutlined, DownloadOutlined, ProfileOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
-import { tonnes, webStockListSchema } from '@wms/contracts';
+import { tonnes, webStockQueryListSchema } from '@wms/contracts';
 import { ApiError, request } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { Card, SectionTitle } from '../../components/ui';
@@ -11,6 +11,7 @@ import { useIsAdmin } from '../auth/role-gate';
 import { masterDataKeys } from '../master-data/keys';
 import { spacing } from '../../theme/design-tokens';
 import { AdjustmentDrawer, type AdjustmentTarget } from './adjustment-drawer';
+import { useFocusReturn } from './use-focus-return';
 import { AgingComposition, agingExportText } from './detail-aging';
 import { DetailGapNotice } from './detail-gap';
 import { parseProductDetailParams, type ProductDetailParams } from './detail-params';
@@ -25,7 +26,7 @@ import { StockDetailBackArrow, useStockDetailReturn } from './stock-detail-back'
 import { StockDetailShell } from './stock-detail-shell';
 import { downloadCsv } from './stock-detail-export';
 import { useStockProductDetail } from './use-stock-detail';
-import { stockLedgerHref } from '../reports/stock-ledger-link';
+import { stockDetailLedgerHref } from './ledger-links';
 
 export function ProductDetailPage() {
   const { token } = theme.useToken();
@@ -38,6 +39,7 @@ export function ProductDetailPage() {
   const master = useQuery({ ...masterDataKeys.detail('products', code), enabled: code.length > 0, staleTime: 60_000, retry: false });
   const admin = useIsAdmin();
   const [adjust, setAdjust] = useState<AdjustmentTarget | null>(null);
+  const adjustFocus = useFocusReturn<HTMLElement>();
   const [adjusting, setAdjusting] = useState('');
   const [adjustError, setAdjustError] = useState('');
   const data = query.data;
@@ -57,15 +59,15 @@ export function ProductDetailPage() {
   const exportCurrent = () => {
     if (!data) return;
     downloadCsv(`${data.product.name}_库存详情`, [
-      ['仓库', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn, '最近变动'],
+      ['仓库', '库存吨数', '库存包数', '待发吨数', '待发包数', '可发吨数', '可发包数', stockDetailCopy.agingColumn, '最近变动'],
       ...data.warehouses.map((row) => [
         row.warehouseName,
-        row.onHand.packages,
         tonnes(row.onHand.weightGrams),
-        row.pending.packages,
+        row.onHand.packages,
         tonnes(row.pending.weightGrams),
-        row.available.packages,
+        row.pending.packages,
         tonnes(row.available.weightGrams),
+        row.available.packages,
         agingExportText(row.aging),
         row.lastMovementAt ? overviewTime(row.lastMovementAt) : '',
       ]),
@@ -85,7 +87,9 @@ export function ProductDetailPage() {
       pageSize: '20',
     });
     try {
-      const result = await request(`/web/lists/stock?${searchParams}`, webStockListSchema);
+      // P20 U-01-07：/web/lists/stock 的库存查询响应为 webStockQueryListSchema（含 view/split/layer/summary 等扩展），
+      // 旧 webStockListSchema 为 strictObject，解析会抛 DATA_INVALID（“数据异常，已记录”），抽屉永远打不开。
+      const result = await request(`/web/lists/stock?${searchParams}`, webStockQueryListSchema);
       const found = result.items.find(
         (item) =>
           item.warehouseCode === row.warehouseCode &&
@@ -232,7 +236,10 @@ export function ProductDetailPage() {
                 params={params}
                 admin={admin}
                 change={change}
-                onAdjust={(row) => void openAdjust(row)}
+                onAdjust={(row, trigger) => {
+                  adjustFocus.remember(trigger);
+                  void openAdjust(row);
+                }}
               />
               {adjusting && <span>{stockDetailCopy.readingStockRow}</span>}
             </Space>
@@ -256,20 +263,29 @@ export function ProductDetailPage() {
           <RecentStockMovements
             rows={data.recentMovements}
             mode="product"
-            journalHref={journalHref(data.product.code, params.warehouse)}
+            journalHref={journalHref(data.product.code, params.warehouse, data.product.ownerCode)}
             returnTo={location.pathname + location.search}
             emptyText={stockDetailCopy.movements.emptyProduct}
             testId="product-detail-movements"
           />
         </div>
       )}
-      {adjust && <AdjustmentDrawer row={adjust} onClose={() => setAdjust(null)} />}
+      {adjust && (
+        <AdjustmentDrawer
+          row={adjust}
+          onClose={() => {
+            setAdjust(null);
+            adjustFocus.returnFocus();
+          }}
+        />
+      )}
     </StockDetailShell>
   );
 }
 
-function journalHref(productCode: string, warehouseCode?: string): string {
-  return stockLedgerHref({ product: productCode, warehouse: warehouseCode });
+function journalHref(productCode: string, warehouseCode: string | undefined, ownerCode: string): string {
+  // S10/N05：详情→流水保留 owner/warehouse/product 精确条件。
+  return stockDetailLedgerHref({ owner: ownerCode, product: productCode, warehouse: warehouseCode });
 }
 
 const styles = {

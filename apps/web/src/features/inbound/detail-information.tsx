@@ -51,6 +51,8 @@ export function ReceiptInformation({ receipt }: { receipt: InboundReceipt }) {
                 >
                   {value}
                 </Typography.Paragraph>
+              ) : label === documentExtraCopy.containerNo ? (
+                value?.trim() ? value : '—'
               ) : (
                 detailValue(value)
               )}

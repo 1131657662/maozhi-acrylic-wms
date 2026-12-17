@@ -13,13 +13,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BusinessDateField } from '../business-date/field';
 import { CustomFieldForm } from '../custom-fields/fields';
 import { numberingKeys } from '../document-numbering/queries';
-import { PartyFields } from '../master-data/party-fields';
 import { MasterSelect } from '../master-data/select';
+import { ContainerNoField } from './container-field';
 import { receiptEditorCopy as text } from './editor-copy';
 import { InboundVehicleField } from './editor-vehicle';
+import { PartyContact, PartySelect } from './party-fields';
 
 /** P15-C：③ 补充信息折叠区的字段（含自定义字段值），用于「有值/报错自动展开」。 */
-const supplementFields = ['businessDate', 'billType', 'containerNo', 'deliveryNo', 'memo', 'customFields'] as const;
+const supplementFields = ['businessDate', 'billType', 'deliveryNo', 'memo', 'customFields'] as const;
 const supplementFieldSet: ReadonlySet<string> = new Set(supplementFields);
 const supplementKey = 'supplement';
 /** 入库单据类型的默认值：系统默认不算「用户已填值」，默认态不因它展开折叠区。 */
@@ -55,29 +56,26 @@ export function ReceiptNumberPreview({ form }: { form: FormInstance }) {
   return <strong>{text.candidate(rule.preview)}</strong>;
 }
 
-/** ① 往来方与运输主体：首屏先确认货主 / 送货人 / 仓库 / 车号，再录商品。 */
+/** ① 往来方与运输主体（P21）：1440 货主/仓库/送货人 + 车号/柜号；1280 送货人跨两列后车号/柜号同行。 */
 export function ReceiptPartyFields() {
   return (
     <section className="receipt-section receipt-parties">
       <h2>{text.parties}</h2>
-      <div className="receipt-fields">
-        <PartyFields
-          awaitingContact={text.awaitingContact}
-          partyType="owner"
-          placeholder={text.searchMaster}
-          dropdownCreateLabel={text.createOwner}
-        />
+      <div className="receipt-fields receipt-party-fields">
+        <PartySelect partyType="owner" placeholder={text.searchMaster} dropdownCreateLabel={text.createOwner} />
         <ProForm.Item name="warehouseCode" label={text.warehouse} rules={[{ required: true }]}>
           <MasterSelect catalog="warehouses" placeholder={text.searchMaster} dropdownCreateLabel={text.createWarehouse} />
         </ProForm.Item>
+        <PartyContact partyType="owner" awaitingContact={text.awaitingContact} className="receipt-field-contact" />
         <InboundVehicleField />
+        <ContainerNoField label={text.container} placeholder={text.containerHint} />
       </div>
     </section>
   );
 }
 
 /**
- * ③ 补充信息：业务日期、单据类型、柜号、随货单号、备注与自定义字段。
+ * ③ 补充信息：业务日期、单据类型、随货单号、备注与自定义字段（柜号已移到①车号旁）。
  * 默认折叠；该区有用户已填值（编辑回填 / 草稿恢复 / 模板带入 / 自定义字段有值）或该区报错时自动展开，
  * 展开后不再自动收起。折叠不改提交语义：字段始终挂在同一表单上（forceRender）。
  * 外层的 `Form.Item shouldUpdate` 让本区跟着表单状态（含校验结果）重算，不依赖外部回调传信号。
@@ -96,7 +94,6 @@ function ReceiptSupplementFields({ submitTick }: { submitTick: number }) {
   const form = Form.useFormInstance();
   const businessDate = Form.useWatch<string | undefined>('businessDate', form);
   const billType = Form.useWatch<string | undefined>('billType', form);
-  const containerNo = Form.useWatch<string | undefined>('containerNo', form);
   const deliveryNo = Form.useWatch<string | undefined>('deliveryNo', form);
   const memo = Form.useWatch<string | undefined>('memo', form);
   const customFields = Form.useWatch<Record<string, unknown> | undefined>('customFields', form);
@@ -113,13 +110,12 @@ function ReceiptSupplementFields({ submitTick }: { submitTick: number }) {
     // 默认今天不展开：业务日期默认值与系统单据类型默认值都不算「用户已填值」。
     if (dated && dated !== shanghaiToday()) parts.push(text.summaryDate(dated));
     if (billType && billType !== defaultBillType) parts.push(text.summaryBillType(billTypeText('inbound', billType)));
-    if (isFilled(containerNo)) parts.push(text.summaryContainer(String(containerNo).trim()));
     if (isFilled(deliveryNo)) parts.push(text.summaryDelivery(String(deliveryNo).trim()));
     if (isFilled(memo)) parts.push(text.summaryMemo);
     const custom = customFieldCount(customFields);
     if (custom > 0) parts.push(text.summaryCustom(custom));
     return text.supplementSummary(parts);
-  }, [billType, businessDate, containerNo, customFields, deliveryNo, memo]);
+  }, [billType, businessDate, customFields, deliveryNo, memo]);
 
   const expand = useCallback(() => {
     setActiveKeys((keys) => (keys.includes(supplementKey) ? keys : [supplementKey]));
@@ -175,12 +171,6 @@ function ReceiptSupplementFields({ submitTick }: { submitTick: number }) {
                     label={documentExtraCopy.billType}
                     options={[...inboundBillTypeOptions]}
                     rules={[{ required: true }]}
-                  />
-                  <ProFormText
-                    name="containerNo"
-                    label={text.container}
-                    placeholder={text.containerHint}
-                    fieldProps={{ maxLength: DOCUMENT_EXTRA_LIMITS.containerNo }}
                   />
                   <ProFormText
                     name="deliveryNo"

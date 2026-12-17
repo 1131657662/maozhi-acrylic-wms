@@ -48,6 +48,7 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     const before = await fingerprint();
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(c.db); // 059 P12-1 小程序绑定（空表）
     await migrateDown(c.db); // 058 P11 业务字典/导入扩展（空字典、旧 kind 任务）

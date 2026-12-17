@@ -27,7 +27,9 @@ import { CycleCountSchedule } from './schedule';
 import { CycleTable } from './table';
 import { CreateCycleCountDrawer } from './create-drawer';
 import { VoidCycleCountDrawer } from './void-drawer';
+import { useFocusReturn } from '../stock/use-focus-return';
 import './cycle-counts.css';
+import '../../styles/p20-visual.css';
 
 const TAB_ITEMS = [
   { key: 'all', label: copy.tabs.all },
@@ -51,6 +53,20 @@ export function CycleCountList() {
   const [creating, setCreating] = useState<{ warehouseCode?: string } | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [voiding, setVoiding] = useState<CycleCountRow | null>(null);
+  const createFocus = useFocusReturn<HTMLElement>();
+  const voidFocus = useFocusReturn<HTMLElement>();
+  const openCreate = (warehouseCode?: string, trigger?: HTMLElement) => {
+    createFocus.remember(trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+    setCreating(warehouseCode ? { warehouseCode } : {});
+  };
+  const closeCreate = () => {
+    setCreating(null);
+    createFocus.returnFocus();
+  };
+  const closeVoid = () => {
+    setVoiding(null);
+    voidFocus.returnFocus();
+  };
 
   const change = (values: Record<string, string | undefined>) => setSearch(patchCycleSearch(search, values));
   const clear = () => setSearch(clearCycleFilters(search));
@@ -79,7 +95,11 @@ export function CycleCountList() {
       icon={<ScheduleOutlined />}
       description={copy.description}
       actions={
-        <Button type="primary" data-testid="cycle-create" onClick={() => setCreating({})}>
+        <Button
+          type="primary"
+          data-testid="cycle-create"
+          onClick={(event) => openCreate(undefined, event.currentTarget)}
+        >
           {copy.create}
         </Button>
       }
@@ -88,7 +108,7 @@ export function CycleCountList() {
         className="cycle-counts"
         style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0,1fr)', minWidth: 0 }}
       >
-        <CycleCountSchedule onCreate={(warehouseCode) => setCreating({ warehouseCode })} />
+        <CycleCountSchedule onCreate={(warehouseCode) => openCreate(warehouseCode)} />
         <Tabs activeKey={state.tab} onChange={changeTab} items={TAB_ITEMS} />
         <CycleFilters
           key={JSON.stringify([state.warehouseCode, state.inventoryLayer, state.cycleType])}
@@ -115,9 +135,12 @@ export function CycleCountList() {
             state={state}
             warehouseActive={warehouseActive}
             emptyText={
-              <CycleEmpty state={state} create={() => setCreating({})} clear={clear} />
+              <CycleEmpty state={state} create={() => openCreate()} clear={clear} />
             }
-            onVoid={setVoiding}
+            onVoid={(row) => {
+              voidFocus.rememberActive();
+              setVoiding(row);
+            }}
             change={change}
           />
         )}
@@ -130,10 +153,10 @@ export function CycleCountList() {
         {creating && (
           <CreateCycleCountDrawer
             initialWarehouseCode={creating.warehouseCode}
-            onClose={() => setCreating(null)}
+            onClose={closeCreate}
           />
         )}
-        {voiding && <VoidCycleCountDrawer row={voiding} onClose={() => setVoiding(null)} />}
+        {voiding && <VoidCycleCountDrawer row={voiding} onClose={closeVoid} />}
       </div>
     </PageShell>
   );

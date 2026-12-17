@@ -304,6 +304,7 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   });
   await page.emulateMedia({ media: 'screen' });
   await page.getByRole('dialog').getByRole('button', { name: /^关\s*闭$/ }).last().click();
+  await expect(page.getByRole('button', { name: /重\s*印/ })).toBeFocused();
 
   // 改货主名后，v1 重印仍按生成时名称展示。
   const db = e2eDatabase();
@@ -316,6 +317,7 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
     await reprint.click();
     await expect(page.getByTestId('statement-print')).toContainText(OWNER_NAME);
     await page.getByRole('dialog').getByRole('button', { name: /^关\s*闭$/ }).last().click();
+    await expect(reprint).toBeFocused();
   } finally {
     await db.run("UPDATE master_owners SET name=? WHERE code=?", [OWNER_NAME, OWNER]);
     await db.close();
@@ -381,12 +383,27 @@ test('P18 对账单：覆盖条四态与名单、9 列 1440/1280、0 行标识�
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 无数据月份的生成预览：提示批量生成会跳过全部货主，不引导生成空月单。
-  await page.getByTestId('statement-generate-entry').click();
+  const generateEntry = page.getByTestId('statement-generate-entry');
+  await generateEntry.focus();
+  await page.keyboard.press('Enter');
   const noDataDialog = page.getByRole('dialog');
   await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('没有已确认收发的货主');
   await expect(noDataDialog.getByTestId('statement-generate-preview-nodata')).toContainText('0 行月单');
   await noDataDialog.getByRole('button', { name: /^取\s*消$/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // P20 F-03：取消 / Esc / 关闭按钮后焦点回到 statement-generate-entry。
+  await expect(generateEntry).toBeFocused();
+  await generateEntry.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(generateEntry).toBeFocused();
+  await generateEntry.click();
+  const closeDialog = page.getByRole('dialog');
+  await expect(closeDialog).toBeVisible();
+  await closeDialog.locator('.ant-modal-close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(generateEntry).toBeFocused();
 
   // 态 2：有收发但尚未生成。
   const ownerB = await createOwner(page, `P18待生成货主-${suffix}`);
@@ -544,6 +561,7 @@ test('P5-2 趟级更正 + 更正版：只动该趟，v1 保持原样，v2 附差
   await expect(multiDialog).toContainText('更正版会重新列出整月已确认事实');
   await multiDialog.getByRole('button', { name: /^取\s*消$/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('statement-more-actions')).toBeFocused();
   await page.getByRole('button', { name: /第 1 版/ }).click();
   await page.waitForURL(`/statements/${original.statementId}`);
   // 切回第 1 版后当前选中态随之移动，页头仍只有一个 primary（重印）。

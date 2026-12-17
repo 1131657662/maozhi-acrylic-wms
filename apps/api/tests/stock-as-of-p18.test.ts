@@ -12,6 +12,7 @@ import { readStockAsOf } from '../src/features/stock/as-of.ts';
 import { exportStockAsOf, previewStockAsOf } from '../src/features/stock/as-of-export.ts';
 import { readStockAsOfModelOptions } from '../src/features/stock/as-of-models.ts';
 import { ownerCapabilityOverview, saveOwnerCapability } from '../src/features/owner-capability/service.ts';
+import { insertStockCell } from '../../../scripts/stock-fixture.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 /**
@@ -114,15 +115,19 @@ function cellKey(ownerCode: string, warehouseCode: string, productCode: string):
   return JSON.stringify([ownerCode, warehouseCode, productCode]);
 }
 
-test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无余额/失效、range 业务化、来源提示', async () => {
+test('P19/P20 截止精确商品/组合：productCodes 003≠1003、cells 命中/无余额/身份不存在/未知码 422、range 业务化、来源提示', async () => {
   const c = await numberingFixture();
   try {
     const previousEnd = previousMonthEnd(shanghaiToday());
     await seedProduct(c.db, '003', '丙款', '型号丙', 'E-丙');
     await seedProduct(c.db, '1003', '丁款', '型号丁', 'E-丁');
     await seedProduct(c.db, 'PZERO', '零款', '型号零', 'E-零');
+    await seedProduct(c.db, 'PABSENT', '无库存身份款', '型号无', 'E-无');
     await inboundProduct(c.db, previousEnd, '003', 1, 302500);
     await inboundProduct(c.db, previousEnd, '1003', 1, 252500);
+    // P20-24：PZERO 有合法库存主数据且有库存身份行（0 库存）→ 截止日无余额 → noBalanceCells；
+    // PABSENT 只有主数据、当前库存数据集无身份（无聚合/桶行）→ absentCells。
+    await insertStockCell(c.db, { warehouseCode: 'DEMO-WH', productCode: 'PZERO', packages: 0, tonnes: '0.0000' });
     const before = await fingerprint(c.db);
 
     const all = await readStockAsOf(c.db, { date: previousEnd });
@@ -165,13 +170,15 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
       matched: 1,
       absentCells: [],
       noBalanceCells: [],
+      outOfScopeCells: [],
     });
-    // 无余额行（身份有效但截止日无余额）与失效（未知身份）分开。
+    // 无余额行（库存身份存在但截止日无余额）与身份不存在（主数据合法但无库存身份）分开；
+    // P20-24：未知/不可库存主数据（NO-SUCH）改为入口 422，无部分行。
     const meta = await readStockAsOf(c.db, {
       date: previousEnd,
       cells: [
         JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'PZERO']),
-        JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'NO-SUCH']),
+        JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'PABSENT']),
       ],
     });
     assert.equal(meta.rows.length, 0);
@@ -184,10 +191,18 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
     );
     assert.deepEqual(
       meta.cellsMeta?.absentCells.map((cell) => cell.productCode),
-      ['NO-SUCH'],
-      '未知身份单列为失效',
+      ['PABSENT'],
+      '合法主数据但当前库存数据集无身份 → absentCells',
     );
-    // 失效组合禁止导出/预览；无余额组合按实际返回行导出（不伪造 0 行）。
+    for (const unknown of [
+      JSON.stringify(['NO-OWNER', 'DEMO-WH', '003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'NO-WH', '003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'NO-SUCH']),
+    ])
+      await assert.rejects(readStockAsOf(c.db, { date: previousEnd, cells: [unknown] }), {
+        code: 'STOCK_AS_OF_CELLS_INVALID',
+      });
+    // 未知/身份不存在组合均在入口 422，禁止导出/预览；无余额组合按实际返回行导出（不伪造 0 行）。
     await assert.rejects(
       exportStockAsOf(c.db, {
         date: previousEnd,
@@ -246,6 +261,7 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
       matched: 2,
       absentCells: [],
       noBalanceCells: [{ ownerCode: 'DEMO-SUPPLIER', warehouseCode: 'DEMO-WH', productCode: 'PZERO' }],
+      outOfScopeCells: [],
     });
     const repeatedHttp = await c.web
       .get(
@@ -292,7 +308,13 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
     assert.equal(mixed.cellsMeta?.matched, 1);
     assert.deepEqual(
       mixed.cellsMeta?.noBalanceCells.map((cell) => cell.productCode).sort(),
-      ['1003', 'PZERO'],
+      ['PZERO'],
+      'P20-19：PZERO 身份有效且日期范围无余额 → noBalanceCells',
+    );
+    assert.deepEqual(
+      mixed.cellsMeta?.outOfScopeCells.map((cell) => cell.productCode).sort(),
+      ['1003'],
+      'P20-19：1003 有余额但被 productCodes 筛选排除 → outOfScopeCells，不得进 noBalanceCells',
     );
     // 重复参数 3 项但非 JSON（旧实现会误当三元组）→ 422 格式错误；201 项仍 422。
     await assert.rejects(readStockAsOf(c.db, { date: previousEnd, cells: ['a', 'b', 'c'] }), {
@@ -336,7 +358,7 @@ test('P19 截止精确商品/组合：productCodes 003≠1003、cells 命中/无
     }
     assert.deepEqual(await fingerprint(c.db), before, '截止查询/预览/导出与 422 校验均零写入');
     console.log(
-      `P19_ASOF_EXACT 003=${only003.total} 1003=${only1003.total} cells=${byCells.cellsMeta?.matched} noBalance=PZERO absent=NO-SUCH`,
+      `P19_ASOF_EXACT 003=${only003.total} 1003=${only1003.total} cells=${byCells.cellsMeta?.matched} noBalance=PZERO absent=PABSENT unknown=422`,
     );
   } finally {
     await c.dispose();
@@ -889,6 +911,7 @@ test('P19 T26 截止 ownerProducts：货主+商品成对过滤、同款跨货主
       matched: 1,
       absentCells: [],
       noBalanceCells: [],
+      outOfScopeCells: [],
     });
     const withModel = await readStockAsOf(c.db, {
       date: previousEnd,
@@ -1123,6 +1146,104 @@ test('P19 T26 截止 ownerProducts：货主+商品成对过滤、同款跨货主
     console.log(
       'P19_OWNER_PRODUCTS pairs=2 sameCode=2 noCartesian=true tokenChanged=true preview=equal export=2 close=2',
     );
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('P20 N08 截止 cellsMeta：筛选排除 → outOfScope、无余额 → noBalance、无库存身份 → absent、未知码/扩展维度/格式非法 422', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await seedProduct(c.db, '003', '丙款', '型号丙', 'E-丙');
+    await seedProduct(c.db, '1003', '丁款', '型号丁', 'E-丁');
+    await seedProduct(c.db, 'PZERO', '零款', '型号零', 'E-零');
+    await seedProduct(c.db, 'PABSENT', '无库存身份款', '型号无', 'E-无');
+    await inboundProduct(c.db, previousEnd, '003', 1, 302500);
+    await inboundProduct(c.db, previousEnd, '1003', 1, 252500);
+    await insertStockCell(c.db, { warehouseCode: 'DEMO-WH', productCode: 'PZERO', packages: 0, tonnes: '0.0000' });
+    const cell = (productCode: string) =>
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', productCode]);
+    const cells = [cell('003'), cell('1003'), cell('PZERO'), cell('PABSENT')];
+    // 筛选排除：综合搜索只命中 003；1003 有余额但被搜索排除 → outOfScope，不得进 noBalance。
+    const searched = await readStockAsOf(c.db, {
+      date: previousEnd,
+      cells,
+      searchText: '丙款',
+    });
+    assert.deepEqual(searched.rows.map((row) => row.productCode), ['003']);
+    assert.deepEqual(
+      {
+        requested: searched.cellsMeta?.requested,
+        matched: searched.cellsMeta?.matched,
+        noBalance: searched.cellsMeta?.noBalanceCells.map((item) => item.productCode),
+        outOfScope: searched.cellsMeta?.outOfScopeCells.map((item) => item.productCode),
+        absent: searched.cellsMeta?.absentCells.map((item) => item.productCode),
+      },
+      { requested: 4, matched: 1, noBalance: ['PZERO'], outOfScope: ['1003'], absent: ['PABSENT'] },
+    );
+    // 仅负库存：有余额但被排除 → outOfScope。
+    const negative = await readStockAsOf(c.db, {
+      date: previousEnd,
+      cells,
+      negativeOnly: true,
+    });
+    assert.equal(negative.cellsMeta?.matched, 0);
+    assert.deepEqual(
+      negative.cellsMeta?.outOfScopeCells.map((item) => item.productCode).sort(),
+      ['003', '1003'],
+    );
+    assert.deepEqual(
+      negative.cellsMeta?.noBalanceCells.map((item) => item.productCode),
+      ['PZERO'],
+    );
+    // 数量范围：有余额但包数不满足 → outOfScope。
+    const ranged = await readStockAsOf(c.db, {
+      date: previousEnd,
+      cells,
+      packagesMin: 2,
+    });
+    assert.equal(ranged.cellsMeta?.matched, 0);
+    assert.deepEqual(
+      ranged.cellsMeta?.outOfScopeCells.map((item) => item.productCode).sort(),
+      ['003', '1003'],
+    );
+    // P20-24：未知/不可库存主数据（owner/warehouse/product）入口 422 无部分行；不再 200 absentCells。
+    for (const unknown of [
+      JSON.stringify(['NO-OWNER', 'DEMO-WH', '003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'NO-WH', '003']),
+      JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'NO-SUCH']),
+    ])
+      await assert.rejects(readStockAsOf(c.db, { date: previousEnd, cells: [unknown] }), {
+        code: 'STOCK_AS_OF_CELLS_INVALID',
+      });
+    // P20-24（F-02）：as-of cells 仅 owner+warehouse+product；任意扩展维度 422，不静默忽略。
+    const extended = (extra: Record<string, unknown>) =>
+      JSON.stringify({
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        productCode: '003',
+        ...extra,
+      });
+    for (const payload of [
+      [extended({ inventoryLayer: 'aggregate' })],
+      [extended({ inventoryLayer: 'bucket' })],
+      [extended({ batchNo: 'B1' })],
+      [extended({ grade: 'A' })],
+      [extended({ pieceWeightGrams: 302_500 })],
+      [extended({ batchNo: null })],
+      // 跨字段矛盾同样 422（as-of 错误码）。
+      [extended({ inventoryLayer: 'aggregate', batchNo: 'B1' })],
+    ])
+      await assert.rejects(
+        readStockAsOf(c.db, { date: previousEnd, cells: JSON.stringify(payload) }),
+        { code: 'STOCK_AS_OF_CELLS_INVALID' },
+      );
+    // 格式非法仍 422。
+    await assert.rejects(readStockAsOf(c.db, { date: previousEnd, cells: 'not-json' }), {
+      code: 'STOCK_AS_OF_CELLS_INVALID',
+    });
+    console.log('P20_N08 cellsMeta outOfScope=search/negative/range noBalance=PZERO absent=PABSENT unknown=422 extendedDims=422 invalid=422');
   } finally {
     await c.dispose();
   }

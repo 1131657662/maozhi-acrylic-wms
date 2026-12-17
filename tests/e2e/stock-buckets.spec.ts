@@ -141,7 +141,23 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   // 具体件重筛选按 0.1kg 输入（305.5 kg → 305500 克）；不存在的件重显示空态。
   // 显式限定本用例的商品/仓库：其他 E2E 也可能产生 306kg 桶；不加范围会命中他批数据，
   // 把「本商品无该件重」误判成全局空态（P3-3b2a L3 R1 失败根因，测试隔离修正）。
-  await chooseMaster(page, page.getByTestId('list-filters'), '商品', product.name);
+  // V03：商品单选移入高级筛选；URL 的 productCode 回填到高级筛选并应用保留。
+  await page.getByTestId('stock-advanced-open').click();
+  const advanced = page.getByTestId('stock-advanced-filters');
+  await expect(advanced).toBeVisible();
+  await expect(advanced.getByLabel('商品', { exact: true })).toBeVisible();
+  // antd 6 单选 showSearch 的已选值渲染在 .ant-select-content（无 selection-item/content-value 子节点）；断言完整商品标签可见。
+  const selectedProduct = advanced.locator('.ant-select-content').filter({ hasText: product.name });
+  await expect(selectedProduct).toBeVisible();
+  await expect(selectedProduct).toContainText('1.5dtex * 38mm');
+  await page.getByTestId('stock-advanced-apply').click();
+  await expect(advanced).toBeHidden();
+  // 应用时高级筛选参数未变（URL 已是 productCode/layer=bucket），产品按 no-op 处理不发新列表请求；
+  // 不再等待无意义请求，改断言弹层关闭、URL/筛选保持与桶层列表仍可见。
+  expect(new URL(page.url()).searchParams.get('productCode')).toBe(product.id);
+  expect(new URL(page.url()).searchParams.get('warehouseCodes')).toBe(warehouse.code);
+  expect(new URL(page.url()).searchParams.get('layer')).toBe('bucket');
+  await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
   await chooseMaster(page, page.getByTestId('list-filters'), '仓库', warehouse.name);
   await page.getByLabel('具体件重', { exact: true }).fill('306');
   await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();

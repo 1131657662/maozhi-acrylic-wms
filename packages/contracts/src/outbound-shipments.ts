@@ -5,11 +5,14 @@ import { plateSchema } from './vehicles.ts';
 import { outboundBillTypeSchema } from './document-types.ts';
 import { shipmentLineIdSchema } from './corrections.ts';
 import { lineMeasureModeSchema } from './line-measure.ts';
+import { containerNoInputSchema } from './outbound-trips.ts';
 
 export const shipmentInputSchema = confirmOutboundSchema.extend({
   vehicleNo: plateSchema.optional(),
   /** P5-1：本次所确认的趟次；省略时解析当前活动趟或自动建立。 */
   tripId: z.uuid().optional(),
+  /** P21：本趟实际柜号；未传保持当前趟值，null/空清空，非空覆盖。 */
+  containerNo: containerNoInputSchema,
   ...businessDateFields,
 });
 export const completeShipmentSchema = confirmOutboundSchema.omit({ lines: true });
@@ -40,6 +43,8 @@ export const shipmentSchema = z.object({
   tripNo: z.number().int().positive().nullable().default(null),
   tripStatus: z.enum(['loading', 'weight_pending', 'confirmed', 'cancelled']).nullable().default(null),
   vehicleNo: z.string(),
+  /** P21：该趟实际柜号（来自 outbound_trips join；历史/旧库 null）。 */
+  containerNo: z.string().nullable().default(null),
   shippedAt: z.string(),
   businessDate: z.string(),
   operator: z.string(),
@@ -103,6 +108,8 @@ export const shipmentListSchema = z.object({
   items: z.array(shipmentSchema),
   revision: z.number().int(),
   digest: z.string(),
+  /** P21：当前库是否已应用 061（趟次柜号可写）；旧库/旧响应为 false（确认弹窗首趟不预填计划柜号）。 */
+  containerReady: z.boolean().default(false),
   status: z.string(),
   vehicleNo: z.string(),
   nextSeq: z.number().int().positive(),

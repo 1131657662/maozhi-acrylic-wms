@@ -9,12 +9,14 @@ import {
   type StockJournalReportRow,
 } from '@wms/contracts';
 import { Tooltip } from 'antd';
+import type { KeyboardEvent } from 'react';
 import { OverflowText } from '../../components/OverflowText';
 import { Link } from '@umijs/max';
 import type { ListParams } from '../web-lists/keys';
 import { rowDrilldown, varianceDetailHref } from './drilldown';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
+import { reportSpecialRecordText } from './report-kpi-format';
 
 /** P18 双行单元格：主值一行、规格/货主等第二行（保留 `td > span > span` 结构供导出一致性断言）。 */
 function stacked(primary: string, secondary?: string) {
@@ -52,17 +54,17 @@ const detailWidths: Record<string, number> = {
 };
 
 const summaryWidths: Record<string, number> = {
-  period: 84,
-  warehouseName: 84,
-  productName: 92,
-  openingGrams: 80,
-  inboundGrams: 80,
-  outboundGrams: 80,
-  adjustmentGrams: 80,
-  otherMovementGrams: 134,
-  closingGrams: 80,
-  differenceGrams: 80,
-  checkState: 52,
+  period: 76,
+  warehouseName: 80,
+  productName: 88,
+  openingGrams: 78,
+  inboundGrams: 78,
+  outboundGrams: 78,
+  adjustmentGrams: 78,
+  otherMovementGrams: 126,
+  closingGrams: 78,
+  differenceGrams: 78,
+  checkState: 50,
 };
 
 function fixedSide(kind: ReportKind, key: string, index: number): 'left' | 'right' | undefined {
@@ -97,7 +99,9 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
     widths = kind === 'report-stock-summary' ? summaryWidths : detailWidths;
   const text = (fieldKey: string, record: Record<string, unknown>) => {
     const field = fields.get(fieldKey);
-    return field ? listCellText(kind, field, record) : '';
+    if (!field) return '';
+    // P20-27/N12：统一精度字段在最终展示层格式化（全精度值不预先舍入）。
+    return reportSpecialRecordText(fieldKey, record) ?? listCellText(kind, field, record);
   };
   const ownerLinkFor = (record: Record<string, unknown>) =>
     kind === 'report-stock-summary' && drillColumn === 'ownerName' && record.ownerCode
@@ -110,9 +114,18 @@ export function reportColumns<Row>(kind: ReportKind, params: ListParams = {}): P
       key: f.key,
       width: widths[f.key] ?? Math.min(288, Math.max(112, f.width * 6)),
       fixed: fixedSide(kind, f.key, i),
-      hideInSetting: i === 0,
+      // R10：规格合并显示在商品名称列（导出同样合并），不再提供第二个可开启的规格列；
+      // 旧字段/列设置 key/productModel 仍保留在列状态中（忽略旧 show=true，不重复）。
+      hideInSetting: i === 0 || f.key === 'productModel',
+      ...(f.key === 'productModel' ? { hideInTable: true } : {}),
       sorter: ['postedAt', 'period', 'productCode', 'warehouseCode'].includes(f.key),
-      align: f.type === 'integer' || f.type === 'tonnes' ? ('right' as const) : undefined,
+      align:
+        f.type === 'integer' ||
+        f.type === 'tonnes' ||
+        f.type === 'kilograms' ||
+        ['turns', 'turnoverDays', 'averageInventory', 'coverage'].includes(f.key)
+          ? ('right' as const)
+          : undefined,
       render: (_, row) => {
         const record = row as Record<string, unknown>,
           cell = text(f.key, record);
@@ -277,7 +290,10 @@ export function agingColumns(params: ListParams = {}): ProColumns<ReportAgingRow
                   </span>
                 );
               return (
-                <Tooltip title={copy.historicalStock} trigger={['hover', 'focus']}>
+                <Tooltip
+                  title={params.asOf ? copy.asOfBlockedLink : copy.historicalStock}
+                  trigger={['hover', 'focus']}
+                >
                   <span aria-disabled="true" tabIndex={0}>
                     {text}
                   </span>
@@ -414,8 +430,48 @@ export function turnoverColumns(params: ListParams = {}): ProColumns<ReportTurno
   ];
 }
 
+export type VarianceSortField = 'countDate' | 'documentNo' | 'warehouseCode' | 'productCode';
+
+/**
+ * N11（P20）：盘点差异表头排序使用 sortBy + sortDirection，与差异方向 direction 分离。
+ * 不使用 antd sorter（共享表格会写 direction），改为表头按钮显式切换并回显当前排序。
+ */
+function varianceSortHeader(
+  field: VarianceSortField,
+  label: string,
+  params: ListParams,
+  onSort: ((field: VarianceSortField) => void) | undefined,
+) {
+  const active = params.sortBy === field;
+  const direction = active ? (params.sortDirection === 'asc' ? 'asc' : 'desc') : undefined;
+  if (!onSort) return { title: label };
+  return {
+    title: label,
+    // N17/A9：表头单元格可聚焦，Enter/Space 切换排序；aria-sort 回显当前排序。
+    onHeaderCell: () => ({
+      'aria-sort': (active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none') as
+        | 'ascending'
+        | 'descending'
+        | 'none',
+      'aria-label': copy.sortColumnLabel(label, direction),
+      tabIndex: 0,
+      style: { cursor: 'pointer' },
+      onClick: () => onSort(field),
+      onKeyDown: (event: KeyboardEvent<HTMLTableCellElement>) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onSort(field);
+      },
+    }),
+  };
+}
+
 /** 盘点差异：P18 1280 列宽预算、单号完整换行不截断、商品规格；固定列只保留完整性。 */
-export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
+export function varianceColumns(options: {
+  params?: ListParams;
+  onSort?: (field: VarianceSortField) => void;
+} = {}): ProColumns<ReportCountVarianceRow>[] {
+  const params = options.params ?? {};
   const fields = new Map(listFields['report-count-variance'].map((field) => [field.key, field])),
     value = (key: string, row: ReportCountVarianceRow) => {
       const field = fields.get(key);
@@ -451,16 +507,15 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
     });
   return [
     {
-      title: fields.get('countDate')!.label,
+      ...varianceSortHeader('countDate', fields.get('countDate')!.label, params, options.onSort),
       dataIndex: 'countDate',
       key: 'countDate',
       width: 88,
-      sorter: true,
       // 盘点日期是业务日（YYYY-MM-DD），不按时间戳补 00:00:00，避免 1280 截断。
       render: (_: unknown, row: ReportCountVarianceRow) => row.countDate,
     },
     {
-      title: fields.get('documentNo')!.label,
+      ...varianceSortHeader('documentNo', fields.get('documentNo')!.label, params, options.onSort),
       dataIndex: 'documentNo',
       key: 'documentNo',
       width: 104,
@@ -484,7 +539,7 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
       render: (_: unknown, row: ReportCountVarianceRow) => value('countKindLabel', row),
     },
     {
-      title: fields.get('warehouseName')!.label,
+      ...varianceSortHeader('warehouseCode', fields.get('warehouseName')!.label, params, options.onSort),
       dataIndex: 'warehouseName',
       key: 'warehouseName',
       width: 80,
@@ -493,7 +548,7 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
         stacked(value('warehouseName', row), value('ownerName', row)),
     },
     {
-      title: fields.get('productName')!.label,
+      ...varianceSortHeader('productCode', fields.get('productName')!.label, params, options.onSort),
       dataIndex: 'productName',
       key: 'productName',
       width: 96,
@@ -524,6 +579,7 @@ export function varianceColumns(): ProColumns<ReportCountVarianceRow>[] {
       fixed: 'right',
     },
     hidden('ownerName'),
+    { ...hidden('productModel'), hideInSetting: true },
     hidden('bookGrams'),
     hidden('actualGrams'),
     hidden('differenceGrams'),

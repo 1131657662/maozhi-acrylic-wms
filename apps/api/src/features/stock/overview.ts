@@ -50,6 +50,7 @@ export async function readStockOverview(
       tx,
       pairs.map((pair) => ({
         warehouseCode: pair.warehouseCode,
+        ownerCode: pair.ownerCode,
         productCode: pair.productCode,
         aggregate: pair.aggregate,
         ...(pair.sourceRow === undefined ? {} : { sourceRow: pair.sourceRow }),
@@ -59,7 +60,6 @@ export async function readStockOverview(
     );
     const warehouseMap = new Map<string, GroupAccumulator>();
     const ownerMap = new Map<string, GroupAccumulator>();
-    const pairOwners = new Map<string, Set<string>>();
     const total = {
       onHand: zero(),
       pending: zero(),
@@ -82,9 +82,6 @@ export async function readStockOverview(
       accumulate(warehouse, cell, cellPending);
       const owner = groupAccumulator(ownerMap, cell.ownerCode);
       accumulate(owner, cell, cellPending);
-      const owners = pairOwners.get(pairKey(cell)) ?? new Set<string>();
-      owners.add(cell.ownerCode);
-      pairOwners.set(pairKey(cell), owners);
       total.onHand = addQuantity(total.onHand, cell.total);
       total.pending = addQuantity(total.pending, cellPending);
       total.available = subtractQuantity(addQuantity(total.available, cell.total), cellPending);
@@ -110,11 +107,10 @@ export async function readStockOverview(
       total.aging = addAging(total.aging, aging);
       const warehouse = groupAccumulator(warehouseMap, pair.warehouseCode);
       warehouse.aging = addAging(warehouse.aging, aging);
-      for (const ownerCode of pairOwners.get(pairKey(pair)) ?? [])
-        groupAccumulator(ownerMap, ownerCode).aging = addAging(
-          groupAccumulator(ownerMap, ownerCode).aging,
-          aging,
-        );
+      groupAccumulator(ownerMap, pair.ownerCode).aging = addAging(
+        groupAccumulator(ownerMap, pair.ownerCode).aging,
+        aging,
+      );
     }
     const warehouseMaster = await warehouseMasterRows(tx);
     const ownerMaster = await ownerMasterRows(tx);
@@ -223,6 +219,7 @@ interface Aging {
 }
 interface PairAccumulator {
   warehouseCode: string;
+  ownerCode: string;
   productCode: string;
   aggregate: { packages: number; grams: number };
   sourceRow?: unknown;
@@ -281,8 +278,8 @@ function addAging(left: Aging, right: { agingBuckets: readonly number[]; unaging
 function cellKey(cell: Pick<CellBalance, 'warehouseCode' | 'ownerCode' | 'productCode'>): string {
   return JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
 }
-function pairKey(pair: Pick<PairAccumulator, 'warehouseCode' | 'productCode'>): string {
-  return JSON.stringify([pair.warehouseCode, pair.productCode]);
+function pairKey(pair: Pick<PairAccumulator, 'warehouseCode' | 'ownerCode' | 'productCode'>): string {
+  return JSON.stringify([pair.warehouseCode, pair.ownerCode, pair.productCode]);
 }
 function accumulate(group: GroupAccumulator, cell: CellBalance, cellPending: Quantity): void {
   group.packages += cell.total.packages;
@@ -378,7 +375,7 @@ function pendingQuantity(value: PendingLayers | undefined): Quantity {
 function aggregatePairs(cells: CellBalance[]): PairAccumulator[] {
   const pairs = new Map<string, PairAccumulator>();
   for (const cell of cells) {
-    const key = pairKey(cell);
+    const key = cellKey(cell);
     const current = pairs.get(key);
     if (current) {
       current.aggregate.packages += cell.aggregate.packages;
@@ -388,6 +385,7 @@ function aggregatePairs(cells: CellBalance[]): PairAccumulator[] {
     }
     pairs.set(key, {
       warehouseCode: cell.warehouseCode,
+      ownerCode: cell.ownerCode,
       productCode: cell.productCode,
       aggregate: { packages: cell.aggregate.packages, grams: cell.aggregate.weightGrams },
       ...(cell.sourceRow === undefined ? {} : { sourceRow: cell.sourceRow }),

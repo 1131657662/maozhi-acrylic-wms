@@ -9,7 +9,8 @@ import {
 import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { activeTrip, loadTrip, requireP51, type TripRow } from './policy.ts';
+import { p61Ready } from '../../db/schema-support.ts';
+import { activeTrip, loadTrip, requireP51, tripRowFromDb, tripSelect, type TripRow } from './policy.ts';
 
 function tripFromRow(
   row: TripRow,
@@ -21,6 +22,7 @@ function tripFromRow(
     tripNo: row.tripNo,
     status: row.status,
     vehicleNo: row.vehicleNo,
+    containerNo: row.containerNo,
     vehicleId: row.vehicleId,
     businessDate: row.businessDate,
     openedBy: row.openedBy,
@@ -124,32 +126,15 @@ function pickTotals(trip: TripRow, totals: TripTotals): { packages: number; weig
 export async function tripList(db: Database, orderId: string) {
   await requireP51(db);
   const order = await getOrder(db, orderId);
+  const containerReady = await p61Ready(db);
   const rows = await db.all(
-    `SELECT t.id,t.order_id AS orderId,t.trip_no AS tripNo,t.status,t.vehicle_no AS vehicleNo,
-      t.vehicle_id AS vehicleId,t.business_date AS businessDate,t.opened_by AS openedBy,t.opened_at AS openedAt,
-      t.closed_by AS closedBy,t.closed_at AS closedAt,t.cancel_reason AS cancelReason,s.id AS shipmentId
-     FROM outbound_trips t LEFT JOIN outbound_shipments s ON s.trip_id=t.id
-     WHERE t.order_id=? ORDER BY t.trip_no`,
+    `${tripSelect(containerReady)} WHERE t.order_id=? ORDER BY t.trip_no`,
     [orderId],
   );
   const ids = rows.map((row) => String(row.id));
   const totals = await tripTotals(db, ids);
   const items = rows.map((row) => {
-    const trip: TripRow = {
-      id: String(row.id),
-      orderId: String(row.orderId),
-      tripNo: Number(row.tripNo),
-      status: String(row.status) as TripRow['status'],
-      vehicleNo: String(row.vehicleNo),
-      vehicleId: row.vehicleId == null ? null : String(row.vehicleId),
-      businessDate: row.businessDate == null ? null : String(row.businessDate),
-      openedBy: String(row.openedBy),
-      openedAt: String(row.openedAt),
-      closedBy: row.closedBy == null ? null : String(row.closedBy),
-      closedAt: row.closedAt == null ? null : String(row.closedAt),
-      cancelReason: row.cancelReason == null ? null : String(row.cancelReason),
-      shipmentId: row.shipmentId == null ? null : String(row.shipmentId),
-    };
+    const trip: TripRow = tripRowFromDb(row);
     return tripFromRow(trip, pickTotals(trip, totals.get(trip.id)!));
   });
   const current = items.find((trip) => ['loading', 'weight_pending'].includes(trip.status)) ?? null;
@@ -159,6 +144,7 @@ export async function tripList(db: Database, orderId: string) {
     nextTripNo: items.reduce((max, trip) => Math.max(max, trip.tripNo), 0) + 1,
     revision: order.revision,
     digest: order.digest,
+    containerReady,
   });
 }
 

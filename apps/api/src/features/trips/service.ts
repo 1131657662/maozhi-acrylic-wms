@@ -6,6 +6,7 @@ import {
   tripSaveInputSchema,
   tripStartInputSchema,
   tripVehicleInputSchema,
+  normalizeContainerNo,
   type Detail,
   type TripLineInput,
 } from '@wms/contracts';
@@ -17,15 +18,19 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { resolveDocumentVehicle, recordVehicleUse } from '../master-data/vehicles.ts';
+import { p61Ready } from '../../db/schema-support.ts';
 import { tripDetail, tripList } from './read.ts';
 import {
   activeTrip,
+  assertTripContainerWritable,
   assertTripEditable,
   assertTripEmpty,
   assertTripOrder,
   loadTrip,
   nextTripNo,
   requireP51,
+  resolveTripContainer,
+  resolveWritableContainer,
 } from './policy.ts';
 
 function tripInputError(fields: Array<{ path: (string | number)[]; message: string }>): never {
@@ -93,22 +98,32 @@ export async function startTrip(db: Database, orderId: string, raw: unknown, key
         tripId: active.id,
         tripNo: active.tripNo,
       });
+    const containerReady = await p61Ready(tx);
+    const tripNo = await nextTripNo(tx, orderId);
+    const containerNo = await resolveTripContainer(tx, orderId, tripNo, input.containerNo, containerReady);
     const vehicleNo = input.vehicleNo ?? order.vehicleNo;
     let vehicleId = order.vehicleId ?? null;
     if (input.vehicleNo && input.vehicleNo !== order.vehicleNo)
       vehicleId = await useVehicle(tx, order, input.vehicleNo, actor);
-    const tripNo = await nextTripNo(tx, orderId);
     const id = randomUUID();
-    await tx.run(
-      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
-       VALUES(?,?,?,'loading',?,?,?,?)`,
-      [id, orderId, tripNo, vehicleNo, vehicleId, actor.username, sqlDate(new Date().toISOString())],
-    );
+    const openedAt = sqlDate(new Date().toISOString());
+    if (containerReady)
+      await tx.run(
+        `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at,container_no)
+         VALUES(?,?,?,'loading',?,?,?,?,?)`,
+        [id, orderId, tripNo, vehicleNo, vehicleId, actor.username, openedAt, containerNo],
+      );
+    else
+      await tx.run(
+        `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
+         VALUES(?,?,?,'loading',?,?,?,?)`,
+        [id, orderId, tripNo, vehicleNo, vehicleId, actor.username, openedAt],
+      );
     await audit(tx, actor, {
       action: 'outbound.trip.open',
       targetId: orderId,
       before: { revision: order.revision, activeTripId: null },
-      after: { tripId: id, tripNo, vehicleNo, status: 'loading' },
+      after: { tripId: id, tripNo, vehicleNo, containerNo, status: 'loading' },
     });
     const result = await tripList(tx, orderId);
     await saveCommand(tx, 'outbound.trip.open', key, { orderId, ...input }, actor, result);
@@ -142,13 +157,20 @@ export async function saveTrip(
     checkRevision(order, input);
     const trip = await loadTrip(tx, orderId, tripId, true);
     assertTripEditable(trip);
-    normalizeTripLines(order, input.lines);
-    const anyPending = input.lines.some((line) => line.disposition === 'weight_pending');
-    if (input.status === 'weight_pending' && !anyPending)
-      throw new AppError('TRIP_NOT_READY', '没有待补重量的行，不能保存为待补重量', 422);
-    const status = anyPending ? 'weight_pending' : (input.status ?? 'loading');
+    const containerReady = await p61Ready(tx);
+    const containerNo = resolveWritableContainer(input.containerNo, containerReady);
+    const hasLines = input.lines !== undefined;
+    const lines = input.lines ?? [];
+    let status = trip.status;
+    if (hasLines) {
+      normalizeTripLines(order, lines);
+      const anyPending = lines.some((line) => line.disposition === 'weight_pending');
+      if (input.status === 'weight_pending' && !anyPending)
+        throw new AppError('TRIP_NOT_READY', '没有待补重量的行，不能保存为待补重量', 422);
+      status = anyPending ? 'weight_pending' : (input.status ?? 'loading');
+    }
     const now = sqlDate(new Date().toISOString());
-    for (const line of input.lines) {
+    for (const line of lines) {
       await tx.run(
         `INSERT INTO outbound_trip_lines(trip_id,order_id,line_id,disposition,packages,weight_grams,
           not_shipped_reason,version,updated_by,updated_at)
@@ -169,16 +191,19 @@ export async function saveTrip(
         ],
       );
     }
-    await tx.run('UPDATE outbound_trips SET status=? WHERE id=?', [status, trip.id]);
+    if (hasLines) await tx.run('UPDATE outbound_trips SET status=? WHERE id=?', [status, trip.id]);
+    if (containerReady && containerNo !== undefined)
+      await tx.run('UPDATE outbound_trips SET container_no=? WHERE id=?', [containerNo, trip.id]);
     await audit(tx, actor, {
       action: 'outbound.trip.draft',
       targetId: orderId,
-      before: { tripId: trip.id, tripNo: trip.tripNo, status: trip.status },
+      before: { tripId: trip.id, tripNo: trip.tripNo, containerNo: trip.containerNo, status: trip.status },
       after: {
         tripId: trip.id,
         tripNo: trip.tripNo,
+        containerNo: containerReady && containerNo !== undefined ? containerNo : trip.containerNo,
         status,
-        lines: input.lines.map((line) => ({
+        lines: input.lines?.map((line) => ({
           lineId: line.lineId,
           disposition: line.disposition,
           packages: line.actualPackages,
@@ -226,8 +251,20 @@ export async function cancelTrip(
     await audit(tx, actor, {
       action: 'outbound.trip.cancel',
       targetId: orderId,
-      before: { tripId: trip.id, tripNo: trip.tripNo, status: trip.status, vehicleNo: trip.vehicleNo },
-      after: { tripId: trip.id, tripNo: trip.tripNo, status: 'cancelled', reason: input.reason },
+      before: {
+        tripId: trip.id,
+        tripNo: trip.tripNo,
+        status: trip.status,
+        vehicleNo: trip.vehicleNo,
+        containerNo: trip.containerNo,
+      },
+      after: {
+        tripId: trip.id,
+        tripNo: trip.tripNo,
+        containerNo: trip.containerNo,
+        status: 'cancelled',
+        reason: input.reason,
+      },
     });
     const result = await tripList(tx, orderId);
     await saveCommand(tx, 'outbound.trip.cancel', key, { orderId, tripId, ...input }, actor, result);
@@ -260,7 +297,14 @@ export async function changeTripVehicle(
     assertTripOrder(tx, orderId, order);
     checkRevision(order, input);
     const current = await loadTrip(tx, orderId, tripId);
+    const containerReady = await p61Ready(tx);
+    const containerGiven = input.containerNo !== undefined;
+    const nextContainer = containerGiven ? normalizeContainerNo(input.containerNo) : null;
+    // 旧库 + 显式非空柜号先 409（schema 优先，即使车号未变化）。
+    assertTripContainerWritable(nextContainer, containerReady);
     if (input.vehicleNo === current.vehicleNo) {
+      if (containerGiven)
+        throw new AppError('TRIP_VEHICLE_UNCHANGED', '车号未变化，请直接修改当前趟柜号', 422);
       const unchanged = await tripDetail(tx, orderId, tripId);
       await saveCommand(tx, 'outbound.trip.vehicle', key, { orderId, tripId, ...input }, actor, unchanged);
       return unchanged;
@@ -283,11 +327,19 @@ export async function changeTripVehicle(
        WHERE trip_id=? AND status='open'`,
       [actor.username, now, now, trip.id],
     );
-    await tx.run(
-      `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
-       VALUES(?,?,?,'loading',?,?,?,?)`,
-      [newTripId, orderId, newTripNo, input.vehicleNo, vehicle.id, actor.username, now],
-    );
+    const newTripContainer = nextContainer ?? null;
+    if (containerReady)
+      await tx.run(
+        `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at,container_no)
+         VALUES(?,?,?,'loading',?,?,?,?,?)`,
+        [newTripId, orderId, newTripNo, input.vehicleNo, vehicle.id, actor.username, now, newTripContainer],
+      );
+    else
+      await tx.run(
+        `INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,vehicle_id,opened_by,opened_at)
+         VALUES(?,?,?,'loading',?,?,?,?)`,
+        [newTripId, orderId, newTripNo, input.vehicleNo, vehicle.id, actor.username, now],
+      );
     await tx.run('UPDATE outbound_orders SET vehicle_no=?,vehicle_id=?,revision=revision+1 WHERE id=?', [
       input.vehicleNo,
       vehicle.id,
@@ -312,13 +364,19 @@ export async function changeTripVehicle(
     await audit(tx, actor, {
       action: 'outbound.trip.vehicle-change',
       targetId: orderId,
-      before: { tripId: trip.id, tripNo: trip.tripNo, vehicleNo: trip.vehicleNo },
+      before: {
+        tripId: trip.id,
+        tripNo: trip.tripNo,
+        vehicleNo: trip.vehicleNo,
+        oldContainerNo: trip.containerNo,
+      },
       after: {
         tripId: newTripId,
         tripNo: newTripNo,
         oldTripId: trip.id,
         oldTripNo: trip.tripNo,
         vehicleNo: input.vehicleNo,
+        containerNo: newTripContainer,
         oldVehicleNo: trip.vehicleNo,
         status: 'loading',
         reason: input.reason ?? null,

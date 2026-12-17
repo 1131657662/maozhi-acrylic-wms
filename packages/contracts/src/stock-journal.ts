@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { ownerFilterFields } from './owner-filter.ts';
 import { reportKpiSchema } from './report-envelope.ts';
 import { reportWatermarksSchema } from './report-view.ts';
+import { reportDimensionFields } from './report-interactions.ts';
+import { reportDateRangeIssue } from './report-query.ts';
 
 export const journalQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 export const journalSchema = z.array(
@@ -35,6 +37,11 @@ export const journalSchema = z.array(
  * 不改表/迁移/写链；筛选、分页、排序、asOf 与报表统一信封同快照。
  */
 export const stockJournalLayerSchema = z.enum(['all', 'aggregate', 'bucket']);
+/**
+ * R05（P20 冻结口径）：库存流水不新增「撤销(reversal)」筛选，值域保持 inbound/outbound/
+ * correction/adjustment/stocktake/import/unknown；旧流水 URL 的 `types=reversal` 由 Web 提示并
+ * 规范化，不发送到本接口；直接传给本 schema 仍为非法（422），避免扩大流水类型口径。
+ */
 export const stockJournalTypeSchema = z.enum([
   'inbound',
   'outbound',
@@ -49,6 +56,9 @@ export const stockJournalReportQuerySchema = z
     fromDay: z.iso.date(),
     toDay: z.iso.date(),
     ...ownerFilterFields,
+    // P20（S10/N05）：精确过滤与旧模糊 `warehouse`/`product` 并存并按 AND 生效；
+    // `owner` 本来就是货主编码精确过滤。`warehouseCodes`/`productCode` 与报表/库存查询同名。
+    ...reportDimensionFields,
     warehouse: z.string().trim().max(200).default(''),
     product: z.string().trim().max(200).default(''),
     layer: stockJournalLayerSchema.default('all'),
@@ -73,10 +83,11 @@ export const stockJournalReportQuerySchema = z
     direction: z.enum(['asc', 'desc']).default('desc'),
     asOf: z.iso.datetime({ offset: true }).optional(),
   })
-  .refine(
-    (q) => q.fromDay <= q.toDay && Date.parse(q.toDay) - Date.parse(q.fromDay) <= 366 * 86400000,
-    '请选择不超过 367 天的有效日期范围',
-  );
+  .superRefine((q, ctx) => {
+    // N16：倒置/超长分别提示；未来日期由 reader 的 REPORT_FUTURE 校验。
+    const issue = reportDateRangeIssue(q.fromDay, q.toDay);
+    if (issue) ctx.addIssue({ code: 'custom', message: issue, path: ['fromDay'] });
+  });
 export type StockJournalReportQuery = z.infer<typeof stockJournalReportQuerySchema>;
 export const stockJournalReportRowSchema = z.strictObject({
   id: z.string(),

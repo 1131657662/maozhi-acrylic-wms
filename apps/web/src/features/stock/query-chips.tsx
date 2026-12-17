@@ -172,7 +172,13 @@ export function StockQueryChips({
       ? [{ key: 'weight-max', text: `吨数 ≤ ${tonnes(Number(params.weightGramsMax))}`, remove: () => remove({ weightGramsMax: '' }) }]
       : []),
     ...(params.agingBucket
-      ? [{ key: 'aging', text: `库龄：${AGING_LABELS[params.agingBucket] ?? params.agingBucket}`, remove: () => remove({ agingBucket: '' }) }]
+      ? [
+          {
+            key: 'aging',
+            text: `库龄：${AGING_LABELS[params.agingBucket] ?? '未识别的库龄档'}`,
+            remove: () => remove({ agingBucket: '' }),
+          },
+        ]
       : []),
     ...(params.hasUnaging === '1' ? [{ key: 'unaging', text: '只看不可归龄', remove: () => remove({ hasUnaging: '' }) }] : []),
     ...(params.lastMovementFrom || params.lastMovementTo
@@ -202,13 +208,26 @@ export function StockQueryChips({
       ? [
           {
             key: 'view',
-            text: `视图：${params.view === 'by-product' ? copy.view.product : copy.view.warehouse}`,
+            text: `视图：${
+              params.view === 'by-product'
+                ? copy.view.product
+                : params.view === 'by-warehouse'
+                  ? copy.view.warehouse
+                  : '未识别的视图'
+            }`,
             remove: () => remove({ view: '' }),
           },
         ]
       : []),
     ...(params.split
-      ? [{ key: 'split', text: `分行：${SPLIT_LABELS[params.split] ?? params.split}`, remove: () => remove({ split: '' }) }]
+      ? [
+          {
+            key: 'split',
+            // 异常/旧链接的 split（如 split=product）不得把内部原值直接外显；仅已知分行显示业务名称。
+            text: `分行：${SPLIT_LABELS[params.split] ?? '未识别的分行方式'}`,
+            remove: () => remove({ split: '' }),
+          },
+        ]
       : []),
     ...(params.layer && params.layer !== 'all'
       ? [

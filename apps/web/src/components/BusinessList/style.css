@@ -130,21 +130,39 @@
  * 不改变其他列表页的阅读节奏；不删除筛选/列设置/汇总/已选/表格功能。
  */
 .stock-query-page .wms-page-shell {
-  padding-block: var(--wms-space-8) !important;
+  padding-block: var(--wms-space-4) !important;
 }
 .stock-query-page .wms-page-shell > header {
-  margin-bottom: var(--wms-space-8) !important;
+  align-items: center;
+  margin-bottom: var(--wms-space-4) !important;
+}
+/* P20 F-01：1280/1440 首屏行数——页头标题与说明同行，不隐藏说明、不缩字号。 */
+.stock-query-page .wms-page-shell > header > div:first-child {
+  align-items: baseline;
+  column-gap: var(--wms-space-8);
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  row-gap: var(--wms-space-4);
+}
+.stock-query-page .wms-page-shell > header > div:first-child > div:last-child {
+  margin-top: 0 !important;
 }
 .stock-query-page .business-list {
-  gap: var(--wms-space-8) !important;
+  gap: var(--wms-space-4) !important;
 }
 .stock-query-page [data-testid='list-filters'] .ant-card-body {
-  padding-block: var(--wms-space-8) !important;
-  padding-inline: var(--wms-space-16) !important;
+  padding-block: var(--wms-space-4) !important;
+  /* P20 Wave 7 V03：筛选行按钮回到默认尺寸后，筛选卡横向留白与纵向一致收至 4px token，
+   * 为 1280 单行保留搜索主宽（不改纵向留白与首屏行数）。 */
+  padding-inline: var(--wms-space-4) !important;
+}
+.stock-query-page .business-list-results {
+  gap: var(--wms-space-4) !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-pro-table-list-toolbar-container {
-  height: 34px !important;
-  min-height: 34px !important;
+  height: 30px !important;
+  min-height: 30px !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-thead > tr > th {
   padding-block: 0 !important;
@@ -178,11 +196,8 @@
   line-height: 16px;
   font-size: var(--wms-font-size-auxiliary);
 }
-.stock-query-page .stock-query-filter-row .ant-select,
-.stock-query-page .stock-query-filter-row .ant-input-affix-wrapper {
-  flex: 0 1 auto;
-  min-width: 0;
-}
+/* V03（Wave 7 T6R）：筛选控件宽度/防压窄规则统一在 styles/p20-visual.css 的 .p20-filter-field 中声明，
+ * 此处不再保留允许筛选控件被 flex 压窄的旧规则。 */
 .business-preview-title {
   display: inline-flex;
   align-items: center;

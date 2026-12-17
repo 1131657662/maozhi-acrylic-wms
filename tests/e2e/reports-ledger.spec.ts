@@ -45,6 +45,23 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
         : kpiValue(data, kpiKey);
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expected);
   }
+  // 独立审查 06：流水重量主值标题明确吨单位，副行只列包数、不重复同一吨数。
+  for (const [key, label] of [
+    ['inboundGrams', '本期入库（吨）'],
+    ['outboundGrams', '本期出库（吨）'],
+    ['closingGrams', '期末结存（吨）'],
+  ]) {
+    const card = page.locator(`[data-kpi-key="${key}"]`);
+    await expect(card).toContainText(label);
+    const value = await card.locator('[data-kpi-value]').innerText();
+    const text = await card.innerText();
+    if (value !== '—') expect(text.split(value).length - 1).toBe(1);
+    await expect(card).toContainText('包');
+  }
+  await expect(page.locator('[data-kpi-key="inboundGrams"] a')).toHaveAttribute(
+    'aria-label',
+    /本期入库（吨） .* 吨，查看入库明细/,
+  );
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
   await expect(page.getByTestId('report-watermarks')).toContainText('流水水位');
   await expect(page.getByTestId('report-related')).toBeVisible();
@@ -86,9 +103,27 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
   await expect(drawer).not.toContainText(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/);
   await expect(drawer).toContainText(listTime(item.createdAt));
   await expect(drawer).toContainText('库存流水依据');
-  await expect(page.getByTestId('journal-drawer-before')).toContainText(/包 \/|件 \/|—/);
-  await expect(page.getByTestId('journal-drawer-delta')).toContainText(/包 \/|件 \//);
-  await expect(page.getByTestId('journal-drawer-after')).toContainText(/包 \/|件 \/|—/);
+  // P20 V09/F-04：流水抽屉前后值/本次变动吨主包副（吨4位、包/件整数、正负号保留）。
+  const unit = item.inventoryLayer === 'bucket' ? '件' : '包';
+  const signed = (value: number, text: string) => (value > 0 ? `+${text}` : text);
+  const quantityText = (packages: number | null, grams: number | null) =>
+    packages === null && grams === null
+      ? '—'
+      : `${grams === null ? '—' : `${tonnes(grams)} 吨`} / ${
+          packages === null ? '—' : `${packages} ${unit}`
+        }`;
+  await expect(page.getByTestId('journal-drawer-before')).toHaveText(
+    quantityText(item.beforePackages, item.beforeGrams),
+  );
+  await expect(page.getByTestId('journal-drawer-delta')).toHaveText(
+    `${signed(item.gramsDelta, tonnes(item.gramsDelta))} 吨 / ${signed(
+      item.packagesDelta,
+      String(item.packagesDelta),
+    )} ${unit}`,
+  );
+  await expect(page.getByTestId('journal-drawer-after')).toHaveText(
+    quantityText(item.afterPackages, item.afterGrams),
+  );
   await expect(drawer).toContainText('来源单');
   await expect(drawer).toContainText(item.sourceNo || '未关联来源单');
   await expect(drawer).toContainText('依据 / 原因');
@@ -155,6 +190,21 @@ test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持�
   await expect(layerDropdown).toHaveCount(1);
   const layerOption = layerDropdown.locator('.ant-select-item-option').filter({ hasText: '件重桶层' });
   await expect(layerOption).toBeVisible();
+  // 等待 antd 下拉入场动画真正结束（ant-slide-up-appear/enter 类已移除且无运行中的动画），
+  // 避免点击落在动画中的选项上只获得 active 而不触发选中（T113-F-01）。
+  await expect
+    .poll(
+      () =>
+        layerDropdown.evaluate((el) => {
+          const classes = typeof el.className === 'string' ? el.className : '';
+          const moving = el
+            .getAnimations({ subtree: true })
+            .some((animation) => animation.pending || animation.playState === 'running');
+          return !/ant-slide-up-(appear|enter)/.test(classes) && !moving;
+        }),
+      { message: '库存层下拉入场动画尚未结束', timeout: 10000 },
+    )
+    .toBe(true);
   const layerRequest = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith('/web/stock/journal') &&

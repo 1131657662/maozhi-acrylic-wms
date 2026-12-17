@@ -27,7 +27,8 @@ export const stockMovementOperations: Operation[] = [
     channel: 'web',
     query: stockMovementQuerySchema,
     response: stockMovementPageSchema,
-    summary: '库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品',
+    summary:
+      '库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品；P20（N05）：evidence 链接补 owner 与精确 owner/warehouse/product 参数（旧 warehouseCode/ownerCode 别名保留）',
   },
   {
     method: 'get',
@@ -36,7 +37,7 @@ export const stockMovementOperations: Operation[] = [
     query: stockOverviewQuerySchema,
     response: stockOverviewSchema,
     summary:
-      '库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示',
+      '库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示；P20（N01）：库龄按仓库+货主+商品隔离，最近流水 evidence 补 owner 与精确参数',
   },
   {
     method: 'get',
@@ -44,7 +45,8 @@ export const stockMovementOperations: Operation[] = [
     channel: 'web',
     query: stockWarehouseDetailQuerySchema,
     response: stockWarehouseDetailSchema,
-    summary: '仓库库存详情：全仓 KPI/商品×货主行/当前页合计/库龄/最近变动（只读同快照）',
+    summary:
+      '仓库库存详情：全仓 KPI/商品×货主行/当前页合计/库龄/最近变动（只读同快照）；P20（N01/N05）：库龄按仓库+货主+商品隔离；查询支持精确 productCode 与模糊 product 并存，最近流水应用商品筛选，evidence 链接补 owner 与精确参数',
   },
   {
     method: 'get',
@@ -52,6 +54,7 @@ export const stockMovementOperations: Operation[] = [
     channel: 'web',
     query: stockProductDetailQuerySchema,
     response: stockProductDetailSchema,
-    summary: '商品库存详情：跨仓分布/件重桶明细/待发明细/最近流水（只读同快照，仅实桶）',
+    summary:
+      '商品库存详情：跨仓分布/件重桶明细/待发明细/最近流水（只读同快照，仅实桶）；P20（N01）：库龄按仓库+货主+商品隔离',
   },
 ];

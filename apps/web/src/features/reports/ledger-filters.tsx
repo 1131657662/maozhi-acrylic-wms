@@ -8,12 +8,14 @@ import { Button, Drawer, Input, Select } from 'antd';
 import { useState } from 'react';
 import { stockJournalTypeLabels } from '@wms/contracts';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { businessCopy } from '../../business-copy';
 import { spacing } from '../../theme/design-tokens';
 import { dateRangeFor, stockLedgerDefaults } from './date-presets';
 import { chartCopy } from './chart-copy';
 import { reportInteractionCopy as copy } from './interaction-copy';
 import type { ListParams } from '../web-lists/keys';
+import { ReportViewMenu } from './report-view-menu';
 
 const layerOptions = [
   { value: 'all', label: copy.ledgerLayerAll },
@@ -97,7 +99,7 @@ function LedgerMoreFilters({ open, onClose, state }: { open: boolean; onClose: (
  * 库存流水筛选：时间范围/仓库/商品保持在快捷条件最多两行；层、业务类型与来源单号进「更多筛选」。
  * 分页、排序与层写入 URL，与报表读模型使用同一组参数。
  */
-export function LedgerFilters({ state }: { state: ListState }) {
+export function LedgerFilters({ state, views }: { state: ListState; views?: ListViewModel }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const initial = {
     periodPreset: initialPreset(state),
@@ -107,6 +109,7 @@ export function LedgerFilters({ state }: { state: ListState }) {
   };
   return (
     <>
+      {views && <ReportViewMenu model={views} state={state} />}
       <QueryFilter<Record<string, unknown>>
         key={JSON.stringify(initial)}
         initialValues={initial}
@@ -124,6 +127,7 @@ export function LedgerFilters({ state }: { state: ListState }) {
           state.searchFor({
             ...stockLedgerDefaults(),
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
           })
         }
         submitter={{
@@ -143,15 +147,16 @@ export function LedgerFilters({ state }: { state: ListState }) {
             toDay: range[1],
             warehouse: String(values.warehouse ?? ''),
             product: String(values.product ?? ''),
+            ...(state.params.warehouseCodes ? { warehouseCodes: state.params.warehouseCodes } : {}),
+            ...(state.params.productCode ? { productCode: state.params.productCode } : {}),
             ...(state.params.layer && state.params.layer !== 'all' ? { layer: state.params.layer } : {}),
             ...(state.params.types ? { types: state.params.types } : {}),
             ...(state.params.sourceNo ? { sourceNo: state.params.sourceNo } : {}),
-          };
-          state.searchFor({
-            ...query,
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
             page: '1',
-          });
+          };
+          state.searchFor(query);
         }}
       >
         <ProFormSelect

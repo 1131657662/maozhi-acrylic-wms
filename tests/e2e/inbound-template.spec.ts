@@ -59,6 +59,8 @@ for (const entry of ['list', 'detail'] as const)
       if (entry === 'list') await page.getByRole('button', { name: '更多 ▾' }).click();
       await page.getByRole('link', { name: entry === 'list' ? '复制为新单' : '以此单为模板新建', exact: true }).click();
       await expect(page).toHaveURL('/inbound/new?from=' + source.id);
+      // P21：复制历史入库新建时清空柜号（字段在首屏车号旁），不把原单柜号带入新单。
+      await expect(page.getByLabel('柜号（选填）', { exact: true })).toHaveValue('');
       // P15-C：模板带入的已填值自动展开补充信息；折叠再展开不丢值。
       await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'true');
       await openSupplement(page);
@@ -109,6 +111,27 @@ for (const entry of ['list', 'detail'] as const)
       await db.close();
     }
   });
+
+test('复制历史入库清空柜号且不因柜号触发补充信息展开', async ({ page }) => {
+  const db = e2eDatabase();
+  try {
+    const cell = await inventoryCell(db);
+    const response = await post(page, '/inbound', {
+      supplierCode: 'DEMO-SUPPLIER',
+      warehouseCode: cell.warehouseCode,
+      containerNo: '仅柜号-模板',
+      lines: [{ productCode: cell.productCode, packages: 1, weightGrams: 100000 }],
+    });
+    expect(response.status()).toBe(200);
+    const source = (await response.json()).data;
+    await page.goto('/inbound/new?from=' + source.id);
+    await expect(page.getByLabel('柜号（选填）', { exact: true })).toHaveValue('');
+    await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.receipt-supplement')).not.toContainText('柜号');
+  } finally {
+    await db.close();
+  }
+});
 
 test('已停用的模板商品保留在原行且阻止提交', async ({ page }) => {
   const db = e2eDatabase();

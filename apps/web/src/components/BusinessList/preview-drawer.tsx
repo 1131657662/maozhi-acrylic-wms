@@ -40,6 +40,8 @@ interface Props {
   lineRows: Record<string, ReactNode>[];
   /** 有效数量读不到时的显式提示（含重试），预览不得把未知画成 0 或「暂无」。 */
   notice?: ReactNode;
+  /** P21：facts 与商品明细之间的可选区块（如出库「发货趟次」）；不传时页面零变化。 */
+  extra?: ReactNode;
   memo?: ReactNode;
   footer: ReactNode;
 }
@@ -63,6 +65,7 @@ export function ListPreviewDrawer({
   lineColumns,
   lineRows,
   notice,
+  extra,
   memo,
   footer,
 }: Props) {
@@ -107,6 +110,7 @@ export function ListPreviewDrawer({
               column={{ xs: 1, sm: 2, md: 2 }}
               items={facts.map((fact) => ({ key: fact.label, label: fact.label, children: fact.value || '—' }))}
             />
+            {extra != null && <div style={{ width: '100%' }}>{extra}</div>}
             <section>
               <h3 className="business-preview-section-title">{lineTitle}</h3>
               <Table

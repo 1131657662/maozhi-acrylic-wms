@@ -20,7 +20,8 @@ function expectedKpi(
   const kpi = data.summary.kpis.find((item) => item.key === key);
   if (kpi?.value === null || kpi?.value === undefined) return '—';
   if (kpi.unit === 'grams') return tonnes(kpi.value);
-  if (kpi.unit === 'times') return kpi.value.toFixed(2);
+  // P20-27/N12：周转次数 KPI 4 位小数，与表格/导出一致。
+  if (kpi.unit === 'times') return kpi.value.toFixed(4);
   if (kpi.unit === 'days') return kpi.value.toFixed(1);
   return kpi.value.toLocaleString('zh-CN');
 }
@@ -61,9 +62,13 @@ test('P18-3 周转率：4 个整体指标（null+原因保留）、分类计数 
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expectedKpi(data, key));
 
   await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', data.viewToken);
-  // 2 个多月但仅 1 个非空周转点：紧凑状态，不画近空坐标轴。
+  // P20 R07：≥2 个月点但仅 1 个可计算点归 unverifiable（数据不足），不画近空坐标轴、不套用「完整月不足」。
   await expect(page.getByTestId('report-turnover-compact')).toBeVisible();
-  await expect(page.getByTestId('report-turnover-compact')).toContainText('不足 2 个完整月');
+  await expect(page.getByTestId('report-turnover-compact')).toContainText(
+    '可计算周转天数的月份不足 2 个（数据不足），不绘制趋势',
+  );
+  await expect(page.getByTestId('report-turnover-compact')).not.toContainText('不足 2 个完整月');
+  await expect(page.getByTestId('report-turnover-compact-reasons')).toBeVisible();
   await expect(page.getByTestId('chart')).toHaveCount(0);
   await expect(page.getByTestId('report-turnover-check')).toContainText('本期含调整');
   await expect(page.getByTestId('report-related')).toBeVisible();

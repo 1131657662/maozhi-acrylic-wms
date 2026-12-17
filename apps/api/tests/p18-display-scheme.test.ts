@@ -126,8 +126,9 @@ test('P19 060 迁移：up/down/再 up 只影响显示方案表与重量来源列
       assert.match(ddl, /estimated/);
       assert.match(ddl, /manual/);
     }
-    // down：显示方案空表时回退只删 060 结构；059 保留；再 up 结构恢复。
+    // down：先回退 061（P21，空证据），再回退 060；059 保留；再 up 结构恢复。
     await c.db.run('DELETE FROM stock_display_plan_versions');
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'stock_display_plan_versions'"), undefined);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'stock_display_plan_heads'"), undefined);
@@ -141,7 +142,8 @@ test('P19 060 迁移：up/down/再 up 只影响显示方案表与重量来源列
       (await c.db.get("SELECT state FROM schema_migrations WHERE id='060_display_scheme'"))?.state,
       'applied',
     );
-    // 060 down 守卫：已有通用显示方案版本时拒绝回退，保留历史方案。
+    // 060 down 守卫：先退 061（空证据），已有通用显示方案版本时 060 拒绝回退并保留历史方案。
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await c.db.run(
       `INSERT INTO stock_display_plan_versions(id,version_no,config_json,config_sha256,created_by,created_at)
        VALUES(UUID(),1,JSON_OBJECT(),REPEAT('c',64),'owner',UTC_TIMESTAMP(3))`,

@@ -1,7 +1,7 @@
 import { AuditOutlined } from '@ant-design/icons';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { businessCopy } from '../../business-copy';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@umijs/max';
 import { Alert, Button, Collapse, Space, Tag } from 'antd';
@@ -18,10 +18,11 @@ import { StocktakeReveal } from './reveal';
 import { StocktakeExports } from './exports';
 import { DiscoveryCreate } from './discovery-create';
 import { ListBackLink } from '../../components/BusinessList/navigation';
-import { stocktakeBucketCopy as bucketCopy, signed } from './bucket-copy';
+import { stocktakeBucketCopy as bucketCopy, signed, signedTonnes } from './bucket-copy';
 import { StocktakeKpi } from './kpi';
 import { stocktakePageCopy as copy } from './copy';
 import './stocktake.css';
+import '../../styles/p20-visual.css';
 
 function layerLabel(take: PublicStocktake) {
   return take.inventoryLayer === 'bucket' ? stocktakeCopy.layerBucket : stocktakeCopy.layerAggregate;
@@ -53,7 +54,7 @@ function summaryColumns(take: PublicStocktake) {
             { title: '差异桶数', dataIndex: 'changedCount' },
             {
               title: '差异合计',
-              render: () => `${signed(visible.packagesDelta)} 件 / ${tonnes(visible.weightDeltaGrams)} 吨`,
+              render: () => `${signedTonnes(visible.weightDeltaGrams)} 吨 / ${signed(visible.packagesDelta)} 件`,
             },
           ]
         : [
@@ -73,6 +74,17 @@ function summaryColumns(take: PublicStocktake) {
 
 export function StocktakeDetail() {
   const [voiding, setVoiding] = useState(false);
+  const voidTrigger = useRef<HTMLButtonElement>(null);
+  const closeVoid = () => {
+    setVoiding(false);
+    // 作废确认抽屉按条件卸载；关闭/取消/Esc 后在下一帧把焦点归还“作废盘点”触发按钮。
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const node = voidTrigger.current;
+        if (node?.isConnected) node.focus({ preventScroll: true });
+      }),
+    );
+  };
   const [filter, setFilter] = useState<StocktakeLineFilter>('all');
   const { id = '' } = useParams(),
     query = useQuery(stocktakeKeys.detail(id)),
@@ -91,6 +103,18 @@ export function StocktakeDetail() {
         </span>
       }
       className="business-list"
+      tags={
+        take
+          ? [
+              <Tag key="status" color={take.status === 'counting' ? 'warning' : 'default'}>
+                {stocktakeStatus[take.status]}
+              </Tag>,
+              <Tag key="layer">{layerLabel(take)}</Tag>,
+              <Tag key="scope">{bucket ? bucketCopy.scope : businessCopy.stocktakeDetail1}</Tag>,
+              <Tag key="mode">{modeLabel(take)}</Tag>,
+            ]
+          : undefined
+      }
       extra={
         <ListBackLink fallback="/stocktakes">
           <Button>返回盘点列表</Button>
@@ -100,12 +124,6 @@ export function StocktakeDetail() {
       <StocktakeQueryState query={query}>
         {take && (
           <div className="stocktake-detail-page">
-            <Space wrap size={spacing[8]}>
-              <Tag color={take.status === 'counting' ? 'warning' : 'default'}>{stocktakeStatus[take.status]}</Tag>
-              <Tag>{layerLabel(take)}</Tag>
-              <Tag>{bucket ? bucketCopy.scope : businessCopy.stocktakeDetail1}</Tag>
-              <Tag>{modeLabel(take)}</Tag>
-            </Space>
             <StocktakeKpi take={take} />
             {counting && (
               <Alert
@@ -126,25 +144,21 @@ export function StocktakeDetail() {
                 description={`作废原因：${take.closeReason ?? '—'}${visibleTake?.voidedBy ? ` · 作废人 ${visibleTake.voidedBy}` : ''}；库存未变，原始读数保留。`}
               />
             )}
-            {hidden && <Alert type="info" showIcon title={stocktakeCopy.hiddenDescription} />}
-            <Alert
-              type="info"
-              showIcon
-              title={bucket ? stocktakeCopy.bucketOnlyHint : stocktakeCopy.aggregateOnlyHint}
-            />
-            {bucket && take.visibility === 'visible' && (
-              <Alert
-                type="info"
-                showIcon
-                title={`${stocktakeCopy.bucketSummaryGain}/${stocktakeCopy.bucketSummaryLoss}：${take.changedCount} 桶 / ${signed(take.packagesDelta)} 件 / ${tonnes(take.weightDeltaGrams)} 吨`}
-              />
-            )}
+            <div className="p20-compact-meta" data-testid="stocktake-status-meta">
+              <span>{bucket ? stocktakeCopy.bucketOnlyHint : stocktakeCopy.aggregateOnlyHint}</span>
+              {hidden && <span>{stocktakeCopy.hiddenDescription}</span>}
+              {bucket && take.visibility === 'visible' && (
+                <span data-testid="stocktake-bucket-summary">
+                  {`${stocktakeCopy.bucketSummaryGain}/${stocktakeCopy.bucketSummaryLoss}：${take.changedCount} 桶 / ${signedTonnes(take.weightDeltaGrams)} 吨 / ${signed(take.packagesDelta)} 件`}
+                </span>
+              )}
+            </div>
             <Space wrap size={spacing[8]}>
               <StocktakeExports take={take} />
               {counting && take.inventoryLayer === 'aggregate' && <DiscoveryCreate id={id} />}
               {counting && hidden && <StocktakeReveal take={take} />}
               {counting && (
-                <Button danger onClick={() => setVoiding(true)}>
+                <Button ref={voidTrigger} danger onClick={() => setVoiding(true)}>
                   作废盘点
                 </Button>
               )}
@@ -196,7 +210,7 @@ export function StocktakeDetail() {
                 </div>
               </div>
             )}
-            {voiding && <VoidStocktakeDrawer take={take} onClose={() => setVoiding(false)} />}
+            {voiding && <VoidStocktakeDrawer take={take} onClose={closeVoid} />}
           </div>
         )}
       </StocktakeQueryState>

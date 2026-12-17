@@ -220,7 +220,7 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   await page.request.post(`/api/v1/web/exports/${id}/cancel`, { headers: { Origin: E2E_WEB_ORIGIN } });
 });
 
-test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车牌只在高级筛选', async ({ page }) => {
+test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车号只在高级筛选', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/outbound');
   const bar = page.getByTestId('list-filters');
@@ -233,7 +233,7 @@ test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车牌只在�
     '客户',
     '货主',
   ]);
-  await expect(bar.getByLabel('车牌')).toHaveCount(0);
+  await expect(bar.getByLabel('车号')).toHaveCount(0);
   await chooseOwner(page, bar);
   await bar.getByRole('button', { name: /查\s*询/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);

@@ -29,7 +29,7 @@ test('新建计划保留同商品两行并以两行合计进入详情', async ({
       .first()
       .click();
   }
-  await page.getByLabel('车牌', { exact: true }).fill('苏F80807');
+  await page.getByLabel('车号', { exact: true }).fill('苏F80807');
   await page.getByLabel('计划包数', { exact: true }).fill('3');
   await page.getByLabel('计划吨数', { exact: true }).fill('0.4321');
   await page.getByRole('button', { name: '复制行' }).click();

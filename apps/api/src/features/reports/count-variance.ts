@@ -221,7 +221,16 @@ function normalize(row: SourceRow): NormalizedRow {
     differencePackages,
     differenceGrams,
     direction,
-    directionLabel: direction === 'surplus' ? '盘盈' : direction === 'shortage' ? '盘亏' : '无差异',
+    // 独立审查 01 / P20 Wave 6：四态表达——未盘（未录实盘）、相符（已录且包吨均相等）、盘盈、盘亏。
+    // direction/checkState/原因/差异行/准确率口径保持不变。
+    directionLabel:
+      actualPackages === null
+        ? '未盘'
+        : direction === 'surplus'
+          ? '盘盈'
+          : direction === 'shortage'
+            ? '盘亏'
+            : '相符',
     status,
     statusLabel: status === 'completed' ? '已确认' : '待复核',
     confirmedBy: row.confirmedBy == null ? null : String(row.confirmedBy),
@@ -275,7 +284,7 @@ function summaryOf(totals: ReportCountVarianceTotals) {
         undefined,
         totals.accuracy === null
           ? `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率不可计算`
-          : `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率 ${(totals.accuracy * 100).toFixed(2)}%`,
+          : `${totals.totalLines} 行中 ${totals.differenceLines} 行 · 准确率 ${(totals.accuracy * 100).toFixed(1)}%`,
       ),
       kpi('unconfirmedDocuments', '未确认盘点单', totals.unconfirmedDocuments, 'documents'),
     ],
@@ -338,6 +347,8 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
     );
     const page = batch?.page ?? query.page,
       pageSize = batch?.size ?? query.pageSize;
+    // N11（P20）：差异方向（direction=all|surplus|shortage）与表头排序（sortBy+sortDirection）
+    // 始终分离；pageResult 只消费 page/pageSize，这里的 direction 仅满足 PageQuery 类型，不参与筛选/排序。
     const pageData = pageResult(
       reportRows.slice((page - 1) * pageSize, page * pageSize) as unknown as Record<string, unknown>[],
       reportRows.length,

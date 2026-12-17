@@ -1,4 +1,4 @@
-import { detailSchema, shipmentPlanSchema } from '@wms/contracts';
+import { detailSchema, normalizeContainerNo, shipmentPlanSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { audit } from '../../shared/audit.ts';
 import { lockPlan, checkRevision } from '../../shared/command.ts';
@@ -67,7 +67,7 @@ export async function editShipmentPlan(db: Database, command: ShipmentCommand) {
         plan.vehicleNo ?? before.vehicleNo,
         plan.memo === undefined ? before.memo : plan.memo,
         plan.billType ?? before.billType,
-        plan.containerNo === undefined ? before.containerNo : plan.containerNo,
+        plan.containerNo === undefined ? before.containerNo : normalizeContainerNo(plan.containerNo),
         before.id,
       ],
     );

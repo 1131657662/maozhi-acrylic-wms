@@ -6,6 +6,8 @@ import { journalItem } from './journal-row.ts';
 export interface RecentMovementFilter {
   warehouseCode?: string;
   productCode?: string;
+  /** P20（N05）：仓库详情的商品筛选（与详情行同口径：编码/名称模糊匹配）。 */
+  product?: string;
   /** 显式货主范围；省略/空表示只看启用货主（与库存读模型默认范围一致）。 */
   ownerCodes?: string[] | null;
 }
@@ -21,6 +23,11 @@ export async function recentStockMovements(db: Database, filter: RecentMovementF
   if (filter.productCode) {
     parts.sql += ' AND j.product_code=?';
     parts.values.push(filter.productCode);
+  }
+  if (filter.product) {
+    parts.sql += ` AND (j.product_code LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!')`;
+    const pattern = `%${filter.product.replace(/[!%_]/g, '!$&')}%`;
+    parts.values.push(pattern, pattern);
   }
   if (filter.ownerCodes?.length) {
     parts.sql += ` AND j.owner_code IN (${filter.ownerCodes.map(() => '?').join(',')})`;
@@ -64,6 +71,9 @@ function movement(row: Row): StockOverviewMovement {
         }),
     evidenceHref: `/stock/journal?${new URLSearchParams({
       warehouseCode: String(row.warehouse_code),
+      warehouseCodes: String(row.warehouse_code),
+      ownerCode: String(row.owner_code),
+      owner: String(row.owner_code),
       productCode: String(row.product_code),
     })}`,
   };

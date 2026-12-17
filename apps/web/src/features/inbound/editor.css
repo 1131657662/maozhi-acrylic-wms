@@ -74,6 +74,12 @@
 .receipt-fields > * {
   min-width: 0;
 }
+/* P21 入库：1440 货主/仓库/送货人 + 车号/柜号；1280 送货人跨两列，保证车号/柜号同行。 */
+@media (max-width: 1280px) {
+  .receipt-party-fields .receipt-field-contact {
+    grid-column: 1 / -1;
+  }
+}
 .receipt-field-wide {
   grid-column: 1 / -1;
 }

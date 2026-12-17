@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   QueryFilter,
@@ -6,91 +6,104 @@ import {
   ProFormText,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { Segmented } from 'antd';
+import { Button, Segmented } from 'antd';
 import { AuditOutlined } from '@ant-design/icons';
-import type { ReportCountVarianceRow } from '@wms/contracts';
+import type { ReportCountVarianceRow, ReportFacets } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
 import { useListState } from '../../components/BusinessList/use-list-state';
+import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { businessCopy } from '../../business-copy';
 import { spacing } from '../../theme/design-tokens';
 import { ReportShell } from './report-shell';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
+import { ReportNotices } from './report-notices';
 import { countText, ReportMetricBand, varianceMetricCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
-import { varianceColumns } from './columns';
+import { varianceColumns, type VarianceSortField } from './columns';
 import { reportKeys } from './queries';
 import { countVarianceDefaults } from './date-presets';
 import { reportDisplayQuery } from './display-query';
 import { varianceDetailHref } from './drilldown';
 import { reportPageCopy } from './report-page-copy';
 import { chartCopy } from './chart-copy';
-import type { ListParams } from '../web-lists/keys';
+import { useReportState } from './use-report-state';
+import { reportInteractionCopy as interactionCopy } from './interaction-copy';
+import { formatPercentRatio } from './report-kpi-format';
+import { ReportViewMenu } from './report-view-menu';
+import { ReportMoreFilters } from './visual-filters';
+import { reportInteractionCopy } from './interaction-copy';
+import { useFocusReturn } from '../stock/use-focus-return';
 
-const VARIANCE_KEYS = [
-  'fromDay',
-  'toDay',
-  'owner',
-  'warehouse',
-  'product',
-  'scope',
-  'direction',
-  'page',
-  'pageSize',
-  'sortBy',
-] as const;
-const SORT_FIELDS = ['countDate', 'documentNo', 'warehouseCode', 'productCode'] as const;
-const SCOPES = ['diff', 'all'] as const;
 const DIRECTIONS = ['all', 'surplus', 'shortage'] as const;
+const SORT_LABELS: Record<string, string> = {
+  countDate: '盘点日期',
+  documentNo: '盘点单号',
+  warehouseCode: '仓库',
+  productCode: '商品名称',
+};
 
-/** 盘点差异只接受自身查询参数；不带 basis/movement 等目标页不支持的条件，也不把 token 传给接口。 */
-function varianceParams(params: ListParams): ListParams {
-  const next: ListParams = {};
-  for (const key of VARIANCE_KEYS) {
-    const value = params[key];
-    if (value !== undefined && value !== '') next[key] = value;
-  }
-  if (!(SCOPES as readonly string[]).includes(String(next.scope))) next.scope = 'diff';
-  if (!(DIRECTIONS as readonly string[]).includes(String(next.direction))) next.direction = 'all';
-  if (!(SORT_FIELDS as readonly string[]).includes(String(next.sortBy))) next.sortBy = 'countDate';
-  if (!/^\d+$/.test(String(next.page ?? '1'))) next.page = '1';
-  next.sortDirection = 'desc';
-  return next;
-}
-
-function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) {
+function VarianceFilters({
+  state,
+  views,
+  facets,
+}: {
+  state: ReturnType<typeof useListState>;
+  views?: ListViewModel;
+  facets?: ReportFacets;
+}) {
   const form = useRef<ProFormInstance | undefined>(undefined),
     defaults = countVarianceDefaults(),
     scope = state.params.scope === 'all' ? 'all' : 'diff',
     direction = (DIRECTIONS as readonly string[]).includes(String(state.params.direction))
       ? state.params.direction!
       : 'all';
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreFocus = useFocusReturn<HTMLButtonElement>();
+  const closeMore = () => {
+    setMoreOpen(false);
+    moreFocus.returnFocus();
+  };
   return (
     <>
       <div
-        role="group"
-        aria-label="盘点差异范围"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], marginBottom: spacing[16] }}
+        className="report-variance-top"
+        style={{
+          alignItems: 'center',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: spacing[8],
+          justifyContent: 'space-between',
+          marginBottom: spacing[8],
+          minWidth: 0,
+        }}
       >
-        <Segmented<string>
-          aria-label="只看有差异"
-          value={scope}
-          options={[
-            { label: reportPageCopy.varianceScopeDiff, value: 'diff' },
-            { label: reportPageCopy.varianceScopeAll, value: 'all' },
-          ]}
-          onChange={(value) => state.change({ scope: value, page: '1' })}
-        />
-        <Segmented<string>
-          aria-label="差异方向"
-          value={direction}
-          options={[
-            { label: reportPageCopy.varianceDirectionAll, value: 'all' },
-            { label: reportPageCopy.varianceDirectionSurplus, value: 'surplus' },
-            { label: reportPageCopy.varianceDirectionShortage, value: 'shortage' },
-          ]}
-          onChange={(value) => state.change({ direction: value, page: '1' })}
-        />
+        <div
+          role="group"
+          aria-label="盘点差异范围"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], minWidth: 0 }}
+        >
+          <Segmented<string>
+            aria-label="只看有差异"
+            value={scope}
+            options={[
+              { label: reportPageCopy.varianceScopeDiff, value: 'diff' },
+              { label: reportPageCopy.varianceScopeAll, value: 'all' },
+            ]}
+            onChange={(value) => state.change({ scope: value, page: '1' })}
+          />
+          <Segmented<string>
+            aria-label="差异方向"
+            value={direction}
+            options={[
+              { label: reportPageCopy.varianceDirectionAll, value: 'all' },
+              { label: reportPageCopy.varianceDirectionSurplus, value: 'surplus' },
+              { label: reportPageCopy.varianceDirectionShortage, value: 'shortage' },
+            ]}
+            onChange={(value) => state.change({ direction: value, page: '1' })}
+          />
+        </div>
+        {views && <ReportViewMenu model={views} state={state} />}
       </div>
       <QueryFilter<Record<string, unknown>>
         formRef={form}
@@ -109,11 +122,27 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
         dateFormatter="string"
         searchText={businessCopy.reportsFilterSubmit}
         resetText={chartCopy.reset}
-        submitter={{ submitButtonProps: { type: 'default' } }}
+        submitter={{
+          submitButtonProps: { type: 'default' },
+          render: (_, dom) => [
+            <Button
+              key="variance-more-filters"
+              onClick={(event) => {
+                moreFocus.remember(event.currentTarget);
+                setMoreOpen(true);
+              }}
+            >
+              {reportInteractionCopy.drawer}
+            </Button>,
+            ...dom,
+          ],
+        }}
         onReset={() =>
           state.searchFor({
             ...defaults,
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            sortBy: String(state.params.sortBy ?? 'countDate'),
+            sortDirection: String(state.params.sortDirection ?? 'desc'),
           })
         }
         onFinish={async (values) => {
@@ -127,6 +156,8 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
             product: String(values.product ?? ''),
             scope,
             direction,
+            sortBy: String(state.params.sortBy ?? 'countDate'),
+            sortDirection: String(state.params.sortDirection ?? 'desc'),
           });
           return true;
         }}
@@ -149,6 +180,13 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
           placeholder={businessCopy.reportsNameOrCode}
         />
       </QueryFilter>
+      <ReportMoreFilters
+        open={moreOpen}
+        onClose={closeMore}
+        state={state}
+        facets={facets}
+        warehousesOnly
+      />
     </>
   );
 }
@@ -157,10 +195,30 @@ function VarianceFilters({ state }: { state: ReturnType<typeof useListState> }) 
  * 盘点差异：默认只看有差异，准确率分母可见，行跳对应盘点详情；本页零写操作。
  */
 export function ReportCountVariance() {
-  const state = useListState('countDate', {}, countVarianceDefaults(), [], { kind: 'report-count-variance' }),
-    params = varianceParams(state.params),
+  const { state, params, notices } = useReportState(
+      'report-count-variance',
+      'countDate',
+      {},
+      countVarianceDefaults(),
+      [],
+      { kind: 'report-count-variance' },
+    ),
     query = reportDisplayQuery(useQuery(reportKeys.countVariance(params))),
-    columns = useMemo(() => varianceColumns(), []),
+    onSort = useCallback(
+      (field: VarianceSortField) => {
+        // N11：只写排序键与排序方向，差异方向 direction 保持不变。
+        const nextDirection =
+          params.sortBy === field && params.sortDirection === 'asc'
+            ? 'desc'
+            : params.sortBy === field && params.sortDirection === 'desc'
+              ? 'asc'
+              : 'asc';
+        state.change({ sortBy: field, sortDirection: nextDirection, page: '1' });
+      },
+      [params.sortBy, params.sortDirection, state],
+    ),
+    paramsKey = JSON.stringify(params),
+    columns = useMemo(() => varianceColumns({ params, onSort }), [paramsKey, onSort]),
     snapshot = query.data
       ? { basis: 'posted' as const, balanceMode: 'posted' as const, watermarks: query.data.meta.watermarks }
       : undefined;
@@ -179,7 +237,14 @@ export function ReportCountVariance() {
         rowHref: (row: ReportCountVarianceRow) => varianceDetailHref(row),
         description: reportPageCopy.countVarianceBasis,
         tableLabels: {
-          titleSuffix: null,
+          titleSuffix: (
+            <span className="business-list-summary" data-testid="report-variance-sort">
+              {interactionCopy.varianceSortSummary(
+                SORT_LABELS[String(params.sortBy)] ?? '盘点日期',
+                String(params.sortDirection ?? 'desc'),
+              )}
+            </span>
+          ),
           selection: (count) => `已选 ${count} 条`,
         },
         chart: (
@@ -193,7 +258,7 @@ export function ReportCountVariance() {
                       countText(query.data.totals.differenceLines),
                       query.data.totals.accuracy == null
                         ? reportPageCopy.varianceVerdictUnknown
-                        : `${(query.data.totals.accuracy * 100).toFixed(2)}%`,
+                        : formatPercentRatio(query.data.totals.accuracy),
                     )
                   : undefined
               }
@@ -208,7 +273,7 @@ export function ReportCountVariance() {
           </div>
         ),
       }}
-      filters={<VarianceFilters state={state} />}
+      filters={(views) => <VarianceFilters state={state} views={views} facets={query.data?.facets} />}
       beforeResults={
         <ReportContextBar
           view={snapshot}
@@ -218,7 +283,14 @@ export function ReportCountVariance() {
         />
       }
     >
-      {query.data && <ReportRelatedLinks related={query.data.related} />}
+      <ReportNotices notices={notices} kind="report-count-variance" />
+      {query.data && (
+        <ReportRelatedLinks
+          related={query.data.related}
+          sourceKind="report-count-variance"
+          sourceParams={params}
+        />
+      )}
     </BusinessList>
   );
 }

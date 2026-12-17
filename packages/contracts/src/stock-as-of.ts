@@ -51,10 +51,18 @@ export const stockSearchQueryFields = {
  * 每个组合是 `[ownerCode, warehouseCode, productCode]`，接受：
  * - 重复 query 参数且每项为 JSON 数组字符串：`cells=["S0001","W1","P1"]`；
  * - 单个 JSON 字符串（二维数组或单个三元组）：`cells=[["S0001","W1","P1"]]`。
+ * P20（S01/S09/N03，P20-24）：列表/客户图另接受对象形式并可带 `inventoryLayer`/`batchNo`/`grade`/`pieceWeightGrams`；
+ * 对象严格校验未知额外键、字段上限与跨字段矛盾。**as-of cells 仅支持 owner+warehouse+product，
+ * 携带任何扩展维度一律 422 `STOCK_AS_OF_CELLS_INVALID`**（不得静默忽略/放宽）。
  * 具体解析/上限/格式错误码由服务层判定（`STOCK_CELLS_INVALID` / `STOCK_AS_OF_CELLS_INVALID`）。
  */
 export const stockCellsInputSchema = z
-  .union([z.string(), z.array(z.string()), z.array(z.array(z.string()))])
+  .union([
+    z.string(),
+    z.array(z.string()),
+    z.array(z.array(z.string())),
+    z.array(z.union([z.string(), z.array(z.string()), z.record(z.string(), z.unknown())])),
+  ])
   .optional();
 export type StockCellsInput = z.infer<typeof stockCellsInputSchema>;
 /**
@@ -77,8 +85,37 @@ export const stockCellSchema = z.strictObject({
   ownerCode: z.string().min(1).max(80),
   warehouseCode: z.string().min(1).max(80),
   productCode: z.string().min(1).max(80),
+  /**
+   * P20（S01/S09/N03）：精确底层身份的可选层与桶维度；缺省表示整格（旧 `[货主,仓库,商品]` 兼容）。
+   * 带 `batchNo`/`grade`/`pieceWeightGrams` 时只选实桶层匹配桶；`inventoryLayer=aggregate` 只选聚合层。
+   */
+  inventoryLayer: z.enum(['all', 'aggregate', 'bucket']).optional(),
+  batchNo: z.string().trim().max(64).nullable().optional(),
+  grade: z.string().trim().max(32).nullable().optional(),
+  pieceWeightGrams: z.number().int().min(100).max(9_999_999_999).optional(),
 });
 export type StockCellKey = z.infer<typeof stockCellSchema>;
+/**
+ * P20 精确选择键：旧三元组（无任何扩展维度）保持原 JSON 三元组格式，兼容旧缺失/筛选外内部键；
+ * 带层/桶维度时在键中追加 `[inventoryLayer, batchNo, grade, pieceWeightGrams]`，避免跨 split/层/桶碰撞。
+ */
+export function stockCellSelectionKey(cell: StockCellKey): string {
+  const base = [cell.ownerCode, cell.warehouseCode, cell.productCode];
+  if (
+    cell.inventoryLayer === undefined &&
+    cell.batchNo == null &&
+    cell.grade == null &&
+    cell.pieceWeightGrams === undefined
+  )
+    return JSON.stringify(base);
+  return JSON.stringify([
+    ...base,
+    cell.inventoryLayer ?? null,
+    cell.batchNo ?? null,
+    cell.grade ?? null,
+    cell.pieceWeightGrams ?? null,
+  ]);
+}
 /** P17（C8）：截止口径。auto 命中期末快照时优先快照，否则按已入账流水重算。 */
 export const STOCK_AS_OF_BASIS = ['auto', 'recalc', 'close'] as const;
 /** P17（C9）：汇总视角；none 表示不汇总（summary 为空数组）。 */
@@ -148,7 +185,8 @@ export const stockAsOfCopy = {
   // P19：批次/等级/实桶/单层转整款范围提示与 cells 分类说明。
   batchWholeProduct: '由批次/等级/实桶/单层选择转入截止时按整款全部层统计；导出不含批次/等级明细',
   cellsNoBalance: '部分已选组合在截止日没有余额行，导出仅包含实际返回行',
-  cellsAbsent: '部分已选组合已失效（不存在或无权），请重新核对后再查询',
+  cellsAbsent: '部分已选组合在当前库存数据集中无此身份（已失效），请重新核对后再查询',
+  cellsOutOfScope: '部分已选组合被当前筛选、权限、层、日期或关账口径排除，未计入本次结果',
   cellsUnrecorded: '未记录',
 } as const;
 
@@ -253,6 +291,8 @@ export const stockAsOfSchema = z.strictObject({
       matched: count,
       absentCells: z.array(stockCellSchema),
       noBalanceCells: z.array(stockCellSchema),
+      /** P20-19（N08）：合法有效但被当前筛选/权限/日期范围/层排除；有余额也不得计入 noBalanceCells。 */
+      outOfScopeCells: z.array(stockCellSchema).default([]),
     })
     .nullable(),
   layer: z.enum(STOCK_AS_OF_LAYERS),
@@ -291,7 +331,11 @@ export const stockAsOfQuerySchema = z.strictObject({
    * 与 productCodes/cells/owners/warehouses/layer/basis 等其余条件 AND；SQL 按 (owner_code, product_code) 成对匹配。
    */
   ownerProducts: stockOwnerProductsInputSchema,
-  /** P19：精确组合（仓库+货主+商品），≤200，全部层；与其它筛选 AND。 */
+  /**
+   * P19/P20-24：精确组合（仓库+货主+商品），≤200，全部层；与其它筛选 AND。
+   * 仅支持 owner+warehouse+product；携带 layer/batch/grade/pieceWeight 扩展维度 → 422
+   * `STOCK_AS_OF_CELLS_INVALID`；未知/不可库存主数据同样 422。
+   */
   cells: stockCellsInputSchema,
   ...stockSearchQueryFields,
   /** P19：来源标记（批次/等级/实桶/单层/已选/型号候选），用于范围提示。 */

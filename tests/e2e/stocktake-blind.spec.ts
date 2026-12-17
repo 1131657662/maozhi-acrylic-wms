@@ -56,8 +56,9 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
     await expect(page.getByRole('columnheader', { name: /账面|差异|盘点开始时/ })).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('1.8000');
     await page.emulateMedia({ media: 'screen' });
+    await page.getByTestId('stocktake-export-more').click();
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: '导出结果', exact: true }).click();
+    await page.getByRole('menuitem', { name: '导出结果', exact: true }).click();
     expect((await download).suggestedFilename()).toContain('导出结果.xlsx');
     await page.getByRole('button', { name: '核对并揭示', exact: true }).click();
     await screenshotWidths(page, 'b6e-1-reveal-confirm');

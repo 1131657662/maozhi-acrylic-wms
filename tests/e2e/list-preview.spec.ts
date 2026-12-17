@@ -31,6 +31,7 @@ test('双击只读预览：无写请求、footer 带 listReturn、Esc 回原行'
   await expect(drawer).toContainText('货主');
   await expect(drawer).toContainText('仓库');
   await expect(drawer).toContainText('车号');
+  await expect(drawer).toContainText('柜号');
   await expect(page).toHaveURL(url);
   await expect(page.getByRole('link', { name: '打开完整详情' })).toHaveAttribute('href', `/inbound/${id}`);
   expect(writes).toEqual([]);

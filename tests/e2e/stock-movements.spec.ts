@@ -56,7 +56,10 @@ test('库存 50/100/200 行 Peek 单次批量，抽屉与流水页复用结果�
         const pageResponse = page.waitForResponse((item) => new URL(item.url()).pathname.endsWith('/web/stock/journal'));
         await page.getByRole('button', { name: '查看全部', exact: true }).click();
         await expect(page).toHaveURL(/\/reports\/stock-ledger\?/);
-        await expect(page).toHaveURL(/warehouse=DEMO-WH/);
+        // P20 S10/N05：抽屉「查看全部」统一精确参数 warehouseCodes/productCode/owner。
+        await expect(page).toHaveURL(/warehouseCodes=DEMO-WH/);
+        await expect(page).toHaveURL(/productCode=/);
+        await expect(page).toHaveURL(/owner=/);
         const journalItems = (await (await pageResponse).json()).data.items;
         const journalRows = page.getByTestId('stock-journal-list').locator('tbody tr[data-row-key]');
         await expect(journalRows).toHaveCount(journalItems.length);
@@ -142,14 +145,21 @@ function stockRow(page: import('@playwright/test').Page, prefix: string, index: 
 }
 
 async function chooseProduct(page: import('@playwright/test').Page, text: string) {
-  const scope = page.getByTestId('list-filters');
-  const input = scope.getByLabel('商品', { exact: true });
+  // P20 V03：商品单选已移入「高级筛选」抽屉（主行仅保留隐藏 productCode）；按当前实现路径选择并应用。
+  await page.getByTestId('stock-advanced-open').click();
+  const advanced = page.getByTestId('stock-advanced-filters');
+  await expect(advanced).toBeVisible();
+  const input = advanced.getByLabel('商品', { exact: true });
   await input.click();
   await input.fill(text);
   const option = page.locator('.ant-select-item-option').filter({ hasText: text }).first();
   await expect(option).toBeVisible();
   await option.click();
-  await page.keyboard.press('Escape');
+  await expect(advanced.locator('.ant-select-content').filter({ hasText: text })).toBeVisible();
+  const applied = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/web/lists/stock');
+  await page.getByTestId('stock-advanced-apply').click();
+  await applied;
+  await expect(advanced).toBeHidden();
 }
 
 async function seedStockRows(db: Database, count: number) {

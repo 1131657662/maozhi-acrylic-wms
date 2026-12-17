@@ -29,10 +29,10 @@ async function twoLineReceipt(page: Page) {
 }
 
 /**
- * P8-D 入库详情：唯一吸底「核对并确认入库」、确认区只解释影响、摘要带一行六项、
+ * P8-D 入库详情：唯一吸底「核对并确认入库」、确认区只解释影响、摘要带一行七项（P21 加柜号）、
  * 无空「单据操作」卡、1280/1440 单栏且页面零横滚。
  */
-test('P8-D 入库详情唯一吸底确认、摘要带六项与双宽单栏', async ({ page }) => {
+test('P8-D 入库详情唯一吸底确认、摘要带七项与双宽单栏', async ({ page }) => {
   const doc = await twoLineReceipt(page);
   const writes: string[] = [];
   page.on('request', (request) => {
@@ -53,13 +53,19 @@ test('P8-D 入库详情唯一吸底确认、摘要带六项与双宽单栏', asy
     const region = page.getByRole('region', { name: '入库核对区' });
     await expect(region.getByRole('button')).toHaveCount(1);
     await expect(region.getByLabel('单据核对合计')).toHaveText(`仓库 ${doc.warehouseName} · 确认后增加 6 包、0.8134 吨`);
-    // 摘要带：货主/仓库/业务日期/车号/行数/包吨 六项同一行。
+    // 摘要带：货主/仓库/业务日期/车号/柜号/行数/包吨 七项同一行（空柜号显示「—」）。
     const labels = await facts(page).locator('dt').allTextContents();
-    expect(labels).toEqual(['货主', '仓库', '业务日期', '车号', '明细行数', '包 / 吨']);
+    expect(labels).toEqual(['货主', '仓库', '业务日期', '车号', '柜号', '明细行数', '包 / 吨']);
+    await expect(
+      facts(page)
+        .locator('dl > div')
+        .filter({ has: page.locator('dt', { hasText: /^柜号$/ }) })
+        .locator('dd'),
+    ).toHaveText('—');
     const rowTops = await facts(page)
       .locator('dl > div')
       .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
-    // 摘要带六项同一行（窄屏由单元格内省略/换行承担，不额外增高）。
+    // 摘要带七项同一行（窄屏由单元格内省略/换行承担，不额外增高）。
     expect(new Set(rowTops).size).toBe(1);
     // 「单据操作」卡有可用动作时不留空白、不重复主操作：只有危险作废，无禁用按钮。
     const actions = page.getByTestId('document-bottom-actions');

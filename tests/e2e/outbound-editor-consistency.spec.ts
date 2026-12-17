@@ -6,8 +6,8 @@ import { test } from './list-test';
 const memoLabel = '单据备注（选填）';
 
 /**
- * P15_SPEC §2.1/§2.2（DECISION_LOG P15-2/P15-3）：柜号与单据备注收进默认折叠的「补充信息」，
- * 首屏只剩 ① 往来方/运输。断言/填值前先展开；已在展开态（如编辑态回填）时不重复点击。
+ * P15/P21：单据备注仍在默认折叠的「补充信息」；P21 柜号已移到首屏车号旁（车号+柜号相邻），
+ * 不再触发补充信息展开。断言/填值前先展开补充信息；已在展开态（如编辑态回填）时不重复点击。
  */
 async function openSupplement(page: Page) {
   const header = page.getByRole('button', { name: /^补充信息/ });
@@ -22,11 +22,11 @@ async function checkLabels(page: Page) {
     'maxlength',
     String(DOCUMENT_EXTRA_LIMITS.memo),
   );
-  for (const label of ['车牌', '柜号', memoLabel]) {
+  for (const label of ['车号', '柜号（选填）', memoLabel]) {
     const marker = page.locator('label').filter({ hasText: new RegExp('^' + label + '$') });
     await expect(marker).toBeVisible();
     const content = await marker.evaluate((el) => getComputedStyle(el, '::before').content);
-    if (label === '车牌') expect(content).toContain('*');
+    if (label === '车号') expect(content).toContain('*');
     else expect(content).not.toContain('*');
   }
 }
@@ -83,16 +83,17 @@ test('下拉建档回填当前字段与第二行商品，保存及编辑保留�
   const vehicleNo = '苏F80807',
     memo = '双行出库计划';
   await page.goto('/outbound/new');
-  // 首屏：补充信息默认折叠，柜号与单据备注不可见（旧断言依赖的「首屏可见」已被 P15 取代）。
+  // 首屏：补充信息默认折叠（单据备注不可见）；柜号已在首屏车号旁常驻且不再属于补充信息。
   await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('label').filter({ hasText: /^柜号$/ })).toBeHidden();
+  await expect(page.getByLabel('柜号（选填）', { exact: true })).toBeVisible();
+  await expect(page.locator('.receipt-supplement').getByLabel('柜号（选填）', { exact: true })).toHaveCount(0);
   await checkLabels(page);
   await expect(page.getByRole('button', { name: '新增基础资料' })).toHaveCount(0);
   // P1-3 (Q21): the plan requires an explicit owner before customer/warehouse.
   await page.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成货主' }).click();
   await page.getByLabel(memoLabel).fill(memo);
-  await page.getByLabel('车牌', { exact: true }).fill(vehicleNo);
+  await page.getByLabel('车号', { exact: true }).fill(vehicleNo);
   const product = page.getByLabel('商品', { exact: true });
   await product.fill('ACR-032');
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();

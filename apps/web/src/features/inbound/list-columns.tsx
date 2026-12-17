@@ -66,6 +66,12 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
     render: (_, row) => row.vehicleNo || text.missingVehicle,
   },
   {
+    title: documentExtraCopy.containerNo,
+    dataIndex: 'containerNo',
+    width: 160,
+    ellipsis: { showTitle: false },
+  },
+  {
     title: documentExtraCopy.billType,
     dataIndex: 'billType',
     width: 130,

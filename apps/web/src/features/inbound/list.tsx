@@ -56,6 +56,7 @@ function InboundPreview({
               { label: '货主', value: receipt.ownerName },
               { label: '仓库', value: receipt.warehouseName },
               { label: '车号', value: receipt.vehicleNo || text.missingVehicle },
+              { label: documentExtraCopy.containerNo, value: receipt.containerNo?.trim() || '—' },
               { label: '登记时间', value: minute(receipt.createdAt) },
               { label: '业务日期', value: receipt.effectiveBusinessDate ?? '—' },
               { label: documentExtraCopy.billType, value: billTypeText('inbound', receipt.billType) },

@@ -47,4 +47,5 @@ export const chartCopy = {
   documents: '单数',
   packages: '包数',
   quantity: '吨数',
+  drilldownHint: '图表可下钻；键盘用户可使用下方月份入口查看对应范围。',
 } as const;

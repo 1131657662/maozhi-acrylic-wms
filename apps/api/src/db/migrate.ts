@@ -16,6 +16,7 @@ import { guardProductSkuIdentityDown, preflightProductSkuIdentity } from './prod
 import { guardMasterImportDown } from './master-import-migration.ts';
 import { guardMasterConfigDown } from './master-config-migration.ts';
 import { guardWechatBindingDown, preflightWechatBindingUp } from './wechat-binding-migration.ts';
+import { guardP21Down, preflightP21Up } from './p21-migration.ts';
 import { guardP3_0EDown } from './p3-0e-migration.ts';
 import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-migration.ts';
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
@@ -227,6 +228,8 @@ const migrations = [
   { id: '059_account_wechat_binding', guardedTables: [] },
   // P19 通用显示方案（版本/头）+ 盘点/循环读数重量来源；060 不修改已有表结构。
   { id: '060_display_scheme', guardedTables: [] },
+  // P21 出库趟次柜号：只加可空列；历史保持 NULL、零回填；up/down 守卫由 p21-migration 负责。
+  { id: '061_outbound_trip_container_no', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -307,6 +310,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '053_p51_trips_plan_changes') await preflightP5_1Up(connection);
       if (migration.id === '054_p52_owner_statements') await preflightP5_2Up(connection);
       if (migration.id === '059_account_wechat_binding') await preflightWechatBindingUp(connection);
+      if (migration.id === '061_outbound_trip_container_no') await preflightP21Up(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -368,6 +372,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '058_master_config') await guardMasterConfigDown(connection);
         if (migration.id === '059_account_wechat_binding') await guardWechatBindingDown(connection);
         if (migration.id === '060_display_scheme') await guardDisplaySchemeDown(connection);
+        if (migration.id === '061_outbound_trip_container_no') await guardP21Down(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

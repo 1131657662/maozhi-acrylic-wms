@@ -5,6 +5,8 @@ import { useSubmitLock } from '../../../components/form-protection/use-submit-lo
 import { RequestError } from '../../../components/RequestError';
 import { P51_UI, p51Copy as text } from './copy';
 import { useCancelTrip, useChangeTripVehicle } from './use-trips';
+import { ContainerNoField } from '../../inbound/container-field';
+import { SchemaNotMigratedAlert, schemaNotMigratedMessage } from '../schema-migration-error';
 
 interface Version {
   revision: number;
@@ -21,9 +23,10 @@ interface BaseProps {
 
 export function ChangeVehicleDialog({ open, orderId, trip, version, close }: BaseProps) {
   const { message } = App.useApp();
-  const [form] = Form.useForm<{ vehicleNo: string; reason?: string }>();
+  const [form] = Form.useForm<{ vehicleNo: string; containerNo?: string; reason?: string }>();
   const lock = useSubmitLock();
   const change = useChangeTripVehicle(orderId, trip.id);
+  const migrationError = schemaNotMigratedMessage(change.error);
   async function submit() {
     try {
       const values = await form.validateFields();
@@ -35,6 +38,7 @@ export function ChangeVehicleDialog({ open, orderId, trip, version, close }: Bas
         await change.mutateAsync({
           ...version,
           vehicleNo: values.vehicleNo.trim(),
+          containerNo: values.containerNo?.trim() || null,
           reason: values.reason?.trim() || null,
         });
         message.success(text.vehicleChanged);
@@ -60,18 +64,25 @@ export function ChangeVehicleDialog({ open, orderId, trip, version, close }: Bas
     >
       <p>{text.vehicleDialogHint}</p>
       <Form form={form} layout="vertical" initialValues={{ vehicleNo: trip.vehicleNo }} disabled={lock.busy}>
-        <Form.Item
-          name="vehicleNo"
-          label={text.vehicleLabel}
-          rules={[{ required: true, whitespace: true, message: text.vehicleRequired }]}
-        >
-          <Input placeholder={text.vehiclePlaceholder} maxLength={32} />
-        </Form.Item>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--wms-space-16, 16px)' }}>
+          <Form.Item
+            name="vehicleNo"
+            label={text.vehicleLabel}
+            rules={[{ required: true, whitespace: true, message: text.vehicleRequired }]}
+          >
+            <Input placeholder={text.vehiclePlaceholder} maxLength={32} />
+          </Form.Item>
+          <ContainerNoField label={text.containerField} placeholder={text.containerHint} />
+        </div>
         <Form.Item name="reason" label={text.vehicleReason}>
           <Input placeholder={text.vehicleReasonPlaceholder} maxLength={P51_UI.reasonMax} />
         </Form.Item>
       </Form>
-      {change.error && <RequestError error={change.error} />}
+      {migrationError ? (
+        <SchemaNotMigratedAlert error={change.error} />
+      ) : (
+        change.error && <RequestError error={change.error} />
+      )}
     </Modal>
   );
 }

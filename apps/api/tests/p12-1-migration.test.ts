@@ -79,6 +79,7 @@ test('P12-1 059 down/再 up 只影响绑定表：既有库存/流水/单据/账�
   });
   try {
     const before = await fingerprint();
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(c.db);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'account_wechat_binding'"), undefined);
@@ -95,6 +96,7 @@ test('P12-1 059 down/再 up 只影响绑定表：既有库存/流水/单据/账�
 test('P12-1 059 down 守卫：存在 active 或 revoked 绑定行都拒绝删除绑定证据', async () => {
   const c = await fixture();
   try {
+    await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
     await insertBinding(c.db);
     await assert.rejects(migrateDown(c.db), /account_wechat_binding 含有数据/);

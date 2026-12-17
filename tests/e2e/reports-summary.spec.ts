@@ -54,6 +54,23 @@ test('P18-3 收发存汇总：5 个指标、期初/调整/期末表列、有变�
   };
   for (const [key, value] of Object.entries(expected))
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(value);
+  // 独立审查 06：汇总重量主值标题明确吨单位，aria 与视觉标签/数值一致。
+  for (const [key, label] of [
+    ['openingGrams', '期初（吨）'],
+    ['inboundGrams', '入库（吨）'],
+    ['outboundGrams', '出库（吨）'],
+    ['adjustmentGrams', '调整（吨）'],
+    ['closingGrams', '期末（吨）'],
+  ])
+    await expect(page.locator(`[data-kpi-key="${key}"]`)).toContainText(label);
+  await expect(page.locator('[data-kpi-key="inboundGrams"] a')).toHaveAttribute(
+    'aria-label',
+    new RegExp(`入库（吨） ${gramsText(reconciliation.inboundGrams ?? kpi('inboundGrams'))} 吨`),
+  );
+  if (reconciliation.differenceGrams !== null)
+    await expect(page.locator('[data-kpi-key="closingGrams"]')).toContainText(
+      `差额 ${gramsText(reconciliation.differenceGrams)} 吨`,
+    );
   await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', data.viewToken);
 
   // 有变动/无变动计数取服务端 summary.movementCounts（不受分页影响）。

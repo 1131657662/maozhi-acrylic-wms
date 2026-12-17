@@ -26,7 +26,10 @@ import {
 import { AsOfPendingSection } from './as-of-pending';
 import { AsOfSummaryTable } from './as-of-table';
 import { AsOfGroupSummary } from './as-of-warehouse-totals';
+import { asOfCellsState } from './as-of-cells-state';
 import { useAsOfPreview, useStockAsOf } from './use-as-of';
+import { useFocusReturn } from './use-focus-return';
+import '../../styles/p20-visual.css';
 
 /**
  * 截止库存（P17 §4.3 / T28b；P19 截止整改）：
@@ -46,6 +49,7 @@ export function StockAsOfPage() {
   const [stale, setStale] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
   const [reconfirm, setReconfirm] = useState(false);
+  const exportFocus = useFocusReturn<HTMLElement>();
   const query = useStockAsOf(params, !parsed.invalid);
   const preview = useAsOfPreview(
     { params, format: 'xlsx', layout: 'reconciliation' },
@@ -147,7 +151,9 @@ export function StockAsOfPage() {
 
   const data = query.data;
   const fromSource = data?.from ?? params.from ?? null;
-  const cellsAbsent = Boolean(data?.cellsMeta?.absentCells.length);
+  const cellsState = asOfCellsState(data?.cellsMeta);
+  const cellsAbsent = cellsState.absent > 0;
+  const cellsOutOfScope = cellsState.outOfScope > 0;
   const versionMismatch = Boolean(data && preview.data && data.versionToken !== preview.data.versionToken);
   const blockedReason = parsed.invalid
     ? asOfCopy.disabledReason.invalid
@@ -161,6 +167,8 @@ export function StockAsOfPage() {
             ? asOfCopy.disabledReason.loadingData
             : cellsAbsent
               ? asOfCopy.disabledReason.cellsAbsent
+              : cellsOutOfScope
+                ? asOfCopy.disabledReason.cellsOutOfScope
               : versionMismatch
                 ? asOfCopy.disabledReason.versionMismatch
                 : undefined;
@@ -186,16 +194,18 @@ export function StockAsOfPage() {
             rangeChanged={requiresConfirm}
             requireReconfirm={reconfirm}
             blockedReason={blockedReason}
-            openDialog={() => {
-              if (!blockedReason) setDialog({});
+            openDialog={(trigger) => {
+              if (blockedReason) return;
+              exportFocus.remember(trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+              setDialog({});
             }}
             onStale={staleNow}
           />
         </>
       }
     >
-      <div data-testid="stock-as-of" style={{ display: 'grid', gap: spacing[16], gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-        <Card padding="large">
+      <div data-testid="stock-as-of" style={{ display: 'grid', gap: spacing[8], gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+        <Card padding="compact">
           <AsOfFilters
             key={href}
             today={today}
@@ -217,7 +227,15 @@ export function StockAsOfPage() {
           />
         )}
         {parsed.invalid ? (
-          <InvalidScope message={asOfCopy.invalid[parsed.invalid]} retry={repair} hint={asOfCopy.repairNote} />
+          <InvalidScope
+            message={
+              parsed.invalid === 'cells' && params.from === 'selection' && params.cells.length === 0
+                ? asOfCopy.invalid.selectionEmpty
+                : asOfCopy.invalid[parsed.invalid]
+            }
+            retry={repair}
+            hint={asOfCopy.repairNote}
+          />
         ) : stale ? (
           <Alert
             data-testid="as-of-stale"
@@ -278,6 +296,7 @@ export function StockAsOfPage() {
                   data.cellsMeta.requested,
                   data.cellsMeta.matched,
                   data.cellsMeta.noBalanceCells.length,
+                  data.cellsMeta.outOfScopeCells.length,
                 )}
               </div>
             )}
@@ -303,6 +322,7 @@ export function StockAsOfPage() {
                   data.cellsMeta!.requested,
                   data.cellsMeta!.matched,
                   data.cellsMeta!.noBalanceCells.length,
+                  data.cellsMeta!.outOfScopeCells.length,
                 )}
                 action={
                   <Button
@@ -325,7 +345,31 @@ export function StockAsOfPage() {
                   data.cellsMeta.requested,
                   data.cellsMeta.matched,
                   data.cellsMeta.noBalanceCells.length,
+                  data.cellsMeta.outOfScopeCells.length,
                 )}
+              />
+            )}
+            {data.cellsMeta && data.cellsMeta.outOfScopeCells.length > 0 && (
+              <Alert
+                data-testid="as-of-cells-out-of-scope"
+                type="warning"
+                showIcon
+                title={asOfCopy.cellsOutOfScopeTitle}
+                description={asOfCopy.cellsSummary(
+                  data.cellsMeta.requested,
+                  data.cellsMeta.matched,
+                  data.cellsMeta.noBalanceCells.length,
+                  data.cellsMeta.outOfScopeCells.length,
+                )}
+                action={
+                  <Button
+                    size="small"
+                    data-testid="as-of-cells-out-of-scope-action"
+                    onClick={() => patch({ cells: [], from: fromSource === 'selection' ? undefined : params.from })}
+                  >
+                    {asOfCopy.cellsOutOfScopeAction}
+                  </Button>
+                }
               />
             )}
             {versionMismatch && (
@@ -368,6 +412,7 @@ export function StockAsOfPage() {
               pickOwner={(code) => patch({ owner: [code] })}
               exportOwner={(code, name) => {
                 if (blockedReason) return;
+                exportFocus.rememberActive();
                 setDialog({ owner: code, ownerName: name });
               }}
               pickWarehouse={(code) => patch({ warehouseCodes: [code] })}
@@ -438,6 +483,7 @@ export function StockAsOfPage() {
           onClose={(scope) => {
             setDialog(null);
             setReconfirm(scope.singleOwner);
+            exportFocus.returnFocus();
           }}
           onStale={staleNow}
         />

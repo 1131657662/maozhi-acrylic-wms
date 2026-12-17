@@ -18,12 +18,13 @@ import type { RoughLocationTarget } from './rough-location/types';
 import { stockDetailCopy } from './stock-detail-copy';
 import { StockDetailBackArrow, useStockDetailReturn } from './stock-detail-back';
 import { StockDetailShell } from './stock-detail-shell';
-import { stockLedgerHref } from '../reports/stock-ledger-link';
+import { stockDetailLedgerHref } from './ledger-links';
 import { downloadCsv } from './stock-detail-export';
 import { useStockWarehouseDetail } from './use-stock-detail';
 import { WarehouseDetailFilters } from './warehouse-detail-filters';
 import { WarehouseDetailKpi } from './warehouse-detail-kpi';
 import { WarehouseDetailTable } from './warehouse-detail-table';
+import { useFocusReturn } from './use-focus-return';
 
 export function WarehouseDetailPage() {
   const { token } = theme.useToken();
@@ -35,6 +36,7 @@ export function WarehouseDetailPage() {
   const query = useStockWarehouseDetail(code, params);
   const admin = useIsAdmin();
   const [adjust, setAdjust] = useState<WebStockQueryRow | null>(null);
+  const adjustFocus = useFocusReturn<HTMLElement>();
   const [rough, setRough] = useState<RoughLocationTarget | null>(null);
   const data = query.data;
   const notFound = query.error instanceof ApiError && query.error.status === 404;
@@ -53,17 +55,17 @@ export function WarehouseDetailPage() {
   const exportCurrent = () => {
     if (!data) return;
     downloadCsv(`${data.warehouse.name}_库存详情`, [
-      ['商品', '规格', '货主', '库存包数', '库存吨数', '待发包数', '待发吨数', '可发包数', '可发吨数', stockDetailCopy.agingColumn],
+      ['商品', '规格', '货主', '库存吨数', '库存包数', '待发吨数', '待发包数', '可发吨数', '可发包数', stockDetailCopy.agingColumn],
       ...data.items.map((row) => [
         row.productName,
         row.productModel ?? '',
         row.ownerName,
-        row.packages,
         tonnes(row.weightGrams),
-        row.pending.packages,
+        row.packages,
         tonnes(row.pending.weightGrams),
-        row.available.packages,
+        row.pending.packages,
         tonnes(row.available.weightGrams),
+        row.available.packages,
         agingExportText({ buckets: row.agingBuckets, unagingGrams: row.unagingGrams }),
       ]),
     ]);
@@ -163,7 +165,7 @@ export function WarehouseDetailPage() {
                   action={
                     <Space size={8} wrap>
                       {filtered && (
-                        <Button onClick={() => change({ owner: [], product: '', page: 1 })}>
+                        <Button onClick={() => change({ owner: [], product: '', productCode: undefined, page: 1 })}>
                           {stockDetailCopy.clearFilter}
                         </Button>
                       )}
@@ -182,7 +184,10 @@ export function WarehouseDetailPage() {
                   params={params}
                   admin={admin}
                   change={change}
-                  onAdjust={setAdjust}
+                  onAdjust={(row, trigger) => {
+                    adjustFocus.remember(trigger);
+                    setAdjust(row);
+                  }}
                   onRetryCounts={() => void query.refetch()}
                   onRough={(row) =>
                     setRough({
@@ -215,7 +220,13 @@ export function WarehouseDetailPage() {
             <RecentStockMovements
               rows={data.recentMovements}
               mode="warehouse"
-              journalHref={stockLedgerHref({ warehouse: data.warehouse.code })}
+              journalHref={stockDetailLedgerHref({
+                warehouse: data.warehouse.code,
+                ...(params.productCode || params.product
+                  ? { product: params.productCode || params.product }
+                  : {}),
+                ...(params.owner.length ? { owner: params.owner.join(',') } : {}),
+              })}
               returnTo={location.pathname + location.search}
               emptyText={stockDetailCopy.movements.emptyWarehouse}
               testId="warehouse-detail-movements"
@@ -223,7 +234,15 @@ export function WarehouseDetailPage() {
           )}
         </div>
       )}
-      {adjust && <AdjustmentDrawer row={adjust} onClose={() => setAdjust(null)} />}
+      {adjust && (
+        <AdjustmentDrawer
+          row={adjust}
+          onClose={() => {
+            setAdjust(null);
+            adjustFocus.returnFocus();
+          }}
+        />
+      )}
       {rough && <RoughLocationDrawer target={rough} onClose={() => setRough(null)} />}
     </StockDetailShell>
   );

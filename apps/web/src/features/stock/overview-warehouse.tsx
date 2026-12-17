@@ -237,7 +237,7 @@ function TopProducts({ group }: { group: OverviewGroupView }) {
               {`${product.productName}${product.productModel ? ` · ${product.productModel}` : ''}`}
             </ListDetailLink>
           </span>
-          <span style={{ color: token.colorTextSecondary }}>
+          <span style={{ color: token.colorTextSecondary, flex: '0 0 auto' }}>
             {tonnes(product.weightGrams)} {overviewCopy.tonnesUnit} · {overviewPercent(product.weightGrams, group.weightGrams)}
           </span>
         </li>
@@ -383,13 +383,25 @@ const styles = {
     minWidth: 0,
   },
   card: { display: 'grid', gap: spacing[8], minWidth: 0 },
-  titleRow: { alignItems: 'center', display: 'flex', gap: spacing[8], flexWrap: 'wrap' },
-  title: { fontSize: fontSize.body, fontWeight: fontWeight.semibold, lineHeight: `${lineHeight.body}px` },
+  titleRow: { alignItems: 'center', display: 'flex', gap: spacing[8], flexWrap: 'wrap', minWidth: 0 },
+  title: {
+    fontSize: fontSize.body,
+    fontWeight: fontWeight.semibold,
+    lineHeight: `${lineHeight.body}px`,
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+  },
   quantities: { display: 'flex', flexWrap: 'wrap', gap: spacing[8], fontVariantNumeric: 'tabular-nums' },
   meta: { display: 'grid', gap: spacing[4], fontSize: fontSize.auxiliary, color: 'inherit', minWidth: 0 },
-  topList: { display: 'grid', gap: spacing[4], listStyle: 'none', margin: 0, padding: 0 },
-  topItem: { display: 'flex', justifyContent: 'space-between', gap: spacing[8], fontSize: fontSize.auxiliary },
-  topName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  topList: { display: 'grid', gap: spacing[4], listStyle: 'none', margin: 0, padding: 0, minWidth: 0 },
+  topItem: { display: 'flex', justifyContent: 'space-between', gap: spacing[8], fontSize: fontSize.auxiliary, minWidth: 0 },
+  topName: {
+    flex: '1 1 auto',
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
   links: { display: 'flex', flexWrap: 'wrap', gap: spacing[8], fontSize: fontSize.auxiliary, whiteSpace: 'nowrap' },
   linkButton: { background: 'none', border: 0, cursor: 'pointer', padding: 0, fontSize: fontSize.auxiliary },
 } satisfies Record<string, CSSProperties>;

@@ -506,3 +506,36 @@ test('P19 盘点列表 1280：作废摘要换行可读、不挤压溢出，页�
     await db.close();
   }
 });
+
+test('P20 F-06 作废盘点确认抽屉：Esc/关闭后焦点回到作废盘点触发按钮', async ({ page }) => {
+  test.setTimeout(90000);
+  const db = e2eDatabase();
+  try {
+    const cell = await countCell(db);
+    const take = await takeFor(page, cell.warehouseCode);
+    await page.goto(`/stocktakes/${take.id}`);
+    const trigger = page.getByRole('button', { name: '作废盘点', exact: true });
+    await expect(trigger).toBeVisible();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const drawer = () => page.locator('.ant-drawer').filter({ hasText: '作废盘点并释放暂停' });
+    await expect(drawer()).toBeVisible();
+    // Esc 关闭：抽屉卸载后焦点回触发按钮。
+    await page.keyboard.press('Escape');
+    await expect(drawer()).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    // 关闭按钮同样回焦；不改变作废二次确认/权限/业务。
+    await trigger.click();
+    await expect(drawer()).toBeVisible();
+    await drawer().locator('.ant-drawer-close').click();
+    await expect(drawer()).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    const cleaned = await post(page, `/stocktakes/${take.id}/void`, {
+      expectedRevision: take.revision,
+      reason: 'E2E F-06 清理进行中盘点',
+    });
+    expect(cleaned.status()).toBe(200);
+  } finally {
+    await db.close();
+  }
+});

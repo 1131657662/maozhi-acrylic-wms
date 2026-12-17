@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Segmented, Tooltip } from 'antd';
-import { reportEmptyReasonText } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import { useListState } from '../../components/BusinessList/use-list-state';
 import { derivedReportDefaults, ReportBasisToggle, ReportFilters } from './filters';
 import { turnoverColumns } from './columns';
 import { Reconciliation } from './reconciliation';
@@ -19,13 +17,22 @@ import { reportTableSummary } from './table-summary';
 import { ReportRelatedLinks } from './related-analysis';
 import { reportPageCopy } from './report-page-copy';
 import { countText, gramsText, ReportMetricBand, turnoverMetricCards } from './report-kpis';
+import { ReportNotices } from './report-notices';
+import { ReportAsOfNotice } from './report-as-of-notice';
+import { useReportState } from './use-report-state';
+import { detailDirectionParams } from './report-params';
+import { turnoverTrendSummary } from './report-trend-state';
+import { spacing } from '../../theme/design-tokens';
 
 export function ReportTurnover() {
-  const state = useListState('risk', { scope: 'inventory' }, derivedReportDefaults(), [
-      'source',
-      'sourceMovement',
-      'drilldown',
-    ], { kind: 'report-turnover' }),
+  const { state, params, notices } = useReportState(
+      'report-turnover',
+      'risk',
+      { scope: 'inventory' },
+      derivedReportDefaults(),
+      ['source', 'sourceMovement', 'drilldown'],
+      { kind: 'report-turnover' },
+    ),
     query = reportDisplayQuery(useQuery(reportKeys.turnover(state.params))),
     paramsKey = JSON.stringify(state.params),
     columns = useMemo(() => turnoverColumns(state.params), [paramsKey]),
@@ -40,11 +47,9 @@ export function ReportTurnover() {
     { value: 'calculable', label: `${reportPageCopy.turnoverCategoryCalculable} ${countText(counts?.calculable)}` },
     { value: 'empty', label: `${reportPageCopy.turnoverCategoryEmpty} ${countText(counts?.empty)}` },
   ];
-  const hrefs = { details: reportHref('/reports/details', state.params, { movement: 'outbound' }) };
-  const nonNullPoints = chart?.points.filter((point) => point.turnoverDays !== null).length ?? 0;
-  const drawable = Boolean(
-    chart && !chart.empty && chart.emptyReason === null && nonNullPoints >= 2,
-  );
+  const hrefs = { details: reportHref('/reports/details', state.params, detailDirectionParams('outbound')) };
+  const trendSummary = turnoverTrendSummary(chart);
+  const drawable = trendSummary.drawable;
   const kpis = query.data?.summary.kpis ?? [];
   const turnsKpi = kpis.find((item) => item.key === 'turns');
   const daysKpi = kpis.find((item) => item.key === 'turnoverDays');
@@ -83,10 +88,21 @@ export function ReportTurnover() {
   const compactTrend =
     query.data && chart && !drawable
       ? (
-          <span data-testid="report-turnover-compact">
-            {chart.empty
-              ? reportEmptyReasonText['no-data']
-              : reportPageCopy.turnoverTrendCompact}
+          <span
+            data-testid="report-turnover-compact"
+            style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing[8] }}
+          >
+            <span>{trendSummary.text}</span>
+            {trendSummary.specificReasons.length > 0 && (
+              <details data-testid="report-turnover-compact-reasons" style={{ display: 'inline-block' }}>
+                <summary style={{ cursor: 'pointer' }}>
+                  {reportPageCopy.turnoverTrendReasons(trendSummary.specificReasons.length)}
+                </summary>
+                <span style={{ display: 'block', marginTop: spacing[4] }}>
+                  {trendSummary.specificReasons.join('；')}
+                </span>
+              </details>
+            )}
           </span>
         )
       : undefined;
@@ -102,7 +118,7 @@ export function ReportTurnover() {
         {compactTrend}
       </>
     ) : undefined;
-  const trendToggle = drawable ? (
+  const trendToggle = chart ? (
     <Button size="small" type="link" onClick={() => setTrendOpen((open) => !open)}>
       {trendOpen ? reportPageCopy.trendToggleClose : reportPageCopy.trendToggleOpen}
     </Button>
@@ -152,24 +168,34 @@ export function ReportTurnover() {
             />
           </div>
         ),
-        afterResults: trendOpen && drawable ? (
+        afterResults: trendOpen && query.data && chart ? (
           <ReportTurnoverTrend query={query} params={state.params} />
         ) : null,
       }}
-      filters={<ReportFilters state={state} derived facets={query.data?.facets} />}
+      filters={(views) => <ReportFilters state={state} derived facets={query.data?.facets} views={views} />}
       tableSummary={reportTableSummary('report-turnover', query.data)}
       beforeResults={
-        <ReportContextBar
-          view={query.isPlaceholderData ? undefined : query.data}
-          basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
-          pending={query.isPending || query.isPlaceholderData}
-          unavailable={Boolean(query.error) && !query.data}
-          basisControl={<ReportBasisToggle state={state} />}
-        />
+        <>
+          <ReportContextBar
+            view={query.isPlaceholderData ? undefined : query.data}
+            basis={state.params.basis === 'restated' ? 'restated' : 'posted'}
+            pending={query.isPending || query.isPlaceholderData}
+            unavailable={Boolean(query.error) && !query.data}
+            basisControl={<ReportBasisToggle state={state} />}
+          />
+          <ReportAsOfNotice state={state} />
+          <ReportNotices notices={notices} kind="report-turnover" />
+        </>
       }
     >
       {query.data && report && <Reconciliation report={report} />}
-      {query.data && <ReportRelatedLinks related={query.data.related} />}
+      {query.data && (
+        <ReportRelatedLinks
+          related={query.data.related}
+          sourceKind="report-turnover"
+          sourceParams={params}
+        />
+      )}
     </BusinessList>
   );
 }

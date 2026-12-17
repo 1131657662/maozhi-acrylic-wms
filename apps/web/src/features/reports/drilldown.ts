@@ -12,6 +12,7 @@ const carried = [
   'types',
   'basis',
   'owner',
+  'asOf',
 ] as const;
 export const reportContextKeys = ['drilldown'] as const;
 export function reportDrilldown(path: string, params: ListParams, patch: ListParams = {}): string {
@@ -21,22 +22,56 @@ export function reportDrilldown(path: string, params: ListParams, patch: ListPar
     ...Object.fromEntries(carried.filter((key) => params[key] !== undefined).map((key) => [key, params[key]!])),
     ...patch,
   };
+  // N13：固定快照只传给支持 asOf 的目标；非报表目标/盘点差异不接受 asOf。
+  if (
+    !['/reports/details', '/reports/stock-summary', '/reports/aging', '/reports/turnover', '/reports/stock-ledger'].includes(
+      path,
+    )
+  )
+    delete target.asOf;
+  // N14：category 仅随周转目标携带。
+  if (path === '/reports/turnover') {
+    const category = patch.category ?? params.category;
+    if (category) target.category = category;
+    else delete target.category;
+  } else delete target.category;
   if (path === '/reports/aging' || path === '/reports/turnover') {
-    target.sourceMovement = target.movements || target.movement!;
     delete target.movement;
     delete target.movements;
     delete target.types;
   }
+  if (path === '/reports/stock-summary' || path === '/reports/count-variance') {
+    delete target.movement;
+    delete target.movements;
+    delete target.types;
+  }
+  if (path === '/reports/count-variance') {
+    delete target.basis;
+    delete target.asOf;
+    delete target.sortBy;
+    delete target.direction;
+  }
   if (path === '/reports/aging') target.cutoffDay = patch.cutoffDay ?? params.cutoffDay ?? params.toDay!;
   return path + '?' + new URLSearchParams(Object.entries(target).filter(([, v]) => v !== ''));
 }
-export function monthRange(params: ListParams, month: string): ListParams {
-  const first = month + '-01',
-    last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
-  return {
-    fromDay: first > params.fromDay! ? first : params.fromDay!,
-    toDay: last < params.toDay! ? last : params.toDay!,
-  };
+export function reportToday(): string {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+/**
+ * R01（P20）：点击月份直接进入该月，不再与表格本期求交。
+ * 过去月份取整月；当前月截至今天（未来日期会被后端 REPORT_FUTURE 拒绝），因此不会产生倒置/422。
+ */
+export function monthRange(_params: ListParams, month: string, today = reportToday()): ListParams {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return {};
+  const year = Number(match[1]),
+    monthNumber = Number(match[2]);
+  if (monthNumber < 1 || monthNumber > 12) return {};
+  const currentMonth = today.slice(0, 7);
+  if (month > currentMonth) return {};
+  const first = `${month}-01`,
+    last = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  return { fromDay: first, toDay: month === currentMonth ? today : last };
 }
 export function rowDrilldown(kind: string, params: ListParams, row: Record<string, unknown>): string | undefined {
   const exact = { warehouseCodes: String(row.warehouseCode), productCode: String(row.productCode) };
@@ -60,7 +95,7 @@ export function rowDrilldown(kind: string, params: ListParams, row: Record<strin
     return canOpenStock(params)
       ? reportDrilldown('/stock/query', params, { ...exact, cutoffDay: params.cutoffDay!, drilldown: 'aging' })
       : undefined;
-  if (kind === 'report-details' && row.documentId)
+  if (kind === 'report-details' && row.documentId && !params.asOf)
     return reportDrilldown(
       `/${row.directionLabel === '入库' ? 'inbound' : 'outbound'}/${encodeURIComponent(String(row.documentId))}`,
       params,
@@ -69,36 +104,68 @@ export function rowDrilldown(kind: string, params: ListParams, row: Record<strin
   return undefined;
 }
 export function canOpenStock(params: ListParams): boolean {
-  return params.cutoffDay === new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  // N13：固定快照下不跳当前库存查询（否则静默回到当前快照）；须显式清除 asOf。
+  return !params.asOf && params.cutoffDay === reportToday();
 }
 
 /**
  * P18 页面内跨报表链接：只携带目标页接口支持的参数，避免 summary 的 sortBy=activity / turnover 的
  * category 等目标页 strict query 不接受的条件导致 422；patch 显式覆盖当前条件。
  */
-const linkCommon = [
-  'fromDay',
-  'toDay',
-  'owner',
-  'warehouse',
-  'product',
-  'warehouseCodes',
-  'productCode',
-  'movement',
-  'movements',
-  'types',
-  'basis',
-  'source',
-  'scope',
-  'direction',
-  'pageSize',
-] as const;
-const linkExtras: Record<string, readonly string[]> = {
-  '/reports/details': [],
-  '/reports/stock-summary': ['groupBy', 'activity', 'trendMonths'],
-  '/reports/aging': ['cutoffDay', 'band', 'quick'],
-  '/reports/turnover': ['category'],
-  '/reports/count-variance': ['scope', 'sortDirection'],
+// R03/R04/N04/N13/N14/N16：目标 schema 白名单（含 asOf，仅目标支持时携带；流水不带 basis，盘点差异不带 basis/asOf）。
+const linkCommon = ['fromDay', 'toDay', 'owner', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'pageSize'] as const;
+const targetFields: Record<string, readonly string[]> = {
+  '/reports/details': [
+    ...linkCommon,
+    'basis',
+    'source',
+    'scope',
+    'asOf',
+    'movement',
+    'movements',
+    'types',
+    'direction',
+  ],
+  '/reports/stock-summary': [
+    ...linkCommon,
+    'basis',
+    'source',
+    'scope',
+    'asOf',
+    'groupBy',
+    'activity',
+    'trendMonths',
+    'direction',
+  ],
+  '/reports/aging': [
+    ...linkCommon,
+    'basis',
+    'source',
+    'scope',
+    'asOf',
+    'cutoffDay',
+    'band',
+    'quick',
+    'direction',
+  ],
+  '/reports/turnover': [
+    ...linkCommon,
+    'basis',
+    'source',
+    'scope',
+    'asOf',
+    'category',
+    'direction',
+  ],
+  '/reports/count-variance': [...linkCommon, 'scope', 'direction', 'sortDirection'],
+  '/reports/stock-ledger': [
+    ...linkCommon,
+    'asOf',
+    'layer',
+    'types',
+    'sourceNo',
+    'direction',
+  ],
 };
 const targetSortKeys: Record<string, readonly string[]> = {
   '/reports/details': ['postedAt', 'period', 'productCode', 'warehouseCode'],
@@ -124,10 +191,11 @@ const targetSortKeys: Record<string, readonly string[]> = {
     'netOutboundGrams',
   ],
   '/reports/count-variance': ['countDate', 'documentNo', 'warehouseCode', 'productCode'],
+  '/reports/stock-ledger': ['createdAt', 'id'],
 };
 export function reportLink(path: string, params: ListParams, patch: ListParams = {}): string {
   const merged: ListParams = { ...params, ...patch, page: '1' };
-  const allowed = new Set<string>([...linkCommon, ...(linkExtras[path] ?? [])]);
+  const allowed = new Set<string>(targetFields[path] ?? linkCommon);
   const sortKeys = targetSortKeys[path] ?? [];
   const entries = Object.entries(merged).filter(([key, value]) => {
     if (value === undefined || value === '') return false;
@@ -135,6 +203,16 @@ export function reportLink(path: string, params: ListParams, patch: ListParams =
     if (key === 'sortBy') return sortKeys.includes(String(value));
     return allowed.has(key);
   });
+  // 非盘点差异的 direction 是排序方向；白名单里只有目标支持时才保留。
+  if (path === '/reports/count-variance') {
+    const kept = entries.filter(([key, value]) => {
+      if (key === 'scope') return ['diff', 'all'].includes(String(value));
+      if (key === 'direction') return ['all', 'surplus', 'shortage'].includes(String(value));
+      if (key === 'sortDirection') return ['asc', 'desc'].includes(String(value));
+      return true;
+    });
+    return path + (kept.length ? '?' + new URLSearchParams(kept) : '');
+  }
   return path + (entries.length ? '?' + new URLSearchParams(entries) : '');
 }
 /** 盘点差异行跳对应盘点详情：库存盘点 / 循环盘点，只带详情路径，不带行 token 或内部 ID 参数。 */

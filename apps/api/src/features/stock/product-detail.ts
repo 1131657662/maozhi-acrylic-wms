@@ -28,8 +28,8 @@ import { legacyConfirmationFrom } from '../outbound/original-actual.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { AppError } from '../../shared/errors.ts';
 
-function pairKey(warehouseCode: unknown, productCode: unknown) {
-  return JSON.stringify([warehouseCode, productCode]);
+function pairKey(warehouseCode: unknown, ownerCode: unknown, productCode: unknown) {
+  return JSON.stringify([warehouseCode, ownerCode, productCode]);
 }
 function cellKey(cell: { warehouseCode: unknown; ownerCode: unknown; productCode: unknown }): string {
   return JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
@@ -140,7 +140,7 @@ export async function readStockProductDetail(
     const totalGap = warehouses.reduce((sum, row) => addQuantity(sum, row.gap), zeroQuantity());
     let aging: AgingTotal = zeroAging();
     for (const pair of pairs) {
-      const value = ages.get(pairKey(pair.warehouseCode, pair.productCode));
+      const value = ages.get(pairKey(pair.warehouseCode, pair.ownerCode, pair.productCode));
       if (value) aging = addAging(aging, value);
     }
     const sorted = [...warehouses].sort(
@@ -224,7 +224,7 @@ function totalOf(cell: CellBalance): Quantity {
 function pairsOf(cells: CellBalance[]): AgingCell[] {
   const pairs = new Map<string, AgingCell>();
   for (const cell of cells) {
-    const key = pairKey(cell.warehouseCode, cell.productCode);
+    const key = pairKey(cell.warehouseCode, cell.ownerCode, cell.productCode);
     const current = pairs.get(key);
     if (current) {
       current.aggregate.packages += cell.aggregate.packages;
@@ -233,6 +233,7 @@ function pairsOf(cells: CellBalance[]): AgingCell[] {
     }
     pairs.set(key, {
       warehouseCode: cell.warehouseCode,
+      ownerCode: cell.ownerCode,
       productCode: cell.productCode,
       aggregate: { packages: cell.aggregate.packages, grams: cell.aggregate.weightGrams },
       ...(cell.sourceRow === undefined ? {} : { sourceRow: cell.sourceRow }),
@@ -262,9 +263,9 @@ async function warehouseAccumulators(
     };
     current.onHand = addQuantity(current.onHand, totalOf(cell));
     current.pending = addQuantity(current.pending, pendingOf(pendingByKey.get(cellKey(cell))).total);
-    const age = ages.get(pairKey(cell.warehouseCode, cell.productCode));
+    const age = ages.get(pairKey(cell.warehouseCode, cell.ownerCode, cell.productCode));
     if (age) current.aging = addAging(current.aging, age);
-    const moved = movements.get(pairKey(cell.warehouseCode, cell.productCode));
+    const moved = movements.get(JSON.stringify([cell.warehouseCode, cell.productCode]));
     if (moved && (!current.lastMovementAt || moved > current.lastMovementAt)) current.lastMovementAt = moved;
     map.set(cell.warehouseCode, current);
   }

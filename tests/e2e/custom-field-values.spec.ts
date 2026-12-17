@@ -227,7 +227,7 @@ async function fillPlan(page: Page) {
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'ACR-032' }).click();
   await page.getByLabel('计划包数', { exact: true }).fill('1');
   await page.getByLabel('计划吨数', { exact: true }).fill('0.3025');
-  await page.getByLabel('车牌', { exact: true }).fill('P24-出库车');
+  await page.getByLabel('车号', { exact: true }).fill('P24-出库车');
 }
 
 test('P2-4 出库主表/明细动态字段：日期/布尔必填与回填、编辑保存、详情只读', async ({ page }) => {

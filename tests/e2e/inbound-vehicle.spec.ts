@@ -17,14 +17,20 @@ for (const width of [1440, 1366, 1280, 2560]) {
     const cards = page.locator('section.receipt-section');
     // P15-C B 顺序：① 往来方与运输 → ② 商品明细 → ③ 补充信息（折叠区没有 h2）。
     await expect(cards.locator('h2')).toHaveText(['往来方与运输', '商品明细']);
-    await expect(cards.first().locator('label')).toHaveText(['货主', '送货人', '仓库', '车号（选填）']);
+    await expect(cards.first().locator('label')).toHaveText([
+      '货主',
+      '仓库',
+      '送货人',
+      '车号（选填）',
+      '柜号（选填）',
+    ]);
     await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
     const input = page.getByLabel('车号（选填）', { exact: true });
     await input.fill(plate.toLowerCase());
     await expect(cards.first().getByText('已有', { exact: true })).toBeVisible();
     await input.press('Escape');
     await input.fill(`${plate}9`);
-    await expect(cards.first().getByText('将新建车牌', { exact: true })).toBeVisible();
+    await expect(cards.first().getByText('将新建车号', { exact: true })).toBeVisible();
     await expect(page.locator('.receipt-submit').getByText('本单登记合计（未入账）')).toBeVisible();
     const sizes = await cards.evaluateAll((elements) =>
       elements.map((element, index) => {
@@ -161,7 +167,7 @@ test('工作台车号单据链接进入实际入库详情', async ({ page }) => 
   await page.getByLabel('包数', { exact: true }).fill('2');
   await page.getByLabel('本次总重量（吨）').fill('0.2000');
   await page.getByLabel('车号（选填）', { exact: true }).fill(plate);
-  await expect(page.getByText('将新建车牌', { exact: true })).toBeVisible();
+  await expect(page.getByText('将新建车号', { exact: true })).toBeVisible();
   const [response] = await Promise.all([
     page.waitForResponse(
       (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/v1/inbound',

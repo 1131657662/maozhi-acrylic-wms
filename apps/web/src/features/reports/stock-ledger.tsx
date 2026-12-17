@@ -1,19 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SwapOutlined } from '@ant-design/icons';
-import {
-  WEB_LIST_PAGE_SIZES,
-  stockJournalLayerSchema,
-  type ReportView,
-  type StockJournalReportRow,
-} from '@wms/contracts';
+import { type ReportView, type StockJournalReportRow } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
-import { useListState } from '../../components/BusinessList/use-list-state';
 import { ReportShell } from './report-shell';
 import { ReportContextBar } from './context-bar';
 import { ReportOwnerBar } from './owner-bar';
 import { ReportMetricBand, journalMetricCards } from './report-kpis';
 import { ReportRelatedLinks } from './related-analysis';
+import { ReportNotices } from './report-notices';
+import { ReportAsOfNotice } from './report-as-of-notice';
 import { LedgerFilters } from './ledger-filters';
 import { LedgerDrawer } from './ledger-drawer';
 import { ledgerColumns } from './columns';
@@ -21,92 +17,49 @@ import { reportKeys } from './queries';
 import { stockLedgerDefaults } from './date-presets';
 import { reportDisplayQuery } from './display-query';
 import { reportPageCopy } from './report-page-copy';
-import { reportInteractionCopy as copy } from './interaction-copy';
+import { detailDirectionParams } from './report-params';
+import { useReportState } from './use-report-state';
 import type { ListParams } from '../web-lists/keys';
 
-const JOURNAL_KEYS = [
-  'fromDay',
-  'toDay',
-  'owner',
-  'warehouse',
-  'product',
-  'layer',
-  'types',
-  'sourceNo',
-  'page',
-  'pageSize',
-  'sortBy',
-  'direction',
-  'asOf',
-] as const;
-const JOURNAL_KEY_SET = new Set<string>(JOURNAL_KEYS);
-const DROPPED_LABELS: Record<string, string> = {
-  basis: '统计方式',
-  cutoffDay: '库龄截止日',
-  movement: '方向',
-  movements: '方向',
-  warehouseCodes: '仓库多选',
-  productCode: '商品编码',
-  groupBy: '分组方式',
-  source: '数据来源',
-  drilldown: '下钻来源',
-  sourceMovement: '下钻来源',
-  scope: '库存范围',
-};
-
 /**
- * 流水读模型只接受报表条件；旧页面/相关分析可能带 basis、cutoffDay 等目标页不支持的参数，
- * 这里丢弃并在页内提示，不静默改条件，也不把内部 token 传给接口。
+ * 库存流水 KPI/相关链接到报表目标：只带目标 schema 支持的条件（N13 保留 asOf，S10/N05 保留精确仓库/商品），
+ * 不带流水专属的 layer/types/sourceNo（目标明细/库龄不接受，避免 422）。
  */
-function journalParams(params: ListParams): ListParams {
-  const next: ListParams = {};
-  for (const key of JOURNAL_KEYS) {
-    const value = params[key];
-    if (value !== undefined && value !== '') next[key] = value;
-  }
-  if (!['createdAt', 'id'].includes(String(next.sortBy))) delete next.sortBy;
-  if (!['asc', 'desc'].includes(String(next.direction))) delete next.direction;
-  if (!(stockJournalLayerSchema.options as readonly string[]).includes(String(next.layer))) delete next.layer;
-  if (!(WEB_LIST_PAGE_SIZES as readonly number[]).includes(Number(next.pageSize))) delete next.pageSize;
-  if (!/^\d+$/.test(String(next.page ?? '1'))) delete next.page;
-  return next;
-}
-
-function droppedLabels(params: ListParams): string[] {
-  const labels = Object.keys(params)
-    .filter((key) => !JOURNAL_KEY_SET.has(key) && params[key] !== undefined && params[key] !== '')
-    .map((key) => DROPPED_LABELS[key] ?? key);
-  return [...new Set(labels)];
-}
-
 function ledgerReportHref(path: string, params: ListParams, patch: ListParams): string {
   const next: ListParams = {
-    fromDay: params.fromDay!,
-    toDay: params.toDay!,
+    fromDay: params.fromDay ?? '',
+    toDay: params.toDay ?? '',
     basis: 'posted',
-    ...Object.fromEntries(
-      (['owner', 'warehouse', 'product'] as const)
-        .filter((key) => params[key] !== undefined && params[key] !== '')
-        .map((key) => [key, params[key]!]),
-    ),
+    ...(params.owner ? { owner: params.owner } : {}),
+    ...(params.warehouse ? { warehouse: params.warehouse } : {}),
+    ...(params.product ? { product: params.product } : {}),
+    ...(params.warehouseCodes ? { warehouseCodes: params.warehouseCodes } : {}),
+    ...(params.productCode ? { productCode: params.productCode } : {}),
+    ...(params.asOf ? { asOf: params.asOf } : {}),
     ...patch,
     page: '1',
   };
-  return path + '?' + new URLSearchParams(next);
+  return path + '?' + new URLSearchParams(Object.entries(next).filter(([, value]) => value !== ''));
 }
 
 /** 库存流水报表：复用 `/web/stock/journal` 读模型与统一报表壳，行点击只读抽屉查看前后值与依据。 */
 export function ReportStockLedger() {
   const [selected, setSelected] = useState<StockJournalReportRow | null>(null);
-  const state = useListState('createdAt', {}, stockLedgerDefaults(), [], { kind: 'stock-journal' }),
-    params = journalParams(state.params),
-    query = reportDisplayQuery(useQuery(reportKeys.stockJournal(params))),
-    columns = useMemo(() => ledgerColumns(), []);
-  const dropped = droppedLabels(state.params),
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const { state, params, notices } = useReportState(
+      'stock-journal',
+      'createdAt',
+      {},
+      stockLedgerDefaults(),
+      [],
+      { kind: 'stock-journal' },
+    ),
+    query = reportDisplayQuery(useQuery(reportKeys.stockJournal(state.params))),
+    columns = useMemo(() => ledgerColumns(), []),
     hrefs = {
-      inbound: ledgerReportHref('/reports/details', state.params, { movement: 'inbound' }),
-      outbound: ledgerReportHref('/reports/details', state.params, { movement: 'outbound' }),
-      closing: ledgerReportHref('/reports/aging', state.params, { cutoffDay: String(state.params.toDay ?? '') }),
+      inbound: ledgerReportHref('/reports/details', params, detailDirectionParams('inbound')),
+      outbound: ledgerReportHref('/reports/details', params, detailDirectionParams('outbound')),
+      closing: ledgerReportHref('/reports/aging', params, { cutoffDay: params.toDay ?? '' }),
     },
     snapshot: Pick<ReportView, 'basis' | 'inventoryBasis' | 'balanceMode' | 'watermarks'> | undefined = query.data
       ? {
@@ -116,7 +69,10 @@ export function ReportStockLedger() {
           watermarks: query.data.watermarks,
         }
       : undefined;
-  const openRow = (row: StockJournalReportRow) => setSelected(row);
+  const openRow = (row: StockJournalReportRow) => {
+    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelected(row);
+  };
   return (
     <>
       <BusinessList
@@ -140,7 +96,7 @@ export function ReportStockLedger() {
           },
           chart: <ReportMetricBand metrics={journalMetricCards(query.data?.summary, hrefs)} />,
         }}
-        filters={<LedgerFilters state={state} />}
+        filters={(views) => <LedgerFilters state={state} views={views} />}
         beforeResults={
           <>
             <ReportContextBar
@@ -149,19 +105,26 @@ export function ReportStockLedger() {
               pending={query.isPending || query.isPlaceholderData}
               unavailable={Boolean(query.error) && !query.data}
             />
-            {dropped.length > 0 && (
-              <p data-testid="ledger-dropped-conditions" style={{ margin: 0 }}>
-                {copy.ledgerDroppedPrefix}
-                {dropped.join('、')}
-                {copy.ledgerDroppedSuffix}
-              </p>
-            )}
+            <ReportAsOfNotice state={state} />
+            <ReportNotices notices={notices} kind="stock-journal" />
           </>
         }
       >
-        {query.data && <ReportRelatedLinks related={query.data.related} />}
+        {query.data && (
+          <ReportRelatedLinks
+            related={query.data.related}
+            sourceKind="stock-journal"
+            sourceParams={params}
+          />
+        )}
       </BusinessList>
-      <LedgerDrawer row={selected} open={selected !== null} onClose={() => setSelected(null)} />
+      <LedgerDrawer
+        row={selected}
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        fixedSnapshot={Boolean(params.asOf)}
+        returnFocus={triggerRef.current}
+      />
     </>
   );
 }

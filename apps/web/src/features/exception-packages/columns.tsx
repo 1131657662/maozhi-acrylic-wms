@@ -1,13 +1,15 @@
 import type { ProColumns } from '@ant-design/pro-components';
 import { DownOutlined } from '@ant-design/icons';
+import { useRef, useState } from 'react';
 import { Button, Dropdown, Tag, Typography } from 'antd';
 import { exceptionPackageReasonLabels, type ExceptionPackageRow } from '@wms/contracts';
+import { useFocusReturn } from '../stock/use-focus-return';
 import { exceptionPageCopy as copy } from './copy';
 import type { LedgerState } from './ledger-params';
 
 export function exceptionColumns(
   state: LedgerState,
-  onVoid: (row: ExceptionPackageRow) => void,
+  onVoid: (row: ExceptionPackageRow, trigger?: HTMLElement | null) => void,
   canVoid: boolean,
 ): ProColumns<ExceptionPackageRow>[] {
   const order = state.direction === 'asc' ? 'ascend' : 'descend';
@@ -81,20 +83,66 @@ export function exceptionColumns(
       hideInSetting: true,
       render: (_, row) =>
         canVoid && row.status === 'active' ? (
-          <Dropdown
-            trigger={['click']}
-            menu={{ items: [{ key: 'void', label: copy.void, danger: true, onClick: () => onVoid(row) }] }}
-          >
-            <Button type="link" size="small" style={{ paddingInline: 0 }}>
-              {copy.more} <DownOutlined />
-            </Button>
-          </Dropdown>
+          <ExceptionRowMore row={row} onVoid={onVoid} />
         ) : (
           '—'
         ),
     },
   ];
   return columns;
+}
+
+function ExceptionRowMore({
+  row,
+  onVoid,
+}: {
+  row: ExceptionPackageRow;
+  onVoid: (row: ExceptionPackageRow, trigger?: HTMLElement | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingOverlay = useRef(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  return (
+    <Dropdown
+      trigger={['click']}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) focus.remember(trigger.current);
+        setOpen(next);
+        if (!next) {
+          if (!openingOverlay.current) focus.returnFocus();
+          openingOverlay.current = false;
+        }
+      }}
+      menu={{
+        items: [{ key: 'void', label: copy.void, danger: true }],
+        onClick: () => {
+          openingOverlay.current = true;
+          setOpen(false);
+          onVoid(row, trigger.current);
+        },
+        onKeyDown: (event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setOpen(false);
+          focus.returnFocus();
+        },
+      }}
+    >
+      <Button
+        ref={trigger}
+        type="link"
+        size="small"
+        style={{ paddingInline: 0 }}
+        aria-label={copy.more}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        {copy.more} <DownOutlined aria-hidden />
+      </Button>
+    </Dropdown>
+  );
 }
 
 /** 次行：仓库 · 货主 · 批次（批号） · 等级；空批号/等级不显示。 */

@@ -333,19 +333,21 @@ export async function cellBalanceSource(
 /** 当前单元格的实桶余额（按完整桶键，NULL 安全）；供库存页库龄逐层核对。 */
 export async function bucketKeyBalances(
   db: Database,
-  keys: { warehouseCode: string; productCode: string }[],
+  keys: { warehouseCode: string; ownerCode: string; productCode: string }[],
 ): Promise<Map<string, Row[]>> {
   const result = new Map<string, Row[]>();
   if (!keys.length) return result;
   const rows = await db.all(
     `SELECT b.warehouse_code AS warehouseCode,p.code AS productCode,b.product_id AS productId,
-      b.batch_id AS batchId,b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams,b.pieces AS pieces
+      b.owner_code AS ownerCode,b.batch_id AS batchId,pb.batch_no AS batchNo,b.grade AS grade,
+      b.piece_weight_grams AS pieceWeightGrams,b.pieces AS pieces
     FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
-    WHERE b.is_shadow=0 AND (b.warehouse_code,p.code) IN (${keys.map(() => '(?,?)').join(',')})`,
-    keys.flatMap((key) => [key.warehouseCode, key.productCode]),
+    LEFT JOIN product_batches pb ON pb.id=b.batch_id
+    WHERE b.is_shadow=0 AND (b.warehouse_code,b.owner_code,p.code) IN (${keys.map(() => '(?,?,?)').join(',')})`,
+    keys.flatMap((key) => [key.warehouseCode, key.ownerCode, key.productCode]),
   );
   for (const row of rows) {
-    const key = JSON.stringify([row.warehouseCode, row.productCode]);
+    const key = JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]);
     const group = result.get(key) ?? [];
     group.push(row);
     result.set(key, group);

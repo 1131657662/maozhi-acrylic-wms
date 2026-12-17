@@ -254,16 +254,26 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   });
   await page.goto('/reports/details?product=RPT-P');
   const toolbar = page.getByTestId('report-filter-section');
-  await expect(toolbar.getByRole('combobox', { name: '已保存视图' })).toBeVisible();
-  await toolbar.getByRole('textbox', { name: '视图名称' }).fill('报表常用');
-  await toolbar.getByRole('button', { name: /保存视图/ }).click();
-  await toolbar.getByRole('button', { name: '设为默认' }).click();
+  const trigger = toolbar.getByTestId('report-view-trigger');
+  await expect(trigger).toBeVisible();
+  await expect(toolbar.getByTestId('report-view-current')).toContainText('当前：全部');
+  // V08 方案 A：保存当前视图（紧凑「视图 ▾」菜单 + 名称弹窗），原整行工具条不再出现。
+  await trigger.click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('报表常用');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await expect(trigger).toBeFocused();
+  await expect(toolbar.getByTestId('report-view-current')).toContainText('报表常用');
+  await trigger.click();
+  await page.getByRole('menuitem', { name: '设为默认视图' }).click();
   await expect(page.getByText('已将「报表常用」设为默认视图')).toBeVisible();
+  await expect(toolbar.getByTestId('report-view-default')).toContainText('默认：报表常用');
 
   requests.length = 0;
   await page.goto('/reports/details');
   await expect(bar(page)).toBeVisible();
   await expect(page.getByTestId('default-view-name')).toHaveText('报表常用');
+  await expect(page.getByTestId('report-filter-section').getByTestId('report-view-current')).toContainText('报表常用');
   expect(requests[0]).toContain('product=RPT-P');
   // 位置：筛选区之后、图表/KPI 之前。
   const order = await page.evaluate(() => {
@@ -276,8 +286,15 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
     return { afterFilter: after(section, barNode), beforeChart: chart ? after(barNode, chart) : true };
   });
   expect(order).toEqual({ afterFilter: true, beforeChart: true });
+  // 菜单键盘：默认标记可见、Esc 关闭并归还焦点。
+  const reportTrigger = page.getByTestId('report-filter-section').getByTestId('report-view-trigger');
+  await reportTrigger.click();
+  await expect(page.getByRole('menuitem', { name: /报表常用/ })).toContainText('默认');
+  await page.getByRole('menuitem', { name: /报表常用/ }).press('Escape');
+  await expect(reportTrigger).toBeFocused();
   // F-02 工具条壳：取消默认同样退出默认态并归位选择（顶部条消失、default key 删除、下次进入无条）。
-  await toolbar.getByRole('button', { name: '取消默认' }).click();
+  await reportTrigger.click();
+  await page.getByRole('menuitem', { name: '取消默认视图' }).click();
   await expect(page.getByText('已取消默认视图')).toBeVisible();
   await expect(bar(page)).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), 'b6b-list-default-view:owner:report-details:v1')).toBeNull();
@@ -286,6 +303,25 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   // 页面隔离：inbound 的默认不影响报表页。
   expect(await page.evaluate((key) => localStorage.getItem(key), DEFAULT)).toBeNull();
   console.log('P10_REPORT first_request=' + (requests[0] ?? '') + ' bar_after_filter=1');
+});
+
+test('P20 V08 方案 A：仅六张报表提供紧凑视图入口，/statements 不新增保存视图入口', async ({ page }) => {
+  test.setTimeout(90000);
+  for (const path of [
+    '/reports/details',
+    '/reports/stock-summary',
+    '/reports/stock-ledger',
+    '/reports/aging',
+    '/reports/turnover',
+    '/reports/count-variance',
+  ]) {
+    await page.goto(path);
+    await expect(page.getByTestId('report-filter-section').getByTestId('report-view-trigger')).toBeVisible();
+  }
+  await page.goto('/statements');
+  await expect(page.getByTestId('statement-page-title')).toBeVisible();
+  await expect(page.getByTestId('report-view-trigger')).toHaveCount(0);
+  await expect(page.getByTestId('report-view-menu')).toHaveCount(0);
 });
 
 test('P10 1440/1280 顶部条单行不挤压、无横滚；菜单键盘可达', async ({ page }) => {
@@ -315,7 +351,7 @@ test('P10 1440/1280 顶部条单行不挤压、无横滚；菜单键盘可达', 
   console.log('P10_LAYOUT 1440=1 1280=1 keyboard=1');
 });
 
-test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保持、无 13→14 翻转', async ({ page }) => {
+test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保持、无 14→15 翻转', async ({ page }) => {
   await page.addInitScript(
     ([viewsKey, defaultKey]) => {
       localStorage.setItem(
@@ -325,7 +361,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
             schemaVersion: 1,
             name: 'W01 常用',
             params: { keyword: 'WL-RK-00000' },
-            // 默认视图隐藏「登记时间」：进入默认态后首屏到稳定态都必须是 13 列。
+            // 默认视图隐藏「登记时间」：进入默认态后首屏到稳定态都必须是 14 列（P21 加柜号）。
             columns: { createdAt: { show: false } },
           },
         ]),
@@ -351,7 +387,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
   const stable = await headerKeys();
   expect(stable).toEqual(first);
   expect(stable).not.toContain('createdAt');
-  expect(stable).toHaveLength(13);
+  expect(stable).toHaveLength(14);
   // ProTable 初始化/受控同步回显不得写服务端列偏好。
   expect(puts).toEqual([]);
   expect(
@@ -379,7 +415,7 @@ test('P10 默认态首屏列不被 ProTable 初始化回显覆盖：隐藏列保
         .then((body) => body.data.columns?.createdAt?.show),
     )
     .toBe(true);
-  console.log('P10_COLUMNS first=13 stable=13 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
+  console.log('P10_COLUMNS first=14 stable=14 hidden_kept=1 mount_echo_writes=0 user_edit_persisted=1');
 });
 
 test('P10 出库数量列排序走页面状态源：默认态写 URL 并退出默认，行序变化；无默认行为不变', async ({ page }) => {

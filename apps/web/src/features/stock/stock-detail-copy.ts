@@ -64,9 +64,9 @@ export const stockDetailCopy = {
   unaging: (tonnes: string) => `不可归龄 ${tonnes} 吨`,
   warehouseMeta: (products: number, owners: number) => `${products} 种商品 · ${owners} 个货主`,
   warehouseSummary: (products: number, owners: number, packages: number, tonnes: string, asOf: string) =>
-    `${products} 种商品 · ${owners} 个货主 · ${packages} 包 / ${tonnes} 吨 · 数据截至 ${asOf}`,
+    `${products} 种商品 · ${owners} 个货主 · ${tonnes} 吨 / ${packages} 包 · 数据截至 ${asOf}`,
   productSummary: (warehouses: number, packages: number, tonnes: string, asOf: string) =>
-    `分布在 ${warehouses} 个仓库 · ${packages} 包 / ${tonnes} 吨 · 数据截至 ${asOf}`,
+    `分布在 ${warehouses} 个仓库 · ${tonnes} 吨 / ${packages} 包 · 数据截至 ${asOf}`,
   productOwner: (owner: string) => `货主：${owner}`,
   productOwnerOnly: (owner: string) => `货主 ${owner}`,
   productScopeWarehouseUnknown: '所选仓库',
@@ -82,6 +82,7 @@ export const stockDetailCopy = {
   ownerAll: '全部货主',
   productSearch: '商品',
   productSearchPlaceholder: '品名、型号或编码',
+  productSearchAction: '搜索',
   filterSubmit: '查询',
   filterReset: '重置',
   codeLabel: '编码',
@@ -121,7 +122,7 @@ export const stockDetailCopy = {
   pendingEmpty: '该商品暂无待发。',
   pendingUnavailable: '待发明细暂不可用，查看相关出库单；当前不显示 0，可重试。',
   pendingCountUnknown: '待发总数暂不可用',
-  pendingEvidenceMissing: (packages: number, tonnes: string) => `待发 ${packages} 包 / ${tonnes} 吨，未提供逐单依据。`,
+  pendingEvidenceMissing: (packages: number, tonnes: string) => `待发 ${tonnes} 吨 / ${packages} 包，未提供逐单依据。`,
   pendingTruncated: (limit: number, total: number) => `仅显示前 ${limit} 条，共 ${total} 条。`,
   pendingColumns: {
     number: '出库单号',
@@ -159,7 +160,7 @@ export const stockDetailCopy = {
   warehouseGapNotice: (count: number) => `${count} 个仓库待发超过在库，跨仓净额不能用于判断本仓可发。`,
   gapLink: '核对缺口',
   gapRow: '本仓有缺口',
-  gapQuantity: (packages: number, tonnes: string) => `缺口 ${packages} 包 / ${tonnes} 吨`,
+  gapQuantity: (packages: number, tonnes: string) => `缺口 ${tonnes} 吨 / ${packages} 包`,
   warehouseSortHint: '按在库重量排序',
   bucketCountText: (count: number) => `${count} 条`,
   exportDone: '已导出当前页数据',

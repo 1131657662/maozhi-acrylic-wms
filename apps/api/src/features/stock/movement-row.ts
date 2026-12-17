@@ -22,6 +22,9 @@ export function movementItem(row: Row) {
     evidence: {
       href: `/stock/journal?${new URLSearchParams({
         warehouseCode: String(row.warehouse_code),
+        warehouseCodes: String(row.warehouse_code),
+        ownerCode: String(row.owner_code),
+        owner: String(row.owner_code),
         productCode: String(row.product_code),
       })}`,
     },

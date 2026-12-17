@@ -17,6 +17,7 @@ import { rowNumberColumn } from '../../components/BusinessList/row-number-column
 import { p51Copy } from './p5-1/copy';
 import type { TripHint } from './p5-1/list-hints';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import { OutboundTripSummary } from './trip-summary';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
@@ -91,7 +92,7 @@ const listMinute = (iso: string) => formatTime(iso).slice(0, 16);
 
 /**
  * P8-L 默认列序：复选框 → 序号 → 单号（三者连续左固定，序号 48px）；
- * 客户/建单时间/三组数量/仓库/业务日期/单据类型/车牌/货主保持独立细列；状态与操作右固定。
+ * 客户/建单时间/三组数量/仓库/业务日期/单据类型/车号/货主保持独立细列；状态与操作右固定。
  */
 export const outboundColumns = (
   offset: number,
@@ -138,7 +139,21 @@ export const outboundColumns = (
     width: 130,
     render: (_, row) => billTypeText('outbound', row.billType),
   },
-  { title: '车牌', dataIndex: 'vehicleNo', width: 140, ellipsis: { showTitle: false }, sorter: true },
+  {
+    title: '车号',
+    dataIndex: 'vehicleNo',
+    width: 140,
+    ellipsis: { showTitle: false },
+    sorter: true,
+    render: (_, row) => <OutboundTripSummary row={row} field="vehicleNo" />,
+  },
+  {
+    title: documentExtraCopy.containerNo,
+    dataIndex: 'containerNo',
+    width: 160,
+    ellipsis: { showTitle: false },
+    render: (_, row) => <OutboundTripSummary row={row} field="containerNo" />,
+  },
   { title: '货主', dataIndex: 'ownerName', width: 140, ellipsis: { showTitle: false } },
   {
     title: '商品反查',

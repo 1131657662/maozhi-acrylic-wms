@@ -13,6 +13,8 @@ const WAREHOUSE_SORTS: readonly WarehouseDetailSort[] = [
 export interface WarehouseDetailParams {
   owner: string[];
   product: string;
+  /** P20（N05/S10）：精确商品编码（来自商品详情互链或精确筛选）；与文本 product 并存由服务端 AND。 */
+  productCode?: string;
   page: number;
   pageSize: DetailPageSize;
   sortBy: WarehouseDetailSort;
@@ -53,9 +55,11 @@ function direction(value: string | null): 'asc' | 'desc' {
 
 /** URL 只放业务条件：仓库/商品详情不写内部 ID/UUID。 */
 export function parseWarehouseDetailParams(search: URLSearchParams): WarehouseDetailParams {
+  const productCode = (search.get('productCode') ?? '').trim();
   return {
     owner: codes(search.get('owner')),
     product: (search.get('product') ?? '').trim(),
+    ...(productCode ? { productCode } : {}),
     page: page(search.get('page')),
     pageSize: pageSize(search.get('pageSize')),
     sortBy: sort(search.get('sortBy')),
@@ -82,6 +86,7 @@ export function warehouseDetailSearch(params: WarehouseDetailParams): string {
   const search = new URLSearchParams();
   append(search, 'owner', params.owner.join(','));
   append(search, 'product', params.product);
+  append(search, 'productCode', params.productCode);
   append(search, 'page', params.page);
   append(search, 'pageSize', params.pageSize);
   append(search, 'sortBy', params.sortBy);
@@ -109,7 +114,11 @@ export function productDetailHref(productCode: string, warehouseCode?: string, o
 
 export function warehouseDetailHref(warehouseCode: string, productCode?: string): string {
   const search = new URLSearchParams();
-  if (productCode) search.set('product', productCode);
+  if (productCode) {
+    search.set('product', productCode);
+    // P20 S10/N05：详情→流水/最近流水保留精确商品条件，不用模糊 LIKE 命中同码后缀。
+    search.set('productCode', productCode);
+  }
   const query = search.toString();
   return `/stock/warehouses/${encodeURIComponent(warehouseCode)}${query ? `?${query}` : ''}`;
 }

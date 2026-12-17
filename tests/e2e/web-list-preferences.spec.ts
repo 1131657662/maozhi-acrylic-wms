@@ -17,14 +17,14 @@ test('B1b1 列显隐持久化，排序/分页保留选择，改筛选清空', as
   const list = page.getByTestId('outbound-list');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(20);
   await list.getByRole('img', { name: 'setting', exact: true }).click();
-  const vehicle = page.getByRole('treeitem').filter({ hasText: '车牌' });
+  const vehicle = page.getByRole('treeitem').filter({ hasText: '车号' });
   await vehicle.locator('.ant-tree-checkbox').click();
   await page.keyboard.press('Escape');
   await page.getByRole('heading', { name: '出库列表', exact: true }).click();
-  await expect(list.getByRole('columnheader', { name: '车牌', exact: true })).toHaveCount(0);
+  await expect(list.getByRole('columnheader', { name: '车号', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(20);
-  await expect(list.getByRole('columnheader', { name: '车牌', exact: true })).toHaveCount(0);
+  await expect(list.getByRole('columnheader', { name: '车号', exact: true })).toHaveCount(0);
   await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
   await list.locator('li[title="2"]').click();
   await expect(page).toHaveURL(/page=2/);
@@ -32,8 +32,8 @@ test('B1b1 列显隐持久化，排序/分页保留选择，改筛选清空', as
   await expect(page.getByTestId('outbound-summary')).not.toHaveText('全量 —');
   await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
   await expect(page.getByText('已选 2 条', { exact: true })).toBeVisible();
-  await page.getByRole('searchbox', { name: '搜索出库单' }).fill('WL-CK-000001');
-  await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
+  await page.getByRole('searchbox', { name: '搜索出库单或柜号' }).fill('WL-CK-000001');
+  await page.getByRole('searchbox', { name: '搜索出库单或柜号' }).press('Enter');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(page.getByText(/^已选 \d+ 条$/)).toHaveCount(0);
   console.log('B1B1_PREFERENCES hidden_column_reload=preserved cross_page_selection=2 filter_change_selection=0');

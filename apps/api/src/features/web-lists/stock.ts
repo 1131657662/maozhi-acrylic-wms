@@ -24,6 +24,20 @@ import { pendingByLayerChunked } from '../stock/pending.ts';
 import { pendingExportStock } from '../web-exports/pending-stock.ts';
 import { agingStock, type AgingCell } from '../stock/aging.ts';
 import { cellBalanceSource, type StockCellFilter } from '../stock/balance.ts';
+import {
+  aggregateRowExists,
+  assertSelectionIdentities,
+  assertSelectionLayerCompatible,
+  bucketQuantityForSelection,
+  normalizeCellSelections,
+  selectionAllowsAggregate,
+  selectionAllowsBucket,
+  selectionHasBucketDims,
+  selectionHasDetail,
+  selectionIdentityExists,
+  selectionInputKey,
+  selectionTriple,
+} from '../stock/selection.ts';
 import { p3_0eReady, p53CapabilityReady, stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 import { aggregateGrams, pageResult, readPage, type ListReadQuery, type Predicate } from './query.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
@@ -42,7 +56,6 @@ import {
   searchableFieldKeys,
   searchFieldAllowed,
   searchFieldLabel,
-  stockCellKey,
   type StockProductAttributes,
 } from '../stock/stock-search.ts';
 import {
@@ -272,6 +285,7 @@ interface PageResult {
     requested: number;
     matched: number;
     missing: string[];
+    outOfScope: string[];
     zeroStockCount: number;
   };
 }
@@ -289,6 +303,10 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
   const attributes = parseStockAttributes(query.attributes);
   assertStockQuery(query, attributes);
   const cells = parseStockCells(query.cells, 'STOCK_CELLS_INVALID');
+  if (cells.length) {
+    assertSelectionLayerCompatible(cells, query.layer ?? 'all');
+    await assertSelectionIdentities(db, cells, 'STOCK_CELLS_INVALID');
+  }
   const searchText = query.searchText?.trim() ?? '';
   const searchField = query.searchField ?? 'all';
   const searchExact = query.searchExact === true;
@@ -353,6 +371,7 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
       source: (query.scope ?? query.source)!,
       view: query.view,
       split: query.split ?? null,
+      layer: query.layer ?? 'all',
       subtotal: page.subtotal,
       bucketSubtotal: page.bucketSubtotal,
       summary,
@@ -412,6 +431,13 @@ interface CellRow {
   roughArea: string | null;
   packagingTrait: string | null;
   sourceRow?: unknown;
+  /** P20（S01/N02/S03）：精确选择收敛后的行层与桶维度。 */
+  rowLayer?: 'aggregate' | 'bucket';
+  batchNo?: string | null;
+  grade?: string | null;
+  pieceWeightGrams?: number;
+  bucketDimsRestricted?: boolean;
+  identityKey?: string;
 }
 
 /** 三种读模型（合并层/聚合层/实桶层）归一：合计恒为聚合层 + 实桶。 */
@@ -440,25 +466,241 @@ function normalizeCell(row: Row, allLayers: boolean): CellRow {
   };
 }
 
+/** P20（S03）：当前层/精确选择下的待发是否已知，以及分层待发。 */
+function pendingInfoForCell(
+  cell: CellRow,
+  pending: Map<string, PendingLayers>,
+  layer: 'all' | 'aggregate' | 'bucket',
+): {
+  pending: Quantity;
+  aggregatePending: Quantity;
+  bucketPending: { pieces: number; weightGrams: number };
+  known: boolean;
+} {
+  const entry = pending.get(cellKey(cell));
+  const aggregate = entry?.aggregate ?? zero();
+  const bucket = entry?.bucket ?? { pieces: 0, weightGrams: 0 };
+  let useAggregate: boolean;
+  let useBucket: boolean;
+  let known = true;
+  if (cell.rowLayer === 'aggregate') {
+    useAggregate = true;
+    useBucket = false;
+  } else if (cell.rowLayer === 'bucket') {
+    useAggregate = false;
+    useBucket = true;
+    // 只选部分实桶时，产品级实桶待发无法按桶归因 → 显式未知，不补 0。
+    known = !cell.bucketDimsRestricted;
+  } else {
+    useAggregate = layer !== 'bucket';
+    useBucket = layer !== 'aggregate';
+  }
+  const aggregatePending = useAggregate ? aggregate : zero();
+  const bucketPending = useBucket ? bucket : { pieces: 0, weightGrams: 0 };
+  if (!known)
+    return {
+      pending: zero(),
+      aggregatePending: zero(),
+      bucketPending: { pieces: 0, weightGrams: 0 },
+      known: false,
+    };
+  return {
+    pending: {
+      packages: aggregatePending.packages + bucketPending.pieces,
+      weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams,
+    },
+    aggregatePending,
+    bucketPending,
+    known: true,
+  };
+}
+
+function cellIdentityKey(cell: CellRow, queryLayer: 'all' | 'aggregate' | 'bucket'): string {
+  if (cell.identityKey) return cell.identityKey;
+  if (cell.rowLayer === 'aggregate')
+    return JSON.stringify(['aggregate', cell.warehouseCode, cell.ownerCode, cell.productCode]);
+  if (cell.rowLayer === 'bucket')
+    return cell.bucketDimsRestricted
+      ? JSON.stringify([
+          'bucket',
+          cell.warehouseCode,
+          cell.ownerCode,
+          cell.productCode,
+          cell.batchNo ?? null,
+          cell.grade ?? null,
+          cell.pieceWeightGrams ?? null,
+        ])
+      : JSON.stringify(['cell', 'bucket', cell.warehouseCode, cell.ownerCode, cell.productCode]);
+  return JSON.stringify(['cell', queryLayer, cell.warehouseCode, cell.ownerCode, cell.productCode]);
+}
+
+/**
+ * P20（S01/S09/N03）：把精确 `cells` 身份（层 + 批号/等级/件重）落到库存单元格上。
+ * - 整格选择保持旧行为；带层/桶维度选择按精确身份拆行/裁剪数量，绝不把未选桶/层混入；
+ * - 重叠选择先按包含关系收敛（整格覆盖部分桶），避免跨 split/层重复累计。
+ */
+async function restrictCellsForSelection(
+  tx: Database,
+  rows: CellRow[],
+  cells: StockCellKey[] | undefined,
+  layer: 'all' | 'aggregate' | 'bucket',
+  filter?: Pick<StockFilterInput, 'batchNo' | 'grade'>,
+): Promise<CellRow[]> {
+  const requested = cells ?? [];
+  if (!requested.length || !requested.some(selectionHasDetail)) return rows;
+  const normalized = normalizeCellSelections(requested).filter(selectionHasDetail);
+  if (!normalized.length) return rows;
+  const byTriple = new Map<string, StockCellKey[]>();
+  for (const selection of normalized) {
+    const key = selectionTriple(selection);
+    const list = byTriple.get(key) ?? [];
+    list.push(selection);
+    byTriple.set(key, list);
+  }
+  const out: CellRow[] = [];
+  for (const row of rows) {
+    const key = JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]);
+    const selections = byTriple.get(key);
+    if (!selections?.length) {
+      out.push(row);
+      continue;
+    }
+    for (const selection of selections) {
+      // 精确选择身份与当前批号/等级过滤冲突时，该选择被当前筛选排除（不返回行）。
+      if (filter?.batchNo && selection.batchNo != null && selection.batchNo !== filter.batchNo) continue;
+      if (filter?.grade && selection.grade != null && selection.grade !== filter.grade) continue;
+      const restricted = await restrictCellRow(tx, row, selection, layer);
+      if (restricted) out.push(restricted);
+    }
+  }
+  return out;
+}
+
+async function restrictCellRow(
+  tx: Database,
+  row: CellRow,
+  selection: StockCellKey,
+  layer: 'all' | 'aggregate' | 'bucket',
+): Promise<CellRow | null> {
+  const aggregateAllowed = layer !== 'bucket' && selectionAllowsAggregate(selection);
+  const bucketAllowed = layer !== 'aggregate' && selectionAllowsBucket(selection);
+  if (!aggregateAllowed && !bucketAllowed) return null;
+  const aggregateExists = aggregateAllowed ? await aggregateRowExists(tx, selection) : false;
+  let bucket = { pieces: 0, weightGrams: 0 };
+  let bucketExists = false;
+  if (bucketAllowed) {
+    if (selectionHasBucketDims(selection)) {
+      const value = await bucketQuantityForSelection(tx, selection);
+      bucket = { pieces: value.pieces, weightGrams: value.weightGrams };
+      bucketExists = value.exists;
+    } else {
+      bucket = { pieces: row.bucket.pieces, weightGrams: row.bucket.weightGrams };
+      const found = await tx.get(
+        `SELECT 1 AS ok FROM stock_buckets b JOIN master_products p ON p.id=b.product_id
+         WHERE b.is_shadow=0 AND b.warehouse_code=? AND b.owner_code=? AND p.code=? LIMIT 1`,
+        [selection.warehouseCode, selection.ownerCode, selection.productCode],
+      );
+      bucketExists = Boolean(found);
+    }
+  }
+  if (!aggregateExists && !bucketExists) return null;
+  const aggregate = aggregateExists
+    ? {
+        packages: row.aggregate.packages,
+        weightGrams: row.aggregate.weightGrams,
+      }
+    : zero();
+  const rowLayer: 'aggregate' | 'bucket' = aggregateAllowed && !bucketAllowed ? 'aggregate' : 'bucket';
+  const dims = selectionHasBucketDims(selection);
+  return {
+    ...row,
+    aggregate,
+    bucket,
+    rowLayer,
+    ...(rowLayer === 'bucket'
+      ? {
+          ...(selection.batchNo != null ? { batchNo: selection.batchNo } : {}),
+          ...(selection.grade != null ? { grade: selection.grade } : {}),
+          ...(selection.pieceWeightGrams !== undefined
+            ? { pieceWeightGrams: selection.pieceWeightGrams }
+            : {}),
+        }
+      : {}),
+    bucketDimsRestricted: dims,
+    identityKey: rowLayer === 'aggregate'
+      ? JSON.stringify(['aggregate', row.warehouseCode, row.ownerCode, row.productCode])
+      : dims
+        ? JSON.stringify([
+            'bucket',
+            row.warehouseCode,
+            row.ownerCode,
+            row.productCode,
+            selection.batchNo ?? null,
+            selection.grade ?? null,
+            selection.pieceWeightGrams ?? null,
+          ])
+        : JSON.stringify(['cell', 'bucket', row.warehouseCode, row.ownerCode, row.productCode]),
+  };
+}
+
+/** 实桶层 SQL 的精确选择谓词：直接限制参与分组的桶行（split/桶层数量不混入未选桶）。 */
+function applySelectionBucketFilter(parts: Predicate, cells: StockCellKey[] | undefined): void {
+  const requested = cells ?? [];
+  if (!requested.length || !requested.some(selectionHasDetail)) return;
+  const clauses: string[] = [];
+  const values: (string | number)[] = [];
+  for (const cell of requested) {
+    if (!selectionAllowsBucket(cell)) continue;
+    let clause = '(b.owner_code=? AND b.warehouse_code=? AND p.code=?';
+    values.push(cell.ownerCode, cell.warehouseCode, cell.productCode);
+    if (cell.batchNo != null) {
+      clause += ' AND pb.batch_no=?';
+      values.push(cell.batchNo);
+    }
+    if (cell.grade != null) {
+      clause += ' AND b.grade=?';
+      values.push(cell.grade);
+    }
+    if (cell.pieceWeightGrams !== undefined) {
+      clause += ' AND b.piece_weight_grams=?';
+      values.push(cell.pieceWeightGrams);
+    }
+    clause += ')';
+    clauses.push(clause);
+  }
+  if (!clauses.length) {
+    parts.sql += ' AND 1=0';
+    return;
+  }
+  parts.sql += ` AND (${clauses.join(' OR ')})`;
+  parts.values.push(...values);
+}
+
 const cellKey = (cell: Pick<CellRow, 'warehouseCode' | 'ownerCode' | 'productCode'>) =>
   JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
-const pairKey = (warehouseCode: unknown, productCode: unknown) => JSON.stringify([warehouseCode, productCode]);
 const totalOf = (cell: CellRow): Quantity => ({
   packages: cell.aggregate.packages + cell.bucket.pieces,
   weightGrams: cell.aggregate.weightGrams + cell.bucket.weightGrams,
 });
-const pendingOf = (value: PendingLayers | undefined): Quantity =>
-  value
-    ? {
-        packages: value.aggregate.packages + value.bucket.pieces,
-        weightGrams: value.aggregate.weightGrams + value.bucket.weightGrams,
-      }
-    : zero();
-const agingCellOf = (cell: CellRow): AgingCell => ({
+const agingCellOf = (cell: CellRow, layer: 'all' | 'aggregate' | 'bucket'): AgingCell => ({
   warehouseCode: cell.warehouseCode,
+  ownerCode: cell.ownerCode,
   productCode: cell.productCode,
   aggregate: { packages: cell.aggregate.packages, grams: cell.aggregate.weightGrams },
   ...(cell.sourceRow === undefined ? {} : { sourceRow: cell.sourceRow }),
+  includeAggregate: layer !== 'bucket' && cell.rowLayer !== 'bucket',
+  includeBuckets: layer !== 'aggregate' && cell.rowLayer !== 'aggregate',
+  ...(cell.rowLayer === 'bucket' && cell.bucketDimsRestricted
+    ? {
+        bucketFilters: [
+          {
+            batchNo: cell.batchNo ?? null,
+            grade: cell.grade ?? null,
+            pieceWeightGrams: cell.pieceWeightGrams,
+          },
+        ],
+      }
+    : {}),
 });
 
 /** 旧路径：无新增条件时保持 P6-1 的 SQL 分页/排序/keyset 导出语义。 */
@@ -535,7 +777,13 @@ async function extendedPage(
       productCode: cell.productCode,
     })),
   );
-  const ages = await agingStock(tx, cells.map(agingCellOf), asOf, context.allLayers);
+  const queryLayer = query.layer ?? 'all';
+  const ages = await agingStock(
+    tx,
+    cells.map((cell) => agingCellOf(cell, queryLayer)),
+    asOf,
+    context.allLayers,
+  );
   const derived = filterDerived(cells, pending, ages, query);
   // P19：综合搜索（统一归一化/字段权限）在服务端全筛选集上过滤；与摘要/仓库条/分行同口径。
   const attributes = plan.searchText
@@ -553,7 +801,13 @@ async function extendedPage(
         ),
       )
     : derived;
-  const selection = plan.cells.length ? selectionOf(plan.cells, filtered) : undefined;
+  const selection = plan.cells.length
+    ? await classifySelection(tx, plan.cells, {
+        base: cells,
+        filtered,
+        owners,
+      })
+    : undefined;
   if (query.split) {
     const split = await splitItems(tx, query, owners, filter);
     let bucketItems = split.items;
@@ -674,24 +928,96 @@ function rowSearchRecord(
   };
 }
 
-/** P19：传 cells 时的精确选择命中/缺失/有效零库存分类（missing 为内部定位键，仅用于标出失效）。 */
-function selectionOf(requested: StockCellKey[], cells: CellRow[]) {
-  const byKey = new Map(cells.map((cell) => [stockCellKey(cell), cell]));
+function rowCoversSelection(cell: CellRow, selection: StockCellKey): boolean {
+  if (cell.rowLayer === undefined && !cell.bucketDimsRestricted) return true;
+  if (cell.rowLayer === 'aggregate') return selectionAllowsAggregate(selection);
+  if (cell.rowLayer === 'bucket') {
+    if (!selectionAllowsBucket(selection)) return false;
+    if (!cell.bucketDimsRestricted) return true;
+    if (
+      selection.batchNo != null &&
+      cell.batchNo != null &&
+      selection.batchNo !== cell.batchNo
+    )
+      return false;
+    if (selection.grade != null && cell.grade != null && selection.grade !== cell.grade) return false;
+    if (
+      selection.pieceWeightGrams !== undefined &&
+      cell.pieceWeightGrams !== undefined &&
+      selection.pieceWeightGrams !== cell.pieceWeightGrams
+    )
+      return false;
+    return true;
+  }
+  return true;
+}
+
+/** 已选身份在当前结果中对应的数量（用于零库存计数；不依赖展示聚合）。 */
+async function selectionQuantityOf(
+  tx: Database,
+  selection: StockCellKey,
+): Promise<Quantity> {
+  let packages = 0;
+  let weightGrams = 0;
+  if (selectionAllowsAggregate(selection) && (await aggregateRowExists(tx, selection))) {
+    const aggregate = await tx.get(
+      `SELECT packages,weight_tonnes AS tonnes FROM stock_aggregate
+       WHERE source_del_flag=0 AND warehouse_code=? AND owner_code=? AND product_code=? LIMIT 1`,
+      [selection.warehouseCode, selection.ownerCode, selection.productCode],
+    );
+    packages += Number(aggregate?.packages ?? 0);
+    weightGrams += decimalSumToGrams(aggregate?.tonnes ?? '0.0000');
+  }
+  if (selectionAllowsBucket(selection)) {
+    const bucket = await bucketQuantityForSelection(tx, selection);
+    packages += bucket.pieces;
+    weightGrams += bucket.weightGrams;
+  }
+  return { packages, weightGrams };
+}
+
+/**
+ * P20-18（N07）：精确选择分类。
+ * - unknown/invalid 身份已在入口 422；
+ * - `outOfScope`：合法有效但被当前筛选或读权限排除（含全选后被筛选条件收窄）；
+ * - `missing`：合法有权但当前库存数据集不存在（无聚合行/实桶行）；
+ * - 零库存身份为 matched 且数量 0。
+ */
+async function classifySelection(
+  tx: Database,
+  requested: StockCellKey[],
+  context: { base: CellRow[]; filtered: CellRow[]; owners: OwnerScope },
+) {
   const missing: string[] = [];
+  const outOfScope: string[] = [];
   let matched = 0;
   let zeroStockCount = 0;
   for (const cell of requested) {
-    const key = stockCellKey(cell);
-    const hit = byKey.get(key);
-    if (!hit) {
+    const key = selectionInputKey(cell);
+    const authorized = !context.owners || context.owners.includes(cell.ownerCode);
+    if (!authorized) {
+      outOfScope.push(key);
+      continue;
+    }
+    const exists = await selectionIdentityExists(tx, cell);
+    if (!exists) {
       missing.push(key);
       continue;
     }
+    const covered = context.filtered.some(
+      (row) =>
+        JSON.stringify([row.warehouseCode, row.ownerCode, row.productCode]) ===
+          selectionTriple(cell) && rowCoversSelection(row, cell),
+    );
+    if (!covered) {
+      outOfScope.push(key);
+      continue;
+    }
     matched += 1;
-    const quantity = totalOf(hit);
+    const quantity = await selectionQuantityOf(tx, cell);
     if (quantity.packages === 0 && quantity.weightGrams === 0) zeroStockCount += 1;
   }
-  return { requested: requested.length, matched, missing, zeroStockCount };
+  return { requested: requested.length, matched, missing, outOfScope, zeroStockCount };
 }
 
 /**
@@ -705,6 +1031,7 @@ function aggregateSplitItems(cells: CellRow[], query: WebStockQuery): WebStockQu
       const onHand = { packages: cell.aggregate.packages, weightGrams: cell.aggregate.weightGrams };
       return {
         id: JSON.stringify(['split', 'aggregate', cell.warehouseCode, cell.ownerCode, cell.productCode]),
+        identityKey: JSON.stringify(['aggregate', cell.warehouseCode, cell.ownerCode, cell.productCode]),
         inventoryLayer: 'aggregate' as const,
         source: (query.scope ?? query.source)!,
         sourceKind: cell.sourceKind,
@@ -723,6 +1050,8 @@ function aggregateSplitItems(cells: CellRow[], query: WebStockQuery): WebStockQu
         total: onHand,
         pending: zero(),
         available: onHand,
+        pendingUnknown: true as const,
+        availableUnknown: true as const,
         layers: {
           aggregate: { onHand, pending: zero(), available: onHand },
           bucket: {
@@ -811,13 +1140,16 @@ function cellSummary(
   const owners = new Set<string>();
   const warehouses = new Set<string>();
   const products = new Set<string>();
+  let pendingUnknown = false;
   for (const cell of cells) {
     const total = totalOf(cell);
-    const cellPending = pendingForLayer(pending.get(cellKey(cell)), layer);
+    const info = pendingInfoForCell(cell, pending, layer);
+    const cellPending = info.pending;
     onHand = add(onHand, total);
-    pendingTotal = add(pendingTotal, cellPending);
-    const cellGap = gapOf(total, cellPending);
-    if (hasGap(cellGap)) {
+    if (!info.known) pendingUnknown = true;
+    else pendingTotal = add(pendingTotal, cellPending);
+    const cellGap = info.known ? gapOf(total, cellPending) : zero();
+    if (info.known && hasGap(cellGap)) {
       gapRows += 1;
       gap = add(gap, cellGap);
     }
@@ -834,6 +1166,7 @@ function cellSummary(
     gap,
     ownerCount: owners.size,
     warehouseCount: warehouses.size,
+    ...(pendingUnknown ? { pendingUnknown: true as const, availableUnknown: true as const } : {}),
   };
 }
 
@@ -871,6 +1204,7 @@ async function orderedCells(
   context: StockContext,
   filter: StockFilterInput,
 ): Promise<CellRow[]> {
+  const layer = query.layer ?? 'all';
   if (context.bucketOnly) {
     const bucket = bucketSource(query, owners, filter);
     const rows = await tx.all(
@@ -879,7 +1213,13 @@ async function orderedCells(
       ORDER BY ${bucket.order}`,
       [...bucket.parts.values, ...bucket.having.values],
     );
-    return rows.map((row) => normalizeCell(row, true));
+    return restrictCellsForSelection(
+      tx,
+      rows.map((row) => normalizeCell(row, true)),
+      filter.cells,
+      layer,
+      filter,
+    );
   }
   if (context.allLayers) {
     const source = await cellBalanceSource(tx, cellFilterOf(query, filter), owners, {
@@ -891,7 +1231,13 @@ async function orderedCells(
       `SELECT ${source.fields} ${source.predicate.sql} ORDER BY ${source.order}`,
       source.predicate.values,
     );
-    return rows.map((row) => normalizeCell(row, true));
+    return restrictCellsForSelection(
+      tx,
+      rows.map((row) => normalizeCell(row, true)),
+      filter.cells,
+      layer,
+      filter,
+    );
   }
   const predicate = stockPredicate(context.table, query, owners, filter);
   const rows = await tx.all(
@@ -899,7 +1245,13 @@ async function orderedCells(
     ORDER BY ${sortColumns[query.sortBy]} ${query.direction},s.warehouse_code ${query.direction},s.product_code ${query.direction}`,
     predicate.values,
   );
-  return rows.map((row) => normalizeCell(row, false));
+  return restrictCellsForSelection(
+    tx,
+    rows.map((row) => normalizeCell(row, false)),
+    filter.cells,
+    layer,
+    filter,
+  );
 }
 
 function filterDerived(
@@ -908,17 +1260,23 @@ function filterDerived(
   ages: Map<string, { agingBuckets: readonly number[]; unagingGrams: number }>,
   query: WebStockQuery,
 ): CellRow[] {
+  const layer = query.layer ?? 'all';
   return cells.filter((cell) => {
     // P17（规则 06）：空格乱序片段在合并读模型上补一次 JS 过滤（服务端分页前），
     // 与聚合/桶路径的 SQL 谓词同口径；只比对名称/型号/业务编码，大小写不敏感。
     if (!matchesFragments(cell, query.fragments)) return false;
-    const cellPending = pendingOf(pending.get(cellKey(cell)));
+    const pendingInfo = pendingInfoForCell(cell, pending, layer);
+    const cellPending = pendingInfo.pending;
     const onHand = totalOf(cell);
     const gap = gapOf(onHand, cellPending);
-    if (query.hasPending && cellPending.packages === 0 && cellPending.weightGrams === 0) return false;
-    if (query.planGap && !hasGap(gap)) return false;
+    if (query.hasPending || query.planGap) {
+      // P20（S03）：待发未知时不能证明有/无待发或缺口，不纳入正向派生筛选。
+      if (!pendingInfo.known) return false;
+      if (query.hasPending && cellPending.packages === 0 && cellPending.weightGrams === 0) return false;
+      if (query.planGap && !hasGap(gap)) return false;
+    }
     if (query.agingBucket || query.hasUnaging) {
-      const aging = ages.get(pairKey(cell.warehouseCode, cell.productCode));
+      const aging = ages.get(cellKey(cell));
       if (!aging) return false;
       if (query.hasUnaging && aging.unagingGrams <= 0) return false;
       if (query.agingBucket && (aging.agingBuckets[agingIndex(query.agingBucket)] ?? 0) <= 0) return false;
@@ -954,26 +1312,37 @@ function itemOf(
   query: WebStockQuery,
   layers: { allLayers: boolean; bucketOnly: boolean },
 ): WebStockQueryRow {
-  const { allLayers, bucketOnly } = layers;
-  const layerPending = pending.get(cellKey(cell));
-  const aggregatePending = bucketOnly ? zero() : (layerPending?.aggregate ?? zero());
-  const bucketPending = allLayers
-    ? (layerPending?.bucket ?? { pieces: 0, weightGrams: 0 })
-    : { pieces: 0, weightGrams: 0 };
+  const { allLayers } = layers;
+  const queryLayer = query.layer ?? 'all';
+  const info = pendingInfoForCell(cell, pending, queryLayer);
+  const aggregatePending = info.aggregatePending;
+  const bucketPending = info.bucketPending;
+  const bucketOnHand =
+    cell.rowLayer === 'aggregate' || !allLayers
+      ? { pieces: 0, weightGrams: 0 }
+      : { pieces: cell.bucket.pieces, weightGrams: cell.bucket.weightGrams };
   const totalOnHand = allLayers
     ? totalOf(cell)
-    : { packages: cell.aggregate.packages, weightGrams: cell.aggregate.weightGrams };
-  const totalPending = {
-    packages: aggregatePending.packages + bucketPending.pieces,
-    weightGrams: aggregatePending.weightGrams + bucketPending.weightGrams,
-  };
-  const gap = gapOf(totalOnHand, totalPending);
-  const aging = ages.get(pairKey(cell.warehouseCode, cell.productCode));
-  const bucketOnHand = allLayers
-    ? { pieces: cell.bucket.pieces, weightGrams: cell.bucket.weightGrams }
-    : { pieces: 0, weightGrams: 0 };
+    : cell.rowLayer === 'bucket'
+      ? { packages: cell.bucket.pieces, weightGrams: cell.bucket.weightGrams }
+      : { packages: cell.aggregate.packages, weightGrams: cell.aggregate.weightGrams };
+  const totalPending = info.known
+    ? info.pending
+    : zero();
+  const gap = info.known ? gapOf(totalOnHand, totalPending) : zero();
+  const aging = ages.get(cellKey(cell));
   return {
-    id: JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]),
+    id:
+      cell.rowLayer || cell.bucketDimsRestricted
+        ? cellIdentityKey(cell, queryLayer)
+        : JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]),
+    identityKey: cellIdentityKey(cell, queryLayer),
+    ...(cell.rowLayer ? { inventoryLayer: cell.rowLayer } : {}),
+    ...(cell.rowLayer === 'bucket' && cell.batchNo != null ? { batchNo: cell.batchNo } : {}),
+    ...(cell.rowLayer === 'bucket' && cell.grade != null ? { grade: cell.grade } : {}),
+    ...(cell.rowLayer === 'bucket' && cell.pieceWeightGrams !== undefined
+      ? { pieceWeightGrams: cell.pieceWeightGrams }
+      : {}),
     source: (query.scope ?? query.source)!,
     sourceKind: cell.sourceKind,
     warehouseCode: cell.warehouseCode,
@@ -990,26 +1359,33 @@ function itemOf(
     bucket: bucketOnHand,
     total: totalOnHand,
     pending: totalPending,
-    available: sub(totalOnHand, totalPending),
+    available: info.known ? sub(totalOnHand, totalPending) : totalOnHand,
+    ...(info.known ? {} : { pendingUnknown: true as const, availableUnknown: true as const }),
+    ...(info.known ? {} : { pendingAllocation: 'unallocated' as const }),
     layers: {
       aggregate: {
-        onHand: cell.aggregate,
+        onHand: cell.rowLayer === 'bucket' ? zero() : cell.aggregate,
         pending: aggregatePending,
-        available: sub(cell.aggregate, aggregatePending),
+        available:
+          cell.rowLayer === 'bucket' || !info.known
+            ? cell.rowLayer === 'bucket'
+              ? zero()
+              : cell.aggregate
+            : sub(cell.aggregate, aggregatePending),
       },
       bucket: {
         onHand: bucketOnHand,
         pending: bucketPending,
         available: {
-          pieces: bucketOnHand.pieces - bucketPending.pieces,
-          weightGrams: bucketOnHand.weightGrams - bucketPending.weightGrams,
+          pieces: info.known ? bucketOnHand.pieces - bucketPending.pieces : bucketOnHand.pieces,
+          weightGrams: info.known ? bucketOnHand.weightGrams - bucketPending.weightGrams : bucketOnHand.weightGrams,
         },
       },
     },
     ...(cell.roughArea == null ? {} : { roughArea: cell.roughArea }),
     ...(cell.packagingTrait == null ? {} : { packagingTrait: cell.packagingTrait }),
     ...(cell.externalCode == null ? {} : { externalCode: cell.externalCode }),
-    hasGap: hasGap(gap),
+    hasGap: info.known && hasGap(gap),
     gap,
     ...(aging
       ? { agingBuckets: [...aging.agingBuckets] as [number, number, number, number, number], unagingGrams: aging.unagingGrams }
@@ -1036,10 +1412,19 @@ function groupByProduct(
     gap: Quantity;
     aging: [number, number, number, number, number];
     unagingGrams: number;
+    pendingUnknown: boolean;
   }
   const groups = new Map<string, Group>();
   for (const cell of cells) {
-    const key = JSON.stringify([cell.ownerCode, cell.productCode]);
+    const key = JSON.stringify([
+      cell.ownerCode,
+      cell.productCode,
+      cell.rowLayer ?? null,
+      cell.batchNo ?? null,
+      cell.grade ?? null,
+      cell.pieceWeightGrams ?? null,
+      cell.bucketDimsRestricted ?? false,
+    ]);
     const group = groups.get(key) ?? {
       cell,
       onHand: zero(),
@@ -1052,25 +1437,26 @@ function groupByProduct(
       gap: zero(),
       aging: [0, 0, 0, 0, 0],
       unagingGrams: 0,
+      pendingUnknown: false,
     };
-    const layerPending = pending.get(cellKey(cell));
+    const info = pendingInfoForCell(cell, pending, query.layer ?? 'all');
     const onHand = totalOf(cell);
-    const cellPending = pendingOf(layerPending);
     group.onHand = add(group.onHand, onHand);
     group.aggregate = add(group.aggregate, cell.aggregate);
     group.bucket = add(group.bucket, { packages: cell.bucket.pieces, weightGrams: cell.bucket.weightGrams });
-    group.pendingAggregate = add(group.pendingAggregate, layerPending?.aggregate ?? zero());
+    if (!info.known) group.pendingUnknown = true;
+    group.pendingAggregate = add(group.pendingAggregate, info.aggregatePending);
     group.pendingBucket = add(group.pendingBucket, {
-      packages: layerPending?.bucket.pieces ?? 0,
-      weightGrams: layerPending?.bucket.weightGrams ?? 0,
+      packages: info.bucketPending.pieces,
+      weightGrams: info.bucketPending.weightGrams,
     });
     group.warehouses.add(cell.warehouseCode);
-    const cellGap = gapOf(onHand, cellPending);
-    if (hasGap(cellGap)) {
+    const cellGap = info.known ? gapOf(onHand, info.pending) : zero();
+    if (info.known && hasGap(cellGap)) {
       group.gapWarehouses.add(cell.warehouseCode);
       group.gap = add(group.gap, cellGap);
     }
-    const aging = ages.get(pairKey(cell.warehouseCode, cell.productCode));
+    const aging = ages.get(cellKey(cell));
     if (aging) {
       const buckets = group.aging;
       for (let index = 0; index < 5; index += 1)
@@ -1082,8 +1468,24 @@ function groupByProduct(
   }
   const rows = [...groups.values()].map((group) => {
     const pendingTotal = add(group.pendingAggregate, group.pendingBucket);
+    const identityKey = JSON.stringify([
+      'by-product',
+      group.cell.ownerCode,
+      group.cell.productCode,
+      group.cell.rowLayer ?? null,
+      group.cell.batchNo ?? null,
+      group.cell.grade ?? null,
+      group.cell.pieceWeightGrams ?? null,
+    ]);
     return {
-      id: JSON.stringify(['by-product', group.cell.ownerCode, group.cell.productCode]),
+      id: identityKey,
+      identityKey,
+      ...(group.cell.rowLayer ? { inventoryLayer: group.cell.rowLayer } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.batchNo != null ? { batchNo: group.cell.batchNo } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.grade != null ? { grade: group.cell.grade } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.pieceWeightGrams !== undefined
+        ? { pieceWeightGrams: group.cell.pieceWeightGrams }
+        : {}),
       source: (query.scope ?? query.source)!,
       sourceKind: group.cell.sourceKind,
       warehouseCode: '',
@@ -1101,6 +1503,8 @@ function groupByProduct(
       total: group.onHand,
       pending: pendingTotal,
       available: sub(group.onHand, pendingTotal),
+      ...(group.pendingUnknown ? { pendingUnknown: true as const, availableUnknown: true as const } : {}),
+      ...(group.pendingUnknown ? { pendingAllocation: 'unallocated' as const } : {}),
       layers: {
         aggregate: {
           onHand: group.aggregate,
@@ -1147,10 +1551,19 @@ function groupByWarehouse(
     gap: Quantity;
     aging: [number, number, number, number, number];
     unagingGrams: number;
+    pendingUnknown: boolean;
   }
   const groups = new Map<string, Group>();
   for (const cell of cells) {
-    const key = JSON.stringify([cell.warehouseCode, cell.ownerCode]);
+    const key = JSON.stringify([
+      cell.warehouseCode,
+      cell.ownerCode,
+      cell.rowLayer ?? null,
+      cell.batchNo ?? null,
+      cell.grade ?? null,
+      cell.pieceWeightGrams ?? null,
+      cell.bucketDimsRestricted ?? false,
+    ]);
     const group = groups.get(key) ?? {
       cell,
       onHand: zero(),
@@ -1163,24 +1576,26 @@ function groupByWarehouse(
       gap: zero(),
       aging: [0, 0, 0, 0, 0],
       unagingGrams: 0,
+      pendingUnknown: false,
     };
-    const layerPending = pending.get(cellKey(cell));
+    const info = pendingInfoForCell(cell, pending, query.layer ?? 'all');
     const onHand = totalOf(cell);
     group.onHand = add(group.onHand, onHand);
     group.aggregate = add(group.aggregate, cell.aggregate);
     group.bucket = add(group.bucket, { packages: cell.bucket.pieces, weightGrams: cell.bucket.weightGrams });
-    group.pendingAggregate = add(group.pendingAggregate, layerPending?.aggregate ?? zero());
+    if (!info.known) group.pendingUnknown = true;
+    group.pendingAggregate = add(group.pendingAggregate, info.aggregatePending);
     group.pendingBucket = add(group.pendingBucket, {
-      packages: layerPending?.bucket.pieces ?? 0,
-      weightGrams: layerPending?.bucket.weightGrams ?? 0,
+      packages: info.bucketPending.pieces,
+      weightGrams: info.bucketPending.weightGrams,
     });
     group.products.add(cell.productCode);
-    const cellGap = gapOf(onHand, pendingOf(layerPending));
-    if (hasGap(cellGap)) {
+    const cellGap = info.known ? gapOf(onHand, info.pending) : zero();
+    if (info.known && hasGap(cellGap)) {
       group.gapProducts.add(cell.productCode);
       group.gap = add(group.gap, cellGap);
     }
-    const aging = ages.get(pairKey(cell.warehouseCode, cell.productCode));
+    const aging = ages.get(cellKey(cell));
     if (aging) {
       const buckets = group.aging;
       for (let index = 0; index < 5; index += 1)
@@ -1192,8 +1607,24 @@ function groupByWarehouse(
   }
   const rows = [...groups.values()].map((group) => {
     const pendingTotal = add(group.pendingAggregate, group.pendingBucket);
+    const identityKey = JSON.stringify([
+      'by-warehouse',
+      group.cell.warehouseCode,
+      group.cell.ownerCode,
+      group.cell.rowLayer ?? null,
+      group.cell.batchNo ?? null,
+      group.cell.grade ?? null,
+      group.cell.pieceWeightGrams ?? null,
+    ]);
     return {
-      id: JSON.stringify(['by-warehouse', group.cell.warehouseCode, group.cell.ownerCode]),
+      id: identityKey,
+      identityKey,
+      ...(group.cell.rowLayer ? { inventoryLayer: group.cell.rowLayer } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.batchNo != null ? { batchNo: group.cell.batchNo } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.grade != null ? { grade: group.cell.grade } : {}),
+      ...(group.cell.rowLayer === 'bucket' && group.cell.pieceWeightGrams !== undefined
+        ? { pieceWeightGrams: group.cell.pieceWeightGrams }
+        : {}),
       source: (query.scope ?? query.source)!,
       sourceKind: group.cell.sourceKind,
       warehouseCode: group.cell.warehouseCode,
@@ -1211,6 +1642,8 @@ function groupByWarehouse(
       total: group.onHand,
       pending: pendingTotal,
       available: sub(group.onHand, pendingTotal),
+      ...(group.pendingUnknown ? { pendingUnknown: true as const, availableUnknown: true as const } : {}),
+      ...(group.pendingUnknown ? { pendingAllocation: 'unallocated' as const } : {}),
       layers: {
         aggregate: {
           onHand: group.aggregate,
@@ -1325,6 +1758,15 @@ async function splitItems(
         row.grade == null ? null : String(row.grade),
         split === 'bucket' ? Number(row.pieceWeightGrams) : null,
       ]),
+      identityKey: JSON.stringify([
+        'bucket',
+        String(row.warehouseCode),
+        String(row.ownerCode),
+        String(row.productCode),
+        row.batchNo == null ? null : String(row.batchNo),
+        row.grade == null ? null : String(row.grade),
+        Number(row.pieceWeightGrams) || null,
+      ]),
       inventoryLayer: 'bucket' as const,
       source: (query.scope ?? query.source)!,
       sourceKind: String(row.sourceKind),
@@ -1343,6 +1785,8 @@ async function splitItems(
       total: onHand,
       pending: zero(),
       available: onHand,
+      pendingUnknown: true as const,
+      availableUnknown: true as const,
       layers: {
         aggregate: { onHand: zero(), pending: zero(), available: zero() },
         bucket: {
@@ -1414,7 +1858,13 @@ async function stockItems(
           productCode: cell.productCode,
         })),
       ));
-  const ages = await agingStock(db, cells.map(agingCellOf), asOf, allLayers);
+  const queryLayer = query.layer ?? (bucketOnly ? 'bucket' : allLayers ? 'all' : 'aggregate');
+  const ages = await agingStock(
+    db,
+    cells.map((cell) => agingCellOf(cell, queryLayer)),
+    asOf,
+    allLayers,
+  );
   const movements = await lastMovementAt(
     db,
     cells.map((cell) => ({
@@ -1493,6 +1943,8 @@ function bucketParts(query: ListReadQuery<WebStockQuery>, owners: OwnerScope, fi
     parts.sql += ' AND b.grade=?';
     parts.values.push(filter.grade);
   }
+  // P20（S01/S09/N03）：精确 cells 身份（层/批号/等级/件重）直接限制参与分组/合计的桶行。
+  applySelectionBucketFilter(parts, filter.cells);
   if (query.source) parts.sql += " AND p.source_kind='erp-product'";
   ownerScopeFilter(parts, 'b.owner_code', owners);
   const warehouses = reportSelections(query.warehouseCodes);
@@ -1888,6 +2340,58 @@ function pendingForLayer(
   };
 }
 
+/**
+ * P20（S02）：客户图缺口按仓×货主×商品格判断，跨仓不抵销；任一格有缺口即阻断可发图。
+ * 待发未知（未分配/只选部分桶）不得当作无缺口，单独标记 unknownPending 供拦截。
+ */
+function imageGapInfo(
+  cells: CellRow[],
+  pending: Map<string, PendingLayers>,
+  layer: 'all' | 'aggregate' | 'bucket',
+): {
+  gapByTriple: Map<string, Quantity>;
+  unknownPending: boolean;
+  summary: {
+    hasGap: boolean;
+    warehouseCount: number;
+    cellCount: number;
+    packages: number;
+    weightGrams: number;
+  };
+} {
+  const gapByTriple = new Map<string, Quantity>();
+  const warehouses = new Set<string>();
+  let packages = 0;
+  let weightGrams = 0;
+  let unknownPending = false;
+  for (const cell of cells) {
+    const info = pendingInfoForCell(cell, pending, layer);
+    if (!info.known) {
+      unknownPending = true;
+      continue;
+    }
+    const gap = gapOf(totalOf(cell), info.pending);
+    if (!hasGap(gap)) continue;
+    const triple = JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
+    const current = gapByTriple.get(triple) ?? zero();
+    gapByTriple.set(triple, add(current, gap));
+    packages += gap.packages;
+    weightGrams += gap.weightGrams;
+    warehouses.add(cell.warehouseCode);
+  }
+  return {
+    gapByTriple,
+    unknownPending,
+    summary: {
+      hasGap: gapByTriple.size > 0,
+      warehouseCount: warehouses.size,
+      cellCount: gapByTriple.size,
+      packages,
+      weightGrams,
+    },
+  };
+}
+
 function imageFieldsOf(
   attributes: StockProductAttributes | undefined,
   externalCode: string | null,
@@ -1937,6 +2441,10 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
         422,
       );
     const cells = parseStockCells(input.cells, 'STOCK_CELLS_INVALID');
+    if (cells.length) {
+      assertSelectionLayerCompatible(cells, layer);
+      await assertSelectionIdentities(tx, cells, 'STOCK_CELLS_INVALID');
+    }
     const listQuery: ListReadQuery<WebStockQuery> = webStockQuerySchema.parse({
       scope: 'inventory',
       owner: ownerCode,
@@ -2017,16 +2525,17 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
           matchesCellSearch(cell, attributes, permissionSet, searchText, searchField, searchExact),
         )
       : rawCells;
+    const imagePending = await pendingByLayerChunked(
+      tx,
+      allCells.map((cell) => ({
+        warehouseCode: cell.warehouseCode,
+        ownerCode: cell.ownerCode,
+        productCode: cell.productCode,
+      })),
+    );
+    const imageGaps = imageGapInfo(allCells, imagePending, layer);
     let rows: WebStockImageRow[];
     if (!batchish) {
-      const pending = await pendingByLayerChunked(
-        tx,
-        allCells.map((cell) => ({
-          warehouseCode: cell.warehouseCode,
-          ownerCode: cell.ownerCode,
-          productCode: cell.productCode,
-        })),
-      );
       interface Group {
         ownerCode: string;
         ownerName: string;
@@ -2038,13 +2547,30 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
         warehouseName: string | null;
         onHand: Quantity;
         pending: Quantity;
+        pendingUnknown: boolean;
+        gap: Quantity;
+        gapWarehouses: Set<string>;
+        rowLayer?: 'aggregate' | 'bucket';
+        batchNo?: string | null;
+        grade?: string | null;
+        pieceWeightGrams?: number;
+        bucketDimsRestricted: boolean;
+        identityKey: string;
       }
       const groups = new Map<string, Group>();
       for (const cell of allCells) {
-        const key =
-          split === 'warehouse'
-            ? JSON.stringify(['warehouse', cell.warehouseCode, cell.ownerCode, cell.productCode])
-            : JSON.stringify(['product', cell.ownerCode, cell.productCode]);
+        const identityKey = JSON.stringify([
+          split === 'warehouse' ? 'warehouse' : 'product',
+          cell.ownerCode,
+          cell.productCode,
+          split === 'warehouse' ? cell.warehouseCode : null,
+          cell.rowLayer ?? null,
+          cell.batchNo ?? null,
+          cell.grade ?? null,
+          cell.pieceWeightGrams ?? null,
+          cell.bucketDimsRestricted ?? false,
+        ]);
+        const key = identityKey;
         const current = groups.get(key) ?? {
           ownerCode: cell.ownerCode,
           ownerName: cell.ownerName,
@@ -2056,15 +2582,37 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
           warehouseName: split === 'warehouse' ? cell.warehouseName : null,
           onHand: zero(),
           pending: zero(),
+          pendingUnknown: false,
+          gap: zero(),
+          gapWarehouses: new Set<string>(),
+          ...(cell.rowLayer ? { rowLayer: cell.rowLayer } : {}),
+          ...(cell.rowLayer === 'bucket'
+            ? {
+                ...(cell.batchNo != null ? { batchNo: cell.batchNo } : {}),
+                ...(cell.grade != null ? { grade: cell.grade } : {}),
+                ...(cell.pieceWeightGrams !== undefined
+                  ? { pieceWeightGrams: cell.pieceWeightGrams }
+                  : {}),
+              }
+            : {}),
+          bucketDimsRestricted: cell.bucketDimsRestricted ?? false,
+          identityKey,
         };
         current.onHand = add(current.onHand, totalOf(cell));
-        current.pending = add(current.pending, pendingForLayer(pending.get(cellKey(cell)), layer));
+        const info = pendingInfoForCell(cell, imagePending, layer);
+        if (info.known) current.pending = add(current.pending, info.pending);
+        else current.pendingUnknown = true;
+        const triple = JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]);
+        const cellGap = imageGaps.gapByTriple.get(triple);
+        if (cellGap) {
+          current.gap = add(current.gap, cellGap);
+          current.gapWarehouses.add(cell.warehouseCode);
+        }
         groups.set(key, current);
       }
       rows = [...groups.values()].map((group) => {
-        const available = sub(group.onHand, group.pending);
-        const display = stockBasis === 'available' ? available : group.onHand;
-        const gap = gapOf(group.onHand, group.pending);
+        const available = group.pendingUnknown ? null : sub(group.onHand, group.pending);
+        const display = stockBasis === 'available' && available ? available : group.onHand;
         return {
           ownerCode: group.ownerCode,
           ownerName: group.ownerName,
@@ -2073,17 +2621,23 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
           productModel: group.productModel,
           warehouseCode: group.warehouseCode,
           warehouseName: group.warehouseName,
-          batchNo: null,
-          grade: null,
-          pieceWeightGrams: null,
-          inventoryLayer: null,
+          batchNo: group.batchNo ?? null,
+          grade: group.grade ?? null,
+          pieceWeightGrams: group.pieceWeightGrams ?? null,
+          inventoryLayer: group.rowLayer ?? null,
+          identityKey: group.identityKey,
           packages: display.packages,
           weightGrams: display.weightGrams,
           onHand: group.onHand,
-          pending: group.pending,
+          pending: group.pendingUnknown ? null : group.pending,
           available,
+          ...(group.pendingUnknown
+            ? { pendingAllocation: 'unallocated' as const, pendingUnknown: true as const }
+            : {}),
           zeroStock: group.onHand.packages === 0 && group.onHand.weightGrams === 0,
-          hasGap: hasGap(gap),
+          hasGap: hasGap(group.gap),
+          gap: group.gap,
+          gapWarehouseCount: group.gapWarehouses.size,
           fields: imageFieldsOf(attributes.get(group.productCode), group.externalCode, requestedFields),
         } satisfies WebStockImageRow;
       });
@@ -2117,6 +2671,7 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
         productModel: item.productModel,
         warehouseCode: item.warehouseCode,
         warehouseName: item.warehouseName,
+        identityKey: item.identityKey,
         batchNo: item.batchNo ?? null,
         grade: item.grade ?? null,
         pieceWeightGrams: item.pieceWeightGrams ?? null,
@@ -2128,7 +2683,11 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
         available: null,
         pendingAllocation: 'unallocated',
         zeroStock: item.packages === 0 && item.weightGrams === 0,
-        hasGap: false,
+        hasGap: hasGap(
+          imageGaps.gapByTriple.get(
+            JSON.stringify([item.warehouseCode, item.ownerCode, item.productCode]),
+          ) ?? zero(),
+        ),
         fields: imageFieldsOf(
           attributes.get(item.productCode),
           item.externalCode ?? null,
@@ -2149,6 +2708,7 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
                 productModel: cell.productModel,
                 warehouseCode: cell.warehouseCode,
                 warehouseName: cell.warehouseName,
+                identityKey: cellIdentityKey(cell, layer),
                 batchNo: null,
                 grade: null,
                 pieceWeightGrams: null,
@@ -2160,7 +2720,11 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
                 available: null,
                 pendingAllocation: 'unallocated',
                 zeroStock: false,
-                hasGap: false,
+                hasGap: hasGap(
+                  imageGaps.gapByTriple.get(
+                    JSON.stringify([cell.warehouseCode, cell.ownerCode, cell.productCode]),
+                  ) ?? zero(),
+                ),
                 fields: imageFieldsOf(
                   attributes.get(cell.productCode),
                   cell.externalCode,
@@ -2190,6 +2754,15 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
       batchish && stockBasis === 'available'
         ? '按批号/等级/逐桶暂无可发分配依据，请改看在库或按商品汇总'
         : null;
+    const blocked = stockBasis === 'available' && (imageGaps.summary.hasGap || imageGaps.unknownPending);
+    const blockReason = blocked
+      ? imageGaps.summary.hasGap
+        ? `存在计划缺口（${imageGaps.summary.warehouseCount} 仓有缺口），不能生成可发客户图`
+        : '待发/可发存在未分配未知，不能生成可发客户图'
+      : null;
+    const selection = cells.length
+      ? await classifySelection(tx, cells, { base: rawCells, filtered: allCells, owners })
+      : undefined;
     const payload = {
       asOf,
       watermark: hash(
@@ -2211,6 +2784,17 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
       total: rows.length,
       truncated: false as const,
       batchWarning,
+      hasGap: imageGaps.summary.hasGap,
+      gap: {
+        hasGap: imageGaps.summary.hasGap,
+        warehouseCount: imageGaps.summary.warehouseCount,
+        cellCount: imageGaps.summary.cellCount,
+        packages: imageGaps.summary.packages,
+        weightGrams: imageGaps.summary.weightGrams,
+      },
+      blocked,
+      blockReason,
+      ...(selection ? { selection } : {}),
       rows,
     };
     return webStockImageResultSchema.parse(payload);

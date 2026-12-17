@@ -1,19 +1,28 @@
 import { actualPackagesSql, actualGramsSql, outboundActuals } from './outbound-actual.ts';
 import { outboundCreatorSql, outboundListMetadata } from '../outbound/list-metadata.ts';
 import { z } from 'zod';
-import { WORKBENCH, webOutboundListSchema, SNAPSHOT_MISSING_TEXT, type WebOutboundQuery } from '@wms/contracts';
+import {
+  WORKBENCH,
+  webOutboundListSchema,
+  SNAPSHOT_MISSING_TEXT,
+  summarizeOutboundTrips,
+  type OutboundTripBrief,
+  type WebOutboundQuery,
+} from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { isoDate, sqlDate } from '../../db/dates.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import {
   aggregateGrams,
   dateFilter,
+  contains,
   pageResult,
   readPage,
   statusFilter,
   textFilter,
   type ListReadQuery,
 } from './query.ts';
+import { p51Ready, p61Ready } from '../../db/schema-support.ts';
 import { outboundMatchedTotals } from './outbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
 import { listFacets, nullStatusCount, outboundSummaryFor, statusCountsFor } from './summary.ts';
@@ -44,13 +53,32 @@ export function outboundPredicate(
   query: Omit<WebOutboundQuery, 'pageSize'> & { pageSize: number },
   owners: OwnerScope,
   customPredicates: CustomFieldPredicate[] = [],
+  tripContainerReady = false,
 ) {
   const parts = {
     sql: `FROM outbound_orders o LEFT JOIN master_warehouses w ON w.code=o.warehouse_code
     WHERE o.source_del_flag=0`,
     values: [] as (string | number)[],
   };
-  textFilter(parts, ['o.order_no'], query.keyword);
+  // P21：keyword 匹配单号/计划柜号/任意趟次柜号（含取消趟）；柜号筛选为包含匹配；均用 EXISTS 防行倍增。
+  if (query.keyword) {
+    const keyword = contains(query.keyword);
+    parts.sql += ` AND (o.order_no LIKE ? ESCAPE '!' OR o.container_no LIKE ? ESCAPE '!'${
+      tripContainerReady
+        ? ` OR EXISTS (SELECT 1 FROM outbound_trips kt WHERE kt.order_id=o.id AND kt.container_no LIKE ? ESCAPE '!')`
+        : ''
+    })`;
+    parts.values.push(keyword, keyword, ...(tripContainerReady ? [keyword] : []));
+  }
+  if (query.containerNo) {
+    const containerNo = contains(query.containerNo);
+    parts.sql += ` AND (o.container_no LIKE ? ESCAPE '!'${
+      tripContainerReady
+        ? ` OR EXISTS (SELECT 1 FROM outbound_trips kt WHERE kt.order_id=o.id AND kt.container_no LIKE ? ESCAPE '!')`
+        : ''
+    })`;
+    parts.values.push(containerNo, ...(tripContainerReady ? [containerNo] : []));
+  }
   textFilter(parts, ['o.customer_code', 'o.customer_name'], query.customer);
   ownerScopeFilter(parts, 'o.owner_code', owners);
   textFilter(parts, ['o.warehouse_code', 'o.warehouse_name_snapshot'], query.warehouse);
@@ -160,6 +188,35 @@ async function matchedLineMap(db: Database, ids: string[], productCodes?: string
   }
   return result;
 }
+/** P21：按页内单据批量取全部趟次（含取消/当前），逐趟对象配对；未 053 返回空、未 061 柜号为 null。 */
+async function outboundTripsByOrder(
+  db: Database,
+  ids: string[],
+): Promise<Map<string, OutboundTripBrief[]>> {
+  const result = new Map<string, OutboundTripBrief[]>();
+  if (!ids.length) return result;
+  if (!(await p51Ready(db))) return result;
+  const containerReady = await p61Ready(db);
+  const rows = await db.all(
+    `SELECT t.order_id AS orderId,t.trip_no AS tripNo,t.status,t.vehicle_no AS vehicleNo,
+      ${containerReady ? 't.container_no' : 'NULL'} AS containerNo
+     FROM outbound_trips t WHERE t.order_id IN (${ids.map(() => '?').join(',')})
+     ORDER BY t.order_id,t.trip_no`,
+    ids,
+  );
+  for (const row of rows) {
+    const orderId = String(row.orderId);
+    const list = result.get(orderId) ?? [];
+    list.push({
+      tripNo: Number(row.tripNo),
+      status: String(row.status) as OutboundTripBrief['status'],
+      vehicleNo: String(row.vehicleNo),
+      containerNo: row.containerNo == null ? null : String(row.containerNo),
+    });
+    result.set(orderId, list);
+  }
+  return result;
+}
 export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutboundQuery>, traceId = 'unknown') {
   return db.transaction(async (tx) => {
     const owners = await resolveOwnerScope(tx, query.owner);
@@ -169,7 +226,8 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
       query.customFieldFilters,
       'o.id',
     );
-    const predicate = outboundPredicate(query, owners, customPredicates);
+    const tripContainerReady = await p61Ready(tx);
+    const predicate = outboundPredicate(query, owners, customPredicates, tripContainerReady);
     const cache =
       query.reuseSummary && query.productCodes?.length ? await reverseSummaryCache(tx, predicate) : undefined;
     const cachedTotals = cache?.get();
@@ -180,7 +238,12 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
           query,
           query.productMode === 'all'
             ? predicate
-            : outboundPredicate({ ...query, productCodes: undefined }, owners, customPredicates),
+            : outboundPredicate(
+                { ...query, productCodes: undefined },
+                owners,
+                customPredicates,
+                tripContainerReady,
+              ),
         )))
       : undefined;
     if (!cachedTotals && matchedTotals) cache?.put(matchedTotals);
@@ -203,6 +266,10 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
       tx,
       page.rows.map((row) => String(row.id)),
     );
+    const tripsByOrder = await outboundTripsByOrder(
+      tx,
+      page.rows.map((row) => String(row.id)),
+    );
     const matched = query.productCodes?.length
       ? await matchedLineMap(
           tx,
@@ -212,6 +279,15 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
       : undefined;
     const items = page.rows.map((row) => ({
       ...row,
+      ...(() => {
+        const trips = tripsByOrder.get(String(row.id)) ?? [];
+        const summary = summarizeOutboundTrips(trips);
+        return {
+          trips,
+          tripVehicleSummary: summary.vehicleSummary,
+          tripContainerSummary: summary.containerSummary,
+        };
+      })(),
       historyReadOnly: Number(row.historyReadOnly) === 1,
       remainingPackages: ['short_closed', 'cancelled', 'voided'].includes(String(row.status))
         ? 0
@@ -234,7 +310,7 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
     const facets = await listFacets(
       async () => {
         const statusQuery = { ...query, status: undefined, statusMissing: undefined, quickStatus: undefined };
-        const facetPredicate = outboundPredicate(statusQuery, owners, customPredicates);
+        const facetPredicate = outboundPredicate(statusQuery, owners, customPredicates, tripContainerReady);
         return {
           summary: await outboundSummaryFor(tx, predicate),
           statusCounts: await statusCountsFor(tx, facetPredicate, 'o.status'),

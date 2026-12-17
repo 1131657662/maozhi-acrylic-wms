@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from '@umijs/max';
+import { useRef, useState } from 'react';
 import { Button, Dropdown, Space, Table, Tooltip, theme } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockProductDetail } from '@wms/contracts';
@@ -11,6 +12,7 @@ import type { ProductDetailParams } from './detail-params';
 import { warehouseDetailHref } from './detail-params';
 import { stockDetailCopy } from './stock-detail-copy';
 import { internalDestination } from '../outbound/list-route';
+import { useFocusReturn } from './use-focus-return';
 
 type Row = StockProductDetail['warehouses'][number];
 
@@ -29,7 +31,7 @@ export function ProductWarehouseTable({
   params: ProductDetailParams;
   admin: boolean;
   change: (patch: Partial<ProductDetailParams>) => void;
-  onAdjust: (row: Row) => void;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -87,9 +89,9 @@ export function ProductWarehouseTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="product-warehouse-onhand">
-                {row.onHand.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.onHand.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.onHand.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -100,9 +102,9 @@ export function ProductWarehouseTable({
             align: 'right',
             render: (_, row) => (
               <span data-testid="product-warehouse-pending">
-                {row.pending.packages} {stockDetailCopy.packagesUnit}
-                <br />
                 {tonnes(row.pending.weightGrams)} {stockDetailCopy.tonnesUnit}
+                <br />
+                {row.pending.packages} {stockDetailCopy.packagesUnit}
               </span>
             ),
           },
@@ -111,7 +113,7 @@ export function ProductWarehouseTable({
             key: 'available',
             width: 130,
             align: 'right',
-            render: (_, row) => <AvailableStock quantity={row.available} />,
+            render: (_, row) => <AvailableStock quantity={row.available} tonnesFirst />,
           },
           {
             title: stockDetailCopy.table.unaging,
@@ -149,18 +151,7 @@ export function ProductWarehouseTable({
                 <ListDetailLink to={warehouseDetailHref(row.warehouseCode, data.product.code)}>
                   {stockDetailCopy.table.warehouseDetail}
                 </ListDetailLink>
-                {admin && (
-                  <Dropdown
-                    menu={{
-                      items: [{ key: 'adjust', label: stockDetailCopy.adjust }],
-                      onClick: () => onAdjust(row),
-                    }}
-                  >
-                    <Button type="link" size="small" data-testid="product-warehouse-more">
-                      {stockDetailCopy.table.more}
-                    </Button>
-                  </Dropdown>
-                )}
+                {admin && <ProductRowMore row={row} onAdjust={onAdjust} />}
               </Space>
             ),
           },
@@ -172,8 +163,8 @@ export function ProductWarehouseTable({
             </Table.Summary.Cell>
             <Table.Summary.Cell index={1}>
               <span data-testid="product-warehouse-subtotal" style={{ whiteSpace: 'nowrap' }}>
-                {pageLabel(data.warehouses.length)} · {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit} /{' '}
-                {tonnes(data.pageSubtotal.weightGrams)} {stockDetailCopy.tonnesUnit}
+                {pageLabel(data.warehouses.length)} · {tonnes(data.pageSubtotal.weightGrams)}{' '}
+                {stockDetailCopy.tonnesUnit} / {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit}
               </span>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={2} colSpan={5} />
@@ -181,5 +172,58 @@ export function ProductWarehouseTable({
         )}
       />
     </div>
+  );
+}
+
+function ProductRowMore({
+  row,
+  onAdjust,
+}: {
+  row: Row;
+  onAdjust: (row: Row, trigger?: HTMLElement | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingOverlay = useRef(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  return (
+    <Dropdown
+      trigger={['click']}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) focus.remember(trigger.current);
+        setOpen(next);
+        if (!next) {
+          if (!openingOverlay.current) focus.returnFocus();
+          openingOverlay.current = false;
+        }
+      }}
+      menu={{
+        items: [{ key: 'adjust', label: stockDetailCopy.adjust }],
+        onClick: () => {
+          openingOverlay.current = true;
+          setOpen(false);
+          onAdjust(row, trigger.current);
+        },
+        onKeyDown: (event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setOpen(false);
+          focus.returnFocus();
+        },
+      }}
+    >
+      <Button
+        ref={trigger}
+        type="link"
+        size="small"
+        data-testid="product-warehouse-more"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => focus.remember(trigger.current)}
+      >
+        {stockDetailCopy.table.more}
+      </Button>
+    </Dropdown>
   );
 }

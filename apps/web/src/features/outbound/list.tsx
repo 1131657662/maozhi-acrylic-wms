@@ -38,6 +38,7 @@ import { useTripHints } from './p5-1/list-hints';
 import { outboundKeys } from './keys';
 import { shipmentLines, shipmentTotals } from './use-shipments';
 import { formatTime } from '../../lib/format-time';
+import { OutboundTripsBlock, outboundTripDisplay } from './trip-summary';
 
 const NO_ROWS: WebOutboundRow[] = [];
 const minute = (iso?: string | null) => (iso ? formatTime(iso).slice(0, 16) : '—');
@@ -172,6 +173,9 @@ function OutboundPreview({
   const totals = shipmentTotals(shipments.data);
   const lines = shipmentLines(shipments.data);
   const order = detail.data ?? row;
+  const trips = row?.trips ?? [];
+  const vehicleText = outboundTripDisplay(trips, 'vehicleNo', order?.vehicleNo);
+  const containerText = outboundTripDisplay(trips, 'containerNo', order?.containerNo);
   const pending = shipments.isPending ? previewQuantityCopy.verifying : previewQuantityCopy.unverifiable;
   const dispatch = Boolean(row && !row.historyReadOnly && ['open', 'partially_shipped'].includes(row.status));
   return (
@@ -194,13 +198,15 @@ function OutboundPreview({
           />
         ) : undefined
       }
+      extra={<OutboundTripsBlock trips={trips} />}
       facts={
         order
           ? [
               { label: '客户', value: order.customerName },
               { label: '货主', value: order.ownerName },
               { label: '仓库', value: order.warehouseName },
-              { label: '车牌', value: order.vehicleNo },
+              { label: '车号', value: vehicleText },
+              { label: documentExtraCopy.containerNo, value: containerText },
               { label: '建单时间', value: minute(order.createdAt) },
               { label: '业务日期', value: order.effectiveBusinessDate ?? '—' },
               { label: documentExtraCopy.billType, value: billTypeText('outbound', order.billType) },

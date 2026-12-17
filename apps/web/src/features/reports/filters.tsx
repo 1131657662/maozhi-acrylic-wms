@@ -9,6 +9,7 @@ import {
 import { useRef, useState } from 'react';
 import { Button, Segmented } from 'antd';
 import type { ListState } from '../../components/BusinessList/use-list-state';
+import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { businessCopy } from '../../business-copy';
 import type { ReportFacets, ReportGroupBy } from '@wms/contracts';
 import {
@@ -23,6 +24,8 @@ import { chartCopy } from './chart-copy';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
 import { reportPageCopy } from './report-page-copy';
 import { ReportMoreFilters } from './visual-filters';
+import { ReportViewMenu } from './report-view-menu';
+import { detailMovementValue } from './report-params';
 
 interface FilterOptions {
   state: ListState;
@@ -31,6 +34,7 @@ interface FilterOptions {
   derived: boolean;
   stockSummary: boolean;
   facets?: ReportFacets;
+  views?: ListViewModel;
 }
 
 function reportFilterDefaults({ derived, aging, detail, stockSummary }: FilterOptions) {
@@ -81,7 +85,7 @@ function reportFilterInitial(options: FilterOptions) {
     ...(aging ? { cutoffDay: state.params.cutoffDay } : {}),
     warehouse: state.params.warehouse,
     product: state.params.product,
-    movement: state.params.movement ?? 'all',
+    movement: detailMovementValue(state.params),
   };
 }
 
@@ -129,25 +133,23 @@ async function submitReportFilters(
   values: Record<string, unknown>,
   options: FilterOptions,
 ): Promise<boolean> {
-  const { state, detail, aging, derived, stockSummary } = options,
+  const { state, detail, aging, stockSummary } = options,
     range = dateRangeFor(String(values.periodPreset ?? 'custom'), values.dateRange);
   if (!range) return false;
+  const preservedKeys = detail
+    ? (['warehouseCodes', 'productCode', 'types'] as const)
+    : stockSummary
+      ? (['warehouseCodes', 'productCode', 'groupBy', 'activity', 'trendMonths'] as const)
+      : aging
+        ? (['warehouseCodes', 'productCode', 'quick', 'band'] as const)
+        : (['warehouseCodes', 'productCode', 'category'] as const);
   const submitted: Record<string, string> = {
     // The owner bar is outside the quick conditions and must survive every submit (P1_2 §2 Q5).
     ...(state.params.owner ? { owner: state.params.owner } : {}),
+    // N13：固定快照条件不因筛选提交被静默清除，必须由用户显式清除 asOf。
+    ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
     ...Object.fromEntries(
-      [
-        'warehouseCodes',
-        'productCode',
-        ...(detail ? [] : ['movements']),
-        'types',
-        'band',
-        'groupBy',
-        'activity',
-        'trendMonths',
-        'quick',
-        'category',
-      ]
+      preservedKeys
         .filter((key) => state.params[key] !== undefined)
         .map((key) => [key, state.params[key]!]),
     ),
@@ -156,13 +158,8 @@ async function submitReportFilters(
     ...(aging ? { cutoffDay: String(values.cutoffDay ?? range[1]) } : {}),
     warehouse: String(values.warehouse ?? ''),
     product: String(values.product ?? ''),
-    ...(detail
-      ? { movement: String(values.movement ?? 'all') }
-      : stockSummary
-        ? { movement: state.params.movement ?? 'all' }
-        : derived
-          ? {}
-          : { movement: 'all' }),
+    // R02/R06：明细只写生效方向并清除互斥参数；汇总/派生页不携带方向/类型。
+    ...(detail ? { movement: String(values.movement ?? 'all') } : {}),
     basis: state.params.basis === 'restated' ? 'restated' : 'posted',
   };
   // P18-7：库龄 quick 与 band 互斥；提交时不得同时携带二者（quick 优先，避免 AND 叠加）。
@@ -175,7 +172,7 @@ async function submitReportFilters(
   return true;
 }
 
-function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets }: FilterOptions) {
+function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets, views }: FilterOptions) {
   const form = useRef<ProFormInstance | undefined>(undefined);
   const [moreOpen, setMoreOpen] = useState(false);
   const initial = reportFilterInitial({ state, detail, aging, derived, stockSummary }),
@@ -183,6 +180,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
     basis = state.params.basis === 'restated' ? 'restated' : 'posted';
   return (
     <>
+      {views && <ReportViewMenu model={views} state={state} />}
       <QueryFilter<Record<string, unknown>>
         formRef={form}
         className="report-filter-form"
@@ -207,6 +205,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
             ...defaults,
             basis,
             ...(state.params.owner ? { owner: state.params.owner } : {}),
+            ...(state.params.asOf ? { asOf: state.params.asOf } : {}),
             ...(stockSummary ? { groupBy: state.params.groupBy ?? 'product' } : {}),
           })
         }
@@ -273,6 +272,7 @@ function ReportFilterForm({ state, detail, aging, derived, stockSummary, facets 
         facets={facets}
         aging={aging}
         derived={derived}
+        stockSummary={stockSummary}
       />
     </>
   );
@@ -285,6 +285,7 @@ export function ReportFilters({
   derived = false,
   stockSummary = false,
   facets,
+  views,
 }: {
   state: ListState;
   detail?: boolean;
@@ -292,6 +293,7 @@ export function ReportFilters({
   derived?: boolean;
   stockSummary?: boolean;
   facets?: ReportFacets;
+  views?: ListViewModel;
 }) {
   return (
     <ReportFilterForm
@@ -301,6 +303,7 @@ export function ReportFilters({
       derived={derived}
       stockSummary={stockSummary}
       facets={facets}
+      views={views}
     />
   );
 }

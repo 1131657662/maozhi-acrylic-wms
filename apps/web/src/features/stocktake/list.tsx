@@ -27,6 +27,7 @@ import { internalDestination } from '../outbound/list-route';
 import { stocktakePageCopy as copy } from './copy';
 import '../../components/BusinessList/style.css';
 import './stocktake.css';
+import '../../styles/p20-visual.css';
 
 export const stocktakeStatus = { counting: '进行中 · 仓库暂停确认', completed: '已回写完成', voided: '已作废' };
 const DEFAULT_PAGE_SIZE = '20';
@@ -235,7 +236,7 @@ export function StocktakeList() {
           库存盘点
         </span>
       }
-      className="business-list"
+      className="business-list stocktake-page"
       content={businessCopy.stocktakeList2}
       extra={
         <Link to="/stocktakes/new">

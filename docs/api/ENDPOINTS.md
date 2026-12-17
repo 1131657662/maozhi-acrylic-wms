@@ -35,13 +35,13 @@
 | GET | /api/v1/web/dashboard | web | 工作台八区块；只读一致性快照、报表收发口径、30秒缓存及写后失效 |
 | GET | /api/v1/web/analysis | web | 数据看板聚合；单次只读快照、30秒按日期范围和口径缓存 |
 | POST | /api/v1/stock/peek | web | 本页最多200个仓品，一条只读SQL取各自最近3条有效库存流水 |
-| GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品 |
-| GET | /api/v1/web/stock/overview | web | 库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示 |
-| GET | /api/v1/web/stock/warehouses/{code} | web | 仓库库存详情：全仓 KPI/商品×货主行/当前页合计/库龄/最近变动（只读同快照） |
-| GET | /api/v1/web/stock/products/{code} | web | 商品库存详情：跨仓分布/件重桶明细/待发明细/最近流水（只读同快照，仅实桶） |
-| GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日 23:59:59.999，只算已入账流水；P17 组合筛选（货主/仓库/型号多选、关键词、层、包吨范围、仅负库存、汇总视角、页签）；P19 新增精确 productCodes(≤200)/精确组合 cells(≤200，货主+仓库+商品，返回 cellsMeta 命中/无余额/失效分类)/综合搜索 searchText+searchField+searchExact（NFKC/大小写/分组，受字段权限）/from 来源与 batchWarning（批次/等级/实桶/单层转整款提示）；range 用业务名称/型号/允许的业务编码（不回显内部 code）；basis=auto 命中关账期末快照时优先读快照（vN），否则按流水重算并标「非关账原件」；服务端分页，totals/warehouseTotals/summary 为全筛选结果；versionToken v2 覆盖全量明细与有效导出字段配置，过期/任一明细或字段配置变化 409 STOCK_AS_OF_STALE；待确认清单不计入合计、不导出 |
-| GET | /api/v1/stock/as-of/export-preview | web | P19 截止库存导出预览（只读、不生成文件、不写审计）：返回布局/文件名/行数/货主数/仓库数/商品数/货主明细/有效范围/口径/versionToken/上海生成时刻；新增服务端全量分组三工作表预览 previews（对账汇总/商品汇总/分仓明细：每表前 5 行+分组总数+合计行，含第 201 行同款，不依赖前端 200 行）；带 versionToken 也校验 409；>5 货主给 bulkNotice；单家预览仅本次下载；失效 cells 422 |
-| GET | /api/v1/stock/as-of/export | web | 导出处库存 XLSX/CSV：同一筛选全部行（忽略分页）+ 合计；layout=reconciliation 默认三工作表（对账汇总/商品汇总/分仓明细，每表注明截止日与有效范围、业务编码文本/包数整数/吨数四位；P19 冻结表头第 8 行、长名称/型号换行与行高、表头/合计加粗+底纹；静态值无公式/无表对象/无仓库块），layout=legacy 保留旧 8 列单表（表头第 1 行冻结）；CSV 固定 8 列明细+合计；单货主先过滤再生成；versionToken 不一致 409 STOCK_AS_OF_STALE；失效 cells 422；超限 422；不含内部编码/UUID |
+| GET | /api/v1/stock/movements | web | 库存流水只读分页；仓库/商品精确过滤，排除软删和非库存商品；P20（N05）：evidence 链接补 owner 与精确 owner/warehouse/product 参数（旧 warehouseCode/ownerCode 别名保留） |
+| GET | /api/v1/web/stock/overview | web | 库存概览：同一只读快照返回总库存/待发/可发/库龄 KPI、每仓汇总与 Top 2 商品、最近 6 条变动、负库存/计划缺口/待确认提示；P20（N01）：库龄按仓库+货主+商品隔离，最近流水 evidence 补 owner 与精确参数 |
+| GET | /api/v1/web/stock/warehouses/{code} | web | 仓库库存详情：全仓 KPI/商品×货主行/当前页合计/库龄/最近变动（只读同快照）；P20（N01/N05）：库龄按仓库+货主+商品隔离；查询支持精确 productCode 与模糊 product 并存，最近流水应用商品筛选，evidence 链接补 owner 与精确参数 |
+| GET | /api/v1/web/stock/products/{code} | web | 商品库存详情：跨仓分布/件重桶明细/待发明细/最近流水（只读同快照，仅实桶）；P20（N01）：库龄按仓库+货主+商品隔离 |
+| GET | /api/v1/stock/as-of | web | 按业务日期截止库存：effective_date<=截止日 23:59:59.999，只算已入账流水；P17 组合筛选（货主/仓库/型号多选、关键词、层、包吨范围、仅负库存、汇总视角、页签）；P19 新增精确 productCodes(≤200)/精确组合 cells(≤200，货主+仓库+商品，返回 cellsMeta 分类)/综合搜索 searchText+searchField+searchExact（NFKC/大小写/分组，受字段权限）/from 来源与 batchWarning（批次/等级/实桶/单层转整款提示）；range 用业务名称/型号/允许的业务编码（不回显内部 code）；basis=auto 命中关账期末快照时优先读快照（vN），否则按流水重算并标「非关账原件」；服务端分页，totals/warehouseTotals/summary 为全筛选结果；versionToken v2 覆盖全量明细与有效导出字段配置，过期/任一明细或字段配置变化 409 STOCK_AS_OF_STALE；待确认清单不计入合计、不导出；P20（N08，P20-24 澄清）：as-of cells 仅支持 owner+warehouse+product 精确组合（对象形式仅此三字段），携带 inventoryLayer/batchNo/grade/pieceWeightGrams 等扩展维度、未知额外键、格式/长度/超限/跨字段矛盾或未知/不可库存主数据 → 422 STOCK_AS_OF_CELLS_INVALID（无部分行）；cellsMeta：absentCells=合法库存主数据身份但当前库存数据集无该身份（无聚合/桶库存行）、noBalanceCells=身份存在但截止日无余额、outOfScopeCells=身份存在且有基础行/余额但被当前筛选/权限/层/日期范围/关账口径排除（有余额也不得计入 noBalanceCells） |
+| GET | /api/v1/stock/as-of/export-preview | web | P19 截止库存导出预览（只读、不生成文件、不写审计）：返回布局/文件名/行数/货主数/仓库数/商品数/货主明细/有效范围/口径/versionToken/上海生成时刻；新增服务端全量分组三工作表预览 previews（对账汇总/商品汇总/分仓明细：每表前 5 行+分组总数+合计行，含第 201 行同款，不依赖前端 200 行）；带 versionToken 也校验 409；>5 货主给 bulkNotice；单家预览仅本次下载；非法 cells 422；P20（N08，P20-24 澄清）：as-of cells 仅 owner+warehouse+product 精确组合（旧三元组兼容），携带扩展维度/未知额外键/未知或不可库存主数据 → 422 STOCK_AS_OF_CELLS_INVALID |
+| GET | /api/v1/stock/as-of/export | web | 导出处库存 XLSX/CSV：同一筛选全部行（忽略分页）+ 合计；layout=reconciliation 默认三工作表（对账汇总/商品汇总/分仓明细，每表注明截止日与有效范围、业务编码文本/包数整数/吨数四位；P19 冻结表头第 8 行、长名称/型号换行与行高、表头/合计加粗+底纹；静态值无公式/无表对象/无仓库块），layout=legacy 保留旧 8 列单表（表头第 1 行冻结）；CSV 固定 8 列明细+合计；单货主先过滤再生成；versionToken 不一致 409 STOCK_AS_OF_STALE；非法 cells 422；超限 422；不含内部编码/UUID；P20（N08，P20-24 澄清）：as-of cells 仅 owner+warehouse+product 精确组合（旧三元组兼容），携带扩展维度/未知额外键/未知或不可库存主数据 → 422 STOCK_AS_OF_CELLS_INVALID |
 | GET | /api/v1/stock/as-of/model-options | web | P19 截止型号候选（只读）：按截止日（默认上海今天，未来 422）/货主/仓库/层/basis 返回实际有记录商品（含仅待确认并标注 pendingOnly）；字段含型号/品名/业务编码（受字段权限）/包/吨/仓库数/货主；与关账快照/按流水重算同源同快照；关键词与综合搜索共用归一化/字段权限；分页 pageSize≤200；选择后按精确 productCodes 查询截止 |
 | GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
 | POST | /api/v1/stock/bucket-adjustments | web | 桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层 |
@@ -66,7 +66,7 @@
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
 | GET | /api/v1/outbound/{id}/bucket-options | web | 按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
-| POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
+| POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
 | POST | /api/v1/outbound/{id}/complete | web | 所有明细待发为零时完成发货 |
 | POST | /api/v1/outbound/{id}/short-close | web | 记录剩余数量与原因并短关；不变库存 |
 | PATCH | /api/v1/outbound/{id}/plan | web | 计划中或部分发货时修改现有计划行；已发记录不变 |
@@ -210,11 +210,11 @@
 | GET | /api/v1/inbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
 | POST | /api/v1/outbound/{id}/date-corrections | web | 追加已入账出库业务日期更正；多趟 422 要求按趟，单趟兼容；独立版本互斥与幂等，不改原日期或库存 |
 | GET | /api/v1/outbound/{id}/date-corrections | web | 查询全部日期更正记录、独立版本与当前有效业务日期 |
-| GET | /api/v1/web/reports/details | web | 出入库明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留；统一 meta/summary/chart/related 信封 |
-| GET | /api/v1/web/reports/stock-summary | web | 收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf；trendMonths 只扩展图表趋势区间（chart.range），activity 行过滤并返回 summary.movementCounts 全量计数，支持 activity/数值列服务端排序 |
-| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势；category=noOutbound/calculable/empty 行过滤并返回 summary.categories 全量计数，支持 risk/turnoverDays/averageInventory/netOutboundGrams 服务端排序 |
-| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴；quick=over90/unaged 行过滤并返回 summary.quickCounts 全量计数 |
-| GET | /api/v1/web/reports/count-variance | web | 盘点差异：只读 stocktakes/cycle_counts；差异行=包数或吨数任一不同，方向先吨后包；默认 scope=diff，summary.accuracy=1−有差异行/盘点总行；返回 basis/watermarks/balanceMode/inventoryBasis，无 report 收发存对账 |
+| GET | /api/v1/web/reports/details | web | 出入库明细，默认入账口径；支持重述、截止时间与双水位、未归期及分类桥接，实际余额独立保留；统一 meta/summary/chart/related 信封；P20：types 继续支持 reversal/correction（明细自身可准确表达撤销，旧 URL types=reversal 保留）；related 按目标 schema 白名单产出并保留 asOf；P20 t29 range-exact：明细→流水仅在方向/类型范围可精确表达时产出 stock-journal 链接并映射 types（单方向须 types 同时含该方向与 reversal 且不含 correction，映射为该方向；无方向/双向须 inbound 与 reversal、outbound 与 reversal 同时选中/不选中，映射为对应 family + correction；缺省 types→inbound,outbound,correction，inbound,outbound,reversal→inbound,outbound，correction→correction），其余（单方向-only、movement=inbound&types=inbound、仅 types=inbound、不符合上述 inbound/outbound 与 reversal 对齐条件的 reversal 混合如仅 types=reversal、无方向/双向 types=inbound,reversal 或 outbound,reversal、types=reversal,correction，以及单方向含 correction 等）不产出该链接，由 Web 隐藏/禁用并提示；当流水作为相关分析来源时，report-details 链接仅由流水的精确映射产出（见 /web/stock/journal），汇总/周转/库龄等其它来源的 report-details 链接仍按各自目标白名单产出；旧流水 URL types=reversal 由 Web 规范化；日期倒置/超长分别 422 REPORT_RANGE，未来日期 REPORT_FUTURE |
+| GET | /api/v1/web/reports/stock-summary | web | 收发存汇总：groupBy=product|warehouse|owner；期初/入库/出库/调整/其他/期末/差额同快照，单数按业务单号去重；图表与表格同 asOf；trendMonths 只扩展图表趋势区间（chart.range），activity 行过滤并返回 summary.movementCounts 全量计数，支持 activity/数值列服务端排序；P20（R06）：movement/movements/types 仅旧调用方兼容接收但不生效，meta.filters 与 related 均不携带（仅汇总，不泛化明细/流水）；仓库 facet count 为当前筛选下的报表行数；related 按目标 schema 白名单；日期倒置/超长分别 422 REPORT_RANGE |
+| GET | /api/v1/web/reports/turnover | web | 吨数净出库除以完整日逐日日终平均库存；chart.emptyReason=insufficient-points 表示不足 2 个完整月，不画趋势；P20（R07）：emptyReason=unverifiable 表示完整月≥2 但可计算 turnoverDays 的点不足 2 个（含全部为空），具体原因在 chart.reasons；category=noOutbound/calculable/empty 行过滤并返回 summary.categories 全量计数，支持 risk/turnoverDays/averageInventory/netOutboundGrams 服务端排序；related 按目标 schema 白名单且不向明细/汇总携带 category；日期倒置/超长分别 422 REPORT_RANGE |
+| GET | /api/v1/web/reports/aging | web | 截止水位吨数 FIFO 库龄五档；全部不可归龄/不可验证时 chart.emptyReason 给原因，不补 0、不画空坐标轴；quick=over90/unaged 行过滤并返回 summary.quickCounts 全量计数；P20（R03）：aging→details 的 related 去掉 cutoffDay/band/quick 并保留期间/asOf，目标 schema 可解析；日期倒置/超长分别 422 REPORT_RANGE |
+| GET | /api/v1/web/reports/count-variance | web | 盘点差异：只读 stocktakes/cycle_counts；差异行=包数或吨数任一不同，方向先吨后包；默认 scope=diff，summary.accuracy=1−有差异行/盘点总行；返回 basis/watermarks/balanceMode/inventoryBasis，无 report 收发存对账；P20（N11）：差异方向 direction=all|surplus|shortage 与表头排序 sortBy+sortDirection 分离，旧 direction=asc|desc 不接受（由 Web 归一化）；P20（N16）：related→流水不带 basis=posted 等不支持条件；仓库 facet count 为报表行数；日期倒置/超长分别 422 REPORT_RANGE |
 | POST | /api/v1/stocktake/{id}/discoveries | web | 登记快照外零账面商品，独立包克及原因必填，不写库存 |
 | PATCH | /api/v1/stocktake/{id}/discoveries/{lineId} | web | 版本校验后修改进行中发现行，旧回写令牌失效 |
 | DELETE | /api/v1/stocktake/{id}/discoveries/{lineId} | web | 版本校验后删除进行中发现行，保留删除审计 |
@@ -260,13 +260,13 @@
 | POST | /api/v1/outbound/{id}/reverse | web | 原流水反向补偿；保留原单与事实，不涉及实物退货 |
 | POST | /api/v1/outbound/{id}/void | web | 仅可证未入账且无现场下发风险单据作废；原号不复用 |
 | POST | /api/v1/web/lifecycle/batch-preview | web | 一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计 |
-| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
-| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；返回全量 summary/statusCounts 与未知状态计数 |
-| GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性 |
-| GET | /api/v1/web/stock/customer-image | web | P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库 |
+| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；P21 keyword 匹配单号或表头柜号、新增 containerNo 包含筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
+| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；keyword 匹配单号/计划柜号/任意趟柜号，containerNo 包含筛选（EXISTS 去重）；返回全量 summary/statusCounts 与未知状态计数 |
+| GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性；P20：cells 支持对象数组与精确层/批号/等级/件重身份（旧三元组整格兼容），对象 cells 严格校验未知额外键、类型/件重上限、跨字段矛盾（P20-24）；selection 增 outOfScope（筛选外/不可见）并与 missing（无当前库存）区分；非法/未知码/未知额外键/超限/跨字段或层矛盾 422 STOCK_CELLS_INVALID/STOCK_QUERY_INVALID；行/汇总增 pendingUnknown/availableUnknown 未知标记与 identityKey，结果回显 layer（N07/S01/S03/S09/N03） |
+| GET | /api/v1/web/stock/customer-image | web | P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库；P20：cells 支持精确层/批号/等级/件重身份，结果级增 hasGap/gap/blocked/blockReason（stockBasis=available 且任一仓×品格存在计划缺口或待发未知时 blocked，禁止可发图），行级增 gap/gapWarehouseCount/identityKey/pendingUnknown；selected/list 保留 layer 与精确桶身份（S01/S02/S03/S09/N09） |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
 | GET | /api/v1/web/lists/audit/{id} | web | 服务端结构化变化与关联摘要；原始数据需专用入口 |
-| GET | /api/v1/web/stock/journal | web | P9 库存流水报表：复用 stock_journal；按上海入账日/货主/仓库/商品/层/类型/来源单筛选；asOf 同时是数据上界与快照水位（水位=asOf 前最大 id），期末结存上界 min(nextDay(toDay), asOf)；返回分页/合计/KPI/facet/emptyReason |
+| GET | /api/v1/web/stock/journal | web | P9 库存流水报表：复用 stock_journal；按上海入账日/货主/仓库/商品/层/类型/来源单筛选；asOf 同时是数据上界与快照水位（水位=asOf 前最大 id），期末结存上界 min(nextDay(toDay), asOf)；返回分页/合计/KPI/facet/emptyReason；P20：精确过滤新增 warehouseCodes/productCode（旧模糊 warehouse/product 保留并 AND），owner 未传仍默认仅启用货主（N06）；类型域不含 reversal（旧流水 URL types=reversal 由 Web 规范化不发送，直接请求 422），correction 保留（R05）；related 按目标 schema 白名单产出并保留 asOf/types/精确条件（N04/N13）；P20 t29 range-exact 相关分析：流水→明细仅当 types 集合为 {inbound}/{outbound}/{inbound,outbound}/{correction}/{inbound,outbound,correction} 时产出 report-details 链接，分别映射 movement=inbound&types=inbound,reversal / movement=outbound&types=outbound,reversal / types=inbound,outbound,reversal / types=correction / types=inbound,outbound,reversal,correction；无 types（流水默认含 adjustment/stocktake/import/unknown 全部 family）、含这些类型或与可表达类型混合、inbound,correction 或 outbound,correction 等不可精确表达时不产出 report-details 链接（report-stock-summary 链接保留）；明细→流水仅按 /web/reports/details 所述 range-exact 条件产出 stock-journal 链接（方向/类型含 reversal 或 correction 时仅可精确表达的组合映射，如单方向需 types 含该方向与 reversal 且不含 correction、无方向/双向需 inbound/outbound 与 reversal 对齐），不可精确表达时不产出该链接，由 Web 隐藏/禁用并提示；P20-24/N16：fromDay/toDay 倒置/超长在 schema 前 422 REPORT_RANGE（具体中文原因），合法/旧参数（warehouse/product/types/owner/layer/sourceNo）不回退，未来/asOf 仍按 REPORT_FUTURE 校验 |
 | GET | /api/v1/web/lists/{kind}/statuses | web | 入库/出库原始状态选项，保留未知值和空值 |
 | POST | /api/v1/web/exports | web | 固定筛选、列与视图摘要，异步生成 XLSX 或 CSV；第二任务返回 EXPORT_BUSY |
 | GET | /api/v1/web/exports/active | web | 当前生成任务；没有任务返回 null |
@@ -307,12 +307,12 @@
 | POST | /api/v1/catalog/handoffs/{id}/clients | web | 实物清点后审计关联旧会话/设备；不清零计数 |
 | POST | /api/v1/catalog/handoffs/{id}/confirm | web | 原正文全部收妥、清单完整且旧协议水位未变才确认交接 |
 | GET | /api/v1/outbound/trip-summaries | web | 按单据 ids 批量读取趟次 chip 摘要（只读，未知 id 返回 found:false） |
-| GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟；确认前只读作业结果，不写库存 |
+| GET | /api/v1/outbound/{id}/trips | web | 本单全部趟次与当前趟（含每趟 containerNo）；确认前只读作业结果，不写库存 |
 | POST | /api/v1/outbound/{id}/trips | web | 开始下一趟；同一单同一时刻只允许一个活动趟 |
-| GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿与已记合计；不写库存 |
-| PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿或整趟待补重量；不写库存 |
+| GET | /api/v1/outbound/{id}/trips/{tripId} | web | 读取单趟草稿、柜号与已记合计；不写库存 |
+| PATCH | /api/v1/outbound/{id}/trips/{tripId} | web | 保存本趟逐行实发草稿/整趟待补重量，或仅保存/清空本趟柜号（lines 可缺省，status 需随 lines）；不写库存 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/cancel | web | 空车取消本趟并保留原因；有装车记录/待归行时拒绝 |
-| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消，新建下一趟使用新车号；历史保留 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/vehicle | web | 空车换车：原趟取消并保留原车号/原柜号，新趟使用新车号与传入柜号（默认空）；同车号未携带 containerNo 返回旧 unchanged，携带任一 containerNo 返回 422 TRIP_VEHICLE_UNCHANGED（旧库显式非空先 409） |
 | GET | /api/v1/outbound/{id}/trips/vehicle-changes | web | 本单空车换车历史（旧趟/旧车号/新车号/原因/人/时间） |
 | GET | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 该趟业务日期更正链：原值/后值/原因/操作人/时间与当前有效业务日期 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 按趟更正已确认趟次业务日期；只移动该趟确认流水 effective_date，已关账月 409 |

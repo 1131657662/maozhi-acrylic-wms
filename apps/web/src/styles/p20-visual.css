@@ -1,0 +1,227 @@
+/* P20 Wave 3 T6R-A：库存/盘点/循环视觉密度、V09 吨主包副与键盘焦点；
+ * 只使用既有 --wms-* 设计 token，不缩小字号，仅收拢控件间距/容器与提供焦点环。 */
+
+/* V09：紧凑指标条（截止/盘点/循环 KPI）：单条四列，1280 仍为一行，≤1100 回退两列。 */
+.wms-kpi-band {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+}
+
+.wms-kpi-cell {
+  min-width: 0;
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-inline-start: 1px solid var(--wms-color-border);
+}
+
+.wms-kpi-cell:first-child {
+  border-inline-start: 0;
+}
+
+@media (max-width: 1100px) {
+  .wms-kpi-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wms-kpi-cell {
+    border-inline-start: 0;
+  }
+
+  .wms-kpi-cell:nth-child(even) {
+    border-inline-start: 1px solid var(--wms-color-border);
+  }
+
+  .wms-kpi-cell:nth-child(n + 3) {
+    border-block-start: 1px solid var(--wms-color-border);
+  }
+}
+
+/* V01：并排核对桌面三栏对比卡片；单款铺满，≤1100 回退两栏。 */
+.p20-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  align-items: start;
+  gap: var(--wms-space-16);
+  min-width: 0;
+}
+
+.p20-compare-grid-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.p20-compare-card {
+  min-width: 0;
+}
+
+/* V03（Wave 7 T6R；窄屏单行修正 W7-V03-01）：综合搜索占主宽度，其余筛选按需换行而不是挤压截断。
+ * 控件宽度/最小宽度统一由稳定页面类名（.p20-search-field / .p20-filter-field）声明，
+ * 不依赖 css-* 生成类名；1440 下货主/仓库按剩余空间加宽，≤1400 下保持最小宽度并关闭增长，
+ * 搜索 basis 收回 220px，以保证筛选区单行（单行才能维持首屏行数 ≥7/≥5）。
+ * 见 .local/evidence/p20-wave7/t6r/filter-width-fix.md、v03-1280-fix.md。 */
+.stock-query-page .stock-query-filter-row .p20-search-field {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input-affix-wrapper,
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input {
+  width: 100%;
+}
+
+/* 搜索框横向内边距从 affix 外移到 input 自身（8px token），输入框盒宽即搜索控件可用宽度；
+ * 不改字号/清空/功能，也不占用其余筛选控件的宽度预算。 */
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input-affix-wrapper {
+  padding-inline: 0;
+}
+
+.stock-query-page .stock-query-filter-row .p20-search-field .ant-input-affix-wrapper .ant-input,
+.stock-query-page .stock-query-filter-row .p20-search-field > .ant-input {
+  padding-inline: var(--wms-space-8);
+}
+
+/* 非搜索筛选控件不会被 flex 压窄：默认宽度 = 最小宽度（flex-shrink: 0）。
+ * 货主/仓库名称更长：允许在 1440 的剩余空间里加宽（flex-grow，绝不小于最小宽度），并设上限避免挤占搜索主宽。 */
+.stock-query-page .stock-query-filter-row .p20-filter-field,
+.stock-query-page .stock-query-filter-row .p20-filter-item {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--mode {
+  flex: 0 0 88px;
+  min-width: 88px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--match {
+  flex: 0 0 72px;
+  min-width: 72px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--owner {
+  flex: 1 0 112px;
+  min-width: 112px;
+  max-width: 200px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--warehouse {
+  flex: 2 0 120px;
+  min-width: 120px;
+  max-width: 240px;
+}
+
+/* W7-V03-01：≤1400 窄屏单行预算（1280×800 实测）。
+ * CSS flex-wrap 按 flex-basis 折行：搜索 basis 260 会让「总 basis > 1014」把操作区折到第二行；
+ * 窄屏将搜索 basis 收到 min（220）、货主/仓库不再 grow（保持最小宽 112/120，不被压窄），
+ * 行宽 = 776.3（非搜索+间距）+ 237.7（搜索）= 1014，操作区与第一行同排。
+ * 搜索 input 宽 = 控件宽 237.7 − 边框 2 − 清空图标位 12（suffix 左侧 4px 外边距收 0）= 223.7 > 220（P17 断言）。 */
+@media (max-width: 1400px) {
+  .stock-query-page .stock-query-filter-row .p20-search-field {
+    flex-basis: 220px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-filter-field--owner {
+    flex: 0 0 112px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-filter-field--warehouse {
+    flex: 0 0 120px;
+  }
+
+  .stock-query-page .stock-query-filter-row .p20-search-field .ant-input-suffix {
+    margin-inline-start: 0;
+  }
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--batch {
+  flex: 0 0 120px;
+  min-width: 120px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--grade {
+  flex: 0 0 110px;
+  min-width: 110px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field--piece-weight {
+  flex: 0 0 130px;
+  min-width: 130px;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-form-item-row,
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-form-item-control,
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-form-item-control-input,
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-form-item-control-input-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-select,
+.stock-query-page .stock-query-filter-row .p20-filter-field .ant-input {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+/* 多选商品与操作区按内容宽度布局，不被压缩；操作区在极窄屏仍可整体换行。 */
+.stock-query-page .stock-query-filter-row .p20-filter-item--actions {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* 保存视图图标按钮定义在 workspace.tsx（不在本批写入范围）：在筛选行内对齐默认（middle）按钮的 32px 点击区。 */
+.stock-query-page .stock-query-filter-row [data-testid='stock-views-open'].ant-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  width: 32px;
+}
+
+/* V06：详情状态/说明合并为紧凑行，保持既有正文字号。 */
+.p20-compact-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wms-space-4) var(--wms-space-16);
+  min-width: 0;
+  font-size: var(--wms-font-size-body);
+  line-height: var(--wms-line-height-body);
+  color: var(--wms-color-text-secondary);
+}
+
+/* V12/N17：库存/盘点/循环页面键盘焦点环（不使用 outline: none 隐藏）。 */
+  :where(
+    .wms-page-shell,
+    .business-list,
+    .ant-modal,
+    .ant-drawer,
+    .ant-popover,
+    .ant-dropdown,
+    .stock-query-page,
+    .stocktake-detail-page,
+    .stocktake-page,
+    .cycle-count-detail,
+    .cycle-count-detail-page,
+    .cycle-counts,
+    [data-testid='stock-overview'],
+    [data-testid='stock-as-of'],
+    [data-testid='warehouse-detail'],
+    [data-testid='product-detail']
+  )
+  :where(a, button, [role='button'], summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: 2px;
+}
+
+/* P20 Wave 7 T6R（F03-04）：可排序表头 focus-visible 焦点环。
+ * antd 对 sorter 表头设置 outline:none 且仅变文字色；这里用组件稳定类名给出 2px 主色环（offset -2 避免被表格滚动容器裁剪）。
+ * 仅作用于 antd 可排序表头，自定义表头（count-variance onHeaderCell）继续使用上面的规则。 */
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-column-has-sorters:focus-visible {
+  outline: 2px solid var(--wms-color-primary) !important;
+  outline-offset: -2px !important;
+  /* antd 对 sorter 表头设置 transition: all，会让焦点环按旧 outline 过渡 0.3s；聚焦态直接落最终环。 */
+  transition: none !important;
+}

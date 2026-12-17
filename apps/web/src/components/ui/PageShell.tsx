@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { theme } from 'antd';
 import { color, createDesignCssVariables, fontSize, fontWeight, lineHeight, spacing } from '../../theme/design-tokens';
+import '../../styles/p20-visual.css';
 
 interface PageShellProps {
   title: ReactNode;

@@ -23,7 +23,8 @@ import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
 import { outboundActuals } from '../web-lists/outbound-actual.ts';
 import { stockJournalLayersReady, stockReadTable } from '../../db/schema-support.ts';
-import { journalLayerSums } from './balance.ts';
+import { cellBalances, journalLayerSums } from './balance.ts';
+import { assertSelectionIdentities, cellDatasetExists } from './selection.ts';
 import {
   capabilityConfiguredOwners,
   fieldAllowed,
@@ -228,6 +229,23 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   const tab = query.tab ?? 'result';
   const basis = query.basis ?? 'auto';
   const cells = parseStockCells(query.cells, 'STOCK_AS_OF_CELLS_INVALID');
+  if (cells.length) {
+    // P20-24（N08）：as-of 精确组合只支持 owner+warehouse+product；扩展维度/未知主数据 422 无部分行。
+    for (const cell of cells) {
+      if (
+        cell.inventoryLayer !== undefined ||
+        cell.batchNo !== undefined ||
+        cell.grade !== undefined ||
+        cell.pieceWeightGrams !== undefined
+      )
+        throw new AppError(
+          'STOCK_AS_OF_CELLS_INVALID',
+          '截止库存精确组合只支持货主+仓库+商品，不接受层/批号/等级/件重等扩展维度',
+          422,
+        );
+    }
+    await assertSelectionIdentities(db, cells, 'STOCK_AS_OF_CELLS_INVALID');
+  }
   const ownerProducts = parseOwnerProducts(query.ownerProducts);
   const productCodes = [...new Set(query.productCodes ?? [])];
   const searchText = query.searchText?.trim() ?? '';
@@ -345,7 +363,13 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     allowExternalCode: visibleExternalCode && exportableExternalCode,
     batchWarning,
   });
-  const cellsMeta = cells.length ? await cellsMetaOf(db, cells, filtered, owners) : null;
+  const cellsMeta = cells.length
+    ? await cellsMetaOf(db, cells, raw, filtered, owners, {
+        useClose,
+        snapshotId: snapshot?.id ?? null,
+        date: query.date,
+      })
+    : null;
   // P19（规则 11）：versionToken v2——在筛选/汇总/合计之外纳入稳定排序后的全量明细
   // （身份、包重、展示字段、负库存）与影响导出的有效字段配置/列；同合计换明细必变、分页/排序无关。
   const canonicalDetail = [...filtered].sort(compareIdentity).map((row) => ({
@@ -751,11 +775,22 @@ function permissionFingerprint(permissions: FieldPermissions) {
 }
 
 /**
- * P19：精确组合 cells 的命中/无余额/失效分类。
- * 无余额行 = 身份有效（货主/仓库/商品存在且在范围内）但当前筛选无结果行；失效 = 未知身份/越权/范围外。
+ * P20-19（N08，P20-24 澄清）：精确组合 cells 分类（未知/不可库存主数据与扩展维度已在入口 422）。
+ * - `absentCells`：合法库存主数据身份但当前库存数据集不存在（无聚合行/非影子实桶行）；
+ * - `outOfScopeCells`：库存身份存在、有基础行/余额但被当前筛选/读权限/层/日期范围/关账口径排除；
+ * - `noBalanceCells`：库存身份存在但截止日无余额；
+ * - `matched` 为最终结果命中的组合数。
  */
-async function cellsMetaOf(db: Database, cells: StockCellKey[], rows: RawRow[], owners: string[] | null) {
+async function cellsMetaOf(
+  db: Database,
+  cells: StockCellKey[],
+  rawRows: RawRow[],
+  rows: RawRow[],
+  owners: string[] | null,
+  context: { useClose: boolean; snapshotId: string | null; date: string },
+) {
   const matchedKeys = new Set(rows.map((row) => stockCellKey(row)));
+  const rawKeys = new Set(rawRows.map((row) => stockCellKey(row)));
   const unmatched = cells.filter((cell) => !matchedKeys.has(stockCellKey(cell)));
   if (!unmatched.length)
     return {
@@ -763,42 +798,91 @@ async function cellsMetaOf(db: Database, cells: StockCellKey[], rows: RawRow[], 
       matched: cells.length,
       absentCells: [] as StockCellKey[],
       noBalanceCells: [] as StockCellKey[],
+      outOfScopeCells: [] as StockCellKey[],
     };
-  const ownerCodes = [...new Set(unmatched.map((cell) => cell.ownerCode))];
-  const warehouseCodes = [...new Set(unmatched.map((cell) => cell.warehouseCode))];
-  const productCodes = [...new Set(unmatched.map((cell) => cell.productCode))];
-  const ownerRows = await db.all(
-    `SELECT code FROM master_owners WHERE code IN (${ownerCodes.map(() => '?').join(',')})`,
-    ownerCodes,
-  );
-  const warehouseRows = await db.all(
-    `SELECT code FROM master_warehouses WHERE code IN (${warehouseCodes.map(() => '?').join(',')})`,
-    warehouseCodes,
-  );
-  const productRows = await db.all(
-    `SELECT code FROM master_products WHERE inventory_eligible=1 AND code IN (${productCodes.map(() => '?').join(',')})`,
-    productCodes,
-  );
-  const knownOwners = new Set(ownerRows.map((row) => String(row.code)));
-  const knownWarehouses = new Set(warehouseRows.map((row) => String(row.code)));
-  const knownProducts = new Set(productRows.map((row) => String(row.code)));
   const scope = owners ? new Set(owners) : null;
   const absentCells: StockCellKey[] = [];
   const noBalanceCells: StockCellKey[] = [];
+  const outOfScopeCells: StockCellKey[] = [];
+  const pendingBalance: StockCellKey[] = [];
   for (const cell of unmatched) {
-    const valid =
-      knownOwners.has(cell.ownerCode) &&
-      knownWarehouses.has(cell.warehouseCode) &&
-      knownProducts.has(cell.productCode) &&
-      (!scope || scope.has(cell.ownerCode));
-    (valid ? noBalanceCells : absentCells).push(cell);
+    // P20-24（N08）：主数据已在入口校验；这里 absent 仅指合法库存主数据身份但当前库存数据集
+    // 不存在该身份（无聚合行、无非影子实桶行）。
+    if (!(await cellDatasetExists(db, cell))) {
+      absentCells.push(cell);
+      continue;
+    }
+    if (scope && !scope.has(cell.ownerCode)) {
+      outOfScopeCells.push(cell);
+      continue;
+    }
+    // 当前筛选（搜索/仅负库存/数量范围/仓库/商品/层等）排除但有命中基础行。
+    if (rawKeys.has(stockCellKey(cell))) {
+      outOfScopeCells.push(cell);
+      continue;
+    }
+    pendingBalance.push(cell);
   }
+  const balanced = await balanceKeysAtDate(db, pendingBalance, context);
+  for (const cell of pendingBalance)
+    (balanced.has(stockCellKey(cell)) ? outOfScopeCells : noBalanceCells).push(cell);
   return {
     requested: cells.length,
     matched: cells.length - unmatched.length,
     absentCells,
     noBalanceCells,
+    outOfScopeCells,
   };
+}
+
+/** 指定日期/口径下真正有余额的格（忽略当前查询筛选，仅用于区分排除与无余额）。 */
+async function balanceKeysAtDate(
+  db: Database,
+  cells: StockCellKey[],
+  context: { useClose: boolean; snapshotId: string | null; date: string },
+): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (!cells.length) return result;
+  if (context.useClose && context.snapshotId) {
+    const rows = await db.all(
+      `SELECT warehouse_code,owner_code,product_code FROM accounting_period_snapshot_lines
+       WHERE snapshot_id=? AND (warehouse_code,owner_code,product_code) IN (${cells
+         .map(() => '(?,?,?)')
+         .join(',')})`,
+      [
+        context.snapshotId,
+        ...cells.flatMap((cell) => [cell.warehouseCode, cell.ownerCode, cell.productCode]),
+      ],
+    );
+    for (const row of rows)
+      result.add(
+        stockCellKey({
+          ownerCode: String(row.owner_code),
+          warehouseCode: String(row.warehouse_code),
+          productCode: String(row.product_code),
+        }),
+      );
+    return result;
+  }
+  const balanced = await cellBalances(
+    db,
+    {
+      warehouseCodes: [...new Set(cells.map((cell) => cell.warehouseCode))],
+      ownerCodes: [...new Set(cells.map((cell) => cell.ownerCode))],
+      productCodes: [...new Set(cells.map((cell) => cell.productCode))],
+      eligibleOnly: true,
+    },
+    { businessDate: context.date },
+  );
+  for (const cell of balanced)
+    result.add(
+      stockCellKey({
+        ownerCode: cell.ownerCode,
+        warehouseCode: cell.warehouseCode,
+        productCode: cell.productCode,
+      }),
+    );
+  return result;
 }
 
 /** 有效范围中文摘要：不含内部编码/UUID，供页面、预览与文件头共用。 */

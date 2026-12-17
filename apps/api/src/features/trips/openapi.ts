@@ -26,7 +26,7 @@ export const tripOperations: Operation[] = [
   {
     method: 'get',
     path: '/outbound/{id}/trips',
-    summary: '本单全部趟次与当前趟；确认前只读作业结果，不写库存',
+    summary: '本单全部趟次与当前趟（含每趟 containerNo）；确认前只读作业结果，不写库存',
     response: tripListSchema,
     channel: 'web',
   },
@@ -42,14 +42,14 @@ export const tripOperations: Operation[] = [
   {
     method: 'get',
     path: '/outbound/{id}/trips/{tripId}',
-    summary: '读取单趟草稿与已记合计；不写库存',
+    summary: '读取单趟草稿、柜号与已记合计；不写库存',
     response: tripDetailSchema,
     channel: 'web',
   },
   {
     method: 'patch',
     path: '/outbound/{id}/trips/{tripId}',
-    summary: '保存本趟逐行实发草稿或整趟待补重量；不写库存',
+    summary: '保存本趟逐行实发草稿/整趟待补重量，或仅保存/清空本趟柜号（lines 可缺省，status 需随 lines）；不写库存',
     body: tripSaveInputSchema,
     response: tripDetailSchema,
     channel: 'web',
@@ -67,7 +67,7 @@ export const tripOperations: Operation[] = [
   {
     method: 'post',
     path: '/outbound/{id}/trips/{tripId}/vehicle',
-    summary: '空车换车：原趟取消，新建下一趟使用新车号；历史保留',
+    summary: '空车换车：原趟取消并保留原车号/原柜号，新趟使用新车号与传入柜号（默认空）；同车号未携带 containerNo 返回旧 unchanged，携带任一 containerNo 返回 422 TRIP_VEHICLE_UNCHANGED（旧库显式非空先 409）',
     body: tripVehicleInputSchema,
     response: tripDetailSchema,
     channel: 'web',

@@ -18,16 +18,32 @@ test('P18-3 出入库明细：4 项合计、关键列、原单号可点、商品
 
   const cards = page.getByTestId('report-kpi-cards').locator('[data-kpi-key]');
   await expect(cards).toHaveCount(4);
+  const kpiOf = (key: string) =>
+    data.summary.kpis.find(
+      (item: { key: string; value: number | null; unit: string }) => item.key === key,
+    ) as { key: string; value: number | null; unit: string } | undefined;
   for (const [key, kpiKey] of [
     ['inbound', 'inboundGrams'],
     ['outbound', 'outboundGrams'],
     ['netGrams', 'netGrams'],
     ['differenceGrams', 'differenceGrams'],
   ] as const) {
-    const kpi = data.summary.kpis.find((item: { key: string }) => item.key === kpiKey);
-    const expected = kpi?.value === null || kpi?.value === undefined ? '—' : tonnes(kpi.value);
+    const kpi = kpiOf(kpiKey);
+    // P20 R08：明细 KPI 主值带「吨」；null 仍不补 0。
+    const expected = kpi?.value == null ? '—' : `${tonnes(kpi.value)} 吨`;
     await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(expected);
   }
+  // P20 R08：入库/出库卡副标题同时显示单、包。
+  const count = (key: string) => {
+    const value = kpiOf(key)?.value;
+    return value === null || value === undefined ? '—' : value.toLocaleString('zh-CN');
+  };
+  await expect(page.locator('[data-kpi-key="inbound"]')).toContainText(
+    `${count('inboundDocuments')} 单 · ${count('inboundPackages')} 包`,
+  );
+  await expect(page.locator('[data-kpi-key="outbound"]')).toContainText(
+    `${count('outboundDocuments')} 单 · ${count('outboundPackages')} 包`,
+  );
   // 入库/出库指标可点按方向筛明细（1 次操作）。
   await expect(page.locator('[data-kpi-key="inbound"] [data-kpi-value]').locator('xpath=ancestor::a')).toHaveAttribute(
     'href',

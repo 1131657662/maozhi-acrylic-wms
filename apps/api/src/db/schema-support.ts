@@ -12,6 +12,7 @@ const p3_0e = new WeakSet<object>();
 const shipmentDispositions = new WeakSet<object>();
 const discoveryOwners = new WeakSet<object>();
 const p5_1 = new WeakMap<object, { version: number; ready: boolean }>();
+const p6_1 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Capability = new WeakMap<object, { version: number; ready: boolean }>();
 const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
@@ -117,6 +118,16 @@ export async function p51Ready(db: Database): Promise<boolean> {
       (await db.get("SHOW COLUMNS FROM scan_facts LIKE 'trip_id'")),
   );
   p5_1.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+// 061 (P21)：出库趟次柜号列。必须先判 p51Ready/表存在：未 053 的旧库直接 false，
+// 不执行 SHOW COLUMNS（避免表不存在抛错/500）。旧库读降级 null，写显式非空柜号 fail closed 409。
+export async function p61Ready(db: Database): Promise<boolean> {
+  const cached = p6_1.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready =
+    (await p51Ready(db)) && Boolean(await db.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_no'"));
+  p6_1.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }
 // 054 (P5-2)：货主月单与趟级日期更正。旧库（未应用 054）月单/趟级更正接口 fail closed，

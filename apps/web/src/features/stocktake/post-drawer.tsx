@@ -15,7 +15,7 @@ import {
 import { request } from '../../api/client';
 import { usePostStocktake } from './use-post-stocktake';
 import { UnpostedTable } from './unposted-table';
-import { stocktakeBucketCopy, signed } from './bucket-copy';
+import { stocktakeBucketCopy, signed, signedTonnes } from './bucket-copy';
 import { stocktakeKeys } from './keys';
 import { stocktakePageCopy as copy } from './copy';
 import { isInternalProductCode } from '../../lib/product-label';
@@ -179,7 +179,7 @@ export function StocktakePostDrawer({
           title={
             bucket
               ? stocktakeBucketCopy.postSummary(take.changedCount, take.packagesDelta, take.weightDeltaGrams)
-              : `差异 ${take.changedCount} 行：${take.packagesDelta} 包 / ${tonnes(take.weightDeltaGrams)} 吨`
+              : `差异 ${take.changedCount} 行：${signedTonnes(take.weightDeltaGrams)} 吨 / ${signed(take.packagesDelta)} 包`
           }
           description={
             bucket

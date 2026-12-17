@@ -14,7 +14,13 @@ import type { ListParams } from '../web-lists/keys';
 import { stockDisplayPlanQuery, stockImageQuery } from './keys';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { customerImageLayout, stockBusinessDate, stockPageCopy } from './stock-copy';
-import { selectionCells, type SelectedStockRow } from './query-selection';
+import {
+  selectionCells,
+  selectionLayerOfCells,
+  toSelectedRow,
+  type SelectedStockRow,
+} from './query-selection';
+import { customerImageGuard } from './customer-image-state';
 
 const copy = stockPageCopy.customerImage;
 
@@ -81,6 +87,7 @@ interface DrawRow {
   pendingText: string | null;
   zeroStock: boolean;
   gap: boolean;
+  gapDetail: string | null;
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -179,26 +186,7 @@ export function StockCustomerImage({
   const scopeRows = useMemo<SelectedStockRow[]>(() => {
     if (range === 'selected') return selectedRows;
     if (range === 'list') return listScope?.rows ?? [];
-    return rows.map((row) => ({
-      key: row.id,
-      layer: 'all',
-      warehouseCode: row.warehouseCode,
-      warehouseName: row.warehouseName,
-      ownerCode: row.ownerCode,
-      ownerName: row.ownerName,
-      productCode: row.productCode,
-      productName: row.productName,
-      productModel: row.productModel,
-      externalCode: row.externalCode ?? null,
-      packages: row.packages,
-      weightGrams: row.weightGrams,
-      pendingPackages: row.pending.packages,
-      pendingWeightGrams: row.pending.weightGrams,
-      availablePackages: row.available.packages,
-      availableWeightGrams: row.available.weightGrams,
-      hasGap: Boolean(row.hasGap),
-      pendingUnallocated: false,
-    }));
+    return rows.map((row) => toSelectedRow(row, 'all'));
   }, [range, selectedRows, listScope, rows]);
   const owners = useMemo(() => {
     if (range === 'current') {
@@ -261,8 +249,18 @@ export function StockCustomerImage({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 方案/货主变化时按有效方案初始化可选字段
   }, [open, planSignature]);
 
-  const effectiveRange: CustomerImageRange = range === 'selected' && !selectedRows.length ? 'current' : range === 'list' && !listScope ? 'current' : range;
+  // S05：已选为空/全部失效时不自动切到当前筛选，保持「已选」并阻断提示，由用户显式切换。
+  const effectiveRange: CustomerImageRange = range === 'list' && !listScope ? 'current' : range;
   const scopeCells = useMemo(() => selectionCells(scopeRows.filter((row) => !effectiveOwner || row.ownerCode === effectiveOwner)), [scopeRows, effectiveOwner]);
+  const effectiveLayer =
+    effectiveRange === 'selected' || effectiveRange === 'list'
+      ? selectionLayerOfCells(scopeCells)
+      : params.layer === 'aggregate' || params.layer === 'bucket'
+        ? params.layer
+        : 'all';
+  /** N09：聚合层 + 批号/等级/逐桶分行不支持，阻止请求并在界面明确提示。 */
+  const layerSplitConflict =
+    effectiveLayer === 'aggregate' && split !== 'product' && split !== 'warehouse';
   const imageParams = useMemo<ListParams | null>(() => {
     if (!effectiveOwner) return null;
     const next: ListParams = { owner: effectiveOwner, split, stockBasis: basis };
@@ -270,6 +268,9 @@ export function StockCustomerImage({
     if (effectiveRange === 'selected' || effectiveRange === 'list') {
       if (!scopeCells.length) return null;
       next.cells = JSON.stringify(scopeCells);
+      // N09/S01：selected/list 保留精确层（每 cell 也带 inventoryLayer）；全同层时回显该层。
+      const selectedLayer = selectionLayerOfCells(scopeCells);
+      if (selectedLayer !== 'all') next.layer = selectedLayer;
     } else {
       const productCodes = new Set<string>();
       for (const [key, value] of Object.entries(params)) {
@@ -303,7 +304,7 @@ export function StockCustomerImage({
   }, [effectiveOwner, split, basis, fields, effectiveRange, scopeCells, params]);
   const result = useQuery({
     ...stockImageQuery(imageParams ?? { owner: '' }),
-    enabled: open && Boolean(imageParams) && planQuery.isSuccess,
+    enabled: open && Boolean(imageParams) && planQuery.isSuccess && !layerSplitConflict,
     staleTime: 0,
     retry: false,
   });
@@ -342,7 +343,9 @@ export function StockCustomerImage({
       // 并附「同款同批合计」，不必手动相加就能看出跨仓合计。
       const warehousePrefix = duplicate && group && group.warehouses.size > 1 && row.warehouseName ? `${row.warehouseName} · ` : '';
       return {
-        key: `${row.productCode}|${row.warehouseCode ?? ''}|${row.batchNo ?? ''}|${row.grade ?? ''}|${row.pieceWeightGrams ?? ''}|${row.inventoryLayer ?? ''}`,
+        key:
+          row.identityKey ??
+          `${row.productCode}|${row.warehouseCode ?? ''}|${row.batchNo ?? ''}|${row.grade ?? ''}|${row.pieceWeightGrams ?? ''}|${row.inventoryLayer ?? ''}|${row.ownerCode}`,
         name: row.productName,
         model: row.productModel,
         splitLabel: baseSplit ? `${warehousePrefix}${baseSplit}` : baseSplit,
@@ -351,13 +354,20 @@ export function StockCustomerImage({
         packages: row.packages,
         weightGrams: row.weightGrams,
         pendingText:
-          showPending && row.pending
+          showPending && row.pendingUnknown
+            ? copy.pendingUnknown
+            : showPending && row.pending
             ? `${row.pending.packages} 包 / ${tonnes(row.pending.weightGrams)} 吨`
             : showPending && !row.pending
               ? copy.pendingUnallocated
               : null,
         zeroStock: row.zeroStock,
         gap: row.hasGap,
+        gapDetail: row.hasGap
+          ? `${row.gapWarehouseCount ?? 0} 仓有缺口${
+              row.gap ? ` · ${tonnes(row.gap.weightGrams)} 吨 / ${row.gap.packages} 包` : ''
+            }`
+          : null,
       };
     });
   }, [result.data, fields, catalog, showPending]);
@@ -403,16 +413,67 @@ export function StockCustomerImage({
   }, [result.data, resultRows]);
   const cellsTooMany = (effectiveRange === 'selected' || effectiveRange === 'list') && scopeCells.length > 200;
   const derivedUnsupported = effectiveRange === 'current' && DERIVED_FILTER_KEYS.some((key) => Boolean(params[key]));
+  const rangeEmpty =
+    (effectiveRange === 'selected' || effectiveRange === 'list') &&
+    Boolean(effectiveOwner) &&
+    scopeCells.length === 0;
+  const guard = useMemo(
+    () =>
+      customerImageGuard(result.data, {
+        basis,
+        layer: effectiveLayer,
+        split,
+        selectedMode: effectiveRange === 'selected' || effectiveRange === 'list',
+        rangeEmpty,
+        cellsTooMany,
+        cellsCount: scopeCells.length,
+        ambiguousCount,
+        actualHeight,
+        maxHeight: MAX_CANVAS_HEIGHT,
+      }),
+    [result.data, basis, effectiveLayer, split, effectiveRange, rangeEmpty, cellsTooMany, scopeCells.length, ambiguousCount, actualHeight],
+  );
   const blockedReason = useMemo(() => {
     if (!effectiveOwner) return null;
-    if (cellsTooMany) return copy.cellsTooMany(scopeCells.length);
-    if (!result.data) return null;
-    if (basis === 'available' && result.data.batchWarning) return copy.batchBlocked;
-    if (basis === 'available' && resultRows.some((row) => row.hasGap)) return copy.gapBlocked;
-    if (ambiguousCount > 0) return copy.ambiguous(ambiguousCount);
-    if (actualHeight > MAX_CANVAS_HEIGHT) return copy.tooLong(actualHeight, MAX_CANVAS_HEIGHT);
-    return null;
-  }, [effectiveOwner, cellsTooMany, scopeCells.length, result.data, basis, resultRows, ambiguousCount, actualHeight]);
+    switch (guard.blockCode) {
+      case 'cells-too-many':
+        return copy.cellsTooMany(scopeCells.length);
+      case 'range-empty':
+        return effectiveRange === 'selected' ? copy.selectedEmpty : copy.empty;
+      case 'layer-split':
+        return copy.splitLayerBlocked;
+      case 'selection':
+        return copy.selectionIssue(
+          guard.selectionIssue?.missing ?? 0,
+          guard.selectionIssue?.outOfScope ?? 0,
+        );
+      case 'backend-blocked':
+        if (guard.gap.hasGap)
+          return copy.gapBlockedDetail(
+            guard.gap.warehouseCount,
+            guard.gap.packages,
+            tonnes(guard.gap.weightGrams),
+          );
+        if (guard.pendingUnknown) return copy.unknownNotice;
+        return guard.backendBlockReason ?? copy.gapBlocked;
+      case 'gap':
+        return copy.gapBlockedDetail(
+          guard.gap.warehouseCount,
+          guard.gap.packages,
+          tonnes(guard.gap.weightGrams),
+        );
+      case 'unknown':
+        return copy.unknownNotice;
+      case 'batch':
+        return copy.batchBlocked;
+      case 'ambiguous':
+        return copy.ambiguous(ambiguousCount);
+      case 'too-long':
+        return copy.tooLong(actualHeight, MAX_CANVAS_HEIGHT);
+      default:
+        return null;
+    }
+  }, [effectiveOwner, guard, scopeCells.length, effectiveRange, ambiguousCount, actualHeight]);
   const drawSignature = useMemo(
     () =>
       result.data
@@ -499,6 +560,7 @@ export function StockCustomerImage({
       open={open}
       onCancel={onClose}
       width="min(1080px, calc(100vw - 16px))"
+      styles={{ body: { maxHeight: 'calc(100vh - 300px)', overflowY: 'auto' } }}
       title={`${copy.title}${drawRows.length ? ` · ${productCount} 款 · ${drawRows.length} 行` : ''}`}
       footer={
         <Space wrap>
@@ -508,10 +570,7 @@ export function StockCustomerImage({
           {onSwitchCompare && (
             <Button
               data-testid="stock-customer-image-to-compare"
-              onClick={() => {
-                onClose();
-                onSwitchCompare();
-              }}
+              onClick={() => onSwitchCompare()}
             >
               {stockPageCopy.compare.title}
             </Button>
@@ -624,6 +683,22 @@ export function StockCustomerImage({
         {blockedReason && !cellsTooMany && (
           <Alert type="warning" showIcon data-testid="stock-customer-image-blocked" title={blockedReason} />
         )}
+        {guard.gapNotice && basis === 'onHand' && (
+          <Alert
+            type="warning"
+            showIcon
+            data-testid="stock-customer-image-gap"
+            title={copy.gapNotice(
+              guard.gap.warehouseCount,
+              guard.gap.cellCount,
+              guard.gap.packages,
+              tonnes(guard.gap.weightGrams),
+            )}
+          />
+        )}
+        {guard.unknownNotice && basis === 'onHand' && (
+          <Alert type="info" showIcon data-testid="stock-customer-image-unknown" title={copy.unknownNotice} />
+        )}
         {changedNotice && <Alert type="info" showIcon data-testid="stock-customer-image-changed" title={copy.selectionChanged} />}
         {listScope && listScope.excludedCount > 0 && (
           <Alert type="info" showIcon data-testid="stock-customer-image-excluded" title={copy.listExcluded(listScope.excludedCount)} />
@@ -641,9 +716,14 @@ export function StockCustomerImage({
             <span data-testid="stock-customer-image-group-note">{groupNotes.join('；')}</span>
           )}
         </div>
-        <div style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}>
-          <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
-        </div>
+        {!blockedReason && (
+          <div
+            data-testid="stock-customer-image-canvas"
+            style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}
+          >
+            <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
+          </div>
+        )}
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.ownerHint}</span>
         <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.planFields}</span>
       </div>
@@ -664,7 +744,7 @@ function secondaryEntries(row: DrawRow): string[] {
   for (const field of row.fields) if (field.value) entries.push(`${field.label}：${field.value}`);
   if (row.pendingText) entries.push(`待发：${row.pendingText}`);
   if (row.zeroStock) entries.push('零库存');
-  if (row.gap) entries.push('有缺口');
+  if (row.gap) entries.push(row.gapDetail ?? '有缺口');
   return entries;
 }
 

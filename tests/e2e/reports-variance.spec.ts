@@ -120,10 +120,10 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
       await expect(page.locator(`[data-kpi-key="${key}"] [data-kpi-value]`)).toHaveText(
         expectedKpi(data, key),
       );
-  await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.00%');
+  await expect(page.getByTestId('report-kpi-cards')).toContainText('2 行中 1 行 · 准确率 50.0%');
   // P18-7：删除页面中部重复的“盘点准确率”整块；准确率/分母只在指标条与顶部注记与 KPI 副标题可见。
   await expect(page.getByTestId('report-accuracy')).toHaveCount(0);
-  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率 50.00%');
+  await expect(page.getByTestId('report-chart-slot')).toContainText('准确率 50.0%');
   await expect(page.getByTestId('report-chart-slot')).toContainText('分母为当前筛选范围全部盘点行');
     await expect(page.getByTestId('report-context-bar')).toBeVisible();
     await expect(page.getByTestId('report-related')).toBeVisible();
@@ -180,6 +180,15 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
     expect(all.items).toHaveLength(2);
     expect(all.total).toBe(2);
     await expect(rows(page)).toHaveCount(2);
+    // IR-01：已录相等行显示「相符」，盘亏保留「盘亏」，不再出现「无差异」合并态。
+    const byProduct = new Map(
+      all.items.map((row: { productCode: string; directionLabel: string }) => [row.productCode, row]),
+    );
+    expect(byProduct.get(seeded.productA)?.directionLabel).toBe('盘亏');
+    expect(byProduct.get(seeded.productB)?.directionLabel).toBe('相符');
+    expect(all.items.map((row: { directionLabel: string }) => row.directionLabel)).not.toContain('无差异');
+    await expect(rows(page).filter({ hasText: seeded.productA })).toContainText('盘亏');
+    await expect(rows(page).filter({ hasText: seeded.productB })).toContainText('相符');
 
     const shortagePending = page.waitForResponse(
       (response) =>
@@ -256,6 +265,6 @@ test('P9-3 盘点差异：没有盘点行时准确率不可计算，不显示 0%
   await expect(page.getByTestId('report-kpi-cards')).toContainText('0 行中 0 行 · 准确率不可计算');
   await expect(page.getByTestId('report-chart-slot')).toContainText('准确率不显示为 0% 或 100%');
   const accuracy = await page.getByTestId('report-chart-slot').innerText();
-  expect(accuracy).not.toContain('0.00%');
-  expect(accuracy).not.toContain('100.00%');
+  expect(accuracy).not.toContain('0.0%');
+  expect(accuracy).not.toContain('100.0%');
 });

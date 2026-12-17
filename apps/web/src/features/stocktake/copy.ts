@@ -91,6 +91,7 @@ export const stocktakePageCopy = {
     recorded: (recorded: number, total: number, unit: string) => `已录 ${recorded} / ${total} ${unit}`,
     continue: '继续录入',
     post: '核对差异并回写',
+    more: '更多',
   },
   postPreview: {
     changedTitle: '逐行实盘与差异',

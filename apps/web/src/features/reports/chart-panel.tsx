@@ -18,6 +18,9 @@ import { reportPageCopy } from './report-page-copy';
 import type { ListParams } from '../web-lists/keys';
 import { chartDrilldown, reportDrilldown } from './drilldown';
 import { openReport } from './navigation';
+import { turnoverTrendSummary } from './report-trend-state';
+import { agingCompactDescription, agingReasonSummary } from './report-aging-reasons';
+import { formatTurnoverDays } from './report-kpi-format';
 
 interface ChartQuery<C> {
   data?: { chart: C; viewToken: string };
@@ -107,11 +110,30 @@ export function ReportTrendPanel({
           </ul>
         </details>
       )}
+      {!!points.length && (
+        <nav
+          data-testid="report-trend-drilldowns"
+          aria-label="按月份下钻（可下钻）"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacing[8], minWidth: 0 }}
+        >
+          <span style={{ color: token.colorTextTertiary, fontSize: token.fontSizeSM }}>{copy.drilldownHint}</span>
+          {points.map((point) => (
+            <Link
+              key={point.month}
+              to={chartDrilldown('monthly', params, { name: point.month, seriesIndex: 2 })}
+              aria-label={`${point.month} 查看该月全部方向出入库明细（可下钻）`}
+              style={{ fontSize: token.fontSizeSM }}
+            >
+              {point.month}
+            </Link>
+          ))}
+        </nav>
+      )}
     </section>
   );
 }
 
-/** 周转趋势：默认折叠；可绘制时展开；不足 2 个完整月/无数据时给出紧凑说明，不画空坐标轴。 */
+/** 周转趋势：默认折叠；可绘制时展开；无数据/完整月不足/数据不足时给出对应原因，不画空坐标轴。 */
 export function ReportTurnoverTrend({
   query,
   params,
@@ -128,21 +150,18 @@ export function ReportTurnoverTrend({
         openReport(chartDrilldown('turnover', params, event)),
       [paramsKey],
     );
+  const summary = turnoverTrendSummary(chart);
   const state = query.error
     ? 'error'
     : query.isPending || !query.data
       ? 'loading'
-      : chart!.empty
-        ? 'empty'
-        : presentation.unavailable
-          ? 'unverifiable'
-          : 'ready';
-  const nonNullPoints = chart?.points.filter((point) => point.turnoverDays !== null).length ?? 0;
-  const compact =
-    state === 'ready' &&
-    chart &&
-    (chart.emptyReason === 'insufficient-points' || nonNullPoints < 2);
+      : summary.drawable
+        ? 'ready'
+        : summary.state === 'no-data'
+          ? 'empty'
+          : 'unverifiable';
   const message = state === 'ready' ? '' : copy[state];
+  const points = chart?.points ?? [];
   return (
     <section
       data-testid="report-trend-panel"
@@ -166,17 +185,15 @@ export function ReportTurnoverTrend({
             : ''}
         </span>
       </div>
-      {compact ? (
-        <div data-testid="report-turnover-compact">
-          <Alert
-            type="info"
-            showIcon
-            title={copy.turnoverCompactTitle}
-            description={reportEmptyReasonText['insufficient-points']}
-            aria-label={copy.turnoverCompactTitle}
-          />
-        </div>
-      ) : (
+      {state === 'error' || state === 'loading' ? (
+        <Chart
+          option={presentation.option}
+          state={state}
+          message={message}
+          description={presentation.description}
+          onPointClick={onPointClick}
+        />
+      ) : summary.drawable ? (
         <>
           <Chart
             option={presentation.option}
@@ -196,6 +213,35 @@ export function ReportTurnoverTrend({
             </details>
           )}
         </>
+      ) : (
+        <div data-testid="report-turnover-state" data-state={summary.state}>
+          <Alert
+            type="info"
+            showIcon
+            title={copy.turnoverCompactTitle}
+            description={summary.detail}
+            aria-label={copy.turnoverCompactTitle}
+          />
+        </div>
+      )}
+      {!!points.length && (
+        <nav
+          data-testid="report-turnover-drilldowns"
+          aria-label="按月份下钻（可下钻）"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacing[8], minWidth: 0 }}
+        >
+          <span style={{ color: token.colorTextTertiary, fontSize: token.fontSizeSM }}>{copy.drilldownHint}</span>
+          {points.map((point) => (
+            <Link
+              key={point.month}
+              to={chartDrilldown('turnover', params, { name: point.month })}
+              aria-label={`${point.month} 查看该月${point.turnoverDays === null ? '（周转天数不可计算）' : `周转天数 ${formatTurnoverDays(point.turnoverDays)} 天`}（可下钻）`}
+              style={{ fontSize: token.fontSizeSM }}
+            >
+              {point.month}
+            </Link>
+          ))}
+        </nav>
       )}
     </section>
   );
@@ -216,7 +262,37 @@ export function ReportAgingVisual({
 }) {
   const { token } = theme.useToken();
   const chart = query.data?.chart,
-    colors = chartTheme(token);
+    colors = chartTheme(token),
+    reasonSummary = agingReasonSummary(chart);
+  const reasonsInline = reasonSummary.hasReasons ? (
+    <span
+      data-testid="report-aging-reasons"
+      style={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        alignItems: 'baseline',
+        gap: spacing[8],
+        color: token.colorTextSecondary,
+        fontSize: token.fontSizeSM,
+        lineHeight: token.lineHeightSM,
+      }}
+    >
+      <span data-testid="report-aging-reason-line">
+        <strong>{reportPageCopy.agingReasonKey}</strong>
+        {reasonSummary.keyReason}
+      </span>
+      <details data-testid="report-aging-reason-list" style={{ display: 'inline-block' }}>
+        <summary style={{ cursor: 'pointer' }}>
+          {reportPageCopy.agingReasonAll(reasonSummary.reasons.length)}
+        </summary>
+        <ul style={{ margin: 0, paddingInlineStart: token.paddingSM }}>
+          {reasonSummary.reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      </details>
+    </span>
+  ) : null;
   const state = query.error
     ? 'error'
     : query.isPending || !query.data
@@ -227,8 +303,9 @@ export function ReportAgingVisual({
           ? 'unverifiable'
           : 'ready';
   const compactStyle = {
-    padding: spacing[8],
-    marginBottom: spacing[8],
+    // P20 首屏容量：仅收拢既有 token 间距，不缩字号、不隐藏原因/说明。
+    padding: spacing[4],
+    marginBottom: 0,
     background: token.colorBgContainer,
     border: `1px solid ${token.colorBorderSecondary}`,
     borderRadius: token.borderRadiusLG,
@@ -244,6 +321,7 @@ export function ReportAgingVisual({
           description=""
           height={96}
         />
+        {reasonsInline && <div style={{ marginTop: spacing[4] }}>{reasonsInline}</div>}
       </section>
     );
   if (!chart) return null;
@@ -262,11 +340,10 @@ export function ReportAgingVisual({
     closing === null ||
     closing === 0
   ) {
-    const description = allUnaged
-      ? copy.agingAllUnaged
-      : closing === 0
-        ? copy.agingZero
-        : reportEmptyReasonText.unverifiable;
+    const description = agingCompactDescription(
+      allUnaged ? copy.agingAllUnaged : closing === 0 ? copy.agingZero : reportEmptyReasonText.unverifiable,
+      reasonSummary,
+    );
     return (
       <section style={compactStyle} data-testid="report-aging-visual">
         <div data-testid="report-aging-compact">
@@ -278,9 +355,20 @@ export function ReportAgingVisual({
             aria-label={copy.agingCompactTitle}
           />
         </div>
-        {adjustmentSummary && (
-          <div style={{ marginTop: spacing[4], fontSize: token.fontSizeSM, color: token.colorTextTertiary }}>
+        {(adjustmentSummary || reasonsInline) && (
+          <div
+            style={{
+              marginTop: spacing[4],
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'baseline',
+              gap: spacing[8],
+              fontSize: token.fontSizeSM,
+              color: token.colorTextTertiary,
+            }}
+          >
             {adjustmentSummary}
+            {reasonsInline}
           </div>
         )}
       </section>
@@ -308,6 +396,7 @@ export function ReportAgingVisual({
                 {adjustmentSummary}
               </span>
             )}
+            {reasonsInline}
           </div>
           <div className="report-composition-bar" aria-hidden="true" data-testid="report-aging-five-bar">
             {keys.map((key, index) => (
@@ -328,6 +417,7 @@ export function ReportAgingVisual({
                 to={reportDrilldown('/reports/aging', params, { band: key })}
                 data-testid={`report-aging-legend-${key}`}
                 className="report-aging-legend"
+                aria-label={`${labels[index]} ${chartTonnes(values[index] ?? null)} 吨，查看该库龄档明细（可下钻）`}
               >
                 <span
                   className="report-aging-swatch"
@@ -353,6 +443,7 @@ export function ReportAgingVisual({
           <span className="report-composition-unaged" style={{ width: `${unagedPercent.toFixed(1)}%` }} />
         </div>
         <div
+          data-testid="report-aging-composition-drilldowns"
           style={{
             display: 'flex',
             flexWrap: 'wrap',
@@ -362,13 +453,21 @@ export function ReportAgingVisual({
             color: token.colorTextSecondary,
           }}
         >
-          <span>
+          <Link
+            to={reportDrilldown('/reports/aging', params, { band: '' })}
+            aria-label="已归龄库存 查看全部库龄明细（可下钻）"
+            style={{ color: token.colorTextSecondary }}
+          >
             <strong>{reportPageCopy.agingAged} {tonnes(aged)} 吨</strong>（{agedPercent.toFixed(1)}%，
             {reportPageCopy.agingBucketNotSummable}）
-          </span>
-          <span>
+          </Link>
+          <Link
+            to={reportDrilldown('/reports/aging', params, { band: 'unagedGrams' })}
+            aria-label="不可归龄库存 查看不可归龄明细（可下钻）"
+            style={{ color: token.colorTextSecondary }}
+          >
             <strong>{reportPageCopy.agingUnaged} {tonnes(unaged)} 吨</strong>（{unagedPercent.toFixed(1)}%）
-          </span>
+          </Link>
         </div>
         <div
           style={{
@@ -382,6 +481,7 @@ export function ReportAgingVisual({
         >
           <span>{reportPageCopy.agingCompositionNote}</span>
           {adjustmentSummary && <span>{adjustmentSummary}</span>}
+          {reasonsInline}
         </div>
       </div>
     </section>

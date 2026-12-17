@@ -5,9 +5,15 @@ import { Button } from 'antd';
 import { stocktakeKeys } from './keys';
 import { StocktakePostDrawer } from './post-drawer';
 import { stocktakePageCopy as copy } from './copy';
+import { useFocusReturn } from '../stock/use-focus-return';
 
 export function StocktakePostPanel({ id, onViewUnrecorded }: { id: string; onViewUnrecorded?: () => void }) {
   const [open, setOpen] = useState(false);
+  const focus = useFocusReturn<HTMLButtonElement>();
+  const close = () => {
+    setOpen(false);
+    focus.returnFocus();
+  };
   const {
     data: preview,
     isFetching: isLoading,
@@ -20,7 +26,14 @@ export function StocktakePostPanel({ id, onViewUnrecorded }: { id: string; onVie
   }
   return (
     <>
-      <Button type="primary" loading={isLoading} onClick={() => void show()}>
+      <Button
+        type="primary"
+        loading={isLoading}
+        onClick={(event) => {
+          focus.remember(event.currentTarget);
+          void show();
+        }}
+      >
         {copy.actionBar.post}
       </Button>
       {previewError && (
@@ -29,9 +42,9 @@ export function StocktakePostPanel({ id, onViewUnrecorded }: { id: string; onVie
       {open && preview && (
         <StocktakePostDrawer
           initial={preview}
-          onClose={() => setOpen(false)}
+          onClose={close}
           onViewUnrecorded={() => {
-            setOpen(false);
+            close();
             onViewUnrecorded?.();
           }}
         />

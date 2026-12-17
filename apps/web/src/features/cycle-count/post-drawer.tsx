@@ -8,7 +8,7 @@ import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
 import { request } from '../../api/client';
 import { cycleCountKeys, usePostCycleCount } from './keys';
-import { cyclePageCopy as copy, signedPackages } from './copy';
+import { cyclePageCopy as copy, signedPackages, signedTonnes } from './copy';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { isInternalProductCode } from '../../lib/product-label';
 
@@ -178,7 +178,7 @@ export function PostCycleCountDrawer({
       <Alert
         type="info"
         showIcon
-        title={`差异 ${head.changedCount} ${bucket ? '桶' : '行'}：${head.packagesDelta} ${bucket ? '件' : '包'} / ${tonnes(head.weightDeltaGrams)} 吨`}
+        title={`差异 ${head.changedCount} ${bucket ? '桶' : '行'}：${signedTonnes(head.weightDeltaGrams)} 吨 / ${signedPackages(head.packagesDelta)} ${bucket ? '件' : '包'}`}
         description={
           bucket
             ? copy.postDescription

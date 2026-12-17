@@ -6,7 +6,7 @@ export const reportPageCopy = {
   expandReconciliation: '展开对账明细',
   collapseReconciliation: '收起对账明细',
   stockLedgerBasis:
-    '每笔库存变动的变动前、变动后与依据来自同一时点的库存流水；本页只读，不在此调整库存或确认单据。',
+    '每笔库存变动的变动前、变动后与依据来自同一时点的库存流水；本页只读，不在此调整库存或确认单据。流水按业务类型与方向展示（入库/出库含各自撤销），与出入库明细的类型统计方式不同；相关分析仅显示目标页可按相同范围承接的链接。',
   ledgerDoubleClickHint: '双击行查看变动依据',
   agingBasis:
     '截至截止日按先进先出计算剩余库存的存放天数；五档与不可归龄合计等于截止库存，未知年龄不推测、不补 0。',
@@ -82,6 +82,7 @@ export const reportPageCopy = {
     `次数为空再分不适用 ${notApplicable} 行、不可验证 ${unverifiable} 行，并给出原因。`,
   turnoverOverallNote: '整体次数/天数不计算；调整与盘点回写计入日终余额，但不计入净出库分子。',
   turnoverTrendUnavailable: '趋势暂不绘制',
+  turnoverTrendReasons: (count: number) => `查看具体原因（${count}）`,
   turnoverTrendCompact: '所选范围不足 2 个完整月；不画大坐标轴，也不补 0。调整与盘点计入余额，但不计入净出库。',
   turnoverNoteHeader: '说明',
   turnoverNoteCalculable: '可算周转天数',
@@ -107,6 +108,8 @@ export const reportPageCopy = {
     unagedGrams: '不可归龄',
     coverage: '覆盖率',
   } as Record<string, string>,
+  agingReasonKey: '关键原因：',
+  agingReasonAll: (count: number) => `查看全部原因（${count}）`,
   // P18 盘点差异
   varianceVerdict: (totalLines: string, differenceLines: string, accuracy: string) =>
     `${totalLines} 行盘点、${differenceLines} 行有差异，准确率 ${accuracy}`,

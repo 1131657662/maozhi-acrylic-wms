@@ -45,7 +45,7 @@ export const overviewCopy = {
   negativeGuide: '请到库存查询逐行核对；页面只提示，不在这里调整库存。',
   gapGuide: '缺口按仓库、货主、商品分别判断；跨仓净额不能抵销单仓缺口，也不能据此调账。',
   gapNotice: (rows: number, warehouses: number) => `${rows} 行待发超过在库 · 涉及 ${warehouses} 个仓库`,
-  gapDetail: (packages: number, tonnes: string) => `缺口合计 ${packages} 包 / ${tonnes} 吨`,
+  gapDetail: (packages: number, tonnes: string) => `缺口合计 ${tonnes} 吨 / ${packages} 包`,
   gapLink: '核对缺口',
   gapTag: (count: number) => `${count} 处缺口`,
   pendingDocs: (inbound: number, outbound: number) => `${inbound} 张待确认入库 / ${outbound} 张待确认出库`,

@@ -26,11 +26,11 @@ export function OverviewKpi({ data }: { data: StockOverview }) {
       <Kpi
         testId="overview-kpi-pending"
         label={overviewCopy.kpi.pending}
-        value={pendingEmpty ? overviewCopy.pendingNone : `${totals.pending.packages} ${overviewCopy.packagesUnit}`}
+        value={pendingEmpty ? overviewCopy.pendingNone : `${overviewTonnes(totals.pending.weightGrams)} ${overviewCopy.tonnesUnit}`}
         sub={
           pendingEmpty
             ? undefined
-            : `${overviewTonnes(totals.pending.weightGrams)} ${overviewCopy.tonnesUnit} · 涉及 ${totals.pendingDocumentCount} 张出库单`
+            : `${totals.pending.packages} ${overviewCopy.packagesUnit} · 涉及 ${totals.pendingDocumentCount} 张出库单`
         }
         onClick={() => navigate(`/stock/as-of?date=${today()}&tab=pending-outbound`)}
       />
@@ -39,10 +39,10 @@ export function OverviewKpi({ data }: { data: StockOverview }) {
         label={overviewCopy.kpi.available}
         value={
           availableGap
-            ? `${overviewCopy.planGap} ${totals.available.packages} ${overviewCopy.packagesUnit}`
-            : `${totals.available.packages} ${overviewCopy.packagesUnit}`
+            ? `${overviewCopy.planGap} ${overviewTonnes(totals.available.weightGrams)} ${overviewCopy.tonnesUnit}`
+            : `${overviewTonnes(totals.available.weightGrams)} ${overviewCopy.tonnesUnit}`
         }
-        sub={`${overviewTonnes(totals.available.weightGrams)} ${overviewCopy.tonnesUnit} · ${overviewCopy.availableFormula}`}
+        sub={`${totals.available.packages} ${overviewCopy.packagesUnit} · ${overviewCopy.availableFormula}`}
         tone={availableGap ? 'error' : 'default'}
       />
       <Kpi
