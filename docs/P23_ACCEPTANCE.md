@@ -1,9 +1,9 @@
 # P23 资料与配置组专项整改与视觉重构 · 验收方案与记录
 
-> **状态（2026-12-17 Wave 0 收口，T1 t9，docs-only；设计复评另记）**：用户 2026-12-17 委托；**18 项独立复核已全部提交（T2/T3/T5/T6R/T7/T8：18 项核心事实成立；T2 视角 MC-07/09/12/16/17 部分成立、MC-18 后端不成立；T5 视角 MC-18 目录子项部分成立；无“不成立/不适用”漏项）；新增 A-01（T5）/S1–S3（T3）成立并纳入本批；G-01 10% 同规格偏离/G-02 全局交接登记时间/G-03 目录关闭查询现状登记为既有规格缺口/注记（不纳入 P23）**；**T9 Wave 0 改版前真实基线已完成（170 张/26 场景，A/B/C/E 全通过 exit 0；G9 裁决：接受为 `5ba47cda` 基线证据、不重拍；9 项缺口/10 项模拟态见 §5；Wave 5 改版后须用干净候选同场景/同夹具重拍）；设计复评未做**；**P22 L3 暂缓，P22+P23 合并候选一次完整 L3（T7 唯一执行者；P22 单独 L3 未执行，见 `P22_ACCEPTANCE` §7/§11 与 `DECISION_LOG` P22-21）**；**Wave 1 由 T2 进行中；实现/整改后验证/评审/设计复评/L3/用户验收未完成**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约，未跑测试/构建/E2E/L3，未 commit/push。本文件不预写任何通过结论（各 MC 最终结果仍为“待整改/待验收”）。
+> **状态（2026-12-17 Wave 0 收口，T1 t9，docs-only；设计复评另记）**：用户 2026-12-17 委托；**18 项独立复核已全部提交（T2/T3/T5/T6R/T7/T8：18 项核心事实成立；T2 视角 MC-07/09/12/16/17 部分成立、MC-18 后端不成立；T5 视角 MC-18 目录子项部分成立；无“不成立/不适用”漏项）；新增 A-01（T5）/S1–S3（T3）成立并纳入本批；G-01 10% 同规格偏离/G-02 全局交接登记时间/G-03 目录关闭查询现状登记为既有规格缺口/注记（不纳入 P23）**；**T9 Wave 0 改版前真实基线已完成（170 张/26 场景，A/B/C/E 全通过 exit 0；G9 裁决：接受为 `5ba47cda` 基线证据、不重拍；9 项缺口/10 项模拟态见 §5；Wave 5 改版后须用干净候选同场景/同夹具重拍）；设计复评未做**；**P22 L3 暂缓，P22+P23 合并候选一次完整 L3（T7 唯一执行者；P22 单独 L3 未执行，见 `P22_ACCEPTANCE` §7/§11 与 `DECISION_LOG` P22-21）**；**Wave 1 初版完成（T2 t10）；T8 评审 needs_revision（t11；F-01 High/F-03 由 T2 t17 修复后 T8 t18 复核；F-02/F-04/F-05 已登记/T2 改；F-06 由 T7 最终态 L2 重跑记台账；F-07 残余保留台账/Wave 2·4 跟踪）；Wave 2（T3）/Wave 4（T5）已开工；Wave 3（T6R）待 T3；T7 impact-map 待 T3/T5/T6R；实现/整改后验证/评审/设计复评/L3/用户验收未完成**；T1 只改 docs 与 `.local`，未改产品/测试/迁移/契约，未跑测试/构建/E2E/L3，未 commit/push。本文件不预写任何通过结论（各 MC 最终结果仍为“待整改/待验收”）。
 > 批次：**P23 发布单元**（资料与配置组专项整改 + 视觉重构；与 P22 组成 P22+P23 合并候选，P23 不单独合并）。
 > 基线：P22 候选 `5ba47cda`（master `f3d41f3f` + P22 + P22 closeout docs）；分支 `codex/p23-master-config`；主工作区；迁移 **122 文件 / 61 组 / 最新 061**（本批无新迁移）；计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；角色仅 `admin` / `operator`。
-> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-25；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
+> 规格：[P23_SPEC.md](P23_SPEC.md)；决策 `DECISION_LOG` P23-1…P23-26；批次 `IMPLEMENTATION_PLAN` P23；治理 `TEAM_TEST_GOVERNANCE` §29。
 > 复核输入（只读，不进 Git）：`.local/evidence/p23/t2/audit.md`、`t3/audit.md`、`t5/audit.md`、`t6r/audit.md`、`t7/plan.md`、`t8/wave0-review.md`；T5 探针/截图 `.local/evidence/p23/t5/`；**T9 基线报告 `.local/evidence/p23/t9/baseline.md`，索引/截图 `.local/evidence/p23-baseline/`（170 张/26 场景；`screens/`、`scenes.json`、`screenshots.txt`、`index-*.json`、`fixtures.json`、`README.md`）**。
 > 依据：用户 2026-12-17 委托；`.local/evidence/master-config-review/2026-12-16/`（`REPORT.md` §4 的 18 项、`INDEX.md`、`FILES.md`、`VERIFY.md`、`gallery.html`、`prototype.html`、`source/`、图册与 A/B 设计稿）；`.local/evidence/p23-readonly-{gallery,prototype,prototype-owner}-1440.png`。
 > 证据边界：本文件只登记验收口径、矩阵、结论与指针。截图、量测、命令/退出码/数字、失败冻结与测试台账只落 `.local/evidence/p23/**` 与 `.local/p23-test-ledger.md`（不进 Git）；设计审计报告 `.local/p23-visual-audit.md` 与 `.local/evidence/p23-visual/**` 不进 Git。**requirements 阶段不预写任何通过结论。**
@@ -129,9 +129,9 @@
 | 审查发现 | `master-global-search.tsx` 选商品或货主回传 name，检索外部编码后仍可能回到宽泛同名集合；`product-table.tsx`/`catalog-table.tsx`/`vehicle-table.tsx` 用 `defaultValue` + 仅 keyword 非空时更新的副作用，页签复用可能残留旧条件；下拉不显示总数/身份；缺稳定定位引用；导出条件需与列表一致。 |
 | 独立复核 | **T2/T3（2026-12-17）：成立**（T2 部分成立：搜索 `total`/`items` 已分开、缺 `model`/`externalCode`/`ref`、导出缺 owner 可筛选校验；T3 成立：受控输入/页签残留/导出条件）；T8 同结论。报告 `t2/audit.md` §07、`t3/audit.md` §1(07)、`t8/wave0-review.md` §3。 |
 | 根因 | 搜索框非受控 + 副作用条件不完整；搜索命中缺规格/外部编码/稳定引用；下拉只显示部分命中且无总数提示；外部来源更新未同时重置第一页。 |
-| 整改方案 | 契约 K3：命中增 `model`/`externalCode`/`ref`（全部可选；`ref` 不展示/不进 DOM/导出/日志/错误提示）；下拉每组“共 N 条，展示前 M 条”，同名补货主/规格/可见外部编码；列表输入改受控 + 显式生效条件；手动切签按规则清理；质量跳转重置无关筛选；外部更新重置第一页；导出仅在草稿生效后按当前条件执行且与列表一致（**后端补导出 owner 可筛选校验**）；不展示内部键/UUID。 |
+| 整改方案 | 契约 K3：命中增 `model`/`externalCode`/`ref`（全部可选；`ref` 不展示/不进 DOM/导出/日志/错误提示）；**F-02（P23-26）：车辆无业务编码 → 不返回 `ref`，车辆用现有 `keyword`/`name`（车牌）定位、不得用 vehicle id 冒充；其他为 product_id/编码**；下拉每组“共 N 条，展示前 M 条”，同名补货主/规格/可见外部编码；列表输入改受控 + 显式生效条件；手动切签按规则清理；质量跳转重置无关筛选；外部更新重置第一页；导出仅在草稿生效后按当前条件执行且与列表一致（**后端补导出 owner 可筛选校验**）；不展示内部键/UUID。 |
 | 涉及文件 | `packages/contracts/src/master-insights.ts`；`apps/api/src/features/master-data/insights.ts`；`apps/web/src/features/master-data/{master-global-search.tsx,use-master-search.ts,product-table.tsx,catalog-table.tsx,vehicle-table.tsx,query-params.ts,use-master-export.ts}`；E2E `master-b6a`/`master-p11`。 |
-| 验收标准 | 同页连续搜索、返回、清空、跨签、同名跨货主、外部编码命中、导出条件一致；每组总数与返回数分开显示；`ref` 仅程序使用且不出现于 DOM/导出/日志；同名可区分但零内部键展示；切签不残留旧筛选；列表 422 的筛选导出同样 422。 |
+| 验收标准 | 同页连续搜索、返回、清空、跨签、同名跨货主、外部编码命中、导出条件一致；每组总数与返回数分开显示；`ref` 仅程序使用且不出现于 DOM/导出/日志；**车辆命中用 keyword/name（车牌）定位、不返回 `ref`/不出现 vehicle id**；同名可区分但零内部键展示；切签不残留旧筛选；列表 422 的筛选导出同样 422。 |
 | 最终结果 | 复核已提交（见独立复核）；待整改 / 待验收（不预写） |
 
 #### MC-08 字典下拉、搜索和状态切换
@@ -306,6 +306,20 @@
 | 验收标准 | ①同一完整码在两个货主各自映射到不同商品（互不覆盖，查码/搜索/发布互不影响）；②`003A0001598` 不因前缀 `003` 自动命中/归属（无商品编码列时未映射；有编码列时只有该列值匹配才映射）；③缺商品编码列→全部未映射，只显示参考重量/预填，不猜 `003`；④legacy 只读、不用于新上传/当前归属，复制为货主候选不继承旧全局归属（`product_id`/`source_product_code` 为空）；⑤文案/旧全局标注可见；⑥不改映射机制/权限/迁移/契约；不自动建商品/批次；跨货主商品整版拒绝保持 |
 | 最终结果 | 复核/口径确认已完成（机制符合）；**待 T5 Wave 4 文案/标注/回归；待 T7/T8/T9 验证/评审/审计；不预写通过** |
 
+### 2.7 Wave 1 T8 评审（t11，needs_revision）登记与处置（2026-12-17；`DECISION_LOG` P23-26）
+
+> 输入：T8 `.local/evidence/p23/t8/review-t2-wave1.md`（评审基线 `1edf30a6` + T2 工作区 diff；T2 报告 `.local/evidence/p23/t2/wave1.md`）。范围/不变量干净、OpenAPI 299/299·344/344、01/05/07/09/11/12/14/A-01 主要行为通过；**verdict=needs_revision**。以下登记处置，不写实现/验收通过；T2 修复后由 T8 t18 复核。
+
+| ID | 级别 | 发现（摘要） | 处置/落点 | 状态 |
+|---|---|---|---|---|
+| **F-01** | High | `catalogVersionSchema.createdAt/publishedAt` 收紧 `z.iso.datetime()` 后，**旧格式持久化的幂等命令结果**（`idempotent_commands.result_json` 的 `catalog.upload` / `catalog.copy_legacy`）无法解析 → `GET /catalog/uploads/:id` 与旧幂等键重放 500 | **T2 t17 修复**：在读取/重放旧 `result_json` 前做兼容归一（`isoDate` 归一或 `getVersion` 重新水合），保留新契约 ISO；补旧格式 `result_json` 回归测试（GET 200 + 时间 ISO + 幂等重放 200 无重复写入）与旧库 055/057 不回归；无迁移。**T8 t18 复核**；T1 台账保留 F-01 未关闭（待 t18） | 待 T2 修复 + T8 复核 |
+| **F-02** | Medium | K3 车辆无 `ref` 的实现未在规格/台账登记，且契约 JSDoc 写「车辆为其 id」与实现矛盾 | **T1 已登记（P23-26/P23-19 补）**：K3 车辆**不返回 `ref`**；车辆用既有 `keyword`/`name`（车牌）定位；**不得用 vehicle id 冒充编码**；`ref` 仅商品 `product_id`/分类·仓库·客户·货主编码；**`ref` 不进 DOM/导出/日志/错误提示**（验收保留）；**T2 修正 JSDoc**；**T3 Wave 2 消费**（车辆用 keyword/name）；见 `P23_SPEC` §6 K3/§5 #07、§3.3 MD-03、MC-07 | 规格/台账已登记；待 T2 JSDoc + T3 消费 |
+| **F-03** | Medium | B 决策（P23-24）测试覆盖不完整：缺 1,000 apply（任一前缀）与 `/master-data` alias apply 1,001 的 HTTP 断言；413 循环不能单独证明 bulk 生效 | **T2 t17 补测**：`master-options.test.ts` 增补两前缀 apply 1,000→200（不 413）与 `/master-data` alias apply 1,001→422 `MASTER_OPTION_PLAN_TOO_LARGE`（非 413/500）；保留默认 10KB 413 对照；不改其他接口/限流策略/权限/迁移。T8 t18 复核 | 待 T2 修复 + T8 复核 |
+| **F-04** | Low | `/master/options/legacy/preview` 的 OpenAPI 请求体带上仅 apply 有意义的 `expectedFingerprint`（preview 忽略，不报错但文档误导） | **T2 在 t17 一并处理**：拆 preview 请求 schema（不含 `expectedFingerprint`）或至少在 OpenAPI summary/字段说明注明「preview 忽略」，并重新生成 `docs/api/*`；登记 `P23_SPEC` §6 K6 / REL-02；不动现有客户端/行为 | 已登记（P23-26）；待 T2 + OpenAPI 核对 |
+| **F-05** | Low | `app.ts` 注释写「P23-12（B 决策）」「这两个路径」但实际 4 条，台账编号为 P23-24 | **T2 改代码注释**：P23-24（B 决策）：preview/apply 两路径（`/master` 与 `/master-data` 两前缀）；非功能变更；T1 不改代码 | 待 T2（非功能） |
+| **F-06** | Low | 证据留痕缺口：T2 日志无显式 exit code；回归批 1/2（`master-search-text`/`master-data`/`master-guards`/`boundary-master`/`master-b6a`/`catalog-exports`/`master-snapshots`/`catalog-context`）在最终契约收紧前运行、未在最终状态重跑 | **T7 在 Wave 1 收口 L2 最终状态重跑受影响面并记台账**（含回归批 1/2 与 `apps/web/tests` 补充跑）；后续命令日志建议带 exit code；**不夸大已验**；记录为证据留痕项（P23-26/`BC-13`/台账 §5） | 已登记；待 T7 L2 最终态 |
+| **F-07** | Low（残余） | 已接受/登记残余：① 05 未加 `categoryName`（T3 按已见编码调 `GET /master/categories/:code` 补查缓存；停用 200/软删 404 → “分类待核实”）；② G-01 10% 偏离不纳入；③ K1b 范围覆盖 overview/历史/上传/发布/复制/版本详情（比至少 trace+历史/详情更广但合理）；④ `ref` 内含内部标识（product_id/其他 code）仅程序定位，T3/T5 保证不进 DOM/导出/日志/错误提示；⑤ 旧库 055/057 仅定向（未跑完整旧库链/E2E）；⑥ T2 未跑完整 test/E2E/L3 已如实声明 | **T1 保留在台账/验收**（本节 + `.local/p23-test-ledger.md`）；**T3/T5 在 Wave 2/4 跟踪**（categoryName 补查、ref 不展示、K1b 消费、ownerVersionNo/legacy 文案、duplicateNamesBy 三类跳转）；T7 在 L2 覆盖；不要求 T2 Wave 1 追加 `categoryName`/G-01 | 已登记；Wave 2/4/L2 跟踪 |
+
 ## 3. 页面/组件验收矩阵
 
 > 状态列在 Wave 5 收口按证据回填；当前全部“待实现/待验证”。双宽 = 1440×960 与 1280×800；截图/量测落 `.local/evidence/p23/**`。
@@ -316,7 +330,7 @@
 |---|---|---|---|
 | MD-01 | 六页签 A 布局与密度 | 六页签名称/顺序/启用数；全宽列表（无右侧 320 常驻卡）；状态紧跟名称；常用操作在表内、低频进“更多”；页头紧凑且唯一主操作「新增…」；保留列设置/分页/列偏好；**商品列表 1440×960 首屏完整可见行 ≥8、1280×800 ≥6（目标 10/9）；客户/货主 1440/1280 同屏状态+电话+关键操作；各页无页面级横滚；其余按关键信息/操作可达；T9 独立复评** | 待实现 |
 | MD-02 | 质量条 | 标“全档案”+生成时间；四项与三类重名拆分；有筛选/无权限/失败态规则（MC-18）；`min-height` 可换行；点击跳转重置无关筛选；汇总失败不阻断列表 | 待实现 |
-| MD-03 | 跨资料搜索 | 受控输入生效；下拉显示“共 N 条，展示前 M 条”；同名补货主/规格/外部编码（不显示 `ref`/UUID，且 `ref` 不进 DOM/导出/日志）；点选定位到正确页签/记录；外部来源重置第一页；导出条件与列表一致 | 待实现 |
+| MD-03 | 跨资料搜索 | 受控输入生效；下拉显示“共 N 条，展示前 M 条”；同名补货主/规格/外部编码（不显示 `ref`/UUID，且 `ref` 不进 DOM/导出/日志）；点选定位到正确页签/记录（商品用 `ref`；**车辆用 keyword/name 车牌，不返回/不显示 ref**）；外部来源重置第一页；导出条件与列表一致 | 待实现 |
 | MD-04 | 商品页签 | 分类精确匹配与“分类待核实/未分类”（MC-05）；列宽 1280 不遮挡（MC-10 适用页）；批次行操作；质量筛选；外部编码/包装/单位/更新时间列设置保留；导出文案（MC-11）；首屏行数 ≥8/≥6（目标 10/9） | 待实现 |
 | MD-05 | 分类/仓库/车辆页签 | A 布局；车辆来源/状态/列设置；空态引导区分权限/筛选/失败；停启用/引用摘要（480 确认、失败可重试）；长文可读 | 待实现 |
 | MD-06 | 客户/货主页签 | 列顺序/宽度（MC-10）；收送货档案抽屉（联系人/默认联系人/停用再确认；operator 按角色隐藏写入口 S1）；货主作业设置入口与抽屉（MC-12）；不展示货主编码；同名区分；状态+电话+关键操作同屏 | 待实现 |
@@ -371,10 +385,10 @@
 
 | ID | 验收项 | 判据/方法 | 状态 |
 |---|---|---|---|
-| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-25/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
+| DOC-01 | 规格/台账同步 | `P23_SPEC`/`P23_ACCEPTANCE`/`DECISION_LOG` P23-1…P23-26/`IMPLEMENTATION_PLAN` P23/`PRODUCT_MASTER`/`TEAM_TEST_GOVERNANCE` §29/`MASTER_DATA_SPEC` §16/`PAGE_REDESIGN_SPEC` P23 段/`MASTER_CONFIG_TEAM_ALIGNMENT` §7/`CATALOG_PAGE_SPEC` §19/`NUMBERING_SPEC` §8/`WEB_UX_SPEC` §14.16 注记/`P11_ACCEPTANCE` P23 注记一致；历史行只增不删 | Wave 0 收口补充已同步（2026-12-17）；后续收口继续维护 |
 | DOC-02 | 验收/L3 边界 | 不预写验收/L3 通过；子批只 L0/定向/L1/L2；P22+P23 合并候选一次完整 L3（**T7 唯一执行者**）；`apps/web/tests` 补充定向由 T7 记录（不改 `npm run test`）；impact-map 由 T7 唯一拥有；失败/重跑/FL 例外/候选冻结按 §7；合并/推送/预览/迁移另行批准 | Wave 0 已遵守（未跑测试/构建/E2E/L3；未 commit/push）；Wave 1 进行中 |
 | REL-01 | 不变量实测 | 40/15/23/7；迁移 122/61/最新 061（无新迁移）；无新路由/菜单/权限/角色/写接口/依赖；权限矩阵（含交接动作）零变化；`apps/api/migrations` 零 diff；P22/P21/P20/P12/P11 历史结论未改 | 待 Wave 5（T7/T8 diff 核对） |
-| REL-02 | 契约/OpenAPI 一致 | K1（含 K1b 时间 ISO）/K2/K3/K4 增量字段按 §6（K2–K4 可选字段、K2 指纹/`newOptionCount`/`MASTER_OPTION_PLAN_TOO_LARGE`、`ref` 不展示）；`npm run openapi` 生成物与契约一致、随实现提交；无新端点/权限/迁移 | 待 Wave 1（T2 进行中） |
+| REL-02 | 契约/OpenAPI 一致 | K1（含 K1b 时间 ISO）/K2/K3/K4 增量字段按 §6（K2–K4 可选字段、K2 指纹/`newOptionCount`/`MASTER_OPTION_PLAN_TOO_LARGE`、`ref` 不展示、车辆不返回 `ref`）；**F-04：`/master/options/legacy/preview` 生成物不得声明仅 apply 的 `expectedFingerprint`（T2 拆 schema 或注明「preview 忽略」）**；`npm run openapi` 生成物与契约一致、随实现提交；无新端点/权限/迁移 | 待 T2 t17 + T8 t18 |
 
 ## 4. 业务正确性验收
 
@@ -394,7 +408,7 @@
 | BC-10 | 运行时/测试证据 | L0/定向/L1/L2 子批证据；T8 评审；T9 设计审计；合并候选 L3（§7） | 待验证 |
 | BC-11 | 门禁/入口一致（A-01） | owner 停用/目录关闭/门禁阻断时 `overview.gate.allowed=false`；前端入口按原因禁用并说明；后端 422 仍最终权威；权限/动作/写链不变；API + E2E 证据 | 待验证 |
 | BC-12 | 联系人投影与权限（S1/S2） | operator 无联系人写入口（API 仍 admin-only，权限不变）；列表联系人列=默认启用优先否则最早启用，与质量/导出/搜索一致；缺联系人=无启用联系人；1 个启用非默认联系人不误报缺 | 待验证 |
-| BC-13 | 测试构成与证据边界 | `npm run test` 保持不含 `apps/web/tests`（不改脚本）；T7 在 L2/最终候选补跑 `npx tsx --test apps/web/tests/*.test.ts` 并记录；impact-map 由 T7 唯一维护（补 4 处既有缺口、新 spec 显式登记、`catalog-*` 仅目录套件）；T7 为最终合并候选 L3 唯一执行者；证据只落 `.local` | 待验证 |
+| BC-13 | 测试构成与证据边界 | `npm run test` 保持不含 `apps/web/tests`（不改脚本）；T7 在 L2/最终候选补跑 `npx tsx --test apps/web/tests/*.test.ts` 并记录；impact-map 由 T7 唯一维护（补 4 处既有缺口、新 spec 显式登记、`catalog-*` 仅目录套件）；T7 为最终合并候选 L3 唯一执行者；**F-06：T2 日志 exit code 缺口/回归批 1–2 非最终状态 → T7 在 Wave 1 收口 L2 最终状态重跑受影响面并记台账（不夸大已验）**；证据只落 `.local` | 待验证 |
 | BC-14 | 多货主映射正确性（M-01） | 前缀 `003` 不自动命中；同码两货主映射不同商品且互不覆盖；缺商品编码列→全部未映射、只显示参考重量，不猜 `003`；不自动建商品/批次；legacy 只读、不用于新上传/当前归属，复制候选 `product_id`/`source_product_code` 为空；跨货主商品整版拒绝保持；T5 回归证据落 `.local` | 待验证 |
 
 ## 5. 三方视觉对照（历史 / A / B）
@@ -486,7 +500,8 @@
 - **T2 t10 裁决 B（2026-12-17，已登记）**：存量映射 1,000 动作在全局 10KB 限制下会被前置 413；裁决将 `/api/v1/master/options/legacy/{preview,apply}` 纳入既有 **bulk 256KB** 请求上限（`JSON_BODY_BYTES.bulk`；T2 改 `apps/api/src/app.ts` + `bulk-request-limits.test.ts`），合法 1,000 动作可提交、1,001 由服务层 422 `MASTER_OPTION_PLAN_TOO_LARGE`（非 413/ZodError/500）；`totalItems` 仍供 T6R 提前阻断；不改其他接口/限流策略/权限/迁移（`DECISION_LOG` P23-24；MC-12/CFG-03/BC-02/§8 Wave 1）。
 - **T9 Wave 0 基线（已完成，t8；`DECISION_LOG` P23-25）**：170 张/26 场景（A 5/5、B 6/6、C 5/5、E 1/1，exit 0）；报告 `.local/evidence/p23/t9/baseline.md`、索引 `.local/evidence/p23-baseline/`；G9 裁决接受为 `5ba47cda` 基线证据、不重拍；关键基线复现、9 项缺口、10 项模拟态、三方对照安排见 §5.3。**设计复评未做（Wave 4 后由 T9 独立执行）**。
 - **T1 t9 收口（2026-12-17，docs-only）**：`P23_SPEC` 附录 A 关闭 T2 §20 / T8 W0-19 等对齐项；本文件补 T9 基线引用/证据/边界、§9、§10；`DECISION_LOG` P23-25；`.local/p23-test-ledger.md` 建立；18 项最终结果保持“复核已提交；待整改/待验收（不预写）”。未改产品/测试/迁移/契约；未跑测试/构建/E2E/L3；未 commit/push。
-- **下一步**：T2 Wave 1 完成后由队长派发 Wave 2（T3）；T3/T6R/T5 按 Wave 2–4；T7 维护 impact-map 与 L2；Wave 4 完成后 T9 在干净候选同场景/同夹具重拍并设计复评/三方对照；T8 评审；T1 收口 docs；合并候选一次完整 L3（T7）。
+- **Wave 1 T8 评审（t11，needs_revision；`DECISION_LOG` P23-26，详见 §2.7）**：T8 `review-t2-wave1.md`（基线 `1edf30a6` + T2 工作区 diff）确认范围/不变量干净、OpenAPI 299/299·344/344、01/05/07/09/11/12/14/A-01 主要行为通过；**F-01（High）旧格式持久化幂等结果（`idempotent_commands.result_json` 的 `catalog.upload`/`catalog.copy_legacy`）在 `catalogVersionSchema` ISO 收紧后无法解析 → GET/重放 500**；**F-02** 车辆无业务编码不返回 `ref`（已登记；T2 修 JSDoc；T3 消费）；**F-03** B 决策测试缺 1,000 apply（两前缀）/alias apply 1,001；F-04 preview OpenAPI 带仅 apply 的 `expectedFingerprint`（T2 拆 schema/注明）；F-05 注释 P23-12→P23-24（T2）；F-06 T2 日志 exit code/回归批非最终态 → T7 最终态 L2 重跑记台账；F-01/F-03 由 **T2 t17 修复后 T8 t18 复核**；F-07 残余（05 未加 `categoryName`、G-01 不纳入、K1b 范围、`ref` 内部标识、旧库 055/057 仅定向、未跑完整 test/E2E/L3）保留台账并在 Wave 2/4 跟踪。
+- **下一步**：T2 t17 修复 F-01/F-02/F-03/F-04/F-05 → T8 t18 复核；T3 Wave 2 / T5 Wave 4 实施（不受 F-01 契约形状影响）；T6R Wave 3 待 T3 完成；T7 impact-map（t15 阻塞待 T3/T5/T6R）+ Wave 1 最终态 L2 重跑；Wave 4 完成后 T9 在干净候选同场景/同夹具重拍并设计复评/三方对照；T8 评审；T1 收口 docs；合并候选一次完整 L3（T7）。
 
 ## 10. 修订记录
 
@@ -498,3 +513,4 @@
 - 2026-12-17（T1，Wave 0 收口补充 3 / T2 t10 裁决 B，docs-only；`DECISION_LOG` P23-24）：MC-12 整改/验收增存量映射请求上限（`/master/options/legacy/{preview,apply}` 纳入既有 bulk 256KB；合法 1,000 可提交、1,001 显式 422 `MASTER_OPTION_PLAN_TOO_LARGE`；非 413/ZodError/500；不改其他接口/限流策略/权限/迁移）；CFG-03、BC-02 同步；§8 Wave 1 增 bulk 256KB/1000–1001；§9 增裁决 B 条目。**只改 docs；无迁移/契约变更；未跑测试/构建/E2E；未 commit/push；不写验收/L3 通过。**
 
 - 2026-12-17（T1，Wave 0 收口 / t9，docs-only；`DECISION_LOG` P23-25；T9 基线 t8 已完成）：头注/复核输入/T9 基线完成；新增 **§5.3 T9 Wave 0 真实基线**（170 张/26 场景；A 5/5、B 6/6、C 5/5、E 1/1 exit 0；证据/索引路径；G9 裁决接受 `5ba47cda` 基线证据、不重拍；关键基线复现映射 MC-01/02/03/06/07/08/09/10/13/14/15/16/17/18 与 S1/S2/A-01/M-01；9 项缺口 G1–G9 与 10 项模拟态；三方对照安排）；§7/§8/§9/§10 更新（Wave 0 完成、Wave 5 干净候选重拍）；统一“默认全部保留”措辞。**只改 docs 与 `.local`；未改产品/测试/迁移/契约；未跑测试/构建/E2E/L3；未 commit/push；不写实现/验收/视觉/L3 通过。**
+- 2026-12-17（T1，Wave 1 T8 评审批注，docs-only；`DECISION_LOG` P23-26）：新增 **§2.7 Wave 1 T8 评审（t11 needs_revision）登记与处置**（F-01 High 旧持久化幂等结果 ISO 兼容/T2 t17+T8 t18；F-02 车辆无 ref 已登记/T2 JSDoc/T3 消费；F-03 B 决策测试补/T2 t17；F-04 preview OpenAPI 不带 expectedFingerprint/T2；F-05 注释 P23-12→P23-24/T2；F-06 T2 证据留痕缺口→T7 最终态 L2 重跑记台账；F-07 残余保留台账+Wave 2/4 跟踪）；MC-07/MD-03 增 F-02、BC-13 增 F-06、REL-02 增 F-02/F-04；§9/§10 更新。**只改 docs；无迁移/契约变更；未跑测试/构建/E2E/L3；未 commit/push；不写验收/L3 通过。**
