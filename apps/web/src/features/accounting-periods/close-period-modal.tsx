@@ -36,6 +36,9 @@ export function ClosePeriodModal({ row, close, done }: Props) {
   return (
     <Modal
       open
+      centered
+      className="period-modal"
+      width="min(920px, calc(100vw - 32px))"
       title={t.closeForm.title(row.period)}
       onCancel={() => !mutation.isPending && close()}
       onOk={() => void submit()}
@@ -47,7 +50,7 @@ export function ClosePeriodModal({ row, close, done }: Props) {
       closable={!mutation.isPending}
       mask={{ closable: false }}
     >
-      <div style={{ display: 'grid', gap: spacing[16] }}>
+      <div className="period-modal-content" style={{ display: 'grid', gap: spacing[16] }}>
         {detail.error ? (
           <RequestError error={detail.error} retry={detail.refetch} />
         ) : blocked ? (

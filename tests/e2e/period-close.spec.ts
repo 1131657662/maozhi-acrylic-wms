@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { periodFirstDay, periodOf, shanghaiToday, shiftPeriod } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase, post, screenshotWidths } from './inventory-helpers';
@@ -40,6 +40,68 @@ async function expectNoPageOverflow(page: Page, label = '') {
   }
   await page.setViewportSize({ width: 1440, height: 960 });
   console.log(`PERIOD_NO_OVERFLOW ${label} ${JSON.stringify(measured)}`);
+}
+
+/** G-1：确认弹窗双宽无横向溢出、footer 在视口内、正文在 body 内滚动、表格在自身容器内横滚。 */
+async function expectModalFits(
+  page: Page,
+  dialog: Locator,
+  options: { bodyScroll?: boolean; tableScroll?: boolean; shot?: string } = {},
+) {
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    if (options.shot) {
+      await page.screenshot({ path: `.local/evidence/p22/t3/${options.shot}-${width}.png`, animations: 'disabled' });
+    }
+    const metrics = await dialog.evaluate((element) => {
+      const wrap = element.closest('.ant-modal-wrap') as HTMLElement | null;
+      const body = element.querySelector('.ant-modal-body') as HTMLElement | null;
+      const footer = element.querySelector('.ant-modal-footer');
+      const footerRect = footer?.getBoundingClientRect();
+      const tables = Array.from(element.querySelectorAll('.ant-table-content')) as HTMLElement[];
+      return {
+        wrap: wrap ? { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth } : null,
+        doc: { scrollWidth: document.documentElement.scrollWidth, innerWidth },
+        body: body
+          ? {
+              scrollWidth: body.scrollWidth,
+              clientWidth: body.clientWidth,
+              scrollHeight: body.scrollHeight,
+              clientHeight: body.clientHeight,
+              overflowX: getComputedStyle(body).overflowX,
+              overflowY: getComputedStyle(body).overflowY,
+            }
+          : null,
+        footer: footerRect ? { top: footerRect.top, bottom: footerRect.bottom } : null,
+        tables: tables.map((table) => ({
+          scrollWidth: table.scrollWidth,
+          clientWidth: table.clientWidth,
+          overflowX: getComputedStyle(table).overflowX,
+        })),
+      };
+    });
+    expect(metrics.wrap).toBeTruthy();
+    expect(metrics.wrap!.scrollWidth).toBeLessThanOrEqual(metrics.wrap!.clientWidth);
+    expect(metrics.doc.scrollWidth).toBeLessThanOrEqual(metrics.doc.innerWidth);
+    expect(metrics.footer).toBeTruthy();
+    expect(metrics.footer!.top).toBeGreaterThanOrEqual(0);
+    expect(metrics.footer!.bottom).toBeLessThanOrEqual(height);
+    expect(metrics.body).toBeTruthy();
+    expect(metrics.body!.scrollWidth).toBeLessThanOrEqual(metrics.body!.clientWidth);
+    expect(metrics.body!.overflowX).toBe('hidden');
+    expect(metrics.body!.overflowY).toBe('auto');
+    if (options.bodyScroll) expect(metrics.body!.scrollHeight).toBeGreaterThan(metrics.body!.clientHeight);
+    if (options.tableScroll) {
+      expect(metrics.tables.length).toBeGreaterThan(0);
+      expect(metrics.tables.some((table) => table.scrollWidth > table.clientWidth)).toBeTruthy();
+      for (const table of metrics.tables) expect(table.overflowX).toBe('auto');
+    }
+    console.log(`G1_MODAL_FIT ${width}x${height} ${JSON.stringify(metrics)}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
 }
 
 interface StockSeed {
@@ -135,6 +197,7 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   await closeButton(detail).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('该月还有 1 单余量待提（2 包 / 0.6050 吨）；只提示，不阻断关账。');
+  await expectModalFits(page, dialog, { shot: 'g1-close-carryover' });
   const confirm = dialog.getByRole('button', { name: '确认关账', exact: true });
   await expect(confirm).toBeEnabled();
   const closing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
@@ -178,6 +241,7 @@ test('本月已发生待入账时关账被拦截：分项列出待确认入库�
   await expect(dialog).toContainText('该月还有本月已发生待入账作业，不能关账');
   await expect(dialog.getByTestId('period-close-pending-unposted')).toContainText(receiptNo);
   await expect(dialog.getByRole('button', { name: '确认关账', exact: true })).toBeDisabled();
+  await expectModalFits(page, dialog, { bodyScroll: true, tableScroll: true, shot: 'g1-close-blocked' });
   expect(closes).toBe(0);
 
   const state = await page.request.get(`/api/v1/accounting-periods/${period}`);
@@ -199,6 +263,7 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
 
   let dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次关账将生成关账版本 v1。');
+  await expectModalFits(page, dialog, { shot: 'g1-close-confirm' });
   const closing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
   await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
   expect((await closing).status()).toBe(200);
@@ -212,6 +277,7 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   dialog = page.getByRole('dialog');
   const confirmReopen = dialog.getByRole('button', { name: '确认重开', exact: true });
   await expect(confirmReopen).toBeDisabled();
+  await expectModalFits(page, dialog, { shot: 'g1-reopen' });
   await dialog.getByLabel('重开原因').fill('补录上月入库单');
   await expect(confirmReopen).toBeDisabled();
   await dialog.getByRole('checkbox').check();
