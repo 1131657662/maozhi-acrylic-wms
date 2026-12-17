@@ -7,6 +7,7 @@ import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { DiffPreview } from './diff-preview';
 import { catalogKeys } from './keys';
+import { catalogCandidateBaseState } from './catalog-query-state';
 import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
 import { CandidateAbandon } from './candidate-abandon';
 import { CandidateRebuild } from './candidate-rebuild';
@@ -17,16 +18,34 @@ import { candidateCopy as copy } from './candidate-copy';
 export function CatalogCandidate({
   upload,
   allowed,
+  ownerName,
+  currentVersion,
+  overviewRevision,
+  writeBlockedReason,
   onCandidate,
 }: {
   upload: CatalogUploadResult;
   allowed: boolean;
+  ownerName: string;
+  currentVersion?: CatalogVersion | null;
+  overviewRevision?: number;
+  writeBlockedReason?: string | null;
   onCandidate: (result: CatalogUploadResult) => void;
 }) {
-  const { data: current, error: detailError, refetch } = useQuery(catalogKeys.version(upload.version!.versionId));
+  const { data: detail, error: detailError, refetch } = useQuery(catalogKeys.version(upload.version!.versionId));
   const admin = useIsAdmin();
-  const version = current ?? upload.version!;
+  const version = detail ?? upload.version!;
   const status = catalogStatusPresentation(version.status);
+  const baseState = catalogCandidateBaseState({
+    baseVersionId: version.baseVersionId,
+    baseRevision: version.baseRevision,
+    currentVersion,
+    overviewRevision,
+    initialLabel: copy.publishInitialBase,
+    unknownLabel: copy.publishBaseUnknown,
+  });
+  const baseMatches = baseState.matches;
+  const publishBlockedReason = writeBlockedReason ?? (baseMatches ? null : copy.publishBaseChanged);
   return (
     <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
       <Card
@@ -44,9 +63,23 @@ export function CatalogCandidate({
             />
           )}
           {/* 发布 / 放弃 / 重建整版目录仅管理员可做；仓管员只能上传形成候选。 */}
-          {admin && <CandidatePublish version={version} allowed={allowed && !detailError && !!current} />}
+          {admin && (
+            <CandidatePublish
+              version={version}
+              allowed={allowed && !detailError && !!detail && baseMatches}
+              ownerName={ownerName}
+              baseLabel={baseState.label}
+              blockedReason={publishBlockedReason}
+            />
+          )}
           {admin && <CandidateActions version={version} onCandidate={onCandidate} />}
-          <DiffPreview key={version.versionId} version={version} />
+          <DiffPreview
+            key={version.versionId}
+            version={version}
+            againstLabel={
+              version.baseVersionId === null && baseMatches ? undefined : baseState.label
+            }
+          />
         </Space>
       </Card>
       <CandidateEvidence key={version.versionId} versionId={version.versionId} />
@@ -93,8 +126,8 @@ function CandidateSummary({ version, upload }: { version: CatalogVersion; upload
       {(upload.unmappedCount ?? 0) > 0 && (
         <Alert
           type="info"
-          title="未映射条目只供资料/预填"
-          description="未映射商品的条码允许导入，但新作业查码只显示参考重量，不自动认商品；不自动创建商品或批次。"
+          title={copy.mappedTitle}
+          description={copy.mappedHint}
         />
       )}
       <Alert type="info" title={copy.historyTitle} description={copy.historyHint} />

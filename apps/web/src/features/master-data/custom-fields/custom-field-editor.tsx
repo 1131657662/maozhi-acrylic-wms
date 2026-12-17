@@ -8,8 +8,10 @@ import {
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { App, Button, Form, Input, Space } from 'antd';
+import { App, Button, Form, Input, Space, Typography } from 'antd';
 import {
+  CUSTOM_FIELD_OPTIONS_MAX,
+  CUSTOM_FIELD_OPTION_MAX_LENGTH,
   CUSTOM_FIELD_KEY_PATTERN,
   customFieldDataTypeLabels,
   customFieldDataTypes,
@@ -24,8 +26,10 @@ import { notifyError } from '../../../api/error-events';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../../components/form-protection/use-form-draft';
 import { useFormErrors } from '../../../components/use-form-errors';
+import { formatTime } from '../../../lib/format-time';
 import { spacing } from '../../../theme/design-tokens';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from '../copy';
+import { useRestoreFocus } from '../use-restore-focus';
 import { customFieldCopy as copy } from './copy';
 import { useCreateCustomField, useUpdateCustomField } from './use-custom-fields';
 
@@ -100,6 +104,7 @@ export function CustomFieldEditor({
   const [form] = Form.useForm<CustomFieldFormValues>();
   const draft = useFormDraft(form, 'custom-field-defs', editing?.id ?? 'new');
   const lock = useSubmitLock();
+  useRestoreFocus();
   useFormErrors(create.error ?? update.error, form);
   const dataType = Form.useWatch('dataType', form) as CustomFieldDataType | undefined;
   // 新建切到「下拉」时先给一行空选项，保证「至少 1 项」可见可填；编辑态保留已有选项。
@@ -123,9 +128,7 @@ export function CustomFieldEditor({
         searchable: Boolean(values.searchable),
         exportable: Boolean(values.exportable),
         options:
-          values.dataType === 'select'
-            ? (values.options ?? []).map((option) => option.trim()).filter(Boolean)
-            : [],
+          values.dataType === 'select' ? (values.options ?? []).map((option) => option.trim()).filter(Boolean) : [],
         sortOrder: values.sortOrder ?? 0,
         active: Boolean(values.active),
         description: values.description?.trim() || null,
@@ -205,6 +208,7 @@ export function CustomFieldEditor({
             name="decimalPlaces"
             label={copy.decimalPlaces}
             fieldProps={{ min: 0, max: 6, precision: 0 }}
+            extra={copy.decimalPlacesHint}
           />
         </div>
       )}
@@ -214,37 +218,53 @@ export function CustomFieldEditor({
       {dataType === 'select' && (
         <Form.List name="options">
           {(fields, { add, remove }) => (
-            <Form.Item label={copy.options} required>
-              <Space direction="vertical" style={{ width: '100%' }}>
-                {fields.map((field, index) => (
-                  <Space key={field.key} align="start" style={{ width: '100%' }}>
-                    <Form.Item
-                      {...field}
-                      name={field.name}
-                      rules={[{ required: true, whitespace: true, message: copy.optionRequired }]}
-                      noStyle
-                    >
-                      <Input
-                        aria-label={`${copy.optionIndex} ${index + 1}`}
-                        placeholder={copy.optionPlaceholder}
-                        maxLength={50}
-                        style={{ width: 420 }}
+            <Form.Item label={copy.options} required extra={copy.optionsHint}>
+              <div style={{ display: 'grid', gap: spacing[8], width: '100%' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gap: spacing[8],
+                    maxHeight: 280,
+                    overflowY: 'auto',
+                    paddingRight: spacing[4],
+                  }}
+                >
+                  {fields.map((field, index) => (
+                    <Space key={field.key} align="start" style={{ width: '100%' }}>
+                      <Form.Item
+                        {...field}
+                        name={field.name}
+                        rules={[{ required: true, whitespace: true, message: copy.optionRequired }]}
+                        noStyle
+                      >
+                        <Input
+                          aria-label={`${copy.optionIndex} ${index + 1}`}
+                          placeholder={copy.optionPlaceholder}
+                          maxLength={CUSTOM_FIELD_OPTION_MAX_LENGTH}
+                          style={{ width: '100%', minWidth: 240, maxWidth: 420 }}
+                        />
+                      </Form.Item>
+                      <Button
+                        type="text"
+                        danger
+                        aria-label={`${copy.removeOption} ${index + 1}`}
+                        disabled={fields.length <= 1}
+                        icon={<DeleteOutlined />}
+                        onClick={() => remove(field.name)}
                       />
-                    </Form.Item>
-                    <Button
-                      type="text"
-                      danger
-                      aria-label={`${copy.removeOption} ${index + 1}`}
-                      disabled={fields.length <= 1}
-                      icon={<DeleteOutlined />}
-                      onClick={() => remove(field.name)}
-                    />
-                  </Space>
-                ))}
-                <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add('')}>
-                  {copy.addOption}
+                    </Space>
+                  ))}
+                </div>
+                <Button
+                  type="dashed"
+                  block
+                  icon={<PlusOutlined />}
+                  disabled={fields.length >= CUSTOM_FIELD_OPTIONS_MAX}
+                  onClick={() => add('')}
+                >
+                  {fields.length >= CUSTOM_FIELD_OPTIONS_MAX ? copy.optionsMaxReached : copy.addOption}
                 </Button>
-              </Space>
+              </div>
             </Form.Item>
           )}
         </Form.List>
@@ -257,6 +277,11 @@ export function CustomFieldEditor({
       />
       <ProFormSwitch name="active" label={copy.active} />
       <ProFormTextArea name="description" label={copy.description} fieldProps={{ maxLength: 200 }} />
+      {editing && (
+        <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+          {copy.detailUpdatedAt}：{formatTime(editing.updatedAt)}
+        </Typography.Paragraph>
+      )}
     </DrawerForm>
   );
 }

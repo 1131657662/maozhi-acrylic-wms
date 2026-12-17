@@ -1,11 +1,11 @@
 import { businessCopy } from '../../business-copy';
 import { RequestError } from '../../components/RequestError';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Drawer, Pagination, Skeleton, Space } from 'antd';
 import { HistoryOutlined } from '@ant-design/icons';
 import { ProDescriptions } from '@ant-design/pro-components';
-import type { CatalogVersion } from '@wms/contracts';
+import { listTime, type CatalogVersion } from '@wms/contracts';
 import { catalogKeys } from './keys';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
 import { DiffPreview } from './diff-preview';
@@ -33,6 +33,7 @@ export function VersionHistory({
   const [page, setPage] = useState(1);
   const [base, setBase] = useState<CatalogVersion | null>(null);
   const [comparison, setComparison] = useState<{ version: CatalogVersion; against: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const { data: history, error, isLoading, refetch } = useQuery({
     ...catalogKeys.history(ownerCode, page),
     enabled: open,
@@ -43,7 +44,7 @@ export function VersionHistory({
         title={<SectionTitle title={businessCopy.catalogSectionVersions} />}
         extra={
           <Toolbar>
-            <Button aria-label="版本历史" icon={<HistoryOutlined />} onClick={onOpen}>
+            <Button ref={triggerRef} aria-label="版本历史" icon={<HistoryOutlined />} onClick={onOpen}>
               版本历史
             </Button>
           </Toolbar>
@@ -55,7 +56,15 @@ export function VersionHistory({
           <EmptyState description="暂无当前目录版本" />
         )}
       </Card>
-      <Drawer title="目录版本历史" open={open} onClose={onClose} size="min(720px,100%)">
+      <Drawer
+        title="目录版本历史"
+        open={open}
+        onClose={onClose}
+        size="min(720px,100%)"
+        afterOpenChange={(next) => {
+          if (!next && triggerRef.current?.isConnected) triggerRef.current.focus();
+        }}
+      >
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <Alert
             type="info"
@@ -150,8 +159,14 @@ function VersionRecord({ version }: { version: CatalogVersion }) {
         columns={[
           { title: '文件', dataIndex: 'sourceName' },
           { title: '条码 / 规格', render: () => `${version.entryCount} 条 / ${version.specCount} 种` },
-          { title: businessCopy.catalogVersionHistory1, dataIndex: 'createdAt' },
-          { title: '发布时间', render: () => version.publishedAt ?? '尚未发布' },
+          {
+            title: businessCopy.catalogVersionHistory1,
+            render: () => (version.createdAt ? listTime(version.createdAt) : '—'),
+          },
+          {
+            title: '发布时间',
+            render: () => (version.publishedAt ? listTime(version.publishedAt) : '尚未发布'),
+          },
           {
             title: '内容 SHA-256',
             render: () => <span style={{ overflowWrap: 'anywhere' }}>{version.contentSha256}</span>,

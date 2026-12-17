@@ -1,4 +1,5 @@
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
+import { useEffect, type MutableRefObject } from 'react';
 import { Button, Form, Space } from 'antd';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useFormErrors } from '../../components/use-form-errors';
@@ -8,12 +9,14 @@ import type { Contact, PartyOwner } from '@wms/contracts';
 import { useCreateContact } from './use-create-contact';
 import { useUpdateContact } from './use-update-contact';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
+import { useIsAdmin } from '../auth/role-gate';
 export function ContactEditor({
   owner,
   editing,
   onClose,
   onSaved,
   embedded = false,
+  leaveRef,
 }: {
   owner: PartyOwner;
   editing: Contact | null;
@@ -21,13 +24,24 @@ export function ContactEditor({
   /** P8-F：联系档案单抽屉内的列表↔编辑切换，保存后把新联系人带回发起字段。 */
   onSaved?: (contact: Contact) => void;
   embedded?: boolean;
+  /** P23 S1：嵌入编辑时由外层抽屉关闭动作转交草稿离开确认（X/Esc/遮罩/返回）。 */
+  leaveRef?: MutableRefObject<(() => void) | null>;
 }) {
   const create = useCreateContact(),
     update = useUpdateContact();
   const [form] = Form.useForm();
   const draft = useFormDraft(form, `contact-${owner.partyType}-${owner.partyCode}`, editing?.id ?? 'new');
   const lock = useSubmitLock();
+  const admin = useIsAdmin();
   useFormErrors(create.error ?? update.error, form);
+  useEffect(() => {
+    if (!embedded || !leaveRef) return;
+    leaveRef.current = () => void draft.leave(onClose);
+    return () => {
+      leaveRef.current = null;
+    };
+  }, [embedded, leaveRef, draft, onClose]);
+  if (!admin) return null;
   const fields = (
     <>
       <ProFormText

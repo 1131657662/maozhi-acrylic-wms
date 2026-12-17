@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   masterOptionLegacyApplySchema,
   masterOptionLegacyListSchema,
+  masterOptionLegacyPreviewRequestSchema,
   masterOptionLegacyPlanSchema,
   masterOptionLegacyPreviewSchema,
   masterOptionListQuerySchema,
@@ -81,7 +82,8 @@ export function useMasterOptionLegacyPreview() {
     mutationFn: (actions: MasterOptionLegacyAction[]) =>
       request('/master/options/legacy/preview', masterOptionLegacyPreviewSchema, {
         method: 'POST',
-        body: JSON.stringify(masterOptionLegacyPlanSchema.parse({ actions })),
+        // P23-02/12：预览请求只接受 actions（expectedFingerprint 只属于 apply）。
+        body: JSON.stringify(masterOptionLegacyPreviewRequestSchema.parse({ actions })),
       }),
   });
 }
@@ -89,10 +91,10 @@ export function useMasterOptionLegacyPreview() {
 export function useMasterOptionLegacyApply() {
   const invalidate = useInvalidateOptions();
   return useMutation({
-    mutationFn: (actions: MasterOptionLegacyAction[]) =>
+    mutationFn: (input: { actions: MasterOptionLegacyAction[]; expectedFingerprint?: string }) =>
       request('/master/options/legacy/apply', masterOptionLegacyApplySchema, {
         method: 'POST',
-        body: JSON.stringify(masterOptionLegacyPlanSchema.parse({ actions })),
+        body: JSON.stringify(masterOptionLegacyPlanSchema.parse(input)),
       }),
     onSuccess: invalidate,
   });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { mkdirSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './list-test';
 import { ownerServiceLogin, signInAs } from './session';
 import { e2eDatabase } from './inventory-helpers';
@@ -193,7 +193,8 @@ async function openOwnerSetting(page: Page, owner: Owner) {
   await search.press('Enter');
   const row = page.getByRole('row').filter({ hasText: owner.name });
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: '作业设置' }).click();
+  // P23-18：行操作可访问名称带业务名（owner.name 本身以“作业设置”开头，须精确匹配）。
+  await row.getByRole('button', { name: `作业设置 ${owner.name}`, exact: true }).click();
   await expect(page.getByTestId('owner-capability-drawer')).toBeVisible();
 }
 
@@ -497,6 +498,16 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
   });
   expect(account.status()).toBe(200);
   await signInAs(page, username, password);
+  // P23 A-01：主套件 API 默认关闭目录发布（gate.allowed=false → 上传/复制/发布入口禁用）。
+  // 本用例要验证 operator 可上传候选（只建候选、不发布）：把页面的 /catalog/** 请求临时转发到
+  // 本 spec 已启动的 enabled=true 本地 API（同一测试库/同一会话），不改产品门禁/权限/动作。
+  await clearCatalogPublicationGate();
+  await page.route(/\/api\/v1\/catalog(?:\/|\?|$)/, async (route: Route) => {
+    const response = await route.fetch({
+      url: route.request().url().replace(/^http:\/\/127\.0\.0\.1:\d+\/api\/v1/, PUBLISH_API),
+    });
+    await route.fulfill({ response });
+  });
   await page.goto(`/catalog?owner=${owner.code}`);
   await expect(page.getByTestId('catalog-section-overview')).toBeVisible();
   // operator 不显示新建货主入口（页签选择器与下拉都不给）。

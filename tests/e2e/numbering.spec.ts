@@ -26,7 +26,11 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
   await expect(page).toHaveURL(/\/configuration\?tab=numbering$/);
   await expect(page.getByText('刷新只预览，不占用号码；已生成单号不变')).toBeVisible();
   await expect(page.getByText(/^RK-\d{8}-\d{3}$/)).toBeVisible();
-  await expect(page.getByRole('cell', { name: '3 位', exact: true })).toHaveCount(3);
+  // P23-17 B：三类规则一致时共用说明合并展示（日期/格式/流水号/每日容量），不再逐行重复。
+  const sharedRules = page.locator('aside[aria-label="三类单据共用规则"]');
+  await expect(sharedRules).toBeVisible();
+  await expect(sharedRules).toContainText('3 位');
+  await expect(sharedRules).toContainText('每类 999 单');
   await expect(page.getByRole('cell', { name: '入库 RK', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: '出库 CK', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: '更正 GZ', exact: true })).toBeVisible();
@@ -41,7 +45,7 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
       json: { code: 'TEST_ERROR', message: '系统出错了，已记录', data: null, traceId: 'refresh-test' },
     }),
   );
-  await page.getByRole('button', { name: '刷新', exact: true }).click();
+  await page.getByRole('button', { name: '刷新预览', exact: true }).click();
   await expect(page.getByText(/系统出错了，已记录/)).toBeVisible();
   await expect(preview).toHaveText(original);
   await page.unroute('**/api/v1/document-numbering');
@@ -61,7 +65,7 @@ test('编号刷新不占号，创建成功后下一号才推进', async ({ page 
   const before = await preview.innerText();
   const refresh = () => Promise.all([
     page.waitForResponse(response => response.url().endsWith('/document-numbering') && response.ok()),
-    page.getByRole('button', { name: '刷新', exact: true }).click(),
+    page.getByRole('button', { name: '刷新预览', exact: true }).click(),
   ]);
   await refresh();
   await expect(preview).toHaveText(before);
@@ -143,6 +147,6 @@ test('B1a 配置空态、可重试错误、无权限及加载态', async ({ page
   await page.getByRole('button', { name: /重\s*试/ }).click();
   await expect(page.getByText('暂无编号规则，请刷新重试')).toBeVisible();
   state = 'forbidden';
-  await page.getByRole('button', { name: '刷新', exact: true }).click();
+  await page.getByRole('button', { name: '刷新预览', exact: true }).click();
   await expect(page.getByText('无权查看编号规则')).toBeVisible();
 });

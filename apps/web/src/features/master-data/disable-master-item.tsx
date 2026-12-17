@@ -13,6 +13,7 @@ import { formatTime } from '../../lib/format-time';
 import { spacing } from '../../theme/design-tokens';
 import { masterCopy as t } from './copy';
 import { useUpdateMasterItem } from './use-update-master-item';
+import { rowActionLabel } from './list-state';
 
 /**
  * 停用/启用确认（P11）：停用前展示引用摘要（进行中单据 / 商品数 / 库存）。
@@ -20,6 +21,33 @@ import { useUpdateMasterItem } from './use-update-master-item';
  */
 export function DisableMasterItemButton({ catalog, item }: { catalog: MasterCatalog; item: MasterItem }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        type="link"
+        size="small"
+        aria-label={rowActionLabel(item.active ? t.inactive : t.active, item.name)}
+        onClick={() => setOpen(true)}
+      >
+        {item.active ? t.inactive : t.active}
+      </Button>
+      <DisableMasterItemDialog catalog={catalog} item={item} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** P23 A 方案：停用/启用从「更多」菜单打开时使用受控弹窗（引用摘要只读，不替代服务端校验）。 */
+export function DisableMasterItemDialog({
+  catalog,
+  item,
+  open,
+  onClose,
+}: {
+  catalog: MasterCatalog;
+  item: MasterItem;
+  open: boolean;
+  onClose: () => void;
+}) {
   const update = useUpdateMasterItem();
   const references = useQuery({
     queryKey: ['master-references', catalog, item.code],
@@ -33,41 +61,36 @@ export function DisableMasterItemButton({ catalog, item }: { catalog: MasterCata
   const run = async () => {
     try {
       await update.mutateAsync({ catalog, code: item.code, active: !item.active });
-      setOpen(false);
+      onClose();
     } catch {
       /* 失败原因留在弹窗内，可继续查看引用。 */
     }
   };
   return (
-    <>
-      <Button type="link" size="small" onClick={() => setOpen(true)} loading={update.isPending}>
-        {item.active ? t.inactive : t.active}
-      </Button>
-      <Modal
-        open={open}
-        title={item.active ? t.disableTitle(item.name) : t.enableTitle(item.name)}
-        okText={item.active ? t.disableConfirm : t.enableConfirm}
-        cancelText={t.cancel}
-        okButtonProps={{ danger: item.active }}
-        confirmLoading={update.isPending}
-        onOk={() => void run()}
-        onCancel={() => setOpen(false)}
-        destroyOnHidden
-        width={480}
-      >
-        <Flex vertical gap={spacing[16]}>
-          {item.active && (
-            <ReferenceSummary
-              query={references}
-              summary={references.data}
-              error={references.error}
-              loading={references.isLoading}
-            />
-          )}
-          {update.error && <Alert type="error" showIcon title={errorMessage(update.error)} />}
-        </Flex>
-      </Modal>
-    </>
+    <Modal
+      open={open}
+      title={item.active ? t.disableTitle(item.name) : t.enableTitle(item.name)}
+      okText={item.active ? t.disableConfirm : t.enableConfirm}
+      cancelText={t.cancel}
+      okButtonProps={{ danger: item.active }}
+      confirmLoading={update.isPending}
+      onOk={() => void run()}
+      onCancel={onClose}
+      destroyOnHidden
+      width={480}
+    >
+      <Flex vertical gap={spacing[16]}>
+        {item.active && (
+          <ReferenceSummary
+            query={references}
+            summary={references.data}
+            error={references.error}
+            loading={references.isLoading}
+          />
+        )}
+        {update.error && <Alert type="error" showIcon title={errorMessage(update.error)} />}
+      </Flex>
+    </Modal>
   );
 }
 

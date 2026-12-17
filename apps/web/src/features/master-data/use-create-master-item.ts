@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { masterItemSchema, type MasterCatalog, type CreateMasterItem } from '@wms/contracts';
 import { request } from '../../api/client';
 import { masterDataKeys } from './keys';
+import { masterMutationInvalidation } from './invalidation';
 
 interface CreateMasterItemInput extends CreateMasterItem {
   catalog: MasterCatalog;
@@ -24,8 +25,9 @@ export function useCreateMasterItem() {
       intent.clear();
       return Promise.all([
         client.invalidateQueries({ queryKey: masterDataKeys._def, predicate: (query) => query.queryKey[2] === catalog }),
-        client.invalidateQueries({ queryKey: ['master-summary'] }),
-        client.invalidateQueries({ queryKey: ['master-options'] }),
+        ...masterMutationInvalidation('masterItem')
+          .filter((queryKey) => queryKey[0] !== 'masterData')
+          .map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
       ]);
     },
   });

@@ -35,7 +35,8 @@ export const handoffSummarySchema = z.object({
   missingContext: z.number(),
   manifestValid: z.boolean(),
   catalogVersion: z.number(),
-  confirmedAt: z.string().nullable(),
+  /** P23 Wave 4 F-01：ISO-8601（UTC），服务端 isoDate 归一；未确认为 null。 */
+  confirmedAt: z.iso.datetime().nullable(),
   ready: z.boolean(),
   reasons: z.array(z.string()),
 });
@@ -48,13 +49,8 @@ export const handoffRecordSchema = z.object({
   localState: z.string(),
   received: z.boolean(),
   payloadMatches: z.boolean(),
-  context: z
-    .object({
-      outboundLineId: z.string(),
-      sourceSpec: z.string().nullable(),
-      resolvedAt: z.string().nullable(),
-    })
-    .nullable(),
+  /** P23 Wave 4 F-01：与 scanContextInputSchema 同口径（resolvedAt 为 ISO-8601/null）。 */
+  context: scanContextInputSchema.nullable(),
 });
 export const handoffDetailSchema = z.object({
   summary: handoffSummarySchema,
@@ -63,7 +59,14 @@ export const handoffDetailSchema = z.object({
 });
 export const handoffOverviewSchema = z.object({
   devices: z.array(handoffSummarySchema),
-  clients: z.array(z.object({ clientKey: z.string(), requests: z.number(), lastSeen: z.string() })),
+  clients: z.array(
+    z.object({
+      clientKey: z.string(),
+      requests: z.number(),
+      /** P23 Wave 4 F-01：ISO-8601（UTC），服务端 isoDate 归一；前端用 listTime 按 Asia/Shanghai 展示。 */
+      lastSeen: z.iso.datetime(),
+    }),
+  ),
 });
 export type HandoffStart = z.infer<typeof handoffStartSchema>;
 export type HandoffRecordInput = z.infer<typeof handoffRecordInputSchema>;

@@ -1,4 +1,5 @@
 import type { Database, Row } from '../../db/mysql.ts';
+import { isoDate } from '../../db/dates.ts';
 import { ensure } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
 import { factInputSchema, scanContextInputSchema } from '@wms/contracts';
@@ -43,7 +44,9 @@ export function handoffSummary(header: Row, rows: Row[]) {
     missingContext,
     manifestValid,
     catalogVersion: Number(header.catalog_version),
-    confirmedAt: header.confirmed_at === null ? null : String(header.confirmed_at),
+    // P23 Wave 4 F-01：库内 DATETIME(3) 为 UTC 文本（dateStrings），统一 isoDate 为 ISO UTC；null 保留。
+    // 注意：本函数仍被 confirm.ts 用于 readiness/审计；只改变输出表示，不改变确认/门禁逻辑。
+    confirmedAt: header.confirmed_at === null ? null : isoDate(header.confirmed_at),
     ready: reasons.length === 0,
     reasons,
   };
@@ -78,7 +81,8 @@ export async function handoffOverview(db: Database) {
   const clients = (await db.all(outstandingClientsSql)).map((r) => ({
     clientKey: String(r.client_key),
     requests: Number(r.legacy_requests),
-    lastSeen: String(r.last_seen_at),
+    // P23 Wave 4 F-01：旧协议客户端 lastSeen 原为库内 UTC 文本，统一 ISO UTC 供 listTime 按 Asia/Shanghai 显示。
+    lastSeen: isoDate(r.last_seen_at),
   }));
   return { devices, clients };
 }

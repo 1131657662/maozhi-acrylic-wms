@@ -1,7 +1,7 @@
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { RequestError } from '../../components/RequestError';
 import { businessCopy } from '../../business-copy';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Result, Skeleton, Space } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
@@ -16,6 +16,7 @@ import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../compon
 
 export function HandoffPanel() {
   const [id, setId] = useState<string>();
+  const triggerRef = useRef<HTMLElement | null>(null);
   const modal = useLockedConfirm();
   const { data, error, isLoading, refetch } = useQuery(handoffKeys.overview);
   const command = useHandoffCommand();
@@ -31,6 +32,12 @@ export function HandoffPanel() {
           </Toolbar>
         }
       >
+        <Alert
+          type="info"
+          showIcon
+          title="全局设备交接（不按货主隔离）"
+          description="以下设备与旧客户端为全局记录，不属于当前货主；保留现有确认交接、客户端归属与补充原单商品行动作（按现有权限，不改权限）。本货主候选证据仅在候选卡片按基准版本只读展示。"
+        />
         {isLoading && <Skeleton active />}
         {error instanceof ApiError && error.status === 403 ? (
           <Result status="403" title="仅网页端登录用户可确认交接" />
@@ -88,7 +95,13 @@ export function HandoffPanel() {
                     fixed: 'right',
                     width: 240,
                     render: (_, r) => [
-                      <Button key="detail" onClick={() => setId(r.id)}>
+                      <Button
+                        key="detail"
+                        onClick={(event) => {
+                          triggerRef.current = event.currentTarget;
+                          setId(r.id);
+                        }}
+                      >
                         查看记录
                       </Button>,
                       <Button
@@ -116,7 +129,19 @@ export function HandoffPanel() {
           </Space>
         )}
         {command.error && <RequestError type="error" error={command.error} />}
-        {id && <HandoffDetail key={id} id={id} onClose={() => setId(undefined)} />}
+        {id && (
+          <HandoffDetail
+            key={id}
+            id={id}
+            onClose={() => {
+              setId(undefined);
+              window.setTimeout(() => {
+                if (triggerRef.current?.isConnected) triggerRef.current.focus();
+              }, 0);
+            }}
+            returnFocusTo={triggerRef.current}
+          />
+        )}
       </Card>
     </section>
   );

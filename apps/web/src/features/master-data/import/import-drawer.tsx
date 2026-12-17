@@ -8,8 +8,10 @@ import { spacing } from '../../../theme/design-tokens';
 import { importCopy as copy, IMPORT_UI } from './copy';
 import { importErrorMessage, importNeedsRestart } from './error-message';
 import { downloadImportErrors } from './error-row-csv';
+import { importImpactText } from './columns';
 import { ImportRowsTable } from './rows-table';
 import { useMasterImportConfirm, useMasterImportPreview, useMasterImportTemplate } from './use-master-import';
+import { useRestoreFocus } from '../use-restore-focus';
 
 function stageSummary(kind: MasterImportKind, preview: MasterImportPreview): string {
   if (kind === 'products') return copy.previewProducts(preview.productsToCreate);
@@ -38,6 +40,7 @@ function FailureAlert({
  * ③二次确认后落库并显示结果。只建商品/批次，不建单据、不动库存；不新增路由与侧栏。
  */
 export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClose: () => void }) {
+  useRestoreFocus();
   const { token } = theme.useToken();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<MasterImportPreview | null>(null);
@@ -69,10 +72,12 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
   const askConfirm = () => {
     if (!preview) return;
     const summary = stageSummary(kind, preview);
+    const impact = importImpactText(preview.valid, preview.errors, preview.skipped);
     modal.confirm({
       title: copy.confirmTitle,
       content: (
         <div style={{ display: 'grid', gap: spacing[8] }}>
+          <span>{impact}。</span>
           <span>{copy.confirmContent(summary)}</span>
           <span style={{ color: token.colorTextSecondary }}>{copy.confirmHint}</span>
         </div>
@@ -127,7 +132,7 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
           {copy.hint}
         </Typography.Paragraph>
-        {!result && (
+        {!result && !preview && (
           <>
             <Space wrap size={spacing[8]}>
               <Button
@@ -168,6 +173,17 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
             )}
           </>
         )}
+        {(preview || result) && file && (
+          <Space size={spacing[8]} wrap>
+            <Typography.Text type="secondary">{copy.selected}</Typography.Text>
+            <Typography.Text strong>{file.name}</Typography.Text>
+            {!result && (
+              <Button type="link" onClick={() => choose(null)} disabled={lock.busy}>
+                {copy.reselect}
+              </Button>
+            )}
+          </Space>
+        )}
         {previewer.error && <FailureAlert error={previewer.error} description={copy.previewFailed} />}
         {confirmer.error && (
           <FailureAlert
@@ -189,10 +205,13 @@ export function ImportDrawer({ kind, onClose }: { kind: MasterImportKind; onClos
               showIcon
               title={copy.summary(preview.total, preview.valid, preview.errors, preview.skipped)}
               description={
-                <span>
-                  {stageSummary(kind, preview)}
-                  {!preview.valid && ` ${copy.noValid}`}
-                  {preview.valid > 0 && !preview.errors && ` ${copy.noErrors}`}
+                <span style={{ display: 'grid', gap: spacing[4] }}>
+                  <span>{importImpactText(preview.valid, preview.errors, preview.skipped)}</span>
+                  <span>
+                    {stageSummary(kind, preview)}
+                    {!preview.valid && ` ${copy.noValid}`}
+                    {preview.valid > 0 && !preview.errors && ` ${copy.noErrors}`}
+                  </span>
                 </span>
               }
               action={

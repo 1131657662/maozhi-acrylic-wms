@@ -26,6 +26,7 @@ function summary(overrides: Partial<{ products: number; customers: number }> = {
       customersMissingContact: overrides.customers ?? 1,
       ownersMissingContact: 0,
       duplicateNames: 2,
+      duplicateNamesBy: { customers: 2, owners: 0, warehouses: 0 },
       duplicateExternalCodes: 0,
     },
   };
@@ -91,17 +92,21 @@ test('P11 页签启用数、数据质量条与跨资料搜索', async ({ page })
   await expect(page.getByRole('tab').filter({ hasText: '商品' })).toContainText('32');
   await expect(page.getByRole('tab').filter({ hasText: '货主' })).toContainText('5');
   const quality = page.getByTestId('master-quality-bar');
-  await expect(quality).toContainText('2 个商品缺分类');
-  await expect(quality).toContainText('1 个客户缺联系人');
-  const duplicate = quality.getByRole('link', { name: /2 个同名档案/ });
-  await expect(duplicate).toContainText('客户/货主/仓库汇总');
+  await expect(quality).toContainText('商品缺分类 2');
+  await expect(quality).toContainText('客户缺联系人 1');
+  await expect(quality).toContainText('全档案');
+  await expect(quality.getByTestId('master-quality-scope')).toContainText('生成于');
+  const duplicate = quality.getByRole('button', { name: /同名档案 2/ });
+  await expect(duplicate).toContainText('同名档案 2');
   await duplicate.click();
+  await expect(page.getByRole('menuitem', { name: '仓库 0' })).toBeVisible();
+  await page.getByRole('menuitem', { name: '客户 2' }).click();
   await expect(page).toHaveURL(/tab=customers&quality=duplicate-name/);
 
   const productRequest = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/api/v1/master/products' && request.url().includes('quality=missing-category'),
   );
-  await quality.getByRole('link', { name: '2 个商品缺分类' }).click();
+  await quality.getByRole('link', { name: '商品缺分类 2' }).click();
   await productRequest;
   await expect(page).toHaveURL(/tab=products&quality=missing-category/);
 
@@ -181,15 +186,18 @@ test('P11 业务字典新增/编辑/停用（admin）', async ({ page }) => {
   await expect(editor).toHaveCount(0);
   const row = page.getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('P11 字典验收');
-  await row.getByRole('button', { name: '编辑', exact: true }).click();
+  await row.getByRole('button', { name: `编辑 ${name}`, exact: true }).click();
   const edit = page.getByRole('dialog', { name: '编辑计量单位项', exact: true });
   await edit.getByLabel('备注', { exact: true }).fill('P11 字典验收已改');
   await edit.getByRole('button', { name: /保\s*存/ }).click();
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText('P11 字典验收已改');
-  await row.getByRole('button', { name: '停用', exact: true }).click();
-  const confirm = page.locator('.ant-popconfirm');
-  await expect(confirm).toContainText('确认停用该字典项？');
+  // P23-08 B：停用/启用收进「更多」菜单；二次确认为受控确认框并带业务名称/后果说明。
+  await row.getByRole('button', { name: `更多 ${name}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: `停用 ${name}` }).click();
+  const confirm = page.locator('.ant-modal-confirm');
+  await expect(confirm).toContainText(`确认停用「${name}」？`);
+  await expect(confirm).toContainText('停用后历史商品保留原值');
   await confirm.getByRole('button', { name: /确\s*认/ }).click();
   await expect(row).toContainText('停用');
 });
@@ -226,7 +234,7 @@ test('P11 客户导入跳过重复、商品导出 CSV', async ({ page }) => {
   await page.goto('/master-data');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: '导出当前视图', exact: true }).click(),
+    page.getByRole('button', { name: '导出筛选结果', exact: true }).click(),
   ]);
   expect(decodeURIComponent(download.suggestedFilename())).toMatch(/^商品-\d{4}-\d{2}-\d{2}\.csv$/);
 });
@@ -250,7 +258,9 @@ test('P11 停用前引用摘要（mock）', async ({ page }) => {
   );
   await page.goto('/master-data');
   await expect(page.getByRole('heading', { name: '基础资料', exact: true })).toBeVisible({ timeout: 90_000 });
-  await page.getByRole('row').filter({ hasText: '被引用商品' }).getByRole('button', { name: '停用', exact: true }).click();
+  const referencedRow = page.getByRole('row').filter({ hasText: '被引用商品' });
+  await referencedRow.getByRole('button', { name: '更多 被引用商品', exact: true }).click();
+  await page.getByRole('menuitem', { name: '停用 被引用商品' }).click();
   const dialog = page.getByRole('dialog').filter({ hasText: '确认停用 被引用商品？' });
   await expect(dialog).toContainText('入库单 RK-20261211-001');
   await expect(dialog).toContainText('引用商品 1 个');
@@ -277,7 +287,8 @@ test('P11 旧库 058 未应用：商品导入仍可用，5 类新导入禁用', 
   await page.getByRole('tab', { name: '客户', exact: true }).click();
   const customerImport = page.getByRole('button', { name: '导入客户', exact: true });
   await expect(customerImport).toBeDisabled();
-  await expect(customerImport).toHaveAttribute('title', /058/);
+  // F-10：禁用原因改由可聚焦包装承载（antd Tooltip / aria-label），不再使用不可聚焦的原生 title。
+  await expect(customerImport.locator('xpath=..')).toHaveAttribute('aria-label', /058/);
 });
 
 test('P11 六类导出 CSV、质量筛选导出与 cf.* 导出', async ({ page }) => {

@@ -9,7 +9,9 @@ import type { z } from 'zod';
 import { useCreateVehicle } from './use-create-vehicle';
 import { useUpdateVehicle } from './use-update-vehicle';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
+import { useRestoreFocus } from './use-restore-focus';
 export function VehicleEditor({ editing, onClose }: { editing: Vehicle | null; onClose: () => void }) {
+  useRestoreFocus();
   const create = useCreateVehicle(),
     update = useUpdateVehicle();
   const [form] = Form.useForm();

@@ -269,3 +269,54 @@ test('P23 Wave 1：OpenAPI 覆盖 K1–K4 可选字段与 trace ISO 时间，不
   assert.ok(!(applyRequest?.required ?? []).includes('expectedFingerprint'), 'expectedFingerprint 可选');
   assert.ok(Object.keys(document.paths).length > 0);
 });
+
+test('P23 Wave 4 F-01：handoff 时间字段（lastSeen/confirmedAt/context.resolvedAt）OpenAPI 为 date-time', () => {
+  type Json = Record<string, any>;
+  const document = openApiDocument() as unknown as {
+    paths: Record<
+      string,
+      { get?: { responses?: Record<string, { content?: Record<string, { schema?: Json }> }> } }
+    >;
+    components: { schemas: Record<string, Json> };
+  };
+  const schemas = document.components.schemas;
+  const resolve = (schema: Json | undefined): Json | undefined =>
+    schema && schema.$ref ? schemas[String(schema.$ref).split('/').at(-1)!] : schema;
+  const isDateTime = (schema: Json | undefined): boolean => {
+    const resolved = resolve(schema);
+    if (resolved?.format === 'date-time') return true;
+    return (resolved?.anyOf as Json[] | undefined)?.some((item) => resolve(item)?.format === 'date-time') ?? false;
+  };
+  const unwrapObject = (schema: Json | undefined): Json | undefined => {
+    const resolved = resolve(schema);
+    if (resolved?.properties) return resolved;
+    for (const item of (resolved?.anyOf as Json[] | undefined) ?? []) {
+      const branch = resolve(item);
+      if (branch?.properties) return branch;
+    }
+    return resolved;
+  };
+  const responseData = (path: string): Json | undefined => {
+    const envelope = resolve(
+      document.paths[path]?.get?.responses?.['200']?.content?.['application/json']?.schema,
+    );
+    return resolve(envelope?.properties?.data) ?? (envelope?.properties?.data as Json | undefined);
+  };
+
+  // GET /catalog/handoffs：未核验客户端 lastSeen 为 ISO date-time；设备摘要 confirmedAt 为 ISO/null。
+  const overviewData = responseData('/catalog/handoffs')!;
+  const clientsArray = resolve(overviewData.properties!.clients)!;
+  const clientItem = resolve(clientsArray.items)!;
+  assert.ok(isDateTime(clientItem.properties!.lastSeen), 'lastSeen 为 ISO date-time');
+  assert.ok((clientItem.required ?? []).includes('lastSeen'));
+  const devicesArray = resolve(overviewData.properties!.devices)!;
+  const deviceItem = resolve(devicesArray.items)!;
+  assert.ok(isDateTime(deviceItem.properties!.confirmedAt), 'confirmedAt 为 ISO date-time/null');
+
+  // GET /catalog/handoffs/{id}：明细 context.resolvedAt 与 scanContextInputSchema 同口径（ISO/null）。
+  const detailData = responseData('/catalog/handoffs/{id}')!;
+  const detailItems = resolve(detailData.properties!.items)!;
+  const recordItem = resolve(detailItems.items)!;
+  const context = unwrapObject(recordItem.properties!.context);
+  assert.ok(isDateTime(context?.properties?.resolvedAt), 'context.resolvedAt 为 ISO date-time/null');
+});

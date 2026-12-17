@@ -19,6 +19,7 @@
   "map": {
     "apps/web/src/features/master-data/custom-fields/": ["tests/e2e/custom-fields.spec.ts"],
     "apps/web/src/features/master-data/": [
+      "tests/e2e/configuration-p23.spec.ts",
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
       "tests/e2e/custom-fields.spec.ts",
@@ -30,6 +31,7 @@
       "tests/e2e/master-import.spec.ts",
       "tests/e2e/master-numbering.spec.ts",
       "tests/e2e/master-p11.spec.ts",
+      "tests/e2e/master-p23.spec.ts",
       "tests/e2e/master-option-columns.spec.ts",
       "tests/e2e/master-search-error.spec.ts",
       "tests/e2e/master-search-vehicle.spec.ts",
@@ -41,6 +43,7 @@
       "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
     "apps/web/src/features/configuration/": [
+      "tests/e2e/configuration-p23.spec.ts",
       "tests/e2e/master-p11.spec.ts",
       "tests/e2e/custom-fields.spec.ts",
       "tests/e2e/numbering.spec.ts",
@@ -183,6 +186,7 @@
       "tests/e2e/catalog-abandon.spec.ts",
       "tests/e2e/catalog-exports.spec.ts",
       "tests/e2e/catalog-handoff.spec.ts",
+      "tests/e2e/catalog-p23.spec.ts",
       "tests/e2e/catalog-query.spec.ts",
       "tests/e2e/catalog-ui-states.spec.ts",
       "tests/e2e/catalog-upload-errors.spec.ts",
@@ -227,7 +231,11 @@
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts"
     ],
-    "apps/web/src/features/document-numbering/": ["tests/e2e/numbering.spec.ts", "tests/e2e/retry-numbering.spec.ts"],
+    "apps/web/src/features/document-numbering/": [
+      "tests/e2e/configuration-p23.spec.ts",
+      "tests/e2e/numbering.spec.ts",
+      "tests/e2e/retry-numbering.spec.ts"
+    ],
     "apps/web/src/features/identity/": ["tests/e2e/identity.spec.ts"],
     "apps/web/src/features/list-preferences/": [
       "tests/e2e/b6b-preferences.spec.ts",
@@ -399,10 +407,12 @@
       "tests/e2e/catalog-abandon.spec.ts",
       "tests/e2e/catalog-exports.spec.ts",
       "tests/e2e/catalog-handoff.spec.ts",
+      "tests/e2e/catalog-p23.spec.ts",
       "tests/e2e/catalog-query.spec.ts",
       "tests/e2e/catalog-ui-states.spec.ts",
       "tests/e2e/catalog-upload-errors.spec.ts",
-      "tests/e2e/catalog-versioning.spec.ts"
+      "tests/e2e/catalog-versioning.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts"
     ],
     "apps/api/src/features/corrections/": [
       "tests/e2e/corrections.spec.ts",
@@ -467,19 +477,31 @@
     ],
     "apps/api/src/features/maintenance/": ["tests/e2e/maintenance-restore.spec.ts", "tests/e2e/maintenance.spec.ts"],
     "apps/api/src/features/master-data/": [
+      "tests/e2e/catalog-p23.spec.ts",
+      "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
+      "tests/e2e/custom-fields.spec.ts",
       "tests/e2e/master-b6a.spec.ts",
       "tests/e2e/master-dropdown.spec.ts",
       "tests/e2e/master-first-page.spec.ts",
       "tests/e2e/master-import.spec.ts",
       "tests/e2e/master-numbering.spec.ts",
       "tests/e2e/master-option-columns.spec.ts",
+      "tests/e2e/master-p11.spec.ts",
+      "tests/e2e/master-p23.spec.ts",
       "tests/e2e/master-search-error.spec.ts",
       "tests/e2e/master-search-vehicle.spec.ts",
       "tests/e2e/master-search.spec.ts",
       "tests/e2e/owner-filter.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts",
       "tests/e2e/product-batches.spec.ts",
       "tests/e2e/product-code-hidden.spec.ts"
+    ],
+    "apps/api/src/features/owner-capability/": [
+      "tests/e2e/catalog-p23.spec.ts",
+      "tests/e2e/master-p23.spec.ts",
+      "tests/e2e/p5-3-owner-capability-catalog.spec.ts",
+      "tests/e2e/stock-three-pages.spec.ts"
     ],
     "apps/api/src/features/notifications/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/api/src/features/outbound/": [

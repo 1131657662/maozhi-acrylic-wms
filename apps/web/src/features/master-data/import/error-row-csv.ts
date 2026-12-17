@@ -1,5 +1,6 @@
 import type { MasterImportConfirmRow, MasterImportKind, MasterImportPreviewRow } from '@wms/contracts';
 import { importCopy } from './copy';
+import { importErrorCsvColumns } from './columns';
 
 type ErrorRow = Pick<MasterImportPreviewRow | MasterImportConfirmRow, 'row' | 'status' | 'message' | 'warning'> &
   Partial<
@@ -13,40 +14,23 @@ function csvCell(value: string | number): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
+function cellText(row: ErrorRow, key: string): string | number {
+  if (key === 'row') return row.row;
+  if (key === 'reason') return row.message ?? row.warning ?? '';
+  const value = (row as Record<string, unknown>)[key];
+  return value === null || value === undefined ? '' : String(value);
+}
+
 /**
- * 错误行 CSV（前端生成，不新增接口）：列「行号 / 货主 / 品名 / 规格 / 批号 / 原因」，
- * 只导出预览或确认里的错误行；UTF-8 BOM 便于 Excel 直接打开。
+ * 错误行 CSV（前端生成，不新增接口）：列按导入类型定义（与预览同口径；货主/客户/仓库无编码列，
+ * 商品无批号列，分类保留编码）；只导出预览/确认里的错误行；UTF-8 BOM 便于 Excel 直接打开。
  */
 export function importErrorCsv(kind: MasterImportKind, rows: readonly ErrorRow[]): string {
-  const header =
-    kind === 'vehicles'
-      ? [importCopy.columns.row, '车牌', importCopy.csvReason]
-      : kind === 'products' || kind === 'batches'
-        ? [
-            importCopy.columns.row,
-            importCopy.columns.owner,
-            importCopy.columns.name,
-            importCopy.columns.model,
-            importCopy.columns.batchNo,
-            importCopy.csvReason,
-          ]
-        : [importCopy.columns.row, importCopy.columns.name, importCopy.columns.code, importCopy.csvReason];
+  const columns = importErrorCsvColumns(kind);
+  const header = columns.map((column) => column.title);
   const lines = rows
     .filter((row) => row.status === 'error')
-    .map((row) =>
-      kind === 'vehicles'
-        ? [row.row, row.plate ?? row.name ?? '', row.message ?? row.warning ?? '']
-        : kind === 'products' || kind === 'batches'
-          ? [
-              row.row,
-              row.owner ?? '',
-              row.name ?? '',
-              row.model ?? '',
-              row.batchNo ?? '',
-              row.message ?? row.warning ?? '',
-            ]
-          : [row.row, row.name ?? '', row.code ?? '', row.message ?? row.warning ?? ''],
-    );
+    .map((row) => columns.map((column) => cellText(row, column.key)));
   return '\uFEFF' + [header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 

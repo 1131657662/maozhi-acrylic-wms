@@ -1,10 +1,10 @@
-import { Button, Input, Space, Table, Tooltip, type TableColumnsType } from 'antd';
+import { Alert, Button, Input, Space, Table, Tooltip, Typography, type TableColumnsType } from 'antd';
 import { HistoryOutlined } from '@ant-design/icons';
 import type { CatalogSearchQuery, CatalogSearchResult } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
-import { StatusTag } from '../../components/ui';
+import { EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
-import { catalogQueryCopy, CATALOG_QUERY_MAX_LENGTH, CATALOG_QUERY_PAGE_SIZE_OPTIONS } from './query-copy';
+import { catalogQueryCopy as copy, CATALOG_QUERY_MAX_LENGTH, CATALOG_QUERY_PAGE_SIZE_OPTIONS } from './query-copy';
 import { formatCatalogWeight } from './query-display';
 import { CatalogExportButton } from './export-button';
 import { catalogReadCopy } from './export-copy';
@@ -13,97 +13,151 @@ type SearchItem = CatalogSearchResult['items'][number];
 
 interface SearchTableProps {
   query: CatalogSearchQuery;
+  draft: string;
   result?: CatalogSearchResult;
   loading: boolean;
   error: unknown;
+  conflict: boolean;
+  unpublished: boolean;
+  onDraftChange: (value: string) => void;
   onSearch: (query: string) => void;
+  onClear: () => void;
   onPage: (page: number, pageSize: number) => void;
-  onTrace: (barcode: string) => void;
+  onTrace: (barcode: string, trigger?: HTMLElement) => void;
   onRetry: () => void;
+  onRefresh: () => void | Promise<void>;
+  refreshing: boolean;
   ownerCode: string;
   ownerVersionNo?: number | null;
 }
 
 export function DirectorySearchTable(props: SearchTableProps) {
+  const versionLabel = props.ownerVersionNo
+    ? copy.currentOwnerVersion(props.ownerVersionNo)
+    : copy.currentOwnerStanding(props.ownerVersionNo);
+  const exportQuery =
+    !props.unpublished && !props.conflict && !props.error && props.result?.version && props.result.total > 0
+      ? {
+          q: props.query.q,
+          versionId: props.result.version.versionId,
+          ownerCode: props.ownerCode,
+        }
+      : null;
   return (
-    <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
-      <SearchToolbar {...props} />
+    <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
+      <div>
+        <SectionTitle title={copy.searchTitle} />
+        <Typography.Text type="secondary">{copy.searchSubtitle}</Typography.Text>
+      </div>
+      <Space wrap size={spacing[8]} style={{ width: '100%' }}>
+        <Input.Search
+          aria-label={copy.searchLabel}
+          placeholder={copy.searchPlaceholder}
+          maxLength={CATALOG_QUERY_MAX_LENGTH}
+          value={props.draft}
+          disabled={props.unpublished}
+          allowClear
+          loading={props.loading}
+          onChange={(event) => props.onDraftChange(event.target.value)}
+          onSearch={props.onSearch}
+          style={{ width: 'min(480px, 100%)' }}
+        />
+        {!props.unpublished && props.result && !props.conflict && !props.error && (
+          <StatusTag status={versionLabel} type="processing" />
+        )}
+        <CatalogExportButton
+          query={exportQuery}
+          disabled={
+            props.unpublished || props.loading || Boolean(props.error) || props.conflict || !props.result?.total
+          }
+        />
+      </Space>
+      <Typography.Text type="secondary">{copy.searchMappingHint}</Typography.Text>
+      {props.unpublished && <EmptyState description={copy.searchUnpublished} />}
       {Boolean(props.error) && (
         <RequestError
           type="error"
           error={props.error}
-          action={<Button onClick={props.onRetry}>{catalogQueryCopy.retrySearch}</Button>}
+          action={<Button onClick={props.onRetry}>{copy.retrySearch}</Button>}
         />
       )}
-      <Table<SearchItem>
-        rowKey="barcode"
-        columns={searchColumns(props.onTrace, props.result?.version?.versionId, props.ownerVersionNo)}
-        dataSource={props.error ? [] : props.result?.items}
-        loading={props.loading}
-        locale={{ emptyText: catalogQueryCopy.searchEmpty }}
-        pagination={{
-          current: props.query.page,
-          pageSize: props.query.pageSize,
-          pageSizeOptions: [...CATALOG_QUERY_PAGE_SIZE_OPTIONS],
-          showSizeChanger: true,
-          showTotal: catalogQueryCopy.total,
-          total: props.result?.total ?? 0,
-          onChange: props.onPage,
-        }}
-      />
-    </Space>
-  );
-}
-
-function SearchToolbar({ query, result, loading, error, onSearch, ownerCode, ownerVersionNo }: SearchTableProps) {
-  return (
-    <Space wrap size={spacing[8]} style={{ width: '100%' }}>
-      <Input.Search
-        aria-label={catalogQueryCopy.searchLabel}
-        placeholder={catalogQueryCopy.searchPlaceholder}
-        maxLength={CATALOG_QUERY_MAX_LENGTH}
-        allowClear
-        autoFocus
-        loading={loading}
-        defaultValue={query.q}
-        onSearch={onSearch}
-        style={{ width: 'min(480px, 100%)' }}
-      />
-      {result?.version && (
-        <StatusTag
-          status={
-            ownerVersionNo
-              ? catalogQueryCopy.currentOwnerVersion(ownerVersionNo)
-              : catalogQueryCopy.currentVersion(result.version.versionId)
+      {props.conflict && (
+        <Alert
+          type="warning"
+          showIcon
+          title={copy.lookupConflict}
+          description={copy.lookupConflictHint}
+          action={
+            <Button loading={props.refreshing} onClick={() => void props.onRefresh()}>
+              {copy.refreshAndQuery}
+            </Button>
           }
-          type="processing"
         />
       )}
-      <CatalogExportButton
-        query={result?.version ? { q: query.q, versionId: result.version.versionId, ownerCode } : null}
-        disabled={loading || !!error || !result?.total}
-      />
+      {!props.unpublished && !props.error && !props.conflict && (
+        <Table<SearchItem>
+          rowKey="barcode"
+          columns={searchColumns(
+            props.onTrace,
+            props.ownerVersionNo,
+            props.result?.version?.versionId,
+          )}
+          dataSource={props.result?.items ?? []}
+          loading={props.loading}
+          locale={{
+            emptyText: props.loading
+              ? ' '
+              : props.result?.total === 0
+                ? props.query.q.trim()
+                  ? (
+                      <EmptyState
+                        description={copy.searchEmpty}
+                        action={
+                          <Button size="small" onClick={props.onClear}>
+                            {copy.searchClear}
+                          </Button>
+                        }
+                      />
+                    )
+                  : <EmptyState description={copy.searchNoEntries} />
+                : null,
+          }}
+          pagination={
+            props.result
+              ? {
+                  current: props.query.page,
+                  pageSize: props.query.pageSize,
+                  pageSizeOptions: [...CATALOG_QUERY_PAGE_SIZE_OPTIONS],
+                  showSizeChanger: true,
+                  showTotal: copy.total,
+                  total: props.result.total,
+                  onChange: props.onPage,
+                }
+              : false
+          }
+        />
+      )}
     </Space>
   );
 }
 
 function searchColumns(
-  onTrace: (barcode: string) => void,
-  versionId?: number,
+  onTrace: (barcode: string, trigger?: HTMLElement) => void,
   ownerVersionNo?: number | null,
+  versionId?: number,
 ): TableColumnsType<SearchItem> {
   return [
     {
-      title: catalogQueryCopy.barcode,
+      title: copy.barcode,
       dataIndex: 'barcode',
       render: (_: string, row) => (
         <Space size={spacing[4]}>
-          <span>{row.barcode}</span>
-          <Tooltip trigger={['hover', 'focus']} title={`${catalogQueryCopy.traceAction} ${row.barcode}`}>
+          <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{row.barcode}</span>
+          <Tooltip trigger={['hover', 'focus']} title={`${copy.traceAction} ${row.barcode}`}>
             <Button
-              aria-label={`${catalogQueryCopy.traceAction} ${row.barcode}`}
+              aria-label={`${copy.traceAction} ${row.barcode}`}
               icon={<HistoryOutlined />}
-              onClick={() => onTrace(row.barcode)}
+              onClick={(event) => onTrace(row.barcode, event.currentTarget)}
               type="text"
             />
           </Tooltip>
@@ -111,15 +165,15 @@ function searchColumns(
       ),
     },
     {
-      title: catalogQueryCopy.spec,
+      title: copy.spec,
       dataIndex: 'sourceSpec',
-      render: (spec: string | null) => spec ?? catalogQueryCopy.noSpec,
+      render: (spec: string | null) => <span style={{ overflowWrap: 'anywhere' }}>{spec ?? copy.noSpec}</span>,
     },
     { title: catalogReadCopy.weight, dataIndex: 'weightGrams', render: formatCatalogWeight, align: 'right' },
     {
       title: catalogReadCopy.version,
       render: () =>
-        ownerVersionNo ? `v${ownerVersionNo}` : versionId ? catalogReadCopy.versionLabel(versionId) : '—',
+        ownerVersionNo ? `v${ownerVersionNo}` : versionId ? copy.versionUnknown : '—',
     },
   ];
 }

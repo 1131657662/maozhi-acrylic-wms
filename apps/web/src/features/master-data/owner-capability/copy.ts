@@ -2,7 +2,8 @@ import { productFieldLabels } from '@wms/contracts';
 
 export const ownerCapabilityCopy = {
   entry: '作业设置',
-  title: (ownerName: string) => `${ownerName} · 作业设置`,
+  title: (ownerName: string, versionNo: number | null) =>
+    versionNo === null ? `${ownerName} · 作业设置 · 尚未配置` : `${ownerName} · 作业设置 · 当前 v${versionNo}`,
   drawerSize: 'min(960px, 100%)',
   readOnly: '仓管员只能查看作业设置；保存并生效仅管理员可操作。',
   current: '当前生效',
@@ -67,6 +68,18 @@ export const ownerCapabilityCopy = {
   previewChanges: (sections: string[]) => `将变更：${sections.join('、')}`,
   previewIssues: '检查问题',
   previewSaveHint: '保存会新建版本并立即生效；不会修改历史版本或已建单据。',
+  unsavedTitle: '放弃未保存的作业设置修改？',
+  unsavedHint: '当前修改尚未保存，关闭后不会生效；可选择继续编辑。',
+  abandon: '放弃修改',
+  keepEditing: '继续编辑',
+  footerChanges: (count: number) => `待生效变更 ${count} 项`,
+  footerNoChange: '与当前生效版本一致',
+  footerNoteOnly: '仅修改版本说明：需同时调整配置才能保存为新版本',
+  footerIssues: '存在检查问题，暂不能保存',
+  conflictTitle: '作业设置已被其他人更新',
+  conflictHint: '已保留你的输入；请刷新到最新版本后重新核对差异再保存。',
+  refreshLatest: '刷新最新设置',
+  refreshing: '正在刷新',
   save: '保存并生效',
   saving: '保存中',
   confirmTitle: '确认保存货主作业设置？',

@@ -54,7 +54,13 @@ test('B6a-num 三类基础资料系统发号、只读编码、改名、复制与
       await row.getByRole('button', { name: '复制编码' }).click();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(item.code);
     }
-    await row.getByRole('button', { name: '编辑', exact: true }).click();
+    // P23 A：客户/货主行编辑进「更多」；仓库行保留内联编辑；可访问名均带业务名称。
+    if (catalog === 'warehouses') {
+      await row.getByRole('button', { name: `编辑 ${name}`, exact: true }).click();
+    } else {
+      await row.getByRole('button', { name: `更多 ${name}`, exact: true }).click();
+      await page.getByRole('menuitem', { name: `编辑 ${name}` }).click();
+    }
     await expect(dialog.getByRole('textbox', { name: '编码', exact: true })).toHaveCount(0);
     await dialog.getByLabel('名称', { exact: true }).fill(`${name}已改名`);
     await dialog.getByRole('button', { name: /保\s*存/ }).click();

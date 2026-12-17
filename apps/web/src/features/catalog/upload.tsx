@@ -1,7 +1,7 @@
 import { businessCopy } from '../../business-copy';
 import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
-import { Alert, Button, Space, Upload } from 'antd';
+import { Alert, Button, Space, Typography, Upload } from 'antd';
 import { ProForm, ProFormSelect } from '@ant-design/pro-components';
 import type { CatalogUploadResult, OwnerCatalogConfig } from '@wms/contracts';
 import { useUpload } from './use-upload';
@@ -17,12 +17,16 @@ export function CatalogUpload({
   capabilityVersionNo,
   onCandidate,
   hasCandidate,
+  disabled = false,
+  disabledReason,
 }: {
   ownerCode: string;
   catalogConfig?: OwnerCatalogConfig;
   capabilityVersionNo?: number | null;
   onCandidate: (result: CatalogUploadResult) => void;
   hasCandidate: boolean;
+  disabled?: boolean;
+  disabledReason?: string | null;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [encoding, setEncoding] = useState('gb18030');
@@ -30,10 +34,19 @@ export function CatalogUpload({
   const lock = useSubmitLock();
   const run = (rebuildOfVersionId?: number) =>
     lock.run(async () => {
+      if (disabled) return;
       if (file) return upload({ ownerCode, file, encoding, rebuildOfVersionId }, { onSuccess: onCandidate });
     });
   return (
     <ProForm submitter={false} layout="vertical" initialValues={{ encoding: 'gb18030' }}>
+      {disabled && (
+        <Alert
+          type="warning"
+          showIcon
+          title={disabledReason ?? '当前不能上传候选目录'}
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {catalogConfig && (
         <Alert
           type="info"
@@ -43,10 +56,13 @@ export function CatalogUpload({
           style={{ marginBottom: 16 }}
         />
       )}
+      <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+        商品归属只按该货主配置的商品编码列匹配；未配置商品编码列或未匹配时为未映射（仅参考重量/预填）；不按条码前缀推断商品编码。
+      </Typography.Text>
       <SnapshotFields
         file={file}
         encoding={encoding}
-        pending={lock.busy}
+        pending={lock.busy || disabled}
         onFile={(value) => {
           setFile(value);
           reset();
@@ -59,11 +75,13 @@ export function CatalogUpload({
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         {error && <RequestError type="error" showIcon error={error} description={businessCopy.catalogUpload1} />}
         <UploadErrors error={error} />
-        {result?.duplicate && <DuplicateNotice result={result} pending={lock.busy} onRebuild={run} />}
+        {result?.duplicate && (
+          <DuplicateNotice result={result} pending={lock.busy} disabled={disabled} onRebuild={run} />
+        )}
         <Button
           type={hasCandidate ? 'default' : 'primary'}
           loading={lock.busy}
-          disabled={!file || lock.busy}
+          disabled={!file || lock.busy || disabled}
           onClick={() => {
             void run().catch(() => undefined);
           }}
@@ -115,10 +133,12 @@ function SnapshotFields({ file, encoding, pending, onFile, onEncoding }: Snapsho
 function DuplicateNotice({
   result,
   pending,
+  disabled,
   onRebuild,
 }: {
   result: CatalogUploadResult;
   pending: boolean;
+  disabled: boolean;
   onRebuild: (id?: number) => Promise<unknown>;
 }) {
   const modal = useLockedConfirm();
@@ -147,7 +167,7 @@ function DuplicateNotice({
       }
       action={
         admin ? (
-          <Button onClick={rebuild} disabled={pending}>
+          <Button onClick={rebuild} disabled={pending || disabled}>
             仍需重建
           </Button>
         ) : undefined

@@ -1,5 +1,5 @@
 import { DatabaseOutlined } from '@ant-design/icons';
-import { Tabs } from 'antd';
+import { Tabs, theme } from 'antd';
 import { Navigate, useLocation, useSearchParams } from '@umijs/max';
 import type { ReactNode } from 'react';
 import { VehicleTable } from './vehicle-table';
@@ -9,6 +9,7 @@ import { CatalogTable } from './catalog-table';
 import { ProductsView } from './products-view';
 import { PageShell } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
+import { fontSize } from '../../theme/design-tokens';
 import { useMasterSummary } from './insights';
 import { MasterGlobalSearch } from './master-global-search';
 import { MasterTabLabel } from './master-tab-label';
@@ -37,6 +38,13 @@ function resolveQuality(value: string | null): MasterListQuery['quality'] {
 export function MasterDataPage() {
   const [search, setSearch] = useSearchParams();
   const { hash } = useLocation();
+  // P23 repair F-01：外部导航签名剔除 productId/view（批次抽屉开合不重置商品列表筛选/页码）；
+  // tab/keyword/quality/其它查询参数或 hash 变化才视为新视图。
+  const navigationParams = new URLSearchParams(search);
+  navigationParams.delete('productId');
+  navigationParams.delete('view');
+  const navigationKey = `${navigationParams.toString()}#${hash}`;
+  const { token } = theme.useToken();
   const tabParam = search.get('tab');
   if (tabParam === 'custom-fields') {
     const params = new URLSearchParams({ tab: 'fields' });
@@ -97,6 +105,9 @@ export function MasterDataPage() {
       <Tabs
         activeKey={activeTab}
         onChange={changeTab}
+        tabBarExtraContent={
+          <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{t.tabCountScopeHint}</span>
+        }
         items={[
           ...masterCatalogs.map(({ key, label }) => ({
             key,
@@ -108,6 +119,7 @@ export function MasterDataPage() {
                   batchOpen={batchOpen}
                   keyword={keyword}
                   quality={quality}
+                  navigationKey={navigationKey}
                   onOpenBatches={(id) => setParam('productId', id)}
                   onCloseBatches={() => {
                     const params = new URLSearchParams(search);
@@ -118,14 +130,20 @@ export function MasterDataPage() {
                   onClearQuality={clearQuality}
                 />
               ) : (
-                <CatalogTable catalog={key} keyword={keyword} quality={quality} onClearQuality={clearQuality} />
+                <CatalogTable
+                  catalog={key}
+                  keyword={keyword}
+                  quality={quality}
+                  navigationKey={navigationKey}
+                  onClearQuality={clearQuality}
+                />
               ),
             ),
           })),
           {
             key: 'vehicles',
             label: <MasterTabLabel name={t.vehicles} count={countOf('vehicles')} />,
-            children: body(<VehicleTable keyword={keyword} />),
+            children: body(<VehicleTable keyword={keyword} navigationKey={navigationKey} />),
           },
         ]}
       />

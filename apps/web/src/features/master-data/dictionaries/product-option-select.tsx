@@ -10,8 +10,8 @@ import { useMasterOptionList } from './use-option-list';
 import { dictionaryCopy as t } from './copy';
 
 /**
- * 商品表单的字典下拉（P11）：启用项 + 显式「新建字典项」；旧库未应用 058 时降级为自由文本并提示。
- * 未改动的历史自由文本保持原值，不在保存时静默清洗。
+ * 商品表单的字典下拉（P11/P23-08）：启用项 + 显式「新建字典项」；旧库未应用 058 时降级为自由文本并提示。
+ * 加载与失败分开（“正在加载”/失败原因 + 重试）；未改动的历史自由文本保持原值，不在保存时静默清洗。
  */
 export function ProductOptionSelect({
   type,
@@ -34,7 +34,8 @@ export function ProductOptionSelect({
   const query = useMasterOptionList({ type, status: 'active' });
   const options = query.data?.items ?? [];
   const notReady = query.error instanceof ApiError && query.error.status === 409;
-  const nextOrder = options.reduce((max, option) => Math.max(max, option.displayOrder), 0) + 1;
+  const loading = query.isLoading;
+  const failed = Boolean(query.error) && !notReady;
   if (notReady) {
     return (
       <Flex vertical gap={spacing[4]}>
@@ -59,10 +60,25 @@ export function ProductOptionSelect({
         disabled={disabled}
         showSearch
         allowClear
-        loading={query.isLoading}
-        placeholder={query.isLoading ? t.loadFailed : undefined}
+        loading={loading}
+        status={failed ? 'error' : undefined}
+        placeholder={loading ? t.optionSelect.loading : failed ? t.optionSelect.loadFailed : undefined}
         optionFilterProp="label"
         options={options.map((option) => ({ value: option.name, label: option.name }))}
+        notFoundContent={
+          loading ? (
+            <Typography.Text type="secondary">{t.optionSelect.loading}</Typography.Text>
+          ) : failed ? (
+            <Flex vertical align="center" gap={spacing[4]} style={{ padding: spacing[8] }}>
+              <Typography.Text type="secondary">{t.optionSelect.loadFailed}</Typography.Text>
+              <Button size="small" onMouseDown={(event) => event.preventDefault()} onClick={() => void query.refetch()}>
+                {t.optionSelect.retry}
+              </Button>
+            </Flex>
+          ) : options.length === 0 ? (
+            <Typography.Text type="secondary">{t.optionSelect.noOptions}</Typography.Text>
+          ) : undefined
+        }
         onChange={(next) => onChange?.(next ?? null)}
         popupRender={(menu) =>
           admin ? (
@@ -86,7 +102,6 @@ export function ProductOptionSelect({
         <OptionEditor
           type={type}
           editing={null}
-          nextOrder={nextOrder}
           onClose={() => setCreating(false)}
           onSaved={(option: MasterOption) => {
             setCreating(false);

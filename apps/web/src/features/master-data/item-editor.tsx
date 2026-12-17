@@ -13,6 +13,7 @@ import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
 import { CustomFieldForm } from '../custom-fields/fields';
 import { CustomFieldHistory } from '../custom-fields/values';
 import { customFieldPayload } from '../custom-fields/format';
+import { useRestoreFocus } from './use-restore-focus';
 
 interface ItemEditorProps {
   catalog: MasterCatalog;
@@ -30,6 +31,7 @@ export function NewItemButton({ onClick }: { onClick: () => void }) {
 }
 
 export function ItemEditor({ catalog, editing, onClose, onSaved }: ItemEditorProps) {
+  useRestoreFocus();
   const { message } = App.useApp();
   const create = useCreateMasterItem();
   const update = useUpdateMasterItem();
