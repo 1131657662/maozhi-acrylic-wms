@@ -1,5 +1,7 @@
 # P21 入出库柜号功能优化 · 验收方案（P21_ACCEPTANCE）
 
+> **合并/预览状态（2026-12-17）**：用户批准候选 `8a6fbf65` 以 `--no-ff` 合并 master 并 push；merge commit **`1c05015c`**（master=origin/master，工作区干净）；本机常驻预览已在 master `1c05015c` 重建（Web `http://127.0.0.1:5174`、API `http://127.0.0.1:4311`、库 `maozhi_preview_ee33f6c8441a55c0`、账号 owner/克隆带入），迁移 **061 已应用**（`outbound_trips.container_no` 可空、历史 8 条 trips 全 NULL 未回填）；L3 R2 通过（`8a6fbf65`：完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky，详见 `.local/p21-test-ledger.md`）；FL-05 关闭、FL-09/FL-20 保持 OPEN（未使用例外）；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动、计费不做。
+>
 > 状态：**实现/独立验证/评审/视觉完成；T7 L2 pass（t34）/ T9 视觉 pass（t37，F-01/F-02 关闭）/ T8 终审 pass（t39）已记录；§3 A/B 验收矩阵 78 行已按证据更新为「已执行·通过」/「已执行·部分」并注明边界；**L3 R1 已执行·未通过（`d2c3340b`；`DECISION_LOG` P21-23；原始数字与 8 失败分类见 §11）；修复提交 `36f7483b`（T8 t42–t45 pass、T7 t51 定向 pass、五项定向关闭）；完整 L3 R2 待新候选（用户 2026-12-17 已提前授权直接跑）**；FL-09/FL-20 保持 OPEN、例外须用户针对组合候选明确批准；未合并、未推送、未重建预览；未最终验收、不写验收/L3 通过。** 本轮 T10 R1 收口只改 docs 与 `.local` 报告/台账，未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；L3 数字/结论只落 `.local/p21-test-ledger.md` 与用户报告。
 >
 > 批次：**P21（入出库柜号功能优化）**；范围 = 用户确认书的 **A+B**，**C 后续**，计费/费用快照/按柜收费/计费预留不做。配套规格：[P21_SPEC.md](P21_SPEC.md)；决策：[DECISION_LOG.md](DECISION_LOG.md) P21；批次：[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P21。
