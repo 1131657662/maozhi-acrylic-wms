@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Space, Table, Typography, Upload } from 'antd';
 import { CloudUploadOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
-import { listTime, type CatalogTemplate, type CatalogTemplateValidation } from '@wms/contracts';
+import {
+  listTime,
+  type CatalogTemplate,
+  type CatalogTemplateValidation,
+  type CatalogUploadResult,
+} from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { ApiError } from '../../api/client';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
@@ -13,6 +18,9 @@ import { catalogP24Keys, catalogP24Paths, applyTemplate, createTemplate, validat
 import { useCatalogP24Command } from './p24-command';
 import { downloadCatalogFile, templateDownloadName, templateErrorDownloadNames } from './p24-download';
 import { catalogQueryCopy } from './query-copy';
+import { catalogProductDisplayText } from './product-display';
+import { CandidateRebuild } from './candidate-rebuild';
+import { useIsAdmin } from '../auth/role-gate';
 
 function maskDigest(value: string | null | undefined): string {
   return value ? `${value.slice(0, 12)}…` : '—';
@@ -23,14 +31,17 @@ export function CatalogTemplateSection({
   versionId,
   template,
   onTemplate,
+  onRebuilt,
 }: {
   ownerCode: string;
   versionId: number | null;
   template: CatalogTemplate | null;
   onTemplate: (template: CatalogTemplate | null) => void;
+  onRebuilt?: (result: CatalogUploadResult) => void;
 }) {
   const { message } = App.useApp();
   const modal = useLockedConfirm();
+  const admin = useIsAdmin();
   const [file, setFile] = useState<File | null>(null);
   const [validation, setValidation] = useState<CatalogTemplateValidation | null>(null);
   const [applied, setApplied] = useState<{ groups: number; barcodes: number; errors: number } | null>(null);
@@ -69,6 +80,7 @@ export function CatalogTemplateSection({
   }
 
   const currentRevision = candidate.data?.candidateRevision;
+  const stale = candidate.data?.workflowStage === 'stale';
   const revisionMatches = Boolean(
     validation && currentRevision !== undefined && validation.baseRevision === currentRevision,
   );
@@ -79,7 +91,7 @@ export function CatalogTemplateSection({
       template.sourceKeyDefSha256 === validation.sourceKeyDefSha256 &&
       template.templateVersion === validation.templateVersion,
   );
-  const canApply = Boolean(validation?.canApply && revisionMatches && hardContextMatches);
+  const canApply = Boolean(validation?.canApply && revisionMatches && hardContextMatches && !stale);
 
   async function runValidate() {
     if (!template || !file) return;
@@ -98,7 +110,7 @@ export function CatalogTemplateSection({
     }
   }
   function confirmApply() {
-    if (!template || !validation) return;
+    if (!template || !validation || stale) return;
     const { summary } = validation;
     modal.confirm({
       title: copy.templateApplyTitle,
@@ -182,6 +194,20 @@ export function CatalogTemplateSection({
         >
           <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
             <Alert type="info" showIcon title={copy.templateContextHint} description={copy.hint} />
+            {stale && (
+              <Alert
+                data-testid="catalog-stale-notice"
+                type="warning"
+                showIcon
+                title={copy.staleNoticeTitle}
+                description={copy.staleNoticeHint}
+                action={
+                  admin && onRebuilt ? (
+                    <CandidateRebuild versionId={versionId} onCandidate={onRebuilt} />
+                  ) : undefined
+                }
+              />
+            )}
             {generate.error && <RequestError type="error" error={generate.error} />}
             {template ? (
               <Space wrap size={spacing[8]} data-testid="catalog-template-context">
@@ -314,7 +340,7 @@ export function CatalogTemplateSection({
                     rowKey={(row) => row.sourceKeySha256}
                     pagination={false}
                     dataSource={validation.conflicts}
-                    scroll={{ x: 760 }}
+                    scroll={{ x: 1080 }}
                     columns={[
                       {
                         title: copy.templateGroup,
@@ -322,6 +348,21 @@ export function CatalogTemplateSection({
                           row.sourceFields.map((field) => `${field.label}：${field.value ?? '—'}`).join(' · '),
                       },
                       { title: copy.templateRowNo, render: (_, row) => row.rows.join('、') },
+                      {
+                        title: copy.templateTarget,
+                        render: (_, row) =>
+                          row.targets
+                            .map((target) =>
+                              catalogProductDisplayText({
+                                code: target.systemProductCode,
+                                name: target.name,
+                                model: target.model,
+                                externalCode: target.externalCode,
+                              }),
+                            )
+                            .filter(Boolean)
+                            .join('；') || '—',
+                      },
                       { title: copy.templateReason, dataIndex: 'reason' },
                     ]}
                   />
@@ -344,7 +385,12 @@ export function CatalogTemplateSection({
                         title: copy.templateTarget,
                         render: (_, row) =>
                           row.target
-                            ? [row.target.name, row.target.model, row.target.externalCode].filter(Boolean).join(' · ')
+                            ? catalogProductDisplayText({
+                                code: row.target.systemProductCode,
+                                name: row.target.name,
+                                model: row.target.model,
+                                externalCode: row.target.externalCode,
+                              }) || '—'
                             : '—',
                       },
                       { title: copy.templateReason, dataIndex: 'reason' },
@@ -357,7 +403,7 @@ export function CatalogTemplateSection({
                 <Space wrap size={spacing[8]}>
                   <Button
                     type="primary"
-                    disabled={!canApply || apply.isPending}
+                    disabled={!canApply || apply.isPending || stale}
                     loading={apply.isPending}
                     onClick={confirmApply}
                   >
@@ -366,6 +412,7 @@ export function CatalogTemplateSection({
                   {!validation.canApply && (
                     <Typography.Text type="secondary">{copy.templateNoPassed}</Typography.Text>
                   )}
+                  {stale && <Typography.Text type="secondary">{copy.staleReadonly}</Typography.Text>}
                   {apply.error && <RequestError type="error" error={apply.error} description={copy.templateRevisionChanged} />}
                 </Space>
               </>

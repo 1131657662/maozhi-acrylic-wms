@@ -8,6 +8,11 @@ import { catalogKeys } from './keys';
 import { EmptyState } from '../../components/ui';
 import { catalogReadCopy as copy } from './export-copy';
 import { catalogVersionLabel, formatCatalogWeight } from './query-display';
+import { catalogMappingStatusLabel } from './query-display';
+import {
+  catalogProductCodeChanged,
+  catalogProductDisplayText,
+} from './product-display';
 
 const weight = (grams: number | null) =>
   grams === null ? '—' : formatCatalogWeight(grams);
@@ -44,27 +49,38 @@ const columns: ProColumns<CatalogDiffRow>[] = [
   },
   {
     title: copy.productChange,
-    width: 260,
-    render: (_, row) =>
-      row.productChanged ? (
+    width: 300,
+    render: (_, row) => {
+      const oldText = catalogProductDisplayText({
+        name: row.oldProductName,
+        model: row.oldProductModel,
+        code: row.oldProductCode,
+        externalCode: row.oldProductExternalCode,
+      });
+      const newText = catalogProductDisplayText({
+        name: row.newProductName,
+        model: row.newProductModel,
+        code: row.newProductCode,
+        externalCode: row.newProductExternalCode,
+      });
+      const codeChanged = catalogProductCodeChanged(row.oldProductCode, row.newProductCode);
+      if (!row.productChanged && !codeChanged && oldText === newText) return '—';
+      return (
         <>
-          {row.oldProductName ?? copy.productUnmapped}
-          {row.oldProductModel ? ` · ${row.oldProductModel}` : ''}
-          <br />→ {row.newProductName ?? copy.productUnmapped}
-          {row.newProductModel ? ` · ${row.newProductModel}` : ''}
+          <span style={{ overflowWrap: 'anywhere' }}>{oldText || copy.productUnmapped}</span>
+          <br />→ <span style={{ overflowWrap: 'anywhere' }}>{newText || copy.productUnmapped}</span>
         </>
-      ) : (
-        '—'
-      ),
+      );
+    },
   },
   {
     title: copy.mappingChange,
-    width: 180,
+    width: 220,
     render: (_, row) =>
       row.oldMappingStatus || row.newMappingStatus ? (
         <>
-          {row.oldMappingStatus ?? '—'}
-          <br />→ {row.newMappingStatus ?? '—'}
+          {row.oldMappingStatus ? catalogMappingStatusLabel(row.oldMappingStatus) : '—'}
+          <br />→ {row.newMappingStatus ? catalogMappingStatusLabel(row.newMappingStatus) : '—'}
         </>
       ) : (
         '—'

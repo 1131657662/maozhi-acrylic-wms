@@ -195,6 +195,48 @@ export const catalogImportCopy = {
   } as Record<string, string>,
   recoverFromTask: '上传结果以任务记录为准；解析失败任务已保留，可重试查询。',
   ownerRequired: '请先选择货主',
+  keyImpactTitle: '来源键影响预演（只读）',
+  keyImpactHint: '预演基于货主当前已发布目录的旧来源键组，按目标规则重新计算新键；只读，不写映射、不改目录。',
+  keyImpactLoading: '正在预演来源键影响…',
+  keyImpactFailed: '无法读取来源键影响预演，请重试；完成预演前不能启用规则。',
+  keyImpactRetry: '重试预演',
+  keyImpactCurrentVersion: (label: string) => `当前已发布目录：${label}`,
+  keyImpactNoHead: '货主尚无已发布目录：没有可预演的旧组；启用后新上传按新规则解析。',
+  keyImpactOldNew: (oldGroups: number, newGroups: number, barcodes: number) =>
+    `旧组 ${oldGroups} 组 · 新组 ${newGroups} 组 · 条码 ${barcodes} 条`,
+  keyImpactSplits: (oldGroups: number, newGroups: number, barcodes: number) =>
+    `分裂（1→多）：旧组 ${oldGroups} 组 → 新组 ${newGroups} 组，条码 ${barcodes} 条`,
+  keyImpactMerges: (newGroups: number, oldGroups: number, barcodes: number) =>
+    `合并（多→1）：旧组 ${oldGroups} 组 → 新组 ${newGroups} 组，条码 ${barcodes} 条`,
+  keyImpactSafe: (groups: number, barcodes: number) => `可安全迁移 ${groups} 组 / ${barcodes} 条码`,
+  keyImpactConflict: (groups: number, barcodes: number) => `冲突 ${groups} 组 / ${barcodes} 条码（不自动迁移）`,
+  keyImpactUnmapped: (groups: number, barcodes: number) =>
+    `新组无旧映射 ${groups} 组 / ${barcodes} 条码（不自动给商品，留给上传或人工对应）`,
+  keyImpactUnmappable: (groups: number, barcodes: number) =>
+    `不可计算 ${groups} 组 / ${barcodes} 条码（旧条目缺少来源信息，不猜测）`,
+  keyImpactNoHeadVersion: '尚无已发布目录',
+  keyImpactNoChange: '来源键定义未变化：无需迁移；若仅列位置/表头变化，可在下方确认等价以保留既有映射。',
+  keyImpactChangedTag: '来源键定义已变化',
+  keyImpactUnchangedTag: '来源键定义未变化',
+  keyImpactChangedTitle: '来源键定义已变化',
+  keyImpactChangedHint:
+    '未勾选确认时不会迁移任何映射（可安全迁移的旧映射将跳过）；勾选确认后仅迁移无冲突且目标一致的旧映射，冲突组与新组无旧映射不自动套用。',
+  keyImpactConfirm: '确认迁移无冲突旧映射到新来源键（不自动套用冲突组）',
+  keyImpactConflictTitle: '冲突样例（不自动迁移）',
+  keyImpactConflictFields: '旧来源信息',
+  keyImpactConflictOldGroups: '旧组数',
+  keyImpactConflictBarcodes: '条码数',
+  keyImpactConflictReason: '冲突原因',
+  keyImpactConflictTruncated: '冲突样例较多，仅显示部分；其余按计数处理。',
+  keyImpactActivateBlocked: '请先完成只读预演再启用规则',
+  keyImpactSourceFieldLabels: {
+    description: '描述',
+    productName: '品名',
+    productCode: '商品编码',
+    model: '规格/型号',
+    batch: '批号',
+    grade: '等级',
+  } as Record<string, string>,
 };
 
 export const catalogTemplateCopy = {
@@ -220,6 +262,10 @@ export const catalogTemplateCopy = {
   templateContextRevision: '候选修订',
   templateContextOk: '上下文已核对',
   templateContextChanged: '上下文已变化',
+  staleNoticeTitle: '候选已过期（需重新核对）',
+  staleNoticeHint:
+    '当前候选已过期：模板仍可下载与预览检查，但不能应用通过项；请管理员重建候选后重新核对。服务端仍会拒绝过期应用。',
+  staleReadonly: '候选已过期：暂不能应用通过项，请先由管理员重建候选。',
   templateRunRevision: '检查时候选修订',
   templateRows: '检查结果',
   templatePassed: '通过',
@@ -329,6 +375,12 @@ export const catalogGroupsCopy = {
     name_model_exact: '名称/规格唯一命中',
     group_inherited: '同组已有条码继承',
   } as Record<string, string>,
+  staleNoticeTitle: '候选已过期（需重新核对）',
+  staleNoticeHint:
+    '目录基准、规则或他人修改已变化：当前来源商品对应只读，映射/批量确认/清空/提交均不可用；请管理员重建候选后重新核对。服务端仍会拒绝过期写入。',
+  staleReadonly: '候选已过期：映射草稿只读，请先由管理员重建候选。',
+  staleServerConflict:
+    '候选可能已被他人修改或已过期：本次输入与已选组已保留；请刷新核对原值与当前值，按提示重建或重新对应后再提交。',
   revisionConflict: '候选已被他人或另一次操作修改，本次输入已保留；请刷新核对原值与当前值后重试。',
   stale: '候选已过期（目录基准或规则已变化），需重新核对；不会自动覆盖他人结果。',
   conflictHint: '同码历史归属与本次目标不同：普通更新阻断，请转纠错或修正文件。',
@@ -487,6 +539,8 @@ export const catalogPublishCopy = {
   queriedPending: '查询结果：仍待处理，当前目录未切换；请稍后再查。',
   queriedUnavailable: '暂时无法确认原发布结果，请稍后重试查询。',
   notPublishableStale: '候选已过期（目录基准、规则或他人修改），需重新核对后再发布。',
+  staleRebuildHint: '可重建候选（从当前目录/文件新建候选并保留旧候选）后重新核对；过期状态不会自动覆盖他人结果。',
+  staleOperatorHint: '候选已过期，仓管员不能发布或提交；请联系管理员重建候选后重新核对。',
   scopeDetail: (scope: string) => `本次范围：${scope}`,
 };
 

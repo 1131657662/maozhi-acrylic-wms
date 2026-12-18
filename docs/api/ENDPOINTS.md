@@ -76,6 +76,9 @@
 | POST | /api/v1/outbound/{id}/scan-records | web | 按当前货主当前目录有效映射与本单选中有效计划行计入清点记录，不扣库存；未映射/歧义/错商品/跨货主/同品多行缺 lineId 拒绝 |
 | POST | /api/v1/outbound/{id}/scan-records/batch | web | 逐条独立提交，允许同批多商品与部分成功 |
 | DELETE | /api/v1/outbound/{id}/scan-records/{recordId} | web | 仅未确认时撤销；保留原始证据 |
+| GET | /api/v1/outbound/{id}/review-marks | web | P24 待核对列表（按单据，默认 pending）：返回 markId/subjectKind/subjectId/barcode/reasonCode/reasonText/note/status/subjectActive/actions；只读 |
+| POST | /api/v1/outbound/{id}/review-marks/{markId}/close | web | P24 手动处理待核对标记（Web operator/admin）：status=resolved|dismissed + note；subject 仍 active 时 409 拒绝；状态与 catalog.review 审计同事务 |
+| GET | /api/v1/catalog/review-marks | web | P24 待核对列表（按货主/状态，默认 pending）：供 Web 待核对队列；只读 |
 | GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；三端共用，不扣库存 |
 | GET | /api/v1/outbound/{id}/work-sessions/{sessionId} | any | 按作业次读取清单快照（重开核对） |
 | POST | /api/v1/outbound/{id}/work-sessions | any | 新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次 |
@@ -280,6 +283,7 @@
 | GET | /api/v1/catalog/import-rules | web | 货主导入规则列表与当前生效规则/规则头修订（P24；读=登录） |
 | POST | /api/v1/catalog/import-rules | web | 创建货主版本化导入规则草稿（admin；格式/表头/编码/分隔符/列角色/单位/规范化/来源键；幂等） |
 | POST | /api/v1/catalog/import-rules/{ruleId}/activate | web | 启用导入规则（admin）；CAS expectedRevision；仅列/表头变化且来源键定义等价时需 confirmEquivalent；返回取代关系与映射影响（不自动迁移旧组） |
+| GET | /api/v1/catalog/import-rules/{ruleId}/key-impact | web | 规则来源键变化影响只读预演（登录态读）：按货主当前已发布 head 的旧键组与目标规则来源键重算 1→N 分裂、N→1 合并、旧映射冲突、可安全迁移/新组无映射/不可计算计数；不写映射、不改目录 |
 | GET | /api/v1/catalog/uploads | web | 上传/解析任务恢复列表（ownerCode 必填；支持 status/limit；成功/失败任务均可查） |
 | GET | /api/v1/catalog/candidates/{versionId} | web | 候选详情：进程阶段/候选修订/来源快照/映射计数/差异与来源组计数/参考与扫码可用发布就绪 blockers（服务端计算，前端禁用不代替门禁） |
 | GET | /api/v1/catalog/candidates/{versionId}/groups | web | 来源组服务端分页/筛选/搜索（已确认映射/首次唯一候选/无候选/歧义/归属冲突/待核对/失效）；返回组数、影响条码数与完整目标商品；空规格只匹配空规格 |

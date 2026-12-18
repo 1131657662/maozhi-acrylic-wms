@@ -10,6 +10,7 @@ import { p24CatalogReady, p53CatalogReady } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 import { isoDate } from '../../db/dates.ts';
 import { assertOwnerCatalogReady, entryRow, head, ownerHead } from './repository.ts';
+import { businessProductCode } from './p24/products.ts';
 
 interface VersionContext {
   versionId: number;
@@ -84,7 +85,7 @@ export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
                 mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
                 productName: entry.productNameSnapshot ?? null,
                 productModel: entry.productModelSnapshot ?? null,
-                productCode: entry.productCodeSnapshot ?? null,
+                productCode: businessProductCode(entry.productCodeSnapshot),
                 productExternalCode: entry.productExternalCodeSnapshot ?? null,
                 sourceGroupKey: entry.sourceGroupKey ?? null,
               }
@@ -216,7 +217,9 @@ export async function lookupCatalogBarcode(db: Database, barcode: string, ownerC
               mappingStatus,
               productName: entry.productNameSnapshot ?? null,
               productModel: entry.productModelSnapshot ?? null,
-              productCode: entry.productCodeSnapshot ?? (row.product_code == null ? null : String(row.product_code)),
+              productCode:
+                businessProductCode(entry.productCodeSnapshot) ??
+                businessProductCode(row.product_code == null ? null : String(row.product_code)),
               productExternalCode: entry.productExternalCodeSnapshot ?? null,
               sourceGroupKey: entry.sourceGroupKey ?? null,
             }
@@ -231,7 +234,7 @@ export async function lookupCatalogBarcode(db: Database, barcode: string, ownerC
             externalCode: row.product_external_code === null ? null : String(row.product_external_code),
             ...(version.p24
               ? {
-                  code: row.product_code === null ? undefined : String(row.product_code),
+                  code: businessProductCode(row.product_code == null ? null : String(row.product_code)) ?? undefined,
                   model: row.product_model === null || row.product_model === undefined ? null : String(row.product_model),
                   active: productValid,
                 }
@@ -294,12 +297,13 @@ function traceRow(row: Row) {
     mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
     productName: entry.productNameSnapshot ?? null,
     productModel: entry.productModelSnapshot ?? null,
-    productCode: entry.productCodeSnapshot ?? null,
+    productCode: businessProductCode(entry.productCodeSnapshot),
     productExternalCode: entry.productExternalCodeSnapshot ?? null,
     currentProductName: row.currentProductName === null || row.currentProductName === undefined ? null : String(row.currentProductName),
     currentProductModel: row.currentProductModel === null || row.currentProductModel === undefined ? null : String(row.currentProductModel),
-    currentProductCode:
+    currentProductCode: businessProductCode(
       row.currentProductCode === null || row.currentProductCode === undefined ? null : String(row.currentProductCode),
+    ),
     currentProductActive:
       row.currentProductActive === null || row.currentProductActive === undefined ? null : Number(row.currentProductActive) === 1,
   };

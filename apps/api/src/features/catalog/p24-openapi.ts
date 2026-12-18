@@ -15,6 +15,8 @@ import {
   catalogCorrectionListSchema,
   catalogImportRuleActivateInputSchema,
   catalogImportRuleActivateResultSchema,
+  catalogRuleKeyImpactQuerySchema,
+  catalogRuleKeyImpactSchema,
   catalogImportRuleCreateResultSchema,
   catalogImportRuleCreateSchema,
   catalogImportRuleListQuerySchema,
@@ -59,6 +61,15 @@ export const p24Operations: Operation[] = [
     response: catalogImportRuleActivateResultSchema,
     channel: 'web',
     idempotent: true,
+  },
+  {
+    method: 'get',
+    path: '/catalog/import-rules/{ruleId}/key-impact',
+    summary:
+      '规则来源键变化影响只读预演（登录态读）：按货主当前已发布 head 的旧键组与目标规则来源键重算 1→N 分裂、N→1 合并、旧映射冲突、可安全迁移/新组无映射/不可计算计数；不写映射、不改目录',
+    query: catalogRuleKeyImpactQuerySchema,
+    response: catalogRuleKeyImpactSchema,
+    channel: 'web',
   },
   {
     method: 'get',

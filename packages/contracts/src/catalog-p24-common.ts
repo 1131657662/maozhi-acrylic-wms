@@ -75,6 +75,7 @@ export const CATALOG_MAPPING_SOURCES = [
   'publish',
   'correction',
   'legacy_copy',
+  'key_migration',
 ] as const;
 export const catalogMappingSourceSchema = z.enum(CATALOG_MAPPING_SOURCES);
 export type CatalogMappingSource = z.infer<typeof catalogMappingSourceSchema>;

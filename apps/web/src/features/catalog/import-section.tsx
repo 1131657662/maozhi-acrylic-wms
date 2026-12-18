@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -23,18 +23,32 @@ import type {
   CatalogImportRuleCreate,
   CatalogP24UploadResult,
   CatalogUploadResult,
+  CatalogOwnerOverview,
 } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { catalogImportCopy as copy, catalogRecoveryCopy as recoveryCopy } from './manage-copy';
-import { catalogP24Keys, activateImportRule, createImportRule, uploadCatalogP24, type P24UploadInput } from './p24-api';
+import {
+  catalogP24Keys,
+  activateImportRule,
+  createImportRule,
+  fetchRuleKeyImpact,
+  uploadCatalogP24,
+  type P24UploadInput,
+} from './p24-api';
 import { useCatalogP24Command } from './p24-command';
 import { UploadTasks, uploadFormatLabel, uploadScopeLabel } from './upload-tasks';
 import { UploadErrors } from './upload-errors';
 import { useRebuild } from './use-rebuild';
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
+import { catalogUploadResultPresentation } from './query-display';
+import {
+  keyImpactSourceFieldsText,
+  keyMigrationConflictReasonLabel,
+  ruleActivationOutcome,
+} from './rule-activation-model';
 
 const RULE_FORMAT_OPTIONS = [
   { value: 'xlsx_v1', label: copy.formatXlsx },
@@ -297,31 +311,69 @@ function RuleList({
   const { message } = App.useApp();
   const [activating, setActivating] = useState<CatalogImportRule | null>(null);
   const [equivalent, setEquivalent] = useState(false);
+  const [confirmKeyMigration, setConfirmKeyMigration] = useState(false);
+  const [activationOutcome, setActivationOutcome] = useState<{
+    title: string;
+    lines: string[];
+    warning: boolean;
+  } | null>(null);
   const activate = useCatalogP24Command(
-    (input: { ruleId: string; expectedRevision: number; confirmEquivalent: boolean }, key: string) =>
+    (
+      input: {
+        ruleId: string;
+        expectedRevision: number;
+        confirmEquivalent: boolean;
+        confirmKeyMigration: boolean;
+      },
+      key: string,
+    ) =>
       activateImportRule(input.ruleId, {
         expectedRevision: input.expectedRevision,
         confirmEquivalent: input.confirmEquivalent,
+        confirmKeyMigration: input.confirmKeyMigration,
       }, key),
   );
+  const impact = useQuery({
+    queryKey: ['catalog-rule-key-impact', activating?.ruleId ?? 'none', ownerCode],
+    queryFn: () => fetchRuleKeyImpact(activating!.ruleId, ownerCode),
+    enabled: Boolean(activating && admin),
+    retry: false,
+  });
+  const preview = impact.data;
+  const requiresMigration = Boolean(preview?.requiresKeyMigrationConfirmation);
+  const showEquivalent = Boolean(
+    preview && !preview.requiresKeyMigrationConfirmation && preview.previousRuleId !== null,
+  );
+  const sourceFieldLabels = {
+    ...copy.keyImpactSourceFieldLabels,
+    ...Object.fromEntries((activating?.columns.attributes ?? []).map((item) => [item.fieldKey, item.label])),
+  };
   const active = rules.items.find((rule) => rule.ruleId === rules.activeRuleId) ?? null;
   async function confirmActivate() {
-    if (!activating) return;
+    if (!activating || !preview) return;
     try {
       const result = await activate.mutateAsync({
         ruleId: activating.ruleId,
         expectedRevision: rules.headRevision,
-        confirmEquivalent: equivalent,
+        confirmEquivalent: showEquivalent ? equivalent : false,
+        confirmKeyMigration: requiresMigration && confirmKeyMigration,
       });
       void message.success(copy.ruleActivated);
+      setActivationOutcome(ruleActivationOutcome(result, copy.ruleVersionLabel(activating.ruleVersion)));
       setActivating(null);
       setEquivalent(false);
-      if (result.mappingImpact.equivalentToPrevious && !result.mappingImpact.confirmedEquivalent)
-        void message.info('规则已启用（来源区分项未变）。');
+      setConfirmKeyMigration(false);
       onActivated();
     } catch {
-      /* 错误展示在弹窗内 */
+      /* 错误展示在弹窗内；保留预演、勾选与表单，可沿用原请求重试。 */
     }
+  }
+  function closeActivate() {
+    if (activate.isPending) return;
+    setActivating(null);
+    setEquivalent(false);
+    setConfirmKeyMigration(false);
+    activate.reset();
   }
   return (
     <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
@@ -350,6 +402,23 @@ function RuleList({
       )}
       {!active && (
         <Alert type="info" showIcon title={copy.ruleNone} description={copy.legacyPathHint} />
+      )}
+      {activationOutcome && (
+        <Alert
+          data-testid="catalog-rule-activation-result"
+          type={activationOutcome.warning ? 'warning' : 'success'}
+          showIcon
+          closable
+          onClose={() => setActivationOutcome(null)}
+          title={activationOutcome.title}
+          description={
+            <ul style={{ margin: 0, paddingInlineStart: spacing[16] }}>
+              {activationOutcome.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          }
+        />
       )}
       {rules.items.length === 0 ? (
         <EmptyState description={copy.ruleListEmpty} />
@@ -395,9 +464,11 @@ function RuleList({
                       rule.status === 'draft' && rule.ownerCode === ownerCode ? (
                         <Button
                           size="small"
+                          data-testid={`catalog-rule-activate-${rule.ruleVersion}`}
                           onClick={() => {
                             activate.reset();
                             setEquivalent(false);
+                            setConfirmKeyMigration(false);
                             setActivating(rule);
                           }}
                         >
@@ -413,21 +484,181 @@ function RuleList({
       <Modal
         open={Boolean(activating)}
         title={activating ? copy.ruleActivateTitle(copy.ruleVersionLabel(activating.ruleVersion)) : ''}
-        onCancel={() => setActivating(null)}
+        onCancel={closeActivate}
         onOk={() => void confirmActivate()}
         okText={copy.ruleActivateOk}
         cancelText={copy.ruleActivateCancel}
-        okButtonProps={{ loading: activate.isPending }}
-        width={600}
+        okButtonProps={{ loading: activate.isPending, disabled: !preview || impact.isFetching }}
+        cancelButtonProps={{ disabled: activate.isPending }}
+        closable={!activate.isPending}
+        keyboard={!activate.isPending}
+        maskClosable={!activate.isPending}
+        width={760}
         destroyOnHidden
       >
-        <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
-          <Alert type="warning" showIcon title={copy.ruleActivateHint} />
-          <Checkbox checked={equivalent} onChange={(event) => setEquivalent(event.target.checked)}>
-            {copy.ruleActivateEquivalent}
-          </Checkbox>
-          {activate.error && <RequestError type="error" error={activate.error} description={copy.ruleActivateFailed} />}
-        </Space>
+        <div data-testid="catalog-rule-activate-dialog">
+          <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
+            <Alert type="warning" showIcon title={copy.ruleActivateHint} />
+            <Typography.Text strong>{copy.keyImpactTitle}</Typography.Text>
+            <Typography.Text type="secondary">{copy.keyImpactHint}</Typography.Text>
+            {impact.isLoading && !preview && (
+              <Typography.Text type="secondary">{copy.keyImpactLoading}</Typography.Text>
+            )}
+            {impact.error && (
+              <RequestError
+                type="error"
+                error={impact.error}
+                description={copy.keyImpactFailed}
+                action={<Button onClick={() => void impact.refetch()}>{copy.keyImpactRetry}</Button>}
+              />
+            )}
+            {preview && (
+              <div data-testid="catalog-rule-key-impact">
+                <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
+                  <Space wrap size={spacing[8]}>
+                    <StatusTag
+                      status={copy.keyImpactCurrentVersion(
+                        preview.currentOwnerVersionNo
+                          ? `v${preview.currentOwnerVersionNo}`
+                          : copy.keyImpactNoHeadVersion,
+                      )}
+                      type={preview.currentOwnerVersionNo ? 'processing' : 'default'}
+                    />
+                    <StatusTag
+                      status={preview.sourceKeyDefinitionChanged ? copy.keyImpactChangedTag : copy.keyImpactUnchangedTag}
+                      type={preview.sourceKeyDefinitionChanged ? 'warning' : 'default'}
+                    />
+                  </Space>
+                  {preview.currentVersionId === null ? (
+                    <Alert type="info" showIcon title={copy.keyImpactNoHead} />
+                  ) : (
+                    <>
+                      <Space wrap size={spacing[8]} data-testid="catalog-key-impact-counts">
+                        <StatusTag
+                          status={copy.keyImpactOldNew(preview.totalOldGroups, preview.totalNewGroups, preview.totalBarcodes)}
+                          type="default"
+                        />
+                        <StatusTag
+                          status={copy.keyImpactSplits(
+                            preview.splits.oldGroups,
+                            preview.splits.newGroups,
+                            preview.splits.barcodes,
+                          )}
+                          type="default"
+                        />
+                        <StatusTag
+                          status={copy.keyImpactMerges(
+                            preview.merges.newGroups,
+                            preview.merges.oldGroups,
+                            preview.merges.barcodes,
+                          )}
+                          type="default"
+                        />
+                        <StatusTag
+                          status={copy.keyImpactSafe(preview.safeGroups, preview.safeBarcodes)}
+                          type="success"
+                        />
+                        <StatusTag
+                          status={copy.keyImpactConflict(preview.conflictGroups, preview.conflictBarcodes)}
+                          type={preview.conflictGroups > 0 ? 'warning' : 'default'}
+                        />
+                        <StatusTag
+                          status={copy.keyImpactUnmapped(preview.unmappedGroups, preview.unmappedBarcodes)}
+                          type="default"
+                        />
+                        {preview.unmappableGroups > 0 && (
+                          <StatusTag
+                            status={copy.keyImpactUnmappable(preview.unmappableGroups, preview.unmappableBarcodes)}
+                            type="warning"
+                          />
+                        )}
+                      </Space>
+                      {preview.unmappableGroups > 0 && (
+                        <Typography.Text type="secondary">
+                          {copy.keyImpactUnmappable(preview.unmappableGroups, preview.unmappableBarcodes)}
+                        </Typography.Text>
+                      )}
+                      {preview.conflicts.length > 0 && (
+                        <Space orientation="vertical" size={spacing[4]} style={{ width: '100%' }}>
+                          <Typography.Text strong>{copy.keyImpactConflictTitle}</Typography.Text>
+                          <Table
+                            data-testid="catalog-key-impact-conflicts"
+                            size="small"
+                            rowKey={(_, index) => String(index)}
+                            pagination={false}
+                            dataSource={preview.conflicts}
+                            scroll={{ x: 700 }}
+                            columns={[
+                              {
+                                title: copy.keyImpactConflictFields,
+                                render: (_, row) =>
+                                  keyImpactSourceFieldsText(row.sourceFields, sourceFieldLabels),
+                              },
+                              {
+                                title: copy.keyImpactConflictOldGroups,
+                                dataIndex: 'oldKeyCount',
+                                width: 90,
+                              },
+                              {
+                                title: copy.keyImpactConflictBarcodes,
+                                dataIndex: 'barcodes',
+                                width: 90,
+                              },
+                              {
+                                title: copy.keyImpactConflictReason,
+                                width: 260,
+                                render: (_, row) => keyMigrationConflictReasonLabel(row.reason),
+                              },
+                            ]}
+                          />
+                          {preview.conflictsTruncated && (
+                            <Typography.Text type="secondary">{copy.keyImpactConflictTruncated}</Typography.Text>
+                          )}
+                        </Space>
+                      )}
+                    </>
+                  )}
+                </Space>
+              </div>
+            )}
+            {preview && requiresMigration && (
+              <>
+                <Alert
+                  data-testid="catalog-key-migration-notice"
+                  type="warning"
+                  showIcon
+                  title={copy.keyImpactChangedTitle}
+                  description={copy.keyImpactChangedHint}
+                />
+                <Checkbox
+                  data-testid="catalog-confirm-key-migration"
+                  checked={confirmKeyMigration}
+                  disabled={activate.isPending}
+                  onChange={(event) => setConfirmKeyMigration(event.target.checked)}
+                >
+                  {copy.keyImpactConfirm}
+                </Checkbox>
+              </>
+            )}
+            {preview && !requiresMigration && (
+              <Alert type="info" showIcon title={copy.keyImpactNoChange} />
+            )}
+            {preview && showEquivalent && (
+              <Checkbox
+                data-testid="catalog-confirm-equivalent"
+                checked={equivalent}
+                disabled={activate.isPending}
+                onChange={(event) => setEquivalent(event.target.checked)}
+              >
+                {copy.ruleActivateEquivalent}
+              </Checkbox>
+            )}
+            {!preview && impact.isFetching && (
+              <Typography.Text type="secondary">{copy.keyImpactActivateBlocked}</Typography.Text>
+            )}
+            {activate.error && <RequestError type="error" error={activate.error} description={copy.ruleActivateFailed} />}
+          </Space>
+        </div>
       </Modal>
     </Space>
   );
@@ -473,12 +704,16 @@ function DuplicateRebuild({
 export function CatalogImportSection({
   ownerCode,
   ownerName,
+  overview,
+  candidateVersionId,
   writeAllowed,
   writeBlockedReason,
   onCandidate,
 }: {
   ownerCode: string;
   ownerName?: string;
+  overview?: CatalogOwnerOverview;
+  candidateVersionId?: number | null;
   writeAllowed: boolean;
   writeBlockedReason: string | null;
   onCandidate: (result: CatalogUploadResult) => void;
@@ -497,6 +732,34 @@ export function CatalogImportSection({
   const [creatingRule, setCreatingRule] = useState(false);
   const activeRule = rules.data?.items.find((rule) => rule.ruleId === rules.data?.activeRuleId) ?? null;
   const upload = useCatalogP24Command((input: P24UploadInput, key: string) => uploadCatalogP24(input, key));
+  const resultVersionId = result?.version?.versionId ?? null;
+  const resultDetail = useQuery({
+    ...catalogP24Keys.candidate(resultVersionId ?? 0),
+    enabled: Boolean(resultVersionId),
+  });
+  const liveVersion = resultDetail.data?.version ?? result?.version ?? null;
+  const liveStage = resultDetail.data?.workflowStage ?? result?.version?.workflowStage ?? null;
+  const resultView = catalogUploadResultPresentation(
+    liveVersion ? { status: liveVersion.status, workflowStage: liveStage } : null,
+  );
+  // F-10：发布/放弃/重建/切换候选后清理或同步上传结果，不再显示“待发布”旧标签。
+  useEffect(() => {
+    if (!result?.version) return;
+    const id = result.version.versionId;
+    if (candidateVersionId && candidateVersionId !== id) {
+      setResult(null);
+      return;
+    }
+    // 重复上传提示（含“仍需重建”入口）保留，直到重建/切换候选。
+    if (result.duplicate) return;
+    if (
+      liveVersion?.status === 'published' ||
+      liveVersion?.status === 'abandoned' ||
+      overview?.current?.versionId === id
+    ) {
+      setResult(null);
+    }
+  }, [result, liveVersion?.status, overview?.current?.versionId, candidateVersionId]);
   const accept = activeRule
     ? activeRule.format === 'xlsx_v1'
       ? '.xlsx'
@@ -693,8 +956,8 @@ export function CatalogImportSection({
                     {result?.version && (
                       <Space wrap size={spacing[8]}>
                         <StatusTag
-                          status={`${result.ownerVersionNo ? `v${result.ownerVersionNo}` : '候选'} · 待发布`}
-                          type="processing"
+                          status={`${result.ownerVersionNo ? `v${result.ownerVersionNo}` : '候选'} · ${resultView.label}`}
+                          type={resultView.tone}
                         />
                         {result.mappedCount !== undefined && (
                           <StatusTag status={`已映射 ${result.mappedCount} 条`} type="processing" />

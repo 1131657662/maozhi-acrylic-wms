@@ -24,6 +24,7 @@ import { assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/
 import { loadDeclaredFactCatalog } from '../scan/context.ts';
 import { lookupOwnerBarcode, requireScannableOwnerBarcode } from '../scan/catalog-gate.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
 import {
   itemRowSchema,
   lineNoOf,
@@ -439,13 +440,21 @@ async function applyAdd(
   };
 }
 
-async function revokeFact(db: Database, scanFactId: string | null, actor: Actor): Promise<void> {
+async function revokeFact(db: Database, orderId: string, scanFactId: string | null, actor: Actor): Promise<void> {
   if (!scanFactId) return;
   // 复用既有 scan_facts 撤回人/时间：保留第一次撤回的操作人，重传不会改写撤回痕迹。
   await db.run(
     'UPDATE scan_facts SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)),revoked_by=COALESCE(revoked_by,?) WHERE id=?',
     [actor.username, scanFactId],
   );
+  // P24：原扫码事实撤回失效后自动关闭其待核对标记。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'scan_fact',
+    subjectId: scanFactId,
+    orderId,
+    actor,
+    note: '扫码记录已撤回',
+  });
 }
 
 async function applyRemove(
@@ -463,7 +472,15 @@ async function applyRemove(
     `UPDATE outbound_work_items SET status='revoked',revoke_reason=?,ended_by=?,ended_at=? WHERE id=?`,
     [reason, ctx.actor.username, now, itemId],
   );
-  await revokeFact(db, item.scanFactId, ctx.actor);
+  await revokeFact(db, ctx.orderId, item.scanFactId, ctx.actor);
+  // P24：作业项撤回后自动关闭其待核对标记（保留原项与撤回痕迹）。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'job_item',
+    subjectId: itemId,
+    orderId: ctx.orderId,
+    actor: ctx.actor,
+    note: '作业项已撤回',
+  });
   await insertEvent(db, {
     sessionId,
     orderId: ctx.orderId,
@@ -523,7 +540,15 @@ async function applyReplace(
     WHERE id=?`,
     [added.itemId, reason, ctx.actor.username, now, old.id],
   );
-  await revokeFact(db, old.scanFactId, ctx.actor);
+  await revokeFact(db, ctx.orderId, old.scanFactId, ctx.actor);
+  // P24：被替换作业项自动关闭待核对标记（原项与替换关系保留）。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'job_item',
+    subjectId: old.id,
+    orderId: ctx.orderId,
+    actor: ctx.actor,
+    note: '作业项已替换',
+  });
   await insertEvent(db, {
     sessionId,
     orderId: ctx.orderId,

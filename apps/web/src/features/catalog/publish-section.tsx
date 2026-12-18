@@ -195,7 +195,7 @@ export function CatalogPublishSection({
     });
   }
   function confirmSubmit() {
-    if (!detail) return;
+    if (!detail || stale) return;
     modal.confirm({
       title: copy.submitConfirm,
       content: (
@@ -233,7 +233,12 @@ export function CatalogPublishSection({
             <StatusTag status={`已映射商品 ${detail ? `${detail.counts.mappedBarcodes} 条` : '未统计'}`} type="processing" />
             <StatusTag status={`未映射商品 ${detail ? `${detail.counts.unmappedBarcodes} 条` : '未统计'}`} type="warning" />
             {detail && <StatusTag status={copy.revisionLabel(detail.candidateRevision)} type="default" />}
-            {detail && <StatusTag status={`${copy.stage}：${catalogWorkflowStageLabel(detail.workflowStage)}`} type="processing" />}
+            {detail && (
+              <StatusTag
+                status={`${copy.stage}：${catalogWorkflowStageLabel(detail.workflowStage)}`}
+                type={detail.workflowStage === 'stale' ? 'warning' : 'processing'}
+              />
+            )}
             {detail && <StatusTag status={`${copy.scope}：${scopeText}`} type="default" />}
           </Space>
           {detail && (
@@ -260,7 +265,15 @@ export function CatalogPublishSection({
               description={`${candidateCopy.reason}：${detailVersion.abandonment.reason} · ${candidateCopy.time}：${listTime(detailVersion.abandonment.createdAt)}`}
             />
           )}
-          {stale && <Alert type="warning" showIcon title={copy.notPublishableStale} />}
+          {stale && (
+            <Alert
+              data-testid="catalog-stale-notice"
+              type="warning"
+              showIcon
+              title={copy.notPublishableStale}
+              description={copy.staleRebuildHint}
+            />
+          )}
           {detail?.workflowStage === 'submitted' && (
             <Alert
               type="info"
@@ -273,8 +286,14 @@ export function CatalogPublishSection({
             <Alert type="warning" showIcon title={`${copy.publishBlocked}：${blockedReason}`} />
           )}
           {!admin && <Alert type="info" showIcon title={copy.publishAdminOnly} description={copy.submitOnlyOperator} />}
+          {stale && !admin && <Typography.Text type="danger">{copy.staleOperatorHint}</Typography.Text>}
           {!admin && detailVersion.status !== 'published' && detail?.workflowStage !== 'submitted' && (
-            <Button type="primary" loading={submit.isPending} disabled={!detail || submit.isPending} onClick={confirmSubmit}>
+            <Button
+              type="primary"
+              loading={submit.isPending}
+              disabled={stale || !detail || submit.isPending}
+              onClick={confirmSubmit}
+            >
               {copy.submit}
             </Button>
           )}

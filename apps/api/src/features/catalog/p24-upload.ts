@@ -18,7 +18,7 @@ import {
   sourceGroupKeyHash,
   type RuleConfig,
 } from './p24/source.ts';
-import { loadProducts, matchCandidateProducts, type ProductRecord } from './p24/products.ts';
+import { businessProductCode, loadProducts, matchCandidateProducts, type ProductRecord } from './p24/products.ts';
 import { loadGroupStates, mappingCounts } from './p24-candidates.ts';
 import { resultFromTask, taskFromRow } from './p24-tasks.ts';
 import { uploadCatalog } from './upload.ts';
@@ -172,7 +172,7 @@ async function resolveGroups(
         productNameSnapshot: product ? product.name : null,
         productModelSnapshot: product ? product.model : null,
         productExternalCodeSnapshot: product ? product.externalCode : null,
-        productCodeSnapshot: product ? product.code : null,
+        productCodeSnapshot: product ? businessProductCode(product.code) : null,
         mappingSource: product ? resolution.mappingSource : null,
       });
     }

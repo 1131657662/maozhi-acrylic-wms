@@ -9,6 +9,11 @@ import {
   scanBatchInputSchema,
   scanBatchResultSchema,
   scanSummarySchema,
+  orderReviewMarksQuerySchema,
+  ownerReviewMarksQuerySchema,
+  reviewMarkListSchema,
+  reviewMarkDecisionInputSchema,
+  reviewMarkDecisionResultSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 
@@ -64,5 +69,31 @@ export const scanWorkbenchOperations: Operation[] = [
     response: z.object({ recordId: z.string(), revoked: z.literal(true) }),
     channel: 'web',
     idempotent: true,
+  },
+  {
+    method: 'get',
+    path: '/outbound/{id}/review-marks',
+    summary:
+      'P24 待核对列表（按单据，默认 pending）：返回 markId/subjectKind/subjectId/barcode/reasonCode/reasonText/note/status/subjectActive/actions；只读',
+    query: orderReviewMarksQuerySchema,
+    response: reviewMarkListSchema,
+    channel: 'web',
+  },
+  {
+    method: 'post',
+    path: '/outbound/{id}/review-marks/{markId}/close',
+    summary:
+      'P24 手动处理待核对标记（Web operator/admin）：status=resolved|dismissed + note；subject 仍 active 时 409 拒绝；状态与 catalog.review 审计同事务',
+    body: reviewMarkDecisionInputSchema,
+    response: reviewMarkDecisionResultSchema,
+    channel: 'web',
+  },
+  {
+    method: 'get',
+    path: '/catalog/review-marks',
+    summary: 'P24 待核对列表（按货主/状态，默认 pending）：供 Web 待核对队列；只读',
+    query: ownerReviewMarksQuerySchema,
+    response: reviewMarkListSchema,
+    channel: 'web',
   },
 ];

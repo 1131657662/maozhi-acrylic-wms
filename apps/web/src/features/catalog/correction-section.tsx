@@ -14,6 +14,7 @@ import { catalogCorrectionCopy as copy, catalogImportCopy as importCopy } from '
 import { catalogQueryCopy } from './query-copy';
 import { catalogMappingStatusLabel, catalogPublishKindLabel, catalogVersionLabel } from './query-display';
 import { MasterSelect } from '../master-data/select';
+import { catalogProductDisplayText } from './product-display';
 
 function scopeLabel(scope: 'source_group' | 'partial_barcodes'): string {
   return scope === 'source_group' ? copy.scopeSourceGroup : copy.scopePartial;
@@ -211,7 +212,12 @@ export function CatalogCorrectionSection({
       setDetail(result);
       setCreatedTargets({
         oldLabel: found?.product
-          ? [found.product.name, found.product.model, found.product.externalCode].filter(Boolean).join(' · ')
+          ? catalogProductDisplayText({
+              code: found.product.code ?? found.entry.productCode,
+              name: found.product.name,
+              model: found.product.model,
+              externalCode: found.product.externalCode,
+            })
           : copy.lookupUnmapped,
         newProductId: scope === 'source_group' ? newProductId : undefined,
       });
@@ -322,7 +328,12 @@ export function CatalogCorrectionSection({
                 <div style={{ overflowWrap: 'anywhere' }}>
                   <strong>{`${copy.oldProductLabel}：`}</strong>
                   {found.product
-                    ? [found.product.name, found.product.model, found.product.externalCode].filter(Boolean).join(' · ')
+                    ? catalogProductDisplayText({
+                        code: found.product.code ?? found.entry.productCode,
+                        name: found.product.name,
+                        model: found.product.model,
+                        externalCode: found.product.externalCode,
+                      })
                     : copy.lookupUnmapped}
                 </div>
                 <div style={{ overflowWrap: 'anywhere' }}>

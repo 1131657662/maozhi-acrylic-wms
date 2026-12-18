@@ -1,5 +1,6 @@
 import type { CatalogDiffRow } from '@wms/contracts';
 import type { CatalogEntry } from './hash.ts';
+import { businessProductCode } from './p24/products.ts';
 export function catalogDiff(before: CatalogEntry[], after: CatalogEntry[]): CatalogDiffRow[] {
   const old = new Map(before.map((e) => [e.barcode, e]));
   const next = new Map(after.map((e) => [e.barcode, e]));
@@ -14,7 +15,7 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
     !!old &&
     !!next &&
     ((old.productId ?? null) !== (next.productId ?? null) ||
-      (old.productCodeSnapshot ?? null) !== (next.productCodeSnapshot ?? null) ||
+      (businessProductCode(old.productCodeSnapshot) ?? null) !== (businessProductCode(next.productCodeSnapshot) ?? null) ||
       (old.productExternalCodeSnapshot ?? null) !== (next.productExternalCodeSnapshot ?? null) ||
       (old.productNameSnapshot ?? null) !== (next.productNameSnapshot ?? null) ||
       (old.productModelSnapshot ?? null) !== (next.productModelSnapshot ?? null));
@@ -50,7 +51,7 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
         (e.sourceGroupKey != null ||
           e.sourceFields != null ||
           e.weightUnit != null ||
-          e.productCodeSnapshot != null ||
+          businessProductCode(e.productCodeSnapshot) != null ||
           e.productExternalCodeSnapshot != null ||
           e.productNameSnapshot != null ||
           e.productModelSnapshot != null),
@@ -63,8 +64,8 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
     row.newProductModel = next?.productModelSnapshot ?? null;
     row.oldProductExternalCode = old?.productExternalCodeSnapshot ?? null;
     row.newProductExternalCode = next?.productExternalCodeSnapshot ?? null;
-    row.oldProductCode = old?.productCodeSnapshot ?? null;
-    row.newProductCode = next?.productCodeSnapshot ?? null;
+    row.oldProductCode = businessProductCode(old?.productCodeSnapshot) ?? null;
+    row.newProductCode = businessProductCode(next?.productCodeSnapshot) ?? null;
     row.sourceChanged = sourceChanged;
   }
   return row;

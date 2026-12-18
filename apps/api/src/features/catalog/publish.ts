@@ -16,6 +16,7 @@ import { p24CatalogReady, p53CatalogReady } from '../../db/schema-support.ts';
 import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
 import { activeRule, getRule } from './rules.ts';
 import { loadGroupStates, mappingCounts } from './p24-candidates.ts';
+import { markStaleCandidatesOnHeadChange } from './stale.ts';
 import { sourceKeyDefinitionJson } from './p24/source.ts';
 import { markCorrectionImpact } from '../scan/review.ts';
 
@@ -117,6 +118,8 @@ async function commitLegacyPublication(
     ON DUPLICATE KEY UPDATE active_version_id=VALUES(active_version_id),revision=VALUES(revision),updated_at=VALUES(updated_at)`,
     [version.ownerCode, version.versionId, revision],
   );
+  if (version.ownerCode)
+    await markStaleCandidatesOnHeadChange(db, version.ownerCode, version.versionId, revision);
   const result = {
     activeVersion: version.versionId,
     revision,
@@ -165,13 +168,13 @@ async function publishP24(
       currentRevision: version.candidateRevision,
       expectedRevision: command.expectedRevision,
     });
-  if (version.workflowStage === 'stale')
-    throw new AppError('CATALOG_CANDIDATE_STALE', '候选已过期，请重建候选并重新核对', 409);
   const rule = version.ruleId ? await getRule(db, version.ruleId) : null;
   if (!rule) throw new AppError('CATALOG_RULE_INACTIVE', '候选缺少导入规则，不能发布', 409);
   const active = await activeRule(db, ownerCode);
   if (!active || active.ruleId !== rule.ruleId)
     throw new AppError('CATALOG_RULE_INACTIVE', '候选的导入规则已被取代或停用，请管理员确认规则后重建候选', 409);
+  if (version.workflowStage === 'stale')
+    throw new AppError('CATALOG_CANDIDATE_STALE', '候选已过期，请重建候选并重新核对', 409);
   const unconfirmedWeight = Number(
     (await db.get('SELECT COUNT(*) AS n FROM catalog_entries WHERE version_id=? AND weight_tonnes IS NULL', [version.versionId]))?.n ?? 0,
   );
@@ -239,6 +242,7 @@ async function publishP24(
     ON DUPLICATE KEY UPDATE active_version_id=VALUES(active_version_id),revision=VALUES(revision),updated_at=VALUES(updated_at)`,
     [ownerCode, version.versionId, revision],
   );
+  await markStaleCandidatesOnHeadChange(db, ownerCode, version.versionId, revision);
   // 全局映射记忆只随管理员发布写入：所有当前有效映射组一致写入。
   const memorySource = version.correctionOfVersionId !== null ? 'correction' : 'publish';
   let memoryWritten = 0;

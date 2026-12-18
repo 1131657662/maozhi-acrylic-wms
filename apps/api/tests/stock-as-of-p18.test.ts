@@ -1306,3 +1306,142 @@ test('P20 N08 截止 cellsMeta：筛选排除 → outOfScope、无余额 → noB
     await c.dispose();
   }
 });
+
+test('P24 F-06 待确认子列表综合搜索：productCode 非内部 UUID 可命中，内部 UUID/货主编码不匹配', async () => {
+  const c = await numberingFixture();
+  try {
+    const previousEnd = previousMonthEnd(shanghaiToday());
+    await seedProduct(c.db, '003', '中新 003 腈纶', '型号003', 'E-003');
+    await seedProduct(c.db, '1003', '另一款 1003', '型号1003', 'E-1003');
+    const internalCode = randomUUID();
+    await seedProduct(c.db, internalCode, '内部编码款', '型号内', 'E-内');
+    const inbound003 = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: '003', packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const inbound1003 = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: '1003', packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const inboundInternal = await createInbound(
+      c.db,
+      {
+        ...newReceipt(),
+        supplierCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: internalCode, packages: 1, weightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const plan003 = await createOutboundPlan(
+      c.db,
+      {
+        ...newPlan(),
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: '003', plannedPackages: 1, plannedWeightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const planInternal = await createOutboundPlan(
+      c.db,
+      {
+        ...newPlan(),
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        businessDate: previousEnd,
+        lines: [{ productCode: internalCode, plannedPackages: 1, plannedWeightGrams: 302500 }],
+      },
+      randomUUID(),
+      actor,
+    );
+    const orderNo003 = String(
+      (await c.db.get('SELECT order_no FROM outbound_orders WHERE id=?', [plan003.id]))!.order_no,
+    );
+    const orderNoInternal = String(
+      (await c.db.get('SELECT order_no FROM outbound_orders WHERE id=?', [planInternal.id]))!.order_no,
+    );
+    const docs = (result: Awaited<ReturnType<typeof readStockAsOf>>) => ({
+      inbound: result.pending.inbound.items.map((item) => item.documentNo),
+      outbound: result.pending.outbound.items.map((item) => item.documentNo),
+    });
+    // 显式 productCode 精确：待确认入库/出库只命中 003，不命中 1003 与内部 UUID 商品。
+    const exact = docs(
+      await readStockAsOf(c.db, {
+        date: previousEnd,
+        searchText: '003',
+        searchField: 'productCode',
+        searchExact: true,
+      }),
+    );
+    assert.ok(exact.inbound.includes(inbound003.receiptNo));
+    assert.equal(exact.inbound.includes(inbound1003.receiptNo), false);
+    assert.equal(exact.inbound.includes(inboundInternal.receiptNo), false);
+    assert.ok(exact.outbound.includes(orderNo003));
+    assert.equal(exact.outbound.includes(orderNoInternal), false);
+    // 模糊/包含语义与主列表一致：003 命中 003 与 1003。
+    const fuzzy = docs(
+      await readStockAsOf(c.db, { date: previousEnd, searchText: '003', searchField: 'productCode' }),
+    );
+    assert.ok(fuzzy.inbound.includes(inbound003.receiptNo));
+    assert.ok(fuzzy.inbound.includes(inbound1003.receiptNo));
+    assert.equal(fuzzy.inbound.includes(inboundInternal.receiptNo), false);
+    // all 综合搜索纳入 productCode。
+    const all = docs(await readStockAsOf(c.db, { date: previousEnd, searchText: '003' }));
+    assert.ok(all.inbound.includes(inbound003.receiptNo));
+    assert.equal(all.inbound.includes(inboundInternal.receiptNo), false);
+    // NFKC 全角 ００３ 精确命中 003；大小写不敏感（编码 003 无大小写，用名称验证原语义仍保留）。
+    const fullwidth = docs(
+      await readStockAsOf(c.db, {
+        date: previousEnd,
+        searchText: '００３',
+        searchField: 'productCode',
+        searchExact: true,
+      }),
+    );
+    assert.ok(fullwidth.inbound.includes(inbound003.receiptNo));
+    assert.equal(fullwidth.inbound.includes(inbound1003.receiptNo), false);
+    // 内部 UUID 商品 code 不匹配（显式与 all 均不命中）；按品名仍可命中。
+    for (const searchField of ['productCode', undefined] as const) {
+      const result = docs(
+        await readStockAsOf(c.db, {
+          date: previousEnd,
+          searchText: internalCode,
+          ...(searchField ? { searchField } : {}),
+        }),
+      );
+      assert.equal(result.inbound.includes(inboundInternal.receiptNo), false, '内部 UUID 不匹配待确认入库');
+      assert.equal(result.outbound.includes(orderNoInternal), false, '内部 UUID 不匹配待确认出库');
+    }
+    const byName = docs(await readStockAsOf(c.db, { date: previousEnd, searchText: '内部编码款' }));
+    assert.ok(byName.inbound.includes(inboundInternal.receiptNo));
+    assert.ok(byName.outbound.includes(orderNoInternal));
+    // 货主编码不匹配待确认子列表。
+    const byOwnerCode = docs(await readStockAsOf(c.db, { date: previousEnd, searchText: 'DEMO-SUPPLIER' }));
+    assert.equal(byOwnerCode.inbound.length, 0);
+    assert.equal(byOwnerCode.outbound.length, 0);
+    console.log('P24_F06_PENDING_SEARCH productCodeExact=003/only productCodeFuzzy=003+1003 all=003 uuidNegative=ok ownerCodeNegative=ok');
+  } finally {
+    await c.dispose();
+  }
+});

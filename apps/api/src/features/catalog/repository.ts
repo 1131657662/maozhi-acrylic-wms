@@ -5,6 +5,7 @@ import { AppError } from '../../shared/errors.ts';
 import type { CatalogEntry } from './hash.ts';
 import { isoDate } from '../../db/dates.ts';
 import { p24CatalogReady, p53CatalogReady } from '../../db/schema-support.ts';
+import { businessProductCode } from './p24/products.ts';
 
 /** 056 才有的 owner 目录/legacy 新接口：旧库 fail closed 409，不落到缺列 SQL 500。 */
 export async function assertOwnerCatalogReady(db: Database): Promise<void> {
@@ -126,7 +127,7 @@ export function entryRow(row: Row): CatalogEntry {
     productCodeSnapshot:
       row.product_code_snapshot === undefined || row.product_code_snapshot === null
         ? null
-        : String(row.product_code_snapshot),
+        : businessProductCode(String(row.product_code_snapshot)),
     mappingSource: row.mapping_source === undefined || row.mapping_source === null ? null : String(row.mapping_source),
     sourceRowNo:
       row.source_row_no === undefined || row.source_row_no === null ? null : Number(row.source_row_no),

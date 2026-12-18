@@ -322,7 +322,7 @@ test('P24 publish state, mapping, scan and workflow labels are Chinese, not colo
   assert.equal(catalogEntryScanState(undefined).label, '扫码可用性待核实');
   assert.equal(catalogWorkflowStageLabel('awaiting_mapping'), '待对应商品');
   assert.equal(catalogWorkflowStageLabel('submitted'), '已提交管理员');
-  assert.equal(catalogWorkflowStageLabel('stale'), '已过期');
+  assert.equal(catalogWorkflowStageLabel('stale'), '已过期（需重新核对）');
   assert.equal(catalogGroupStatusLabel('unique_candidate'), '首次唯一候选');
   assert.equal(catalogGroupStatusLabel('conflict'), '归属冲突');
   assert.equal(catalogGroupStatusLabel('invalid'), '对应失效');

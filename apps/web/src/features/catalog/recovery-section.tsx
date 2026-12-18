@@ -7,11 +7,12 @@ import { Card, EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { catalogKeys } from './keys';
-import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
+import { catalogStatusPresentation, catalogVersionLabel, catalogWorkflowStageLabel } from './query-display';
 import { catalogRecoveryCopy as copy } from './manage-copy';
 import { candidateCopy } from './candidate-copy';
 import { CandidateAbandon } from './candidate-abandon';
 import { UploadTasks } from './upload-tasks';
+import { CandidateRebuild } from './candidate-rebuild';
 
 /**
  * P24 恢复候选章节：当前处理中的候选、服务端候选版本（进行中/已提交/已放弃）与继续核对入口。
@@ -23,11 +24,13 @@ export function CatalogRecoverySection({
   candidate,
   currentVersion,
   onResume,
+  onRebuilt,
 }: {
   ownerCode: string;
   candidate: CatalogUploadResult | null;
   currentVersion?: CatalogVersion | null;
   onResume: (version: CatalogVersion) => void;
+  onRebuilt?: (result: CatalogUploadResult) => void;
 }) {
   const admin = useIsAdmin();
   const [page, setPage] = useState(1);
@@ -98,6 +101,12 @@ export function CatalogRecoverySection({
                             status={`${catalogVersionLabel(version)} ${status.label}`}
                             type={status.tone}
                           />
+                          {version.workflowStage && version.status !== 'abandoned' && (
+                            <StatusTag
+                              status={catalogWorkflowStageLabel(version.workflowStage)}
+                              type={version.workflowStage === 'stale' ? 'warning' : 'processing'}
+                            />
+                          )}
                           <span>{version.sourceName}</span>
                           <span>{`上传于 ${listTime(version.createdAt)}`}</span>
                           {version.abandonment && <span>{`放弃原因：${version.abandonment.reason}`}</span>}
@@ -108,6 +117,9 @@ export function CatalogRecoverySection({
                           </Button>
                           {admin && version.status === 'validated' && (
                             <CandidateAbandon versionId={version.versionId} />
+                          )}
+                          {admin && onRebuilt && version.workflowStage === 'stale' && version.status === 'validated' && (
+                            <CandidateRebuild versionId={version.versionId} onCandidate={onRebuilt} />
                           )}
                         </Space>
                       );

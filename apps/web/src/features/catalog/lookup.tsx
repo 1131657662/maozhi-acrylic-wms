@@ -25,6 +25,7 @@ import {
 import { catalogKeys } from './keys';
 import { catalogQueryCopy as copy } from './query-copy';
 import { catalogPublishKindLabel, formatCatalogWeight } from './query-display';
+import { catalogProductDisplayText } from './product-display';
 
 type Found = Extract<CatalogLookupResult, { found: true }>;
 
@@ -311,6 +312,10 @@ function LookupOutcome({
       weight={data.entry.weightGrams}
       attribution={data.attribution}
       product={data.product}
+      entryProductCode={data.entry.productCode ?? null}
+      entryProductName={data.entry.productName ?? null}
+      entryProductModel={data.entry.productModel ?? null}
+      entryProductExternalCode={data.entry.productExternalCode ?? null}
       publishKind={data.version.publishKind ?? null}
       mappingStatus={data.mappingStatus ?? data.entry.mappingStatus ?? null}
     />
@@ -353,6 +358,10 @@ function LookupResult({
   weight,
   attribution,
   product,
+  entryProductCode,
+  entryProductName,
+  entryProductModel,
+  entryProductExternalCode,
   publishKind,
   mappingStatus,
 }: {
@@ -363,6 +372,10 @@ function LookupResult({
   weight: number;
   attribution: Found['attribution'];
   product: Found['product'];
+  entryProductCode: string | null;
+  entryProductName: string | null;
+  entryProductModel: string | null;
+  entryProductExternalCode: string | null;
   publishKind: Found['version']['publishKind'];
   mappingStatus: Found['mappingStatus'] | Found['entry']['mappingStatus'];
 }) {
@@ -371,6 +384,12 @@ function LookupResult({
     mappingStatus === 'unmapped' ||
     mappingStatus === 'invalid' ||
     mappingStatus === 'ambiguous';
+  const productText = catalogProductDisplayText({
+    code: product?.code ?? entryProductCode,
+    name: product?.name ?? entryProductName,
+    model: product?.model ?? entryProductModel,
+    externalCode: product?.externalCode ?? entryProductExternalCode,
+  });
   return (
     <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
       <Space wrap size={spacing[8]}>
@@ -418,16 +437,10 @@ function LookupResult({
         <Typography.Text type="secondary">{copy.spec}</Typography.Text>
         <span style={{ overflowWrap: 'anywhere' }}>{spec ?? copy.noSpec}</span>
       </div>
-      {product && !unmapped && (
+      {productText && !unmapped && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8] }}>
           <Typography.Text type="secondary">{copy.lookupProduct}</Typography.Text>
-          <span style={{ overflowWrap: 'anywhere' }}>{`${product.name}${product.externalCode ? ` · ${product.externalCode}` : ''}`}</span>
-        </div>
-      )}
-      {product && !unmapped && product.model && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8] }}>
-          <Typography.Text type="secondary">{copy.lookupProductModel}</Typography.Text>
-          <span style={{ overflowWrap: 'anywhere' }}>{product.model}</span>
+          <span style={{ overflowWrap: 'anywhere' }}>{productText}</span>
         </div>
       )}
       {!unmapped && product?.active === false && (

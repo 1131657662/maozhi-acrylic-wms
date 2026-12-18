@@ -23,6 +23,7 @@ import {
   type CatalogGroupFilter,
   type CatalogProductSummary,
   type CatalogTemplate,
+  type CatalogUploadResult,
 } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
@@ -39,6 +40,8 @@ import {
 } from './p24-api';
 import { useCatalogP24Command } from './p24-command';
 import { downloadCatalogFile, templateDownloadName } from './p24-download';
+import { catalogProductDisplayText } from './product-display';
+import { CandidateRebuild } from './candidate-rebuild';
 
 type GroupSelection = Pick<
   CatalogCandidateGroupItem,
@@ -78,17 +81,19 @@ function sourceLabel(fields: CatalogCandidateGroupItem['sourceFields']): string 
 }
 
 function productLabel(product: CatalogProductSummary): string {
-  return [product.name, product.model, product.externalCode].filter(Boolean).join(' · ');
+  return catalogProductDisplayText(product);
 }
 
 export function CatalogGroupsSection({
   ownerCode,
   versionId,
   onTemplateCreated,
+  onRebuilt,
 }: {
   ownerCode: string;
   versionId: number | null;
   onTemplateCreated: (template: CatalogTemplate) => void;
+  onRebuilt?: (result: CatalogUploadResult) => void;
 }) {
   const admin = useIsAdmin();
   const { message } = App.useApp();
@@ -115,6 +120,7 @@ export function CatalogGroupsSection({
   const [detailGroup, setDetailGroup] = useState<GroupSelection | null>(null);
   const [templateFormat, setTemplateFormat] = useState<'xlsx' | 'csv'>('xlsx');
   const page = groups.data;
+  const stale = candidate.data?.workflowStage === 'stale';
   const items = page?.items ?? [];
   const pageKeys = useMemo(() => new Set(items.map((item) => item.sourceKeySha256)), [items]);
   const hiddenSelected = [...selected.keys()].filter((key) => !pageKeys.has(key));
@@ -218,7 +224,7 @@ export function CatalogGroupsSection({
     setPicker({ mode: 'batch' });
   }
   async function persistMapping(itemsToSave: { sourceKeySha256: string; productId: string }[], clearKeys: string[]) {
-    if (expectedRevision === undefined || !itemsToSave.length) return;
+    if (stale || expectedRevision === undefined || !itemsToSave.length) return;
     try {
       const result = await save.mutateAsync({ items: itemsToSave, expectedRevision });
       setSelected((previous) => {
@@ -231,10 +237,12 @@ export function CatalogGroupsSection({
       setConfirmUnique(false);
     } catch {
       /* 保留弹窗与已选，错误在弹窗内显示；服务端 409 为最终权威。 */
+      void candidate.refetch();
+      void groups.refetch();
     }
   }
   function pickProduct(productId: string) {
-    if (!picker) return;
+    if (!picker || stale) return;
     if (picker.mode === 'single' && picker.group) {
       void persistMapping([{ sourceKeySha256: picker.group.sourceKeySha256, productId }], [
         picker.group.sourceKeySha256,
@@ -248,6 +256,7 @@ export function CatalogGroupsSection({
     void persistMapping(itemsToSave, selectedList.map((item) => item.sourceKeySha256));
   }
   async function confirmUniqueMapping() {
+    if (stale) return;
     const itemsToSave = selectedList.map((item) => ({
       sourceKeySha256: item.sourceKeySha256,
       productId: item.candidates[0]!.id,
@@ -255,7 +264,7 @@ export function CatalogGroupsSection({
     await persistMapping(itemsToSave, selectedList.map((item) => item.sourceKeySha256));
   }
   async function clearSelectedMapping() {
-    if (expectedRevision === undefined) return;
+    if (stale || expectedRevision === undefined) return;
     try {
       const result = await clear.mutateAsync({
         expectedRevision,
@@ -266,6 +275,8 @@ export function CatalogGroupsSection({
       setConfirmClear(false);
     } catch {
       /* 错误保留在弹窗内。 */
+      void candidate.refetch();
+      void groups.refetch();
     }
   }
   async function downloadTemplate(base: 'pending' | 'selected', format: 'xlsx' | 'csv') {
@@ -372,7 +383,7 @@ export function CatalogGroupsSection({
       width: 180,
       render: (_, row) => (
         <Space wrap size={spacing[4]}>
-          <Button size="small" onClick={() => openSingle(row)}>
+          <Button size="small" disabled={stale} onClick={() => openSingle(row)}>
             {row.product ? copy.remap : copy.map}
           </Button>
           <Button size="small" type="text" onClick={() => setDetailGroup(snapshot(row))}>
@@ -467,6 +478,20 @@ export function CatalogGroupsSection({
               </Space>
             )}
             <Alert type="info" showIcon title={copy.hint} />
+            {stale && (
+              <Alert
+                data-testid="catalog-stale-notice"
+                type="warning"
+                showIcon
+                title={copy.staleNoticeTitle}
+                description={copy.staleNoticeHint}
+                action={
+                  admin && onRebuilt ? (
+                    <CandidateRebuild versionId={versionId!} onCandidate={onRebuilt} />
+                  ) : undefined
+                }
+              />
+            )}
             {groups.error && (
               <RequestError
                 type="error"
@@ -495,7 +520,7 @@ export function CatalogGroupsSection({
               <Tooltip title={uniqueMissing > 0 ? copy.uniqueNotReady(uniqueMissing) : copy.uniqueReadyHint}>
                 <Button
                   type="primary"
-                  disabled={!selected.size || uniqueMissing > 0 || save.isPending}
+                  disabled={stale || !selected.size || uniqueMissing > 0 || save.isPending}
                   onClick={() => {
                     save.reset();
                     setConfirmUnique(true);
@@ -504,13 +529,13 @@ export function CatalogGroupsSection({
                   {copy.batchConfirmUnique}
                 </Button>
               </Tooltip>
-              <Button disabled={!selected.size || save.isPending} onClick={openBatch}>
+              <Button disabled={stale || !selected.size || save.isPending} onClick={openBatch}>
                 {copy.batchAssign}
               </Button>
               {admin && (
                 <Button
                   danger
-                  disabled={!mappedSelected.length || clear.isPending}
+                  disabled={stale || !mappedSelected.length || clear.isPending}
                   onClick={() => {
                     clear.reset();
                     setConfirmClear(true);
@@ -542,7 +567,7 @@ export function CatalogGroupsSection({
               <RequestError
                 type="error"
                 error={save.error}
-                description={copy.revisionConflict}
+                description={stale ? copy.staleServerConflict : copy.revisionConflict}
                 action={
                   <Button
                     onClick={() => {
@@ -570,6 +595,7 @@ export function CatalogGroupsSection({
                 fixed: true,
                 preserveSelectedRowKeys: true,
                 getCheckboxProps: (row) => ({
+                  disabled: stale,
                   'aria-label': copy.selectGroupAria(sourceLabel(row.sourceFields)),
                 }),
               }}
@@ -606,7 +632,7 @@ export function CatalogGroupsSection({
         }}
         okText={copy.confirmOk}
         cancelText={copy.confirmCancel}
-        okButtonProps={{ disabled: !pickedProductId || save.isPending, loading: save.isPending }}
+        okButtonProps={{ disabled: stale || !pickedProductId || save.isPending, loading: save.isPending }}
         width={640}
         destroyOnHidden
         afterOpenChange={(open) => {
@@ -650,7 +676,7 @@ export function CatalogGroupsSection({
             <RequestError
               type="error"
               error={save.error}
-              description={copy.revisionConflict}
+              description={stale ? copy.staleServerConflict : copy.revisionConflict}
               action={
                 <Button
                   onClick={() => {
@@ -695,7 +721,13 @@ export function CatalogGroupsSection({
           <Typography.Text type="secondary">
             {`合计 ${selected.size} 组 · 影响 ${selectedBarcodes} 条码`}
           </Typography.Text>
-          {save.error && <RequestError type="error" error={save.error} description={copy.revisionConflict} />}
+          {save.error && (
+            <RequestError
+              type="error"
+              error={save.error}
+              description={stale ? copy.staleServerConflict : copy.revisionConflict}
+            />
+          )}
         </Space>
       </Modal>
       <Modal

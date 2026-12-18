@@ -97,9 +97,24 @@ export function catalogWorkflowStageLabel(stage: CatalogWorkflowStage | null | u
     awaiting_mapping: '待对应商品',
     awaiting_review: '待核对',
     submitted: '已提交管理员',
-    stale: '已过期',
+    stale: '已过期（需重新核对）',
   };
   return stage ? labels[stage] : '—';
+}
+
+/**
+ * F-10：上传结果/候选状态标签统一随服务端最新状态变化：
+ * 已发布/已放弃不再显示“待发布”；stale 显示“已过期（需重新核对）”。
+ */
+export function catalogUploadResultPresentation(
+  version: Pick<CatalogVersion, 'status' | 'workflowStage'> | null | undefined,
+): { label: string; tone: StatusTagType } {
+  if (!version) return { label: '候选 · 待发布', tone: 'processing' };
+  if (version.status === 'published') return { label: '已发布当前版本', tone: 'success' };
+  if (version.status === 'abandoned') return { label: '已放弃', tone: 'warning' };
+  if (version.workflowStage === 'stale') return { label: '已过期（需重新核对）', tone: 'warning' };
+  if (version.workflowStage === 'submitted') return { label: '已提交管理员', tone: 'processing' };
+  return { label: '候选 · 待发布', tone: 'processing' };
 }
 
 export function catalogGroupStatusLabel(status: CatalogGroupStatus | null | undefined): string {

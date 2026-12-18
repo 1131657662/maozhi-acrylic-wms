@@ -215,6 +215,36 @@ async function loadOrderLine(
 }
 
 /**
+ * F-09/A25：同品行变更痕迹探测。存在以下任一情形时，不得把无上下文旧事实自动绑到新建同品行：
+ * - 同品已软删旧行（source_del_flag=1）；
+ * - 当前唯一同品行本身是规划变更新增行（origin='added' / added_change_id 非空）；
+ * - 同品旧行已结束待发（存在另一同品行的 line closure）。
+ */
+async function hasSameProductLineChangeTrace(
+  db: Database,
+  orderId: string,
+  productCode: string,
+  candidateLineId: string,
+): Promise<boolean> {
+  const deleted = await db.get(
+    `SELECT 1 AS hit FROM outbound_lines WHERE order_id=? AND product_code=? AND source_del_flag=1 LIMIT 1`,
+    [orderId, productCode],
+  );
+  if (deleted) return true;
+  if (!(await p51Ready(db))) return false;
+  const candidate = await db.get('SELECT origin,added_change_id AS addedChangeId FROM outbound_lines WHERE id=?', [
+    candidateLineId,
+  ]);
+  if (candidate && (String(candidate.origin) === 'added' || candidate.addedChangeId != null)) return true;
+  const closed = await db.get(
+    `SELECT 1 AS hit FROM outbound_line_closures c JOIN outbound_lines l ON l.id=c.line_id
+     WHERE c.order_id=? AND l.product_code=? AND c.line_id<>? LIMIT 1`,
+    [orderId, productCode, candidateLineId],
+  );
+  return Boolean(closed);
+}
+
+/**
  * 回网/写入时的共享核验（不抛业务冲突，返回待核对原因）：
  * - 正文相对声明版本必须合法（硬错误抛 AppError：版本/条码/重量/规格）；
  * - 当前单据货主、当前有效计划行、当前货主当前目录映射；
@@ -289,27 +319,31 @@ export async function evaluateFact(
     // 无上下文只按事实声明版本的原始商品查找同品唯一有效行；不按前缀/不按当前目录猜行、不取首行。
     const target = declared.productCode;
     const candidates = target ? plan.lines.filter((item) => item.productCode === target) : [];
-    if (candidates.length === 1 && !candidates[0]!.pendingClosed) {
+    const candidate = candidates.length === 1 ? candidates[0]! : null;
+    if (candidate && candidate.pendingClosed) {
       line = {
-        id: candidates[0]!.id,
-        productCode: candidates[0]!.productCode,
-        productName: candidates[0]!.productName,
-        active: true,
-        pendingClosed: false,
-      };
-      inOrder = true;
-      contextOut = { outboundLineId: line.id, sourceSpec: declared.sourceSpec, resolvedAt: null };
-    } else if (candidates.length === 1) {
-      line = {
-        id: candidates[0]!.id,
-        productCode: candidates[0]!.productCode,
-        productName: candidates[0]!.productName,
+        id: candidate.id,
+        productCode: candidate.productCode,
+        productName: candidate.productName,
         active: true,
         pendingClosed: true,
       };
       inOrder = true;
       contextOut = { outboundLineId: line.id, sourceSpec: declared.sourceSpec, resolvedAt: null };
       addReason('line_cancelled', 'line_cancelled');
+    } else if (candidate && (await hasSameProductLineChangeTrace(db, plan.id, candidate.productCode, candidate.id))) {
+      // F-09/A25：同品存在软删旧行/取消旧行/新建行痕迹时，不得仅凭“当前唯一同品行”自动绑到新建同品行。
+      addReason('line_changed', 'line_changed');
+    } else if (candidate) {
+      line = {
+        id: candidate.id,
+        productCode: candidate.productCode,
+        productName: candidate.productName,
+        active: true,
+        pendingClosed: false,
+      };
+      inOrder = true;
+      contextOut = { outboundLineId: line.id, sourceSpec: declared.sourceSpec, resolvedAt: null };
     } else if (candidates.length > 1) addReason('line_missing', 'line_ambiguous');
     else addReason('line_missing', 'line_missing');
   }
@@ -373,6 +407,13 @@ export function assertFactValid(evaluation: FactEvaluation): void {
     throw new AppError('PRODUCT_MISMATCH', '条码商品与所选计划行商品不一致，不能自动换行', 422, { reasons });
   if (details.includes('line_cancelled'))
     throw new AppError('LINE_ALREADY_CLOSED', '该行已结束待发，不能继续登记', 409, { reasons });
+  if (details.includes('line_changed'))
+    throw new AppError(
+      'FACT_CONTEXT_REQUIRED',
+      '原计划行已变更，缺少可靠原行，不能自动关联到新建同品行',
+      409,
+      { reasons },
+    );
   if (details.includes('line_missing') || details.includes('line_ambiguous'))
     throw new AppError(
       'FACT_CONTEXT_REQUIRED',

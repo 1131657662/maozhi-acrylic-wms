@@ -10,6 +10,7 @@ import {
   catalogImportRuleActivateInputSchema,
   catalogImportRuleCreateSchema,
   catalogImportRuleListQuerySchema,
+  catalogRuleKeyImpactQuerySchema,
   catalogTemplateApplyInputSchema,
   catalogTemplateCreateInputSchema,
   catalogTemplateErrorsQuerySchema,
@@ -20,7 +21,7 @@ import {
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok, requireRole } from '../../middleware/http.ts';
 import { AppError } from '../../shared/errors.ts';
-import { activateImportRule, createImportRule, listImportRules } from './rules.ts';
+import { activateImportRule, createImportRule, listImportRules, ruleKeyImpact } from './rules.ts';
 import { listUploadTasks, uploadTaskResult } from './p24-tasks.ts';
 import {
   candidateDetail,
@@ -61,6 +62,15 @@ export function attachP24Routes(router: Router, db: Database, web: RequestHandle
         input: catalogImportRuleActivateInputSchema.parse(req.body),
         key: z.uuid().parse(req.get('Idempotency-Key')),
         actor: actorFrom(res),
+      }),
+    ),
+  );
+  router.get('/catalog/import-rules/:ruleId/key-impact', web, async (req, res) =>
+    ok(
+      res,
+      await ruleKeyImpact(db, {
+        ruleId: z.uuid().parse(req.params.ruleId),
+        ownerCode: catalogRuleKeyImpactQuerySchema.parse(req.query).ownerCode,
       }),
     ),
   );

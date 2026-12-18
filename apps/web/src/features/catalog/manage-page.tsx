@@ -109,6 +109,11 @@ export function CatalogManagePage({
     onCandidate(result);
     if (result.version && result.version.status !== 'published') onSection('publish');
   }
+  /** 重建成功后把新候选交给页面并切到差异与发布（旧候选保留在服务端历史）。 */
+  function handleRebuilt(result: CatalogUploadResult) {
+    onCandidate(result);
+    onSection('publish');
+  }
   const labels = new Map(CATALOG_MANAGE_SECTIONS.map((item) => [item.key, item.label]));
   const legacyPanel = (
     <CatalogLegacyPanel
@@ -129,6 +134,7 @@ export function CatalogManagePage({
           candidate={candidate}
           currentVersion={overview?.current}
           onResume={resumeCandidate}
+          onRebuilt={handleRebuilt}
         />
       ),
     },
@@ -139,6 +145,8 @@ export function CatalogManagePage({
         <CatalogImportSection
           ownerCode={ownerCode}
           ownerName={ownerName}
+          overview={overview}
+          candidateVersionId={candidate?.version?.versionId ?? null}
           writeAllowed={writeAllowed}
           writeBlockedReason={writeBlockedReason}
           onCandidate={handleUpload}
@@ -154,6 +162,7 @@ export function CatalogManagePage({
           ownerCode={ownerCode}
           versionId={candidateVersionId}
           onTemplateCreated={(next) => setTemplate(next)}
+          onRebuilt={handleRebuilt}
         />
       ),
     },
@@ -167,6 +176,7 @@ export function CatalogManagePage({
           versionId={candidateVersionId}
           template={template}
           onTemplate={setTemplate}
+          onRebuilt={handleRebuilt}
         />
       ),
     },

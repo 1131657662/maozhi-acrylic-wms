@@ -6,6 +6,7 @@ import { AppError } from '../../shared/errors.ts';
 import { saveCommand, replayCommand } from '../../shared/idempotency.ts';
 import { writableOrder } from './record.ts';
 import { p51Ready } from '../../db/schema-support.ts';
+import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
 
 const resultSchema = z.object({ recordId: z.string(), revoked: z.literal(true) });
 export async function revokeScanRecord(db: Database, id: string, recordId: string, key: string, actor: Actor) {
@@ -30,6 +31,14 @@ export async function revokeScanRecord(db: Database, id: string, recordId: strin
       actor.username,
       recordId,
     ]);
+    // P24：原记录撤回失效后，自动关闭其待核对标记（与状态/审计同事务）。
+    await resolveSubjectReviewMarks(tx, {
+      subjectKind: 'scan_fact',
+      subjectId: recordId,
+      orderId: id,
+      actor,
+      note: '扫码记录已撤回',
+    });
     await tx.run('UPDATE outbound_orders SET revision=revision+1 WHERE id=?', [id]);
     await audit(tx, actor, {
       action: 'scan.revoke',

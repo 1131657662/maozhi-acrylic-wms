@@ -81,9 +81,10 @@ test('目录 XLSX 导出完整搜索命中集且固定当前版本', async () =>
     assert.equal(screen.body.data.total, 53);
     const header = sheet.getRow(1).values;
     assert.ok(Array.isArray(header));
-    assert.deepEqual(header.slice(1), ['条码', '规格', '重量（千克）', '版本']);
+    assert.deepEqual(header.slice(1), ['条码', '规格', '商品编码', '重量（千克）', '版本']);
     assert.equal(sheet.getRow(2).getCell(1).value, screen.body.data.items[0].barcode);
-    assert.equal(sheet.getRow(2).getCell(4).value, `第 ${f.base} 版`);
+    assert.equal(sheet.getRow(2).getCell(3).value, '—');
+    assert.equal(sheet.getRow(2).getCell(5).value, `第 ${f.base} 版`);
     await f.web
       .get('/api/v1/catalog/export')
       .query({ ownerCode: 'DEMO-SUPPLIER', q: '', versionId: f.base + 1 })

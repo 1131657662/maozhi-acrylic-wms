@@ -7,6 +7,7 @@ import { EmptyState, StatusTag } from '../../components/ui';
 import { request } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { catalogQueryCopy, CATALOG_TRACE_DRAWER_SIZE } from './query-copy';
+import { catalogProductCodeChanged, catalogProductDisplayText } from './product-display';
 import {
   catalogEntryScanState,
   catalogMappingStatusLabel,
@@ -151,29 +152,36 @@ function traceColumns(ownerAware: boolean): TableColumnsType<TraceVersion> {
     },
     {
       title: catalogQueryCopy.productSnapshotLabel,
-      width: 220,
+      width: 260,
       render: (_, row) => {
-        const snapshot = [row.productName, row.productModel].filter(Boolean).join(' · ');
-        if (!snapshot && !row.productExternalCode) return catalogQueryCopy.productNotMapped;
+        const snapshot = catalogProductDisplayText({
+          code: row.productCode,
+          name: row.productName,
+          model: row.productModel,
+          externalCode: row.productExternalCode,
+        });
+        if (!snapshot) return catalogQueryCopy.productNotMapped;
         const changedName = row.currentProductName && row.currentProductName !== row.productName;
         const changedModel = row.currentProductModel && row.currentProductModel !== row.productModel;
+        const changedCode =
+          row.currentProductCode !== null &&
+          row.currentProductCode !== undefined &&
+          catalogProductCodeChanged(row.productCode, row.currentProductCode);
         const inactive = row.currentProductActive === false;
+        const currentText = catalogProductDisplayText({
+          code: row.currentProductCode ?? row.productCode,
+          name: row.currentProductName ?? row.productName,
+          model: row.currentProductModel ?? row.productModel,
+          externalCode: row.productExternalCode,
+        });
         return (
           <Space orientation="vertical" size={spacing[4]}>
-            <span style={{ overflowWrap: 'anywhere' }}>
-              {snapshot || catalogQueryCopy.notRecorded}
-              {row.productExternalCode ? ` · ${row.productExternalCode}` : ''}
-            </span>
-            {(changedName || changedModel || inactive) && (
+            <span style={{ overflowWrap: 'anywhere' }}>{snapshot}</span>
+            {(changedName || changedModel || changedCode || inactive) && (
               <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
-                {`${catalogQueryCopy.currentProductLabel}：${[
-                  row.currentProductName ?? row.productName,
-                  row.currentProductModel,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}${inactive ? `（${catalogQueryCopy.currentProductInactive}）` : ''}${
-                  changedName || changedModel ? `（${catalogQueryCopy.currentProductRenamed}）` : ''
-                }`}
+                {`${catalogQueryCopy.currentProductLabel}：${currentText || catalogQueryCopy.notRecorded}${
+                  inactive ? `（${catalogQueryCopy.currentProductInactive}）` : ''
+                }${changedName || changedModel || changedCode ? `（${catalogQueryCopy.currentProductRenamed}）` : ''}`}
               </Typography.Text>
             )}
           </Space>

@@ -14,6 +14,7 @@ import {
   catalogImportRuleListSchema,
   catalogImportRuleSchema,
   catalogImportRuleActivateResultSchema,
+  catalogRuleKeyImpactSchema,
   catalogPublishInputSchema,
   catalogPublishResultSchema,
   catalogP24UploadResultSchema,
@@ -113,6 +114,17 @@ export function createImportRule(
     catalogP24Paths.rules,
     z.object({ rule: catalogImportRuleSchema, headRevision: z.number().int().nonnegative() }),
     post(catalogP24Paths.rules, input, key),
+  );
+}
+
+/** F-05：启用规则前只读预演来源键影响（按货主+规则）；不写映射、不改目录。 */
+export function fetchRuleKeyImpact(
+  ruleId: string,
+  ownerCode: string,
+): Promise<z.infer<typeof catalogRuleKeyImpactSchema>> {
+  return request(
+    `/catalog/import-rules/${ruleId}/key-impact?${ownerQuery(ownerCode)}`,
+    catalogRuleKeyImpactSchema,
   );
 }
 

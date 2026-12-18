@@ -19,7 +19,7 @@ import { catalogContentHashV2, type CatalogEntry } from './hash.ts';
 import { getVersion, insertEntries, nextOwnerVersionNo, ownerHead, readEntries } from './repository.ts';
 import { assertP24CatalogReady } from './rules.ts';
 import { computeReadiness, loadGroupStates, mappingCounts, ruleForVersion } from './p24-candidates.ts';
-import { loadProducts } from './p24/products.ts';
+import { businessProductCode, loadProducts } from './p24/products.ts';
 
 function parseJson(value: unknown): unknown {
   if (value === null || value === undefined) return null;
@@ -175,7 +175,7 @@ export async function createCorrection(
         entry.productNameSnapshot = product.name;
         entry.productModelSnapshot = product.model;
         entry.productExternalCodeSnapshot = product.externalCode;
-        entry.productCodeSnapshot = product.code;
+        entry.productCodeSnapshot = businessProductCode(product.code);
         entry.mappingSource = 'correction';
       }
       affectedGroups = 1;

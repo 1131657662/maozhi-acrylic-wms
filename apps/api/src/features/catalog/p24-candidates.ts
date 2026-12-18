@@ -31,7 +31,7 @@ import { getVersion, ownerHead, readEntries } from './repository.ts';
 import { activeRule, assertP24CatalogReady, getRule } from './rules.ts';
 import type { RuleConfig } from './p24/source.ts';
 import { normalizeSourceFields, sourceFieldViews } from './p24/source.ts';
-import { loadProducts, matchCandidateProducts, productSummary, type ProductRecord } from './p24/products.ts';
+import { businessProductCode, loadProducts, matchCandidateProducts, productSummary, type ProductRecord } from './p24/products.ts';
 import { publicationGate } from './gate.ts';
 import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
 
@@ -305,6 +305,9 @@ export async function computeReadiness(
   if (!ownerCode) throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录不能发布', 422);
   const { states } = await loadGroupStates(db, version, ruleConfig);
   const counts = mappingCounts(states);
+  const invalidBarcodes = states
+    .filter((state) => state.status === 'invalid')
+    .reduce((sum, state) => sum + state.barcodeCount, 0);
   const blockers: CatalogPublishBlocker[] = [];
   const owner = await loadOwnerPreferences(db, ownerCode);
   if (!owner) blockers.push({ code: 'OWNER_NOT_FOUND', message: '货主不存在' });
@@ -360,7 +363,7 @@ export async function computeReadiness(
     totalBarcodes: counts.totalBarcodes,
     mappedBarcodes: counts.mappedBarcodes,
     unmappedBarcodes: counts.unmappedBarcodes,
-    invalidBarcodes: 0,
+    invalidBarcodes,
     totalGroups: counts.totalGroups,
   });
   const scanBlockers = [...blockers];
@@ -376,7 +379,7 @@ export async function computeReadiness(
     totalBarcodes: counts.totalBarcodes,
     mappedBarcodes: counts.mappedBarcodes,
     unmappedBarcodes: counts.unmappedBarcodes,
-    invalidBarcodes: 0,
+    invalidBarcodes,
     totalGroups: counts.totalGroups,
   });
   return { reference, scanReady, counts };
@@ -625,7 +628,7 @@ export async function saveCandidateMappings(
           product.name,
           product.model,
           product.externalCode,
-          product.code,
+          businessProductCode(product.code),
           source,
           versionId,
           item.sourceKeySha256,

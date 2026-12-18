@@ -12,6 +12,12 @@ export interface ProductRecord {
   deleted: boolean;
 }
 
+/** 业务商品编码：仅非内部 UUID 的 master_products.code 可作为快照/展示/匹配值；内部 UUID 一律为 null。 */
+export function businessProductCode(code: string | null | undefined): string | null {
+  if (!code) return null;
+  return isInternalProductCode(code) ? null : code;
+}
+
 export interface CandidateMatch {
   products: ProductRecord[];
   reason: 'code_exact' | 'name_model_exact' | null;
@@ -192,7 +198,7 @@ export function resolveTemplateTarget(
 export function productSummary(product: ProductRecord, ownerCode: string) {
   return {
     id: product.id,
-    code: product.code,
+    code: businessProductCode(product.code),
     name: product.name,
     model: product.model,
     externalCode: product.externalCode,

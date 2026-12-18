@@ -13,6 +13,7 @@ import {
 } from './query-display';
 import { CatalogExportButton } from './export-button';
 import { catalogReadCopy } from './export-copy';
+import { catalogProductDisplayText } from './product-display';
 
 type SearchItem = CatalogSearchResult['items'][number];
 
@@ -189,14 +190,14 @@ function searchColumns(
       dataIndex: 'productName',
       width: 240,
       render: (_: unknown, row) => {
-        if (!row.productName) return copy.productNotMapped;
-        return (
-          <span style={{ overflowWrap: 'anywhere' }}>
-            {row.productName}
-            {row.productModel ? ` · ${row.productModel}` : ''}
-            {row.productExternalCode ? ` · ${row.productExternalCode}` : ''}
-          </span>
-        );
+        const text = catalogProductDisplayText({
+          code: row.productCode,
+          name: row.productName,
+          model: row.productModel,
+          externalCode: row.productExternalCode,
+        });
+        if (!text) return copy.productNotMapped;
+        return <span style={{ overflowWrap: 'anywhere' }}>{text}</span>;
       },
     },
     {

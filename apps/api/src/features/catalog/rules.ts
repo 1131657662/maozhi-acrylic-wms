@@ -4,6 +4,8 @@ import {
   catalogImportRuleCreateResultSchema,
   catalogImportRuleListSchema,
   catalogImportRuleSchema,
+  catalogRuleKeyImpactSchema,
+  catalogRuleKeyMigrationResultSchema,
   type CatalogImportRule,
   type CatalogImportRuleActivateInput,
   type CatalogImportRuleCreate,
@@ -18,6 +20,8 @@ import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { loadOwnerPreferences } from '../owner-capability/service.ts';
 import type { RuleConfig } from './p24/source.ts';
 import { sourceKeyDefinitionSha256 } from './p24/source.ts';
+import { markStaleCandidatesOnRuleChange } from './stale.ts';
+import { computeKeyMigrationPlan, migrateSafeGroupMappings } from './rule-key-migration.ts';
 
 export async function assertP24CatalogReady(db: Database): Promise<void> {
   if (!(await p24CatalogReady(db)))
@@ -174,7 +178,12 @@ export async function activateImportRule(
   const { ruleId, input } = command;
   return db.transaction(async (tx) => {
     await tx.get("SELECT value FROM app_meta WHERE meta_key='identity' FOR UPDATE");
-    const idemInput = { ruleId, ...input };
+    const idemInput = {
+      ruleId,
+      expectedRevision: input.expectedRevision,
+      confirmEquivalent: input.confirmEquivalent,
+      ...(input.confirmKeyMigration ? { confirmKeyMigration: true } : {}),
+    };
     const replay = await replayCommand(
       tx,
       'catalog.rule.activate',
@@ -232,6 +241,39 @@ export async function activateImportRule(
        ON DUPLICATE KEY UPDATE active_rule_id=VALUES(active_rule_id),revision=VALUES(revision),updated_at=VALUES(updated_at)`,
       [ownerCode, ruleId, nextRevision],
     );
+    const staleCandidates = await markStaleCandidatesOnRuleChange(tx, ownerCode, ruleId);
+    const targetConfig = ruleConfigFromRow(row);
+    let keyMigration = catalogRuleKeyMigrationResultSchema.parse({
+      confirmRequested: input.confirmKeyMigration,
+      executed: false,
+    });
+    if (sourceKeyDefinitionChanged) {
+      const plan = await computeKeyMigrationPlan(tx, { ownerCode, targetConfig });
+      const migrated = input.confirmKeyMigration
+        ? await migrateSafeGroupMappings(tx, plan, {
+            ownerCode,
+            targetConfig,
+            currentVersionId: plan.currentVersionId,
+            actorUsername: command.actor.username,
+          })
+        : { groups: 0, barcodes: 0 };
+      keyMigration = catalogRuleKeyMigrationResultSchema.parse({
+        confirmRequested: input.confirmKeyMigration,
+        executed: input.confirmKeyMigration,
+        safeGroups: plan.safeGroups,
+        safeBarcodes: plan.safeBarcodes,
+        migratedGroups: migrated.groups,
+        migratedBarcodes: migrated.barcodes,
+        skippedGroups: input.confirmKeyMigration ? 0 : plan.safeGroups,
+        skippedBarcodes: input.confirmKeyMigration ? 0 : plan.safeBarcodes,
+        conflictGroups: plan.conflictGroups,
+        conflictBarcodes: plan.conflictBarcodes,
+        unmappedGroups: plan.unmappedGroups,
+        unmappedBarcodes: plan.unmappedBarcodes,
+        unmappableGroups: plan.unmappableGroups,
+        unmappableBarcodes: plan.unmappableBarcodes,
+      });
+    }
     const updated = await tx.get('SELECT * FROM catalog_import_rules WHERE id=?', [ruleId]);
     const result = catalogImportRuleActivateResultSchema.parse({
       rule: ruleFromRow(updated!),
@@ -241,6 +283,8 @@ export async function activateImportRule(
         sourceKeyDefinitionChanged,
         equivalentToPrevious,
         confirmedEquivalent: input.confirmEquivalent,
+        staleCandidates,
+        keyMigration,
       },
     });
     await audit(tx, command.actor, {
@@ -256,10 +300,61 @@ export async function activateImportRule(
         sourceKeyDefinitionChanged,
         equivalentToPrevious,
         confirmedEquivalent: input.confirmEquivalent,
+        keyMigration,
       },
     });
     await saveCommand(tx, 'catalog.rule.activate', command.key, idemInput, command.actor, result);
     return result;
+  });
+}
+
+/**
+ * 规则来源键影响只读预演：GET /catalog/import-rules/:ruleId/key-impact?ownerCode=
+ * 以货主当前已发布 head 的旧键组按目标规则重新计算新键，返回分裂/合并/冲突/安全迁移/无映射/不可计算计数；
+ * 不写映射、不改目录。
+ */
+export async function ruleKeyImpact(db: Database, input: { ruleId: string; ownerCode: string }) {
+  await assertP24CatalogReady(db);
+  const row = await db.get('SELECT * FROM catalog_import_rules WHERE id=?', [input.ruleId]);
+  if (!row) throw new AppError('CATALOG_RULE_INVALID', '导入规则不存在', 404);
+  if (String(row.owner_code) !== input.ownerCode)
+    throw new AppError('CATALOG_RULE_INVALID', '导入规则不属于该货主', 422);
+  const head = await db.get('SELECT active_rule_id FROM catalog_import_rule_heads WHERE owner_code=?', [input.ownerCode]);
+  const previous = head?.active_rule_id
+    ? await db.get('SELECT * FROM catalog_import_rules WHERE id=?', [String(head.active_rule_id)])
+    : undefined;
+  const targetKeyDef = String(row.source_key_def_sha256);
+  const previousKeyDef = previous ? String(previous.source_key_def_sha256) : null;
+  const sourceKeyDefinitionChanged = previousKeyDef !== null && previousKeyDef !== targetKeyDef;
+  const targetConfig = ruleConfigFromRow(row);
+  const plan = await computeKeyMigrationPlan(db, { ownerCode: input.ownerCode, targetConfig });
+  return catalogRuleKeyImpactSchema.parse({
+    ownerCode: input.ownerCode,
+    ruleId: String(row.id),
+    ruleVersion: Number(row.rule_version),
+    currentVersionId: plan.currentVersionId,
+    currentOwnerVersionNo: plan.currentOwnerVersionNo,
+    previousRuleId: previous ? String(previous.id) : null,
+    previousSourceKeyDefSha256: previousKeyDef,
+    targetSourceKeyDefSha256: targetKeyDef,
+    sourceKeyDefinitionChanged,
+    totalOldGroups: plan.totalOldGroups,
+    totalNewGroups: plan.totalNewGroups,
+    totalBarcodes: plan.totalBarcodes,
+    computableOldGroups: plan.computableOldGroups,
+    splits: plan.splits,
+    merges: plan.merges,
+    safeGroups: plan.safeGroups,
+    safeBarcodes: plan.safeBarcodes,
+    conflictGroups: plan.conflictGroups,
+    conflictBarcodes: plan.conflictBarcodes,
+    unmappedGroups: plan.unmappedGroups,
+    unmappedBarcodes: plan.unmappedBarcodes,
+    unmappableGroups: plan.unmappableGroups,
+    unmappableBarcodes: plan.unmappableBarcodes,
+    conflicts: plan.conflicts,
+    conflictsTruncated: plan.conflictsTruncated,
+    requiresKeyMigrationConfirmation: sourceKeyDefinitionChanged,
   });
 }
 

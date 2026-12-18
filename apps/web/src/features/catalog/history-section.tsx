@@ -8,7 +8,7 @@ import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
 import { DiffPreview } from './diff-preview';
 import { catalogReadCopy as copy, CATALOG_COMPARE_DRAWER_SIZE } from './export-copy';
-import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
+import { catalogStatusPresentation, catalogVersionLabel, catalogWorkflowStageLabel } from './query-display';
 import { candidateCopy } from './candidate-copy';
 import { catalogKeys, catalogVersionSourcePath } from './keys';
 import { catalogHistoryCopy as historyCopy } from './manage-copy';
@@ -157,6 +157,12 @@ function VersionRecord({ version, current }: { version: CatalogVersion; current:
       extra={
         <Space wrap>
           {current && <StatusTag status="当前活动版本" type="processing" />}
+          {version.workflowStage && version.status !== 'abandoned' && (
+            <StatusTag
+              status={catalogWorkflowStageLabel(version.workflowStage)}
+              type={version.workflowStage === 'stale' ? 'warning' : 'processing'}
+            />
+          )}
           <StatusTag status={status.label} type={status.tone} />
         </Space>
       }

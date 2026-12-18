@@ -25,6 +25,7 @@ import {
   type TripRow,
 } from '../trips/policy.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
 import { p51Ready } from '../../db/schema-support.ts';
 
 const itemSelect = `SELECT id,order_id AS orderId,trip_id AS tripId,owner_code AS ownerCode,
@@ -337,6 +338,14 @@ export async function assignPendingItem(
        WHERE id=?`,
       [lineId, actor.username, now, itemId],
     );
+    // P24：待归行归入正式行视为已处理，自动关闭其待核对标记（保留归行留痕）。
+    await resolveSubjectReviewMarks(tx, {
+      subjectKind: 'job_item',
+      subjectId: itemId,
+      orderId,
+      actor,
+      note: '待归行已归入正式行',
+    });
     const after = await item(tx, tripId, itemId);
     await audit(tx, actor, {
       action: 'outbound.pending-item.assign',
@@ -422,6 +431,14 @@ export async function revokePendingItem(
        WHERE id=?`,
       [actor.username, sqlDate(new Date().toISOString()), input.reason, itemId],
     );
+    // P24：待归行撤回失效后自动关闭其待核对标记。
+    await resolveSubjectReviewMarks(tx, {
+      subjectKind: 'job_item',
+      subjectId: itemId,
+      orderId,
+      actor,
+      note: '待归行已撤回',
+    });
     const after = await item(tx, tripId, itemId);
     await audit(tx, actor, {
       action: 'outbound.pending-item.revoke',

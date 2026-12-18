@@ -18,6 +18,7 @@ export * from './catalog-query.ts';
 export * from './catalog-owner.ts';
 export * from './owner-capability.ts';
 export * from './scan-context.ts';
+export * from './scan-review.ts';
 export * from './handoff.ts';
 export * from './inventory-posting.ts';
 export * from './document-numbering.ts';

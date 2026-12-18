@@ -37,9 +37,11 @@ export type CatalogUploadErrors = z.infer<typeof catalogUploadErrorsSchema>;
 export const catalogExportCopy = {
   barcode: '条码',
   spec: '规格',
+  productCode: '商品编码',
   weight: '重量（千克）',
   version: '版本',
   noSpec: '未填写规格',
+  noProductCode: '—',
   versionLabel: (id: number) => `第 ${id} 版`,
   tooManyErrors: '错误过多，仅显示前 500 条',
   line: '行号',

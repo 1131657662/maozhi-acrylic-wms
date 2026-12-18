@@ -5,6 +5,7 @@ import { Alert, Button, Flex, Skeleton, Typography } from 'antd';
 import { formatTime } from '../../lib/format-time';
 import type { ShipmentList } from '@wms/contracts';
 import { Workbench } from '../scan-workbench/workbench';
+import { ReviewMarksEntry } from './review-marks';
 import { RequestError } from '../../components/RequestError';
 import { ActualLines } from './actual-lines';
 import type { ActualLineInfo } from './bucket-picker';
@@ -170,6 +171,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
         <div data-testid="document-bottom-actions" style={{ position: 'relative' }}>
           <Flex wrap gap="small" align="center">
             {shipments && !entry && !readOnly && confirmTripsReady && <Workbench order={order} prefill={prefill} />}
+            <ReviewMarksEntry orderId={order.id} />
             {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
             <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
             {!remaining && shipments && editable && !entry && (

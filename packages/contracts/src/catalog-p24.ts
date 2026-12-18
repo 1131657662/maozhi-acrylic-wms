@@ -199,6 +199,88 @@ export const catalogImportRuleActivateInputSchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   /** 仅列位置/表头变化而来源键定义等价时，管理员需显式确认等价以保留映射。 */
   confirmEquivalent: z.boolean().default(false),
+  /** 来源键定义变化时，管理员显式确认将“无冲突且旧组全部条目同一有效商品”的新键映射迁移到全局记忆；默认不迁移。 */
+  confirmKeyMigration: z.boolean().default(false),
+});
+export const catalogRuleKeyImpactQuerySchema = z.strictObject({
+  ownerCode: catalogOwnerCodeSchema,
+});
+export const CATALOG_KEY_MIGRATION_CONFLICT_REASONS = [
+  'product_conflict',
+  'mixed_mapping',
+  'invalid_target',
+  'existing_memory_conflict',
+] as const;
+export const catalogKeyMigrationConflictReasonSchema = z.enum(CATALOG_KEY_MIGRATION_CONFLICT_REASONS);
+export const catalogRuleKeyImpactConflictSchema = z.object({
+  newKey: sha256Hex,
+  oldKeyCount: z.number().int().positive(),
+  barcodes: z.number().int().positive(),
+  reason: catalogKeyMigrationConflictReasonSchema,
+  /** 冲突新组首个条目的来源字段，供界面定位；不含内部 UUID 商品编码（只有 productId 计数/关联用）。 */
+  sourceFields: z.record(z.string(), z.string().nullable()),
+  productIds: z.array(z.uuid()),
+});
+export const catalogRuleKeyImpactSchema = z.object({
+  ownerCode: catalogOwnerCodeSchema,
+  ruleId: z.uuid(),
+  ruleVersion: z.number().int().positive(),
+  /** 当前已发布 head；无已发布目录时为 null（无可预演旧组）。 */
+  currentVersionId: catalogVersionId.nullable(),
+  currentOwnerVersionNo: z.number().int().positive().nullable(),
+  previousRuleId: z.uuid().nullable(),
+  previousSourceKeyDefSha256: sha256Hex.nullable(),
+  targetSourceKeyDefSha256: sha256Hex,
+  sourceKeyDefinitionChanged: z.boolean(),
+  totalOldGroups: z.number().int().nonnegative(),
+  totalNewGroups: z.number().int().nonnegative(),
+  totalBarcodes: z.number().int().nonnegative(),
+  /** 可计算旧组（组内全部条目都有 source_fields_json）；其余计入 unmappableGroups/Barcodes。 */
+  computableOldGroups: z.number().int().nonnegative(),
+  /** 1→N：同一旧组在目标规则下拆成多个新键。 */
+  splits: z.object({
+    oldGroups: z.number().int().nonnegative(),
+    newGroups: z.number().int().nonnegative(),
+    barcodes: z.number().int().nonnegative(),
+  }),
+  /** N→1：多个旧组在目标规则下合并为一个新键。 */
+  merges: z.object({
+    newGroups: z.number().int().nonnegative(),
+    oldGroups: z.number().int().nonnegative(),
+    barcodes: z.number().int().nonnegative(),
+  }),
+  /** 可安全迁移的新组（映射冲突为 0 且所有来源旧组/条目同一有效同货主商品）。 */
+  safeGroups: z.number().int().nonnegative(),
+  safeBarcodes: z.number().int().nonnegative(),
+  conflictGroups: z.number().int().nonnegative(),
+  conflictBarcodes: z.number().int().nonnegative(),
+  /** 新组无旧映射（旧组本来未映射），不自动给商品；留给上传/人工映射。 */
+  unmappedGroups: z.number().int().nonnegative(),
+  unmappedBarcodes: z.number().int().nonnegative(),
+  /** 无 source_fields 的旧条目/旧组不可计算（不猜测）。 */
+  unmappableGroups: z.number().int().nonnegative(),
+  unmappableBarcodes: z.number().int().nonnegative(),
+  conflicts: z.array(catalogRuleKeyImpactConflictSchema),
+  conflictsTruncated: z.boolean(),
+  /** 来源键定义变化时启用前应向管理员展示预演并询问是否确认迁移；预演本身只读。 */
+  requiresKeyMigrationConfirmation: z.boolean(),
+});
+export const catalogRuleKeyMigrationResultSchema = z.object({
+  confirmRequested: z.boolean().default(false),
+  /** 本次启用是否实际执行键迁移（仅来源键定义变化且 confirmKeyMigration=true）。 */
+  executed: z.boolean().default(false),
+  safeGroups: z.number().int().nonnegative().default(0),
+  safeBarcodes: z.number().int().nonnegative().default(0),
+  migratedGroups: z.number().int().nonnegative().default(0),
+  migratedBarcodes: z.number().int().nonnegative().default(0),
+  skippedGroups: z.number().int().nonnegative().default(0),
+  skippedBarcodes: z.number().int().nonnegative().default(0),
+  conflictGroups: z.number().int().nonnegative().default(0),
+  conflictBarcodes: z.number().int().nonnegative().default(0),
+  unmappedGroups: z.number().int().nonnegative().default(0),
+  unmappedBarcodes: z.number().int().nonnegative().default(0),
+  unmappableGroups: z.number().int().nonnegative().default(0),
+  unmappableBarcodes: z.number().int().nonnegative().default(0),
 });
 export const catalogImportRuleActivateResultSchema = z.object({
   rule: catalogImportRuleSchema,
@@ -208,6 +290,23 @@ export const catalogImportRuleActivateResultSchema = z.object({
     sourceKeyDefinitionChanged: z.boolean(),
     equivalentToPrevious: z.boolean(),
     confirmedEquivalent: z.boolean(),
+    staleCandidates: z.number().int().nonnegative().default(0),
+    keyMigration: catalogRuleKeyMigrationResultSchema.default({
+      confirmRequested: false,
+      executed: false,
+      safeGroups: 0,
+      safeBarcodes: 0,
+      migratedGroups: 0,
+      migratedBarcodes: 0,
+      skippedGroups: 0,
+      skippedBarcodes: 0,
+      conflictGroups: 0,
+      conflictBarcodes: 0,
+      unmappedGroups: 0,
+      unmappedBarcodes: 0,
+      unmappableGroups: 0,
+      unmappableBarcodes: 0,
+    }),
   }),
 });
 export type CatalogImportRuleActivateInput = z.infer<typeof catalogImportRuleActivateInputSchema>;
@@ -274,7 +373,7 @@ export type CatalogUploadList = z.infer<typeof catalogUploadListSchema>;
 export const catalogProductSummarySchema = z.object({
   id: z.uuid(),
   /** `master_products.code`：计划行 `productCode` 与其比较（034 后历史商品 code≠id）。 */
-  code: z.string(),
+  code: z.string().nullable(),
   name: z.string(),
   model: z.string().nullable(),
   externalCode: z.string().nullable(),

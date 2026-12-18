@@ -36,7 +36,7 @@ import {
 } from './p24-candidates.ts';
 import { P24_MAX_FILE_BYTES, P24_TEMPLATE_MAX_ROWS, P24_TEMPLATE_PREVIEW_LIMIT, P24_TEMPLATE_VERSION } from './p24/constants.ts';
 import { sourceFieldViews } from './p24/source.ts';
-import { loadProducts, resolveTemplateTarget } from './p24/products.ts';
+import { businessProductCode, loadProducts, resolveTemplateTarget } from './p24/products.ts';
 
 const HEADERS = [
   '来源描述',
@@ -195,6 +195,8 @@ export async function createTemplate(
     if (replay) return replay;
     const version = await getVersion(tx, versionId);
     if (version.isLegacy || !version.ownerCode) throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录只读', 422);
+    if (version.workflowStage === 'stale')
+      throw new AppError('CATALOG_CANDIDATE_STALE', '候选已过期（目录基准或规则已变化），请重建候选后重新核对', 409);
     const rule = await ruleForVersion(tx, version);
     if (!rule || !version.sourceSnapshotSha256)
       throw new AppError('CATALOG_TEMPLATE_STALE', '当前候选缺少来源快照/来源键定义，请重新解析后再生成模板', 409);
@@ -600,6 +602,8 @@ export async function validateTemplate(
     await tx.get('SELECT version_id FROM catalog_versions WHERE version_id=? FOR UPDATE', [command.versionId]);
     const version = await getVersion(tx, command.versionId);
     if (version.isLegacy || !version.ownerCode) throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录只读', 422);
+    if (version.workflowStage === 'stale')
+      throw new AppError('CATALOG_CANDIDATE_STALE', '候选已过期（目录基准或规则已变化），请重建候选后重新核对', 409);
     const templateRow = await tx.get('SELECT * FROM catalog_templates WHERE template_id=? AND version_id=?', [
       command.templateId,
       command.versionId,
@@ -749,7 +753,7 @@ export async function applyTemplate(
       const updated = await tx.run(
         `UPDATE catalog_entries SET product_id=?,product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?,product_code_snapshot=?,mapping_source='template'
          WHERE version_id=? AND source_group_key=?`,
-        [product.id, product.name, product.model, product.externalCode, product.code, versionId, item.sourceKeySha256],
+        [product.id, product.name, product.model, product.externalCode, businessProductCode(product.code), versionId, item.sourceKeySha256],
       );
       appliedGroups += 1;
       appliedBarcodes += updated.changes > 0 ? updated.changes : groupRows.length;
