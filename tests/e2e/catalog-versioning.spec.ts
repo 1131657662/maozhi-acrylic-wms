@@ -12,6 +12,31 @@ import {
 } from './catalog-helpers';
 import { fact } from '../../apps/api/tests/fixture';
 
+/** P24：旧全局复制不继承商品归属；为“旧单继续扫码”场景显式映射到当前货主商品。 */
+async function mapEntriesToProduct(db: { run: (sql: string, values?: unknown[]) => Promise<unknown>; get: (sql: string, values?: unknown[]) => Promise<Record<string, unknown> | undefined> }, versionId: number, barcodes: string[]) {
+  const product = await db.get(
+    "SELECT id,code,name,model,external_code FROM master_products WHERE code='ACR-032' AND owner_code='DEMO-SUPPLIER' AND source_del_flag=0",
+  );
+  expect(product?.id).toBeTruthy();
+  for (const barcode of barcodes) {
+    await db.run(
+      `UPDATE catalog_entries SET product_id=?,source_product_code=?,product_code_snapshot=?,
+         product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?
+       WHERE version_id=? AND barcode=?`,
+      [
+        String(product!.id),
+        String(product!.code),
+        String(product!.code),
+        String(product!.name),
+        product!.model == null ? null : String(product!.model),
+        product!.external_code == null ? null : String(product!.external_code),
+        versionId,
+        barcode,
+      ],
+    );
+  }
+}
+
 test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结确认', async ({ page, catalogDb: db }) => {
   await db.run("UPDATE outbound_lines SET planned_packages=3,planned_weight_tonnes='0.9000' WHERE id='DEMO-001-L1'");
   await loginCatalog(page);
@@ -25,6 +50,8 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
     contentSha256: copiedVersion.contentSha256,
   });
   expect(seeded.status()).toBe(200);
+  // P24：旧全局复制不继承归属；显式映射当前货主商品后旧单才可继续按目录有效扫码。
+  await mapEntriesToProduct(db, copiedVersion.versionId, ['DEMO-032-11', 'DEMO-032-12']);
   await catalogShot(page, 'upload');
   const token = await pdaToken(page);
   for (const item of [fact(), fact({ barcode: 'DEMO-032-12', weightGrams: 297500 })]) {
@@ -55,6 +82,7 @@ test('catalog-mixed-version-continuation：Web 发布后旧单继续扫码冻结
   const ownerVersion = Number(
     (await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"))?.active_version_id,
   );
+  await mapEntriesToProduct(db, ownerVersion, ['NEW-C']);
   const after = (await (await page.request.get('/api/v1/outbound/DEMO-001')).json()).data;
   expect(after).toEqual(before);
   expect(await db.all('SELECT * FROM scan_facts ORDER BY id')).toEqual(factsBefore);
@@ -109,7 +137,7 @@ test('catalog-duplicate：重复文件不建版，只有二次确认才重建', 
   await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   const before = await db.get('SELECT COUNT(*) AS n FROM catalog_versions');
   await uploadFile(page, '目录规格 CATALOG-A 300');
-  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true })).toBeVisible();
+  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true }).first()).toBeVisible();
   expect(await db.get('SELECT COUNT(*) AS n FROM catalog_versions')).toEqual(before);
   await catalogShot(page, 'duplicate');
   // 显式重建：重复上传结果由 admin 二次确认后重建（旧版本/当前目录不变，新候选仍需另行发布）。

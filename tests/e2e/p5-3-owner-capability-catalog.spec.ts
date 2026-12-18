@@ -543,7 +543,7 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
     buffer: Buffer.from('OP-SPEC OP-BAR 900.0', 'utf8'),
   });
   await page.getByRole('button', { name: '上传并解析' }).click();
-  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true })).toBeVisible();
+  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '仍需重建', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '重建候选', exact: true })).toHaveCount(0);
   // 管理员发布：运营员候选已被保留，可继续核对后发布。

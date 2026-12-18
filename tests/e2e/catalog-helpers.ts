@@ -63,7 +63,10 @@ export async function loginCatalog(page: Page) {
 /** P24：管理目录为 `/catalog?manage=1` 应用主内容区全页（保留根 testid `catalog-manage-panel`）。 */
 export async function openCatalogManage(page: Page, section?: CatalogManageSection) {
   const panel = page.getByTestId('catalog-manage-panel');
-  if (!(await panel.isVisible())) await page.getByRole('button', { name: '管理目录', exact: true }).click();
+  // URL 已带 manage=1 时可能仍在首帧渲染：等待面板出现，不能因瞬时不可见而去找已被替换的「管理目录」按钮。
+  if (new URL(page.url()).searchParams.get('manage') !== '1') {
+    await page.getByRole('button', { name: '管理目录', exact: true }).click();
+  }
   await expect(panel).toBeVisible();
   await expect(page.getByTestId('catalog-section-nav')).toBeVisible();
   if (section) await openCatalogSection(page, section);
@@ -103,9 +106,8 @@ async function chooseCatalogEncoding(page: Page, title = 'UTF-8') {
   await expect(select).toBeVisible();
   await select.click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: title }).first().click();
-  await expect(
-    upload.locator('.ant-select-selection-item, .ant-select-content-value').filter({ hasText: title }).first(),
-  ).toBeVisible();
+  // antd 6 Select 的已选值无障碍文本在隐藏 span 中；以“下拉已关闭”确认选择完成即可。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 }
 export async function uploadFile(page: Page, content: string) {
   await openCatalogSection(page, 'import');

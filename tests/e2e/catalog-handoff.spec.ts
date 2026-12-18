@@ -7,6 +7,7 @@ import { actor } from '../../apps/api/tests/fixture';
 import { recordFact } from '../../apps/api/src/features/scan/service';
 import { handoffDetail } from '../../apps/api/src/features/handoff/read';
 import { publicationGate } from '../../apps/api/src/features/catalog/gate';
+import { seedOwnerCatalogFor } from '../../apps/api/tests/catalog-fixture';
 import type { Page } from '@playwright/test';
 
 async function shot(page: Page, name: string) {
@@ -20,6 +21,8 @@ async function shot(page: Page, name: string) {
   }
 }
 test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥与解除条件', async ({ page, catalogDb: db }) => {
+  // P24：旧全局目录不参与新作业写路径；为默认货主建立当前目录后，交接夹具会将其条码映射到 TEST-ERP。
+  await seedOwnerCatalogFor(db, 'DEMO-SUPPLIER');
   const { header, records, facts } = await prepareHandoff(db);
   await startHandoff(db, header, actor);
   for (let i = 0; i < 60; i += 3)

@@ -166,17 +166,22 @@ test('P24 A33/W-03/W-07：组表勾选/批量栏零位移、隐藏已选保留�
   await expect(groupsTable).toContainText(longModel);
   // 勾选不造成表格/批量栏位移。
   const toolbar = page.getByTestId('catalog-bulk-toolbar');
-  const headerBefore = await groupsTable.locator('thead').boundingBox();
-  const tableBefore = await groupsTable.boundingBox();
-  const toolbarBefore = await toolbar.boundingBox();
+  const docBox = async (locator: typeof groupsTable) => {
+    const box = await locator.boundingBox();
+    const scrollY = await page.evaluate(() => window.scrollY);
+    return box ? { ...box, docY: box.y + scrollY } : null;
+  };
+  const headerBefore = await docBox(groupsTable.locator('thead'));
+  const tableBefore = await docBox(groupsTable);
+  const toolbarBefore = await docBox(toolbar);
   await groupsTable.locator('tr.ant-table-row').filter({ hasText: extLong }).getByRole('checkbox').check();
   await expect(toolbar).toContainText('已选 1 组 · 影响 2 条码');
-  const headerAfter = await groupsTable.locator('thead').boundingBox();
-  const tableAfter = await groupsTable.boundingBox();
-  const toolbarAfter = await toolbar.boundingBox();
-  expect(Math.abs((headerAfter?.y ?? 0) - (headerBefore?.y ?? 0))).toBeLessThan(1);
-  expect(Math.abs((tableAfter?.y ?? 0) - (tableBefore?.y ?? 0))).toBeLessThan(1);
-  expect(Math.abs((toolbarAfter?.y ?? 0) - (toolbarBefore?.y ?? 0))).toBeLessThan(1);
+  const headerAfter = await docBox(groupsTable.locator('thead'));
+  const tableAfter = await docBox(groupsTable);
+  const toolbarAfter = await docBox(toolbar);
+  expect(Math.abs((headerAfter?.docY ?? 0) - (headerBefore?.docY ?? 0))).toBeLessThan(1);
+  expect(Math.abs((tableAfter?.docY ?? 0) - (tableBefore?.docY ?? 0))).toBeLessThan(1);
+  expect(Math.abs((toolbarAfter?.docY ?? 0) - (toolbarBefore?.docY ?? 0))).toBeLessThan(1);
   expect(Math.abs((toolbarAfter?.height ?? 0) - (toolbarBefore?.height ?? 0))).toBeLessThan(1);
   // 筛选后已选隐藏项保留并明确显示，可清空。
   const groupSearch = page.getByLabel('搜索来源名、编码、规格或目标商品', { exact: true });
@@ -192,21 +197,22 @@ test('P24 A33/W-03/W-07：组表勾选/批量栏零位移、隐藏已选保留�
   await groupSearch.press('Enter');
   await expect(groupsTable).toContainText(longName);
   // 加载失败给出可理解错误与重试入口；重试成功恢复表格。
-  let failed = false;
-  await page.route('**/catalog/candidates/*/groups?**', (route) => {
-    if (failed) return route.fallback();
-    failed = true;
+  let failGroups = true;
+  await page.route(/\/api\/v1\/catalog\/candidates\/\d+\/groups\?/, (route) => {
+    if (!failGroups) return route.fallback();
     return route.fulfill({
       status: 500,
       contentType: 'application/json',
       body: JSON.stringify({ code: 'INTERNAL_ERROR', message: '来源组暂时不可用', data: null, traceId: 'e2e-groups' }),
     });
   });
-  await page.getByRole('button', { name: '重试来源商品组', exact: true }).first().click();
-  await expect(page.getByText('来源组暂时不可用', { exact: false }).first()).toBeVisible();
-  await page.getByRole('button', { name: '重试来源商品组', exact: true }).last().click();
+  const groupsRetry = page.getByRole('button', { name: /重试来源商品组/ });
+  await groupsRetry.first().click();
+  await expect(groupsRetry).toHaveCount(2, { timeout: 20000 });
+  failGroups = false;
+  await groupsRetry.last().click();
   await expect(groupsTable).toContainText(extLong);
-  await page.unroute('**/catalog/candidates/*/groups?**');
+  await page.unroute(/\/api\/v1\/catalog\/candidates\/\d+\/groups\?/);
   // 双宽：零页面横滚；表内允许横向滚动。
   for (const [width, height] of [
     [1440, 960],

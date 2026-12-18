@@ -15,7 +15,9 @@ import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 test('catalog-error-csv：三条错误随422返回且下载内容一致', async ({ page, catalogDb }) => {
   await loginCatalog(page);
   const before = await catalogSnapshot(catalogDb);
-  const pending = page.waitForResponse((response) => response.url().includes('/catalog/uploads?'));
+  const pending = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/catalog/uploads?'),
+  );
   await uploadFile(page, '规格 A nope\n规格 B 0\n坏行');
   const response = await pending;
   expect(response.status()).toBe(422);

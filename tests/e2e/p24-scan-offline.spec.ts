@@ -50,7 +50,7 @@ test('P24 同品多行保原行/不自动任选；改单后旧离线迟到回传
 
     // 同品多行：未选目标行时无录入框；选中第 2 行后扫码归入第 2 行；切到第 1 行同码被拒、不自动换行。
     const multi = await page.request.post('/api/v1/outbound', {
-      headers: ORIGIN,
+      headers: { ...ORIGIN, 'Idempotency-Key': randomUUID() },
       data: {
         ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: cell.warehouseCode,
@@ -91,7 +91,7 @@ test('P24 同品多行保原行/不自动任选；改单后旧离线迟到回传
 
     // 改单：旧行结束 + 新增同货主新商品行；已录旧行事实转待核对，未确认动作不改库存。
     const created = await page.request.post('/api/v1/outbound', {
-      headers: ORIGIN,
+      headers: { ...ORIGIN, 'Idempotency-Key': randomUUID() },
       data: {
         ownerCode: 'DEMO-SUPPLIER',
         warehouseCode: cell.warehouseCode,

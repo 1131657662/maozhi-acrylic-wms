@@ -5,7 +5,7 @@ import {
   uploadFile,
   publishFile,
   catalogShot,
-  openCatalogManage,
+  openCatalogSection,
   closeCatalogManage,
 } from './catalog-helpers';
 import type { Page } from '@playwright/test';
@@ -53,7 +53,10 @@ async function expectLookup(page: Page, catalogDb: Database) {
   const input = page.getByLabel('扫码或输入条码');
   await input.fill('TRACE-BARCODE-001');
   await input.press('Enter');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toBeVisible();
+  // P24 规格变更（§10.2/P24-10/11）：旧“未映射也可作为当前目录有效查码”断言失效；
+  // 未映射条码仅资料/参考重量，不能作为有效扫码项。
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toBeVisible();
+  await expect(lookup.getByText('不能作为有效扫码项', { exact: true })).toBeVisible();
   await expect(lookup.getByText('TRACE-BARCODE-001', { exact: true })).toBeVisible();
   await expect(lookup.getByText('H815B FIBER', { exact: true })).toBeVisible();
   await expect(lookup.getByText('300.000 千克', { exact: true })).toBeVisible();
@@ -80,7 +83,7 @@ async function expectSearchAndTrace(page: Page) {
   await page.keyboard.press('Escape');
   await expect(trace).toBeHidden();
   // 管理目录入口仍可用；上传/发布留在全页的「导入与文件规则」章节内。
-  await openCatalogManage(page);
+  await openCatalogSection(page, 'import');
   await expect(page.getByRole('button', { name: '上传并解析' })).toBeVisible();
   await closeCatalogManage(page);
 }

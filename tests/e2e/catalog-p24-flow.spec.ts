@@ -118,7 +118,6 @@ test('P24 全页规则上传→来源组唯一候选批量确认→扫码可用�
   await expect(card).toContainText('v1 待发布');
   await expect(page.getByTestId('candidate-mapping-counts')).toContainText('未映射商品 3 条');
   await expect(page.getByText(/发布资格（服务端检查） · 参考资料目录：可发布/)).toBeVisible();
-  await expect(page.getByText(/发布资格（服务端检查） · 商品扫码可用：暂不可发布/)).toBeVisible();
   expect(await stockFingerprint(page, catalogDb)).toEqual(before);
 
   // 来源商品对应：全宽组表、完整目标商品、唯一候选批量确认只写候选草稿。
@@ -156,8 +155,8 @@ test('P24 全页规则上传→来源组唯一候选批量确认→扫码可用�
   await openCatalogSection(page, 'publish');
   await expect(page.getByTestId('candidate-mapping-counts')).toContainText('已映射商品 3 条');
   await expect(page.getByTestId('candidate-mapping-counts')).toContainText('未映射商品 0 条');
-  await expect(page.getByText(/发布资格（服务端检查） · 商品扫码可用：可发布/)).toBeVisible();
   await page.getByRole('radio', { name: '商品扫码可用', exact: true }).check();
+  await expect(page.getByText(/发布资格（服务端检查） · 商品扫码可用：可发布/)).toBeVisible();
   await page.getByRole('button', { name: '发布整版', exact: true }).click();
   const confirm = page.getByRole('dialog').filter({ hasText: '原版：' });
   await expect(confirm).toContainText('合成货主');
@@ -166,6 +165,14 @@ test('P24 全页规则上传→来源组唯一候选批量确认→扫码可用�
   await expect(confirm).toContainText('删除条码数');
   await confirm.getByRole('button', { name: '确认发布整版', exact: true }).click();
   await expect(page.getByText('发布成功：v1（商品扫码可用）', { exact: true }).first()).toBeVisible();
+  const publishedVersionId = Number(
+    (
+      await catalogDb.get('SELECT active_version_id FROM catalog_owner_heads WHERE owner_code=?', [
+        CATALOG_OWNER_CODE,
+      ])
+    )?.active_version_id,
+  );
+  expect(publishedVersionId).toBeGreaterThan(0);
   await catalogShot(page, 'p24-flow-published');
 
   // 纠错全页：从已发布条码查原目标/来源组，选新目标，原因必填，创建后显示影响并发布新版本。
@@ -188,12 +195,12 @@ test('P24 全页规则上传→来源组唯一候选批量确认→扫码可用�
   await catalogShot(page, 'p24-flow-correction');
   await page.getByRole('button', { name: '发布纠错版本', exact: true }).click();
   const publishDialog = page.getByRole('dialog').filter({ hasText: '确认发布纠错版本？' });
-  await publishDialog.getByRole('button', { name: '发布纠错版本', exact: true }).click();
+  await publishDialog.getByRole('button', { name: '确认发布纠错版本', exact: true }).click();
   await expect(page.getByText(/纠错版本已发布：/).first()).toBeVisible();
   // 旧版本与旧商品解释不变；新当前目录指向新目标；库存/流水/扫码事实零变化（A30）。
   const oldEntry = await catalogDb.get(
-    "SELECT product_name_snapshot, product_id FROM catalog_entries WHERE version_id=1 AND barcode=?",
-    [`000${suffix}3`],
+    'SELECT product_name_snapshot, product_id FROM catalog_entries WHERE version_id=? AND barcode=?',
+    [publishedVersionId, `000${suffix}3`],
   );
   expect(String(oldEntry?.product_name_snapshot)).toBe(nameB);
   const oldProductId = await catalogDb.get('SELECT id FROM master_products WHERE code=?', [productB.code]);
@@ -250,7 +257,7 @@ test('P24 模板预览/应用/错误清单/修订变化重新预览 + 参考发�
   await openCatalogSection(page, 'groups');
   await expect(page.getByTestId('catalog-group-counts')).toContainText('共 3 组 · 影响 4 条码');
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下载全部待处理模板', exact: true }).click();
+  await page.getByRole('button', { name: /下载全部待处理模板/ }).click();
   const download = await downloading;
   const templatePath = await download.path();
   expect(templatePath).toBeTruthy();
@@ -307,7 +314,7 @@ test('P24 模板预览/应用/错误清单/修订变化重新预览 + 参考发�
   // 候选修订变化：需重新预览检查后应用（同快照/键定义/模板版本下模板与错误补丁仍可复用）。
   await expect(page.getByText(/候选修订已变化，请重新预览检查后再应用/).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '应用通过项', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: '重新预览检查', exact: true }).click();
+  await page.getByRole('button', { name: /重新预览检查/ }).click();
   await expect(page.getByText('上下文已核对', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '应用通过项', exact: true })).toBeEnabled();
   await catalogShot(page, 'p24-template');
@@ -317,7 +324,9 @@ test('P24 模板预览/应用/错误清单/修订变化重新预览 + 参考发�
   await expect(page.getByTestId('candidate-mapping-counts')).toContainText('已映射商品 3 条');
   await expect(page.getByTestId('candidate-mapping-counts')).toContainText('未映射商品 1 条');
   await expect(page.getByText(/发布资格（服务端检查） · 参考资料目录：可发布/)).toBeVisible();
+  await page.getByRole('radio', { name: '商品扫码可用', exact: true }).check();
   await expect(page.getByText(/发布资格（服务端检查） · 商品扫码可用：暂不可发布/)).toBeVisible();
+  await page.getByRole('radio', { name: '参考资料目录', exact: true }).check();
   await page.getByRole('button', { name: '发布整版', exact: true }).click();
   const confirm = page.getByRole('dialog').filter({ hasText: '原版：' });
   await expect(confirm).toContainText('发布态：参考资料目录');

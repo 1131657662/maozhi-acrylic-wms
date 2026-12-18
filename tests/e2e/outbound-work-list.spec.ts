@@ -167,9 +167,10 @@ test('P4-1 作业清单：其他端先修改导致整单保存 409，暂存保�
 });
 
 test('P4-1 作业清单：发货后只读，保留有效项但不再提供加入/移除/保存入口', async ({ page }) => {
-  const order = await stockedWorkOrder(page);
+  const { order, barcode } = await stockedWorkOrder(page);
   await page.goto('/outbound/' + order.id);
-  await addWeight(page, '305.5', 1);
+  // P24 §12.2：按包/吨行不接受按件重桶选择；本用例用目录已映射包装条码加入 1 项。
+  await addBarcode(page, barcode);
   await save(page);
   await inputShipment(page, 1, '0.3055');
   await sendShipment(page);

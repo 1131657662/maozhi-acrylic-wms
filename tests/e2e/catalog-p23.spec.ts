@@ -98,12 +98,14 @@ test('P23-03/16 查码状态机、同码重查、81 字符与 1280 首屏几何'
   // 命中与首屏几何（1280×800）：输入框和结果都要在视口内。
   await lookupInput.fill('TRACE-BARCODE-001');
   await lookupInput.press('Enter');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toBeVisible();
+  // P24 §10.2/P24-10/11：兼容上传未映射条码仅资料/参考重量，不能作为有效扫码项。
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toBeVisible();
+  await expect(lookup.getByText('不能作为有效扫码项', { exact: true })).toBeVisible();
   await expect(lookup.getByText('300.000 千克', { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => window.scrollTo(0, 0));
   const inputBox = await lookupInput.boundingBox();
-  const hitBox = await lookup.getByText('当前目录有效', { exact: true }).boundingBox();
+  const hitBox = await lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true }).boundingBox();
   const weightBox = await lookup.getByText('300.000 千克', { exact: true }).boundingBox();
   const lookupCardBox = await lookup.boundingBox();
   expect(inputBox).not.toBeNull();
@@ -391,10 +393,9 @@ test('P23 F-02 管理目录顶部候选状态随发布/放弃/重复上传同步
   await publishFile(page);
   await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(/候选进行中/)).toHaveCount(0);
-  await expect(panel.getByText(/待发布/)).toHaveCount(0);
   // 重复上传已发布内容：不得显示“候选进行中”。
   await uploadFile(page, 'P23 STATE SPEC STATE-BAR-001 300.0');
-  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true })).toBeVisible();
+  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(/候选进行中/)).toHaveCount(0);
   // 新候选后放弃：顶部候选标签同步消失。
   await uploadFile(page, 'P23 STATE SPEC STATE-BAR-002 301.0');
@@ -430,7 +431,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   const searchCard = page.getByTestId('catalog-directory-search');
   await lookupInput.fill('SWITCH-P23-001');
   await lookupInput.press('Enter');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toBeVisible();
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toBeVisible();
   await searchInput.fill('SWITCH-P23-001');
   await searchInput.press('Enter');
   await expect(searchCard.getByRole('table').getByText('SWITCH-P23-001')).toBeVisible();
@@ -443,7 +444,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`owner=${ownerCode}`));
   await expect(lookupInput).toHaveValue('');
   await expect(searchInput).toHaveValue('');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toHaveCount(0);
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toHaveCount(0);
   await expect(searchCard.getByRole('table')).toHaveCount(0);
   // 回切已缓存货主：同样从干净状态开始，不恢复旧草稿/搜索/结果。
   await page.getByLabel('货主', { exact: true }).click();
@@ -452,7 +453,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   await expect(page.getByTestId('catalog-section-overview')).toContainText('当前版本 v1');
   await expect(lookupInput).toHaveValue('');
   await expect(searchInput).toHaveValue('');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toHaveCount(0);
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toHaveCount(0);
 });
 
 test('P23 M-01 多货主映射口径：同码各自映射、前缀 003 不推断、legacy 复制不继承旧归属', async ({

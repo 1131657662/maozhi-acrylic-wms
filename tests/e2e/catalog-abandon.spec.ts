@@ -30,19 +30,22 @@ test('整版放弃、刷新追溯、同内容重传及显式重建保留证据',
   await expect(card.getByText(/放弃原因：合成验收：供应文件待修正/)).toBeVisible();
   expect(
     await catalogDb.get(
-      "SELECT actor,reason FROM catalog_candidate_abandons ORDER BY id DESC LIMIT 1",
+      'SELECT actor,reason FROM catalog_candidate_abandons ORDER BY version_id DESC LIMIT 1',
     ),
   ).toMatchObject({ actor: 'owner', reason: '合成验收：供应文件待修正' });
-  await expect(card.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
+  // 已放弃候选不再提供发布动作（P24 发布态/状态机：abandoned 不可发布）。
+  await expect(card.getByRole('button', { name: '发布整版', exact: true })).toHaveCount(0);
   await catalogShot(page, 'b6d3b-abandoned');
   await page.reload();
   await openCatalogSection(page, 'history');
   await page.getByRole('button', { name: '查看 v1 放弃记录' }).click();
   await expect(card.getByText(/放弃原因：合成验收：供应文件待修正/)).toBeVisible();
   await uploadFile(page, '放弃验收 ABANDON-E2E 300');
-  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.ant-message-notice-title').filter({ hasText: '与 v1 内容一致，未重复生成候选。' }).first(),
+  ).toBeVisible();
   expect(Number((await catalogDb.get('SELECT COUNT(*) AS n FROM catalog_versions'))?.n)).toBe(2);
-  await openCatalogSection(page, 'recovery');
+  await openCatalogSection(page, 'history');
   await page.getByRole('button', { name: '查看 v1 放弃记录' }).click();
   await expect(card.getByText(/已放弃/).first()).toBeVisible();
   await card.getByRole('button', { name: '重建候选', exact: true }).click();
