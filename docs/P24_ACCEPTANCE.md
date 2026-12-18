@@ -28,7 +28,7 @@
 | A04 | 同码在两个货主 | 各自独立，A 的发布不影响 B | §1.2/§3.1/§6 | 待填 | 未开始 |
 | A05 | 随机但稳定商品编码 | 可做已确认来源键，不解析编码含义；来源商品编码值可精确（区分大小写）匹配同货主启用商品的 `master_products.code`（非内部 UUID）或 `external_code`；内部 UUID/货主编码不匹配；不按条码前缀（P24-20） | §3.2/§6 | 待填 | 未开始 |
 | A06 | 同描述键实际指向两商品 | 标冲突，不能批量绑定或静默随机选；提示信息不足 | §3.3/§6/§17.2 | 待填 | 未开始 |
-| A07 | 首次唯一候选批量确认 | 展示每组完整目标及影响条码数（含系统商品编码 `master_products.code`、外部编码、完整品名、规格型号）；只写候选草稿；编码命中与名称/规格命中不同或任一不唯一→歧义不自动选（P24-20） | §6/§7/§8.3 | 待填 | 未开始 |
+| A07 | 首次唯一候选批量确认 | 展示每组完整目标及影响条码数（含系统商品编码 `master_products.code`、外部编码、完整品名、规格型号）；只写候选草稿；编码命中与名称/规格命中不同或任一不唯一→歧义不自动选（P24-20）；**F-02：Web 目标展示统一 `[系统商品编码, 外部编码, 完整品名, 规格型号]`（内部 UUID 显示 —/省略），覆盖候选组/批量确认/详情/模板错误冲突/差异/查码/轨迹/目录表** | §6/§7/§8.3/§15.2 | 待填 | 未开始 |
 | A08 | 目标空规格 | 仅匹配系统空规格商品，不能匹配任意规格；模板目标“系统商品编码/外部编码/完整品名+规格型号”任一/组合须唯一指向同一同货主启用商品，多法指向不同→`CATALOG_TEMPLATE_CONFLICT`（P24-20） | §7.1 | 待填 | 未开始 |
 | A09 | 模板过期但条数相同 | 硬上下文（货主/合并后来源快照/来源键定义/模板版本/模板记录）不符 → 拒绝套用；仅候选修订变化（同快照同规则）不使模板失效，重新校验后应用；apply 的 `base_revision` ≠ 当前修订 → 409 要求重新预览 | §7.1/§7.2 | 待填 | 未开始 |
 | A10 | 模板同组两个不同目标 | 全部冲突行不应用，原映射保留 | §7.2 | 待填 | 未开始 |
@@ -46,7 +46,7 @@
 | A22 | 纠错后旧离线记录回传 | 原上下文保留，标待核对（`catalog_entry_review_marks.reason_code=directory_corrected`），无自动重解释；已确认实发不变；回传冲突证据 `scan_fact_conflicts.reason_code=context_mismatch` | §10.3/§12.3/§13.1 | 待填 | 未开始 |
 | A23 | 在线订单由 003/002 改为 003/566 | 新扫码 002 被拒；566 必须落到当前 566 行，不自动换行 | §12.1 | 待填 | 未开始 |
 | A24 | 003 行未变 | 003 原有效结果保留，不因整单改版全部失效 | §12.1 | 待填 | 未开始 |
-| A25 | 旧行删除又建同品新行 | 旧结果不自动关联新行 | §12.1 | 待填 | 未开始 |
+| A25 | 旧行删除又建同品新行 | 旧结果不自动关联新行；带上下文事实按 `line_missing`；**F-09：无上下文（legacy/无 lineId）旧事实在无法证明原行身份（同品软删旧行/候选行新增/另一同品行 line closure 等变更痕迹）时保守转待核对（`line_changed`，不写 `scan_fact_context`），不按“同品唯一行”自动绑定新行；严格交接/绑定抛 409 `FACT_CONTEXT_REQUIRED`** | §12.1/§10.3 | 待填（`p24-review-workflow.test.ts` P24_F09 报告待 verifier 复核） | 未开始 |
 | A26 | PDA 断网期间 Web 改单 | 本机只按旧缓存提示（同步时间/待联网核验），回网按当前单据保留冲突 | §12.3 | 待填 | 未开始 |
 | A27 | 明确通知后临时换规格 | 单列待对应正式行，回网关联留痕，不直接变有效发货 | §12.3 | 待填 | 未开始 |
 | A28 | 件重桶跨货主/仓库/商品/行 | 不可选或被服务端拒绝；设备提交选桶信息不一致即拒绝/待核对（`reason_code=device_mismatch`） | §12.2/§13.1 | 待填 | 未开始 |
@@ -55,8 +55,8 @@
 | A31 | UUID 重试与改正文 | 相同 UUID+正文只处理一次；同 UUID 不同正文拒绝并留证，不静默丢弃 | §12.3 | 待填 | 未开始 |
 | A32 | 30,000 行大文件 | 服务端聚合分页，操作按新组量，记录耗时与资源 | §4.2/§16.3 | 待填（性能/资源日志） | 未开始 |
 | A33 | 1440/1280 与键盘 | 商品/状态列可见，选择无位移，错误和恢复入口可达 | §15/§16.5 | 待填（截图/量测/审计） | 未开始 |
-| A34 | 库存综合搜索“商品编码”（P24-20 补充） | 字段键 `productCode`（标签“商品编码”，位于品名/型号之后、业务编码之前）**固定出现在搜索项下拉且可用，不因货主能力字段配置隐藏；与 name/model/ownerName/warehouseName 同类固定字段，始终参与 `all` 且 `searchField=productCode` 始终允许，不受货主字段 visible/searchable 关闭影响**；只匹配非内部 UUID 的真实 `master_products.code`（如中新 003/011/014），**不匹配内部 UUID/货主编码**；占位“货主/品名/型号/商品编码，如 003 或 货主 003”；`searchFieldLabel`/综合搜索 chip 显示“商品编码”；命中高亮（库存查询/分桶/客户图/as-of/型号候选/清单同一生效条件）；**不要求先选货主：未指定货主时按行匹配所有货主真实商品编码（003/011/014 分属不同货主均可命中），指定货主仍按原货主过滤；不写库存**；`keyword` 语义不变；组合“货主 003”可查；旧“不匹配内部 code”断言按 P24-20 显式改写并登记 | `P19_SPEC` §4.5/§5.2；`P24_SPEC` §14.2；`DECISION_LOG` P24-20 | 待填（`stock-p20.test.ts` 相关用例/相关 API 单测 + 代码核对 + `.local` 证据；实现报告：web t21 stock-p20 15/15；backend-flow t20 定向 `web-lists-p18` 搜索 1/1、`stock-as-of-p18` 2/2、`stock-as-of.test` 13/13——requirements 未执行，待 verifier 复核） | 未开始 |
-| A35 | 目录映射“系统商品编码”与快照（P24-20 补充） | 候选自动匹配：来源编码字段命中同货主启用未删除商品的 `master_products.code`（非内部 UUID，如 003/011/014）或 `external_code` 且唯一 → `code_exact`；编码与名称/规格命中不同或任一不唯一 → 歧义不自动选；模板目标保留“系统商品编码”（`systemProductCode`）/“商品外部编码”/“商品完整品名”/“商品规格/型号”，任一/组合须唯一指向同一同货主启用商品，指向不同 → 冲突；空规格精确、跨货主/停用/不唯一/内部 UUID/不存在拒绝；`catalog_entries.product_code_snapshot` 入历史快照/摘要/差异（`oldProductCode`/`newProductCode`）/查询/模板/导出/down 守卫；不按条码前缀、不改同货主 | `P24_SPEC` §6/§7/§11/§13.2；`DECISION_LOG` P24-20 | 待填（`apps/api/tests/catalog-p24-product-code.test.ts` 2/2 报告、目录 API/迁移/单测 + `.local` 证据） | 未开始 |
+| A34 | 库存综合搜索“商品编码”（P24-20 补充） | 字段键 `productCode`（标签“商品编码”，位于品名/型号之后、业务编码之前）**固定出现在搜索项下拉且可用，不因货主能力字段配置隐藏；与 name/model/ownerName/warehouseName 同类固定字段，始终参与 `all` 且 `searchField=productCode` 始终允许，不受货主字段 visible/searchable 关闭影响**；只匹配非内部 UUID 的真实 `master_products.code`（如中新 003/011/014），**不匹配内部 UUID/货主编码**；占位“货主/品名/型号/商品编码，如 003 或 货主 003”；`searchFieldLabel`/综合搜索 chip 显示“商品编码”；命中高亮（库存查询/分桶/客户图/as-of/型号候选/清单同一生效条件）；**不要求先选货主：未指定货主时按行匹配所有货主真实商品编码（003/011/014 分属不同货主均可命中），指定货主仍按原货主过滤；不写库存**；`keyword` 语义不变；组合“货主 003”可查；旧“不匹配内部 code”断言按 P24-20 显式改写并登记；**F-06：as-of 待确认子列表（`pending.inbound`/`pending.outbound`）的 `searchField=productCode` 与 `all` 同样按非内部 UUID 真实商品编码匹配（排除内部 UUID，与主表/型号候选同口径）** | `P19_SPEC` §4.5/§5.2；`P24_SPEC` §14.2；`DECISION_LOG` P24-20 | 待填（`stock-p20.test.ts` 相关用例/相关 API 单测 + 代码核对 + `.local` 证据；实现报告：web t21 stock-p20 15/15；backend-flow t20 定向 `web-lists-p18` 搜索 1/1、`stock-as-of-p18` 2/2、`stock-as-of.test` 13/13——requirements 未执行，待 verifier 复核） | 未开始 |
+| A35 | 目录映射“系统商品编码”与快照（P24-20 补充） | 候选自动匹配：来源编码字段命中同货主启用未删除商品的 `master_products.code`（非内部 UUID，如 003/011/014）或 `external_code` 且唯一 → `code_exact`；编码与名称/规格命中不同或任一不唯一 → 歧义不自动选；模板目标保留“系统商品编码”（`systemProductCode`）/“商品外部编码”/“商品完整品名”/“商品规格/型号”，任一/组合须唯一指向同一同货主启用商品，指向不同 → 冲突；空规格精确、跨货主/停用/不唯一/内部 UUID/不存在拒绝；`catalog_entries.product_code_snapshot` 入历史快照/摘要/差异（`oldProductCode`/`newProductCode`）/查询/模板/导出/down 守卫；不按条码前缀、不改同货主；**F-01：内部 UUID 商品编码不入 `product_code_snapshot`/API（entries/lookup/trace/diff/currentProductCode）与读取回退，写入 helper（内部 UUID → NULL）、读取脱敏输出 null/`—`，`product_id` 仍 UUID；F-02：目标展示含系统商品编码；F-03：`GET /catalog/export` 增 `商品编码` 列（快照，旧行回退当前 code，内部 UUID 输出 `—`，保持公式防护）** | `P24_SPEC` §6/§7/§11/§13.2；`DECISION_LOG` P24-20/P24-21 | 待填（`apps/api/tests/catalog-p24-product-code.test.ts` 2/2 报告、目录 API/迁移/单测 + `.local` 证据） | 未开始 |
 
 ---
 
@@ -70,7 +70,7 @@
 | G-04 | 模板上下文绑定 | 硬绑定货主+合并后完整来源快照+来源键定义+模板版本（+模板记录）；模板生成时记录候选修订仅作上下文信息；来源替换/规则键变更/模板版本不符/货主变更 → 拒绝；仅候选修订变化不使模板失效（重新校验后应用） | §7.1 | 待填 | 未开始 |
 | G-05 | 模板错误补丁再应用 | 同一来源快照/键定义/模板版本下应用只增修订不改快照；错误补丁可再次校验并应用；apply 要求当前修订 == 该次校验 `base_revision`，否则 409 重新预览；模板生成 `selection_json`（scope=pending/selected/all、keys=来源组 sha256）用于下载/补丁复现同一批来源组，不参与硬校验、不暴露内部键到前端；**单位未确认草稿下模板生成/校验/应用仍可用（只写映射草稿），发布仍被 `CATALOG_WEIGHT_UNIT_UNKNOWN` 阻断** | §7.1/§7.2/§13.1 | 待填 | 未开始 |
 | G-06 | 空目标与清空 | 空目标不清空原映射；清空映射独立操作（admin）展示影响 | §6/§7.2/§8.3 | 待填 | 未开始 |
-| G-07 | 规则等价与键变化 | 仅列位置/表头变化需管理员确认等价（保留映射）；分组字段/含义/规范化变化预览键分裂/合并与冲突、不自动套用 | §3.2/§6 | 待填 | 未开始 |
+| G-07 | 规则等价与键变化 | 仅列位置/表头变化需管理员确认等价（保留映射）；分组字段/含义/规范化变化：`GET /catalog/import-rules/{ruleId}/key-impact?ownerCode=` 只读预演 splits（1 旧→多新）/merges（多旧→1 新）/safe/conflict/unmapped/unmappable（按条码数；无 `source_fields_json` 整组不可计算不猜；conflicts≤200；无已发布 head 计数 0；不写映射/不改目录）；冲突原因 `product_conflict`/`mixed_mapping`/`invalid_target`/`existing_memory_conflict`；`activate` 的 `confirmKeyMigration`（默认 false）未确认不迁移（旧键保留、skipped=safe），确认时同事务仅写安全新组映射（`mapping_source='key_migration'`、`confirmed_version_id`=当前已发布 head、`confirmed_by`=管理员、upsert）；冲突/无映射/不可计算不写、不删旧键、不自动套用；`mappingImpact.staleCandidates`/`keyMigration` 返回；`catalog.rule.activate` 审计含 keyMigration；幂等（confirmKeyMigration=true 纳入输入）；测试 `catalog-p24-key-migration.test.ts` 3/3 | §3.2/§6；§14.1/§14.2/§14.3 | 待填（t24 报告 3/3；Web UI 待 t29；待 verifier 复核） | 未开始 |
 | G-08 | 旧 `whitespace_txt_v1` 兼容路径 | 未建新规则时旧上传/候选/发布不回归；建规则后新上传走规则；旧候选不重解析 | §13.3 | 待填 | 未开始 |
 | G-09 | 双发布态 | 参考发布明示未映射不可扫码；扫码可用发布要求全目录对应完整；两种发布态查码/扫码均按条码有效性校验 | §10.1/§10.2 | 待填 | 未开始 |
 | G-10 | 未映射扫码（旧断言改写） | 未映射/未找到/歧义不成功；不人工挂当前行；旧断言显式改为负向测试并登记 | §10.2/§16.1 | 待填 | 未开始 |
@@ -96,12 +96,12 @@
 | 编号 | 检查 | 期望 | 状态 |
 |---|---|---|---|
 | P-01 | 仓管员上传/准备候选 | 可创建候选、保存候选内映射草稿、模板下载/校验/应用通过项到候选、提交；当前目录不变、全局映射记忆不变 | 未开始 |
-| P-02 | 仓管员禁止项 | 规则确认/清空映射/参考或扫码可用发布/纠错/放弃/重建/复制旧全局 → 403 且零写入 | 未开始 |
+| P-02 | 仓管员禁止项 | 规则确认/清空映射/参考或扫码可用发布/纠错/放弃/重建/复制旧全局 → 403 且零写入；**F-08：`account-role-matrix.test.ts` 补 P24 admin 路由（`POST /catalog/import-rules`、`/activate`、`clear-mapping`、`corrections` 等）operator 403 提交测试** | 未开始 |
 | P-03 | 管理员自己上传 | 可直接继续处理并发布，无“提交给自己”/无新增审批节点 | 未开始 |
 | P-04 | 管理员发布确认 | 发布时确认候选映射与记忆关系并随发布一致写入；记忆仅发布写入 | 未开始 |
 | P-05 | 角色/权限不变 | 仅 admin/operator；无新权限点/角色；读取/导出不收紧；既有交接权限/动作不变 | 未开始 |
-| P-06 | 候选修订 CAS | 两操作者/并发写入后提交者 409 并保留输入；不覆盖前者 | 未开始 |
-| P-07 | 候选状态机 | `parsing`→`parse_failed`/`awaiting_mapping`→`awaiting_review`/`submitted`→发布/放弃/纠错复制/重建符合 §8.1；stale 后可重建 | 未开始 |
+| P-06 | 候选修订 CAS | 两操作者/并发写入后提交者 409 并保留输入；不覆盖前者；**F-08：映射保存/清空 `expectedRevision` 409 提交测试** | 未开始 |
+| P-07 | 候选状态机 | 上传/解析由 `catalog_import_tasks`（`received`/`parsed`/`failed`/`candidate_created`）表达；候选阶段 `awaiting_mapping`→`awaiting_review`/`submitted`；**F-04：基准 head 变化、规则变化/失效/取代或基准校验失败时系统持久写 `workflow_stage='stale'`，写路径 409 `CATALOG_CANDIDATE_STALE` 保留输入；`parsing`/`parse_failed` 不再写 `workflow_stage`；stale 后可重建**；发布/放弃/纠错复制/重建符合 §8.1 | 未开始 |
 | P-08 | 实际 API/权限/渠道与 §14 一致 | 管理端点均为 Web 渠道 + 登录；规则写/清空映射/发布/放弃/重建/纠错写 admin；上传（含重建仅 admin）/候选/映射草稿/模板/提交 operator+admin；`GET /catalog/uploads` 任务列表与 `GET /catalog/uploads/{id}`（任务 id 或幂等键）存在；模板生成/下载/校验(raw+fileName)/应用(`runId`+`expectedBaseRevision`)/错误清单（json/xlsx/csv）实际路径/参数一致；纠错参数（`source_group`/`partial_barcodes` 条件校验）一致；`GET /outbound/{id}/bucket-options` 对 web/pda/miniapp 在线渠道开放（channel any）；`GET /scan/catalog/manifest` 为 web-pda（miniapp 403）；与 `docs/api/openapi.json`/`ENDPOINTS.md` 一致（规格 §14） | 未开始 |
 
 ---
@@ -128,15 +128,16 @@
 | 编号 | 页面/状态 | 期望 | 证据（待填） | 状态 |
 |---|---|---|---|---|
 | W-01 | 管理目录全页（替代抽屉） | `/catalog?manage=1` 主内容区全页；不新增路由/侧栏；章节导航可用；返回查码保留货主/搜索；后退恢复章节 | 待填 | 未开始 |
-| W-02 | 导入与文件规则 | 货主/范围/规则/字段/单位/来源分组预览/解析错误原行可定位；兼容路径可见；不显示内部 ID/UUID/货主编码 | 待填 | 未开始 |
+| W-02 | 导入与文件规则 | 货主/范围/规则/字段/单位/来源分组预览/解析错误原行可定位；兼容路径可见；不显示内部 ID/UUID/货主编码；**F-02：候选组/目标展示含系统商品编码（内部 UUID 省略/—）；F-05：规则启用前 key-impact 预演（splits/merges/conflicts/safe/unmapped/unmappable）与 confirmKeyMigration 入口（t29）** | 待填 | 未开始 |
 | W-03 | 来源商品对应 | 全宽、服务端分页/筛选/搜索；显示组数/影响条码；完整目标商品可读；长规格不截；1280 筛选置顶；隐藏已选可见/可清空；勾选/批量无表格位移 | 待填 | 未开始 |
 | W-04 | 模板预览与错误 | 先校验预览不写；通过/冲突/错误与影响；应用通过项唯一主动作/无通过项禁用；错误清单下载；上下文变化提示 | 待填 | 未开始 |
-| W-05 | 差异与发布 | 基准/范围/删增改/删除样例/未映射/来源组计数；双发布态说明；发布确认/取消；放弃/重建二次确认+原因；超时查结果 | 待填 | 未开始 |
+| W-05 | 差异与发布 | 基准/范围/删增改/删除样例/未映射/来源组计数；双发布态说明；发布确认/取消；放弃/重建二次确认+原因；超时查结果；**F-04：stale 提示/禁用/重建入口；F-02：差异显示 old/newProductCode（内部 UUID 省略/—）；F-10：发布成功后清理/同步导入章节上传结果标签（不再显示过期“待发布”；重复上传提示保留至重建/切换候选）** | 待填 | 未开始 |
 | W-06 | 纠错全页 | 旧/新目标、范围、受影响条码/作业项/旧目录使用（未知显示未知）、原因必填、影响确认、新版本可查 | 待填 | 未开始 |
 | W-07 | 空/错/加载/禁用/过期/冲突/权限 | 状态互斥不闪假 0；重试；无权限入口按角色隐藏且 API 403 权威；键盘/焦点可见、关闭回触发点 | 待填 | 未开始 |
 | W-08 | 双宽/长内容/200% 缩放 | 页面零横滚、表内横滚；不缩字号/不隐藏字段换密度；200% 文本缩放不破版（按适用口径） | 待填 | 未开始 |
 | W-09 | 设计理念审计 | 非实现者执行；1440/1280 截图与量测落 `.local/evidence/p24-visual/`；`principle gap` 必须修复；`acceptable deviation` 记录理由与影响；报告 `.local/p24-visual-audit.md` | 待填 | 未开始 |
-| W-10 | 既有页面不回归 | 查码 B/搜索/规格分组/轨迹/历史/交接/旧全局/权限/门禁/A-01 等 P23 已交付行为保持（或按 P24 明确更新规格后验证） | 待填 | 未开始 |
+| W-10 | 既有页面不回归 | 查码 B/搜索/规格分组/轨迹/历史/交接/旧全局/权限/门禁/A-01 等 P23 已交付行为保持（或按 P24 明确更新规格后验证）；**F-02：查码/轨迹/目录搜索表的目标展示含系统商品编码（内部 UUID 省略/—）** | 待填 | 未开始 |
+| W-11 | 待核对处理 UI（F-07，t28） | 出库确认/扫码工作台提供 `ReviewMarksEntry`（`review-marks-entry` / `review-marks-entry-workbench`）入口与抽屉：按状态筛选、显示 subjectKind/reasonText/status/subjectActive/note；可对 `canClose` 的 pending 标记执行 resolved/dismissed 并填 note；active 时禁用并提示先撤回/替换/归行；403/失败中文提示；不新增路由/侧栏；调用 `GET /outbound/{id}/review-marks`、`POST .../{markId}/close` | t28 代码已见（`features/outbound/review-marks.tsx`、`review-marks-api.ts`）；待验证 | 未开始 |
 
 ---
 
@@ -192,6 +193,26 @@
 
 ---
 
+### 8.5 评审整改追踪（F-01…F-11；`DECISION_LOG` P24-21 / `.local/evidence/p24/review.md`）
+
+> 评审报告：`.local/evidence/p24/review.md`（候选 `e8bd949f`，verdict=needs_revision；1 High + 6 Medium + 4 Low）。整改实现由 t23（F-01/F-03/F-04/F-08/F-11）、t24（F-05）、t25（F-06/F-07/F-09）、t26（F-02/F-04 UI/F-10）执行，t27 仅回写规格与验收；**状态列不预写通过，待复评/独立验证据实回填**。L2 复跑与新增测试由 verifier 执行并登记 `.local/evidence/p24/logs/` 与 `.local/p24-test-ledger.md`。
+
+| F | 严重度 | 整改/规格口径（P24-21） | 实现/测试证据（待回填） | 状态 |
+|---|---|---|---|---|
+| F-01 | High | 内部 UUID 商品编码不入 `product_code_snapshot`/API/导出：写入 helper（内部 UUID→NULL；upload 继承/映射/模板/纠错），读取脱敏（entries/lookup/trace/diff/currentProductCode/export 输出 null/`—`）；`product_id` 仍 UUID；旧行 NULL 不回填；四路径 + API 回归测试 | 实现已见：`businessProductCode`、read/query/diff/export、候选摘要 `code` nullable；`catalog-p24-review-fixes.test.ts` 6/6（t23 报告，含 F-01 四路径脱敏/旧行 NULL/003 保留）；待独立复评 | 实现/测试已报/待复评 |
+| F-02 | Medium | Web 目标展示统一 `[系统商品编码（非内部 UUID）, 外部编码, 完整品名, 规格型号]`；内部 UUID 省略/`—`；覆盖候选组/唯一候选确认/详情/模板错误冲突/差异/查码/轨迹/目录表；E2E 断言 003 + externalCode NULL | `product-display.ts` 覆盖 lookup/trace/directory-search/groups/template/diff/correction（t26 完成）；E2E/单测报告待复评 | 实现已见/待复评 |
+| F-03 | Medium | `GET /catalog/export` 增“商品编码”列（`product_code_snapshot`；旧行回退当前 code；内部 UUID `—`；保持公式注入防护/文本格式）；导出测试 | `export.ts` 列序 条码/规格/商品编码/重量（千克）/版本；`catalogExportCopy.productCode/noProductCode`；`catalog-p24-review-fixes.test.ts` 6/6、`catalog-exports.test.ts` 同步（t23 报告）；待复评 | 实现/测试已报/待复评 |
+| F-04 | Medium | 候选 stale 持久落地：head 变化（发布/纠错/复制等）、规则变化/失效/取代或基准校验失败 → 写 `workflow_stage='stale'`；写路径 409 `CATALOG_CANDIDATE_STALE` 保留输入；`parsing`/`parse_failed` 由 `catalog_import_tasks` 表达；UI stale 提示/重建入口；发布后旧候选 stale 测试 | `stale.ts`/p24-candidates/publish/rules/candidates/templates；Web groups-section/publish-section stale 提示/禁用（t26 完成）；`catalog-p24-review-fixes.test.ts` 6/6（head/规则变化 stale、写路径 409、重建恢复、不误伤，t23 报告）；待复评 | 实现/测试已报/待复评 |
+| F-05 | Medium | 规则来源键变化：`GET /catalog/import-rules/{ruleId}/key-impact?ownerCode=` 只读预演 splits/merges/safe/conflict/unmapped/unmappable（按条码数；无 source_fields 不可计算）；`activate` 扩 `confirmKeyMigration`（默认 false）：未确认不迁移（skipped=safe、旧键保留），确认时同事务仅写安全新组映射（`source_key_sha256`=新键、`source_key_json`=目标新键定义、`mapping_source='key_migration'`、`confirmed_version_id`=当前已发布 head、`confirmed_by`=管理员、`mapping_status='confirmed'`、upsert）；冲突/无映射/不可计算不写、不删旧键、不自动套用；`mappingImpact` 增 `staleCandidates`/`keyMigration{...}`；审计含 keyMigration；幂等；**Web F-05 UI（t29 进行中）** | 实现已见：`rules.ts` `ruleKeyImpact`/activate、`rule-key-migration.ts`、`p24-routes.ts`/`p24-openapi.ts`/contracts、`catalog-p24-key-migration.test.ts` 3/3（t24 报告）；UI 代码已在 `import-section.tsx` 见 key-impact/confirmKeyMigration，待 t29 收尾/复评 | 实现/测试已报/UI 待 t29/待复评 |
+| F-06 | Medium | as-of 待确认入/出库子列表 `searchField=productCode` 与 `all` 按非内部 UUID 真实商品编码匹配（排除内部 UUID；NFKC/分组/精确一致）；补 `stock-as-of-p18` 用例 | `as-of.ts` `searchExists` productCode + SQL 内部 UUID 守卫（`LOWER(xp.code) NOT REGEXP` 排除内部 UUID；固定字段不受 externalCode 权限影响）；`stock-as-of-p18` F-06 1/1（t25 报告）；待复评 | 实现/测试已报/待复评 |
+| F-07 | Medium | 待核对处理闭环：`GET /outbound/{id}/review-marks`、`GET /catalog/review-marks`、`POST /outbound/{id}/review-marks/{markId}/close`（operator+admin，resolved/dismissed + note）；仅 subject 失效/已归行可关闭，active → 409 `CATALOG_REVIEW_SUBJECT_ACTIVE`；已关闭 409、不存在 404；`catalog.review` 审计同事务；撤回/替换/归行自动关闭；已关闭不重新纳入有效统计；不新增权限点 | `scan/review-actions.ts`（列表/关闭/自动关闭）、`scan-workbench` router/openapi、`contracts/scan-review.ts`；自动关闭调用点（`scan-workbench/revoke.ts`、`work-list/commands.ts`、`outbound/pending-items.ts`）；`p24-review-workflow.test.ts` 3/3（t25 报告）；待复评 | 实现/测试已报/待复评 |
+| F-08 | Low | 测试证据补口：admin 路由 operator 403（`account-role-matrix` 补 P24 路由）、映射保存/清空 `expectedRevision` 409、A06/G-03 组级歧义/冲突、内部 UUID 快照/导出、stale、key migration、review、as-of 待确认、A25 无上下文；随修复提交 | `catalog-p24-review-fixes.test.ts` 6/6（operator 403、expectedRevision 409、A06 歧义/冲突、内部 UUID、导出、F-04/F-11）；`catalog-exports.test.ts`；`p24-review-workflow.test.ts`、`stock-as-of-p18` F-06；`account-role-matrix` 待补（t23/t25 报告，待复评） | 实现/测试已报/待复评 |
+| F-09 | Low | A25 无上下文边角：无显式上下文且无法证明行身份（旧行删除/替换/新增同品行等变更痕迹）→ 保守待核对，不按“同品唯一行”绑定新行；带上下文按 `line_missing`；补无上下文用例 | `scan/context.ts` `hasSameProductLineChangeTrace` + `line_changed` + 严格绑定 `FACT_CONTEXT_REQUIRED`；`p24-review-workflow.test.ts` P24_F09（t25 报告）；待复评 | 实现/测试已报/待复评 |
+| F-10 | Low | 发布成功后同步/清理导入章节上传结果标签，不显示过期“待发布”；补 UI 断言；若未完成登记残余 | `import-section.tsx` L516 `useEffect` 清理/同步上传结果（published/abandoned/当前版/切换候选/重复提示保留）；t26 完成；UI 断言报告待复评 | 实现已见/待复评 |
+| F-11 | Low | `readiness.reference/scanReady` 的 `invalidBarcodes` 按 `invalidGroups` 影响条码数计算（不再固定 0），与组计数口径一致；契约/测试 | `p24-candidates.ts` invalidBarcodes 按 invalid 组条码数；`catalog-p24-review-fixes.test.ts` 6/6（invalidBarcodes=2，t23 报告）；待复评 | 实现/测试已报/待复评 |
+
+**L2 复跑与新测试项**：评审已复跑 `web-lists-p18`/`stock-as-of-p18` 14/14（`rerun-stock-p18.log`，评审探针；非 requirements 执行）；整改后由 verifier 复跑 L2 并登记：新增/更新测试至少覆盖 F-01 四路径与 API 脱敏（内部 UUID 商品→快照 NULL；entries/lookup/trace/diff 不返回 UUID；真实 003/011/014 保留）、F-02 目标展示（003、externalCode NULL）、F-03 导出商品编码列（含内部 UUID `—`）、F-04 stale（发布 A 后旧候选 B stale、写路径 409、重建）、F-05 键预览/迁移（分裂/合并/冲突/安全组/跨货主/停用/无 source_fields）、F-06 as-of 待确认 productCode/all、F-07 关闭 active 拒绝/自动关闭/审计/有效统计、F-08 权限/CAS/组级冲突、F-09 A25 无上下文、F-10 标签、F-11 invalidBarcodes。**补充证据（实现报告，requirements 未执行）**：F-01/F-03/F-04/F-08/F-11 由 `catalog-p24-review-fixes.test.ts` 6/6（t23）；F-06/F-07/F-09 由 `p24-review-workflow.test.ts` 3/3 与 `stock-as-of-p18` F-06 1/1（t25）；F-05 由 `catalog-p24-key-migration.test.ts` 3/3（t24）；Web：t26（F-02/F-04 UI/F-10）完成、t28（F-07 UI）代码已见、t29（F-05 UI）进行中；均待独立复评/L2 回填。**requirements 未执行测试/构建；不写通过。**
+
 ## 9. 残余、未决与不做
 
 | 项 | 说明 | 处置 |
@@ -212,6 +233,7 @@
 - **当前（2026-12-18 T1 W0）**：`P24_SPEC`/`P24_ACCEPTANCE`/`DECISION_LOG` P24-1…P24-19/批次/治理 §30/相关规格注记/需求记录已交付；**实现未开始、测试未跑、构建未跑、L2/L3 未执行、验收未做、合并候选未形成**；T1 只改 docs 与 `.local`，未改产品/测试/契约/迁移，未 commit/push。
 - 修订记录：
   - 2026-12-18（T1，P24 W0）：新建本文件；建立 A01–A33 追踪框架（初始未开始）、G 矩阵、权限/迁移/Web/设备验收表、L0–L3 与旧断言改写说明；只改 docs 与 `.local`。
+  - 2026-12-18（t27，requirements 评审整改规格回写，docs-only）：按 `review.md` F-01…F-11 增 §8.5 评审整改追踪（F-01…F-11 整改口径/证据/状态，状态不预写通过）；A07/A25/A34/A35/P-02/P-06/P-07 补 F 整改要点；§8.4 关联 L2 复跑与新测试项（评审复跑 web-lists-p18/stock-as-of-p18 14/14，requirements 未执行）；后续按 t24（F-05 预演/`confirmKeyMigration`）、t25（F-06/F-07/F-09 自动关闭）、t26（F-02/F-04 UI/F-10）、t28（F-07 UI）实际代码补齐，并新增 G-07/W-11/W-02/W-05 验收要点；F 表证据/测试报告（`catalog-p24-review-fixes.test.ts` 6/6、`p24-review-workflow.test.ts` 3/3、`catalog-p24-key-migration.test.ts` 3/3、`stock-as-of-p18` F-06 1/1）已登记待复评；t29 F-05 UI 待收尾；只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t22，requirements 规格同步，docs-only）：按用户 2026-12-18 商品编码澄清与 t19/t20/t21 实现回写——新增 A34（库存综合搜索“商品编码”：字段键 `productCode` 固定可见可用、只匹配非内部 UUID 的 `master_products.code`、不匹配内部 UUID/货主编码、占位/标签/chip/高亮、`keyword` 不变）与 A35（目录映射“系统商品编码”与快照：候选 `code_exact`、模板 `systemProductCode`、唯一性/冲突/空规格/跨货主/停用/内部 UUID 拒绝、`product_code_snapshot` 入摘要/差异/查询/模板/导出/down 守卫）；A03/A05/A07/A08/A18 补商品编码/快照要点；新增 G-24（旧“不匹配内部 code”规则/断言显式改写并登记）；M-01/M-04/M-05 补 `product_code_snapshot` 列与 down 守卫；只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t18，requirements 规格同步，docs-only）：按 backend-core t17 实际实现回写——A01/A02 补纯解析入口 `parseP24CatalogFile`/`previewP24CatalogFile`（`weightUnit=null`、XLSX 4 列无表头或 `format='whitespace_txt_v1'`、只读不写库）；A14 扩为“单位未确认可保留草稿、不换算/不判 100g、语法非法/零/负仍拒、候选/映射/模板可用、reference/scan_ready 发布 422 `CATALOG_WEIGHT_UNIT_UNKNOWN`、补单位重建/发布成功”；G-02/G-05/G-16 补未知单位草稿行为；新增 G-23（未知单位草稿与补单位重建全流程）；M-01/M-04/M-05 补 `weight_tonnes` 可空/`catalog_entry_weight_tonnes_chk`/DROP `catalog_entries_chk_1`/down 守卫 `weight_tonnes IS NULL`/down 恢复 NOT NULL 与原 CHECK；§8.4 迁移命令行同步。只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t16，requirements 规格同步，docs-only）：按 `apps/api/src/features/catalog/p24-routes.ts`/`p24-openapi.ts`/`docs/api/openapi.json`/`ENDPOINTS.md` 与 062 实际实现核对——M-01 标 `catalog_templates.selection_json`、新增 M-10（selection_json 内容/复现/不参与硬校验）；新增 G-22（模板选择上下文）、P-08（实际 API/权限/渠道一致）、D-08（`GET /outbound/{id}/bucket-options` 对 web/pda/miniapp 在线渠道开放、只读不写库存/不新增离线选桶）；G-05/G-21 补选择上下文与任务列表；§8.4 迁移命令行列 M-01…M-10。只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
