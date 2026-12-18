@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Grid, Skeleton, Space, Tabs, Typography } from 'antd';
+import { Alert, Button, Skeleton, Space, Tabs, Typography } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
 import type {
   CatalogCopyResult,
@@ -26,6 +26,23 @@ import { catalogKeys } from './keys';
 import { catalogStatusPresentation, catalogVersionLabel } from './query-display';
 import { catalogPageCopy as copy } from './page-copy';
 import { CATALOG_MANAGE_SECTIONS, type CatalogManageSectionKey } from './manage-sections';
+
+/** 1280（含）及以下改用顶部紧凑章节导航，避免左侧章节栏挤压来源组表目标列。 */
+const COMPACT_NAV_QUERY = '(max-width: 1280px)';
+
+function useCompactManageNav(): boolean {
+  const [compact, setCompact] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(COMPACT_NAV_QUERY).matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(COMPACT_NAV_QUERY);
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
 
 /**
  * P24 `?manage=1` 应用主内容区全页（替代 960 抽屉，不新增路由/侧栏）。
@@ -57,8 +74,7 @@ export function CatalogManagePage({
   section: CatalogManageSectionKey;
   onSection: (section: CatalogManageSectionKey) => void;
 }) {
-  const screens = Grid.useBreakpoint();
-  const compact = !screens.lg;
+  const compact = useCompactManageNav();
   const writeBlockedReason = catalogWriteBlockedReason(overview, Boolean(overview && !error));
   const writeAllowed = writeBlockedReason === null;
   const currentLabel = overview?.current ? catalogVersionLabel(overview.current) : null;
@@ -173,6 +189,7 @@ export function CatalogManagePage({
         <CatalogTemplateSection
           key={`${candidateVersionId ?? 'none'}-template`}
           ownerCode={ownerCode}
+          ownerName={ownerName}
           versionId={candidateVersionId}
           template={template}
           onTemplate={setTemplate}
@@ -268,7 +285,12 @@ export function CatalogManagePage({
             )}
           </Space>
         </div>
-        <Alert type="info" showIcon title={copy.manageNotice} description={copy.manageDescription} />
+        <Alert
+          type="info"
+          showIcon
+          title={copy.manageNotice}
+          description={compact ? copy.manageDescriptionCompact : copy.manageDescription}
+        />
         {!ownerCode && <EmptyState description={copy.manageOwnerEmpty} />}
         {ownerCode && loading && !overview && <Skeleton active />}
         {ownerCode && Boolean(error) && !overview && (

@@ -24,6 +24,7 @@ export function CatalogOverview({
   onOwnerChange,
   canCreateOwner,
   onRetry,
+  compact = false,
 }: {
   ownerCode: string;
   overview?: CatalogOwnerOverview;
@@ -32,6 +33,8 @@ export function CatalogOverview({
   onOwnerChange: (value: string | undefined) => void;
   canCreateOwner: boolean;
   onRetry: () => void | Promise<void>;
+  /** 管理全页时收紧概览：隐藏大块空态，让 1280 首屏尽量露出来源组表首行。 */
+  compact?: boolean;
 }) {
   const verified = Boolean(overview && !error);
   const current = verified ? overview?.current : null;
@@ -154,10 +157,10 @@ export function CatalogOverview({
                       title={queryCopy.lookupReferenceOnly}
                     />
                   )}
-                  {!current && (
+                  {!current && !compact && (
                     <EmptyState description="该货主尚未发布条码目录。可上传候选；上传不会改变当前目录，发布后才切换本货主当前版。" />
                   )}
-                  {current?.entryCount === 0 && (
+                  {current?.entryCount === 0 && !compact && (
                     <EmptyState description="当前目录无有效条码；已有扫码记录仍可结束扫码并确认出库" />
                   )}
                   {!overview.ownerActive && (

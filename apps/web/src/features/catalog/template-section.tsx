@@ -22,18 +22,16 @@ import { catalogProductDisplayText } from './product-display';
 import { CandidateRebuild } from './candidate-rebuild';
 import { useIsAdmin } from '../auth/role-gate';
 
-function maskDigest(value: string | null | undefined): string {
-  return value ? `${value.slice(0, 12)}…` : '—';
-}
-
 export function CatalogTemplateSection({
   ownerCode,
+  ownerName,
   versionId,
   template,
   onTemplate,
   onRebuilt,
 }: {
   ownerCode: string;
+  ownerName?: string;
   versionId: number | null;
   template: CatalogTemplate | null;
   onTemplate: (template: CatalogTemplate | null) => void;
@@ -92,6 +90,12 @@ export function CatalogTemplateSection({
       template.templateVersion === validation.templateVersion,
   );
   const canApply = Boolean(validation?.canApply && revisionMatches && hardContextMatches && !stale);
+  const contextState = (same: boolean | null) =>
+    same === null ? copy.templateStatePending : same ? copy.templateStateChecked : copy.templateStateChanged;
+  const snapshotSame = validation && template ? template.sourceSnapshotSha256 === validation.sourceSnapshotSha256 : null;
+  const keyDefSame = validation && template ? template.sourceKeyDefSha256 === validation.sourceKeyDefSha256 : null;
+  const versionSame = validation && template ? template.templateVersion === validation.templateVersion : null;
+  const ownerLabel = ownerName?.trim() || copy.templateOwnerFallback;
 
   async function runValidate() {
     if (!template || !file) return;
@@ -211,10 +215,19 @@ export function CatalogTemplateSection({
             {generate.error && <RequestError type="error" error={generate.error} />}
             {template ? (
               <Space wrap size={spacing[8]} data-testid="catalog-template-context">
-                <StatusTag status={`${copy.templateContextOwner}：${ownerCode}`} type="default" />
-                <StatusTag status={`${copy.templateContextVersion}：${template.templateVersion}`} type="processing" />
-                <StatusTag status={`${copy.templateContextSnapshot}：${maskDigest(template.sourceSnapshotSha256)}`} type="default" />
-                <StatusTag status={`${copy.templateContextKeyDef}：${maskDigest(template.sourceKeyDefSha256)}`} type="default" />
+                <StatusTag status={`${copy.templateContextOwner}：${ownerLabel}`} type="default" />
+                <StatusTag
+                  status={`${copy.templateContextVersion}：${contextState(versionSame)}`}
+                  type={versionSame === false ? 'warning' : 'processing'}
+                />
+                <StatusTag
+                  status={`${copy.templateContextSnapshot}：${contextState(snapshotSame)}`}
+                  type={snapshotSame === false ? 'warning' : 'default'}
+                />
+                <StatusTag
+                  status={`${copy.templateContextKeyDef}：${contextState(keyDefSame)}`}
+                  type={keyDefSame === false ? 'warning' : 'default'}
+                />
                 <StatusTag status={`${copy.templateContextRevision}：${template.candidateRevision}`} type="default" />
                 <Typography.Text type="secondary">{`生成于 ${listTime(template.createdAt)} · ${template.rowCount} 行`}</Typography.Text>
               </Space>
@@ -250,7 +263,6 @@ export function CatalogTemplateSection({
               </div>
               <div style={{ paddingTop: spacing[16] }}>
                 <Button
-                  type="primary"
                   disabled={!template || !file || validate.isPending}
                   loading={validate.isPending}
                   onClick={() => void runValidate()}
@@ -337,7 +349,7 @@ export function CatalogTemplateSection({
                 {validation.conflicts.length > 0 && (
                   <Table
                     size="small"
-                    rowKey={(row) => row.sourceKeySha256}
+                    rowKey={(_, index) => String(index)}
                     pagination={false}
                     dataSource={validation.conflicts}
                     scroll={{ x: 1080 }}

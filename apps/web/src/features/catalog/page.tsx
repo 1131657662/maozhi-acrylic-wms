@@ -137,6 +137,7 @@ export function CatalogPage() {
           onOwnerChange={selectOwner}
           canCreateOwner={admin}
           onRetry={refreshAll}
+          compact={manageOpen}
         />
         {/* 返回查码保留货主与搜索条件：查询区保持挂载，管理全页打开时隐藏而不卸载。 */}
         <div hidden={manageOpen}>

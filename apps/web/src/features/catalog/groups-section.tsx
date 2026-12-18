@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -304,7 +304,7 @@ export function CatalogGroupsSection({
     {
       title: copy.sourceName,
       key: 'source',
-      width: 300,
+      width: 240,
       render: (_, row) => (
         <Space orientation="vertical" size={spacing[4]} style={{ minWidth: 0 }}>
           <span style={{ overflowWrap: 'anywhere' }}>{sourceLabel(row.sourceFields)}</span>
@@ -318,24 +318,15 @@ export function CatalogGroupsSection({
       title: copy.barcodes,
       dataIndex: 'barcodeCount',
       align: 'right',
-      width: 80,
+      width: 64,
     },
     {
       title: copy.status,
       dataIndex: 'status',
-      width: 150,
+      width: 132,
       render: (_: unknown, row) => (
         <Space orientation="vertical" size={spacing[4]}>
           <StatusTag status={catalogGroupStatusLabel(row.status)} type={catalogGroupStatusTone(row.status)} />
-          {row.status === 'conflict' && (
-            <Typography.Text type="secondary">{copy.conflictHint}</Typography.Text>
-          )}
-          {row.status === 'invalid' && (
-            <Typography.Text type="secondary">{copy.invalidHint}</Typography.Text>
-          )}
-          {row.status === 'ambiguous' && (
-            <Typography.Text type="secondary">{copy.ambiguousHint}</Typography.Text>
-          )}
           {row.candidateReason && (
             <Typography.Text type="secondary">
               {copy.reasonLabel[row.candidateReason] ?? row.candidateReason}
@@ -347,7 +338,8 @@ export function CatalogGroupsSection({
     {
       title: copy.target,
       key: 'target',
-      width: 320,
+      width: 300,
+      onCell: () => ({ 'data-testid': 'catalog-group-target-cell' }) as HTMLAttributes<HTMLElement>,
       render: (_, row) => {
         if (row.product) {
           return (
@@ -379,10 +371,10 @@ export function CatalogGroupsSection({
     {
       title: copy.action,
       key: 'action',
-      fixed: 'right',
-      width: 180,
+      width: 96,
+      onCell: () => ({ 'data-testid': 'catalog-group-action-cell' }) as HTMLAttributes<HTMLElement>,
       render: (_, row) => (
-        <Space wrap size={spacing[4]}>
+        <Space orientation="vertical" size={spacing[4]}>
           <Button size="small" disabled={stale} onClick={() => openSingle(row)}>
             {row.product ? copy.remap : copy.map}
           </Button>
@@ -477,7 +469,6 @@ export function CatalogGroupsSection({
                 <StatusTag status={`${catalogGroupStatusLabel('invalid')} ${counts.invalidGroups} 组`} type="warning" />
               </Space>
             )}
-            <Alert type="info" showIcon title={copy.hint} />
             {stale && (
               <Alert
                 data-testid="catalog-stale-notice"
@@ -587,7 +578,7 @@ export function CatalogGroupsSection({
               columns={columns}
               dataSource={items}
               loading={groups.isFetching}
-              scroll={{ x: 1180 }}
+              scroll={{ x: 880 }}
               rowSelection={{
                 selectedRowKeys: [...selected.keys()],
                 onChange: handleSelectChange,
@@ -784,6 +775,15 @@ export function CatalogGroupsSection({
               status={catalogGroupStatusLabel(detailGroup.status)}
               type={catalogGroupStatusTone(detailGroup.status)}
             />
+            {detailGroup.status === 'conflict' && (
+              <Typography.Text type="secondary">{copy.conflictHint}</Typography.Text>
+            )}
+            {detailGroup.status === 'invalid' && (
+              <Typography.Text type="secondary">{copy.invalidHint}</Typography.Text>
+            )}
+            {detailGroup.status === 'ambiguous' && (
+              <Typography.Text type="secondary">{copy.ambiguousHint}</Typography.Text>
+            )}
             {detailGroup.product ? (
               <div>{`${copy.target}：${productLabel(detailGroup.product)}`}</div>
             ) : detailGroup.candidates.length ? (
