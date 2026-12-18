@@ -9,6 +9,7 @@ import {
   type UpdateBatchInput,
 } from '@wms/contracts';
 import { request } from '../../../api/client';
+import { masterMutationInvalidation } from '../invalidation';
 
 function queryString(query: Partial<BatchListQuery>): string {
   const params = new URLSearchParams();
@@ -46,7 +47,9 @@ export function useCreateBatch() {
       }),
     onSuccess: () => {
       intent.clear();
-      return client.invalidateQueries({ queryKey: batchKeys._def });
+      return Promise.all(
+        masterMutationInvalidation('batch').map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
     },
   });
 }
@@ -58,7 +61,9 @@ export function useUpdateBatch() {
       request(`/master/batches/${id}`, batchItemSchema, { method: 'PATCH', body: JSON.stringify(body) }),
     // 行级启停按钮只等写入本身：列表刷新异步进行，避免按钮长时间停在 loading。
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: batchKeys._def });
+      void Promise.all(
+        masterMutationInvalidation('batch').map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
     },
   });
 }

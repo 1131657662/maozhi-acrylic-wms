@@ -9,6 +9,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
+import { persistedCatalogCopyResultSchema } from './read.ts';
 import {
   assertOwnerCatalogReady,
   getVersion,
@@ -77,7 +78,15 @@ export async function copyLegacyVersion(db: Database, command: CopyLegacyCommand
       ownerCode: command.input.ownerCode,
       note,
     };
-    const old = await replayCommand(tx, 'catalog.copy_legacy', command.key, input, command.actor, catalogCopyResultSchema);
+    // 旧幂等结果兼容（T8 F-01）：归一旧格式版本时间后再校验；新结果仍由 catalogCopyResultSchema 写入。
+    const old = await replayCommand(
+      tx,
+      'catalog.copy_legacy',
+      command.key,
+      input,
+      command.actor,
+      persistedCatalogCopyResultSchema,
+    );
     if (old) return old;
     await tx.get('SELECT code FROM master_owners WHERE code=? FOR UPDATE', [command.input.ownerCode]);
     const base = await ownerHead(tx, command.input.ownerCode);

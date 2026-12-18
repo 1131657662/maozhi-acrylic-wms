@@ -48,6 +48,7 @@ function project(row: Row, href: string | null): AuditRow {
     source: row.source,
     sourceId: row.source_id,
     action: label,
+    category: action.category,
     dangerous: action?.dangerous ?? false,
     objectType:
       row.target_kind == null

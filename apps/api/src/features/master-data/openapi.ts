@@ -34,14 +34,16 @@ const routes: Operation[] = [
   {
     method: 'get',
     path: '/summary',
-    summary: '基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表',
+    summary:
+      '基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表；计数为全档案范围（含停用商品/停用货主商品，商品默认列表只含启用货主）；duplicateNamesBy 按客户/货主/仓库分项且三项之和等于 duplicateNames（P23-09 K4，可选增量）',
     response: masterSummarySchema,
     channel: 'web',
   },
   {
     method: 'get',
     path: '/search',
-    summary: '跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码',
+    summary:
+      '跨资料搜索（名称/编码/联系人）：6 类分组返回，total 为总命中、items 每组 ≤limit（默认 5、最大 20）；货主/商品不返回内部编码；K3 可选增量 model（商品规格）、externalCode（可显示的外部编码）、ref（仅程序定位的稳定引用：商品为 product_id、其他为编码；车辆无业务编码不返回 ref；不展示、不导出、不进 DOM/日志/错误提示）',
     query: masterSearchQuerySchema,
     response: masterSearchResultSchema,
     channel: 'web',
@@ -50,7 +52,7 @@ const routes: Operation[] = [
     method: 'get',
     path: '/{catalog}/export',
     summary:
-      '导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）',
+      '导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）；筛选条件与列表同一谓词/同一 422（含货主作业设置的可筛选校验），page/pageSize 不生效，不改为所见列；vehicle 导出兼容 match=exact',
     query: masterListQuerySchema,
     response: z.string(),
     responseMedia: 'text/csv',
@@ -75,7 +77,8 @@ const routes: Operation[] = [
   {
     method: 'get',
     path: '/{catalog}',
-    summary: '分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品',
+    summary:
+      '分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品；商品 categoryCode 为精确编码匹配（P23-05），商品列表按档案时间倒序；customers/owners 的 contact 为“默认启用优先、否则最早启用”',
     query: masterListQuerySchema,
     response: masterPageSchema,
     channel: 'web',

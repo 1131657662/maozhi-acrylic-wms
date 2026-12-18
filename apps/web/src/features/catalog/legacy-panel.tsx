@@ -28,10 +28,14 @@ export function CatalogLegacyPanel({
   ownerCode,
   ownerName,
   onCopied,
+  copyAllowed = true,
+  copyBlockedReason,
 }: {
   ownerCode?: string;
   ownerName?: string;
   onCopied: (version: CatalogVersion, result: CatalogCopyResult) => void;
+  copyAllowed?: boolean;
+  copyBlockedReason?: string | null;
 }) {
   const admin = useIsAdmin();
   const overview = useQuery(catalogKeys.legacyOverview);
@@ -40,6 +44,7 @@ export function CatalogLegacyPanel({
   const [selected, setSelected] = useState<CatalogVersion | null>(null);
   const [entriesAfter, setEntriesAfter] = useState('');
   const [trace, setTrace] = useState<string | null>(null);
+  const traceTrigger = useRef<HTMLElement | null>(null);
   const [barcodeDraft, setBarcodeDraft] = useState('');
   const copy = useLegacyCopy();
   const entries = useQuery({
@@ -62,11 +67,19 @@ export function CatalogLegacyPanel({
             ),
             children: (
               <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
+                {ownerCode && copyBlockedReason && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="当前不能复制为货主候选"
+                    description={copyBlockedReason}
+                  />
+                )}
                 <Alert
                   type="info"
                   showIcon
                   title="旧全局目录已冻结"
-                  description="旧版本、原文件与扫描事实保留；发布任何货主目录都不会移动旧全局当前版。复制不会重新解析、不会改原码，复制后仍需发布。"
+                  description="旧版本、原文件与扫描事实保留；发布任何货主目录都不会移动旧全局当前版。旧全局商品归属仅历史保留，不作当前商品归属、不用于新上传或当前查码；当前商品归属仅按货主配置的商品编码列匹配，不按条码前缀推断商品。复制不会重新解析、不会改原码，也不继承旧归属、不自动重映射，复制后仍需发布。"
                 />
                 {overview.error && <RequestError error={overview.error} />}
                 {overview.data && (
@@ -113,7 +126,8 @@ export function CatalogLegacyPanel({
                           {admin && (
                             <Button
                               type="primary"
-                              disabled={!ownerCode || copy.isPending}
+                              disabled={!ownerCode || !copyAllowed || copy.isPending}
+                              title={!ownerCode ? '请先选择货主' : copyBlockedReason ?? undefined}
                               onClick={() =>
                                 copy.mutate(
                                   { versionId: row.versionId, ownerCode: ownerCode! },
@@ -166,11 +180,19 @@ export function CatalogLegacyPanel({
                     allowClear
                     value={barcodeDraft}
                     onChange={(event) => setBarcodeDraft(event.target.value)}
-                    onSearch={(value) => setTrace(value.trim() || null)}
+                    onSearch={(value) => {
+                      traceTrigger.current =
+                        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                      setTrace(value.trim() || null);
+                    }}
                     style={{ width: 320 }}
                   />
                 </Space>
-                <BarcodeTraceDrawer barcode={trace} onClose={() => setTrace(null)} />
+                <BarcodeTraceDrawer
+                  barcode={trace}
+                  onClose={() => setTrace(null)}
+                  returnFocusTo={traceTrigger.current}
+                />
               </Space>
             ),
           },

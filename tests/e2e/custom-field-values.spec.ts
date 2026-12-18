@@ -382,7 +382,7 @@ test('P2-4 商品/批次/货主抽屉动态字段与停用后历史只读', asyn
   await page.getByLabel('搜索基础资料').fill(productName);
   await page.getByLabel('搜索基础资料').press('Enter');
   const productRow = page.getByRole('row').filter({ hasText: productName });
-  await productRow.getByRole('button', { name: '编辑', exact: true }).click();
+  await productRow.getByRole('button', { name: `编辑 ${productName}`, exact: true }).click();
   drawer = page.getByRole('dialog');
   // 抽屉回开按 decimal_places 补零显示。
   await expect(drawer.getByLabel(dtexLabel, { exact: true })).toHaveValue('12.30');
@@ -393,14 +393,11 @@ test('P2-4 商品/批次/货主抽屉动态字段与停用后历史只读', asyn
   await page.goto(`/master-data?view=batches&productId=${product.id}`);
   await page.getByRole('button', { name: '新增批次', exact: true }).click();
   drawer = page.getByRole('dialog', { name: '新增批次', exact: true });
-  await drawer.getByLabel('货主', { exact: true }).fill('DEMO-SUPPLIER');
-  await masterOption(page, '合成货主').click();
-  await drawer.getByLabel('商品', { exact: true }).fill(productName);
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: productName })
-    .first()
-    .click();
+  // P23-06：从商品行进入的新批次沿用当前商品上下文，货主/商品锁定为已填的禁用控件（不再手选，避免保存到别的商品）。
+  await expect(drawer.getByLabel('货主', { exact: true })).toBeDisabled();
+  await expect(drawer.getByLabel('商品', { exact: true })).toBeDisabled();
+  await expect(drawer).toContainText('合成货主');
+  await expect(drawer).toContainText(productName);
   await drawer.getByLabel('批号', { exact: true }).fill(`P24-${suffix}`);
   await pickOption(page, drawer.getByLabel(batchLabel, { exact: true }), '优等品');
   const batchCreated = page.waitForResponse(
@@ -435,7 +432,11 @@ test('P2-4 商品/批次/货主抽屉动态字段与停用后历史只读', asyn
   await page.goto('/master-data');
   await page.getByLabel('搜索基础资料').fill(productName);
   await page.getByLabel('搜索基础资料').press('Enter');
-  await page.getByRole('row').filter({ hasText: productName }).getByRole('button', { name: '编辑', exact: true }).click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: productName })
+    .getByRole('button', { name: `编辑 ${productName}`, exact: true })
+    .click();
   drawer = page.getByRole('dialog');
   await expect(drawer.getByLabel(dtexLabel, { exact: true })).toHaveCount(0);
   await expect(drawer.getByText('停用字段历史值')).toBeVisible();

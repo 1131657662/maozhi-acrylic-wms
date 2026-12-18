@@ -5,6 +5,16 @@ test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, id
   await signInIdentity(page, identityUser);
   await page.goto('/me');
   await expect(page.getByRole('heading', { name: '个人中心', exact: true })).toBeVisible();
+  // P22：折叠/展开行为与未溢出时的滚动提示保持；顶栏账号入口不受侧栏图标影响。
+  const side = page.locator('aside.ant-layout-sider');
+  const collapse = side.locator('.sidebar-collapse-control');
+  await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
+  await collapse.click();
+  await expect(side).toHaveCSS('width', '64px');
+  await expect(side.locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(side.locator('.ant-menu a:visible')).toHaveCount(0);
+  await collapse.click();
+  await expect(side).toHaveCSS('width', '208px');
   const header = page.locator('.ant-pro-layout-header');
   const trigger = header.getByRole('button', { name: identityUser });
   await trigger.press('Enter');

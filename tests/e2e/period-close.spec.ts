@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { periodFirstDay, periodOf, shanghaiToday, shiftPeriod } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { e2eDatabase, post, screenshotWidths } from './inventory-helpers';
@@ -19,7 +19,90 @@ async function openTab(page: Page) {
 }
 
 const rowOf = (page: Page, period: string) =>
-  page.getByTestId('period-table').getByRole('row').filter({ hasText: period });
+  page.locator(`[data-testid="period-row"][data-period="${period}"]`);
+// antd 对两字中文按钮自动插入空格（「关 账」「重 开」）；按实际可访问名做空白归一化定位。
+const closeButton = (scope: Page | ReturnType<Page['getByTestId']>) =>
+  scope.getByRole('button', { name: /^关\s*账$/ });
+const reopenButton = (scope: Page | ReturnType<Page['getByTestId']>) =>
+  scope.getByRole('button', { name: /^重\s*开$/ });
+
+/** F-PROD-02：1440×960 与 1280×800 均不得整页横滚（表内横滚保留）。 */
+async function expectNoPageOverflow(page: Page, label = '') {
+  const measured: { width: number; scrollWidth: number; innerWidth: number }[] = [];
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    measured.push({ width, scrollWidth, innerWidth: width });
+    expect(scrollWidth).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  console.log(`PERIOD_NO_OVERFLOW ${label} ${JSON.stringify(measured)}`);
+}
+
+/** G-1：确认弹窗双宽无横向溢出、footer 在视口内、正文在 body 内滚动、表格在自身容器内横滚。 */
+async function expectModalFits(
+  page: Page,
+  dialog: Locator,
+  options: { bodyScroll?: boolean; tableScroll?: boolean; shot?: string } = {},
+) {
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    if (options.shot) {
+      await page.screenshot({ path: `.local/evidence/p22/t3/${options.shot}-${width}.png`, animations: 'disabled' });
+    }
+    const metrics = await dialog.evaluate((element) => {
+      const wrap = element.closest('.ant-modal-wrap') as HTMLElement | null;
+      const body = element.querySelector('.ant-modal-body') as HTMLElement | null;
+      const footer = element.querySelector('.ant-modal-footer');
+      const footerRect = footer?.getBoundingClientRect();
+      const tables = Array.from(element.querySelectorAll('.ant-table-content')) as HTMLElement[];
+      return {
+        wrap: wrap ? { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth } : null,
+        doc: { scrollWidth: document.documentElement.scrollWidth, innerWidth },
+        body: body
+          ? {
+              scrollWidth: body.scrollWidth,
+              clientWidth: body.clientWidth,
+              scrollHeight: body.scrollHeight,
+              clientHeight: body.clientHeight,
+              overflowX: getComputedStyle(body).overflowX,
+              overflowY: getComputedStyle(body).overflowY,
+            }
+          : null,
+        footer: footerRect ? { top: footerRect.top, bottom: footerRect.bottom } : null,
+        tables: tables.map((table) => ({
+          scrollWidth: table.scrollWidth,
+          clientWidth: table.clientWidth,
+          overflowX: getComputedStyle(table).overflowX,
+        })),
+      };
+    });
+    expect(metrics.wrap).toBeTruthy();
+    expect(metrics.wrap!.scrollWidth).toBeLessThanOrEqual(metrics.wrap!.clientWidth);
+    expect(metrics.doc.scrollWidth).toBeLessThanOrEqual(metrics.doc.innerWidth);
+    expect(metrics.footer).toBeTruthy();
+    expect(metrics.footer!.top).toBeGreaterThanOrEqual(0);
+    expect(metrics.footer!.bottom).toBeLessThanOrEqual(height);
+    expect(metrics.body).toBeTruthy();
+    expect(metrics.body!.scrollWidth).toBeLessThanOrEqual(metrics.body!.clientWidth);
+    expect(metrics.body!.overflowX).toBe('hidden');
+    expect(metrics.body!.overflowY).toBe('auto');
+    if (options.bodyScroll) expect(metrics.body!.scrollHeight).toBeGreaterThan(metrics.body!.clientHeight);
+    if (options.tableScroll) {
+      expect(metrics.tables.length).toBeGreaterThan(0);
+      expect(metrics.tables.some((table) => table.scrollWidth > table.clientWidth)).toBeTruthy();
+      for (const table of metrics.tables) expect(table.overflowX).toBe('auto');
+    }
+    console.log(`G1_MODAL_FIT ${width}x${height} ${JSON.stringify(metrics)}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+}
 
 interface StockSeed {
   name: string;
@@ -55,16 +138,18 @@ test('会计期间页签：待入账/余量待提两列、空详情，1440/1280 
   const currentRow = rowOf(page, current);
   await expect(currentRow.getByTestId('period-current')).toHaveText('本月');
   await expect(currentRow.getByTestId('period-status')).toContainText('开启');
-  await expect(currentRow.getByRole('button', { name: '关账', exact: true })).toBeVisible();
-  await expect(currentRow.getByRole('button', { name: '重开', exact: true })).toHaveCount(0);
+  // P22：月份列表与详情并排，关账/重开在所选期间详情头部；当前月默认选中。
+  const detail = page.getByTestId('period-detail');
+  await expect(detail).toContainText(`${current} 期间详情`);
+  await expect(closeButton(detail)).toBeVisible();
+  await expect(reopenButton(detail)).toHaveCount(0);
 
   // 目标月份避开其它 spec 的夹具月份，待入账/余量数量才是确定的 0。
   const period = monthsBack(16);
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
-  const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail).toContainText(`${period} 期间详情`);
   await expect(detail).toContainText('开启');
   await expect(detail).toContainText('未关账');
@@ -76,6 +161,7 @@ test('会计期间页签：待入账/余量待提两列、空详情，1440/1280 
   await expect(detail.getByTestId('period-pending-carryover-total')).toHaveText('0 单 · 0 包 / 0.0000 吨');
   await expect(detail.getByTestId('period-records')).toContainText('该月还没有关账记录');
   expect(new URL(page.url()).pathname).toBe('/maintenance');
+  await expectNoPageOverflow(page);
   await screenshotWidths(page, 'p5-2-period-classification');
 });
 
@@ -96,8 +182,8 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('1');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
   const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail.getByTestId('period-pending-unposted-total')).toHaveText('共 0 条');
   const carryover = detail.getByTestId('period-pending-carryover');
   await expect(carryover).toContainText(orderNo);
@@ -108,9 +194,10 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith(`/accounting-periods/${period}/close`)) closes++;
   });
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await closeButton(detail).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('该月还有 1 单余量待提（2 包 / 0.6050 吨）；只提示，不阻断关账。');
+  await expectModalFits(page, dialog, { shot: 'g1-close-carryover' });
   const confirm = dialog.getByRole('button', { name: '确认关账', exact: true });
   await expect(confirm).toBeEnabled();
   const closing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
@@ -119,6 +206,7 @@ test('只有余量待提时提示不阻断：列出单号与包吨，关账按�
   expect(closes).toBe(1);
   await expect(page.getByText(`${period} 已关账，关账版本 v1`, { exact: true })).toBeVisible();
   await expect(row.getByTestId('period-status')).toContainText('已关账');
+  await expectNoPageOverflow(page);
 });
 
 test('本月已发生待入账时关账被拦截：分项列出待确认入库，确认按钮禁用且不发请求', async ({ page }) => {
@@ -137,21 +225,23 @@ test('本月已发生待入账时关账被拦截：分项列出待确认入库�
   const row = rowOf(page, period);
   await expect(row.getByTestId('period-unposted')).toHaveText('1');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
-  await row.getByRole('button', { name: '查看', exact: true }).click();
   const detail = page.getByTestId('period-detail');
+  await row.click();
   await expect(detail.getByTestId('period-pending-unposted-total')).toHaveText('共 1 条');
   await expect(detail.getByTestId('period-pending-inbound')).toContainText(receiptNo);
   await expect(detail.getByTestId('period-pending-carryover-total')).toHaveText('0 单 · 0 包 / 0.0000 吨');
+  await expectNoPageOverflow(page);
 
   let closes = 0;
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith(`/accounting-periods/${period}/close`)) closes++;
   });
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await closeButton(detail).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('该月还有本月已发生待入账作业，不能关账');
   await expect(dialog.getByTestId('period-close-pending-unposted')).toContainText(receiptNo);
   await expect(dialog.getByRole('button', { name: '确认关账', exact: true })).toBeDisabled();
+  await expectModalFits(page, dialog, { bodyScroll: true, tableScroll: true, shot: 'g1-close-blocked' });
   expect(closes).toBe(0);
 
   const state = await page.request.get(`/api/v1/accounting-periods/${period}`);
@@ -167,24 +257,27 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(row.getByTestId('period-unposted')).toHaveText('0');
   await expect(row.getByTestId('period-carryover')).toHaveText('0');
   await expect(row.getByTestId('period-version')).toHaveText('—');
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  const detail = page.getByTestId('period-detail');
+  await row.click();
+  await closeButton(detail).click();
 
   let dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次关账将生成关账版本 v1。');
+  await expectModalFits(page, dialog, { shot: 'g1-close-confirm' });
   const closing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
   await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
   expect((await closing).status()).toBe(200);
   await expect(page.getByText(`${period} 已关账，关账版本 v1`, { exact: true })).toBeVisible();
   await expect(row.getByTestId('period-status')).toContainText('已关账');
   await expect(row.getByTestId('period-version')).toHaveText('v1');
-  const detail = page.getByTestId('period-detail');
   await expect(detail.getByTestId('period-records')).toContainText('合成仓库 2 包 / 0.6050 吨');
   await expect(detail.getByTestId('period-records')).toContainText('v1');
 
-  await row.getByRole('button', { name: '重开', exact: true }).click();
+  await reopenButton(detail).click();
   dialog = page.getByRole('dialog');
   const confirmReopen = dialog.getByRole('button', { name: '确认重开', exact: true });
   await expect(confirmReopen).toBeDisabled();
+  await expectModalFits(page, dialog, { shot: 'g1-reopen' });
   await dialog.getByLabel('重开原因').fill('补录上月入库单');
   await expect(confirmReopen).toBeDisabled();
   await dialog.getByRole('checkbox').check();
@@ -196,8 +289,8 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(row.getByTestId('period-status')).toContainText('开启');
   await expect(detail).toContainText('补录上月入库单');
 
-  await expect(row.getByRole('button', { name: '关账', exact: true })).toBeVisible();
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await expect(closeButton(detail)).toBeVisible();
+  await closeButton(detail).click();
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本次关账将生成关账版本 v2。');
   const reclosing = page.waitForResponse((response) => response.url().endsWith(`/accounting-periods/${period}/close`));
@@ -208,6 +301,7 @@ test('关账生成版本与记录，重开需原因与勾选确认，再关账�
   await expect(records).toContainText('v2');
   await expect(records).toContainText('v1');
   await expect(records.locator('tbody tr.ant-table-row')).toHaveCount(2);
+  await expectNoPageOverflow(page);
 });
 
 test('关账冲突返回中文原因，弹窗保留以便重试', async ({ page }) => {
@@ -225,7 +319,8 @@ test('关账冲突返回中文原因，弹窗保留以便重试', async ({ page 
     }),
   );
   const row = rowOf(page, period);
-  await row.getByRole('button', { name: '关账', exact: true }).click();
+  await row.click();
+  await closeButton(page.getByTestId('period-detail')).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: '确认关账', exact: true }).click();
   await expect(dialog.getByText('该期间已关账，无需重复关账', { exact: true })).toBeVisible();
@@ -234,4 +329,5 @@ test('关账冲突返回中文原因，弹窗保留以便重试', async ({ page 
   await dialog.getByRole('button', { name: /取\s*消/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(row.getByTestId('period-status')).toContainText('开启');
+  await expectNoPageOverflow(page);
 });

@@ -9,6 +9,21 @@
   display: none;
 }
 
+/* P22: semantic icon for each expanded menu item; group titles stay text-only. */
+.sidebar-item-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font-size: var(--wms-font-size-card-title);
+  color: var(--wms-color-text-secondary);
+}
+
+.ant-menu-item:hover .sidebar-item-icon,
+.ant-menu-item:focus-visible .sidebar-item-icon,
+.ant-menu-item-selected .sidebar-item-icon {
+  color: var(--wms-color-primary);
+}
+
 /* 六组 17 项：1280×800 由 .ant-layout-sider-children 内部滚动，保证系统管理组与环境标识不重叠。 */
 .ant-pro-sider:not(.ant-pro-sider-collapsed) .ant-pro-sider-menu .ant-menu-item {
   height: 32px;
@@ -20,6 +35,12 @@
   height: 22px;
   line-height: 22px;
   margin-block: 2px;
+}
+
+/* P22: keep the menu's own scroll from chaining to the page; its thin token scrollbar stays.
+   ProLayout's real menu viewport is the unclassed parent of .ant-pro-sider-menu. */
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu) {
+  overscroll-behavior: contain;
 }
 
 /* WEB_UX_SPEC §1.1: 8px between groups (2px item + 4px group + 2px title), 4px from title to first item. */
@@ -184,6 +205,27 @@
 .sidebar-collapse-control:focus-visible {
   outline: 2px solid var(--wms-color-primary);
   outline-offset: -2px;
+}
+
+/* P22: the fixed footer row keeps the collapse control and overlays a non-interactive scroll hint,
+   so showing/hiding the hint never shifts the collapse control or the menu. */
+.sidebar-footer-row {
+  position: relative;
+}
+
+.sidebar-scroll-hint {
+  position: absolute;
+  inset-inline-end: var(--wms-space-16);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  color: var(--wms-color-text-secondary);
+  font-size: var(--wms-font-size-auxiliary);
+  line-height: var(--wms-line-height-auxiliary);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .ant-pro-sider-collapsed .sidebar-collapse-control {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Descriptions, Skeleton } from 'antd';
 import { listTime, type AccountingPeriodDetail } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
@@ -14,17 +15,22 @@ interface Props {
   loading: boolean;
   error: unknown;
   retry: () => unknown;
+  actions?: ReactNode;
 }
 
-/** 选中月份的详情：状态与重开信息、待确认单据（关账拦截原因）、全部关账记录。 */
-export function PeriodDetail({ period, detail, loading, error, retry }: Props) {
-  if (error) return <RequestError error={error} retry={retry} />;
+/** 选中月份的详情：状态与重开信息、待确认单据（关账拦截原因）、全部关账记录；关账/重开在详情头部。 */
+export function PeriodDetail({ period, detail, loading, error, retry, actions }: Props) {
   return (
-    <section data-testid="period-detail" style={{ display: 'grid', gap: spacing[16] }}>
-      <SectionTitle title={t.detail.title(period)} />
-      {detail ? (
+    <section className="period-detail" data-testid="period-detail" style={{ display: 'grid', gap: spacing[16] }}>
+      <div className="period-detail-header">
+        <SectionTitle title={t.detail.title(period)} />
+        {actions}
+      </div>
+      {error ? (
+        <RequestError error={error} retry={retry} />
+      ) : detail ? (
         <>
-          <Descriptions column={2} size="small" items={summaryItems(detail)} />
+          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" items={summaryItems(detail)} />
           <PendingDocuments pending={detail.pendingDocuments} loading={loading} testId="period-pending" />
           <SnapshotRecords records={detail.snapshots} loading={loading} />
         </>

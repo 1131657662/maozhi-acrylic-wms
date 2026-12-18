@@ -6,6 +6,7 @@ import {
 } from '@wms/contracts';
 import { request } from '../../../api/client';
 import { ownerCapabilityBase, ownerCapabilityKeys } from './keys';
+import { masterMutationInvalidation } from '../invalidation';
 
 export function useOwnerCapabilityOverview(ownerCode: string, enabled = true) {
   return useQuery({ ...ownerCapabilityKeys.overview(ownerCode), enabled });
@@ -44,7 +45,9 @@ export function useSaveOwnerCapability(ownerCode: string) {
     },
     onSuccess: () => {
       pending.current = null;
-      return client.invalidateQueries({ queryKey: ownerCapabilityKeys._def });
+      return Promise.all(
+        masterMutationInvalidation('capability').map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
     },
   });
 }

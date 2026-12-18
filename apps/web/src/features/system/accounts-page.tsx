@@ -7,6 +7,7 @@ import { PageShell, StatCard } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
 import { spacing } from '../../theme/design-tokens';
 import { AccountTable } from '../accounts/account-table';
+import { accountCountKind, accountListState } from '../accounts/account-list-state';
 import { CreateAccountDrawer } from '../accounts/create-account-drawer';
 import { ResetPasswordModal } from '../accounts/reset-password-modal';
 import { accountCopy as t } from '../accounts/copy';
@@ -16,8 +17,8 @@ import { useSession } from '../auth/use-session';
 
 /**
  * P12-2 账号管理独立页（/system/accounts）：仅管理员。
- * 列表、创建、停用/启用、重置密码、调整角色与解绑微信都复用 041 + P12-1 的既有能力；
- * 这里只做页面编排，不新增账号删除、角色 CRUD 或权限点配置。
+ * P22：加载中、请求失败、已加载空列表互斥；低频安全动作收进行内「更多」；
+ * 新建账号仍是唯一页面主操作，不提供账号删除、角色 CRUD 或权限点配置。
  */
 export function AccountsPage() {
   const admin = useIsAdmin();
@@ -31,6 +32,18 @@ export function AccountsPage() {
         <Result status="403" title={t.forbiddenTitle} subTitle={t.forbiddenHint} />
       </PageShell>
     );
+  const state = accountListState({
+    isLoading: accounts.isLoading,
+    isError: Boolean(accounts.error),
+    accounts: accounts.data,
+  });
+  const countKind = accountCountKind(state);
+  const countText =
+    countKind === 'error'
+      ? t.loadFailed
+      : countKind === 'loading'
+        ? t.loading
+        : t.listHint(accounts.data?.length ?? 0);
   return (
     <PageShell
       icon={<UserOutlined />}
@@ -49,7 +62,7 @@ export function AccountsPage() {
     >
       <div data-testid="system-accounts-page" style={{ display: 'grid', gap: spacing[16] }}>
         <Alert type="info" showIcon title={t.description} />
-        {accounts.data && <AccountStats accounts={accounts.data} />}
+        {state === 'ready' && accounts.data && <AccountStats accounts={accounts.data} />}
         <div
           style={{
             alignItems: 'center',
@@ -59,17 +72,17 @@ export function AccountsPage() {
             justifyContent: 'space-between',
           }}
         >
-          <Typography.Text type="secondary" data-testid="account-count">
-            {accounts.data ? t.listHint(accounts.data.length) : t.loading}
+          <Typography.Text type="secondary" data-testid="account-count" data-state={state}>
+            {countText}
           </Typography.Text>
         </div>
         <div style={{ minWidth: 0 }}>
-          {accounts.error ? (
+          {state === 'error' ? (
             <RequestError error={accounts.error} retry={accounts.refetch} />
           ) : (
             <AccountTable
-              accounts={accounts.data ?? []}
-              loading={accounts.isLoading}
+              accounts={state === 'loading' ? [] : accounts.data ?? []}
+              loading={state === 'loading'}
               currentUsername={session.data?.username ?? ''}
               reset={setResetting}
             />

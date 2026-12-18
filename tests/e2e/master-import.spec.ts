@@ -59,13 +59,13 @@ test('P2-6 商品导入：模板下载、预览错误行、导出错误行、二
   // 1440/1280：抽屉内容不产生整页横向滚动。
   await screenshotWidths(page, 'master-import-products');
 
-  // 错误行清单由前端生成：行号 / 货主 / 品名 / 规格 / 批号 / 原因。
+  // 错误行清单由前端生成：行号 / 货主 / 品名 / 规格 / 原因（商品模板无批号列）。
   const [errors] = await Promise.all([
     page.waitForEvent('download'),
     drawer.getByRole('button', { name: '导出错误行', exact: true }).click(),
   ]);
   const csvText = await readFile((await errors.path())!, 'utf8');
-  expect(csvText.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe('"行号","货主","品名","规格","批号","原因"');
+  expect(csvText.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe('"行号","货主","品名","规格","原因"');
   expect(csvText).toContain('不存在的货主');
   expect(csvText).toContain('与第 2 行重复');
 
@@ -128,7 +128,11 @@ test('P2-6 批次导入：自动建商品、文件内复用、错误行与批次
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('搜索基础资料').fill(productName);
   await page.getByLabel('搜索基础资料').press('Enter');
-  await page.getByRole('row').filter({ hasText: productName }).getByRole('button', { name: '批次', exact: true }).click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: productName })
+    .getByRole('button', { name: `批次 ${productName}`, exact: true })
+    .click();
   await expect(page.getByRole('cell', { name: batchNo, exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: `${batchNo}-B`, exact: true })).toBeVisible();
   console.log('P2_6_E2E_BATCH_IMPORT ok');

@@ -118,7 +118,7 @@ export function PendingDocuments({
   testId: string;
 }) {
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+    <Space className="period-pending" orientation="vertical" size={16} style={{ width: '100%' }}>
       <PendingSection
         title={t.columns.unposted}
         total={pending.unposted.total}
@@ -138,6 +138,7 @@ export function PendingDocuments({
               loading={loading}
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               locale={{ emptyText: <EmptyState description={t.detail.pendingEmpty} /> }}
               columns={inboundColumns}
             />
@@ -149,6 +150,7 @@ export function PendingDocuments({
               loading={loading}
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               locale={{ emptyText: <EmptyState description={t.detail.pendingEmpty} /> }}
               columns={tripColumns}
             />
@@ -162,6 +164,7 @@ export function PendingDocuments({
               loading={loading}
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               locale={{ emptyText: <EmptyState description={t.detail.pendingEmpty} /> }}
               columns={pendingItemColumns}
             />
@@ -173,6 +176,7 @@ export function PendingDocuments({
               loading={loading}
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               locale={{ emptyText: <EmptyState description={t.detail.pendingEmpty} /> }}
               columns={sessionColumns}
             />
@@ -199,6 +203,7 @@ export function PendingDocuments({
           loading={loading}
           size="small"
           pagination={false}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: <EmptyState description={t.detail.carryoverEmpty} /> }}
           columns={carryoverColumns}
         />

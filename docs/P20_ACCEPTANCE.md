@@ -306,3 +306,11 @@
 - **未合并/未 push/未重建常驻预览**：`origin/master` 仍 `73dd6d86`；合并/推送/预览重建需用户明确批准。三个结论分离：L2 pass ≠ 组级 L3 通过 ≠ FL 关闭 ≠ 可合并。
 - **P21 补记（2026-12-17，不改写 P20 历史结论）**：P20 F03-01 的共享列设置 a11y 钩子（`apps/web/src/components/BusinessList/use-column-setting-a11y.ts`）在 P21 期间由 T6R t31 修复（`e61a92e7`：关闭动画 leave 中不算打开 + 仅焦点在弹层内才接管键盘；T8 t32 评审 pass），FL-05 复发消除（T7 t26 诊断 → T7 t33 整 spec 3/3、repeat5 5/5 → T7 L2 首跑 3/3）；T7 t33 运行态 probe 复核 F03-01/F03-02 规定项无回归（既有 F03-05/F03-09 low 保持）；P20 其他产品面零 diff。**P20 单独组级 L3 未执行；按 P21-20 与 P21 在 P20+P21 组合候选执行；P20 未验收、未合并/未 push/未重建预览；资料与配置组/系统管理组未启动、不纳入。** 详见 `P21_ACCEPTANCE` §11、`DECISION_LOG` P21-21、`E2E_FLAKE_LEDGER` P21 段、`AUDIT_FINDINGS` P21 段。
 - **P21 L3 R1 补记（2026-12-17，不改写 P20 历史结论）**：在 P20+P21 组合候选 `codex/p20-p21-candidate` / `d2c3340b` 上执行 L3 R1（完整 `npm run test` 1149/1147 pass/2 fail/exit 1；完整 `npm run test:e2e -- --retries=0 --workers=1` 主 711/6 fail、目录 22/22、总 exit 1）。**P20 已提交代码的 2 项回归在组合 L3 首次暴露**：①**E6** `useReportState`（P20 Wave 2 `f09560fa` 新增）挂载归一化 `{movement:''}` 经 `useListState.change`→`setSearch` push 历史项，`report-interactions.spec.ts:71` 下钻后 `goBack()` 回不到 stock-summary；T5 t43 改 `setSearch(target,{replace:true})`（正常筛选/翻页仍 push）；②**U1** `report-interactions.test.ts:123` 仍断言 P20 R01 前 `fromDay=2026-01-10`，与整月语义（`f09560fa`）不符；T2 t44 仅测试侧改 `2026-01-01`。修复提交 `36f7483b`；T8 review-t43/t44 pass；T7 t51 定向：`report-interactions` 3/3、报表回归 47/47、API 5/5，E6/U1 定向关闭；P20 其余产品面未改（`36f7483b` 另含 P21 列顺序 T6R t42、header/impact-map T3 t45、T1 文档）。FL-09（R1 55/54ms；T7 定向隔离 2/10）与 FL-20（R1 55ms；T7 12/12 未复现）保持 OPEN，**例外须用户针对组合候选明确批准**；FL-05 保持关闭（`e61a92e7` + T7 t33/L2）。**P20 未验收；P20 单独 L3 未执行；完整 L3 R2 待新候选；未合并/未 push/未重建预览；不写 L3/验收通过。**
+
+## P22 密度口径注记（2026-12-17；历史不改写）
+
+- P22 仅调整 `/stock/query` 的上下内边距（4px→24px，对齐库存组、不采用报表 16px）并做既有 token 小幅间距补偿；P20 §4.5 的首屏行数硬门槛与测量口径不变：`/stock/query` 1440×960 **≥7 行**、1280×800 **≥5 行**、首行 top y **≤480/≤540**；不得缩字号/隐藏必要字段/改阈值/放宽断言。P22 的整改前后量测与截图落 `.local/evidence/p22-*`（不进 Git），本文件 P20 历史验收数字/结论不改写；P22 结果另记 `P22_ACCEPTANCE` STK-01…STK-05。
+
+## P23 注记（2026-12-18，T1 最终收口；只增不改历史）
+
+- P23 资料与配置组专项整改与视觉重构收口（18 项关闭、A-01/S1–S3、G-01–G-03、M-01；T7 L2 t38/t42 通过；T9 t43 PG=0；最终候选 `6514d95f`/`47835497` + closeout docs）；P22+P23 合并 L3 由 T7 在最终候选 SHA 上执行（主/目录分别、`retries=0`、`workers=1`、独立临时库），**L3 未执行、不写通过**；合并/推送/预览/迁移/用户验收需用户批准；本批历史结论不改。

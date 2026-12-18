@@ -6,6 +6,7 @@ import { Alert, Button, Select, Space } from 'antd';
 import type { z } from 'zod';
 import { handoffOverviewSchema } from '@wms/contracts';
 import { useHandoffCommand } from './use-handoff-command';
+import { catalogHandoffTimeLabel } from './query-display';
 
 export function HandoffClients({ data }: { data: z.infer<typeof handoffOverviewSchema> }) {
   const [id, setId] = useState<string>();
@@ -33,7 +34,7 @@ export function HandoffClients({ data }: { data: z.infer<typeof handoffOverviewS
       {data.clients.map((c) => (
         <Space key={c.clientKey} wrap>
           <span style={{ overflowWrap: 'anywhere' }}>
-            {c.clientKey} · {c.requests} 次 · {c.lastSeen}
+            {c.clientKey} · {c.requests} 次 · {catalogHandoffTimeLabel(c.lastSeen)}
           </span>
           <Button
             disabled={!id}

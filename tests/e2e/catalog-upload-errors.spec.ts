@@ -7,6 +7,8 @@ import {
   catalogShot,
   pdaToken,
   selectCatalogEncoding,
+  openCatalogManage,
+  closeCatalogManage,
 } from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 
@@ -77,19 +79,24 @@ test('catalog-publish-response-lost：提交后丢响应自动核验不重复发
   console.log('B1C1_E2E_LOST_RESPONSE recovered=true publish_audits=1');
 });
 
-test('catalog-legacy-gate：旧协议请求产生持久门禁并显示原因', async ({ page, catalogDb: db }) => {
+test('catalog-legacy-gate：旧协议请求阻断发布门禁，上传/发布入口禁用并显示原因', async ({ page, catalogDb: db }) => {
   await loginCatalog(page);
+  await uploadFile(page, '规格 BLOCKED-A 300');
+  await expect(page.getByText('v1 待发布', { exact: true })).toBeVisible();
+  await closeCatalogManage(page);
   const token = await pdaToken(page);
   const legacy = await page.request.get('/api/v1/scan/catalog', { headers: { Authorization: `Bearer ${token}` } });
   expect(legacy.status()).toBe(200);
   await page.getByRole('button', { name: '刷新状态', exact: true }).click();
   await expect(page.getByText('暂不能发布新版本', { exact: true })).toBeVisible();
-  await expect(page.getByText(/旧协议请求 1 次/)).toBeVisible();
-  await uploadFile(page, '规格 BLOCKED-A 300');
+  await expect(page.getByText(/旧协议请求 1 次/).first()).toBeVisible();
+  const panel = await openCatalogManage(page);
+  await expect(panel.locator('input[type=file]')).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '选择全量文件' })).toBeDisabled();
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
   expect(
     await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"),
   ).toBeUndefined();
   await catalogShot(page, 'gate');
-  console.log('B1C1_E2E_GATE legacy_requests=1 publish_disabled=true current=v1');
+  console.log('B1C1_E2E_GATE legacy_requests=1 upload_blocked=true publish_disabled=true current=unpublished');
 });

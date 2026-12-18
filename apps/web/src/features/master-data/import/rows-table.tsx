@@ -1,6 +1,7 @@
 import { Table, Tag, Typography } from 'antd';
 import type { MasterImportConfirmRow, MasterImportKind, MasterImportPreviewRow } from '@wms/contracts';
 import { importCopy as copy, IMPORT_UI } from './copy';
+import { importPreviewColumns } from './columns';
 
 export type ImportRow = MasterImportPreviewRow | MasterImportConfirmRow;
 
@@ -21,8 +22,16 @@ function reason(row: ImportRow) {
   return IMPORT_UI.reasonMissing;
 }
 
-/** 预览/确认共用结果表：行号、结论、货主/品名/规格/批号、原因或提示。 */
+/**
+ * P23-15：预览/确认共用结果表，按导入类型使用列定义（行号/结论/原因优先，原因列最小宽 240，表内横滚）。
+ * 货主/客户/仓库不套用编码列；商品不显示批号；分类保留编码列；车辆显示车牌。
+ */
 export function ImportRowsTable({ kind, rows }: { kind: MasterImportKind; rows: readonly ImportRow[] }) {
+  const valueColumn = (key: string) => ({
+    title: '',
+    dataIndex: key,
+    render: (value?: string) => value || '—',
+  });
   return (
     <Table<ImportRow>
       size="small"
@@ -34,48 +43,34 @@ export function ImportRowsTable({ kind, rows }: { kind: MasterImportKind; rows: 
         showSizeChanger: true,
         showTotal: (total) => `共 ${total} 行`,
       }}
-      scroll={{ y: IMPORT_UI.tableScrollY }}
-      columns={[
-        { title: copy.columns.row, dataIndex: 'row', width: 72 },
-        { title: copy.columns.status, dataIndex: 'status', width: 88, render: (_, row) => statusTag(row.status) },
-        ...(kind === 'batches'
-          ? [
-              {
-                title: copy.columns.productAction,
-                dataIndex: 'productAction',
-                width: 116,
-                render: (_: unknown, row: ImportRow) =>
-                  row.productAction ? copy.productAction[row.productAction] : IMPORT_UI.reasonMissing,
-              },
-            ]
-          : []),
-        ...(kind === 'vehicles'
-          ? [{ title: '车牌', dataIndex: 'plate', width: 150, render: (value?: string) => value || '—' }]
-          : [
-              ...(kind === 'products' || kind === 'batches'
-                ? [{ title: copy.columns.owner, dataIndex: 'owner', width: 128, render: (value?: string) => value || '—' }]
-                : []),
-              { title: copy.columns.name, dataIndex: 'name', width: 160, render: (value?: string) => value || '—' },
-              { title: copy.columns.code, dataIndex: 'code', width: 120, render: (value?: string) => value || '—' },
-              ...(kind === 'products' || kind === 'batches'
-                ? [
-                    {
-                      title: copy.columns.model,
-                      dataIndex: 'model',
-                      width: 132,
-                      render: (value?: string) => value || '—',
-                    },
-                    {
-                      title: copy.columns.batchNo,
-                      dataIndex: 'batchNo',
-                      width: 112,
-                      render: (value?: string) => value || '—',
-                    },
-                  ]
-                : []),
-            ]),
-        { title: copy.columns.reason, key: 'reason', render: (_, row) => reason(row) },
-      ]}
+      scroll={{ x: 'max-content', y: IMPORT_UI.tableScrollY }}
+      columns={importPreviewColumns(kind).map((column) => {
+        if (column.key === 'row')
+          return { title: column.title, dataIndex: 'row', width: column.width };
+        if (column.key === 'status')
+          return {
+            title: column.title,
+            dataIndex: 'status',
+            width: column.width,
+            render: (_: unknown, row: ImportRow) => statusTag(row.status),
+          };
+        if (column.key === 'reason')
+          return {
+            title: column.title,
+            key: 'reason',
+            width: column.width,
+            render: (_: unknown, row: ImportRow) => reason(row),
+          };
+        if (column.key === 'productAction')
+          return {
+            title: column.title,
+            dataIndex: 'productAction',
+            width: column.width,
+            render: (_: unknown, row: ImportRow) =>
+              row.productAction ? copy.productAction[row.productAction] : IMPORT_UI.reasonMissing,
+          };
+        return { ...valueColumn(column.key), title: column.title, width: column.width };
+      })}
     />
   );
 }

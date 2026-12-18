@@ -27,6 +27,7 @@ import { ProductOptionSelect } from './dictionaries/product-option-select';
 import { dictionaryCopy } from './dictionaries/copy';
 import { useCreateMasterOption } from './dictionaries/queries';
 import { CategoryStepFields, OptionStepFields, StepActions } from './product-step-forms';
+import { useRestoreFocus } from './use-restore-focus';
 
 /** 商品抽屉字段（P2-1）：货主 + 品名 + 规格是 SKU 身份；外部编码是货主内可空可改的别名。 */
 export interface ProductFormValues {
@@ -97,6 +98,7 @@ export function ProductEditor({
   lockOwnerCode?: string;
 }) {
   const { message, modal } = App.useApp();
+  useRestoreFocus();
   const create = useCreateMasterItem();
   const createCategory = useCreateMasterItem();
   const update = useUpdateMasterItem();

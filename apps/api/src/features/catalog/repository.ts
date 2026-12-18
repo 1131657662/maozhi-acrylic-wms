@@ -28,6 +28,9 @@ async function versionFields(db: Database): Promise<string> {
 export function versionRow(row: Row): CatalogVersion {
   return catalogVersionSchema.parse({
     ...row,
+    // P23-14：版本上传/发布时间统一 ISO（UTC）；原样时间文本在本项目 listTime 下会少 8 小时。
+    createdAt: isoDate(row.createdAt),
+    publishedAt: row.publishedAt === null || row.publishedAt === undefined ? null : isoDate(row.publishedAt),
     isLegacy: row.isLegacyRaw === undefined || row.isLegacyRaw === null ? false : Number(row.isLegacyRaw) === 1,
     diffCounts: JSON.parse(String(row.diff_json)),
     abandonment:

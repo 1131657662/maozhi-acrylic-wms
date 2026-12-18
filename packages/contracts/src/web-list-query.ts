@@ -6,6 +6,7 @@ import { reportDimensionFields } from './report-interactions.ts';
 import { ownerFilterFields } from './owner-filter.ts';
 import { webStockQuantitySchema, webStockListSchema, webStockRowSchema, webStockSummarySchema } from './web-list.ts';
 import { stockCellsInputSchema, stockSearchQueryFields } from './stock-as-of.ts';
+import { auditCategorySchema } from './audit.ts';
 
 export const webListKindSchema = z.enum(['inbound', 'outbound', 'stock', 'audit']);
 export type WebListKind = z.infer<typeof webListKindSchema>;
@@ -309,6 +310,10 @@ export const webAuditQuerySchema = z
     action: text,
     target: text,
     keyword: text,
+    /** P22：业务操作 / 账号与安全 / 配置变更；不传=全部（服务端按动作注册表完整范围过滤，不读 raw JSON）。 */
+    category: auditCategorySchema.optional(),
+    /** P22：操作人；trim 后精确匹配审计 actor（空忽略）；上限沿用文本参数 200。 */
+    actor: text,
     channel: z.enum(['web', 'pda', 'miniapp', 'missing']).optional(),
     result: z.enum(['success', 'failed', 'cancelled', 'unknown', 'missing']).optional(),
     dangerous: z.enum(['true', 'false']).optional(),

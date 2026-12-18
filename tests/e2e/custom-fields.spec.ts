@@ -64,7 +64,7 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
   await page.reload();
 
   // 编辑：对象类型/字段键/数据类型只读；标签可改。
-  await FIELD_ROW(page, fieldKey).getByRole('button', { name: '编辑', exact: true }).click();
+  await FIELD_ROW(page, fieldKey).getByRole('button', { name: `编辑 ${label}`, exact: true }).click();
   const editor = page.getByRole('dialog');
   await expect(editor.getByLabel('对象类型', { exact: true })).toBeDisabled();
   await expect(editor.getByLabel('字段键', { exact: true })).toBeDisabled();
@@ -79,35 +79,37 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
   const patched = page.waitForResponse(
     (response) => response.url().includes('/master/custom-fields/') && response.request().method() === 'PATCH',
   );
-  await FIELD_ROW(page, fieldKey).getByRole('button', { name: '停用', exact: true }).click();
+  await FIELD_ROW(page, fieldKey).getByRole('button', { name: `停用 ${renamed}`, exact: true }).click();
   const confirm = page.locator('.ant-popconfirm');
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText('确认停用该字段？');
   await expect(confirm).toContainText('历史值保留');
   await confirm.getByRole('button', { name: /确\s*认/ }).click();
   expect((await patched).ok()).toBeTruthy();
-  await expect(FIELD_ROW(page, fieldKey).getByRole('button', { name: /启用/ })).toBeVisible({ timeout: 15000 });
+  await expect(FIELD_ROW(page, fieldKey).getByRole('button', { name: `启用 ${renamed}`, exact: true })).toBeVisible({ timeout: 15000 });
   await expect(FIELD_ROW(page, fieldKey)).toContainText('停用');
   await pickOption(page, page.getByLabel('状态', { exact: true }), '启用');
-  await expect(page.getByRole('cell', { name: fieldKey, exact: true })).toHaveCount(0);
+  await expect(FIELD_ROW(page, fieldKey)).toHaveCount(0);
   await pickOption(page, page.getByLabel('状态', { exact: true }), '全部状态');
-  await expect(page.getByRole('cell', { name: fieldKey, exact: true })).toBeVisible();
-  await FIELD_ROW(page, fieldKey).getByRole('button', { name: '启用', exact: true }).click();
+  await expect(FIELD_ROW(page, fieldKey)).toBeVisible();
+  await FIELD_ROW(page, fieldKey).getByRole('button', { name: `启用 ${renamed}`, exact: true }).click();
   const enableConfirm = page.locator('.ant-popconfirm');
   await expect(enableConfirm).toBeVisible();
   await expect(enableConfirm).toContainText('确认启用该字段？');
   await enableConfirm.getByRole('button', { name: /确\s*认/ }).click();
-  await expect(FIELD_ROW(page, fieldKey).getByRole('button', { name: /停用/ })).toBeVisible({ timeout: 15000 });
+  await expect(FIELD_ROW(page, fieldKey).getByRole('button', { name: `停用 ${renamed}`, exact: true })).toBeVisible({ timeout: 15000 });
   await expect(FIELD_ROW(page, fieldKey)).toContainText('启用');
 
   // 关键字与对象类型筛选；无命中显示空态。
   await page.getByLabel('字段标签或字段键').fill(fieldKey);
   await page.getByLabel('字段标签或字段键').press('Enter');
-  await expect(page.getByRole('cell', { name: fieldKey, exact: true })).toBeVisible();
+  await expect(FIELD_ROW(page, fieldKey)).toBeVisible();
   await pickOption(page, page.getByLabel('对象类型', { exact: true }), '批次');
-  await expect(page.getByText('暂无自定义字段，点「新增字段」开始配置', { exact: true })).toBeVisible();
+  // P23-18：有筛选的空结果给“没有匹配的字段”+「清除筛选」，不再引导点击新增。
+  await expect(page.getByText('没有匹配的字段', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '清除筛选', exact: true })).toBeVisible();
   await pickOption(page, page.getByLabel('对象类型', { exact: true }), '商品');
-  await expect(page.getByRole('cell', { name: fieldKey, exact: true })).toBeVisible();
+  await expect(FIELD_ROW(page, fieldKey)).toBeVisible();
 
   // 导出字段清单：跟随当前筛选（商品 + 关键字），中文表头，不含内部 UUID/字段键。
   const downloadPromise = page.waitForEvent('download');
@@ -218,10 +220,18 @@ test('P2-3 7 类对象各建 1 个字段：对象类型/数据类型/单位/小�
       await expect(row).toContainText('2');
     }
   }
-  // 文本字段不显示单位/小数位（列表为空值「—」）：重开页签清掉上一轮对象类型过滤。
+  // 文本字段在 B 合列中只显示类型（不出现“位小数”），行详情的小数位/单位为“不适用”。
   await page.goto('/master-data?tab=custom-fields');
   await pickOption(page, page.getByLabel('数据类型', { exact: true }), '文本');
   await expect(FIELD_ROW(page, cases[0]!.fieldKey)).toBeVisible();
-  await expect(FIELD_ROW(page, cases[0]!.fieldKey)).toContainText('—');
+  await expect(FIELD_ROW(page, cases[0]!.fieldKey)).toContainText('文本');
+  await expect(FIELD_ROW(page, cases[0]!.fieldKey)).not.toContainText('位小数');
+  await FIELD_ROW(page, cases[0]!.fieldKey)
+    .getByRole('button', { name: `详情 ${cases[0]!.label}`, exact: true })
+    .click();
+  const detail = page.getByRole('region', { name: `${cases[0]!.label} 详情` });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('更新时间');
+  await expect(detail).toContainText('不适用');
   console.log('P2_3_UI_SEVEN_OBJECTS', JSON.stringify({ suffix, fields: cases.length }));
 });

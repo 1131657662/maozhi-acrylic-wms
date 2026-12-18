@@ -33,6 +33,8 @@ export const importCopy = {
     productAction: '商品处理',
     owner: '货主',
     name: '品名',
+    catalogName: '名称',
+    plate: '车牌',
     code: '编码',
     model: '规格',
     batchNo: '批号',

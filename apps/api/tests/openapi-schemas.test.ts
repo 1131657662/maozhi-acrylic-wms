@@ -200,3 +200,123 @@ test('P20 Wave 1：OpenAPI 覆盖 T2/T4 契约增量且保留旧参数与旧字�
   assert.match(journalSummary, /明细→流水仅按 \/web\/reports\/details 所述 range-exact 条件/);
   assert.doesNotMatch(journalSummary, /混合值只保留/);
 });
+
+test('P23 Wave 1：OpenAPI 覆盖 K1–K4 可选字段与 trace ISO 时间，不把新增字段标为 required', () => {
+  const document = openApiDocument() as {
+    paths: Record<
+      string,
+      { post?: { requestBody?: { content?: Record<string, { schema?: { $ref?: string } }> } } }
+    >;
+    components: {
+      schemas: Record<
+        string,
+        {
+          properties?: Record<string, { $ref?: string; format?: string }>;
+          required?: string[];
+          format?: string;
+        }
+      >;
+    };
+  };
+  const schemas = document.components.schemas;
+  const withProps = (predicate: (properties: Record<string, unknown>) => boolean) =>
+    Object.values(schemas).filter((schema) => schema.properties && predicate(schema.properties));
+
+  // K3：搜索命中 model/externalCode/ref 为可选字段。
+  const hits = withProps((properties) => 'ref' in properties && 'ownerName' in properties);
+  assert.equal(hits.length, 1, '搜索命中 schema 唯一');
+  for (const key of ['model', 'externalCode', 'ref'])
+    assert.ok(!(hits[0]!.required ?? []).includes(key), `K3 ${key} 必须可选`);
+
+  // K1/K1b：轨迹 ownerVersionNo 可选；createdAt 为 ISO date-time。
+  const traces = withProps((properties) => 'weightGrams' in properties && 'ownerVersionNo' in properties);
+  assert.equal(traces.length, 1, '轨迹版本 schema 唯一');
+  assert.ok(!(traces[0]!.required ?? []).includes('ownerVersionNo'), 'K1 ownerVersionNo 可选');
+  const createdRef = traces[0]!.properties!.createdAt?.$ref?.split('/').at(-1);
+  assert.equal(schemas[createdRef ?? '']?.format, 'date-time', 'K1b trace createdAt 为 date-time');
+
+  // K2/K4：映射计数/指纹与重名分项均为可选字段，且进入生成物。
+  for (const key of [
+    'affectedProductCount',
+    'newOptionCount',
+    'planFingerprint',
+    'expectedFingerprint',
+    'totalItems',
+    'duplicateNamesBy',
+  ]) {
+    const owners = withProps((properties) => key in properties);
+    assert.ok(owners.length > 0, `OpenAPI 覆盖 ${key}`);
+    for (const owner of owners) assert.ok(!(owner.required ?? []).includes(key), `${key} 必须可选`);
+  }
+  // T8 F-04：preview 请求只含 actions；expectedFingerprint 仅出现在 apply 请求且可选。
+  const requestSchema = (path: string) => {
+    const schema = document.paths[path]?.post?.requestBody?.content?.['application/json']?.schema;
+    return (schema?.$ref ? schemas[schema.$ref.split('/').at(-1)!] : schema) as
+      | { properties?: Record<string, unknown>; required?: string[] }
+      | undefined;
+  };
+  const previewRequest = requestSchema('/master/options/legacy/preview');
+  assert.ok(previewRequest?.properties && 'actions' in previewRequest.properties, 'preview 请求含 actions');
+  assert.ok(
+    !('expectedFingerprint' in (previewRequest?.properties ?? {})),
+    'preview 请求不含 expectedFingerprint（T8 F-04）',
+  );
+  const applyRequest = requestSchema('/master/options/legacy/apply');
+  assert.ok(
+    applyRequest?.properties && 'expectedFingerprint' in applyRequest.properties,
+    'apply 请求含可选 expectedFingerprint',
+  );
+  assert.ok(!(applyRequest?.required ?? []).includes('expectedFingerprint'), 'expectedFingerprint 可选');
+  assert.ok(Object.keys(document.paths).length > 0);
+});
+
+test('P23 Wave 4 F-01：handoff 时间字段（lastSeen/confirmedAt/context.resolvedAt）OpenAPI 为 date-time', () => {
+  type Json = Record<string, any>;
+  const document = openApiDocument() as unknown as {
+    paths: Record<
+      string,
+      { get?: { responses?: Record<string, { content?: Record<string, { schema?: Json }> }> } }
+    >;
+    components: { schemas: Record<string, Json> };
+  };
+  const schemas = document.components.schemas;
+  const resolve = (schema: Json | undefined): Json | undefined =>
+    schema && schema.$ref ? schemas[String(schema.$ref).split('/').at(-1)!] : schema;
+  const isDateTime = (schema: Json | undefined): boolean => {
+    const resolved = resolve(schema);
+    if (resolved?.format === 'date-time') return true;
+    return (resolved?.anyOf as Json[] | undefined)?.some((item) => resolve(item)?.format === 'date-time') ?? false;
+  };
+  const unwrapObject = (schema: Json | undefined): Json | undefined => {
+    const resolved = resolve(schema);
+    if (resolved?.properties) return resolved;
+    for (const item of (resolved?.anyOf as Json[] | undefined) ?? []) {
+      const branch = resolve(item);
+      if (branch?.properties) return branch;
+    }
+    return resolved;
+  };
+  const responseData = (path: string): Json | undefined => {
+    const envelope = resolve(
+      document.paths[path]?.get?.responses?.['200']?.content?.['application/json']?.schema,
+    );
+    return resolve(envelope?.properties?.data) ?? (envelope?.properties?.data as Json | undefined);
+  };
+
+  // GET /catalog/handoffs：未核验客户端 lastSeen 为 ISO date-time；设备摘要 confirmedAt 为 ISO/null。
+  const overviewData = responseData('/catalog/handoffs')!;
+  const clientsArray = resolve(overviewData.properties!.clients)!;
+  const clientItem = resolve(clientsArray.items)!;
+  assert.ok(isDateTime(clientItem.properties!.lastSeen), 'lastSeen 为 ISO date-time');
+  assert.ok((clientItem.required ?? []).includes('lastSeen'));
+  const devicesArray = resolve(overviewData.properties!.devices)!;
+  const deviceItem = resolve(devicesArray.items)!;
+  assert.ok(isDateTime(deviceItem.properties!.confirmedAt), 'confirmedAt 为 ISO date-time/null');
+
+  // GET /catalog/handoffs/{id}：明细 context.resolvedAt 与 scanContextInputSchema 同口径（ISO/null）。
+  const detailData = responseData('/catalog/handoffs/{id}')!;
+  const detailItems = resolve(detailData.properties!.items)!;
+  const recordItem = resolve(detailItems.items)!;
+  const context = unwrapObject(recordItem.properties!.context);
+  assert.ok(isDateTime(context?.properties?.resolvedAt), 'context.resolvedAt 为 ISO date-time/null');
+});

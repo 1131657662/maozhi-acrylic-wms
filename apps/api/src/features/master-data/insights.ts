@@ -15,6 +15,7 @@ import { stockBucketsReady, stockReadTable } from '../../db/schema-support.ts';
 import { catalogTable, canonicalCatalog } from './catalogs.ts';
 import { likePattern } from './search-query.ts';
 import { collectMasterReferences } from './references.ts';
+import { activeContactFieldSql, missingActiveContactSql } from './party-contacts.ts';
 
 /**
  * P11-1 只读聚合（登录态、admin/operator 同权）：
@@ -40,17 +41,17 @@ export async function masterSummary(db: Database): Promise<MasterSummary> {
       `SELECT
         (SELECT COUNT(*) FROM master_products WHERE ${productScope}
           AND (category_code IS NULL OR category_code='')) AS productsMissingCategory,
-        (SELECT COUNT(*) FROM master_customers c WHERE c.source_del_flag=0 AND NOT EXISTS(
-          SELECT 1 FROM party_contacts pc WHERE pc.party_type='customer' AND pc.customer_code=c.code AND pc.active=1
-        )) AS customersMissingContact,
-        (SELECT COUNT(*) FROM master_owners o WHERE o.source_del_flag=0 AND NOT EXISTS(
-          SELECT 1 FROM party_contacts pc WHERE pc.party_type='owner' AND pc.owner_ref_code=o.code AND pc.active=1
-        )) AS ownersMissingContact,
+        (SELECT COUNT(*) FROM master_customers c WHERE c.source_del_flag=0 AND ${missingActiveContactSql('customers', 'c.code')}) AS customersMissingContact,
+        (SELECT COUNT(*) FROM master_owners o WHERE o.source_del_flag=0 AND ${missingActiveContactSql('owners', 'o.code')}) AS ownersMissingContact,
         (SELECT COALESCE(SUM(n),0) FROM (
           SELECT COUNT(*) AS n FROM master_customers WHERE source_del_flag=0 GROUP BY name HAVING COUNT(*)>1
-          UNION ALL SELECT COUNT(*) FROM master_owners WHERE source_del_flag=0 GROUP BY name HAVING COUNT(*)>1
-          UNION ALL SELECT COUNT(*) FROM master_warehouses WHERE source_del_flag=0 GROUP BY name HAVING COUNT(*)>1
-        ) duplicated) AS duplicateNames,
+        ) duplicated_customers) AS duplicateCustomers,
+        (SELECT COALESCE(SUM(n),0) FROM (
+          SELECT COUNT(*) AS n FROM master_owners WHERE source_del_flag=0 GROUP BY name HAVING COUNT(*)>1
+        ) duplicated_owners) AS duplicateOwners,
+        (SELECT COALESCE(SUM(n),0) FROM (
+          SELECT COUNT(*) AS n FROM master_warehouses WHERE source_del_flag=0 GROUP BY name HAVING COUNT(*)>1
+        ) duplicated_warehouses) AS duplicateWarehouses,
         (SELECT COALESCE(SUM(n),0) FROM (
           SELECT COUNT(*) AS n FROM master_products WHERE ${productScope}
             AND external_code IS NOT NULL AND external_code<>''
@@ -58,6 +59,12 @@ export async function masterSummary(db: Database): Promise<MasterSummary> {
         ) duplicatedExternalCodes) AS duplicateExternalCodes`,
     );
     const stamp = await tx.get('SELECT UTC_TIMESTAMP(3) AS at');
+    // P23-09（K4）：重名总数保留；分项按客户/货主/仓库列行数，三项之和恒等于总数。
+    const duplicateNamesBy = {
+      customers: Number(quality?.duplicateCustomers ?? 0),
+      owners: Number(quality?.duplicateOwners ?? 0),
+      warehouses: Number(quality?.duplicateWarehouses ?? 0),
+    };
     return masterSummarySchema.parse({
       generatedAt: isoDate(stamp?.at),
       catalogs: {
@@ -72,28 +79,21 @@ export async function masterSummary(db: Database): Promise<MasterSummary> {
         productsMissingCategory: Number(quality?.productsMissingCategory ?? 0),
         customersMissingContact: Number(quality?.customersMissingContact ?? 0),
         ownersMissingContact: Number(quality?.ownersMissingContact ?? 0),
-        duplicateNames: Number(quality?.duplicateNames ?? 0),
+        duplicateNames: duplicateNamesBy.customers + duplicateNamesBy.owners + duplicateNamesBy.warehouses,
+        duplicateNamesBy,
         duplicateExternalCodes: Number(quality?.duplicateExternalCodes ?? 0),
       },
     });
   });
 }
 
-/** 客户/货主默认联系人优先，没有默认时取最早启用的联系人（只用于搜索结果展示）。 */
+/** 客户/货主默认联系人优先，没有默认时取最早启用的联系人（展示/搜索/导出共用同一子查询，P23-01）。 */
 function contactName(partyType: 'customer' | 'owner', codeColumn: string): string {
-  const partyColumn = partyType === 'customer' ? 'pc.customer_code' : 'pc.owner_ref_code';
-  return `(SELECT pc.name FROM party_contacts pc
-    LEFT JOIN party_contact_defaults d ON d.contact_id=pc.id AND d.party_type='${partyType}' AND d.party_code=${codeColumn}
-    WHERE pc.party_type='${partyType}' AND ${partyColumn}=${codeColumn} AND pc.active=1
-    ORDER BY (d.contact_id IS NOT NULL) DESC, pc.created_at LIMIT 1)`;
+  return activeContactFieldSql(partyType, 'name', codeColumn);
 }
 
 function addressName(partyType: 'customer' | 'owner', codeColumn: string): string {
-  const partyColumn = partyType === 'customer' ? 'pc.customer_code' : 'pc.owner_ref_code';
-  return `(SELECT pc.address FROM party_contacts pc
-    LEFT JOIN party_contact_defaults d ON d.contact_id=pc.id AND d.party_type='${partyType}' AND d.party_code=${codeColumn}
-    WHERE pc.party_type='${partyType}' AND ${partyColumn}=${codeColumn} AND pc.active=1
-    ORDER BY (d.contact_id IS NOT NULL) DESC, pc.created_at LIMIT 1)`;
+  return activeContactFieldSql(partyType, 'address', codeColumn);
 }
 
 interface SearchPlan {
@@ -112,14 +112,16 @@ function searchPlan(catalog: MasterInsightCatalog, q: string): SearchPlan {
       where: `p.source_del_flag=0 AND p.source_kind<>'sku-spec'
         AND (p.name LIKE ? ESCAPE '!' OR p.external_code LIKE ? ESCAPE '!')`,
       values: [pattern, pattern],
-      select: 'p.name AS name, NULL AS code, NULL AS contact, NULL AS address, o.name AS ownerName',
+      // P23-07（K3）：跨资料搜索补规格、可见外部编码与仅程序定位的稳定引用（ref 不展示/不导出）。
+      select: `p.name AS name, NULL AS code, NULL AS contact, NULL AS address, o.name AS ownerName,
+        p.model AS model, p.external_code AS externalCode, p.id AS ref`,
     };
   if (catalog === 'categories')
     return {
       from: 'master_product_categories c',
       where: "c.source_del_flag=0 AND (c.name LIKE ? ESCAPE '!' OR c.code LIKE ? ESCAPE '!')",
       values: [pattern, pattern],
-      select: 'c.name AS name, c.code AS code, NULL AS contact, NULL AS address, NULL AS ownerName',
+      select: 'c.name AS name, c.code AS code, NULL AS contact, NULL AS address, NULL AS ownerName, NULL AS model, NULL AS externalCode, c.code AS ref',
     };
   if (catalog === 'warehouses')
     return {
@@ -127,7 +129,7 @@ function searchPlan(catalog: MasterInsightCatalog, q: string): SearchPlan {
       where: `c.source_del_flag=0 AND (c.name LIKE ? ESCAPE '!' OR c.code LIKE ? ESCAPE '!'
         OR c.contact LIKE ? ESCAPE '!')`,
       values: [pattern, pattern, pattern],
-      select: 'c.name AS name, c.code AS code, c.contact AS contact, c.address AS address, NULL AS ownerName',
+      select: 'c.name AS name, c.code AS code, c.contact AS contact, c.address AS address, NULL AS ownerName, NULL AS model, NULL AS externalCode, c.code AS ref',
     };
   if (catalog === 'customers')
     return {
@@ -137,7 +139,7 @@ function searchPlan(catalog: MasterInsightCatalog, q: string): SearchPlan {
           AND pc.active=1 AND (pc.name LIKE ? ESCAPE '!' OR pc.phone LIKE ? ESCAPE '!' OR pc.address LIKE ? ESCAPE '!')))`,
       values: [pattern, pattern, pattern, pattern, pattern],
       select: `c.name AS name, c.code AS code, ${contactName('customer', 'c.code')} AS contact,
-        ${addressName('customer', 'c.code')} AS address, NULL AS ownerName`,
+        ${addressName('customer', 'c.code')} AS address, NULL AS ownerName, NULL AS model, NULL AS externalCode, c.code AS ref`,
     };
   if (catalog === 'owners')
     return {
@@ -147,13 +149,14 @@ function searchPlan(catalog: MasterInsightCatalog, q: string): SearchPlan {
           AND pc.active=1 AND (pc.name LIKE ? ESCAPE '!' OR pc.phone LIKE ? ESCAPE '!' OR pc.address LIKE ? ESCAPE '!')))`,
       values: [pattern, pattern, pattern, pattern],
       select: `c.name AS name, NULL AS code, ${contactName('owner', 'c.code')} AS contact,
-        ${addressName('owner', 'c.code')} AS address, NULL AS ownerName`,
+        ${addressName('owner', 'c.code')} AS address, NULL AS ownerName, NULL AS model, NULL AS externalCode, c.code AS ref`,
     };
   return {
     from: 'master_vehicles c',
     where: "c.plate_original LIKE ? ESCAPE '!' OR c.driver LIKE ? ESCAPE '!'",
     values: [pattern, pattern],
-    select: 'c.plate_original AS name, NULL AS code, c.driver AS contact, NULL AS address, NULL AS ownerName',
+    // 车辆没有业务编码（K3：ref=其他为编码）；不返回 ref，避免以内部 id 充当“编码”。
+    select: 'c.plate_original AS name, NULL AS code, c.driver AS contact, NULL AS address, NULL AS ownerName, NULL AS model, NULL AS externalCode, NULL AS ref',
   };
 }
 
@@ -183,6 +186,9 @@ export async function searchMasterData(db: Database, input: unknown) {
           contact: optionalText(row.contact),
           address: optionalText(row.address),
           ownerName: optionalText(row.ownerName),
+          model: optionalText(row.model),
+          externalCode: optionalText(row.externalCode),
+          ref: optionalText(row.ref),
         })),
       });
     }

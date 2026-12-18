@@ -38,10 +38,23 @@ export function createApp(
   wechat: WechatRuntime | null = wechatRuntimeFromEnv(),
 ): express.Express {
   const app = express();
-  app.post(['/api/v1/inbound', '/api/v1/outbound/:id/scan-records/batch'], (_req, res, next) => {
-    res.locals.bulkJson = true;
-    next();
-  });
+  app.post(
+    [
+      '/api/v1/inbound',
+      '/api/v1/outbound/:id/scan-records/batch',
+      // P23-24（B 决策）：存量映射一次最多 1,000 个动作（契约上限），正常 10KB 体积会在路由前 413；
+      // preview/apply 两路径（/master 与 /master-data 两前缀，共 4 条）仅提升到既有 bulk 256KB，
+      // 使合法 1,000 动作可提交、1,001 由服务层显式 422 MASTER_OPTION_PLAN_TOO_LARGE 提前拒绝。
+      '/api/v1/master/options/legacy/preview',
+      '/api/v1/master/options/legacy/apply',
+      '/api/v1/master-data/options/legacy/preview',
+      '/api/v1/master-data/options/legacy/apply',
+    ],
+    (_req, res, next) => {
+      res.locals.bulkJson = true;
+      next();
+    },
+  );
   app.disable('x-powered-by');
   app.use(
     trace,

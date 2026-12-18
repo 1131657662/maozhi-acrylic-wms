@@ -34,6 +34,31 @@ const itemHrefs = [
   '/system/accounts',
   '/maintenance',
 ];
+const itemIconClasses = [
+  'anticon-appstore',
+  'anticon-bar-chart',
+  'anticon-import',
+  'anticon-export',
+  'anticon-database',
+  'anticon-search',
+  'anticon-calendar',
+  'anticon-audit',
+  'anticon-schedule',
+  'anticon-warning',
+  'anticon-profile',
+  'anticon-bar-chart',
+  'anticon-swap',
+  'anticon-history',
+  'anticon-dashboard',
+  'anticon-diff',
+  'anticon-file-text',
+  'anticon-appstore',
+  'anticon-setting',
+  'anticon-barcode',
+  'anticon-audit',
+  'anticon-user',
+  'anticon-tool',
+] as const;
 
 async function openGroups(page: Page): Promise<string[]> {
   return side(page)
@@ -70,6 +95,41 @@ test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标�
       .locator('a')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
   ).toEqual(itemHrefs);
+  // P22：23 项各有语义图标（装饰性 aria-hidden），分组标题保持纯文字，文字不被图标挤压截断。
+  const links = menu(page).locator('a');
+  for (const [index, iconClass] of itemIconClasses.entries()) {
+    const link = links.nth(index);
+    await expect(link.locator('.sidebar-item-icon')).toHaveCount(1);
+    await expect(link.locator('.sidebar-item-icon')).toHaveAttribute('aria-hidden', 'true');
+    await expect(link.locator('.sidebar-item-icon svg')).toHaveCount(1);
+    await expect(link.locator(`.sidebar-item-icon .${iconClass}`)).toHaveCount(1);
+  }
+  // 图标 16px 级（token），默认次级色、当前项主色；与文字间距统一为既有 gap。
+  await expect(links.first().locator('.sidebar-item-icon')).toHaveCSS('font-size', '16px');
+  await expect(links.first().locator('.sidebar-item-icon')).toHaveCSS('color', 'rgb(82, 97, 109)');
+  await expect(menu(page).locator('.ant-menu-item-selected .sidebar-item-icon')).toHaveCSS(
+    'color',
+    'rgb(49, 90, 120)',
+  );
+  const firstIconBox = (await links.first().locator('.sidebar-item-icon').boundingBox())!;
+  const firstTextBox = (await links.first().locator('.ant-pro-base-menu-inline-item-text').boundingBox())!;
+  expect(firstTextBox.x - (firstIconBox.x + firstIconBox.width)).toBeCloseTo(8, 0);
+  // 装饰图标不进入可访问名：链接名仍是中文文本，不含图标名。
+  await expect(menu(page).getByRole('link', { name: '工作台', exact: true })).toHaveCount(1);
+  await expect(menu(page).getByRole('link', { name: /appstore|bar-chart|import/ })).toHaveCount(0);
+  await expect(side(page).locator('.sidebar-group-title .sidebar-item-icon')).toHaveCount(0);
+  await expect(
+    side(page).locator('.sidebar-group-title .ant-pro-base-menu-inline-item-icon').first(),
+  ).toHaveCSS('display', 'none');
+  expect(
+    await menu(page)
+      .locator('.ant-pro-base-menu-inline-item-text')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.scrollWidth > node.clientWidth + 1)
+          .map((node) => node.textContent?.trim() ?? ''),
+      ),
+  ).toEqual([]);
   // 用户手动展开的组按登录身份持久化。
   await page.reload();
   await expect.poll(() => openGroups(page)).toEqual(groupTitles);
@@ -139,8 +199,11 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
   try {
     const dashboard = workbenchSchema.parse((await (await page.request.get('/api/v1/web/dashboard')).json()).data);
     const baseline = dashboard.pending.data?.stocktake.count.value ?? 0;
+    const accountTrigger = page.locator('.ant-pro-layout-header').locator('button[aria-haspopup="menu"]');
 
     await page.goto('/inbound');
+    // 登录态（SidebarMenuHost 的打开组记忆按登录身份生效）就绪后再操作分组，避免身份切换重挂载。
+    await expect(accountTrigger).toContainText('owner');
     await ensureGroupOpen(page, '库存');
     if (baseline === 0) await expect(page.getByTestId('stocktake-menu-badge')).toHaveCount(0);
     else await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline));
@@ -148,8 +211,16 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
     const cell = await countCell(db);
     take = await takeFor(page, cell.warehouseCode);
     await page.reload();
+    await expect(accountTrigger).toContainText('owner');
     await ensureGroupOpen(page, '库存');
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText(String(baseline + 1));
+    const stocktakesLink = menu(page).locator('a[href="/stocktakes"]');
+    await expect(stocktakesLink.locator('.sidebar-item-icon')).toBeVisible();
+    const expandedBadgeBox = (await page.getByTestId('stocktake-menu-badge').boundingBox())!;
+    const stocktakesItemBox = (await stocktakesLink.locator('xpath=ancestor::li[1]').boundingBox())!;
+    expect(expandedBadgeBox.x + expandedBadgeBox.width).toBeLessThanOrEqual(
+      stocktakesItemBox.x + stocktakesItemBox.width + 1,
+    );
 
     // 64px 折叠态：badge 在分组浮层中完整可读，不被裁切。
     await page.setViewportSize({ width: 1440, height: 960 });
@@ -193,9 +264,14 @@ test('库存盘点角标：进行中为 0 时隐藏，>0 时显示数量', async
 test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
   test.setTimeout(60000);
   await page.goto('/inbound');
+  const hint = page.getByTestId('sidebar-scroll-hint');
+  // 仅当前组展开时菜单不溢出，不显示滚动提示。
+  await expect(hint).toHaveCount(0);
   await expandRemainingGroups(page);
   await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
   await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
+  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+  await expect(hint).toBeVisible();
   for (const [width, height] of [
     [1440, 960],
     [1280, 800],
@@ -213,6 +289,23 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
     }
     // 23 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
+    // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
+    const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
+    await expect
+      .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
+      .toBe(true);
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveText('滚动查看');
+    await expect(hint.locator('.anticon-column-height')).toHaveCount(1);
+    await expect(hint).toHaveAttribute('aria-hidden', 'true');
+    await expect(hint).toHaveCSS('pointer-events', 'none');
+    // 滚动提示位于固定 footer、菜单滚动区下方，不遮挡菜单项，也不越出侧栏。
+    const footerBox = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!;
+    const scrollBox = (await scrollRegion.boundingBox())!;
+    const hintBox = (await hint.boundingBox())!;
+    expect(hintBox.y).toBeGreaterThanOrEqual(footerBox.y - 1);
+    expect(hintBox.y).toBeGreaterThanOrEqual(scrollBox.y + scrollBox.height - 1);
+    expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(sider.x + sider.width + 1);
     // Let the submenu expand motion settle before measuring/scrolling the final layout.
     await page.waitForTimeout(350);
     await scroller.evaluate((element) => {
@@ -220,6 +313,8 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       parent.scrollTop = parent.scrollHeight;
     });
     await page.waitForTimeout(50);
+    // 滚到末端后轻量提示消失（滚动条仍可见）；滚回顶部后恢复。
+    await expect(hint).toHaveCount(0);
     const groups = await page.evaluate(() => {
       const root = document.querySelector('aside.ant-layout-sider .ant-menu-root')!;
       return [...root.children]
@@ -250,6 +345,41 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       const parent = element.parentElement!;
       parent.scrollTop = 0;
     });
+    await expect(hint).toBeVisible();
     await page.screenshot({ path: `.local/evidence/sidebar-ia/sidebar-ia-${width}.png`, animations: 'disabled' });
   }
+});
+
+test('P22 滚动提示只在菜单实际溢出时出现', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/inbound');
+  const hint = page.getByTestId('sidebar-scroll-hint');
+  const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
+  await expect(hint).toHaveCount(0);
+  await expandRemainingGroups(page);
+  await expect(hint).toBeVisible();
+  await expect
+    .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
+    .toBe(true);
+  // 滚动到末端提示消失，回顶后恢复。
+  await scrollRegion.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(hint).toHaveCount(0);
+  await scrollRegion.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(hint).toBeVisible();
+  // 收起 7 项的「报表分析」后菜单不再溢出，提示随高度变化隐藏；折叠按钮仍固定在 footer。
+  await groupTitle(page, '报表分析').click();
+  await expect
+    .poll(() => scrollRegion.evaluate((element) => element.scrollHeight <= element.clientHeight + 1))
+    .toBe(true);
+  await expect(hint).toHaveCount(0);
+  await expect(toggle(page)).toBeVisible();
+  // 再次展开后重新出现，且不造成页面横向滚动。
+  await groupTitle(page, '报表分析').click();
+  await expect(hint).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

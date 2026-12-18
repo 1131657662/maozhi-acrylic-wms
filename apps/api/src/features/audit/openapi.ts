@@ -14,7 +14,8 @@ const routes: Operation[] = [
   {
     method: 'get',
     path: '/timeline',
-    summary: '最近 20 个业务对象及批量事件安全投影',
+    summary:
+      '最近 20 个业务对象及批量事件安全投影；P22 category/actor 与列表同谓词（对象选择与统计同口径）；不读取原始 JSON',
     query: webAuditQuerySchema,
     response: auditTimelineSchema,
   },

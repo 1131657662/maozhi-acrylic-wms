@@ -108,6 +108,12 @@ export function changedSections(
   );
 }
 
+/** P23-12：草稿是否相对载入基线有未保存修改（用于关闭/Esc/遮罩/载入历史前的统一确认）。 */
+export function isDraftDirty(baseline: OwnerCapabilityConfig | null, draft: CapabilityDraft | null): boolean {
+  if (!baseline || !draft) return false;
+  return canonicalCapabilityJson(baseline) !== canonicalCapabilityJson(buildConfig(draft));
+}
+
 /** 从历史版本配置重建编辑草稿（不依赖当前 effective；未列出的字段回落全局默认）。 */
 export function draftFromConfig(config: OwnerCapabilityConfig, definitions: readonly CustomFieldItem[]): CapabilityDraft {
   const entries = new Map(config.product.fields.map((field) => [field.fieldKey, field]));

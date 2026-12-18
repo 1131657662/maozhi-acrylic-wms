@@ -34,6 +34,8 @@ export function ReopenPeriodModal({ row, close, done }: Props) {
   return (
     <Modal
       open
+      centered
+      className="period-modal"
       title={t.reopenForm.title(row.period)}
       onCancel={() => !mutation.isPending && close()}
       onOk={() => void submit()}
@@ -45,7 +47,7 @@ export function ReopenPeriodModal({ row, close, done }: Props) {
       closable={!mutation.isPending}
       mask={{ closable: false }}
     >
-      <div style={{ display: 'grid', gap: spacing[16] }}>
+      <div className="period-modal-content" style={{ display: 'grid', gap: spacing[16] }}>
         <Alert type="warning" showIcon title={t.reopenForm.intro} />
         <label>
           <div style={{ marginBottom: spacing[8] }}>{t.reopenForm.reason}</div>

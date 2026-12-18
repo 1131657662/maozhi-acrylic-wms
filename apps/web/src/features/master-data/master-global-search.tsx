@@ -7,6 +7,7 @@ import { MASTER_SEARCH_MAX_LENGTH } from '@wms/contracts';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { masterCopy as t, MASTER_SEARCH } from './copy';
 import { useMasterGlobalSearch } from './insights';
+import { searchGroupTitle, searchHitKeyword } from './list-state';
 
 type SearchCatalog = MasterCatalog | 'vehicles';
 
@@ -62,15 +63,28 @@ export function MasterGlobalSearch({
         disabled: true,
         label: (
           <span style={{ color: token.colorTextTertiary, fontSize: fontSize.auxiliary }}>
-            {catalogLabels[group.catalog] ?? group.catalog}
-            <span style={{ marginInlineStart: spacing[4] }}>{group.total}</span>
+            {searchGroupTitle(catalogLabels[group.catalog] ?? '资料', group.total, group.items.length)}
           </span>
         ),
       });
       group.items.forEach((hit, index) => {
         const value = `${group.catalog}:${index}`;
-        const keyword = hit.code && group.catalog !== 'owners' && group.catalog !== 'products' ? hit.code : hit.name;
+        // P23-07（K3）：keyword 只用可显示字段（商品优先外部编码、货主只用品名等）；
+        // `ref` 仅程序定位，绝不进入选项 value / DOM / URL / 导出 / 提示。
+        const keyword = searchHitKeyword(group.catalog, hit);
         hits.current.set(value, { catalog: group.catalog, keyword });
+        const secondary = [
+          hit.ownerName,
+          hit.model,
+          hit.externalCode,
+          group.catalog !== 'products' && group.catalog !== 'owners' && group.catalog !== 'suppliers'
+            ? hit.code
+            : undefined,
+          hit.contact,
+          hit.address,
+        ]
+          .map((part) => part?.trim())
+          .filter((part): part is string => Boolean(part));
         next.push({
           value,
           label: (
@@ -83,7 +97,7 @@ export function MasterGlobalSearch({
                   </span>
                 )}
               </span>
-              {(hit.contact || hit.address) && (
+              {secondary.length > 0 && (
                 <span
                   style={{
                     color: token.colorTextTertiary,
@@ -93,7 +107,7 @@ export function MasterGlobalSearch({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {[hit.contact, hit.address].filter(Boolean).join(' · ')}
+                  {secondary.join(' · ')}
                 </span>
               )}
             </span>

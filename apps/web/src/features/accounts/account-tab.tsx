@@ -7,6 +7,7 @@ import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { useSession } from '../auth/use-session';
 import { AccountTable } from './account-table';
+import { accountCountKind, accountListState } from './account-list-state';
 import { CreateAccountDrawer } from './create-account-drawer';
 import { ResetPasswordModal } from './reset-password-modal';
 import { accountCopy as t } from './copy';
@@ -14,7 +15,7 @@ import { accountKeys } from './queries';
 
 /**
  * 系统维护页「账号」页签（041）：只有管理员可用。
- * 不新增侧栏与路由；仓管员打开该页签时显示中文说明，且不发账号列表请求。
+ * P22：与独立账号页共用账号列表的互斥状态；仓管员打开时不发账号列表请求。
  */
 export function AccountTab() {
   const admin = useIsAdmin();
@@ -24,6 +25,18 @@ export function AccountTab() {
   const accounts = useQuery({ ...accountKeys.list, enabled: admin, retry: false });
   if (!admin)
     return <Alert type="warning" showIcon title={t.forbiddenTitle} description={t.forbiddenHint} />;
+  const state = accountListState({
+    isLoading: accounts.isLoading,
+    isError: Boolean(accounts.error),
+    accounts: accounts.data,
+  });
+  const countKind = accountCountKind(state);
+  const countText =
+    countKind === 'error'
+      ? t.loadFailed
+      : countKind === 'loading'
+        ? t.loading
+        : t.listHint(accounts.data?.length ?? 0);
   return (
     <div style={{ display: 'grid', gap: spacing[16] }}>
       <Alert type="info" showIcon title={t.description} />
@@ -36,8 +49,8 @@ export function AccountTab() {
           justifyContent: 'space-between',
         }}
       >
-        <Typography.Text type="secondary" data-testid="account-count">
-          {accounts.data ? t.listHint(accounts.data.length) : t.loading}
+        <Typography.Text type="secondary" data-testid="account-count" data-state={state}>
+          {countText}
         </Typography.Text>
         <Space>
           <Button loading={accounts.isFetching} onClick={() => void accounts.refetch()}>
@@ -48,12 +61,12 @@ export function AccountTab() {
           </Button>
         </Space>
       </div>
-      {accounts.error ? (
+      {state === 'error' ? (
         <RequestError error={accounts.error} retry={accounts.refetch} />
       ) : (
         <AccountTable
-          accounts={accounts.data ?? []}
-          loading={accounts.isLoading}
+          accounts={state === 'loading' ? [] : accounts.data ?? []}
+          loading={state === 'loading'}
           currentUsername={session.data?.username ?? ''}
           reset={setResetting}
         />

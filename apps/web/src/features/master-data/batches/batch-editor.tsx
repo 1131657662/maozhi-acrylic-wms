@@ -23,6 +23,7 @@ import { useMasterItem } from '../use-master-item';
 import { CustomFieldForm } from '../../custom-fields/fields';
 import { CustomFieldHistory } from '../../custom-fields/values';
 import { customFieldPayload } from '../../custom-fields/format';
+import { useRestoreFocus } from '../use-restore-focus';
 
 export interface BatchFormValues {
   ownerCode: string;
@@ -58,6 +59,7 @@ export function BatchEditor({
   initialOwnerCode,
   initialProductId,
   lockParties = false,
+  lockSource = 'document',
 }: {
   editing: BatchItem | null;
   onClose: () => void;
@@ -66,8 +68,11 @@ export function BatchEditor({
   initialOwnerCode?: string;
   initialProductId?: string;
   lockParties?: boolean;
+  /** P23 B 方案：从商品行批次抽屉新建时文案为「按当前商品建档」；单据行沿用「按当前单据行」。 */
+  lockSource?: 'document' | 'product';
 }) {
   const { message } = App.useApp();
+  useRestoreFocus();
   const create = useCreateBatch();
   const update = useUpdateBatch();
   const [form] = Form.useForm<BatchFormValues>();
@@ -143,7 +148,15 @@ export function BatchEditor({
         name="ownerCode"
         label={t.owner}
         rules={[{ required: true, message: batchCopy.ownerRequired }]}
-        extra={editing ? batchCopy.ownerLocked : lockParties ? '按当前单据行货主建档' : undefined}
+        extra={
+          editing
+            ? batchCopy.ownerLocked
+            : lockParties
+              ? lockSource === 'product'
+                ? batchCopy.lockedProductHint
+                : '按当前单据行货主建档'
+              : undefined
+        }
       >
         {/* 不预选默认货主：批次必须显式选货主（P1-3 起不再回退默认货主）。 */}
         <MasterSelect
@@ -160,7 +173,9 @@ export function BatchEditor({
           editing
             ? batchCopy.productLocked
             : lockParties && initialProductId
-              ? '按当前单据行商品建档'
+              ? lockSource === 'product'
+                ? batchCopy.lockedProductHint
+                : '按当前单据行商品建档'
               : '商品候选按所选货主过滤'
         }
       >
@@ -215,7 +230,7 @@ export function BatchEditor({
       <CustomFieldForm objectType="batch" namePrefix={['customFields']} heading />
       {editing && <CustomFieldHistory objectType="batch" values={editing.customFields} />}
       <ProForm.Item label={batchCopy.grade}>
-        <Typography.Text type="secondary">{batchCopy.gradeHint}</Typography.Text>
+        <Typography.Text type="secondary">{batchCopy.gradeNote}</Typography.Text>
       </ProForm.Item>
     </DrawerForm>
   );

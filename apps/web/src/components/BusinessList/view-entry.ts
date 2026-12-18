@@ -24,7 +24,7 @@ const KIND_KEYS: Record<string, readonly string[]> = {
     'from', 'to', 'keyword', 'owner', 'customer', 'vehicle', 'vehicleNo', 'containerNo', 'billType', 'status', 'quickStatus',
     'statusMissing', 'warehouse', 'productCodes', 'productMode', 'deliveryNo', 'createdBy',
   ],
-  audit: ['from', 'to', 'action', 'keyword', 'channel', 'result', 'dangerous'],
+  audit: ['from', 'to', 'action', 'keyword', 'category', 'actor', 'channel', 'result', 'dangerous'],
   stock: ['keyword', 'owner', 'warehouse', 'warehouseCodes', 'product', 'productCode', 'batchNo', 'grade', 'pieceWeight', 'layer', 'scope', 'date'],
   'report-details': [
     'fromDay', 'toDay', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'types', 'movements', 'movement',

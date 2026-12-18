@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AUDIT_CATEGORIES } from './audit-registry.ts';
 
 export const AUDIT_RAW_PREVIEW_BYTES = 256 * 1024;
 export const AUDIT_DIAGNOSTIC_BYTES = 100 * 1024 * 1024;
@@ -7,6 +8,8 @@ export const AUDIT_OBJECT_PAGE_SIZE = 20;
 export const AUDIT_EVENT_PAGE_SIZE = 50;
 export const AUDIT_DEFAULT_DAYS = 7;
 export const AUDIT_RAW_MAX_PAGE_SIZE = 200;
+/** P22：操作记录分类查询枚举；不传=全部。 */
+export const auditCategorySchema = z.enum(AUDIT_CATEGORIES);
 export const auditStatisticsSchema = z.strictObject({
   records: z.number().int().nonnegative(),
   failures: z.number().int().nonnegative(),
@@ -33,6 +36,8 @@ export const auditRowSchema = z.strictObject({
   source: z.enum(['business_event', 'attempt']),
   sourceId: z.string(),
   action: z.string(),
+  /** P22：服务端按动作注册表映射的分类；未识别/历史动作归 business。 */
+  category: auditCategorySchema,
   objectType: z.string(),
   objectLabel: z.string(),
   href: z.string().nullable(),
@@ -81,6 +86,8 @@ export const auditResultText = (v: unknown) =>
   mapped(v, { success: '完成', failed: '失败', cancelled: '已取消', unknown: '结果待核实' });
 export const auditEffectText = (v: unknown) =>
   mapped(v, { applied: '已生效', not_applied: '未生效', unknown: '结果待核实' });
+export const auditCategoryText = (v: unknown) =>
+  mapped(v, { business: '业务操作', identity: '账号与安全', configuration: '配置变更' });
 function mapped(value: unknown, values: Record<string, string>): string {
   return value == null ? '未记录' : Object.hasOwn(values, String(value)) ? values[String(value)]! : '未识别';
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Collapse, Drawer, Skeleton, Table } from 'antd';
 import { AuditResultLabel } from '../audit/labels';
-import { listTime, type WebAuditDetail } from '@wms/contracts';
+import { auditCategoryText, listTime, type WebAuditDetail } from '@wms/contracts';
 import { ProDescriptions } from '@ant-design/pro-components';
 import { RequestError } from '../../components/RequestError';
 import { webListKeys } from './keys';
@@ -35,6 +35,7 @@ function AuditDetailBody({ entry }: { entry: WebAuditDetail }) {
           dataSource={entry}
           columns={[
             { title: t.action, dataIndex: 'action' },
+            { title: t.category, render: () => auditCategoryText(entry.category) },
             { title: t.object, dataIndex: 'objectLabel' },
             { title: t.actor, dataIndex: 'actor' },
             { title: t.time, render: () => listTime(entry.createdAt) },

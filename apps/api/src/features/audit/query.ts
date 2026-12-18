@@ -31,6 +31,29 @@ export function auditPredicate(query: AuditQuery): Predicate {
   textFilter(parts, ['target_no', 'target_label'], query.target);
   auditKeyword(parts, query.keyword);
   dateFilter(parts, 'created_at', auditDates(query));
+  // P22：分类按动作注册表映射（不读取原始 JSON）；未登记/历史动作稳定归 business。
+  if (query.category) {
+    const entries = Object.entries(auditActions);
+    if (query.category === 'business') {
+      // business 含未登记/历史动作：只排除 identity/configuration 的已登记动作，避免历史行丢失。
+      const excluded = entries.filter(([, value]) => value.category !== 'business').map(([key]) => key);
+      if (excluded.length) {
+        parts.sql += ` AND action NOT IN (${excluded.map(() => '?').join(',')})`;
+        parts.values.push(...excluded);
+      }
+    } else {
+      const names = entries.filter(([, value]) => value.category === query.category).map(([key]) => key);
+      if (names.length) {
+        parts.sql += ` AND action IN (${names.map(() => '?').join(',')})`;
+        parts.values.push(...names);
+      } else parts.sql += ' AND 1=0';
+    }
+  }
+  // P22：操作人唯一参数名 actor；trim 后精确匹配，空串由 schema 默认忽略。
+  if (query.actor) {
+    parts.sql += ' AND actor=?';
+    parts.values.push(query.actor);
+  }
   for (const key of ['channel', 'result'] as const) {
     if (query[key] === 'missing') parts.sql += ` AND ${key} IS NULL`;
     else if (query[key]) {

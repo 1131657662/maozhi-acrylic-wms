@@ -86,13 +86,13 @@
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |
-| GET | /api/v1/audit/timeline | web | 最近 20 个业务对象及批量事件安全投影 |
+| GET | /api/v1/audit/timeline | web | 最近 20 个业务对象及批量事件安全投影；P22 category/actor 与列表同谓词（对象选择与统计同口径）；不读取原始 JSON |
 | GET | /api/v1/audit/objects/{kind}/{targetId} | web | 按对象类型与主键继续加载记录（含失败尝试） |
 | GET | /api/v1/audit/{id}/events | web | 对象事件游标分页 |
 | GET | /api/v1/audit/{id}/related | web | 同次请求的安全摘要；不返回追踪号 |
 | GET | /api/v1/audit/{id}/raw | web | 仅登录网页端读取脱敏原始数据；no-store；256 KiB/10 万条硬上限 |
 | GET | /api/v1/audit/{id}/trace.json | web | 完整生成脱敏诊断 JSON 后下载；重新鉴权；100 MiB/10 万条硬上限 |
-| GET | /api/v1/web/lists/audit/timeline | web | 最近 20 个业务对象及批量事件安全投影 |
+| GET | /api/v1/web/lists/audit/timeline | web | 最近 20 个业务对象及批量事件安全投影；P22 category/actor 与列表同谓词（对象选择与统计同口径）；不读取原始 JSON |
 | GET | /api/v1/web/lists/audit/objects/{kind}/{targetId} | web | 按对象类型与主键继续加载记录（含失败尝试） |
 | GET | /api/v1/web/lists/audit/{id}/events | web | 对象事件游标分页 |
 | GET | /api/v1/web/lists/audit/{id}/related | web | 同次请求的安全摘要；不返回追踪号 |
@@ -110,15 +110,15 @@
 | POST | /api/v1/master/options | web | 新增字典项（admin）；同类型名称唯一，排序默认按类型内追加；无删除 |
 | PUT | /api/v1/master/options/{id} | web | 全量修改字典项（admin）；被商品引用时不能改名，只能停用；停用不改写商品历史值 |
 | PATCH | /api/v1/master/options/{id} | web | 部分修改字典项（admin）；名称唯一、被引用不可改名、可停用/启用 |
-| GET | /api/v1/master/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读） |
-| POST | /api/v1/master/options/legacy/preview | web | 预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入 |
-| POST | /api/v1/master/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑 |
-| GET | /api/v1/master/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表 |
-| GET | /api/v1/master/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码 |
-| GET | /api/v1/master/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE） |
+| GET | /api/v1/master/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）；totalRows=使用行数合计、totalItems=distinct 项数（P23-12，可选增量）；单次映射上限 1,000 个动作 |
+| POST | /api/v1/master/options/legacy/preview | web | 预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；请求仅 actions（不含仅 apply 有意义的 expectedFingerprint，T8 F-04）；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems） |
+| POST | /api/v1/master/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑；请求可选 expectedFingerprint，事务内按当前状态重算（含目标项存在/启用状态与影响集合），不一致 409 MASTER_OPTION_PLAN_CHANGED（零写入，要求重新预览；即使方案已因目标停用而失效也先 409），缺失按原行为（无效 422）；响应含 affectedProductCount；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems） |
+| GET | /api/v1/master/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表；计数为全档案范围（含停用商品/停用货主商品，商品默认列表只含启用货主）；duplicateNamesBy 按客户/货主/仓库分项且三项之和等于 duplicateNames（P23-09 K4，可选增量） |
+| GET | /api/v1/master/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，total 为总命中、items 每组 ≤limit（默认 5、最大 20）；货主/商品不返回内部编码；K3 可选增量 model（商品规格）、externalCode（可显示的外部编码）、ref（仅程序定位的稳定引用：商品为 product_id、其他为编码；车辆无业务编码不返回 ref；不展示、不导出、不进 DOM/日志/错误提示） |
+| GET | /api/v1/master/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）；筛选条件与列表同一谓词/同一 422（含货主作业设置的可筛选校验），page/pageSize 不生效，不改为所见列；vehicle 导出兼容 match=exact |
 | GET | /api/v1/master/{catalog}/{code}/references | web | 停用前引用摘要（只读）：进行中单据清单 + 商品数 + 库存包吨/桶件数；不替代停用 422 |
 | GET | /api/v1/master/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
-| GET | /api/v1/master/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
+| GET | /api/v1/master/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品；商品 categoryCode 为精确编码匹配（P23-05），商品列表按档案时间倒序；customers/owners 的 contact 为“默认启用优先、否则最早启用” |
 | GET | /api/v1/master/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -159,15 +159,15 @@
 | POST | /api/v1/master-data/options | web | 新增字典项（admin）；同类型名称唯一，排序默认按类型内追加；无删除 |
 | PUT | /api/v1/master-data/options/{id} | web | 全量修改字典项（admin）；被商品引用时不能改名，只能停用；停用不改写商品历史值 |
 | PATCH | /api/v1/master-data/options/{id} | web | 部分修改字典项（admin）；名称唯一、被引用不可改名、可停用/启用 |
-| GET | /api/v1/master-data/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读） |
-| POST | /api/v1/master-data/options/legacy/preview | web | 预览存量映射影响行数（admin）：逐项映射到已有项/新建并映射/保留历史值；零写入 |
-| POST | /api/v1/master-data/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑 |
-| GET | /api/v1/master-data/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表 |
-| GET | /api/v1/master-data/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，每组 ≤limit；货主/商品不返回内部编码 |
-| GET | /api/v1/master-data/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE） |
+| GET | /api/v1/master-data/options/legacy | web | 存量自由文本清单：四列 distinct 值 + 使用商品数 + 是否已有同名字典项（只读）；totalRows=使用行数合计、totalItems=distinct 项数（P23-12，可选增量）；单次映射上限 1,000 个动作 |
+| POST | /api/v1/master-data/options/legacy/preview | web | 预览存量映射（admin，零写入）：逐项映射到已有项/新建并映射/保留历史值；请求仅 actions（不含仅 apply 有意义的 expectedFingerprint，T8 F-04）；totalAffected=覆盖处数（应用响应 appliedRows 同义）、affectedProductCount=有效非保留动作命中的商品去重数、newOptionCount=有效 create 按(type,newName)去重且排除已存在(含停用)/计划内重复/无效项的预计新建数、planFingerprint=规范化计划(type/value/action/optionId/newName/memo)+目标项存在/启用状态+影响行数/商品集合+预计新项 的 sha256 摘要（K2）；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems） |
+| POST | /api/v1/master-data/options/legacy/apply | web | 应用存量映射（admin，单事务）：只改 master_products 四列 + 1 条汇总审计，不自动合并/不丢弃，可重跑；请求可选 expectedFingerprint，事务内按当前状态重算（含目标项存在/启用状态与影响集合），不一致 409 MASTER_OPTION_PLAN_CHANGED（零写入，要求重新预览；即使方案已因目标停用而失效也先 409），缺失按原行为（无效 422）；响应含 affectedProductCount；>1,000 动作 422 MASTER_OPTION_PLAN_TOO_LARGE（data.limit/totalItems） |
+| GET | /api/v1/master-data/summary | web | 基础资料页签计数与数据质量（单请求，只读）：6 类启用/停用数 + 质量计数，失败不阻断列表；计数为全档案范围（含停用商品/停用货主商品，商品默认列表只含启用货主）；duplicateNamesBy 按客户/货主/仓库分项且三项之和等于 duplicateNames（P23-09 K4，可选增量） |
+| GET | /api/v1/master-data/search | web | 跨资料搜索（名称/编码/联系人）：6 类分组返回，total 为总命中、items 每组 ≤limit（默认 5、最大 20）；货主/商品不返回内部编码；K3 可选增量 model（商品规格）、externalCode（可显示的外部编码）、ref（仅程序定位的稳定引用：商品为 product_id、其他为编码；车辆无业务编码不返回 ref；不展示、不导出、不进 DOM/日志/错误提示） |
+| GET | /api/v1/master-data/{catalog}/export | web | 导出当前筛选全部命中为 CSV（UTF-8 BOM、中文表头、货主不含编码、≤20,000 行，超出 422 EXPORT_TOO_LARGE）；筛选条件与列表同一谓词/同一 422（含货主作业设置的可筛选校验），page/pageSize 不生效，不改为所见列；vehicle 导出兼容 match=exact |
 | GET | /api/v1/master-data/{catalog}/{code}/references | web | 停用前引用摘要（只读）：进行中单据清单 + 商品数 + 库存包吨/桶件数；不替代停用 422 |
 | GET | /api/v1/master-data/exports/products | web | 商品 CSV：按货主作业设置只含可见且可导出字段，name 必含，公式注入防护 |
-| GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品 |
+| GET | /api/v1/master-data/{catalog} | web | 分页搜索资料；q优先、keyword兼容；商品/客户/货主支持持久化拼音检索；scope=inventory仅库存资格商品；商品 categoryCode 为精确编码匹配（P23-05），商品列表按档案时间倒序；customers/owners 的 contact 为“默认启用优先、否则最早启用” |
 | GET | /api/v1/master-data/{catalog}/{code} | web | 按编码读取资料，含停用项 |
 | POST | /api/v1/master-data/products | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
 | POST | /api/v1/master-data/categories | web | 新建资料；客户/货主/仓库禁止传编码，由系统生成；商品按货主+品名+规格建 SKU（code 为内部别名，可省略）；分类手工编码。可选幂等键重放返回原资料 |
@@ -264,7 +264,7 @@
 | GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；keyword 匹配单号/计划柜号/任意趟柜号，containerNo 包含筛选（EXISTS 去重）；返回全量 summary/statusCounts 与未知状态计数 |
 | GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性；P20：cells 支持对象数组与精确层/批号/等级/件重身份（旧三元组整格兼容），对象 cells 严格校验未知额外键、类型/件重上限、跨字段矛盾（P20-24）；selection 增 outOfScope（筛选外/不可见）并与 missing（无当前库存）区分；非法/未知码/未知额外键/超限/跨字段或层矛盾 422 STOCK_CELLS_INVALID/STOCK_QUERY_INVALID；行/汇总增 pendingUnknown/availableUnknown 未知标记与 identityKey，结果回显 layer（N07/S01/S03/S09/N03） |
 | GET | /api/v1/web/stock/customer-image | web | P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库；P20：cells 支持精确层/批号/等级/件重身份，结果级增 hasGap/gap/blocked/blockReason（stockBasis=available 且任一仓×品格存在计划缺口或待发未知时 blocked，禁止可发图），行级增 gap/gapWarehouseCount/identityKey/pendingUnknown；selected/list 保留 layer 与精确桶身份（S01/S02/S03/S09/N09） |
-| GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON |
+| GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON；P22 服务端 category=business|identity|configuration（按 audit-registry 动作映射，未登记/历史归 business）与 actor（操作人，trim 精确匹配）在完整查询范围过滤；统计/时间线/导出同谓词同水位 |
 | GET | /api/v1/web/lists/audit/{id} | web | 服务端结构化变化与关联摘要；原始数据需专用入口 |
 | GET | /api/v1/web/stock/journal | web | P9 库存流水报表：复用 stock_journal；按上海入账日/货主/仓库/商品/层/类型/来源单筛选；asOf 同时是数据上界与快照水位（水位=asOf 前最大 id），期末结存上界 min(nextDay(toDay), asOf)；返回分页/合计/KPI/facet/emptyReason；P20：精确过滤新增 warehouseCodes/productCode（旧模糊 warehouse/product 保留并 AND），owner 未传仍默认仅启用货主（N06）；类型域不含 reversal（旧流水 URL types=reversal 由 Web 规范化不发送，直接请求 422），correction 保留（R05）；related 按目标 schema 白名单产出并保留 asOf/types/精确条件（N04/N13）；P20 t29 range-exact 相关分析：流水→明细仅当 types 集合为 {inbound}/{outbound}/{inbound,outbound}/{correction}/{inbound,outbound,correction} 时产出 report-details 链接，分别映射 movement=inbound&types=inbound,reversal / movement=outbound&types=outbound,reversal / types=inbound,outbound,reversal / types=correction / types=inbound,outbound,reversal,correction；无 types（流水默认含 adjustment/stocktake/import/unknown 全部 family）、含这些类型或与可表达类型混合、inbound,correction 或 outbound,correction 等不可精确表达时不产出 report-details 链接（report-stock-summary 链接保留）；明细→流水仅按 /web/reports/details 所述 range-exact 条件产出 stock-journal 链接（方向/类型含 reversal 或 correction 时仅可精确表达的组合映射，如单方向需 types 含该方向与 reversal 且不含 correction、无方向/双向需 inbound/outbound 与 reversal 对齐），不可精确表达时不产出该链接，由 Web 隐藏/禁用并提示；P20-24/N16：fromDay/toDay 倒置/超长在 schema 前 422 REPORT_RANGE（具体中文原因），合法/旧参数（warehouse/product/types/owner/layer/sourceNo）不回退，未来/asOf 仍按 REPORT_FUTURE 校验 |
 | GET | /api/v1/web/lists/{kind}/statuses | web | 入库/出库原始状态选项，保留未知值和空值 |
@@ -278,14 +278,14 @@
 | POST | /api/v1/catalog/versions/{id}/abandon | web | 整版放弃；原因必填、追加证据与审计同事务；同键重放成功，新键重复422 |
 | POST | /api/v1/catalog/versions/{id}/rebuild | web | 从上传原文显式重建新候选，使用当前基准，不恢复旧版本 |
 | GET | /api/v1/catalog/export | web | 当前搜索全部命中结果 XLSX，固定屏幕版本，不持久化；超过十万行422 |
-| GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容） |
+| GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）；owner 模式下 gate.allowed 同时反映货主停用/目录关闭（原因为追加进 gate.reasons，A-01）；current.createdAt/publishedAt 为 ISO（UTC）；当前目录查码不受 gate 阻断 |
 | GET | /api/v1/catalog/search | web | 当前已发布目录搜索；ownerCode 指定货主，省略=旧全局目录只读兼容 |
 | GET | /api/v1/catalog/spec-summary | web | 当前已发布目录按规格汇总重量；ownerCode 指定货主，省略=旧全局目录只读兼容 |
-| GET | /api/v1/catalog/barcode-trace | web | 条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主 |
+| GET | /api/v1/catalog/barcode-trace | web | 条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主；versions[].ownerVersionNo 为货主内版本号（legacy/无法归属=null，K1，不用全局 version_id 替代）；status 含 published/validated/abandoned；createdAt/publishedAt 为 ISO（UTC，P23-14） |
 | GET | /api/v1/catalog/lookup | web | 按货主当前目录查码；他货主同码 422 BARCODE_OTHER_OWNER，无匹配 found=false |
 | POST | /api/v1/catalog/uploads | web | 整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误 |
 | GET | /api/v1/catalog/uploads/{id} | web | 按原上传 UUID 核验结果，支持响应丢失恢复 |
-| GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容 |
+| GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容；createdAt/publishedAt 为 ISO（UTC，P23-14） |
 | GET | /api/v1/catalog/versions/{versionId}/source | web | 下载原文件；owner/legacy 版本均可读，不写库 |
 | GET | /api/v1/catalog/versions/{versionId}/diff | web | 任意两版游标分页；against缺省沿用基线；不存在404、未校验422 |
 | POST | /api/v1/catalog/versions/{versionId}/publish | web | 门禁通过后原子发布；指针、审计、幂等结果同事务 |
@@ -296,7 +296,7 @@
 | GET | /api/v1/catalog/legacy/versions | web | 旧全局目录版本历史（只读） |
 | GET | /api/v1/catalog/legacy/versions/{versionId}/entries | web | 旧全局目录版本条目分页回放（只读） |
 | GET | /api/v1/catalog/legacy/versions/{versionId}/source | web | 旧全局目录原文件下载（只读） |
-| GET | /api/v1/catalog/legacy/barcode-trace | web | 旧全局目录条码轨迹（只读，不跨货主） |
+| GET | /api/v1/catalog/legacy/barcode-trace | web | 旧全局目录条码轨迹（只读，不跨货主）；versions[].ownerVersionNo 恒为 null（legacy），时间 ISO（UTC） |
 | POST | /api/v1/catalog/legacy/versions/{versionId}/copy | web | 旧全局目录复制为货主候选（admin；逐条复制、内容哈希不变） |
 | POST | /api/v1/scan/handoffs | pda | 上报不可变队列清单；X-Device-Id 必须匹配 deviceId |
 | POST | /api/v1/scan/handoffs/{id}/records | pda | 分块登记原 UUID/原正文/原 SHA；X-Device-Id 必须匹配交接设备 |

@@ -31,6 +31,7 @@ function row(objectType: string, index: number, result = '完成'): AuditRow {
     summary: '已完成',
     channel: 'web',
     result,
+    category: 'business',
     effect: '已生效',
     dangerous: false,
   };

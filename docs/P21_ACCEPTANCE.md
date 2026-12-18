@@ -394,3 +394,21 @@
 - 2026-12-17（T1，L3 前文档同步 / T8 review-t42 T46-F-01/F-03，docs-only）：`P21_SPEC` §0.8/§6.4/T-10 同步为「`mergeColumns` 仅对入出库缺失 order 的 `containerNo` 按默认前驱（车号）插入并重编号 active 列；其余缺省列（action/option、status/postingState 等）保持 legacy 相对顺序/位置；已有 `containerNo.order` 时整体原样 legacy；`hideInSetting` 不参与重编号」；`P21_ACCEPTANCE` UP-02/L289 同步，§11 记录 T46-F-03（active 与 hideInSetting 默认 order 可能同号的既有边界、不阻断）与 verification 说明（T8 review-t42 单测/repro；最终 E2E 列序与 L3 R2 由 T7/T10 按记录判定，不预写通过）；D-03/D-10/旧视图/默认视图 key/schema/优先级不变。**未改既有验收执行状态，未写 L3/验收通过；L3 仍按 P21-20；未改产品/测试/迁移、未跑测试/构建、未 commit/push；报告 `.local/evidence/p21/t1/l3-column-order-doc.md`。**
 - 2026-12-17（T10，L3 R1 失败与修复收口，docs-only）：记录组合候选 L3 R1（`d2c3340b`）**未通过**——完整 `npm run test` 1149/1147 pass/2 fail/exit 1；完整 `npm run test:e2e -- --retries=0 --workers=1` 主 711/6 fail、目录 22/22、总 exit 1；8 失败分类（产品 2：E3/E6；测试 3 项：U1/U2/E1+E2；环境/性能 2：FL-09/FL-20）；修复提交 `36f7483b`（T6R t42/T5 t43/T2 t44/T3 t45/T1 t50；T8 review-t42–t45 pass、T7 t51 定向 pass、五项定向关闭）；FL-09/FL-20 保持 OPEN、FL 例外须用户针对组合候选明确批准；**完整 L3 R2 待新候选（不写 R2/L3/验收通过；78 行执行状态保持既有）**；顶部/§0/§3 说明/§9/§10.2/§11/J-05/§13 同步；未改产品/测试/迁移、未跑测试/构建/L3、未 commit/push；报告 `.local/evidence/p21/t10/l3-r1-closeout.md`、`.local/evidence/p21/t10/l3-result.md`、台账 `.local/p21-test-ledger.md`。
 - 本文件与 `P21_SPEC` 同步修订；任何后续用户确认/评审修订在此追加，不删除历史。
+
+## P22 密度口径注记（2026-12-17；历史不改写）
+
+- P22 只调整 `/stock/query` 的上下内边距（4px→24px，对齐库存组、不采用报表 16px）并做既有 token 小幅间距补偿；P21 的验收矩阵/数字/结论与 J-02、E-03/E-04 等几何口径保持不改。P22 后 `/stock/query` 仍须满足 1440×960 ≥7 行 / 1280×800 ≥5 行、首行 y ≤480/≤540（P19/P20 门槛与既有断言），不缩字号/不隐藏/不改阈值；P22 量测落 `.local/evidence/p22-*`，P22 结果只记 `P22_ACCEPTANCE`。
+
+## P23 注记（2026-12-18，T1 最终收口；只增不改历史）
+
+- P23 资料与配置组专项整改与视觉重构收口（18 项关闭、A-01/S1–S3、G-01–G-03、M-01；T7 L2 t38/t42 通过；T9 t43 PG=0；最终候选 `6514d95f`/`47835497` + closeout docs）；P22+P23 合并 L3 由 T7 在最终候选 SHA 上执行（主/目录分别、`retries=0`、`workers=1`、独立临时库），**L3 未执行、不写通过**；合并/推送/预览/迁移/用户验收需用户批准；本批历史结论不改。
+## P23 L3 R2 注记：FL-05 重开 + P23 本次例外（2026-12-18，t50；append-only，不改 P21 历史）
+
+- **FL-05 重开**：P22+P23 合并候选第 2 次完整 L3 R2（`23e446b8`/`b09902b8`，t48）主套件 `inbound-list-toolbar.spec.ts:46` 第 54 行复发——Escape 关闭视图菜单后焦点未回「视图」按钮（Expected focused/Received inactive 5s）。**P21 关闭历史保留不改**（P21 产品修复 `e61a92e7` + T8 t32 pass + T7 修复后 repeat 5/5 + L2 3/3 仍为 P21 当时的关闭依据）。
+- **分类/证据**：环境/测试时序（焦点恢复）；R1 同产品该用例通过；R2 相对 R1 产品/API/契约/迁移零改动；隔离 `--repeat-each=5` **5/5 通过**；证据 `.local/evidence/p23/t7/final-l3-r2/`（`failures-main/`、`isolation/`）。
+- **用户决定（2026-12-18）**：重开 FL-05 并给 **P23 本次例外**（不关闭、不写全绿、仅本次、不自动延伸）；批准第 3 次完整 L3（默认上限已到，登记原因）；详见 `P23_ACCEPTANCE` §7.9/§7.10、`DECISION_LOG` P23-53/P23-54、`E2E_FLAKE_LEDGER` FL-05 重开行/P23 R2 段、`AUDIT_FINDINGS` AF-P23-13/14。**不写 L3 通过/验收/合并；P21 历史结论与数字不改。**
+## P23 L3 R3 注记：FL-20 保持 OPEN + P23 本次例外（2026-12-18，t52；append-only，不改 P21 历史）
+
+- **FL-20 保持 OPEN**：P22+P23 合并候选第 3 次完整 L3 R3（`00806e2e`，docs-only，t51）主套件 `b6i4-resize-performance.spec.ts:27` inbound 长任务 **70ms**>50ms；隔离 repeat5 **0/5 通过**（5/5 复现）；环境/性能阈值（同族 FL-09）；P23 未改该 spec/拖拽路径/`components/**`。
+- **用户决定（2026-12-18）**：FL-20 保持 OPEN，给 **P23 本次例外**（不关闭、不写全绿、仅本次、不自动延伸）；4 条负载/超时（`web-lists` 30s×2、`catalog-upload-errors` fixture 60s/login 5s；隔离 10/10、R1/R2 通过）按**环境例外**接受（不改测试超时/断言）；批准第 4 次完整 L3（默认上限已到，登记原因：R3 仅 FL-20 + 环境超时，无产品确定性缺陷）。**P21 历史（含 FL-20 既有 OPEN/P20+P21 例外）保留不改。**
+- 详见 `P23_ACCEPTANCE` §7.11/§7.12、`DECISION_LOG` P23-55/P23-56、`E2E_FLAKE_LEDGER` P23 R3 段/FL-20 例外、`AUDIT_FINDINGS` AF-P23-15/16；**不写 L3 通过/验收/合并；P21 历史结论与数字不改。**

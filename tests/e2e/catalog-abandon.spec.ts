@@ -1,4 +1,12 @@
-import { test, expect, loginCatalog, uploadFile, catalogShot } from './catalog-helpers';
+import {
+  test,
+  expect,
+  loginCatalog,
+  uploadFile,
+  closeCatalogManage,
+  openCatalogManage,
+  catalogShot,
+} from './catalog-helpers';
 import { prepareHandoff } from '../../apps/api/tests/handoff-fixture';
 import { startHandoff } from '../../apps/api/src/features/handoff/start';
 import { actor } from '../../apps/api/tests/fixture';
@@ -38,16 +46,28 @@ test('整版放弃、刷新追溯、同内容重传及显式重建保留证据',
 });
 
 test('候选基准交接摘要只读，放弃后仍保留60条预期与未收齐数', async ({ page, catalogDb }) => {
+  await loginCatalog(page);
+  // A-01：门禁放行时先形成候选；门禁阻断后上传入口必须禁用，但既有候选仍可放弃。
+  await uploadFile(page, '交接验收 EVIDENCE-E2E 300');
+  await closeCatalogManage(page);
   const handoff = await prepareHandoff(catalogDb);
   await startHandoff(catalogDb, handoff.header, actor);
-  await loginCatalog(page);
-  await uploadFile(page, '交接验收 EVIDENCE-E2E 300');
+  await page.getByRole('button', { name: '刷新状态', exact: true }).click();
+  await expect(page.getByText('暂不能发布新版本', { exact: true })).toBeVisible();
+  const panel = await openCatalogManage(page);
+  await expect(panel.getByText(/发布检查未通过：/).first()).toBeVisible();
+  await expect(panel.getByRole('button', { name: '选择全量文件' })).toBeDisabled();
+  await expect(panel.getByLabel('文件编码', { exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '上传并检查' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
+  const candidate = page.getByTestId('catalog-candidate');
+  await expect(candidate.getByText('v1 待发布')).toBeVisible();
   const evidence = page.getByTestId('candidate-handoff-evidence');
   await expect(evidence.getByText('预期扫码记录数：60 · 已登记：0 · 已收妥：0 · 未收齐：60')).toBeVisible();
-  await page.getByTestId('catalog-candidate').getByRole('button', { name: '放弃整版候选' }).click();
+  await candidate.getByRole('button', { name: '放弃整版候选' }).click();
   await page.getByLabel('放弃原因', { exact: true }).fill('合成验收：保留交接证据');
   await page.getByRole('button', { name: '确认放弃整版' }).click();
-  await expect(page.getByText('v1 已放弃')).toBeVisible();
+  await expect(candidate.getByText('v1 已放弃')).toBeVisible();
   await expect(evidence.getByText('预期扫码记录数：60 · 已登记：0 · 已收妥：0 · 未收齐：60')).toBeVisible();
   await catalogShot(page, 'b6d3b-handoff-evidence');
 });

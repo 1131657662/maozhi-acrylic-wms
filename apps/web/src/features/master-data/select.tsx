@@ -36,6 +36,9 @@ interface Props {
   valueField?: 'code' | 'id';
   /** P15-B：在商品抽屉内新建分类时走抽屉内步骤，不叠第二层抽屉。 */
   onRequestCreate?: () => void;
+  /** P23-05：列表筛选需要包含停用项时传 'all'；表单/单据默认只取启用项。 */
+  status?: 'active' | 'all';
+  'aria-label'?: string;
 }
 export function MasterSelect({
   catalog,
@@ -45,6 +48,7 @@ export function MasterSelect({
   createOwnerCode,
   valueField = 'code',
   onRequestCreate,
+  status = 'active',
   ...props
 }: Props) {
   const hideCode = catalog === 'owners' || catalog === 'suppliers';
@@ -86,6 +90,7 @@ export function MasterSelect({
     open && !props.disabled,
     browse,
     owner,
+    status,
   );
   const { data: selected, error: selectedError } = useMasterItem(catalog, props.value);
   function changeOpen(next: boolean) {

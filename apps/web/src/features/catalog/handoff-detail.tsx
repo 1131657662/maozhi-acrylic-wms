@@ -6,11 +6,28 @@ import { ApiError } from '../../api/client';
 import { handoffKeys } from './handoff-keys';
 import { HandoffBind } from './handoff-bind';
 import { EmptyState } from '../../components/ui';
+import { formatCatalogWeight } from './query-display';
 
-export function HandoffDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function HandoffDetail({
+  id,
+  onClose,
+  returnFocusTo,
+}: {
+  id: string;
+  onClose: () => void;
+  returnFocusTo?: HTMLElement | null;
+}) {
   const { data, error, isLoading, refetch } = useQuery(handoffKeys.detail(id));
   return (
-    <Drawer title="设备交接明细 · 扫码记录保留" open onClose={onClose} size={960}>
+    <Drawer
+      title="设备交接明细 · 扫码记录保留"
+      open
+      onClose={onClose}
+      size={960}
+      afterOpenChange={(next) => {
+        if (!next && returnFocusTo?.isConnected) returnFocusTo.focus();
+      }}
+    >
       {isLoading && <Skeleton active />}
       {error instanceof ApiError && error.status === 403 ? (
         <Result status="403" title="仅网页端登录用户可确认交接" />
@@ -47,8 +64,8 @@ export function HandoffDetail({ id, onClose }: { id: string; onClose: () => void
                 { title: '条码', dataIndex: 'barcode', width: 160 },
                 {
                   title: '原版/重量',
-                  render: (_, r) => `v${r.catalogVersion} / ${r.weightGrams / 1000} kg`,
-                  width: 150,
+                  render: (_, r) => `v${r.catalogVersion} / ${formatCatalogWeight(r.weightGrams)}`,
+                  width: 180,
                 },
                 {
                   title: '记录状态',

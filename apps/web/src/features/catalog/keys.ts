@@ -67,8 +67,9 @@ export const catalogKeys = createQueryKeys('catalog', {
       return request(`/catalog/barcode-trace?${params}`, catalogBarcodeTraceResultSchema);
     },
   }),
-  lookup: (ownerCode: string, barcode: string) => ({
-    queryKey: ['lookup', ownerCode, barcode],
+  // requestId 让每次显式提交（含同码重查/失败重试）都有独立请求身份，旧响应不会覆盖新结论。
+  lookup: (ownerCode: string, barcode: string, requestId = 0) => ({
+    queryKey: ['lookup', ownerCode, barcode, requestId],
     queryFn: () => {
       const params = new URLSearchParams({ barcode, ownerCode });
       return request(`/catalog/lookup?${params}`, catalogLookupResultSchema);

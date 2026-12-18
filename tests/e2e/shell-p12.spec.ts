@@ -61,6 +61,14 @@ test('P12-6 展开 208：六组文字标题、无记忆只展开当前组、23 �
   for (const name of ['总览', '库存', '报表分析', '资料与配置'] as const) await groupTitle(page, name).click();
   await expect(menu(page).locator('a')).toHaveCount(23);
   await expect(side(page).locator('.ant-menu-submenu')).toHaveCount(6);
+  // P22：展开态 23 项各有语义图标，分组标题仍纯文字；盘点差异用 DiffOutlined 区分盘点类入口。
+  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+  await expect(side(page).locator('.sidebar-group-title .sidebar-item-icon')).toHaveCount(0);
+  await expect(menu(page).locator('a .sidebar-item-icon').first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(menu(page).locator('a').first().locator('.sidebar-item-icon .anticon-appstore')).toHaveCount(1);
+  await expect(
+    menu(page).getByRole('link', { name: '盘点差异', exact: true }).locator('.sidebar-item-icon .anticon-diff'),
+  ).toHaveCount(1);
   // 不做全局搜索/命令面板，也不在 topbar 加“新建”。
   await expect(header(page).locator('input[type="search"], input[type="text"]')).toHaveCount(0);
   await expect(header(page).getByRole('button', { name: /新建|搜索/ })).toHaveCount(0);
@@ -72,6 +80,7 @@ test('P12-6 折叠 64：六组图标、hover/focus/click/键盘浮层、active �
   await expect(side(page)).toHaveCSS('width', '208px');
   await toggle(page).click();
   await expect(side(page)).toHaveCSS('width', '64px');
+  await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
   // 不是 23 个选项图标墙：64px 只有六个分组图标。
   await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
   await expect(side(page).locator('.ant-menu a:visible')).toHaveCount(0);
@@ -98,12 +107,21 @@ test('P12-6 折叠 64：六组图标、hover/focus/click/键盘浮层、active �
   ).toBeLessThanOrEqual(220);
   await expect(popupFor(page, '系统管理').getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
   await expect(popupFor(page, '系统管理').locator('.ant-menu-item-selected')).toContainText('操作记录');
+  // P22：浮层保留图标 + 中文名；组名标题行不带条目图标，active 项也带图标。
+  await expect(popupFor(page, '系统管理').locator('.sidebar-item-icon')).toHaveCount(3);
+  await expect(popupFor(page, '系统管理').locator('.sidebar-item-icon .anticon-audit')).toHaveCount(1);
+  await expect(popupFor(page, '系统管理').locator('.sidebar-item-icon .anticon-user')).toHaveCount(1);
+  await expect(popupFor(page, '系统管理').locator('.sidebar-item-icon .anticon-tool')).toHaveCount(1);
+  await expect(popupFor(page, '系统管理').locator('.sidebar-item-icon').first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(popupFor(page, '系统管理').locator('.sidebar-popup-title .sidebar-item-icon')).toHaveCount(0);
+  await expect(popupFor(page, '系统管理').locator('.ant-menu-item-selected .sidebar-item-icon')).toHaveCount(1);
   await page.mouse.move(0, 0);
 
   // click 打开 + 跳转后浮层关闭。
   await groupTitle(page, '库存').click();
   await expect(popupFor(page, '库存')).toBeVisible();
   await expect(popupFor(page, '库存').locator('.sidebar-popup-title')).toHaveText('库存');
+  await expect(popupFor(page, '库存').locator('.sidebar-item-icon')).toHaveCount(6);
   // 浮层在 hover/定位动画期间可能吞掉一次鼠标点击（R1 repeat 抖动）；用链接自身键盘激活，
   // 仍覆盖「浮层内的入口可跳转」，不依赖浮层坐标。
   const stockQueryLink = popupFor(page, '库存').getByRole('link', { name: '库存查询', exact: true });
@@ -217,6 +235,12 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible({
     timeout: 120_000,
   });
+  const hint = page.getByTestId('sidebar-scroll-hint');
+  await expect(hint).toHaveCount(0);
+  // 六组全展开后 23 项在 1440×960 / 1280×800 都超出菜单区，由菜单区独立滚动。
+  for (const name of ['总览', '库存', '报表分析', '资料与配置', '系统管理'] as const) await groupTitle(page, name).click();
+  await expect(menu(page).locator('a')).toHaveCount(23);
+  await expect(hint).toBeVisible();
   for (const [width, height] of [
     [1440, 960],
     [1280, 800],
@@ -226,18 +250,36 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(header(page).getByTestId('shell-environment')).toBeVisible();
     await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
+    await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveText('滚动查看');
     const footer = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!;
     const scroller = side(page).locator('.ant-pro-sider-menu');
+    // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
+    const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
+    await expect
+      .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
+      .toBe(true);
+    // 提示位于固定 footer、滚动区下方，不遮挡菜单项，也不越出侧栏。
+    const scrollBox = (await scrollRegion.boundingBox())!;
+    const hintBox = (await hint.boundingBox())!;
+    expect(hintBox.y).toBeGreaterThanOrEqual(footer.y - 1);
+    expect(hintBox.y).toBeGreaterThanOrEqual(scrollBox.y + scrollBox.height - 1);
+    expect(hintBox.x + hintBox.width).toBeLessThanOrEqual((await side(page).boundingBox())!.x + 208 + 1);
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;
       parent.scrollTop = parent.scrollHeight;
     });
+    // 滚到末端后提示消失，折叠控制仍固定在 footer。
+    await expect(hint).toHaveCount(0);
     const lastGroup = (await side(page).locator('.ant-menu-submenu-title').last().boundingBox())!;
     expect(lastGroup.y + lastGroup.height).toBeLessThanOrEqual(footer.y + 1);
+    await expect(toggle(page)).toBeVisible();
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;
       parent.scrollTop = 0;
     });
+    await expect(hint).toBeVisible();
     await page.screenshot({
       path: `.local/evidence/p12-shell/shell-${width}.png`,
       animations: 'disabled',
@@ -259,4 +301,7 @@ test('P12-6 折叠态无 23 项图标墙且浮层选项可读', async ({ page })
   await expect(popupFor(page, '总览')).toBeVisible();
   await expect(popupFor(page, '总览').getByRole('link', { name: '工作台', exact: true })).toBeVisible();
   await expect(popupFor(page, '总览').getByRole('link', { name: '数据看板', exact: true })).toBeVisible();
+  await expect(popupFor(page, '总览').locator('.sidebar-item-icon')).toHaveCount(2);
+  await expect(popupFor(page, '总览').locator('.sidebar-item-icon .anticon-appstore')).toHaveCount(1);
+  await expect(popupFor(page, '总览').locator('.sidebar-item-icon .anticon-bar-chart')).toHaveCount(1);
 });

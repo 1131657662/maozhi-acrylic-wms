@@ -130,6 +130,13 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
       .query({ barcode: 'DEMO-032-11' })
       .expect(200);
     assert.ok(legacyTrace.body.data.versions.every((item: { versionId: number }) => item.versionId === 1));
+    // P23-14：旧全局轨迹 ownerVersionNo 恒为 null（K1），不拿全局 version_id 冒充；时间 ISO。
+    assert.ok(legacyTrace.body.data.versions.every((item: { ownerVersionNo: unknown }) => item.ownerVersionNo === null));
+    assert.ok(
+      legacyTrace.body.data.versions.every(
+        (item: { createdAt: string }) => new Date(item.createdAt).toISOString() === item.createdAt,
+      ),
+    );
     const ownerTrace = await web
       .get('/api/v1/catalog/barcode-trace')
       .query({ ownerCode: ownerA, barcode: 'DEMO-032-11' })
@@ -190,6 +197,11 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
     const disabled = capabilityConfig();
     disabled.catalog.enabled = false;
     await saveCapability(web, ownerB, disabled, 1).expect(200);
+    // P23 A-01：目录关闭时 overview 的 gate.allowed 必须为 false 且原因与上传/发布校验一致。
+    const disabledOverview = (await web.get('/api/v1/catalog').query({ ownerCode: ownerB }).expect(200)).body.data;
+    assert.equal(disabledOverview.ownerCatalogEnabled, false);
+    assert.equal(disabledOverview.gate.allowed, false);
+    assert.ok(disabledOverview.gate.reasons.includes('该货主已关闭条码目录'));
     const blocked = await upload(web, ownerB, '规格B 005B 300').expect(422);
     assert.equal(blocked.body.code, 'OWNER_CATALOG_DISABLED');
     const oldStill = await web
@@ -198,6 +210,23 @@ test('P5-3 独立条码目录：同码跨货主并存、完整码精确、商品
       .expect(200);
     assert.equal(oldStill.body.data.found, true);
     await saveCapability(web, ownerB, bConfig, 2).expect(200);
+    const restoredOverview = (await web.get('/api/v1/catalog').query({ ownerCode: ownerB }).expect(200)).body.data;
+    assert.equal(restoredOverview.ownerCatalogEnabled, true);
+    assert.equal(restoredOverview.gate.allowed, true);
+    assert.ok(!restoredOverview.gate.reasons.includes('该货主已关闭条码目录'));
+
+    // P23 A-01：货主停用同样进 gate（allowed=false + reason）；查码仍只读回放当前已发布版本。
+    await db.run('UPDATE master_owners SET active=0 WHERE code=?', [ownerB]);
+    const inactiveOverview = (await web.get('/api/v1/catalog').query({ ownerCode: ownerB }).expect(200)).body.data;
+    assert.equal(inactiveOverview.ownerActive, false);
+    assert.equal(inactiveOverview.gate.allowed, false);
+    assert.ok(inactiveOverview.gate.reasons.includes('货主已停用，只能查看历史目录'));
+    const inactiveLookup = await web
+      .get('/api/v1/catalog/lookup')
+      .query({ ownerCode: ownerB, barcode: '002B' })
+      .expect(200);
+    assert.equal(inactiveLookup.body.data.found, true);
+    await db.run('UPDATE master_owners SET active=1 WHERE code=?', [ownerB]);
 
     // 旧全局目录：只读概况 + 原文件 + 显式复制为 A 的候选并发布。
     const legacy = await web.get('/api/v1/catalog/legacy/overview').expect(200);

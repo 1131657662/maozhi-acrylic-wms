@@ -128,9 +128,12 @@
 /*
  * P19 P2-01 库存查询首屏密度：只收紧库存查询页的外层留白与工具栏高度，
  * 不改变其他列表页的阅读节奏；不删除筛选/列设置/汇总/已选/表格功能。
+ * P22：外层上下内边距恢复 24px（与库存组一致）后，用既有 4px token 的两处小间距
+ * 补偿首屏（结果区标题/表格 gap 8→4、摘要换行行距 12→4，共 16px），保持
+ * 1440×960 ≥7 行、1280×800 ≥5 行与首行 y 门槛；不改字号/行高语义/列宽/字段。
  */
 .stock-query-page .wms-page-shell {
-  padding-block: var(--wms-space-4) !important;
+  padding-block: var(--wms-space-24) !important;
 }
 .stock-query-page .wms-page-shell > header {
   align-items: center;
@@ -159,6 +162,13 @@
 }
 .stock-query-page .business-list-results {
   gap: var(--wms-space-4) !important;
+}
+/* P22 补偿：结果区（在库明细标题 + 表格）网格 gap 8→4，摘要块换行行距 12→4。 */
+.stock-query-page [data-testid='stock-list'] {
+  gap: var(--wms-space-4) !important;
+}
+.stock-query-page [data-testid='stock-density-summary'] {
+  row-gap: var(--wms-space-4) !important;
 }
 .stock-query-page [data-testid='stock-table-shell'] .ant-pro-table-list-toolbar-container {
   height: 30px !important;

@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { contactSchema } from '@wms/contracts';
 import { request } from '../../api/client';
-import { contactKeys } from './contact-keys';
-import { masterDataKeys } from './keys';
+import { masterMutationInvalidation } from './invalidation';
 import type { z } from 'zod';
 import { createContactSchema } from '@wms/contracts';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -19,10 +18,9 @@ export function useCreateContact() {
     mutationFn: write,
     onSuccess: async () => {
       intent.clear();
-      await Promise.all([
-        client.invalidateQueries({ queryKey: contactKeys._def }),
-        client.invalidateQueries({ queryKey: masterDataKeys._def }),
-      ]);
+      await Promise.all(
+        masterMutationInvalidation('contact').map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
     },
   });
 }

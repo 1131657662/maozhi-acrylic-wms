@@ -8,6 +8,7 @@ import {
 import type { Database, Row } from '../../db/mysql.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
+import { isoDate } from '../../db/dates.ts';
 import { assertOwnerCatalogReady, entryRow, head, ownerHead } from './repository.ts';
 
 async function currentVersion(db: Database, ownerCode?: string) {
@@ -83,12 +84,17 @@ export async function traceCatalogBarcode(
       clauses.push('v.owner_code=?');
       values.push(options.ownerCode);
     } else if (ownerAware && legacyOnly) clauses.push('v.is_legacy=1');
+    // P23-14（K1）：同一货主内按 ownerVersionNo 升序（legacy/缺失按全局 version_id 兜底）；
+    // 旧库（无 owner_version_no 列）沿用 version_id。firstVersionId/lastVersionId 取排序后的首尾。
+    const orderBy = ownerAware
+      ? 'ORDER BY COALESCE(v.owner_version_no,v.version_id),v.version_id'
+      : 'ORDER BY e.version_id';
     const rows = await tx.all(
       `SELECT e.*,CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
-      v.created_at AS createdAt,v.published_at AS publishedAt
+      v.created_at AS createdAt,v.published_at AS publishedAt${ownerAware ? ',v.owner_version_no AS ownerVersionNo' : ',NULL AS ownerVersionNo'}
       FROM catalog_entries e INNER JOIN catalog_versions v ON v.version_id=e.version_id
       LEFT JOIN catalog_candidate_abandons a ON a.version_id=v.version_id
-      WHERE ${clauses.join(' AND ')} ORDER BY e.version_id`,
+      WHERE ${clauses.join(' AND ')} ${orderBy}`,
       values,
     );
     const versions = rows.map(traceRow);
@@ -177,10 +183,14 @@ function traceRow(row: Row) {
   return {
     versionId: Number(row.version_id),
     status: row.status,
+    // P23-14（K1）：货主内版本号；旧库无该列/旧全局版本返回 null，不拿全局 version_id 冒充。
+    ownerVersionNo:
+      row.ownerVersionNo === null || row.ownerVersionNo === undefined ? null : Number(row.ownerVersionNo),
     sourceSpec: entry.sourceSpec,
     weightGrams: entry.weightGrams,
-    createdAt: String(row.createdAt),
-    publishedAt: row.publishedAt === null ? null : String(row.publishedAt),
+    // P23-14：统一 ISO（UTC）；旧库/历史数据同列同格式，前端用 listTime 展示。
+    createdAt: isoDate(row.createdAt),
+    publishedAt: row.publishedAt === null || row.publishedAt === undefined ? null : isoDate(row.publishedAt),
   };
 }
 

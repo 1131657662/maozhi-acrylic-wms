@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { vehicleSchema, createVehicleSchema } from '@wms/contracts';
 import type { z } from 'zod';
 import { request } from '../../api/client';
-import { vehicleKeys } from './vehicle-keys';
+import { masterMutationInvalidation } from './invalidation';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
 export function useCreateVehicle() {
   const client = useQueryClient();
@@ -17,7 +17,9 @@ export function useCreateVehicle() {
     mutationFn: write,
     onSuccess: () => {
       intent.clear();
-      return client.invalidateQueries({ queryKey: vehicleKeys._def });
+      return Promise.all(
+        masterMutationInvalidation('vehicle').map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
     },
   });
 }

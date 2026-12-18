@@ -8,8 +8,8 @@ import {
 } from '@wms/contracts';
 import { ApiError, parseResponse, request } from '../../../api/client';
 import { WEB_REQUEST_TIMEOUT_MS } from '../../../text';
-import { batchKeys } from '../batches/use-batches';
 import { masterDataKeys } from '../keys';
+import { masterMutationInvalidation } from '../invalidation';
 
 const ROUTE = '/master/import';
 
@@ -65,11 +65,12 @@ export function useMasterImportConfirm(kind: MasterImportKind) {
     mutationFn: ({ jobId }: { jobId: string }) =>
       request(`${ROUTE}/${kind}/${jobId}/confirm`, masterImportConfirmSchema, { method: 'POST', body: '{}' }),
     onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: masterDataKeys._def }),
-        client.invalidateQueries({ queryKey: ['master-summary'] }),
-        client.invalidateQueries({ queryKey: batchKeys._def }),
-      ]);
+      await Promise.all(
+        masterMutationInvalidation('import')
+          .filter((queryKey) => queryKey[0] !== 'masterData')
+          .map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+      );
+      await client.invalidateQueries({ queryKey: masterDataKeys._def });
     },
   });
 }

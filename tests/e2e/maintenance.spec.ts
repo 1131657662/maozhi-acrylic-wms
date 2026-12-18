@@ -18,6 +18,10 @@ test('B8a-1 点击真实备份、防连点、校验下载与双宽页面', async
   });
   await page.goto('/maintenance?tab=backup');
   await expect(page.getByRole('heading', { name: '系统维护' })).toBeVisible();
+  // P22：备份与恢复默认显示「任务」子视图；子视图切换只改页内状态，不写 URL。
+  await expect(page.getByTestId('backup-subviews')).toBeVisible();
+  await expect(page.getByTestId('maintenance-jobs')).toBeVisible();
+  await expect(page.getByTestId('maintenance-artifacts')).toHaveCount(0);
   const button = page.getByRole('button', { name: '立即备份', exact: true });
   await expect(button).toBeEnabled();
   const accepted = page.waitForResponse(
@@ -31,8 +35,10 @@ test('B8a-1 点击真实备份、防连点、校验下载与双宽页面', async
   await expect(page.getByTestId('maintenance-jobs').getByText('已完成', { exact: true }).first()).toBeVisible();
   await expect(button).toBeEnabled();
   expect(creates).toBe(1);
+  await page.getByTestId('backup-subview-files').click();
   const artifacts = page.getByTestId('maintenance-artifacts');
   await expect(artifacts.getByRole('button', { name: '下载', exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL('/maintenance?tab=backup');
   const rows = await (await page.request.get('/api/v1/maintenance/artifacts')).json();
   const file = rows.data.items[0];
   await expect(artifacts.getByText(file.sha256, { exact: true })).toBeVisible();
@@ -65,6 +71,7 @@ test('B8a-1 篡改真实文件后下载被拒绝，页面显示原因', async ({
     });
     await writeFile(path.join(options.directory, `${file.id}.sql`), 'broken');
     await page.goto('/maintenance?tab=backup');
+    await page.getByTestId('backup-subview-files').click();
     const row = page.getByTestId('maintenance-artifacts').getByRole('row').filter({ hasText: file.sha256 });
     const response = page.waitForResponse((r) => r.url().endsWith(`/artifacts/${file.id}/download`));
     let downloads = 0;
@@ -132,6 +139,7 @@ test('B8a-1 创建响应丢失后重试使用原请求键且不重复创建', as
 
 test('B8a-1 清理需要二次确认且保留当前全部文件', async ({ page }) => {
   await page.goto('/maintenance?tab=backup');
+  await page.getByTestId('backup-subview-policy').click();
   const before = (await (await page.request.get('/api/v1/maintenance/artifacts')).json()).data.total;
   await page.getByRole('button', { name: '清理过期备份', exact: true }).click();
   const modal = page.getByRole('dialog');

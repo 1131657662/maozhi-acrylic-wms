@@ -62,7 +62,7 @@ test('B6a 新建商品立即回填入出库，改名后开始时库存保留；1
       fullPage: true,
     });
   }
-  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: `编辑 ${name}`, exact: true }).click();
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await page.evaluate(() => window.scrollTo(0, 0));

@@ -12,10 +12,18 @@ import { confirmHandoff } from '../src/features/handoff/confirm.ts';
 import { publicationGate, noteLegacyClient } from '../src/features/catalog/gate.ts';
 import { recordFact } from '../src/features/scan/service.ts';
 import { hash } from '../src/shared/hash.ts';
-import { scanContextInputSchema } from '@wms/contracts';
+import {
+  handoffDetailSchema,
+  handoffOverviewSchema,
+  handoffRecordSchema,
+  listTime,
+  scanContextInputSchema,
+} from '@wms/contracts';
 import { assertHandoffReady } from '../src/db/handoff-readiness.ts';
 import { migrateDown, migrateUp } from '../src/db/migrate.ts';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
+
+const origin = 'http://127.0.0.1:5173';
 
 test('B1c2 60条交接批量绑定、丢响应核验、幂等重传、旧请求重新阻断', async () => {
   const { db, dispose } = await fixture();
@@ -164,6 +172,107 @@ test('B1c2 007空表down/up；清单写入中途失败整批回滚；PDA不能�
           .expect(403);
     }
     console.log('B1C2_HANDOFF rollback_registered=0 pda_miniapp_confirm_adjust=403');
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23 Wave 4 F-01：handoff 读取时间统一 ISO（lastSeen/confirmedAt/context.resolvedAt），Asia/Shanghai listTime 正确', async () => {
+  const { db, app, dispose } = await fixture();
+  try {
+    const headerId = randomUUID();
+    const oldUtc = '2026-12-17 10:00:00.000';
+    const isoUtc = '2026-12-17T10:00:00.000Z';
+    await db.run(
+      `INSERT INTO catalog_client_activity(client_key,legacy_requests,queue_verified,last_seen_at)
+       VALUES('device:iso-time',2,0,?)`,
+      [oldUtc],
+    );
+    await db.run(
+      `INSERT INTO pda_handoffs(id,device_id,app_version,expected_count,manifest_sha,catalog_version,catalog_sha,created_at,confirmed_at)
+       VALUES(?,?,?,?,?,?,?,?,?)`,
+      [headerId, 'iso-time-device', 'test', 0, hash('[]'), 1, '0'.repeat(64), oldUtc, oldUtc],
+    );
+    // 直接读取（旧库/旧数据原始 UTC 文本）→ ISO 输出。
+    const detail = await handoffDetail(db, headerId);
+    assert.equal(detail.summary.confirmedAt, isoUtc);
+    handoffDetailSchema.parse(detail);
+    const overview = await handoffOverview(db);
+    const device = overview.devices.find((item) => item.id === headerId);
+    assert.equal(device?.confirmedAt, isoUtc);
+    const client = overview.clients.find((item) => item.clientKey === 'device:iso-time');
+    assert.equal(client?.lastSeen, isoUtc);
+    handoffOverviewSchema.parse(overview);
+    // 后端输出断言：ISO 交给 listTime（Asia/Shanghai）得到 UTC+8；旧无 Z 文本会显示 10:00。
+    assert.equal(listTime(client!.lastSeen), '2026-12-17 18:00:00');
+    assert.equal(listTime(device!.confirmedAt!), '2026-12-17 18:00:00');
+    // context.resolvedAt 契约与 scanContextInputSchema 同口径（ISO；旧原始文本拒绝）。
+    const recordBase = {
+      factId: randomUUID(),
+      planId: 'p',
+      barcode: 'B',
+      catalogVersion: 1,
+      weightGrams: 100,
+      localState: 'pending',
+      received: false,
+      payloadMatches: false,
+    };
+    handoffRecordSchema.parse({
+      ...recordBase,
+      context: { outboundLineId: 'L', sourceSpec: null, resolvedAt: isoUtc },
+    });
+    assert.throws(() =>
+      handoffRecordSchema.parse({
+        ...recordBase,
+        context: { outboundLineId: 'L', sourceSpec: null, resolvedAt: oldUtc },
+      }),
+    );
+    // HTTP（web 只读；权限/门禁未改）：同一 ISO 输出。
+    const web = request.agent(app);
+    await web
+      .post('/api/v1/auth/login')
+      .send({ username: 'owner', password: 'test-only-password', channel: 'web' })
+      .expect(200);
+    const httpOverview = await web.get('/api/v1/catalog/handoffs').set('Origin', origin).expect(200);
+    const httpClient = httpOverview.body.data.clients.find(
+      (item: { clientKey: string }) => item.clientKey === 'device:iso-time',
+    );
+    const httpDevice = httpOverview.body.data.devices.find((item: { id: string }) => item.id === headerId);
+    assert.equal(httpClient.lastSeen, isoUtc);
+    assert.equal(httpDevice.confirmedAt, isoUtc);
+    const httpDetail = await web
+      .get(`/api/v1/catalog/handoffs/${headerId}`)
+      .set('Origin', origin)
+      .expect(200);
+    assert.equal(httpDetail.body.data.summary.confirmedAt, isoUtc);
+    // 读取不改写库内原始文本（无写链变化）。
+    const raw = await db.get(
+      `SELECT a.last_seen_at,h.confirmed_at FROM catalog_client_activity a JOIN pda_handoffs h ON h.id=?
+       WHERE a.client_key='device:iso-time'`,
+      [headerId],
+    );
+    assert.equal(String(raw?.last_seen_at), oldUtc);
+    assert.equal(String(raw?.confirmed_at), oldUtc);
+    console.log('P23_HANDOFF_TIME_ISO_OK', JSON.stringify({ lastSeen: client!.lastSeen, confirmedAt: device!.confirmedAt }));
+  } finally {
+    await dispose();
+  }
+});
+
+test('P23 Wave 4 F-01 旧库（未应用 056）handoff 时间同样 ISO 归一', async () => {
+  const { db, dispose } = await fixture('055_p53_owner_capability');
+  try {
+    const oldUtc = '2026-12-18 01:02:03.004';
+    await db.run(
+      `INSERT INTO catalog_client_activity(client_key,legacy_requests,queue_verified,last_seen_at)
+       VALUES('device:iso-old-db',1,0,?)`,
+      [oldUtc],
+    );
+    const overview = await handoffOverview(db);
+    const client = overview.clients.find((item) => item.clientKey === 'device:iso-old-db');
+    assert.equal(client?.lastSeen, '2026-12-18T01:02:03.004Z');
+    assert.equal(listTime(client!.lastSeen), '2026-12-18 09:02:03');
+    handoffOverviewSchema.parse(overview);
   } finally {
     await dispose();
   }
