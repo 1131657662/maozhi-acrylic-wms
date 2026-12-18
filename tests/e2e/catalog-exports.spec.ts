@@ -72,12 +72,14 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   await workbook.xlsx.readFile((await (await pendingDownload).path())!);
   const sheet = workbook.getWorksheet('导出记录')!;
   expect(sheet.rowCount).toBe(55);
-  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '重量（千克）', '版本']);
+  // F-03/P24-20：导出增加商品编码（快照优先，旧行/未映射输出 —）。
+  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '重量（千克）', '版本']);
   expect(Array.from({ length: 53 }, (_, i) => sheet.getRow(i + 2).getCell(1).value)).toEqual(
     rows.map((_, i) => `MATCH-${String(i).padStart(3, '0')}`),
   );
-  expect(sheet.getRow(2).getCell(3).value).toBe(301.5);
-  expect(sheet.getRow(2).getCell(4).value).toBe('第 2 版');
+  expect(sheet.getRow(2).getCell(3).value).toBe('—');
+  expect(sheet.getRow(2).getCell(4).value).toBe(301.5);
+  expect(sheet.getRow(2).getCell(5).value).toBe('第 2 版');
   expect(await catalogSnapshot(catalogDb)).toEqual(before);
   await catalogShot(page, 'b6d3a-export');
   await page.getByLabel('搜索条码或规格').fill('ABSENT');

@@ -560,6 +560,22 @@ test('待确认入库/出库独立页签：按业务日期列出未入账单据�
     await expect(outboundCells.nth(5)).toHaveText('2');
     await expect(outboundCells.nth(6)).toHaveText('0.6050');
 
+    // F-06/P24：待确认子列表按真实系统商品编码（非内部 UUID）精确搜索命中；all 综合搜索同样纳入。
+    await openPage(
+      page,
+      `?date=${mid}&searchText=${encodeURIComponent(productCode)}&searchField=productCode&searchExact=1&tab=pending-inbound`,
+    );
+    const inboundSearch = page.getByTestId('as-of-pending-inbound');
+    await expect(inboundSearch.getByTestId('as-of-pending-inbound-total')).toHaveText('共 1 条');
+    await expect(inboundSearch).toContainText(receiptNo);
+    await openPage(
+      page,
+      `?date=${mid}&searchText=${encodeURIComponent(`${productCode}-NO-MATCH`)}&searchField=productCode&searchExact=1&tab=pending-inbound`,
+    );
+    await expect(page.getByTestId('as-of-pending-inbound')).toContainText('共 0 条');
+
+    // 恢复原商品范围后再看明细（上一步 productCode 搜索不命中，会过滤掉该商品）。
+    await openPage(page, `?date=${mid}&product=${encodeURIComponent(productCode)}`);
     await page.getByRole('tab', { name: /库存明细/ }).click();
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.3025 吨');
   } finally {

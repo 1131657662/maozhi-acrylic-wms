@@ -8,6 +8,7 @@ import { pdaToken } from './catalog-helpers';
 import { fact } from '../../apps/api/tests/fixture';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import type { Database } from '../../apps/api/src/db/mysql';
+import { markPending } from '../../apps/api/src/features/scan/review';
 
 const ORIGIN = { Origin: E2E_WEB_ORIGIN };
 async function addProduct(db: Database, code: string, name: string) {
@@ -203,6 +204,150 @@ test('P24 同品多行保原行/不自动任选；改单后旧离线迟到回传
     console.log(
       'P24_SCAN_OFFLINE_E2E multi_line=kept_line pending=2 valid=1 offline_late=pending uuid_conflict=evidence stock_unchanged=true',
     );
+  } finally {
+    await db.close();
+  }
+});
+
+test('P24 F-07 待核对处理 UI：入口/列表/二次确认/说明必填/active 不可关闭/403/无内部 ID/审计/焦点回退', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const db = e2eDatabase();
+  try {
+    const cell = await inventoryCell(db);
+    const suffix = randomUUID().slice(0, 6);
+    const barcodeA = `P24-RM-A-${suffix}`;
+    const barcodeB = `P24-RM-B-${suffix}`;
+    await addV1Fixture(db, { barcode: barcodeA, product: cell.productCode, tonnes: '0.3000' });
+    await addV1Fixture(db, { barcode: barcodeB, product: cell.productCode, tonnes: '0.3000' });
+    const created = await page.request.post('/api/v1/outbound', {
+      headers: { ...ORIGIN, 'Idempotency-Key': randomUUID() },
+      data: {
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: cell.warehouseCode,
+        customerCode: 'DEMO-CUST-1',
+        vehicleNo: 'P24待核对处理',
+        lines: [{ productCode: cell.productCode, plannedPackages: 5, plannedWeightGrams: 1500000 }],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(200);
+    const order = detailSchema.parse((await created.json()).data);
+    const line = order.lines[0]!;
+    const token = await pdaToken(page);
+    const factA = fact({ barcode: barcodeA, weightGrams: 300000 });
+    const factB = fact({ barcode: barcodeB, weightGrams: 300000 });
+    for (const item of [factA, factB]) {
+      const recorded = await page.request.post(`/api/v1/scan/plans/${order.id}/facts`, {
+        headers: { ...ORIGIN, Authorization: `Bearer ${token}` },
+        data: {
+          schemaVersion: 2,
+          fact: item,
+          context: { outboundLineId: line.id, sourceSpec: '合成规格', resolvedAt: null },
+        },
+      });
+      expect(recorded.status(), await recorded.text()).toBe(200);
+    }
+    // A 先撤回（subject 失效）后再补一条 pending 标记 → 可手动关闭；B 仍有效 → 不能关闭。
+    const revoked = await page.request.delete(`/api/v1/outbound/${order.id}/scan-records/${factA.id}`, {
+      headers: { ...ORIGIN, 'Idempotency-Key': randomUUID() },
+    });
+    expect(revoked.status(), await revoked.text()).toBe(200);
+    const versionId = Number(
+      (await db.get('SELECT active_version_id FROM catalog_owner_heads WHERE owner_code=?', ['DEMO-SUPPLIER']))
+        ?.active_version_id,
+    );
+    expect(versionId).toBeGreaterThan(0);
+    for (const item of [
+      { barcode: barcodeA, id: factA.id, note: '撤回后遗留待核对' },
+      { barcode: barcodeB, id: factB.id, note: '有效扫码待核对' },
+    ]) {
+      await markPending(db, {
+        ownerCode: 'DEMO-SUPPLIER',
+        subjectKind: 'scan_fact',
+        subjectId: item.id,
+        catalogVersionId: versionId,
+        barcode: item.barcode,
+        reasonCode: 'directory_corrected',
+        note: item.note,
+      });
+    }
+
+    await page.goto(`/outbound/${order.id}`);
+    const entry = page.getByTestId('review-marks-entry');
+    await expect(entry).toBeVisible();
+    await entry.click();
+    const drawer = page.getByTestId('review-marks-drawer');
+    await expect(drawer).toBeVisible();
+    const table = page.getByTestId('review-marks-table');
+    const rowA = table.locator('tr.ant-table-row').filter({ hasText: barcodeA });
+    const rowB = table.locator('tr.ant-table-row').filter({ hasText: barcodeB });
+    await expect(rowA).toContainText('目录商品已纠正，原记录保留待核对');
+    await expect(rowA.getByTestId('review-mark-resolve')).toBeVisible();
+    await expect(rowA.getByTestId('review-mark-dismiss')).toBeVisible();
+    await expect(rowB.getByTestId('review-mark-cant-close')).toBeVisible();
+    await expect(rowB.getByTestId('review-mark-active-hint')).toContainText('请先在现有 Web 链路撤回/替换/归行后再关闭');
+    // F-07 不泄露内部 ID（subjectId/fact UUID、货主编码、库值 reasonCode）。
+    const drawerText = await drawer.innerText();
+    expect(drawerText).not.toContain(factA.id);
+    expect(drawerText).not.toContain(factB.id);
+    expect(drawerText).not.toContain('DEMO-SUPPLIER');
+    expect(drawerText).not.toContain('directory_corrected');
+    expect(drawerText).not.toContain('scan_fact');
+
+    // 二次确认：说明必填；确认后 pending 行移除，写入 catalog.review 审计，焦点回刷新按钮。
+    await rowA.getByTestId('review-mark-resolve').click();
+    const decision = page.getByTestId('review-mark-decision');
+    await expect(decision).toBeVisible();
+    // 确认按钮在 Modal 底部（content 的 data-testid 之外）。
+    const confirmResolve = page.getByRole('button', { name: '确认已处理', exact: true });
+    await expect(confirmResolve).toBeDisabled();
+    await decision.getByTestId('review-mark-note').fill('P24 E2E：已核对原记录并完成处理');
+    await expect(confirmResolve).toBeEnabled();
+    await confirmResolve.click();
+    await expect(decision).toHaveCount(0);
+    await expect(rowA).toHaveCount(0);
+    await expect(page.getByTestId('review-marks-refresh')).toBeFocused();
+    const markA = await db.get(
+      `SELECT status,resolved_by,note FROM catalog_entry_review_marks
+       WHERE subject_kind='scan_fact' AND subject_id=? ORDER BY mark_id DESC LIMIT 1`,
+      [factA.id],
+    );
+    expect(markA?.status).toBe('resolved');
+    expect(markA?.resolved_by).toBe('owner');
+    expect(String(markA?.note)).toContain('已核对原记录并完成处理');
+    const audit = await db.get(
+      `SELECT COUNT(*) AS n FROM operation_log WHERE action='catalog.review'
+       AND JSON_UNQUOTE(JSON_EXTRACT(after_json,'$.subjectId'))=?`,
+      [factA.id],
+    );
+    expect(Number(audit?.n)).toBeGreaterThan(0);
+    // 已处理筛选可回看已关闭记录。
+    await page.getByTestId('review-marks-filter').getByText('已处理', { exact: true }).click();
+    await expect(table).toContainText(barcodeA);
+    await page.getByTestId('review-marks-filter').getByText('待核对', { exact: true }).click();
+    await expect(table).toContainText(barcodeB);
+    await expect(table).not.toContainText(barcodeA);
+    // Drawer 关闭后回焦入口按钮（Escape 关闭）。
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(entry).toBeFocused();
+
+    // 403：非 Web 或服务端拒绝时展示明确无权提示，不渲染表格。
+    await page.route(new RegExp(`/api/v1/outbound/${order.id}/review-marks`), (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'FORBIDDEN', message: '当前账号无权查看待核对记录', data: null, traceId: 'e2e-rm' }),
+      }),
+    );
+    await entry.click();
+    await expect(page.getByTestId('review-marks-drawer')).toBeVisible();
+    await expect(page.getByTestId('review-marks-forbidden')).toBeVisible();
+    await expect(page.getByTestId('review-marks-table')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('review-marks-drawer')).toHaveCount(0);
+    await page.unroute(new RegExp(`/api/v1/outbound/${order.id}/review-marks`));
   } finally {
     await db.close();
   }
