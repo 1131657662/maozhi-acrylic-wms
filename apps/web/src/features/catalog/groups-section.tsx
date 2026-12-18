@@ -405,7 +405,7 @@ export function CatalogGroupsSection({
           }
         >
           <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
-            <Typography.Text type="secondary">{copy.hint}</Typography.Text>
+            <Typography.Text type="secondary">{copy.hintShort}</Typography.Text>
             <Space wrap size={spacing[8]} style={{ width: '100%' }}>
               <Input.Search
                 aria-label={copy.searchLabel}

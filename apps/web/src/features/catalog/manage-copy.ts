@@ -295,6 +295,7 @@ export const catalogTemplateCopy = {
 export const catalogGroupsCopy = {
   title: '来源商品对应',
   hint: '一个来源商品组一条对应；同一组多个条码共享一次商品对应。支持完整品名与规格/型号搜索、批量对应与首次唯一候选批量确认。对应只写候选草稿，不改全局映射记忆。',
+  hintShort: '一个来源组一条对应，只写候选草稿，不改全局映射记忆。',
   searchLabel: '搜索来源名、编码、规格或目标商品',
   searchPlaceholder: '输入来源名 / 规格 / 目标商品完整品名',
   filterLabel: '状态筛选',

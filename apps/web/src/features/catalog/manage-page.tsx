@@ -256,7 +256,7 @@ export function CatalogManagePage({
   ];
   return (
     <div data-testid="catalog-manage-panel">
-      <Space orientation="vertical" size={spacing[16]} style={{ width: '100%' }}>
+      <Space orientation="vertical" size={compact ? spacing[8] : spacing[16]} style={{ width: '100%' }}>
         <div
           style={{
             alignItems: 'center',
@@ -285,12 +285,9 @@ export function CatalogManagePage({
             )}
           </Space>
         </div>
-        <Alert
-          type="info"
-          showIcon
-          title={copy.manageNotice}
-          description={compact ? copy.manageDescriptionCompact : copy.manageDescription}
-        />
+        {!compact && (
+          <Alert type="info" showIcon title={copy.manageNotice} description={copy.manageDescription} />
+        )}
         {!ownerCode && <EmptyState description={copy.manageOwnerEmpty} />}
         {ownerCode && loading && !overview && <Skeleton active />}
         {ownerCode && Boolean(error) && !overview && (
@@ -306,9 +303,10 @@ export function CatalogManagePage({
           activeKey={section}
           onChange={(key) => onSection(key as CatalogManageSectionKey)}
           tabPlacement={compact ? 'top' : 'start'}
+          size={compact ? 'small' : 'middle'}
           styles={{
             header: compact
-              ? undefined
+              ? { marginBottom: spacing[8] }
               : { position: 'sticky', top: 0, alignSelf: 'flex-start', minWidth: 168 },
             body: { minWidth: 0, width: '100%' },
           }}

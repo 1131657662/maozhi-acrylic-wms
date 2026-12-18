@@ -11,7 +11,9 @@ test('P-01：1280 及以下管理页用顶部紧凑章节导航，1440 保留左
   assert.equal(manage.includes('window.matchMedia(COMPACT_NAV_QUERY)'), true);
   assert.equal(manage.includes("tabPlacement={compact ? 'top' : 'start'}"), true);
   assert.equal(manage.includes('Grid.useBreakpoint'), false);
-  assert.equal(manage.includes('compact ? copy.manageDescriptionCompact : copy.manageDescription'), true);
+  assert.equal(manage.includes('{!compact && ('), true);
+  assert.equal(manage.includes("size={compact ? 'small' : 'middle'}"), true);
+  assert.equal(manage.includes('size={compact ? spacing[8] : spacing[16]}'), true);
   const page = source('../src/features/catalog/page.tsx');
   assert.equal(page.includes('compact={manageOpen}'), true);
   const overview = source('../src/features/catalog/overview.tsx');
@@ -43,6 +45,7 @@ test('P-01：组表取消固定操作列覆盖，目标列 300 宽完整可见�
   assert.equal((groups.match(/<Alert type="info" showIcon title=\{copy\.hint\} \/>/g) ?? []).length, 0);
   // 筛选仍在顶部 wrap 工具条，1280 不缩字号/不隐藏关键字段。
   assert.equal(groups.includes('<Space wrap size={spacing[8]} style={{ width: \'100%\' }}>'), true);
+  assert.equal(groups.includes('{copy.hintShort}'), true);
 });
 
 test('P-02：模板校验后“应用通过项”为唯一 primary，“预览检查”降为 default，无通过项禁用应用', () => {

@@ -25,8 +25,6 @@ export const catalogPageCopy = {
   manageCloseAria: '关闭管理目录',
   manageOwnerEmpty: '请先选择货主。选择后可恢复候选、上传文件与确认规则、对应来源商品、应用模板、查看差异并发布、纠错、查看版本历史和设备交接；未选货主时只能查看旧全局目录。',
   manageNotice: '只改目录版本，不改库存',
-  manageDescriptionCompact:
-    '只切换目录版本，不写库存、不改单据；来源商品组显式对应，不按条码前缀推断；未映射条码仅资料，不能作为有效扫码项；旧全局目录只读、不继承旧归属。',
   uploadSection: '上传候选',
   uploadTitle: '上传全部条码',
   candidateFollowUp: '候选已生成，可继续处理',
