@@ -305,6 +305,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
         {
           ownerName: row.ownerName,
           warehouseName: row.warehouseName,
+          productCode: row.productCode,
           productName: row.productName,
           productModel: row.productModel,
           externalCode: row.externalCode,

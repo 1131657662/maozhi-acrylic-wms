@@ -898,6 +898,7 @@ function matchesCellSearch(
     {
       ownerName: cell.ownerName,
       warehouseName: cell.warehouseName,
+      productCode: cell.productCode,
       productName: cell.productName,
       productModel: cell.productModel,
       externalCode: cell.externalCode,
@@ -913,13 +914,20 @@ function matchesCellSearch(
 function rowSearchRecord(
   item: Pick<
     WebStockQueryRow,
-    'ownerName' | 'warehouseName' | 'productName' | 'productModel' | 'externalCode' | 'packagingTrait'
+    | 'ownerName'
+    | 'warehouseName'
+    | 'productCode'
+    | 'productName'
+    | 'productModel'
+    | 'externalCode'
+    | 'packagingTrait'
   >,
   attributes?: StockProductAttributes,
 ) {
   return {
     ownerName: item.ownerName,
     warehouseName: item.warehouseName,
+    productCode: item.productCode,
     productName: item.productName,
     productModel: item.productModel,
     externalCode: item.externalCode ?? null,

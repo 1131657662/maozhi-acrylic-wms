@@ -208,7 +208,7 @@ export async function versionEntries(db: Database, input: { versionId: number; a
       ...base,
       mappingStatus: valid ? 'mapped' : hasProduct ? 'invalid' : 'unmapped',
       productId: e.productId ?? null,
-      productCode: row.product_code == null ? null : String(row.product_code),
+      productCode: e.productCodeSnapshot ?? (row.product_code == null ? null : String(row.product_code)),
       productName: e.productNameSnapshot ?? (row.product_name == null ? null : String(row.product_name)),
       productModel: e.productModelSnapshot ?? (row.product_model == null ? null : String(row.product_model)),
       productExternalCode: e.productExternalCodeSnapshot ?? (row.product_external_code == null ? null : String(row.product_external_code)),

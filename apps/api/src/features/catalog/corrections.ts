@@ -175,6 +175,7 @@ export async function createCorrection(
         entry.productNameSnapshot = product.name;
         entry.productModelSnapshot = product.model;
         entry.productExternalCodeSnapshot = product.externalCode;
+        entry.productCodeSnapshot = product.code;
         entry.mappingSource = 'correction';
       }
       affectedGroups = 1;

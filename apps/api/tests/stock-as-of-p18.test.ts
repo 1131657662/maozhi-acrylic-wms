@@ -148,6 +148,24 @@ test('P19/P20 截止精确商品/组合：productCodes 003≠1003、cells 命中
     // 旧 product 文本模糊语义保留：'003' 同时命中 003 与 1003。
     const fuzzy = await readStockAsOf(c.db, { date: previousEnd, product: '003' });
     assert.deepEqual(fuzzy.rows.map((row) => row.productCode).sort(), ['003', '1003']);
+    // P24 修正：真实业务商品编码（非内部 UUID）参与综合搜索；精确 003 不命中 1003。
+    const byProductCode = await readStockAsOf(c.db, {
+      date: previousEnd,
+      searchText: '003',
+      searchField: 'productCode',
+    });
+    assert.deepEqual(byProductCode.rows.map((row) => row.productCode).sort(), ['003', '1003']);
+    const byProductCodeExact = await readStockAsOf(c.db, {
+      date: previousEnd,
+      searchText: '003',
+      searchField: 'productCode',
+      searchExact: true,
+    });
+    assert.deepEqual(
+      byProductCodeExact.rows.map((row) => row.productCode),
+      ['003'],
+      '商品编码字段精确搜索命中 003 且不命中 1003',
+    );
     // 超限 422。
     await assert.rejects(
       readStockAsOf(c.db, {
@@ -536,6 +554,10 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
     await inboundProduct(c.db, previousEnd, '003', 1, 200000);
     await seedProduct(c.db, 'PEND', '待入款', '型号待', 'E-待');
     await seedProduct(c.db, 'PZERO', '无记录款', '型号零', 'E-零');
+    // 内部 UUID 商品编码（新商品默认 code=UUID）：不参与业务商品编码搜索。
+    const internalCode = randomUUID();
+    await seedProduct(c.db, internalCode, '内部编码款', '型号内', 'E-内');
+    await inboundProduct(c.db, previousEnd, internalCode, 1, 150000);
     // 仅待确认（未入账）入库：不应计入截止库存，但要作为候选出现并标注 pendingOnly。
     await createInbound(
       c.db,
@@ -555,7 +577,11 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
     assert.equal(result.basis, 'recalc');
     assert.equal(result.closeVersion, null);
     const byCode = new Map(result.options.map((option) => [option.productCode, option]));
-    assert.deepEqual([...byCode.keys()].sort(), ['003', 'ACR-032', 'PEND'], '仅当前范围实际有记录 + 仅待确认');
+    assert.deepEqual(
+      [...byCode.keys()].sort(),
+      ['003', 'ACR-032', internalCode, 'PEND'].sort(),
+      '仅当前范围实际有记录 + 仅待确认',
+    );
     assert.equal(byCode.has('PZERO'), false, '无记录商品不出现');
     assert.deepEqual(
       {
@@ -585,9 +611,9 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
     assert.equal(pending.weightGrams, 0);
     assert.equal(pending.warehouseCount, 0);
     assert.equal(pending.externalCode, 'E-待');
-    assert.equal(result.total, 3);
+    assert.equal(result.total, 4);
 
-    // 关键词：与综合搜索共用归一化（NFKC/大小写/字段权限）；不匹配内部 code。
+    // 关键词：与综合搜索共用归一化（NFKC/大小写/字段权限）；真实业务商品编码可搜，内部 UUID 不匹配。
     const byModel = await readStockAsOfModelOptions(c.db, {
       date: previousEnd,
       owner: ['DEMO-SUPPLIER'],
@@ -604,12 +630,34 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
       ['ACR-032'],
       'NFKC 全角外部编码可命中业务编码',
     );
-    const byInternalCode = await readStockAsOfModelOptions(c.db, {
+    const byProductCode = await readStockAsOfModelOptions(c.db, {
       date: previousEnd,
       owner: ['DEMO-SUPPLIER'],
       keyword: 'ACR-032',
     });
-    assert.equal(byInternalCode.total, 0, '不匹配内部 code');
+    assert.deepEqual(
+      byProductCode.options.map((option) => option.productCode),
+      ['ACR-032'],
+      '非内部业务商品编码可参与关键词搜索',
+    );
+    const by003 = await readStockAsOfModelOptions(c.db, {
+      date: previousEnd,
+      owner: ['DEMO-SUPPLIER'],
+      keyword: '003',
+    });
+    assert.deepEqual(by003.options.map((option) => option.productCode), ['003']);
+    const byInternalCode = await readStockAsOfModelOptions(c.db, {
+      date: previousEnd,
+      owner: ['DEMO-SUPPLIER'],
+      keyword: internalCode,
+    });
+    assert.equal(byInternalCode.total, 0, '内部 UUID 商品编码不匹配');
+    const byInternalName = await readStockAsOfModelOptions(c.db, {
+      date: previousEnd,
+      owner: ['DEMO-SUPPLIER'],
+      keyword: '内部编码款',
+    });
+    assert.deepEqual(byInternalName.options.map((option) => option.productCode), [internalCode], '内部 UUID 商品仍可按品名搜索');
     // 分页：total 为全量，pageSize 生效。
     const paged = await readStockAsOfModelOptions(c.db, {
       date: previousEnd,
@@ -617,7 +665,7 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
       page: 2,
       pageSize: 1,
     });
-    assert.equal(paged.total, 3);
+    assert.equal(paged.total, 4);
     assert.equal(paged.options.length, 1);
     // 未来日期 422；省略日期按上海今天。
     await assert.rejects(
@@ -635,7 +683,7 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
       .get('/api/v1/stock/as-of/model-options')
       .query({ date: previousEnd, owner: 'DEMO-SUPPLIER' })
       .expect(200);
-    assert.equal(http.body.data.total, 3);
+    assert.equal(http.body.data.total, 4);
     assert.ok(http.body.data.options.some((option: { productCode: string }) => option.productCode === 'PEND'));
     await c.web
       .get('/api/v1/stock/as-of/model-options')
@@ -689,12 +737,22 @@ test('P19 model-options 型号候选：实际有记录商品（含仅待确认�
       keyword: '丙款',
     });
     assert.deepEqual(nameSearch.options.map((option) => option.productCode), ['ACR-032']);
+    const productCodeSearch = await readStockAsOfModelOptions(c.db, {
+      date: previousEnd,
+      owner: ['DEMO-SUPPLIER'],
+      keyword: 'ACR-032',
+    });
+    assert.deepEqual(
+      productCodeSearch.options.map((option) => option.productCode),
+      ['ACR-032'],
+      '商品编码为固定业务字段，不受业务编码字段权限关闭影响',
+    );
     // 除夹具待确认入库与配置版本外，候选/哈希查询不写库存或流水。
     const after = await fingerprint(c.db);
     assert.deepEqual(after.aggregate, before.aggregate, '候选查询不改库存');
     assert.deepEqual(after.journal, before.journal, '候选查询不改流水');
     console.log(
-      `P19_MODEL_OPTIONS total=3 pendingOnly=1 http=200 future=422 fullwidth=1 internalCode=0 externalCodeClosed=0`,
+      `P19_MODEL_OPTIONS total=4 pendingOnly=1 http=200 future=422 fullwidth=1 productCode=1 internalUuid=0 externalCodeClosed=0`,
     );
   } finally {
     await c.dispose();

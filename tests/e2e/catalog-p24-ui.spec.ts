@@ -62,9 +62,29 @@ async function shot(page: Parameters<typeof loginCatalog>[0], name: string, widt
     animations: 'disabled',
   });
 }
+async function seedPublishedCatalog(page: Parameters<typeof loginCatalog>[0]) {
+  const upload = await page.request.post(
+    `/api/v1/catalog/uploads?ownerCode=${encodeURIComponent(CATALOG_OWNER_CODE)}&encoding=utf-8&fileName=seed.txt`,
+    {
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/octet-stream', 'Idempotency-Key': randomUUID() },
+      data: Buffer.from('种子规格 SEED-P24-BAR 300.0'),
+    },
+  );
+  expect(upload.status(), await upload.text()).toBe(200);
+  const version = (await upload.json()).data.version;
+  const published = await catalogPost(page, `/catalog/versions/${version.versionId}/publish`, {
+    baseRevision: version.baseRevision,
+    contentSha256: version.contentSha256,
+  });
+  expect(published.status(), await published.text()).toBe(200);
+  await page.reload();
+  await expect(page.getByTestId('catalog-section-overview')).toContainText('当前版本 v1');
+}
 
 test('P24 A33/W-01/W-07：全页章节、深链/后退、返回查码保留条件与回焦、键盘可达、无内部 ID、双宽不横滚', async ({ page }) => {
   await loginCatalog(page);
+  // 先发布一版目录，使查码区搜索输入可用（未发布时 directory search 禁用），再验证保留条件。
+  await seedPublishedCatalog(page);
   // 先输入搜索条件，验证打开/关闭全页后查码条件保留且返回回焦触发按钮。
   const search = page.getByLabel('搜索条码或规格', { exact: true });
   await search.fill('P24-KEEP-QUERY');
@@ -102,7 +122,8 @@ test('P24 A33/W-01/W-07：全页章节、深链/后退、返回查码保留条�
   await expect(page.getByTestId('catalog-section-groups')).toBeVisible();
   // 浏览器后退恢复上一章节（导入与文件规则）。
   await page.goBack();
-  await expect(page).toHaveURL(/section=import/);
+  await expect(page).toHaveURL(/manage=1/);
+  await expect(page).not.toHaveURL(/section=groups/);
   await expect(page.getByTestId('catalog-section-import')).toBeVisible();
   // 返回查码：保留货主与搜索条件，焦点回到「管理目录」。
   await closeCatalogManage(page);

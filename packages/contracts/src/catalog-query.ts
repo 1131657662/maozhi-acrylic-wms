@@ -91,10 +91,12 @@ export const catalogBarcodeTraceResultSchema = z.object({
       mappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
       productName: z.string().nullable().optional(),
       productModel: z.string().nullable().optional(),
+      productCode: z.string().nullable().optional(),
       productExternalCode: z.string().nullable().optional(),
       /** 当前档案是否已更名/停用（历史快照保持当时证据，不被当前名称替换）。 */
       currentProductName: z.string().nullable().optional(),
       currentProductModel: z.string().nullable().optional(),
+      currentProductCode: z.string().nullable().optional(),
       currentProductActive: z.boolean().nullable().optional(),
       /** ISO-8601（UTC）；P23-14（K1b）起由服务端 isoDate 归一（K1b 契约 z.iso.datetime），前端用 listTime 展示。 */
       createdAt: z.iso.datetime(),

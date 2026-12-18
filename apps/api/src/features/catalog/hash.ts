@@ -15,6 +15,7 @@ export interface CatalogEntry {
   weightUnit?: string | null;
   productNameSnapshot?: string | null;
   productModelSnapshot?: string | null;
+  productCodeSnapshot?: string | null;
   productExternalCodeSnapshot?: string | null;
   mappingSource?: string | null;
   sourceRowNo?: number | null;
@@ -61,6 +62,7 @@ export function catalogContentHashV2(entries: CatalogEntry[], context: CatalogCo
           e.sourceSpec,
           e.weightGrams,
           e.productId ?? null,
+          e.productCodeSnapshot ?? null,
           e.productExternalCodeSnapshot ?? null,
           e.sourceGroupKey ?? null,
           canonicalSourceFields(e.sourceFields),

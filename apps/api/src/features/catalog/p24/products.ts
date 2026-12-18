@@ -1,5 +1,5 @@
 import type { Database } from '../../../db/mysql.ts';
-import type { CatalogSourceFieldValue } from '@wms/contracts';
+import { isInternalProductCode, type CatalogSourceFieldValue } from '@wms/contracts';
 
 export interface ProductRecord {
   id: string;
@@ -52,7 +52,12 @@ export function matchCandidateProducts(
   const usable = ownerProducts.filter((product) => product.active && !product.deleted);
   const code = fields.productCode;
   let codeMatches: ProductRecord[] = [];
-  if (!isEmpty(code)) codeMatches = usable.filter((product) => product.externalCode === code);
+  if (!isEmpty(code))
+    codeMatches = usable.filter(
+      (product) =>
+        product.externalCode === code ||
+        (!isInternalProductCode(product.code) && product.code === code),
+    );
   const name = fields.productName;
   let nameMatches: ProductRecord[] = [];
   if (!isEmpty(name)) {
@@ -83,6 +88,7 @@ export function matchCandidateProducts(
 }
 
 export interface TemplateTargetInput {
+  systemProductCode?: string | null;
   externalCode: string | null;
   name: string | null;
   model: string | null;
@@ -102,11 +108,39 @@ export function resolveTemplateTarget(
   target: TemplateTargetInput,
 ): TemplateTargetResult {
   const externalCode = isEmpty(target.externalCode) ? null : target.externalCode!.trim();
+  const systemProductCode = isEmpty(target.systemProductCode) ? null : target.systemProductCode!.trim();
   const name = isEmpty(target.name) ? null : target.name!.trim();
   const modelRaw = target.model === null || target.model === undefined ? null : target.model.trim();
   const model = modelRaw === '' ? null : modelRaw;
-  if (!externalCode && !name)
-    return { ok: false, code: 'CATALOG_TEMPLATE_TARGET_REQUIRED', reason: '未填写目标商品（外部编码或完整品名+规格/型号）' };
+  if (!systemProductCode && !externalCode && !name)
+    return {
+      ok: false,
+      code: 'CATALOG_TEMPLATE_TARGET_REQUIRED',
+      reason: '未填写目标商品（系统商品编码、外部编码或完整品名+规格/型号）',
+    };
+  let bySystemCode: ProductRecord | null = null;
+  if (systemProductCode) {
+    const hits = allProducts.filter(
+      (product) => !product.deleted && !isInternalProductCode(product.code) && product.code === systemProductCode,
+    );
+    const own = hits.filter((product) => product.ownerCode === ownerCode);
+    const other = hits.filter((product) => product.ownerCode !== ownerCode);
+    if (!own.length && other.length)
+      return { ok: false, code: 'CATALOG_MAPPING_TARGET_INVALID', reason: '目标系统商品编码属于其他货主商品，不能跨货主映射' };
+    if (!own.length)
+      return {
+        ok: false,
+        code: 'CATALOG_MAPPING_TARGET_INVALID',
+        reason: isInternalProductCode(systemProductCode)
+          ? '系统商品编码不能使用内部标识；请填写业务商品编码'
+          : `未找到系统商品编码「${systemProductCode}」的商品`,
+      };
+    if (own.length > 1)
+      return { ok: false, code: 'CATALOG_MAPPING_TARGET_INVALID', reason: `系统商品编码「${systemProductCode}」匹配到多个商品` };
+    const hit = own[0]!;
+    if (!hit.active) return { ok: false, code: 'CATALOG_MAPPING_TARGET_INVALID', reason: '目标商品已停用，不能映射' };
+    bySystemCode = hit;
+  }
   let byCode: ProductRecord | null = null;
   if (externalCode) {
     const codeHits = allProducts.filter((product) => !product.deleted && product.externalCode === externalCode);
@@ -143,9 +177,14 @@ export function resolveTemplateTarget(
       };
     byName = hits[0]!;
   }
-  if (byCode && byName && byCode.id !== byName.id)
-    return { ok: false, code: 'CATALOG_TEMPLATE_CONFLICT', reason: '外部编码与完整品名+规格/型号指向不同商品' };
-  const product = byCode ?? byName;
+  const resolved = [bySystemCode, byCode, byName].filter((product): product is ProductRecord => product !== null);
+  if (new Set(resolved.map((product) => product.id)).size > 1)
+    return {
+      ok: false,
+      code: 'CATALOG_TEMPLATE_CONFLICT',
+      reason: '填写的系统商品编码/外部编码/完整品名+规格型号指向不同商品',
+    };
+  const product = resolved[0] ?? null;
   if (!product) return { ok: false, code: 'CATALOG_MAPPING_TARGET_INVALID', reason: '目标商品不存在' };
   return { ok: true, product };
 }

@@ -108,10 +108,10 @@ test('P24 062 up：10 张新表 + 既有表可空/默认扩展存在；旧版本
       `SELECT COLUMN_NAME AS name,IS_NULLABLE AS nullable FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='catalog_entries'
          AND COLUMN_NAME IN ('source_group_key','source_fields_json','weight_grams','raw_weight_value','weight_unit',
-           'product_name_snapshot','product_model_snapshot','product_external_code_snapshot','mapping_source','source_row_no')
+           'product_name_snapshot','product_model_snapshot','product_external_code_snapshot','product_code_snapshot','mapping_source','source_row_no')
        ORDER BY ORDINAL_POSITION`,
     );
-    assert.equal(entryColumns.length, 10);
+    assert.equal(entryColumns.length, 11);
     for (const column of entryColumns) assert.equal(column.nullable, 'YES', `catalog_entries.${String(column.name)} 可空`);
     // 单位未确认草稿：weight_tonnes 改为可空（旧非空数据保持不变），原 CHECK 放宽为 NULL 或 >0。
     const weightColumn = await c.db.get(
@@ -136,7 +136,8 @@ test('P24 062 up：10 张新表 + 既有表可空/默认扩展存在；旧版本
             `SELECT COUNT(*) AS n FROM catalog_entries WHERE source_group_key IS NOT NULL OR source_fields_json IS NOT NULL
               OR weight_grams IS NOT NULL OR raw_weight_value IS NOT NULL OR weight_unit IS NOT NULL
               OR product_name_snapshot IS NOT NULL OR product_model_snapshot IS NOT NULL
-              OR product_external_code_snapshot IS NOT NULL OR mapping_source IS NOT NULL OR source_row_no IS NOT NULL`,
+              OR product_external_code_snapshot IS NOT NULL OR product_code_snapshot IS NOT NULL
+              OR mapping_source IS NOT NULL OR source_row_no IS NOT NULL`,
           )
         )?.n,
       ),
@@ -345,6 +346,16 @@ test('P24 062 down 守卫：任一 P24 新表行或 catalog_versions/entries/sca
     ]);
     await expectBlocked(/catalog_entries 含有 P24 来源\/商品快照数据/);
     await c.db.run('UPDATE catalog_entries SET source_group_key=NULL WHERE version_id=? AND barcode=?', [
+      factVersionId,
+      factBarcode,
+    ]);
+    await c.db.run('UPDATE catalog_entries SET product_code_snapshot=? WHERE version_id=? AND barcode=?', [
+      '003',
+      factVersionId,
+      factBarcode,
+    ]);
+    await expectBlocked(/catalog_entries 含有 P24 来源\/商品快照数据/);
+    await c.db.run('UPDATE catalog_entries SET product_code_snapshot=NULL WHERE version_id=? AND barcode=?', [
       factVersionId,
       factBarcode,
     ]);

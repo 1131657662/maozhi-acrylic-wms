@@ -24,12 +24,12 @@
 |---|---|---|---|---|---|
 | A01 | 中新样本只读解析 | 12,950 唯一码，136 组，来源原值可查（6 种来源品名；重量 60–324、5,187 带 .5）；可用纯解析入口 `apps/api/src/features/catalog/p24/parse.ts` 的 `parseP24CatalogFile`/`previewP24CatalogFile`（`weightUnit=null`；XLSX 4 列无表头或 `format='whitespace_txt_v1'` 整段描述+条码+重量）只读解析、不写库 | `P24_SPEC` §3/§4/§16.4 | 待填（只读解析测试 + `.local/evidence/p24/` 计数日志） | 未开始 |
 | A02 | 原始 TXT 完整描述分组 | 不因描述内空格拆错字段；整段描述保留为一个来源描述字段；`parseP24CatalogFile`/`previewP24CatalogFile`（`weightUnit=null`）只读验证 | §4.1/§6 | 待填 | 未开始 |
-| A03 | 同货主新码、旧组 | 复用已确认商品，无须逐条处理 | §6/§3.3 | 待填 | 未开始 |
+| A03 | 同货主新码、旧组 | 复用已确认商品，无须逐条处理；新码整组继承商品并写入商品编码/外部编码/名称/规格快照（`product_code_snapshot`；P24-20） | §6/§3.3/§11 | 待填 | 未开始 |
 | A04 | 同码在两个货主 | 各自独立，A 的发布不影响 B | §1.2/§3.1/§6 | 待填 | 未开始 |
-| A05 | 随机但稳定商品编码 | 可做已确认来源键，不解析编码含义 | §3.2 | 待填 | 未开始 |
+| A05 | 随机但稳定商品编码 | 可做已确认来源键，不解析编码含义；来源商品编码值可精确（区分大小写）匹配同货主启用商品的 `master_products.code`（非内部 UUID）或 `external_code`；内部 UUID/货主编码不匹配；不按条码前缀（P24-20） | §3.2/§6 | 待填 | 未开始 |
 | A06 | 同描述键实际指向两商品 | 标冲突，不能批量绑定或静默随机选；提示信息不足 | §3.3/§6/§17.2 | 待填 | 未开始 |
-| A07 | 首次唯一候选批量确认 | 展示每组完整目标及影响条码数；只写候选草稿 | §6/§7/§8.3 | 待填 | 未开始 |
-| A08 | 目标空规格 | 仅匹配系统空规格商品，不能匹配任意规格 | §7.1 | 待填 | 未开始 |
+| A07 | 首次唯一候选批量确认 | 展示每组完整目标及影响条码数（含系统商品编码 `master_products.code`、外部编码、完整品名、规格型号）；只写候选草稿；编码命中与名称/规格命中不同或任一不唯一→歧义不自动选（P24-20） | §6/§7/§8.3 | 待填 | 未开始 |
+| A08 | 目标空规格 | 仅匹配系统空规格商品，不能匹配任意规格；模板目标“系统商品编码/外部编码/完整品名+规格型号”任一/组合须唯一指向同一同货主启用商品，多法指向不同→`CATALOG_TEMPLATE_CONFLICT`（P24-20） | §7.1 | 待填 | 未开始 |
 | A09 | 模板过期但条数相同 | 硬上下文（货主/合并后来源快照/来源键定义/模板版本/模板记录）不符 → 拒绝套用；仅候选修订变化（同快照同规则）不使模板失效，重新校验后应用；apply 的 `base_revision` ≠ 当前修订 → 409 要求重新预览 | §7.1/§7.2 | 待填 | 未开始 |
 | A10 | 模板同组两个不同目标 | 全部冲突行不应用，原映射保留 | §7.2 | 待填 | 未开始 |
 | A11 | 模板完全相同重复行 | 合并一次，提示重复，不重复计条码 | §7.2 | 待填 | 未开始 |
@@ -39,7 +39,7 @@
 | A15 | 全量遗漏旧码 | 显示删除数及样例，不改库存；发布按完整快照 | §9 | 待填 | 未开始 |
 | A16 | 增量不含旧码 | 旧码保留；完整性/扫码可用门禁按合并结果检查 | §9 | 待填 | 未开始 |
 | A17 | 未映射参考条码扫码 | 可查资料，不能成为成功商品扫码项；只保留原码待核对（待核对 `catalog_entry_review_marks.reason_code=unmapped`） | §10.2/§12.1/§13.1 | 待填（含旧断言改写证据） | 未开始 |
-| A18 | 同内容商品关系不同 | 摘要不同，差异出现归属变化；来源组与条码计数分列 | §11 | 待填 | 未开始 |
+| A18 | 同内容商品关系不同 | 摘要不同（含 `product_code_snapshot`；旧版 `content_sha256` 不重算），差异出现归属变化（`oldProductCode`/`newProductCode` 等）；快照/查码/轨迹/差异保留当时 003 等商品编码；来源组与条码计数分列（P24-20） | §11 | 待填 | 未开始 |
 | A19 | 同候选两个操作者应用 | 后提交方看到修订冲突（409，当前修订≠校验 `base_revision`），不覆盖前者；保留输入与原值；可重新预览/校验后应用（同快照/键定义/模板版本不永久失效） | §8.1/§8.2 | 待填 | 未开始 |
 | A20 | 发布超时重复请求 | 查到一次发布结果，无重复版本（幂等键/原请求查询） | §8.2/§10.1 | 待填 | 未开始 |
 | A21 | 管理员纠正已发布映射 | 新版本与原因可查，旧版/旧正文不变；影响预览；正常门禁 | §10.3 | 待填 | 未开始 |
@@ -55,6 +55,8 @@
 | A31 | UUID 重试与改正文 | 相同 UUID+正文只处理一次；同 UUID 不同正文拒绝并留证，不静默丢弃 | §12.3 | 待填 | 未开始 |
 | A32 | 30,000 行大文件 | 服务端聚合分页，操作按新组量，记录耗时与资源 | §4.2/§16.3 | 待填（性能/资源日志） | 未开始 |
 | A33 | 1440/1280 与键盘 | 商品/状态列可见，选择无位移，错误和恢复入口可达 | §15/§16.5 | 待填（截图/量测/审计） | 未开始 |
+| A34 | 库存综合搜索“商品编码”（P24-20 补充） | 字段键 `productCode`（标签“商品编码”，位于品名/型号之后、业务编码之前）**固定出现在搜索项下拉且可用，不因货主能力字段配置隐藏**；只匹配非内部 UUID 的真实 `master_products.code`（如中新 003/011/014），**不匹配内部 UUID/货主编码**；占位“货主/品名/型号/商品编码，如 003 或 货主 003”；`searchFieldLabel`/综合搜索 chip 显示“商品编码”；命中高亮（列表/客户图/分仓/截止/清单同一生效条件）；`keyword` 语义不变；组合“货主 003”可查；旧“不匹配内部 code”断言按 P24-20 显式改写并登记 | `P19_SPEC` §4.5/§5.2；`P24_SPEC` §14.2；`DECISION_LOG` P24-20 | 待填（`stock-p20.test.ts` 相关用例/相关 API 单测 + 代码核对 + `.local` 证据；实现报告 web t21：stock-p20 15/15） | 未开始 |
+| A35 | 目录映射“系统商品编码”与快照（P24-20 补充） | 候选自动匹配：来源编码字段命中同货主启用未删除商品的 `master_products.code`（非内部 UUID，如 003/011/014）或 `external_code` 且唯一 → `code_exact`；编码与名称/规格命中不同或任一不唯一 → 歧义不自动选；模板目标保留“系统商品编码”（`systemProductCode`）/“商品外部编码”/“商品完整品名”/“商品规格/型号”，任一/组合须唯一指向同一同货主启用商品，指向不同 → 冲突；空规格精确、跨货主/停用/不唯一/内部 UUID/不存在拒绝；`catalog_entries.product_code_snapshot` 入历史快照/摘要/差异（`oldProductCode`/`newProductCode`）/查询/模板/导出/down 守卫；不按条码前缀、不改同货主 | `P24_SPEC` §6/§7/§11/§13.2；`DECISION_LOG` P24-20 | 待填（`apps/api/tests/catalog-p24-product-code.test.ts` 2/2 报告、目录 API/迁移/单测 + `.local` 证据） | 未开始 |
 
 ---
 
@@ -85,6 +87,7 @@
 | G-21 | 上传任务持久化 | 上传接收即落 `catalog_import_tasks`（`idempotency_key` 唯一、`file_sha256`、`status`、`error_json`、`version_id`）；解析失败/中断任务持久化并可按同一 `Idempotency-Key` 查询原结果；`GET /catalog/uploads/:id` 成功/失败均返回（原文件/行号/列/原因）；旧成功幂等结果兼容；不另建重复任务；`GET /catalog/uploads` 按货主/状态/limit 列出任务 | §8.2/§13.1/§14.1 | 待填 | 未开始 |
 | G-22 | 模板选择上下文 | 生成模板 `scope=pending/selected/all` + `keys` 写入 `selection_json`；`scope=selected` 必填 `sourceKeySha256`；下载/校验/错误补丁复现同一批来源组；不参与硬校验；前端界面/业务列不展示 sha/内部 ID；错误补丁与同一快照可重新校验后应用 | §7.1/§13.1/§14.1 | 待填 | 未开始 |
 | G-23 | 单位未确认草稿与补单位重建 | `rule.weightUnit=null` 上传成功为草稿（不拒导入）；仅语法非法/零/负拒绝，不换算/不判 100g；`weight_grams`/`weight_tonnes`/`weight_unit` NULL、raw 原文保留，来源字段/来源组正常；候选详情/来源组/映射草稿/模板生成/校验/应用可用；reference 与 scan_ready 发布均 422 `CATALOG_WEIGHT_UNIT_UNKNOWN`（候选 readiness 同 blocker）；admin 新建同来源键规则版本设单位→activate（`confirmEquivalent` 等价确认）→ `POST /catalog/versions/:id/rebuild`（或重传）→ 重新核对/映射 → 发布成功；旧草稿/旧版本保留不改写（旧规则失效 `CATALOG_RULE_INACTIVE`）；已发布目录/查码/扫码/设备 manifest 不受影响；trace `weightGrams` 可空、`catalogP24Copy.weightUnitUnknown/weightUnitConfirmHint` 文案体现 | §5/§8.1/§8.2/§10.1/§13.2/§14.2 | 待填 | 未开始 |
+| G-24 | 旧“不匹配内部 code”规则更新 | 旧 P18/P19 规则/断言中的“不匹配内部 code”按 P24-20 改为“不匹配内部 UUID/货主编码；非内部真实商品编码（`master_products.code` 如 003/011/014）可搜”，旧历史行保留并标注被 P24-20 取代；测试显式改写（内部 UUID 仍不匹配/不展示；非内部真实编码可搜；货主编码不匹配），不静默删除 | `P24_SPEC` §14.2；`P19_SPEC` §4.5/§5.2；`DECISION_LOG` P24-20 | 待填 | 未开始 |
 
 ---
 
@@ -107,11 +110,11 @@
 
 | 编号 | 检查 | 期望 | 状态 |
 |---|---|---|---|
-| M-01 | up/down/再 up（隔离测试库） | 062 up 后 10 表（`catalog_import_rules`/`catalog_import_rule_heads`/`catalog_import_tasks`/`catalog_group_mappings`/`catalog_candidate_group_mappings`/`catalog_templates`（含 `selection_json JSON NULL`）/`catalog_template_apply_runs`/`catalog_corrections`/`catalog_entry_review_marks`/`scan_fact_conflicts`）+ 扩展列/索引存在；**`catalog_entries.weight_tonnes` 为 NULL 可空且旧非空数据保留、`catalog_entry_weight_tonnes_chk CHECK(weight_tonnes IS NULL OR weight_tonnes>0)` 存在、原 `catalog_entries_chk_1` 已 DROP**；空库 down 成功、再 up 成功；与 `062_p24_barcode_catalog.up.sql` 一致 | 未开始 |
+| M-01 | up/down/再 up（隔离测试库） | 062 up 后 10 表（`catalog_import_rules`/`catalog_import_rule_heads`/`catalog_import_tasks`/`catalog_group_mappings`/`catalog_candidate_group_mappings`/`catalog_templates`（含 `selection_json JSON NULL`）/`catalog_template_apply_runs`/`catalog_corrections`/`catalog_entry_review_marks`/`scan_fact_conflicts`）+ 扩展列/索引存在（含 `catalog_entries.product_code_snapshot VARCHAR(80) NULL`）；**`catalog_entries.weight_tonnes` 为 NULL 可空且旧非空数据保留、`catalog_entry_weight_tonnes_chk CHECK(weight_tonnes IS NULL OR weight_tonnes>0)` 存在、原 `catalog_entries_chk_1` 已 DROP**；空库 down 成功、再 up 成功；与 `062_p24_barcode_catalog.up.sql` 一致 | 未开始 |
 | M-02 | 旧数据不变 | 旧目录版本/条目/原文件 `source_sha256`/`content_sha256`、`catalog_owner_heads`/`catalog_legacy_head`、旧 `scan_facts`/`scan_fact_context` 行、库存/流水指纹不变 | 未开始 |
 | M-03 | 新列默认/旧行 | 旧行 P24 新列为 NULL/0（或安全默认）；不影响旧接口/查码/发布 | 未开始 |
-| M-04 | down 守卫 | 存在任一 P24 数据时 down 显式拒绝、不删业务数据/不删列（守卫 `apps/api/src/db/p24-migration.ts` 先于 DDL）：①10 张 P24 表任一行；②`catalog_versions` `candidate_revision<>0` 或任一 P24 非空字段；③`catalog_entries` 任一 P24 非空字段**或 `weight_tonnes IS NULL`（单位未确认草稿；错误「拒绝回退：catalog_entries 含有重量未确认（weight_tonnes 为 NULL）的条目，禁止删除」，先于 DDL）**；④`scan_fact_context` 任一 P24 快照列非空（`catalog_publish_kind`/`catalog_product_id`/`catalog_product_name_snapshot`/`catalog_product_model_snapshot`/`catalog_source_group_key`）；down SQL 恢复 `weight_tonnes DECIMAL(12,4) NOT NULL` 并加回 `catalog_entries_chk_1 CHECK(weight_tonnes>0)`；保留 scan_fact_context 5 列守卫 | 未开始 |
-| M-05 | 约束/外键/owner | 外键（规则/合并基准/纠错来源/提交人 + 各新表 FK）、唯一键（含 `catalog_import_tasks.idempotency_key`、`(owner_code,rule_version)`、`catalog_corrections.correction_version_id`）、CHECK（含 `catalog_entry_weight_tonnes_chk`；原 `catalog_entries_chk_1` 已 DROP；`weight_grams`/`weight_unit` CHECK 保持）、owner 空值检查通过；down 恢复 `weight_tonnes NOT NULL` 与原 CHECK；旧库 409 `SCHEMA_NOT_MIGRATED` | 未开始 |
+| M-04 | down 守卫 | 存在任一 P24 数据时 down 显式拒绝、不删业务数据/不删列（守卫 `apps/api/src/db/p24-migration.ts` 先于 DDL）：①10 张 P24 表任一行；②`catalog_versions` `candidate_revision<>0` 或任一 P24 非空字段；③`catalog_entries` 任一 P24 非空字段（含 `product_code_snapshot`）**或 `weight_tonnes IS NULL`（单位未确认草稿；错误「拒绝回退：catalog_entries 含有重量未确认（weight_tonnes 为 NULL）的条目，禁止删除」，先于 DDL）**；④`scan_fact_context` 任一 P24 快照列非空（`catalog_publish_kind`/`catalog_product_id`/`catalog_product_name_snapshot`/`catalog_product_model_snapshot`/`catalog_source_group_key`）；down SQL 恢复 `weight_tonnes DECIMAL(12,4) NOT NULL` 并加回 `catalog_entries_chk_1 CHECK(weight_tonnes>0)`；保留 scan_fact_context 5 列守卫 | 未开始 |
+| M-05 | 约束/外键/owner | 外键（规则/合并基准/纠错来源/提交人 + 各新表 FK）、唯一键（含 `catalog_import_tasks.idempotency_key`、`(owner_code,rule_version)`、`catalog_corrections.correction_version_id`）、CHECK（含 `catalog_entry_weight_tonnes_chk`；原 `catalog_entries_chk_1` 已 DROP；`weight_grams`/`weight_unit` CHECK 保持）、owner 空值检查通过；`catalog_entries.product_code_snapshot` 列存在且 down 删除；down 恢复 `weight_tonnes NOT NULL` 与原 CHECK；旧库 409 `SCHEMA_NOT_MIGRATED` | 未开始 |
 | M-06 | 兼容路径 | 旧 `owner_capability.catalog` 在无新规则时旧上传可用；规则存在后新上传走规则；旧候选/版本不重解析 | 未开始 |
 | M-07 | 应用边界 | 未应用任何常驻/预览/样本/生产库；不删历史；应用迁移需用户另行批准 | 未开始 |
 | M-08 | P24 原因码 CHECK 与索引 | `catalog_entry_review_marks.reason_code` CHECK 仅接受 8 值：`directory_corrected`/`line_changed`/`product_changed`/`line_cancelled`/`unmapped`/`line_missing`/`device_mismatch`/`plan_changed`；`scan_fact_conflicts.reason_code` CHECK 仅接受 2 值：`payload_mismatch`/`context_mismatch`；非法值写入被 DB 拒绝；索引 `catalog_review_mark_owner_status(owner_code,status)` 存在（另有 `KEY(status)`、`KEY(catalog_version_id)`） | 未开始 |
@@ -184,7 +187,7 @@
 | Web 单测 | `npx tsx --test apps/web/tests/<file>.test.ts` | 通过/失败数 |
 | L1 | `npm run test:e2e:impact -- --base=HEAD`（或合同 ref） | spec 清单、结果 |
 | L2 | `npm run build` + 定向/受影响 | exit code、dist 信息 |
-| 迁移 | 隔离测试库 `migrate up → down → up`；旧库 409；指纹核对；覆盖 M-01…M-10（10 表、`catalog_templates.selection_json`、down 守卫含 `scan_fact_context` 快照列与 `weight_tonnes IS NULL`、原因码 CHECK 8/2 值与 `catalog_review_mark_owner_status` 索引、`weight_grams` 正整数/100g 与 `weight_unit` CHECK、`weight_tonnes` 可空/`catalog_entry_weight_tonnes_chk`/down 恢复 NOT NULL 与原 CHECK、`catalog_versions` workflow_stage/import_scope/publish_kind/source_snapshot_sha CHECK 与新 FK） | 日志/指纹前后；与 `062_p24_barcode_catalog.up.sql` 逐项核对 |
+| 迁移 | 隔离测试库 `migrate up → down → up`；旧库 409；指纹核对；覆盖 M-01…M-10（10 表、`catalog_templates.selection_json`、`catalog_entries.product_code_snapshot`、down 守卫含 `scan_fact_context` 快照列与 `weight_tonnes IS NULL`、原因码 CHECK 8/2 值与 `catalog_review_mark_owner_status` 索引、`weight_grams` 正整数/100g 与 `weight_unit` CHECK、`weight_tonnes` 可空/`catalog_entry_weight_tonnes_chk`/down 恢复 NOT NULL 与原 CHECK、`catalog_versions` workflow_stage/import_scope/publish_kind/source_snapshot_sha CHECK 与新 FK） | 日志/指纹前后；与 `062_p24_barcode_catalog.up.sql` 逐项核对 |
 | L3 | 完整 `npm run test`；完整 `npm run test:e2e -- --retries=0 --workers=1`（主/目录分别） | SHA、原始数字、失败冻结、`p24-test-ledger` |
 
 ---
@@ -209,6 +212,7 @@
 - **当前（2026-12-18 T1 W0）**：`P24_SPEC`/`P24_ACCEPTANCE`/`DECISION_LOG` P24-1…P24-19/批次/治理 §30/相关规格注记/需求记录已交付；**实现未开始、测试未跑、构建未跑、L2/L3 未执行、验收未做、合并候选未形成**；T1 只改 docs 与 `.local`，未改产品/测试/契约/迁移，未 commit/push。
 - 修订记录：
   - 2026-12-18（T1，P24 W0）：新建本文件；建立 A01–A33 追踪框架（初始未开始）、G 矩阵、权限/迁移/Web/设备验收表、L0–L3 与旧断言改写说明；只改 docs 与 `.local`。
+  - 2026-12-18（t22，requirements 规格同步，docs-only）：按用户 2026-12-18 商品编码澄清与 t19/t20/t21 实现回写——新增 A34（库存综合搜索“商品编码”：字段键 `productCode` 固定可见可用、只匹配非内部 UUID 的 `master_products.code`、不匹配内部 UUID/货主编码、占位/标签/chip/高亮、`keyword` 不变）与 A35（目录映射“系统商品编码”与快照：候选 `code_exact`、模板 `systemProductCode`、唯一性/冲突/空规格/跨货主/停用/内部 UUID 拒绝、`product_code_snapshot` 入摘要/差异/查询/模板/导出/down 守卫）；A03/A05/A07/A08/A18 补商品编码/快照要点；新增 G-24（旧“不匹配内部 code”规则/断言显式改写并登记）；M-01/M-04/M-05 补 `product_code_snapshot` 列与 down 守卫；只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t18，requirements 规格同步，docs-only）：按 backend-core t17 实际实现回写——A01/A02 补纯解析入口 `parseP24CatalogFile`/`previewP24CatalogFile`（`weightUnit=null`、XLSX 4 列无表头或 `format='whitespace_txt_v1'`、只读不写库）；A14 扩为“单位未确认可保留草稿、不换算/不判 100g、语法非法/零/负仍拒、候选/映射/模板可用、reference/scan_ready 发布 422 `CATALOG_WEIGHT_UNIT_UNKNOWN`、补单位重建/发布成功”；G-02/G-05/G-16 补未知单位草稿行为；新增 G-23（未知单位草稿与补单位重建全流程）；M-01/M-04/M-05 补 `weight_tonnes` 可空/`catalog_entry_weight_tonnes_chk`/DROP `catalog_entries_chk_1`/down 守卫 `weight_tonnes IS NULL`/down 恢复 NOT NULL 与原 CHECK；§8.4 迁移命令行同步。只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t16，requirements 规格同步，docs-only）：按 `apps/api/src/features/catalog/p24-routes.ts`/`p24-openapi.ts`/`docs/api/openapi.json`/`ENDPOINTS.md` 与 062 实际实现核对——M-01 标 `catalog_templates.selection_json`、新增 M-10（selection_json 内容/复现/不参与硬校验）；新增 G-22（模板选择上下文）、P-08（实际 API/权限/渠道一致）、D-08（`GET /outbound/{id}/bucket-options` 对 web/pda/miniapp 在线渠道开放、只读不写库存/不新增离线选桶）；G-05/G-21 补选择上下文与任务列表；§8.4 迁移命令行列 M-01…M-10。只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。
   - 2026-12-18（t12，requirements 规格同步，docs-only）：按已落地 `apps/api/migrations/062_p24_barcode_catalog.up.sql` 与 `apps/api/src/db/p24-migration.ts` 同步——A17/A22/A28/G-11/G-13/G-15 加入 `catalog_entry_review_marks.reason_code` 8 值与 `scan_fact_conflicts.reason_code` 2 值；M-01 列 10 表；M-04 写全 down 守卫（含 `scan_fact_context` P24 快照列）；M-05 约束/外键；新增 M-08（原因码 CHECK/索引 `catalog_review_mark_owner_status`）、M-09（`weight_grams` 正整数/100g、`weight_unit`、`catalog_versions` 枚举/摘要 CHECK 与新 FK）；§8.4 迁移命令行同步 M-01…M-09。只改 docs 与 `.local`，未改产品/测试/迁移、未跑测试/构建、未 commit/push。

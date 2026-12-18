@@ -123,6 +123,10 @@ export function entryRow(row: Row): CatalogEntry {
       row.product_external_code_snapshot === undefined || row.product_external_code_snapshot === null
         ? null
         : String(row.product_external_code_snapshot),
+    productCodeSnapshot:
+      row.product_code_snapshot === undefined || row.product_code_snapshot === null
+        ? null
+        : String(row.product_code_snapshot),
     mappingSource: row.mapping_source === undefined || row.mapping_source === null ? null : String(row.mapping_source),
     sourceRowNo:
       row.source_row_no === undefined || row.source_row_no === null ? null : Number(row.source_row_no),
@@ -137,8 +141,8 @@ export async function insertEntries(db: Database, id: number, entries: CatalogEn
       await db.run(
         `INSERT INTO catalog_entries(version_id,barcode,source_spec,product_id,source_product_code,raw_weight_kg,weight_tonnes,legacy_product_code,
           source_group_key,source_fields_json,weight_grams,raw_weight_value,weight_unit,product_name_snapshot,product_model_snapshot,
-          product_external_code_snapshot,mapping_source,source_row_no)
-        VALUES ${batch.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',')}`,
+          product_external_code_snapshot,product_code_snapshot,mapping_source,source_row_no)
+        VALUES ${batch.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',')}`,
         batch.flatMap((e) => [
           ...(() => {
             // 旧兼容写路径（旧上传/旧全局复制/测试种子）不写 P24 列：旧行保持 NULL，迁移 down 守卫不误拦。
@@ -151,6 +155,7 @@ export async function insertEntries(db: Database, id: number, entries: CatalogEn
               e.productNameSnapshot != null ||
               e.productModelSnapshot != null ||
               e.productExternalCodeSnapshot != null ||
+              e.productCodeSnapshot != null ||
               e.mappingSource != null;
             return [
               id,
@@ -178,6 +183,7 @@ export async function insertEntries(db: Database, id: number, entries: CatalogEn
               p24Entry ? (e.productNameSnapshot ?? null) : null,
               p24Entry ? (e.productModelSnapshot ?? null) : null,
               p24Entry ? (e.productExternalCodeSnapshot ?? null) : null,
+              p24Entry ? (e.productCodeSnapshot ?? null) : null,
               p24Entry ? (e.mappingSource ?? null) : null,
               p24Entry ? (e.sourceRowNo ?? null) : null,
             ];

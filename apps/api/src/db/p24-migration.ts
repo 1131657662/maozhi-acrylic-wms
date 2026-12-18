@@ -45,6 +45,7 @@ const ENTRY_P24_FIELDS = [
   'product_name_snapshot',
   'product_model_snapshot',
   'product_external_code_snapshot',
+  'product_code_snapshot',
   'mapping_source',
   'source_row_no',
 ] as const;

@@ -76,9 +76,12 @@ export async function openCatalogSection(page: Page, section: CatalogManageSecti
     name: CATALOG_MANAGE_SECTIONS[section],
     exact: true,
   });
-  await tab.click();
-  await expect(page).toHaveURL(new RegExp(`section=${section}`));
+  // 默认章节 `import` 在 URL 中可省略 `section`；只有切换章节时才点击标签（antd Tabs 对当前标签不触发 onChange）。
+  const current = new URL(page.url()).searchParams.get('section') ?? 'import';
+  if (current !== section) await tab.click();
   await expect(page.getByTestId(`catalog-section-${section}`).first()).toBeVisible();
+  const after = new URL(page.url()).searchParams.get('section');
+  if (after !== null) expect(after).toBe(section);
   return panel;
 }
 export async function closeCatalogManage(page: Page) {

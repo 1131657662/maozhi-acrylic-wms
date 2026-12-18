@@ -14,6 +14,7 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
     !!old &&
     !!next &&
     ((old.productId ?? null) !== (next.productId ?? null) ||
+      (old.productCodeSnapshot ?? null) !== (next.productCodeSnapshot ?? null) ||
       (old.productExternalCodeSnapshot ?? null) !== (next.productExternalCodeSnapshot ?? null) ||
       (old.productNameSnapshot ?? null) !== (next.productNameSnapshot ?? null) ||
       (old.productModelSnapshot ?? null) !== (next.productModelSnapshot ?? null));
@@ -49,6 +50,7 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
         (e.sourceGroupKey != null ||
           e.sourceFields != null ||
           e.weightUnit != null ||
+          e.productCodeSnapshot != null ||
           e.productExternalCodeSnapshot != null ||
           e.productNameSnapshot != null ||
           e.productModelSnapshot != null),
@@ -61,6 +63,8 @@ function diffRow(barcode: string, old: CatalogEntry | undefined, next: CatalogEn
     row.newProductModel = next?.productModelSnapshot ?? null;
     row.oldProductExternalCode = old?.productExternalCodeSnapshot ?? null;
     row.newProductExternalCode = next?.productExternalCodeSnapshot ?? null;
+    row.oldProductCode = old?.productCodeSnapshot ?? null;
+    row.newProductCode = next?.productCodeSnapshot ?? null;
     row.sourceChanged = sourceChanged;
   }
   return row;

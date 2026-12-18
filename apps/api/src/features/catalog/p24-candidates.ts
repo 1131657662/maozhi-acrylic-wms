@@ -618,13 +618,14 @@ export async function saveCandidateMappings(
         [versionId, item.sourceKeySha256, product.id, source, command.actor.username],
       );
       const result = await tx.run(
-        `UPDATE catalog_entries SET product_id=?,product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?,mapping_source=?
+        `UPDATE catalog_entries SET product_id=?,product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?,product_code_snapshot=?,mapping_source=?
          WHERE version_id=? AND source_group_key=? AND (product_id IS NULL OR product_id<>? OR mapping_source IS NULL OR mapping_source<>?)`,
         [
           product.id,
           product.name,
           product.model,
           product.externalCode,
+          product.code,
           source,
           versionId,
           item.sourceKeySha256,
@@ -695,7 +696,7 @@ export async function clearCandidateMappings(
     if (clearedGroups > 0) {
       const keys = before.map((row) => String(row.groupKey));
       await tx.run(
-        `UPDATE catalog_entries SET product_id=NULL,product_name_snapshot=NULL,product_model_snapshot=NULL,product_external_code_snapshot=NULL,mapping_source=NULL
+        `UPDATE catalog_entries SET product_id=NULL,product_name_snapshot=NULL,product_model_snapshot=NULL,product_external_code_snapshot=NULL,product_code_snapshot=NULL,mapping_source=NULL
          WHERE version_id=? AND source_group_key IN (${keys.map(() => '?').join(',')})`,
         [versionId, ...keys],
       );

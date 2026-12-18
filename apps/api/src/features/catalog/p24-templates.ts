@@ -44,6 +44,7 @@ const HEADERS = [
   '来源编码',
   '规格型号',
   '条码数',
+  '系统商品编码',
   '商品外部编码',
   '商品完整品名',
   '商品规格/型号',
@@ -58,6 +59,7 @@ interface TemplateRowInput {
   sourceKeySha256: string;
   sourceFields: Record<string, string | null>;
   barcodeCount: number;
+  targetSystemProductCode?: string | null;
   targetExternalCode?: string | null;
   targetName?: string | null;
   targetModel?: string | null;
@@ -144,6 +146,7 @@ function templateRows(
     row.sourceFields.productCode ?? null,
     row.sourceFields.model ?? null,
     String(row.barcodeCount),
+    row.targetSystemProductCode ?? null,
     row.targetExternalCode ?? null,
     row.targetName ?? null,
     row.targetModel ?? null,
@@ -176,7 +179,7 @@ async function renderForTemplate(db: Database, version: CatalogVersion, template
   const rows = states.filter((state) => wanted.has(state.sourceKeySha256)).map(groupToRowInput);
   const { headers, values } = templateRows(template, rows);
   if (format === 'csv') return buildCsv(headers, values);
-  return buildXlsx(headers, values, [8, 9, 10]);
+  return buildXlsx(headers, values, [9, 10, 11]);
 }
 
 export async function createTemplate(
@@ -281,6 +284,7 @@ interface ParsedTemplateRow {
   rowNo: number;
   sourceKeySha256: string;
   barcodeCount: number | null;
+  systemProductCode: string | null;
   externalCode: string | null;
   name: string | null;
   model: string | null;
@@ -372,6 +376,7 @@ async function parseTemplateUpload(fileName: string, bytes: Buffer): Promise<Par
       rowNo: raw.rowNo,
       sourceKeySha256: key,
       barcodeCount: /^\d+$/.test(barcodeCountText) ? Number(barcodeCountText) : null,
+      systemProductCode: at('系统商品编码').text,
       externalCode: at('商品外部编码').text,
       name: at('商品完整品名').text,
       model: at('商品规格/型号').text,
@@ -437,13 +442,22 @@ async function validateRows(
   const fieldsView = (state: GroupState | undefined) =>
     state && rule ? sourceFieldViews(rule.config.columns, state.sourceFields) : [];
   const targetOf = (row: ParsedTemplateRow) => ({
+    systemProductCode:
+      row.systemProductCode === null || row.systemProductCode.trim() === '' ? null : row.systemProductCode.trim(),
     externalCode: row.externalCode === null || row.externalCode.trim() === '' ? null : row.externalCode.trim(),
     name: row.name === null || row.name.trim() === '' ? null : row.name.trim(),
     model: row.model === null || row.model.trim() === '' ? null : row.model.trim(),
   });
   const signatureOf = (row: ParsedTemplateRow) => {
     const target = targetOf(row);
-    return JSON.stringify([row.sourceKeySha256, target.externalCode, target.name, target.model, row.barcodeCount]);
+    return JSON.stringify([
+      row.sourceKeySha256,
+      target.systemProductCode,
+      target.externalCode,
+      target.name,
+      target.model,
+      row.barcodeCount,
+    ]);
   };
   for (const [key, groupRows] of grouped.entries()) {
     const state = stateByKey.get(key);
@@ -733,9 +747,9 @@ export async function applyTemplate(
         [versionId, item.sourceKeySha256, product.id, command.actor.username],
       );
       const updated = await tx.run(
-        `UPDATE catalog_entries SET product_id=?,product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?,mapping_source='template'
+        `UPDATE catalog_entries SET product_id=?,product_name_snapshot=?,product_model_snapshot=?,product_external_code_snapshot=?,product_code_snapshot=?,mapping_source='template'
          WHERE version_id=? AND source_group_key=?`,
-        [product.id, product.name, product.model, product.externalCode, versionId, item.sourceKeySha256],
+        [product.id, product.name, product.model, product.externalCode, product.code, versionId, item.sourceKeySha256],
       );
       appliedGroups += 1;
       appliedBarcodes += updated.changes > 0 ? updated.changes : groupRows.length;
@@ -809,7 +823,7 @@ export async function templateRunErrors(
   if (!templateRow) throw new AppError('CATALOG_TEMPLATE_STALE', '模板记录不存在', 409);
   const template = templateFromRow(templateRow);
   const { headers, values } = templateRows(template, payload.patch ?? []);
-  const bytes = input.format === 'csv' ? buildCsv(headers, values) : await buildXlsx(headers, values, [8, 9, 10]);
+  const bytes = input.format === 'csv' ? buildCsv(headers, values) : await buildXlsx(headers, values, [9, 10, 11]);
   return {
     bytes,
     fileName: `catalog-template-errors-${input.runId}.${input.format}`,

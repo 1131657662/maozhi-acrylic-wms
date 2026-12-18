@@ -739,3 +739,34 @@ test('P20 Wave7 F03：工具栏按钮/保存视图焦点陷阱/as-of 字段映�
   );
   assert.match(visual, /\.ant-table-column-has-sorters:focus-visible\s*\{\s*outline:\s*2px solid var\(--wms-color-primary\) !important;/);
 });
+
+test('P24 t21：库存综合搜索字段选项/占位与商品编码列高亮接入 productCode', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const querySource = read('../src/features/stock/query-attributes.tsx');
+  const columnsSource = read('../src/features/stock/list-columns.tsx');
+  assert.equal(stockPageCopy.search.fieldProductCode, '商品编码');
+  assert.match(stockPageCopy.search.placeholder, /商品编码/);
+  assert.match(stockPageCopy.search.placeholder, /如 003/);
+  assert.match(stockPageCopy.search.exactHint, /商品编码/);
+  // 选项放在名称/型号/业务编码附近。
+  const option = "{ value: 'productCode', label: copy.search.fieldProductCode }";
+  const optionIndex = querySource.indexOf(option);
+  assert.notEqual(optionIndex, -1);
+  assert.ok(querySource.indexOf("{ value: 'model', label: copy.search.fieldModel }") < optionIndex);
+  assert.ok(optionIndex < querySource.indexOf("{ value: 'externalCode', label: copy.search.fieldExternalCode }"));
+  // 固定字段保持可见可用：不因货主能力字段配置被隐藏。
+  const optionsFn = querySource.slice(
+    querySource.indexOf('function useSearchFieldOptions'),
+    querySource.indexOf('function useProductSelectState'),
+  );
+  assert.equal(optionsFn.includes("if (option.value === 'productCode') return true;"), true);
+  // 商品编码列：保持内部 UUID 显示 — 与原 hideInTable 规则，接入命中高亮。
+  const columnStart = columnsSource.indexOf("title: '商品编码'");
+  const columnBlock = columnsSource.slice(columnStart, columnsSource.indexOf("title: '操作'", columnStart));
+  assert.equal(columnStart > 0, true);
+  assert.equal(columnBlock.includes('hideInTable: true'), true);
+  assert.match(columnBlock, /isInternalProductCode\(row\.productCode\)/);
+  assert.match(columnBlock, /'—'/);
+  assert.equal(columnBlock.includes("highlightFor('productCode')"), true);
+  assert.equal(columnBlock.includes('<Highlighted text={row.productCode}'), true);
+});

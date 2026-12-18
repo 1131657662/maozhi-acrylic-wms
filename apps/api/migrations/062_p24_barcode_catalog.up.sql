@@ -287,6 +287,7 @@ ALTER TABLE catalog_entries
   ADD COLUMN product_name_snapshot VARCHAR(200) NULL AFTER weight_unit,
   ADD COLUMN product_model_snapshot VARCHAR(200) NULL AFTER product_name_snapshot,
   ADD COLUMN product_external_code_snapshot VARCHAR(80) NULL AFTER product_model_snapshot,
+  ADD COLUMN product_code_snapshot VARCHAR(80) NULL AFTER product_external_code_snapshot,
   ADD COLUMN mapping_source VARCHAR(24) NULL AFTER product_external_code_snapshot,
   ADD COLUMN source_row_no INT UNSIGNED NULL AFTER mapping_source,
   ADD KEY catalog_entry_group(version_id,source_group_key),

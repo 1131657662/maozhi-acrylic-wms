@@ -172,6 +172,7 @@ async function resolveGroups(
         productNameSnapshot: product ? product.name : null,
         productModelSnapshot: product ? product.model : null,
         productExternalCodeSnapshot: product ? product.externalCode : null,
+        productCodeSnapshot: product ? product.code : null,
         mappingSource: product ? resolution.mappingSource : null,
       });
     }
@@ -264,6 +265,7 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
         productNameSnapshot: null,
         productModelSnapshot: null,
         productExternalCodeSnapshot: null,
+        productCodeSnapshot: null,
         mappingSource: null,
         sourceRowNo: row.rowNo,
       }));

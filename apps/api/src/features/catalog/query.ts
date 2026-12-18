@@ -84,6 +84,7 @@ export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
                 mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
                 productName: entry.productNameSnapshot ?? null,
                 productModel: entry.productModelSnapshot ?? null,
+                productCode: entry.productCodeSnapshot ?? null,
                 productExternalCode: entry.productExternalCodeSnapshot ?? null,
                 sourceGroupKey: entry.sourceGroupKey ?? null,
               }
@@ -140,7 +141,7 @@ export async function traceCatalogBarcode(
     const rows = await tx.all(
       `SELECT e.*,CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
       v.created_at AS createdAt,v.published_at AS publishedAt${ownerAware ? ',v.owner_version_no AS ownerVersionNo' : ',NULL AS ownerVersionNo'}
-      ${p24 ? ',v.publish_kind AS publishKind,v.content_schema_version AS contentSchemaVersion,p.name AS currentProductName,p.model AS currentProductModel,p.active AS currentProductActive,p.source_del_flag AS currentProductDel' : ',NULL AS publishKind,NULL AS contentSchemaVersion,NULL AS currentProductName,NULL AS currentProductModel,NULL AS currentProductActive,NULL AS currentProductDel'}
+  ${p24 ? ',v.publish_kind AS publishKind,v.content_schema_version AS contentSchemaVersion,p.name AS currentProductName,p.model AS currentProductModel,p.code AS currentProductCode,p.active AS currentProductActive,p.source_del_flag AS currentProductDel' : ',NULL AS publishKind,NULL AS contentSchemaVersion,NULL AS currentProductName,NULL AS currentProductModel,NULL AS currentProductCode,NULL AS currentProductActive,NULL AS currentProductDel'}
       FROM catalog_entries e INNER JOIN catalog_versions v ON v.version_id=e.version_id
       ${p24 ? 'LEFT JOIN master_products p ON p.id=e.product_id' : ''}
       LEFT JOIN catalog_candidate_abandons a ON a.version_id=v.version_id
@@ -215,6 +216,7 @@ export async function lookupCatalogBarcode(db: Database, barcode: string, ownerC
               mappingStatus,
               productName: entry.productNameSnapshot ?? null,
               productModel: entry.productModelSnapshot ?? null,
+              productCode: entry.productCodeSnapshot ?? (row.product_code == null ? null : String(row.product_code)),
               productExternalCode: entry.productExternalCodeSnapshot ?? null,
               sourceGroupKey: entry.sourceGroupKey ?? null,
             }
@@ -292,9 +294,12 @@ function traceRow(row: Row) {
     mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
     productName: entry.productNameSnapshot ?? null,
     productModel: entry.productModelSnapshot ?? null,
+    productCode: entry.productCodeSnapshot ?? null,
     productExternalCode: entry.productExternalCodeSnapshot ?? null,
     currentProductName: row.currentProductName === null || row.currentProductName === undefined ? null : String(row.currentProductName),
     currentProductModel: row.currentProductModel === null || row.currentProductModel === undefined ? null : String(row.currentProductModel),
+    currentProductCode:
+      row.currentProductCode === null || row.currentProductCode === undefined ? null : String(row.currentProductCode),
     currentProductActive:
       row.currentProductActive === null || row.currentProductActive === undefined ? null : Number(row.currentProductActive) === 1,
   };

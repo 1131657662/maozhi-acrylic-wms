@@ -458,6 +458,7 @@ export const catalogTemplateErrorSchema = z.object({
   sourceFields: z.array(catalogSourceFieldValueSchema).default([]),
   target: z
     .object({
+      systemProductCode: z.string().nullable().default(null),
       externalCode: z.string().nullable().default(null),
       name: z.string().nullable().default(null),
       model: z.string().nullable().default(null),
@@ -475,6 +476,7 @@ export const catalogTemplateConflictSchema = z.object({
   rows: z.array(z.number().int().positive()).max(1000),
   targets: z.array(
     z.object({
+      systemProductCode: z.string().nullable().default(null),
       externalCode: z.string().nullable(),
       name: z.string().nullable(),
       model: z.string().nullable(),

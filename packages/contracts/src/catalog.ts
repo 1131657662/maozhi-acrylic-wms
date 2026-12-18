@@ -137,6 +137,8 @@ export const catalogDiffRowSchema = z.object({
   newProductModel: z.string().nullable().optional(),
   oldProductExternalCode: z.string().nullable().optional(),
   newProductExternalCode: z.string().nullable().optional(),
+  oldProductCode: z.string().nullable().optional(),
+  newProductCode: z.string().nullable().optional(),
   oldMappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
   newMappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
   sourceChanged: z.boolean().optional(),

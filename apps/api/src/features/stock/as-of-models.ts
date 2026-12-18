@@ -135,6 +135,7 @@ export async function readStockAsOfModelOptions(
           {
             ownerName: option.ownerName,
             warehouseName: '',
+            productCode: option.productCode,
             productName: option.productName,
             productModel: option.productModel,
             externalCode: option.externalCode,

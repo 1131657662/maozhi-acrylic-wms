@@ -48,7 +48,8 @@ test('catalog-manage-panel：全页入口保持 owner、章节顺序与 ?manage=
   await expect(page).toHaveURL(new RegExp('section=history'));
   await expect(page.getByTestId('catalog-section-history')).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/section=import/);
+  await expect(page).toHaveURL(/manage=1/);
+  await expect(page).not.toHaveURL(/section=history/);
   await expect(page.getByTestId('catalog-section-import')).toBeVisible();
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });

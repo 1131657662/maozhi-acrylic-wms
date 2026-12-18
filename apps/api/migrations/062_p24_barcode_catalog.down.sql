@@ -22,6 +22,7 @@ ALTER TABLE catalog_entries
   DROP COLUMN source_row_no,
   DROP COLUMN mapping_source,
   DROP COLUMN product_external_code_snapshot,
+  DROP COLUMN product_code_snapshot,
   DROP COLUMN product_model_snapshot,
   DROP COLUMN product_name_snapshot,
   DROP COLUMN weight_unit,
