@@ -35,9 +35,11 @@ async function verifyRows(bytes: Buffer) {
   for (let index = 0; index < WEB_EXPORT_MAX_ROWS; index++) {
     const row = sheet.getRow(index + 2);
     assert.equal(row.getCell(1).value, `BOUND-${String(index).padStart(6, '0')}`);
-    assert.equal(row.getCell(3).value, 300);
-    assert.equal(row.getCell(3).numFmt, '0.000');
-    assert.equal(row.getCell(4).value, '第 1 版');
+    // F-03/P24-20：导出新增商品编码列（未映射/旧行输出 —），重量与版本列后移。
+    assert.equal(row.getCell(3).value, '—');
+    assert.equal(row.getCell(4).value, 300);
+    assert.equal(row.getCell(4).numFmt, '0.000');
+    assert.equal(row.getCell(5).value, '第 1 版');
   }
   assert.equal(sheet.rowCount, WEB_EXPORT_MAX_ROWS + 2);
 }
