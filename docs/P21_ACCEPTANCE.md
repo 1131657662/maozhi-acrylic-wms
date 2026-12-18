@@ -407,3 +407,8 @@
 - **FL-05 重开**：P22+P23 合并候选第 2 次完整 L3 R2（`23e446b8`/`b09902b8`，t48）主套件 `inbound-list-toolbar.spec.ts:46` 第 54 行复发——Escape 关闭视图菜单后焦点未回「视图」按钮（Expected focused/Received inactive 5s）。**P21 关闭历史保留不改**（P21 产品修复 `e61a92e7` + T8 t32 pass + T7 修复后 repeat 5/5 + L2 3/3 仍为 P21 当时的关闭依据）。
 - **分类/证据**：环境/测试时序（焦点恢复）；R1 同产品该用例通过；R2 相对 R1 产品/API/契约/迁移零改动；隔离 `--repeat-each=5` **5/5 通过**；证据 `.local/evidence/p23/t7/final-l3-r2/`（`failures-main/`、`isolation/`）。
 - **用户决定（2026-12-18）**：重开 FL-05 并给 **P23 本次例外**（不关闭、不写全绿、仅本次、不自动延伸）；批准第 3 次完整 L3（默认上限已到，登记原因）；详见 `P23_ACCEPTANCE` §7.9/§7.10、`DECISION_LOG` P23-53/P23-54、`E2E_FLAKE_LEDGER` FL-05 重开行/P23 R2 段、`AUDIT_FINDINGS` AF-P23-13/14。**不写 L3 通过/验收/合并；P21 历史结论与数字不改。**
+## P23 L3 R3 注记：FL-20 保持 OPEN + P23 本次例外（2026-12-18，t52；append-only，不改 P21 历史）
+
+- **FL-20 保持 OPEN**：P22+P23 合并候选第 3 次完整 L3 R3（`00806e2e`，docs-only，t51）主套件 `b6i4-resize-performance.spec.ts:27` inbound 长任务 **70ms**>50ms；隔离 repeat5 **0/5 通过**（5/5 复现）；环境/性能阈值（同族 FL-09）；P23 未改该 spec/拖拽路径/`components/**`。
+- **用户决定（2026-12-18）**：FL-20 保持 OPEN，给 **P23 本次例外**（不关闭、不写全绿、仅本次、不自动延伸）；4 条负载/超时（`web-lists` 30s×2、`catalog-upload-errors` fixture 60s/login 5s；隔离 10/10、R1/R2 通过）按**环境例外**接受（不改测试超时/断言）；批准第 4 次完整 L3（默认上限已到，登记原因：R3 仅 FL-20 + 环境超时，无产品确定性缺陷）。**P21 历史（含 FL-20 既有 OPEN/P20+P21 例外）保留不改。**
+- 详见 `P23_ACCEPTANCE` §7.11/§7.12、`DECISION_LOG` P23-55/P23-56、`E2E_FLAKE_LEDGER` P23 R3 段/FL-20 例外、`AUDIT_FINDINGS` AF-P23-15/16；**不写 L3 通过/验收/合并；P21 历史结论与数字不改。**
