@@ -108,6 +108,11 @@ export type OwnerCapabilityProductOverride = z.infer<typeof ownerCapabilityProdu
 
 export const catalogWeightUnitSchema = z.enum(['kg', 'g', 't']);
 export type CatalogWeightUnit = z.infer<typeof catalogWeightUnitSchema>;
+/**
+ * P24：以下 `ownerCapability.catalog` 配置保留为**旧 `whitespace_txt_v1` 兼容上传路径**
+ * （货主未建生效 `catalog_import_rules` 时继续可用，旧候选/旧版本不重解析）。
+ * 新的版本化导入规则、来源键/来源组与模板见 `catalog-p24.ts` / `catalog-p24-common.ts`。
+ */
 export const catalogFormatSchema = z.literal('whitespace_txt_v1');
 export const catalogBarcodeModeSchema = z.literal('full_exact');
 

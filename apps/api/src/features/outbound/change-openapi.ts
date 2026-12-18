@@ -33,17 +33,19 @@ export const outboundChangeOperations: Operation[] = [
   {
     method: 'get',
     path: '/outbound/{id}/trips/{tripId}/pending-items',
-    summary: '本趟 006 待归行与按商品小计；只读，不写库存',
+    summary:
+      '本趟 006 待归行与按商品小计；只读，不写库存。tripId 可为 active（按当前活动趟解析）；Web 与 pda/miniapp 在线渠道可读',
     response: pendingItemListSchema,
-    channel: 'web',
+    channel: 'any',
   },
   {
     method: 'post',
     path: '/outbound/{id}/trips/{tripId}/pending-items',
-    summary: '登记未进正式计划的临时规格实物（006 待归行）；不写库存/不能直接确认',
+    summary:
+      '登记未进正式计划的临时规格实物（006 待归行/待对应计划行）；完整码必须属于当前货主有效目标商品；不写库存、不直接成为有效发货。tripId 可为 active；Web 与 pda/miniapp 在线渠道可写',
     body: pendingItemInputSchema,
     response: pendingItemSchema,
-    channel: 'web',
+    channel: 'any',
     idempotent: true,
   },
   {

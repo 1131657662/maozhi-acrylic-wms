@@ -64,7 +64,7 @@ test('F11 batch candidate check: per-row reasons equal per-barcode GET, read-onl
         'already_recorded',
         'already_recorded',
         'not_in_order',
-        'available',
+        'unmapped',
         'not_in_order',
         'available',
         'bad_format',
@@ -79,6 +79,18 @@ test('F11 batch candidate check: per-row reasons equal per-barcode GET, read-onl
     for (const item of items.filter(
       (entry) => entry.reasonCode !== 'bad_format' && entry.reasonCode !== 'duplicate_in_request',
     )) {
+      if (item.reasonCode === 'unmapped') {
+        // P24：未映射条码不进入有效候选列表（可查资料但不能作为有效扫码项）。
+        const response = await c.web
+          .get(`/api/v1/outbound/DEMO-001/scan-candidates?query=${encodeURIComponent(item.barcode)}&productCode=ACR-032`)
+          .expect(200);
+        assert.equal(
+          response.body.data.items.find((candidate: { barcode: string }) => candidate.barcode === item.barcode),
+          undefined,
+          item.barcode,
+        );
+        continue;
+      }
       const response = await c.web
         .get(`/api/v1/outbound/DEMO-001/scan-candidates?query=${encodeURIComponent(item.barcode)}&productCode=ACR-032`)
         .expect(200);

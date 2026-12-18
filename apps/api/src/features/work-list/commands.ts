@@ -19,8 +19,12 @@ import { lockPlan } from '../../shared/command.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { barcodeEntry } from '../scan-workbench/catalog.ts';
-import { p51Ready } from '../../db/schema-support.ts';
+import { p51Ready, p53CatalogReady } from '../../db/schema-support.ts';
 import { assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
+import { loadDeclaredFactCatalog } from '../scan/context.ts';
+import { lookupOwnerBarcode, requireScannableOwnerBarcode } from '../scan/catalog-gate.ts';
+import { pendingReviewMap } from '../scan/review.ts';
+import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
 import {
   itemRowSchema,
   lineNoOf,
@@ -151,12 +155,7 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
   if (input.scanFactId) {
     const fact = await db.get(
       `SELECT f.id,f.plan_id AS planId,f.barcode,f.weight_tonnes AS weightTonnes,f.catalog_version AS catalogVersion,
-      f.revoked_at AS revokedAt,ce.legacy_product_code AS mappedProductCode,
-      mp.name AS mappedProductName,mp.owner_code AS mappedOwnerCode
-      FROM scan_facts f
-      LEFT JOIN catalog_entries ce ON ce.version_id=f.catalog_version AND ce.barcode=f.barcode
-      LEFT JOIN master_products mp ON mp.code=ce.legacy_product_code AND mp.inventory_eligible=1
-      WHERE f.id=?`,
+      f.revoked_at AS revokedAt FROM scan_facts f WHERE f.id=?`,
       [input.scanFactId],
     );
     if (fact) {
@@ -164,20 +163,70 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
         throw new AppError('FACT_ORDER_MISMATCH', workListCopy.factOrderMismatch, 422);
       if (input.barcode != null && input.barcode !== String(fact.barcode))
         throw new AppError('FACT_MISMATCH', workListCopy.factMismatch, 422);
-      if (fact.mappedOwnerCode != null && String(fact.mappedOwnerCode) !== ctx.order.ownerCode)
+      // P24：待核对的扫码事实不得挂成有效作业项；旧行不自动继承到新行/其他行。
+      const pending = await pendingReviewMap(db, 'scan_fact', [input.scanFactId]);
+      if (pending.has(input.scanFactId))
+        throw new AppError('CATALOG_REVIEW_REQUIRED', '扫码记录处于待核对状态，不能挂为有效作业项', 409, {
+          scanFactId: input.scanFactId,
+          reasons: pending.get(input.scanFactId)!.reasons,
+        });
+      const declared = await loadDeclaredFactCatalog(db, {
+        id: String(fact.id),
+        barcode: String(fact.barcode),
+        weightGrams: decimalToGrams(fact.weightTonnes),
+        catalogVersion: Number(fact.catalogVersion),
+        weightSource: 'catalog',
+        deviceId: 'work-list',
+        scannedAt: new Date().toISOString(),
+        planVersion: 1,
+      });
+      if (declared.productOwnerCode != null && declared.productOwnerCode !== ctx.order.ownerCode)
         throw new AppError('OWNER_MISMATCH', '扫码记录属于其他货主，不能挂到本单作业项', 422, {
-          barcodeOwnerCode: String(fact.mappedOwnerCode),
+          barcodeOwnerCode: declared.productOwnerCode,
           orderOwnerCode: ctx.order.ownerCode,
         });
-      if (fact.mappedProductCode != null && String(fact.mappedProductCode) !== line.productCode)
+      const ownerAware = ctx.order.ownerCode && (await p53CatalogReady(db));
+      let lineProductCode = declared.productCode;
+      let lineProductName = declared.productName ?? declared.productCode;
+      if (ownerAware) {
+        const lookup = await lookupOwnerBarcode(db, ctx.order.ownerCode, String(fact.barcode));
+        if (lookup.versionId != null) {
+          const current = await requireScannableOwnerBarcode(db, ctx.order.ownerCode, String(fact.barcode));
+          if (declared.productCode != null && declared.productCode !== current.product!.code)
+            throw new AppError(
+              'CATALOG_CORRECTION_REQUIRED',
+              '目录商品已纠正，旧扫码记录须保留原解释并待核对，不能自动挂到新商品行',
+              409,
+              { scanFactId: input.scanFactId },
+            );
+          lineProductCode = current.product!.code;
+          lineProductName = current.product!.name;
+        }
+      }
+      if (lineProductCode == null)
+        throw new AppError('CATALOG_SCAN_UNMAPPED', '扫码记录对应的条码未映射系统商品，不能挂为有效作业项', 422, {
+          scanFactId: input.scanFactId,
+        });
+      if (lineProductCode !== line.productCode)
         throw new AppError(
           'LINE_PRODUCT_MISMATCH',
-          `扫码记录属于商品：${String(fact.mappedProductName ?? fact.mappedProductCode)}，不能挂到第 ${lineNoOf(line)} 行`,
+          `扫码记录属于商品：${String(lineProductName)}，不能挂到第 ${lineNoOf(line)} 行`,
           422,
           {
             lineNo: lineNoOf(line),
-            barcodeProduct: { code: String(fact.mappedProductCode), name: String(fact.mappedProductName ?? fact.mappedProductCode) },
+            barcodeProduct: { code: String(lineProductCode), name: String(lineProductName) },
           },
+        );
+      // 旧行不自动继承到新行/其他行：扫码事实原行与所选行必须一致。
+      const factContext = await db.get('SELECT outbound_line_id AS lineId FROM scan_fact_context WHERE fact_id=?', [
+        input.scanFactId,
+      ]);
+      if (factContext?.lineId != null && String(factContext.lineId) !== line.id)
+        throw new AppError(
+          'FACT_LINE_MISMATCH',
+          `扫码记录属于原计划行，不能自动关联到第 ${lineNoOf(line)} 行`,
+          422,
+          { lineNo: lineNoOf(line), scanFactId: input.scanFactId },
         );
       const weightGrams = decimalToGrams(fact.weightTonnes);
       return {
@@ -197,13 +246,15 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
     });
     return {
       barcode: input.barcode,
-      unitWeightGrams: decimalToGrams(catalog.weightTonnes),
+      unitWeightGrams: catalog.weightGrams,
       weightSource: 'catalog',
       catalogVersion: catalog.versionId,
-      catalogWeightGrams: decimalToGrams(catalog.weightTonnes),
+      catalogWeightGrams: catalog.weightGrams,
       factRevoked: false,
     };
   }
+  if (input.entryMethod === 'select' && line.measureMode !== 'piece_weight')
+    throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受按件重桶选择', 422);
   return {
     barcode: null,
     unitWeightGrams: input.unitWeightGrams!,
@@ -389,13 +440,21 @@ async function applyAdd(
   };
 }
 
-async function revokeFact(db: Database, scanFactId: string | null, actor: Actor): Promise<void> {
+async function revokeFact(db: Database, orderId: string, scanFactId: string | null, actor: Actor): Promise<void> {
   if (!scanFactId) return;
   // 复用既有 scan_facts 撤回人/时间：保留第一次撤回的操作人，重传不会改写撤回痕迹。
   await db.run(
     'UPDATE scan_facts SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP(3)),revoked_by=COALESCE(revoked_by,?) WHERE id=?',
     [actor.username, scanFactId],
   );
+  // P24：原扫码事实撤回失效后自动关闭其待核对标记。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'scan_fact',
+    subjectId: scanFactId,
+    orderId,
+    actor,
+    note: '扫码记录已撤回',
+  });
 }
 
 async function applyRemove(
@@ -413,7 +472,15 @@ async function applyRemove(
     `UPDATE outbound_work_items SET status='revoked',revoke_reason=?,ended_by=?,ended_at=? WHERE id=?`,
     [reason, ctx.actor.username, now, itemId],
   );
-  await revokeFact(db, item.scanFactId, ctx.actor);
+  await revokeFact(db, ctx.orderId, item.scanFactId, ctx.actor);
+  // P24：作业项撤回后自动关闭其待核对标记（保留原项与撤回痕迹）。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'job_item',
+    subjectId: itemId,
+    orderId: ctx.orderId,
+    actor: ctx.actor,
+    note: '作业项已撤回',
+  });
   await insertEvent(db, {
     sessionId,
     orderId: ctx.orderId,
@@ -473,7 +540,15 @@ async function applyReplace(
     WHERE id=?`,
     [added.itemId, reason, ctx.actor.username, now, old.id],
   );
-  await revokeFact(db, old.scanFactId, ctx.actor);
+  await revokeFact(db, ctx.orderId, old.scanFactId, ctx.actor);
+  // P24：被替换作业项自动关闭待核对标记（原项与替换关系保留）。
+  await resolveSubjectReviewMarks(db, {
+    subjectKind: 'job_item',
+    subjectId: old.id,
+    orderId: ctx.orderId,
+    actor: ctx.actor,
+    note: '作业项已替换',
+  });
   await insertEvent(db, {
     sessionId,
     orderId: ctx.orderId,

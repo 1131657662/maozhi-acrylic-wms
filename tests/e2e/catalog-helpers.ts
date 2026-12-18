@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { createTestDatabase } from '../../scripts/mysql/test-database';
 import { seedDemo } from '../../apps/api/src/db/seed-test';
 import { createApp } from '../../apps/api/src/app';
@@ -34,6 +35,20 @@ test.beforeEach(async ({}, testInfo) => {
 });
 export const CATALOG_OWNER_CODE = 'DEMO-SUPPLIER';
 export const CATALOG_OWNER_NAME = '合成货主';
+/** P24 全页章节：`/catalog?manage=1&section=...`（不新增路由/侧栏）。 */
+export const CATALOG_MANAGE_SECTIONS = {
+  recovery: '恢复候选',
+  import: '导入与文件规则',
+  groups: '来源商品对应',
+  template: '模板预览与错误',
+  publish: '差异与发布',
+  correction: '纠错',
+  history: '版本历史',
+  handoff: '设备交接',
+  legacy: '历史全局目录',
+} as const;
+export type CatalogManageSection = keyof typeof CATALOG_MANAGE_SECTIONS;
+
 export async function loginCatalog(page: Page) {
   await page.goto('/user/login');
   await page.getByLabel('用户名', { exact: true }).fill('owner');
@@ -45,51 +60,101 @@ export async function loginCatalog(page: Page) {
   await expect(page.getByTestId('catalog-section-overview')).toBeVisible();
   await expect(page.getByTestId('catalog-manage-panel')).toHaveCount(0);
 }
-/** P11：上传/差异/发布/版本历史/交接/旧目录都在「管理目录」面板内（`?manage=1`）。 */
-export async function openCatalogManage(page: Page) {
+/** P24：管理目录为 `/catalog?manage=1` 应用主内容区全页（保留根 testid `catalog-manage-panel`）。 */
+export async function openCatalogManage(page: Page, section?: CatalogManageSection) {
   const panel = page.getByTestId('catalog-manage-panel');
-  if (!(await panel.isVisible())) await page.getByRole('button', { name: '管理目录', exact: true }).click();
+  // URL 已带 manage=1 时可能仍在首帧渲染：等待面板出现，不能因瞬时不可见而去找已被替换的「管理目录」按钮。
+  if (new URL(page.url()).searchParams.get('manage') !== '1') {
+    await page.getByRole('button', { name: '管理目录', exact: true }).click();
+  }
   await expect(panel).toBeVisible();
+  await expect(page.getByTestId('catalog-section-nav')).toBeVisible();
+  if (section) await openCatalogSection(page, section);
+  return panel;
+}
+/** 切换全页章节（`?section=`，可分享/浏览器后退恢复）。 */
+export async function openCatalogSection(page: Page, section: CatalogManageSection) {
+  const panel = await openCatalogManage(page);
+  const tab = panel.getByTestId('catalog-section-nav').getByRole('tab', {
+    name: CATALOG_MANAGE_SECTIONS[section],
+    exact: true,
+  });
+  // 默认章节 `import` 在 URL 中可省略 `section`；只有切换章节时才点击标签（antd Tabs 对当前标签不触发 onChange）。
+  const current = new URL(page.url()).searchParams.get('section') ?? 'import';
+  if (current !== section) await tab.click();
+  await expect(page.getByTestId(`catalog-section-${section}`).first()).toBeVisible();
+  const after = new URL(page.url()).searchParams.get('section');
+  if (after !== null) expect(after).toBe(section);
   return panel;
 }
 export async function closeCatalogManage(page: Page) {
   const panel = page.getByTestId('catalog-manage-panel');
   if (await panel.isVisible()) {
-    await page.getByRole('button', { name: '关闭管理目录', exact: true }).click();
+    await page.getByRole('button', { name: '返回查码', exact: true }).click();
     await expect(panel).toBeHidden();
+    await expect(page).not.toHaveURL(/manage=1/);
   }
 }
 export async function selectCatalogEncoding(page: Page, title = 'UTF-8') {
-  await openCatalogManage(page);
+  await openCatalogSection(page, 'import');
   await chooseCatalogEncoding(page, title);
 }
 async function chooseCatalogEncoding(page: Page, title = 'UTF-8') {
-  const display = page.getByTestId('catalog-section-upload').locator('.ant-select-content-value').first();
-  await expect(display).toBeVisible();
-  if ((await display.textContent())?.trim() === title) return;
-  await page.getByLabel('文件编码', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: title }).click();
-  await expect(display).toHaveText(title);
+  const upload = page.getByTestId('catalog-section-upload');
+  await expect(upload).toBeVisible();
+  const select = upload.locator('#catalog-upload-encoding');
+  await expect(select).toBeVisible();
+  await select.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: title }).first().click();
+  // antd 6 Select 的已选值无障碍文本在隐藏 span 中；以“下拉已关闭”确认选择完成即可。
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 }
 export async function uploadFile(page: Page, content: string) {
-  await openCatalogManage(page);
+  await openCatalogSection(page, 'import');
   await chooseCatalogEncoding(page);
   await page
+    .getByTestId('catalog-section-upload')
     .locator('input[type=file]')
     .setInputFiles({ name: 'sku.txt', mimeType: 'text/plain', buffer: Buffer.from(content) });
-  await page.getByRole('button', { name: '上传并检查' }).click();
+  await page.getByRole('button', { name: '上传并解析' }).click();
+}
+/** 上传任意文件（XLSX/CSV/TXT）不切换编码，供 P24 规则路径用例使用。 */
+export async function uploadCatalogFile(
+  page: Page,
+  file: { name: string; mimeType: string; buffer: Buffer },
+  options: { encoding?: string; scope?: 'full' | 'incremental' } = {},
+) {
+  await openCatalogSection(page, 'import');
+  if (options.encoding) await chooseCatalogEncoding(page, options.encoding);
+  if (options.scope) {
+    const radio = page.getByTestId('catalog-section-upload').getByRole('radio', {
+      name: options.scope === 'full' ? '完整目录' : '新增/修改',
+    });
+    await radio.check();
+  }
+  await page
+    .getByTestId('catalog-section-upload')
+    .locator('input[type=file]')
+    .setInputFiles(file);
+  await page.getByRole('button', { name: '上传并解析' }).click();
 }
 export async function publishFile(page: Page) {
-  await openCatalogManage(page);
-  await page.getByRole('button', { name: '发布整版', exact: true }).click();
-  await page.getByRole('button', { name: '确认发布整版', exact: true }).click();
+  await openCatalogSection(page, 'publish');
+  // 等待候选详情加载完成（发布态选择/发布按钮由服务端就绪情况决定）。
+  await expect(page.getByTestId('catalog-candidate')).toBeVisible();
+  const publish = page.getByRole('button', { name: '发布整版', exact: true });
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  const confirm = page.getByRole('dialog').filter({ hasText: '发布态' }).last();
+  await confirm.getByRole('button', { name: '确认发布整版', exact: true }).click();
 }
 export async function catalogShot(page: Page, name: string) {
+  mkdirSync('.local/evidence/p24/e2e', { recursive: true });
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
-      path: `.local/evidence/b1c1-${name}-${width}.png`,
+      path: `.local/evidence/p24/e2e/${name}-${width}.png`,
       fullPage: true,
       animations: 'disabled',
     });

@@ -99,9 +99,21 @@ async function originalContext(
   } catch (error) {
     if (
       error instanceof AppError &&
-      ['FACT_CONTEXT_REQUIRED', 'UNKNOWN_BARCODE', 'WEIGHT_MISMATCH', 'CATALOG_VERSION_UNAVAILABLE'].includes(
-        error.code,
-      )
+      [
+        'FACT_CONTEXT_REQUIRED',
+        'UNKNOWN_BARCODE',
+        'WEIGHT_MISMATCH',
+        'CATALOG_VERSION_UNAVAILABLE',
+        'CATALOG_SCAN_UNMAPPED',
+        'CATALOG_SCAN_AMBIGUOUS',
+        'CATALOG_MAPPING_TARGET_INVALID',
+        'CATALOG_CORRECTION_REQUIRED',
+        'BARCODE_OTHER_OWNER',
+        'OWNER_MISMATCH',
+        'PRODUCT_MISMATCH',
+        'LINE_ALREADY_CLOSED',
+        'CATALOG_REVIEW_REQUIRED',
+      ].includes(error.code)
     )
       return null;
     throw error;

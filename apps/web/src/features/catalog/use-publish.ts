@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { catalogPublishResultSchema, catalogUploadResultSchema, type CatalogVersion } from '@wms/contracts';
 import { ApiError, request } from '../../api/client';
-import { catalogKeys } from './keys';
+import { invalidateCatalogQueries } from './p24-command';
 
 export function usePublish(uploadId: string) {
   const client = useQueryClient();
@@ -13,7 +13,7 @@ export function usePublish(uploadId: string) {
         pending.current = { version: version.versionId, key: crypto.randomUUID() };
       await publishAndRecover(version, { key: pending.current.key, uploadId });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: catalogKeys._def }),
+    onSettled: () => invalidateCatalogQueries(client),
   });
 }
 async function publishAndRecover(version: CatalogVersion, input: { key: string; uploadId: string }) {

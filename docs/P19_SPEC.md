@@ -288,8 +288,10 @@
 
 ### 4.5 综合搜索、清单与匹配一致性
 
+> **P24-20 注记（2026-12-18 用户澄清；`DECISION_LOG` P24-20）**：①`master_products.code` 在非内部 UUID 时是真实商品编码（如 003/011/014；内部 UUID 表示未赋业务编码，不展示/不匹配）；`external_code` 是外部/业务编码，两者不同。②旧“不匹配内部 code”表述改为“**不匹配内部 UUID/货主编码；非内部 UUID 的真实商品编码可搜**”。③综合搜索新增固定字段键 `productCode`（标签“商品编码”，位于品名/型号之后、业务编码之前）；固定在搜索项下拉中可见可用，**不因货主能力字段配置隐藏**；只匹配非内部 UUID 的真实 `master_products.code`；占位改为“货主/品名/型号/商品编码，如 003 或 货主 003”；`searchFieldLabel`/综合搜索 chip 显示“商品编码”；命中高亮与库存查询/分桶/客户图/as-of/型号候选/清单同一生效条件；`keyword` 语义不变。**`productCode` 为固定业务字段（与 name/model/ownerName/warehouseName 同类）：始终参与 `all` 综合搜索且 `searchField=productCode` 始终允许，不受货主字段 visible/searchable 自定义权限关闭影响；不要求先选货主——未指定货主时按行匹配所有货主的真实商品编码（如 003/011/014 分属不同货主均可命中），指定货主时仍按原货主过滤；不写库存。** ④旧 P18/P19 历史测试规则按 P24-20 改写（保留历史行；原“searchText ACR-032 不匹配内部 code”失效，改为真实业务商品编码可命中，并补内部 UUID 负向断言）。
+
 1. 新增 canonical 搜索条件（`searchText/searchField/searchExact` 或等价命名，§5.2/§5.6），Web 列表、分仓、客户图、截止、清单解析共用同一归一化/分词/匹配实现；旧 `keyword`/`fragments`/`productList` 语义保留，不能改变旧 URL 结果含义；最终实现需在 API/契约写明两套参数关系。
-2. 归一化：Unicode NFKC、大小写不敏感、首尾去空白；不改变展示原文；高亮基于归一化命中、安全转义；不匹配内部 `code`/UUID/货主编码；受有效 `searchable`/可见权限约束；货主名、仓库名、品名、型号、业务编码、品类、包装、包装颜色、打包带颜色、单位、动态属性进入多字段搜索（字段是否可搜索以全局 AND 货主有效配置与已确认字段为准；`name/model/externalCode` 至少按现有规则可用）。
+2. 归一化：Unicode NFKC、大小写不敏感、首尾去空白；不改变展示原文；高亮基于归一化命中、安全转义；**不匹配内部 UUID/货主编码；非内部 UUID 的真实商品编码（`master_products.code`，如 003/011/014）可搜**；受有效 `searchable`/可见权限约束（**`productCode` 商品编码为固定可搜索业务字段，不因货主能力字段配置隐藏**）；货主名、仓库名、品名、型号、**商品编码（productCode）**、业务编码、品类、包装、包装颜色、打包带颜色、单位、动态属性进入多字段搜索（字段是否可搜索以全局 AND 货主有效配置与已确认字段为准；`name/model/productCode/externalCode` 按上述规则可用）。
 3. 分词：逗号/分号/顿号/换行/`|` 分组任选；组内空格片段同时满足（片段可命中不同字段，如「中新 003」= 货主中新 + 业务编码/型号 003）；精确模式整字段相等；单字段选择器将搜索限制在该字段。
 4. 交互：即时刷新（受控输入不因组合输入法误触发）、清空、字段选择、模糊/精确提示、粘贴多行转清单、唯一结果 Enter 加入统一已选、命中高亮；搜索范围占位文案准确（不再写「货主」却只查商品）。
 5. **清单解析（§5.3）不新增专用接口**，复用 `GET /api/v1/web/lists/stock` 的 `searchText/searchExact` 服务端匹配与全量分页（`pageSize` 分页循环直到 `rows >= total` 或不足一页），前端按货主+商品归并候选并逐项选择/排除；与搜索共用字段/归一化/分组；输入上限 200 项/每项长度按契约；单次结果不是前 200 行截断（服务端全量匹配）；选择/排除/去重/零库存/未找到状态按 §4.8；未解决阻断应用/合并/出图。
@@ -380,7 +382,7 @@
 |---|---|
 | `cells` | 可重复（或 JSON 数组，实现统一契约）；每项 `[ownerCode, warehouseCode, productCode]` 精确组合（URL 编码）；去重；单次最多 200 项；格式/长度/未知码 422 `STOCK_CELLS_INVALID`；与其它筛选 AND；不匹配内部模糊；返回精确行（含零库存）及缺失列表 |
 | `searchText` | 综合搜索原文；与 `searchField/searchExact` 配套；与旧 `keyword/fragments` 并存且语义独立（旧参数不变）；≤200 字符；归一化 NFKC/大小写；逗号等分组、空格 AND |
-| `searchField` | 可选字段键（`all` 默认；允许的显示/可搜索字段）；未知/不可搜索 422 `OWNER_FIELD_NOT_SEARCHABLE`/`STOCK_QUERY_INVALID` |
+| `searchField` | 可选字段键（`all` 默认；允许的显示/可搜索字段）；**含固定字段键 `productCode`（商品编码；位于搜索项中品名/型号之后、业务编码之前；固定可见可用、不因货主能力字段配置隐藏；与 name/model/ownerName/warehouseName 同类固定字段，始终参与 `all` 且 `searchField=productCode` 始终允许，不受货主字段 visible/searchable 关闭影响；只匹配非内部 UUID 的真实 `master_products.code`，不匹配内部 UUID/货主编码；不要求先选货主，未指定货主时按行匹配所有货主的真实商品编码如 003/011/014，指定货主时仍按原货主过滤；覆盖库存查询/分桶/客户图/as-of/型号候选/清单）**；未知/不可搜索 422 `OWNER_FIELD_NOT_SEARCHABLE`/`STOCK_QUERY_INVALID`；`keyword` 旧语义不变 |
 | `searchExact` | 布尔；整字段精确；仅作用于 `searchText` |
 | `split` | 取消单货主单商品限制；保留枚举校验与层/权限约束；服务端分组键+去重；非法 422 |
 

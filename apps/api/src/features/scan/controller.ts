@@ -23,6 +23,7 @@ export function scanController(db: Database) {
       const input = scanRequestSchema.parse(req.body);
       const current = 'schemaVersion' in input;
       const fact = current ? input.fact : input;
+      const context = current && input.context ? input.context : undefined;
       if (!current) await noteLegacyClient(db, `device:${fact.deviceId}`);
       ok(
         res,
@@ -31,7 +32,7 @@ export function scanController(db: Database) {
             planId: idSchema.parse(req.params.id),
             fact,
             actor: actorFrom(res),
-            ...(current ? { context: input.context } : {}),
+            ...(context ? { context } : {}),
           }),
         ),
       );

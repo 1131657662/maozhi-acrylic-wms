@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { scanContextInputSchema } from './scan-context.ts';
 import { plannedWeightGramsSchema } from './outbound-plan.ts';
 import { correctionSummarySchema } from './corrections.ts';
-import { scanSourceSchema, scanAttributionSchema } from './scan-workbench.ts';
+import { scanSourceSchema, scanAttributionSchema, scanBarcodeSchema } from './scan-workbench.ts';
 import { customFieldsValueSchema } from './custom-fields.ts';
 import { accountRoleSchema } from './identity.ts';
 import { lineMeasureResponseShape } from './line-measure.ts';
@@ -18,6 +18,7 @@ export * from './catalog-query.ts';
 export * from './catalog-owner.ts';
 export * from './owner-capability.ts';
 export * from './scan-context.ts';
+export * from './scan-review.ts';
 export * from './handoff.ts';
 export * from './inventory-posting.ts';
 export * from './document-numbering.ts';
@@ -101,7 +102,7 @@ export const lineSchema = z.object({
 });
 export const factInputSchema = z.strictObject({
   id: z.uuid(),
-  barcode: idSchema,
+  barcode: scanBarcodeSchema,
   weightGrams: gramsSchema,
   catalogVersion: z.number().int().positive().max(2_147_483_647),
   weightSource: z.literal('catalog'),
@@ -117,10 +118,19 @@ export const factSchema = factInputSchema.extend({
   receivedAt: z.string(),
   productCode: z.string().optional(),
   productName: z.string().optional(),
+  /** P24：待核对事实仍保留原记录；pending 时从有效扫码/装车统计排除，详情可见原因。 */
+  reviewStatus: z.literal('pending').nullable().optional(),
+  reviewReasons: z.array(z.string()).optional(),
+  reviewNote: z.string().nullable().optional(),
 });
 export const scanRequestSchema = z.union([
   factInputSchema.extend({ catalogVersion: z.literal(1) }),
-  z.strictObject({ schemaVersion: z.literal(2), fact: factInputSchema, context: scanContextInputSchema }),
+  z.strictObject({
+    schemaVersion: z.literal(2),
+    fact: factInputSchema,
+    /** P24：无可靠原行/未选行时允许省略或 null；服务端保存 fact 并标待核对，不自动挂行。 */
+    context: scanContextInputSchema.nullable().optional(),
+  }),
 ]);
 // P12-1：离线队列按创建账号归属；同一事实 UUID 不能由其他账号补传。
 export const SCAN_FACT_TEXT = {
@@ -252,6 +262,8 @@ export * from './numbering-policy.ts';
 export * from './business-labels.ts';
 export * from './catalog-exports.ts';
 export * from './catalog-candidates.ts';
+export * from './catalog-p24-common.ts';
+export * from './catalog-p24.ts';
 export * from './workbench.ts';
 export * from './workbench-copy.ts';
 export * from './analysis.ts';

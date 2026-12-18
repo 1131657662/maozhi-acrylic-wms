@@ -1,4 +1,5 @@
 import {
+  isInternalProductCode,
   STOCK_CELLS_MAX,
   stockCellSelectionKey,
   stockSearchFieldValid,
@@ -13,8 +14,9 @@ import { fieldAllowed, type FieldPermissions } from './owner-field-access.ts';
  * - 归一化：Unicode NFKC + 大小写不敏感 + 首尾去空白；
  * - 分组：逗号/分号/顿号/换行/竖线分隔任选一组；组内空格片段同时满足（AND）；
  * - 精确模式：整字段相等；
- * - 只匹配业务展示字段（品名/型号/业务编码/品类/包装/包装颜色/打包带颜色/单位/动态属性/货主/仓库），
- *   不匹配内部 `code`/UUID/货主编码；字段命中受有效货主字段权限（searchable）约束。
+ * - 只匹配业务展示字段（品名/型号/真实业务商品编码/业务编码/品类/包装/包装颜色/打包带颜色/单位/动态属性/货主/仓库），
+ *   不匹配内部 UUID 形态的商品 code、货主编码或内部键；字段命中受有效货主字段权限（searchable）约束。
+ *   「商品编码」productCode 是固定业务字段（如 003/ACR-032），不受货主自定义字段权限关闭。
  */
 
 export function stockCellKey(cell: StockCellKey): string {
@@ -256,6 +258,8 @@ export async function loadStockProductAttributes(
 export interface StockSearchRecord {
   ownerName: string;
   warehouseName: string;
+  /** 真实业务商品编码（master_products.code）；内部 UUID 命中时按内部键处理，不参与匹配。 */
+  productCode: string;
   productName: string;
   productModel: string | null;
   externalCode: string | null;
@@ -271,6 +275,10 @@ export function searchFieldValues(record: StockSearchRecord, fieldKey: string): 
       return [record.productName];
     case 'model':
       return [record.productModel ?? ''];
+    case 'productCode':
+      return isInternalProductCode(record.productCode) || !record.productCode?.trim()
+        ? []
+        : [record.productCode];
     case 'externalCode':
       return [record.externalCode ?? ''];
     case 'categoryCode':
@@ -321,9 +329,9 @@ export function matchesStockSearch(
   );
 }
 
-/** 默认「综合搜索」参与字段（受有效货主字段 searchable 约束；不含内部 code/UUID/货主编码）。 */
+/** 默认「综合搜索」参与字段（受有效货主字段 searchable 约束；含固定业务字段 productCode，不含内部 UUID/货主编码）。 */
 export function searchableFieldKeys(permissions: FieldPermissions): string[] {
-  const keys = ['name', 'model', 'ownerName', 'warehouseName'];
+  const keys = ['name', 'model', 'productCode', 'ownerName', 'warehouseName'];
   const searchable = (key: string) =>
     fieldAllowed(permissions, 'visible', key) && fieldAllowed(permissions, 'searchable', key);
   for (const key of ['externalCode', 'categoryCode', 'packageType', 'packageColor', 'strapColor', 'unit'])
@@ -338,7 +346,7 @@ export function searchableFieldKeys(permissions: FieldPermissions): string[] {
 export function searchFieldAllowed(permissions: FieldPermissions, fieldKey: string): boolean {
   if (!stockSearchFieldValid(fieldKey)) return false;
   if (fieldKey === 'all') return true;
-  if (['name', 'model', 'ownerName', 'warehouseName'].includes(fieldKey)) return true;
+  if (['name', 'model', 'productCode', 'ownerName', 'warehouseName'].includes(fieldKey)) return true;
   const searchable = (key: string) =>
     fieldAllowed(permissions, 'visible', key) && fieldAllowed(permissions, 'searchable', key);
   if (fieldKey === 'packagingTrait') return searchable('packageType');
@@ -357,6 +365,7 @@ export const STOCK_STRUCTURED_FILTER_FIELDS = {
 /** 搜索字段的显示中文名（错误提示用，不暴露字段键）。 */
 export function searchFieldLabel(fieldKey: string): string {
   const labels: Record<string, string> = {
+    productCode: '商品编码',
     externalCode: '业务商品编码',
     categoryCode: '品类',
     packageType: '包装',

@@ -20,7 +20,7 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
     for (const line of order.lines) {
       const row = meta.get(line.id)!;
       const buckets =
-        row.measureMode === 'piece_weight'
+        row.measureMode === 'piece_weight' && (row.ownerCode == null || row.ownerCode === ownerCode)
           ? (
               await getBuckets(
                 tx,

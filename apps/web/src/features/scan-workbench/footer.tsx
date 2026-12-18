@@ -22,9 +22,11 @@ export function CountingFooter({
   const download = useScanExport(order.id, order.orderNo);
   const [prefilling, setPrefilling] = useState(false);
   const editable = order.status === 'open';
-  const latest = [...order.facts].sort(
+  const latest = order.facts
+    .filter((fact) => fact.reviewStatus !== 'pending')
+    .sort(
     (a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id),
-  )[0];
+    )[0];
   async function fill() {
     setPrefilling(true);
     try {

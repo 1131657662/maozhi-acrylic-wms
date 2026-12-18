@@ -111,7 +111,8 @@
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/outbound-shipping-confirm.spec.ts",
-      "tests/e2e/shipment-ui.spec.ts"
+      "tests/e2e/shipment-ui.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
     ],
     "apps/web/src/features/cycle-count/": [
       "tests/e2e/cycle-count-detail.spec.ts",
@@ -130,7 +131,8 @@
       "tests/e2e/p5-1-trips-plan.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/shipment-layout.spec.ts",
-      "tests/e2e/shipment-ui.spec.ts"
+      "tests/e2e/shipment-ui.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
     ],
     "apps/web/src/features/reports/": [
       "tests/e2e/list-default-view.spec.ts",
@@ -164,7 +166,8 @@
       "tests/e2e/stock-p20.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts",
-      "tests/e2e/stock-three-pages.spec.ts"
+      "tests/e2e/stock-three-pages.spec.ts",
+      "tests/e2e/p24-stock-search.spec.ts"
     ],
     "apps/web/config/routes.ts": [
       "tests/e2e/p5-2-owner-statements.spec.ts",
@@ -187,6 +190,8 @@
       "tests/e2e/catalog-exports.spec.ts",
       "tests/e2e/catalog-handoff.spec.ts",
       "tests/e2e/catalog-p23.spec.ts",
+      "tests/e2e/catalog-p24-flow.spec.ts",
+      "tests/e2e/catalog-p24-ui.spec.ts",
       "tests/e2e/catalog-query.spec.ts",
       "tests/e2e/catalog-ui-states.spec.ts",
       "tests/e2e/catalog-upload-errors.spec.ts",
@@ -259,7 +264,8 @@
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/web-list-preferences.spec.ts",
       "tests/e2e/web-list-states.spec.ts",
-      "tests/e2e/web-lists.spec.ts"
+      "tests/e2e/web-lists.spec.ts",
+      "tests/e2e/p24-stock-search.spec.ts"
     ],
     "apps/web/src/features/accounting-periods/": [
       "tests/e2e/p5-2-owner-statements.spec.ts",
@@ -276,7 +282,8 @@
     "apps/web/src/features/scan-workbench/": [
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/scan-paste-retry.spec.ts",
-      "tests/e2e/scan-workbench.spec.ts"
+      "tests/e2e/scan-workbench.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
     ],
     "apps/web/src/features/web-exports/": ["tests/e2e/custom-field-search.spec.ts", "tests/e2e/web-exports.spec.ts"],
     "apps/web/src/features/web-lists/": [
@@ -408,6 +415,8 @@
       "tests/e2e/catalog-exports.spec.ts",
       "tests/e2e/catalog-handoff.spec.ts",
       "tests/e2e/catalog-p23.spec.ts",
+      "tests/e2e/catalog-p24-flow.spec.ts",
+      "tests/e2e/catalog-p24-ui.spec.ts",
       "tests/e2e/catalog-query.spec.ts",
       "tests/e2e/catalog-ui-states.spec.ts",
       "tests/e2e/catalog-upload-errors.spec.ts",
@@ -469,7 +478,8 @@
       "tests/e2e/stock-aging-summary.spec.ts",
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
-      "tests/e2e/stock-source.spec.ts"
+      "tests/e2e/stock-source.spec.ts",
+      "tests/e2e/p24-stock-search.spec.ts"
     ],
     "apps/api/src/features/list-preferences/": [
       "tests/e2e/b6b-preferences.spec.ts",
@@ -524,7 +534,8 @@
       "tests/e2e/shipment-layout.spec.ts",
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/outbound-shipping-confirm.spec.ts",
-      "tests/e2e/shipment-ui.spec.ts"
+      "tests/e2e/shipment-ui.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
     ],
     "apps/api/src/features/trips/": [
       "tests/e2e/outbound-object.spec.ts",
@@ -550,13 +561,22 @@
       "tests/e2e/reports-variance.spec.ts",
       "tests/e2e/reports.spec.ts"
     ],
-    "apps/api/src/features/scan/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
-    "apps/api/src/features/scan-workbench/": ["tests/e2e/scan-paste-retry.spec.ts", "tests/e2e/scan-workbench.spec.ts"],
+    "apps/api/src/features/scan/": [
+      "tests/e2e/scan-paste-retry.spec.ts",
+      "tests/e2e/scan-workbench.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
+    ],
+    "apps/api/src/features/scan-workbench/": [
+      "tests/e2e/scan-paste-retry.spec.ts",
+      "tests/e2e/scan-workbench.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
+    ],
     "apps/api/src/features/work-list/": [
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
       "tests/e2e/outbound-work-list.spec.ts",
-      "tests/e2e/outbound.spec.ts"
+      "tests/e2e/outbound.spec.ts",
+      "tests/e2e/p24-scan-offline.spec.ts"
     ],
     "apps/api/src/features/shipments/": [
       "tests/e2e/multiple-shipments.spec.ts",
@@ -595,7 +615,8 @@
       "tests/e2e/b6b-preferences.spec.ts",
       "tests/e2e/web-list-preferences.spec.ts",
       "tests/e2e/web-list-states.spec.ts",
-      "tests/e2e/web-lists.spec.ts"
+      "tests/e2e/web-lists.spec.ts",
+      "tests/e2e/p24-stock-search.spec.ts"
     ],
     "apps/api/src/features/workbench/": [
       "tests/e2e/workbench-density.spec.ts",

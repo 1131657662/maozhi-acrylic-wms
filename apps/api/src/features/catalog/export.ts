@@ -10,10 +10,12 @@ import { AppError } from '../../shared/errors.ts';
 import { assertOwnerCatalogReady, head, entryRow, ownerHead } from './repository.ts';
 import { XlsxWriter } from '../web-exports/writer.ts';
 import type { XlsxField } from '../web-exports/xlsx-config.ts';
+import { businessProductCode } from './p24/products.ts';
 
 const fields: XlsxField[] = [
   { key: 'barcode', label: catalogExportCopy.barcode, width: 28, type: 'text' },
   { key: 'sourceSpec', label: catalogExportCopy.spec, width: 48, type: 'text' },
+  { key: 'productCode', label: catalogExportCopy.productCode, width: 20, type: 'text' },
   { key: 'weightGrams', label: catalogExportCopy.weight, width: 20, type: 'kilograms', total: false },
   { key: 'version', label: catalogExportCopy.version, width: 16, type: 'text' },
 ];
@@ -32,8 +34,10 @@ async function appendCatalog(db: Database, writer: XlsxWriter, input: CatalogExp
     processed = 0;
   while (true) {
     const rows = await db.all(
-      `SELECT * FROM catalog_entries WHERE version_id=?${filter.clause}
-      AND barcode>? ORDER BY barcode LIMIT ?`,
+      `SELECT e.*,p.code AS current_product_code FROM catalog_entries e
+      LEFT JOIN master_products p ON p.id=e.product_id
+      WHERE e.version_id=?${filter.clause}
+      AND e.barcode>? ORDER BY e.barcode LIMIT ?`,
       [input.versionId, ...filter.params, after, CATALOG_READ_BATCH_SIZE],
     );
     if (!rows.length) return processed;
@@ -41,6 +45,10 @@ async function appendCatalog(db: Database, writer: XlsxWriter, input: CatalogExp
       const entry = entryRow(row);
       writer.append({
         ...entry,
+        productCode:
+          businessProductCode(entry.productCodeSnapshot) ??
+          businessProductCode(row.current_product_code == null ? null : String(row.current_product_code)) ??
+          catalogExportCopy.noProductCode,
         sourceSpec: entry.sourceSpec ?? catalogExportCopy.noSpec,
         version: catalogExportCopy.versionLabel(input.versionId),
       });

@@ -7,6 +7,9 @@ import {
   scanCandidateQuerySchema,
   scanCandidateCheckInputSchema,
   sessionSchema,
+  orderReviewMarksQuerySchema,
+  ownerReviewMarksQuerySchema,
+  reviewMarkDecisionInputSchema,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok, requireChannel } from '../../middleware/http.ts';
@@ -16,6 +19,11 @@ import { addScanBatch } from './batch.ts';
 import { revokeScanRecord } from './revoke.ts';
 import { scanCandidates, scanSummary } from './queries.ts';
 import { scanCandidateCheck } from './check.ts';
+import {
+  closeReviewMark,
+  listOrderReviewMarks,
+  listOwnerReviewMarks,
+} from '../scan/review-actions.ts';
 
 // 批量候选校验是只读接口：与逐条 GET 一致，只要求登录 Web 渠道，不要求同源写校验。
 const webRead: RequestHandler = (req, res, next) => {
@@ -80,6 +88,31 @@ export function scanWorkbenchRouter(db: Database, origins: string[]) {
         actorFrom(res),
       ),
     );
+  });
+  // P24 待核对闭环：按单据/货主查看待核对标记，Web 登录态（operator/admin）手动 resolved/dismissed。
+  router.get('/outbound/:id/review-marks', web, async (req, res) => {
+    ok(
+      res,
+      await listOrderReviewMarks(
+        db,
+        idSchema.parse(req.params.id),
+        orderReviewMarksQuerySchema.parse(req.query),
+      ),
+    );
+  });
+  router.post('/outbound/:id/review-marks/:markId/close', web, async (req, res) => {
+    ok(
+      res,
+      await closeReviewMark(db, {
+        orderId: idSchema.parse(req.params.id),
+        markId: z.string().regex(/^\d+$/).max(20).parse(req.params.markId),
+        decision: reviewMarkDecisionInputSchema.parse(req.body),
+        actor: actorFrom(res),
+      }),
+    );
+  });
+  router.get('/catalog/review-marks', web, async (req, res) => {
+    ok(res, await listOwnerReviewMarks(db, ownerReviewMarksQuerySchema.parse(req.query)));
   });
   return router;
 }

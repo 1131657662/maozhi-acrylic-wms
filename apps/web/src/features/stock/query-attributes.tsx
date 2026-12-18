@@ -185,6 +185,7 @@ export const SEARCH_FIELD_OPTIONS: { value: string; label: string }[] = [
   { value: 'warehouseName', label: copy.search.fieldWarehouse },
   { value: 'name', label: copy.search.fieldName },
   { value: 'model', label: copy.search.fieldModel },
+  { value: 'productCode', label: copy.search.fieldProductCode },
   { value: 'externalCode', label: copy.search.fieldExternalCode },
   { value: 'categoryCode', label: copy.search.fieldCategory },
   { value: 'packageType', label: copy.search.fieldPackage },
@@ -629,6 +630,8 @@ function useSearchFieldOptions(ownerCode: string | undefined): { value: string; 
     const effectiveFields = new Map((effective.data?.fields ?? []).map((field) => [field.fieldKey, field]));
     const base = SEARCH_FIELD_OPTIONS.filter((option) => {
       if (option.value === 'all') return true;
+      // 商品编码是库存列表固定可搜索身份项（非内部 UUID），不因货主能力配置被隐藏。
+      if (option.value === 'productCode') return true;
       const field = effectiveFields.get(option.value);
       return !field || (field.visible && field.searchable);
     });

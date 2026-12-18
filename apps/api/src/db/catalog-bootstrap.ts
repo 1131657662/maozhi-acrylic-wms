@@ -39,6 +39,11 @@ async function legacySeed(db: Database, entries: CatalogEntry[]): Promise<void> 
   for (const e of entries)
     await db.run(
       'INSERT INTO scan_catalog(barcode,product_code,weight_tonnes,catalog_version,source_spec) VALUES(?,?,?,1,?)',
-      [e.barcode, e.legacyProductCode, gramsToDecimal(e.weightGrams), e.sourceSpec],
+      [
+        e.barcode,
+        e.legacyProductCode,
+        gramsToDecimal(e.weightGrams ?? (() => { throw new Error('旧全局目录条目必须包含重量'); })()),
+        e.sourceSpec,
+      ],
     );
 }

@@ -48,6 +48,7 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     const before = await fingerprint();
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    await migrateDown(c.db); // 062 P24 目录（空表、旧库无 P24 字段）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(c.db); // 059 P12-1 小程序绑定（空表）
@@ -57,6 +58,7 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     await migrateDown(c.db); // 055 P5-3 货主作业设置（空表）
     await migrateDown(c.db); // 054 P5-2 月单/趟级更正链（空表）
     assert.equal(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"), undefined);
+    assert.equal(await c.db.get("SHOW TABLES LIKE 'catalog_import_rules'"), undefined);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trips'"));
     assert.ok(await c.db.get("SHOW TABLES LIKE 'accounting_periods'"));
     assert.deepEqual(await fingerprint(), before);

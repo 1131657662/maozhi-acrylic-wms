@@ -325,7 +325,12 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       sorter: true,
       // 历史人工编码默认隐藏，列设置开启后才显示；导出仍保留编码列。
       hideInTable: true,
-      render: (_, row) => (isInternalProductCode(row.productCode) ? '—' : row.productCode),
+      render: (_, row) =>
+        isInternalProductCode(row.productCode) ? (
+          '—'
+        ) : (
+          <Highlighted text={row.productCode} search={highlightFor('productCode')} />
+        ),
     },
     {
       title: '操作',

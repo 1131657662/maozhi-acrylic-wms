@@ -19,7 +19,8 @@ class B1c2DeviceTest {
     private fun db(): AppStore {
         check(context.packageName == "cn.maozhi.wms.pda.b1c2test.debug")
         WorkManager.getInstance(context).cancelUniqueWork("scan-upload").result.get()
-        return Room.databaseBuilder(context, AppStore::class.java, "maozhi-scan.db").addMigrations(CatalogMigration).build()
+        return Room.databaseBuilder(context, AppStore::class.java, "maozhi-scan.db")
+            .addMigrations(CatalogMigration, CatalogMigrationV3).build()
     }
     private fun login(session: SessionStore): ApiClient {
         session.endpoint = "http://127.0.0.1:4310"

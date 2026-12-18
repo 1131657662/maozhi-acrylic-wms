@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, closeCatalogManage, loginCatalog, openCatalogManage, publishFile, uploadFile } from './catalog-helpers';
+import {
+  expect,
+  test,
+  closeCatalogManage,
+  loginCatalog,
+  openCatalogManage,
+  openCatalogSection,
+  publishFile,
+  uploadFile,
+  CATALOG_MANAGE_SECTIONS,
+} from './catalog-helpers';
 import type { Page } from '@playwright/test';
 
 const API = '/api/v1';
@@ -88,12 +98,14 @@ test('P23-03/16 查码状态机、同码重查、81 字符与 1280 首屏几何'
   // 命中与首屏几何（1280×800）：输入框和结果都要在视口内。
   await lookupInput.fill('TRACE-BARCODE-001');
   await lookupInput.press('Enter');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toBeVisible();
+  // P24 §10.2/P24-10/11：兼容上传未映射条码仅资料/参考重量，不能作为有效扫码项。
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toBeVisible();
+  await expect(lookup.getByText('不能作为有效扫码项', { exact: true })).toBeVisible();
   await expect(lookup.getByText('300.000 千克', { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => window.scrollTo(0, 0));
   const inputBox = await lookupInput.boundingBox();
-  const hitBox = await lookup.getByText('当前目录有效', { exact: true }).boundingBox();
+  const hitBox = await lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true }).boundingBox();
   const weightBox = await lookup.getByText('300.000 千克', { exact: true }).boundingBox();
   const lookupCardBox = await lookup.boundingBox();
   expect(inputBox).not.toBeNull();
@@ -313,24 +325,30 @@ test('P23-13 管理目录 B：章节、两范围、发布确认含货主/原版/
   await uploadFile(page, 'P23 MANAGE SPEC MANAGE-P23-001 300.0');
   const panel = await openCatalogManage(page);
   await expect(panel.getByTestId('catalog-section-nav')).toBeVisible();
-  for (const label of ['上传候选', '候选差异', '版本历史', '设备交接', '历史全局目录']) {
-    await expect(panel.getByRole('button', { name: `跳转到${label}`, exact: true })).toBeVisible();
-  }
+  // P24：全页章节导航（恢复候选 → 导入与文件规则 → 来源商品对应 → 模板 → 差异与发布 → 纠错 → 版本历史 → 设备交接 → 旧全局目录）。
+  await expect(panel.getByTestId('catalog-section-nav').getByRole('tab')).toHaveText(
+    Object.values(CATALOG_MANAGE_SECTIONS),
+  );
   await expect(page.getByTestId('candidate-handoff-evidence')).toContainText('本货主候选交接证据（基准版本）');
+  await openCatalogSection(page, 'handoff');
   await expect(panel.getByText('全局设备交接（不按货主隔离）', { exact: true })).toBeVisible();
   // F-01：handoff API ISO（UTC 10:00）在 Asia/Shanghai 显示 18:00，不差 8 小时。
   await expect(panel.getByText(/2026-12-17 18:00:00/)).toBeVisible();
+  await openCatalogSection(page, 'legacy');
   await panel.getByText('历史全局目录（只读）', { exact: true }).click();
   await expect(panel.getByText(/不继承旧归属/).first()).toBeVisible();
   await expect(panel.getByText(/不用于新上传/).first()).toBeVisible();
+  await openCatalogSection(page, 'publish');
   await page.getByRole('button', { name: '发布整版', exact: true }).click();
   const confirm = page.getByRole('dialog').filter({ hasText: '原版：' });
   await expect(confirm).toContainText('合成货主');
   await expect(confirm).toContainText('原版：');
   await expect(confirm).toContainText('目标版：');
   await expect(confirm).toContainText('变更：');
+  await expect(confirm).toContainText('发布态：参考资料目录');
+  await expect(confirm).toContainText('未映射条码');
   await expect(confirm).toContainText('候选不会改变当前查询');
-  await expect(confirm).toContainText('已有扫码记录仍保留原重量和版本');
+  await expect(confirm).toContainText('已有扫码记录保留原重量与版本');
   await page.getByRole('button', { name: '返回核对', exact: true }).click();
   await closeCatalogManage(page);
   // 取消后当前目录仍为发布前版本（候选未改变当前查询）。
@@ -362,6 +380,7 @@ test('P23 A-01 停用货主时门禁/入口一致：不显示可发布，上传�
   await expect(panel.locator('input[type=file]')).toBeDisabled();
   await expect(panel.getByText(/货主已停用，不能上传、复制或发布目录/).first()).toBeVisible();
   // A-01 复制入口同样守卫（不改变权限/动作，只禁用并显示原因）。
+  await openCatalogSection(page, 'legacy');
   await panel.getByText('历史全局目录（只读）', { exact: true }).click();
   await expect(panel.getByRole('button', { name: /复制到/ }).first()).toBeDisabled();
 });
@@ -372,12 +391,11 @@ test('P23 F-02 管理目录顶部候选状态随发布/放弃/重复上传同步
   const panel = await openCatalogManage(page);
   await expect(panel.getByText(/候选进行中/)).toBeVisible();
   await publishFile(page);
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(/候选进行中/)).toHaveCount(0);
-  await expect(panel.getByText(/待发布/)).toHaveCount(0);
   // 重复上传已发布内容：不得显示“候选进行中”。
   await uploadFile(page, 'P23 STATE SPEC STATE-BAR-001 300.0');
-  await expect(page.getByText('与 v1 内容一致', { exact: true })).toBeVisible();
+  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(/候选进行中/)).toHaveCount(0);
   // 新候选后放弃：顶部候选标签同步消失。
   await uploadFile(page, 'P23 STATE SPEC STATE-BAR-002 301.0');
@@ -413,7 +431,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   const searchCard = page.getByTestId('catalog-directory-search');
   await lookupInput.fill('SWITCH-P23-001');
   await lookupInput.press('Enter');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toBeVisible();
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toBeVisible();
   await searchInput.fill('SWITCH-P23-001');
   await searchInput.press('Enter');
   await expect(searchCard.getByRole('table').getByText('SWITCH-P23-001')).toBeVisible();
@@ -426,7 +444,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`owner=${ownerCode}`));
   await expect(lookupInput).toHaveValue('');
   await expect(searchInput).toHaveValue('');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toHaveCount(0);
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toHaveCount(0);
   await expect(searchCard.getByRole('table')).toHaveCount(0);
   // 回切已缓存货主：同样从干净状态开始，不恢复旧草稿/搜索/结果。
   await page.getByLabel('货主', { exact: true }).click();
@@ -435,7 +453,7 @@ test('P23-04 换货主清空草稿/搜索与缓存回切', async ({ page }) => {
   await expect(page.getByTestId('catalog-section-overview')).toContainText('当前版本 v1');
   await expect(lookupInput).toHaveValue('');
   await expect(searchInput).toHaveValue('');
-  await expect(lookup.getByText('当前目录有效', { exact: true })).toHaveCount(0);
+  await expect(lookup.getByText('未映射商品（仅资料，不能作为有效扫码项）', { exact: true })).toHaveCount(0);
 });
 
 test('P23 M-01 多货主映射口径：同码各自映射、前缀 003 不推断、legacy 复制不继承旧归属', async ({

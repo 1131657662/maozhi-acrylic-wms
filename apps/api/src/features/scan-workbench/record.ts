@@ -5,7 +5,6 @@ import type { Actor } from '../../shared/audit.ts';
 import { lockPlan } from '../../shared/command.ts';
 import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
-import { decimalToGrams } from '../../db/weight.ts';
 import { recordFact } from '../scan/service.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { writeLine, barcodeEntry } from './catalog.ts';
@@ -71,7 +70,7 @@ export async function addScanRecord(
         id: recordId,
         barcode: entry.barcode,
         catalogVersion: catalog.versionId,
-        weightGrams: decimalToGrams(catalog.weightTonnes),
+        weightGrams: catalog.weightGrams,
         weightSource: 'catalog',
         deviceId: 'web-counting',
         scannedAt: new Date().toISOString(),

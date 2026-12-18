@@ -10,8 +10,14 @@ import {
 import { request } from '../../api/client';
 
 export function fetchCandidates(id: string, query: ScanCandidateQuery) {
+  const params: Record<string, string> = {
+    query: query.query,
+    productCode: query.productCode,
+    page: String(query.page),
+  };
+  if (query.lineId) params.lineId = query.lineId;
   return request(
-    `/outbound/${id}/scan-candidates?${new URLSearchParams({ ...query, page: String(query.page) })}`,
+    `/outbound/${id}/scan-candidates?${new URLSearchParams(params)}`,
     scanCandidatesSchema,
   );
 }

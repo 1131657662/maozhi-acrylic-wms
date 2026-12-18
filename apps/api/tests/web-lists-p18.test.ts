@@ -160,6 +160,50 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
        VALUES('ACR-NOSTOCK',UUID(),'DEMO-SUPPLIER','无库存款',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
         NULL,'型号-N','EXT-N',0,1,'legacy')`,
     );
+    // P24 修正：真实业务商品编码（中新 003/ACR-032）参与综合搜索；内部 UUID 商品 code 不参与。
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,
+        model,external_code,source_del_flag,inventory_eligible,origin_kind)
+       VALUES('003',UUID(),'DEMO-SUPPLIER','中新 003 腈纶',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
+        NULL,'规格 003','EXT-003',0,1,'legacy')`,
+    );
+    const product003 = await context.db.get("SELECT id FROM master_products WHERE code='003'");
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','DEMO-SUPPLIER','003',?,2,'0.6050',0)`,
+      [String(product003!.id)],
+    );
+    const internalCode = randomUUID();
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,
+        model,external_code,source_del_flag,inventory_eligible,origin_kind)
+       VALUES(?,'${randomUUID()}','DEMO-SUPPLIER','内部编码商品',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
+        NULL,'型号-内','EXT-内',0,1,'legacy')`,
+      [internalCode],
+    );
+    const internalProduct = await context.db.get('SELECT id FROM master_products WHERE code=?', [internalCode]);
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','DEMO-SUPPLIER',?,?,1,'0.1000',0)`,
+      [internalCode, String(internalProduct!.id)],
+    );
+    // 第二个货主的真实业务商品编码 011：不指定货主的综合搜索也必须命中。
+    await context.db.run(
+      `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag,is_default)
+       VALUES('S9002','第二货主',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0,0)`,
+    );
+    await context.db.run(
+      `INSERT INTO master_products(code,id,owner_code,name,active,created_at,updated_at,source_kind,source_model,
+        model,external_code,source_del_flag,inventory_eligible,origin_kind)
+       VALUES('011',UUID(),'S9002','第二货主 011 腈纶',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',
+        NULL,'规格 011','EXT-011',0,1,'legacy')`,
+    );
+    const product011 = await context.db.get("SELECT id FROM master_products WHERE code='011'");
+    await context.db.run(
+      `INSERT INTO stock_aggregate(warehouse_code,owner_code,product_code,product_id,packages,weight_tonnes,source_del_flag)
+       VALUES('DEMO-WH','S9002','011',?,1,'0.3000',0)`,
+      [String(product011!.id)],
+    );
     const before = await fingerprint(context.db);
     // cells：精确命中（含零库存行）、当前库存数据集缺失（内部定位键）与未知码 422。
     const zeroCell = JSON.stringify(['DEMO-SUPPLIER', 'DEMO-WH', 'ACR-033']);
@@ -297,7 +341,7 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
       .expect(422);
     assert.equal(tooMany.body.code, 'STOCK_CELLS_INVALID');
 
-    // 综合搜索：NFKC/大小写/空格 AND/字段选择/精确；受字段权限；不匹配内部 code。
+    // 综合搜索：NFKC/大小写/空格 AND/字段选择/精确；受字段权限；真实业务商品编码可搜、内部 UUID 不匹配。
     assert.equal((await stockList(context, { searchText: '169 3.3' })).total, 1);
     assert.equal((await stockList(context, { searchText: '１６９　３．３' })).total, 1, '全角归一化');
     assert.equal((await stockList(context, { searchText: 'ext-032' })).total, 1, '大小写不敏感');
@@ -321,7 +365,62 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
     assert.ok(multiField.items.every((row) => row.productCode === 'ACR-033'));
     assert.equal((await stockList(context, { searchText: '品类甲' })).total, 1, '品类字段参与综合搜索');
     assert.equal((await stockList(context, { searchText: '黑色' })).total, 1, '动态属性参与综合搜索');
-    assert.equal((await stockList(context, { searchText: 'ACR-032' })).total, 0, '不匹配内部商品 code');
+    assert.equal(
+      (await stockList(context, { searchText: 'ACR-032' })).total,
+      1,
+      '真实业务商品编码（ACR-032）参与综合搜索',
+    );
+    assert.deepEqual(
+      (await stockList(context, { searchText: 'ACR-032', searchField: 'productCode', searchExact: '1' })).items.map(
+        (row) => row.productCode,
+      ),
+      ['ACR-032'],
+      '商品编码字段精确搜索',
+    );
+    assert.deepEqual(
+      (await stockList(context, { searchText: '003', searchField: 'productCode', searchExact: '1' })).items.map(
+        (row) => row.productCode,
+      ),
+      ['003'],
+      '中新 003 商品编码可命中（非内部 code）',
+    );
+    assert.equal(
+      (await stockList(context, { searchText: '中新 003' })).total,
+      1,
+      '品名含 003 可命中',
+    );
+    assert.equal(
+      (await stockList(context, { searchText: internalCode, searchField: 'productCode' })).total,
+      0,
+      '内部 UUID 商品 code 不匹配（含片段/整串）',
+    );
+    assert.equal(
+      (await stockList(context, { searchText: internalCode })).total,
+      0,
+      '综合搜索不匹配内部 UUID',
+    );
+    assert.equal(
+      (await stockList(context, { searchText: '内部编码商品' })).total,
+      1,
+      '内部 UUID 商品仍可按品名搜索',
+    );
+    assert.equal(
+      (await stockList(context, { searchText: 'DEMO-SUPPLIER' })).total,
+      0,
+      '不匹配货主编码',
+    );
+    assert.deepEqual(
+      (await stockList(context, { searchText: '011', searchField: 'productCode', searchExact: '1' })).items.map(
+        (row) => [row.ownerCode, row.productCode],
+      ),
+      [['S9002', '011']],
+      '未指定货主时综合搜索命中其他货主的真实业务商品编码',
+    );
+    assert.deepEqual(
+      (await stockList(context, { owner: 'DEMO-SUPPLIER', searchText: '011', searchField: 'productCode' })).total,
+      0,
+      '指定其他货主时按原货主过滤生效',
+    );
     const fieldList = await stockList(context, { productCode: 'ACR-032' });
     assert.equal(fieldList.items.length, 1);
     assert.deepEqual(
@@ -385,12 +484,17 @@ test('P19 列表 cells/综合搜索/字段权限：精确命中与缺失、零�
     assert.equal(closedRow.customFields, undefined, '隐藏的动态属性不返回');
     assert.equal(closedRow.packageColor, '蓝色', '未关闭字段仍返回');
     assert.equal((await stockList(context, { searchText: '169 3.3' })).total, 1, '名称/型号仍可搜');
+    assert.equal(
+      (await stockList(context, { searchText: 'ACR-032', searchField: 'productCode' })).total,
+      1,
+      '商品编码为固定业务字段，不受货主字段权限关闭影响',
+    );
     const after = await fingerprint(context.db);
     assert.deepEqual(after.aggregate, before.aggregate, '查询/搜索/cells 不改库存');
     assert.deepEqual(after.buckets, before.buckets, '查询/搜索/cells 不改实桶');
     assert.deepEqual(after.journal, before.journal, '查询/搜索/cells 不改流水');
     console.log(
-      `P19_LIST cells matched=1 missing=1 zero=1 search169=1 fullwidth=1 case=1 exact=1 denied=422 internalCode=0`,
+      `P19_LIST cells matched=1 missing=1 zero=1 search169=1 fullwidth=1 case=1 exact=1 denied=422 productCode003=1 internalUuid=0`,
     );
   } finally {
     await context.dispose();

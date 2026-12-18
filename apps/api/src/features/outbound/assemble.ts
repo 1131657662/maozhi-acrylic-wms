@@ -3,6 +3,7 @@ import { detailSchema, type Detail } from '@wms/contracts';
 import { factDigest } from './fact-projection.ts';
 import type { headerSchema, rawLineSchema, rawFactSchema } from './rows.ts';
 import { allocateScans } from './scan-allocation.ts';
+import type { PendingReviewState } from '../scan/review.ts';
 
 type Header = z.infer<typeof headerSchema>;
 type Line = z.infer<typeof rawLineSchema>;
@@ -15,24 +16,39 @@ interface Data {
     string,
     { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }
   >;
+  /** P24：待核对标记（只追加，不改写原事实；待核对事实不计入有效扫码统计）。 */
+  reviews?: Map<string, PendingReviewState>;
 }
 export function assembleOrders(headers: Header[], data: Data): Detail[] {
   return headers.map((header) => assembleOrder(header, data));
 }
 function assembleOrder(header: Header, data: Data): Detail {
   const sourceLines = data.lines.filter((line) => line.orderId === header.id);
-  const facts = data.facts
+  const facts: Detail['facts'] = data.facts
     .filter((fact) => fact.planId === header.id)
     .map((fact) => {
       const line = sourceLines.find((line) => line.id === data.products.get(fact.id));
-      return { ...fact, productCode: line?.productCode, productName: line?.productName };
+      const review = data.reviews?.get(fact.id);
+      return {
+        ...fact,
+        productCode: line?.productCode,
+        productName: line?.productName,
+        ...(review
+          ? {
+              reviewStatus: 'pending' as const,
+              reviewReasons: review.reasons,
+              reviewNote: review.note,
+            }
+          : {}),
+      };
     });
+  const effectiveFacts = facts.filter((fact) => fact.reviewStatus !== 'pending');
   const scans = allocateScans(
     sourceLines,
-    facts.map((fact) => ({ productCode: fact.productCode ?? '', weightGrams: fact.weightGrams })),
+    effectiveFacts.map((fact) => ({ productCode: fact.productCode ?? '', weightGrams: fact.weightGrams })),
   );
   const lines = sourceLines.map((line) =>
-    projectLine(line, scans.get(line.id)!, header, facts, data.products, data.lineMeta?.get(line.id)),
+    projectLine(line, scans.get(line.id)!, header, effectiveFacts, data.products, data.lineMeta?.get(line.id)),
   );
   return detailSchema.parse({
     ...header,

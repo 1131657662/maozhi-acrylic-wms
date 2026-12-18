@@ -20,6 +20,12 @@ test('同单混版：目录移除旧码、改重后，原事实/摘要不变且�
     });
     const original = await db.all('SELECT * FROM scan_facts ORDER BY id');
     const v = (await upload(db, '新版规格 NEW-C 300\n新版规格 DEMO-032-11 302')).version!;
+    // P24：未映射条目不得成为有效扫码项；本用例验证混版事实，先将新版本条目明确映射到 ACR-032。
+    await db.run(
+      `UPDATE catalog_entries SET product_id=(SELECT id FROM master_products WHERE code='ACR-032'),legacy_product_code='ACR-032'
+       WHERE version_id=?`,
+      [v.versionId],
+    );
     await publish(db, v.versionId);
     assert.deepEqual(await db.all('SELECT * FROM scan_facts ORDER BY id'), original);
     assert.equal((await getOrder(db, before.id)).digest, before.digest);

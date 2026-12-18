@@ -15,22 +15,30 @@ import { CatalogOverview } from './overview';
 import { CatalogDirectorySearch } from './directory-search';
 import { CatalogSpecSummary } from './spec-summary';
 import { CatalogLookup } from './lookup';
-import { CatalogManagePanel } from './manage-panel';
+import { CatalogManagePage } from './manage-page';
+import {
+  catalogManageSearch,
+  resolveCatalogManageSection,
+  type CatalogManageSectionKey,
+} from './manage-sections';
 import { catalogPageCopy as copy } from './page-copy';
 
 /**
- * 条码目录（P11 + P23 B）：货主选择/版本摘要合区 → 查码（输入+结论并排）→ 独立目录搜索/规格分组。
- * 上传/差异/发布/版本历史/设备交接/旧全局目录都收进「管理目录」面板（`?manage=1`，非新路由）。
- * 目录只用于扫码查重量，不写库存、不写扫码事实、不改变单据；整版发布语义沿用 P5-3。
+ * 条码目录（P11 + P23 B + P24 全页）：货主选择/版本摘要合区 → 查码（输入+结论并排）→ 独立目录搜索/规格分组。
+ * 管理目录沿用 `/catalog?manage=1`，从 960 抽屉改为应用主内容区全页（不新增路由/侧栏）；
+ * 章节写 `?section=` 可分享、可后退恢复；返回查码保留货主与搜索条件并把焦点还给「管理目录」。
+ * 目录只用于扫码查重量，不写库存、不写扫码事实、不改变单据；整版发布语义沿用 P5-3/P24。
  */
 export function CatalogPage() {
   const [search, setSearch] = useSearchParams();
   const ownerCode = search.get('owner') ?? '';
   const manage = search.get('manage') === '1';
+  const section = resolveCatalogManageSection(search.get('section'));
   const [candidate, setCandidate] = useState<CatalogUploadResult | null>(null);
   const admin = useIsAdmin();
   const role = useSession().data?.role;
   const canManage = role === 'admin' || role === 'operator';
+  const manageOpen = manage && canManage;
   const client = useQueryClient();
   const manageButtonRef = useRef<HTMLButtonElement>(null);
   const owner = useMasterItem('owners', ownerCode);
@@ -49,10 +57,23 @@ export function CatalogPage() {
     setSearch(params);
   }
   function setManage(open: boolean) {
-    const params = new URLSearchParams(search);
-    if (open) params.set('manage', '1');
-    else params.delete('manage');
+    const params = catalogManageSearch(search, {
+      open,
+      section: open
+        ? activeCandidate?.version
+          ? 'publish'
+          : undefined
+        : undefined,
+    });
+    if (open && activeCandidate?.version) params.set('section', 'publish');
     setSearch(params);
+    if (!open) {
+      // 返回查码：回焦触发按钮（P23 焦点回归口径）。
+      window.setTimeout(() => manageButtonRef.current?.focus({ preventScroll: true }), 0);
+    }
+  }
+  function changeSection(next: CatalogManageSectionKey) {
+    setSearch(catalogManageSearch(search, { open: true, section: next }));
   }
   function handleCandidate(result: CatalogUploadResult | null) {
     setCandidate(result ? { ...result, ownerCode: result.ownerCode ?? ownerCode } : null);
@@ -84,15 +105,25 @@ export function CatalogPage() {
           >
             {copy.refresh}
           </Button>
-          {canManage && (
+          {manageOpen ? (
             <Button
-              ref={manageButtonRef}
-              aria-label={copy.manageButton}
-              icon={<SettingOutlined />}
-              onClick={() => setManage(true)}
+              aria-label={copy.manageBackAria}
+              icon={<DatabaseOutlined />}
+              onClick={() => setManage(false)}
             >
-              {copy.manageButton}
+              {copy.manageBack}
             </Button>
+          ) : (
+            canManage && (
+              <Button
+                ref={manageButtonRef}
+                aria-label={copy.manageButton}
+                icon={<SettingOutlined />}
+                onClick={() => setManage(true)}
+              >
+                {copy.manageButton}
+              </Button>
+            )
           )}
         </Toolbar>
       }
@@ -106,57 +137,60 @@ export function CatalogPage() {
           onOwnerChange={selectOwner}
           canCreateOwner={admin}
           onRetry={refreshAll}
+          compact={manageOpen}
         />
-        {ownerCode && verified && overview.data && (
-          <Space
-            key={ownerCode}
-            orientation="vertical"
-            size={spacing[16]}
-            style={{ width: '100%' }}
-            data-testid="catalog-section-query"
-          >
-            <CatalogLookup
-              ownerCode={ownerCode}
-              ownerName={ownerName}
-              overview={overview.data!}
-              onRefresh={refreshAll}
-              refreshing={overview.isFetching}
-              autoFocus={!manage}
-            />
-            <CatalogDirectorySearch
-              ownerCode={ownerCode}
-              overview={overview.data!}
-              onRefresh={refreshAll}
-              refreshing={overview.isFetching}
-            />
-            <CatalogSpecSummary
-              ownerCode={ownerCode}
-              overview={overview.data!}
-              onRefresh={refreshAll}
-              refreshing={overview.isFetching}
-            />
-          </Space>
-        )}
-        {ownerCode && verified && overview.data && !admin && (
-          <Alert type="info" showIcon title={copy.operatorHint} />
+        {/* 返回查码保留货主与搜索条件：查询区保持挂载，管理全页打开时隐藏而不卸载。 */}
+        <div hidden={manageOpen}>
+          {ownerCode && verified && overview.data && (
+            <Space
+              key={ownerCode}
+              orientation="vertical"
+              size={spacing[16]}
+              style={{ width: '100%' }}
+              data-testid="catalog-section-query"
+            >
+              <CatalogLookup
+                ownerCode={ownerCode}
+                ownerName={ownerName}
+                overview={overview.data!}
+                onRefresh={refreshAll}
+                refreshing={overview.isFetching}
+                autoFocus={!manageOpen}
+              />
+              <CatalogDirectorySearch
+                ownerCode={ownerCode}
+                overview={overview.data!}
+                onRefresh={refreshAll}
+                refreshing={overview.isFetching}
+              />
+              <CatalogSpecSummary
+                ownerCode={ownerCode}
+                overview={overview.data!}
+                onRefresh={refreshAll}
+                refreshing={overview.isFetching}
+              />
+            </Space>
+          )}
+          {ownerCode && verified && overview.data && !admin && (
+            <Alert type="info" showIcon title={copy.operatorHint} />
+          )}
+        </div>
+        {manageOpen && (
+          <CatalogManagePage
+            key={`manage-${ownerCode || 'none'}`}
+            ownerCode={ownerCode}
+            ownerName={owner?.data?.name}
+            overview={verified ? overview.data : undefined}
+            loading={overview.isLoading}
+            error={overview.error}
+            onRetry={refreshAll}
+            candidate={activeCandidate}
+            onCandidate={handleCandidate}
+            section={section}
+            onSection={changeSection}
+          />
         )}
       </Space>
-      <CatalogManagePanel
-        key={`manage-${ownerCode || 'none'}`}
-        open={manage && canManage}
-        onClose={() => setManage(false)}
-        ownerCode={ownerCode}
-        ownerName={owner.data?.name}
-        overview={verified ? overview.data : undefined}
-        loading={overview.isLoading}
-        error={overview.error}
-        onRetry={refreshAll}
-        candidate={activeCandidate}
-        onCandidate={handleCandidate}
-        onAfterOpenChange={(open) => {
-          if (!open) manageButtonRef.current?.focus();
-        }}
-      />
     </PageShell>
   );
 }

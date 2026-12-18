@@ -305,6 +305,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
         {
           ownerName: row.ownerName,
           warehouseName: row.warehouseName,
+          productCode: row.productCode,
           productName: row.productName,
           productModel: row.productModel,
           externalCode: row.externalCode,
@@ -1321,32 +1322,38 @@ class Conditions {
    */
   private searchExists(groups: string[][]): void {
     const xpModel = modelExpression.replaceAll('p.', 'xp.');
-    const columnFor: Record<string, string> = {
-      name: 'xp.name',
-      model: xpModel,
-      ...(this.search.externalCodeSearchable ? { externalCode: 'xp.external_code' } : {}),
-      categoryCode: 'xc.name',
-      packageType: 'xp.package_type',
-      packageColor: 'xp.package_color',
-      strapColor: 'xp.strap_color',
-      unit: 'xp.unit',
-    };
+    // P24：真实业务商品编码（非内部 UUID）与主列表同口径参与待确认子列表搜索；货主编码/内部键不参与。
+    const productCodeGuard = `LOWER(xp.code) NOT REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`;
+    const definitions: Array<{ key: string; column: string; guard?: string }> = [
+      { key: 'name', column: 'xp.name' },
+      { key: 'model', column: xpModel },
+      { key: 'productCode', column: 'xp.code', guard: productCodeGuard },
+      ...(this.search.externalCodeSearchable
+        ? [{ key: 'externalCode', column: 'xp.external_code' }]
+        : []),
+      { key: 'categoryCode', column: 'xc.name' },
+      { key: 'packageType', column: 'xp.package_type' },
+      { key: 'packageColor', column: 'xp.package_color' },
+      { key: 'strapColor', column: 'xp.strap_color' },
+      { key: 'unit', column: 'xp.unit' },
+    ];
     const field = this.search.searchField;
-    const specific = columnFor[field];
-    const columns: string[] = field === 'all' ? Object.values(columnFor) : specific ? [specific] : [];
-    if (!columns.length) return;
+    const selected = field === 'all' ? definitions : definitions.filter((entry) => entry.key === field);
+    if (!selected.length) return;
     const groupSqls: string[] = [];
     for (const group of groups) {
       const fragments: string[] = [];
       for (const fragment of group) {
-        if (this.search.searchExact) {
-          this.values.push(...columns.map(() => normalizeStockSearchText(fragment)));
-          fragments.push(`(${columns.map((column) => `LOWER(${column})=?`).join(' OR ')})`);
-        } else {
-          const pattern = contains(normalizeStockSearchText(fragment));
-          this.values.push(...columns.map(() => pattern));
-          fragments.push(`(${columns.map((column) => `LOWER(${column}) LIKE ? ESCAPE '!'`).join(' OR ')})`);
-        }
+        const normalized = normalizeStockSearchText(fragment);
+        const value = this.search.searchExact ? normalized : contains(normalized);
+        const predicates = selected.map(({ column, guard }) => {
+          this.values.push(value);
+          const predicate = this.search.searchExact
+            ? `LOWER(${column})=?`
+            : `LOWER(${column}) LIKE ? ESCAPE '!'`;
+          return guard ? `(${guard} AND ${predicate})` : predicate;
+        });
+        fragments.push(`(${predicates.join(' OR ')})`);
       }
       if (fragments.length) groupSqls.push(fragments.join(' AND '));
     }

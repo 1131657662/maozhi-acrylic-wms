@@ -6,7 +6,7 @@ import { fontSize, spacing } from '../../theme/design-tokens';
 import { MasterSelect } from '../master-data/select';
 import { deriveCatalogGateState, type CatalogGateState } from './catalog-query-state';
 import { catalogQueryCopy as queryCopy } from './query-copy';
-import { catalogVersionLabel } from './query-display';
+import { catalogPublishKindLabel, catalogVersionLabel } from './query-display';
 import { catalogPageCopy as copy } from './page-copy';
 
 const ownerInactiveReason = '货主已停用，只能查看历史目录';
@@ -24,6 +24,7 @@ export function CatalogOverview({
   onOwnerChange,
   canCreateOwner,
   onRetry,
+  compact = false,
 }: {
   ownerCode: string;
   overview?: CatalogOwnerOverview;
@@ -32,6 +33,8 @@ export function CatalogOverview({
   onOwnerChange: (value: string | undefined) => void;
   canCreateOwner: boolean;
   onRetry: () => void | Promise<void>;
+  /** 管理全页时收紧概览：隐藏大块空态，让 1280 首屏尽量露出来源组表首行。 */
+  compact?: boolean;
 }) {
   const verified = Boolean(overview && !error);
   const current = verified ? overview?.current : null;
@@ -133,13 +136,31 @@ export function CatalogOverview({
                       <>
                         <Typography.Text>{`有效条码 ${current.entryCount} 条`}</Typography.Text>
                         <Typography.Text>{`规格 ${current.specCount} 种`}</Typography.Text>
+                        {current.publishKind && (
+                          <StatusTag
+                            status={catalogPublishKindLabel(current.publishKind)}
+                            type={current.publishKind === 'scan_ready' ? 'success' : 'processing'}
+                          />
+                        )}
+                        {current.mappedCount !== null && current.unmappedCount !== null && (
+                          <Typography.Text>
+                            {`已映射 ${current.mappedCount} 条 · 未映射 ${current.unmappedCount} 条`}
+                          </Typography.Text>
+                        )}
                       </>
                     )}
                   </Space>
-                  {!current && (
+                  {current && (current.unmappedCount ?? 0) > 0 && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      title={queryCopy.lookupReferenceOnly}
+                    />
+                  )}
+                  {!current && !compact && (
                     <EmptyState description="该货主尚未发布条码目录。可上传候选；上传不会改变当前目录，发布后才切换本货主当前版。" />
                   )}
-                  {current?.entryCount === 0 && (
+                  {current?.entryCount === 0 && !compact && (
                     <EmptyState description="当前目录无有效条码；已有扫码记录仍可结束扫码并确认出库" />
                   )}
                   {!overview.ownerActive && (

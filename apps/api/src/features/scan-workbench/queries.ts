@@ -7,20 +7,20 @@ import {
   type Detail,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { catalogFrom, ownerCatalogFrom, selectedLine } from './catalog.ts';
+import { catalogFrom, entryWeightSql, mappedOwnerCatalogFrom, selectedLine } from './catalog.ts';
 import { p53CatalogReady } from '../../db/schema-support.ts';
 
 export async function scanCandidates(db: Database, id: string, query: ScanCandidateQuery) {
   return db.readSnapshot(async (tx) => {
     const order = await getOrder(tx, id);
-    selectedLine(order, query.productCode);
+    selectedLine(order, query.productCode, query.lineId);
     const ownerAware = Boolean(order.ownerCode) && (await p53CatalogReady(tx));
-    const from = ownerAware ? ownerCatalogFrom : catalogFrom;
+    const from = ownerAware ? mappedOwnerCatalogFrom : catalogFrom;
     const head = ownerAware ? 'h.owner_code=?' : 'h.id=1';
     const headArgs = ownerAware ? [String(order.ownerCode)] : [];
+    const weight = await entryWeightSql(tx);
     const exact = await tx.get(`SELECT e.barcode ${from} WHERE ${head} AND e.barcode=?`, [
       ...headArgs,
       query.query,
@@ -28,7 +28,7 @@ export async function scanCandidates(db: Database, id: string, query: ScanCandid
     if (!exact && query.query.length < SCAN_FRAGMENT_MIN)
       throw new AppError('SCAN_QUERY_SHORT', `请输入完整条码或至少 ${SCAN_FRAGMENT_MIN} 位片段`, 422);
     const withFacts = `${from} LEFT JOIN scan_facts f ON f.plan_id=? AND f.barcode=e.barcode`;
-    const where = `WHERE ${head} AND (p.code IS NULL OR p.code=?) AND ${exact ? 'e.barcode=?' : "e.barcode LIKE ? ESCAPE '!'"}`;
+    const where = `WHERE ${head} AND p.code=? AND ${exact ? 'e.barcode=?' : "e.barcode LIKE ? ESCAPE '!'"}`;
     const args = [
       id,
       ...headArgs,
@@ -37,7 +37,7 @@ export async function scanCandidates(db: Database, id: string, query: ScanCandid
     ];
     const total = Number((await tx.get(`SELECT COUNT(*) AS n ${withFacts} ${where}`, args))?.n ?? 0);
     const rows = await tx.all(
-      `SELECT e.barcode,e.source_spec,e.weight_tonnes,p.code AS mapped_code,f.id,f.revoked_at
+      `SELECT e.barcode,e.source_spec,${weight} AS weightGrams,p.code AS mapped_code,f.id,f.revoked_at
       ${withFacts} ${where} ORDER BY e.barcode LIMIT ? OFFSET ?`,
       [...args, SCAN_CANDIDATE_PAGE_SIZE, (query.page - 1) * SCAN_CANDIDATE_PAGE_SIZE],
     );
@@ -48,9 +48,9 @@ export async function scanCandidates(db: Database, id: string, query: ScanCandid
       items: rows.map((r) => ({
         barcode: r.barcode,
         sourceSpec: r.source_spec,
-        weightGrams: decimalToGrams(r.weight_tonnes),
+        weightGrams: Number(r.weightGrams),
         status: r.revoked_at ? 'revoked' : r.id ? 'recorded' : 'available',
-        attribution: r.mapped_code ? 'catalog' : 'manual',
+        attribution: 'catalog',
       })),
     });
   });
@@ -72,6 +72,8 @@ function totals(lines: Detail['lines'], facts: Detail['facts']) {
 }
 export async function scanSummary(db: Database, id: string) {
   const order = await getOrder(db, id);
+  const validFacts = order.facts.filter((f) => f.reviewStatus !== 'pending');
+  const pendingFacts = order.facts.filter((f) => f.reviewStatus === 'pending');
   const products = [...new Set(order.lines.map((l) => l.productCode))].map((productCode) => {
     const lines = order.lines.filter((l) => l.productCode === productCode);
     return {
@@ -79,9 +81,16 @@ export async function scanSummary(db: Database, id: string) {
       productName: lines[0]!.productName,
       ...totals(
         lines,
-        order.facts.filter((f) => f.productCode === productCode),
+        validFacts.filter((f) => f.productCode === productCode),
       ),
     };
   });
-  return scanSummarySchema.parse({ ...totals(order.lines, order.facts), products });
+  return scanSummarySchema.parse({
+    ...totals(order.lines, validFacts),
+    products,
+    pendingReview: {
+      packages: pendingFacts.length,
+      weightGrams: pendingFacts.reduce((sum, fact) => sum + fact.weightGrams, 0),
+    },
+  });
 }

@@ -56,6 +56,43 @@ export async function prepareHandoff(db: Database, original?: { payload: string;
     new Set(entries.map((e) => e.sourceSpec)).size,
     contentHash(entries),
   ]);
+  // P24：旧全局目录不参与新作业写路径；这些旧事实的条码同时属于货主当前已发布目录（映射到 TEST-ERP）。
+  const ownerRow = await db.get(
+    `SELECT h.active_version_id AS versionId,p.id AS productId FROM catalog_owner_heads h
+     JOIN master_products p ON p.code='TEST-ERP'
+     WHERE h.owner_code=(SELECT code FROM master_owners WHERE is_default=1)`,
+  );
+  if (ownerRow?.versionId != null) {
+    const ownerVersionId = Number(ownerRow.versionId);
+    for (const entry of entries)
+      await db.run(
+        `INSERT INTO catalog_entries(version_id,barcode,source_spec,product_id,raw_weight_kg,weight_tonnes,legacy_product_code)
+         VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE source_spec=VALUES(source_spec),product_id=VALUES(product_id),
+           raw_weight_kg=VALUES(raw_weight_kg),weight_tonnes=VALUES(weight_tonnes),legacy_product_code=VALUES(legacy_product_code)`,
+        [
+          ownerVersionId,
+          entry.barcode,
+          entry.sourceSpec,
+          ownerRow.productId == null ? null : String(ownerRow.productId),
+          entry.rawWeightKg,
+          '0.3000',
+          'TEST-ERP',
+        ],
+      );
+    const ownerEntries = await readEntries(db, ownerVersionId);
+    const ownerBytes = Buffer.from(JSON.stringify(ownerEntries));
+    await db.run(
+      'UPDATE catalog_versions SET entry_count=?,spec_count=?,content_sha256=?,source_sha256=?,source_bytes=? WHERE version_id=?',
+      [
+        ownerEntries.length,
+        new Set(ownerEntries.map((e) => e.sourceSpec)).size,
+        contentHash(ownerEntries),
+        contentHash(ownerEntries),
+        ownerBytes,
+        ownerVersionId,
+      ],
+    );
+  }
   const records =
     original ??
     Array.from({ length: 60 }, (_, i) => ({

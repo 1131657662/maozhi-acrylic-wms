@@ -9,6 +9,7 @@ export interface OutboundBucketLineMeta {
   measureMode: 'package_tonne' | 'piece_weight';
   productCode: string;
   productId: string;
+  ownerCode: string | null;
   batchId: string | null;
   grade: string | null;
 }
@@ -29,7 +30,7 @@ export async function outboundBucketLineMeta(
 ): Promise<Map<string, OutboundBucketLineMeta>> {
   const rows = await db.all(
     `SELECT id,measure_mode AS measureMode,product_code AS productCode,product_id AS productId,
-      batch_id AS batchId,grade
+      owner_code AS ownerCode,batch_id AS batchId,grade
     FROM outbound_lines WHERE order_id=? AND source_del_flag=0`,
     [orderId],
   );
@@ -41,6 +42,7 @@ export async function outboundBucketLineMeta(
         measureMode: row.measureMode === 'piece_weight' ? 'piece_weight' : 'package_tonne',
         productCode: String(row.productCode),
         productId: String(row.productId),
+        ownerCode: row.ownerCode == null ? null : String(row.ownerCode),
         batchId: row.batchId == null ? null : String(row.batchId),
         grade: normalizeGrade(row.grade == null ? null : String(row.grade)),
       },
@@ -60,6 +62,9 @@ export function validateBucketActuals(
   for (const line of lines) {
     const row = meta.get(line.lineId);
     if (!row) throw new AppError('ACTUAL_LINES_INVALID', '明细行不属于本单', 422);
+    if (!_order.ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，不能确认件重桶实发', 409);
+    if (row.ownerCode != null && row.ownerCode !== _order.ownerCode)
+      throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的货主与当前订单行不一致', 422);
     if (line.disposition === 'not_shipped') continue;
     if (row.measureMode === 'package_tonne') {
       if (line.buckets) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶选择', 422);

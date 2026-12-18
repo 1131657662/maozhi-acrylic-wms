@@ -5,6 +5,8 @@
 > 批次：**P19** | 基线：**`master d0626ed2`**（P17 已合并；P18 经 `2a73e1b2` 合并，收尾 `efcfbf20`）| 分支：**`codex/p19-merge-closeout`**（合并后收口，基于 `dca16a9a`）| 代码树：**`50d8de53`**（含 T39/T40/T41 测试修复；P19 最终候选 `94d89937` 已入；合并 `f7e5a794`/`dca16a9a`；P19 代码 `6ca3ad7d`）| 迁移：**120 文件（60 up + 60 down）/ 最新 `060_display_scheme`** | 计数：**40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表** | **P19 已合并 master `dca16a9a` 并 push（`origin/master` 同步）；常驻预览待按最终 master 重建**（4311/5174，替换 P18/master 预览 PID 5332）
 >
 > 依据：施工合同 [P19_SPEC.md](P19_SPEC.md)、决策 [DECISION_LOG.md](DECISION_LOG.md) P19-1…P19-22、批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P19；证据 `.local/p19-test-ledger.md`（§9 L3 R2）、`.local/p19-visual-audit.md`、`.local/p19-design-audit.md`、`.local/review-t8/P19-T8-review.md`、`.local/review-t23/P19-T23-review.md`、`.local/review-t37/P19-T37-review.md`、`.local/evidence/p19/`、`.local/evidence/p19-design/`、`.local/evidence/p18-l3b/`、`.local/evidence/p19-l3/merged/`（均不进 Git）。
+>
+> **P24-20 注记（2026-12-18 用户澄清；不改写本记录历史结论）**：库存综合搜索新增固定字段键 `productCode`（商品编码，位于品名/型号之后、业务编码之前；固定可见可用、不因货主能力字段配置隐藏；只匹配非内部 UUID 的真实 `master_products.code` 如 003/011/014；不匹配内部 UUID/货主编码）；占位改为“货主/品名/型号/商品编码，如 003 或 货主 003”；`searchFieldLabel`/综合搜索 chip 显示“商品编码”；命中高亮（列表/客户图/分仓/截止/清单同一条件）；`keyword` 语义不变。旧“不匹配内部 code”表述/历史断言按 `P24-20` 更新为“不匹配内部 UUID/货主编码；非内部真实商品编码可搜”，**历史行保留**；本记录原 P1-01 结论仍为 P19 交付事实，新字段由 P24 补充验收（`P24_ACCEPTANCE` A34/G-24）追踪。
 
 ---
 
@@ -58,7 +60,7 @@
 | P0-13 | 单家入口与 D3 严格再确认 | 关闭 | 单家先过滤、关闭预览后主导出重新确认、文件不含其他货主；T7/T30 导出回读 |
 | P0-14 | D1 按批转整款、D2 范围恢复 | 关闭 | 全部下载入口整款提示、URL 恢复不扩大、`from=batch/grade/bucket/layer`；T36/T35 关闭 |
 | P0-15 | 零库存与状态区分 | 关闭 | 零库存可选/核对/出图显示 0；未找到/待选/计数失败/无余额/失效分开；T30 零库存 0 复核 |
-| P1-01 | 综合搜索完整交互 | 关闭 | 多字段/精确/全半角/乱序/字段选择/粘贴清单/高亮/唯一 Enter；T22/T30 |
+| P1-01 | 综合搜索完整交互 | 关闭 | 多字段/精确/全半角/乱序/字段选择/粘贴清单/高亮/唯一 Enter；T22/T30；**P24-20 追加：固定字段键 `productCode`（商品编码）、占位/标签/chip/高亮；旧“不匹配内部 code”改为不匹配内部 UUID/货主编码、非内部真实商品编码可搜（新验收见 P24_ACCEPTANCE A34/G-24）** |
 | P1-02 | 三款并排核对/内部对比 | 关闭 | 已选栏入口、逐仓移除、附加字段、切换客户图；3 款 4 行→3 款 3 行 76/22.9140 复验 |
 | P1-03 | 按货主显示方案 | 关闭 | 060 通用/头表 + owner capability v2 覆盖/继承；实时预览；仓管员临时不落库；API 42/42 + E2E |
 | P1-04 | 客户图完整能力 | 关闭 | 默认隐藏货主/仓库/待发、在库/可发、分行、字段、复制/保存、拦截、390px 有效字号 ≥10px；T24/T30/T35 |
@@ -258,7 +260,7 @@
 | 迁移 | **120 文件（60 up + 60 down）**，最新 `060_display_scheme`；059 后仅 060；除 060 外迁移零 diff；060 up/down/再 up 通过 |
 | 新依赖/UI 库/字体 | `package.json`/锁文件零 diff；无新 UI 库/字体/图表库/服务端出图依赖 |
 | 读写链 | 未新增路由/侧栏/权限点/角色；库存写链/确认口径/事务/幂等/审计口径未改；仅新增 admin 配置审计 `stock.display_plan.save` 与 owner capability `display` 段；读接口零写入（13 端点指纹不变） |
-| 文案/内部标识 | 零「供应商」；界面/导出无货主编码/UUID/内部 ID；业务编码用 `externalCode`，缺失「未记录」 |
+| 文案/内部标识 | 零「供应商」；界面/导出无货主编码/UUID/内部 ID；业务编码用 `externalCode`，缺失「未记录」；**P24-20 注记：非内部 UUID 的真实商品编码（`master_products.code`，如 003/011/014）作为“商品编码”可展示/可搜索（列表列默认隐藏、内部 UUID 显示 `—`），内部 UUID/货主编码仍不展示、不匹配；历史结论保留** |
 | 范围 | P19 相对 `d0626ed2` 的提交 29 笔（`0bea5164`…`6ca3ad7d`）+ T9 closeout docs `da0f5ccb`；**P19 分支已合入 P18 master（merge `674f5d39`）**，代码树含 P18 报表组改动；两批合计仍 **40/15/23/7**、迁移 **120/060**；P19 无迁移外/路由/侧栏/权限改动 |
 | 行为兼容 | P17 旧能力与 24 项规则保留；`kind=stock` 保存视图/列 key/旧 URL/legacy 8 列/旧断言不删；v1 owner capability 兼容；读接口零写入 |
 

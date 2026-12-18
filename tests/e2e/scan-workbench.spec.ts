@@ -6,7 +6,7 @@ import { test } from './list-test';
 import { e2eDatabase, inventoryCell, post, screenshotWidths } from './inventory-helpers';
 import { addV1Fixture } from '../../apps/api/tests/catalog-fixture';
 
-test('B4g 清点三通道、人工归属、撤销与导出一致，带入可改且确认后只读', async ({ page }) => {
+test('B4g/P24 清点三通道、未映射拒绝、目录归属、撤销与导出一致，带入可改且确认后只读', async ({ page }) => {
   test.setTimeout(120000);
   const db = e2eDatabase();
   try {
@@ -21,19 +21,34 @@ test('B4g 清点三通道、人工归属、撤销与导出一致，带入可改�
     const order = detailSchema.parse((await created.json()).data);
     const prefix = `B4G-${randomUUID().slice(0, 8)}`;
     const barcodes = [1, 2, 3].map((i) => `${prefix}-${i}`);
-    for (const barcode of barcodes) await addV1Fixture(db, { barcode, product: 'UNMAPPED-SPEC', tonnes: '0.3000' });
+    for (const barcode of barcodes) await addV1Fixture(db, { barcode, product: cell.productCode, tonnes: '0.3000' });
+    const unmapped = `${prefix}-UNMAPPED`;
+    await addV1Fixture(db, { barcode: unmapped, product: 'UNMAPPED-SPEC', tonnes: '0.3000' });
     await page.goto(`/outbound/${order.id}`);
     await page.getByRole('button', { name: '清点工作台', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: /清点工作台/ });
+    // P24 §10.2/§12.1：未映射条码不得成为有效扫码项（旧“人工归行成功”断言显式改为负向断言）。
+    await drawer.getByLabel('条码或片段', { exact: true }).fill(unmapped);
+    await drawer.getByLabel('条码或片段', { exact: true }).press('Enter');
+    await expect(drawer.getByText(/未映射|不能作为有效扫码项/).first()).toBeVisible();
+    await expect(drawer.getByRole('table').getByText(unmapped)).toHaveCount(0);
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(`/api/v1/outbound/${order.id}/scan-summary`)).json()).data.recorded.packages,
+      )
+      .toBe(0);
+    // 目录已映射条码：扫码直接成为有效扫码项（归属=目录对应），无需人工归属确认。
     await drawer.getByLabel('条码或片段', { exact: true }).fill(barcodes[0]!);
     await drawer.getByLabel('条码或片段', { exact: true }).press('Enter');
-    await expect(drawer.getByText('归属人工确认', { exact: true })).toHaveCount(1);
+    await expect(drawer.getByRole('table').getByText(barcodes[0]!, { exact: true }).first()).toBeVisible();
+    await expect(drawer.getByText('归属人工确认', { exact: true })).toHaveCount(0);
     await drawer.getByLabel('条码或片段', { exact: true }).fill(barcodes[1]!);
     await drawer.getByRole('button', { name: '查找候选' }).click();
     const candidate = drawer.locator('tr[data-row-key]').filter({ has: page.getByText(barcodes[1]!, { exact: true }) });
     await candidate.getByRole('checkbox').check();
     await drawer.getByRole('button', { name: '计入选中' }).click();
-    await expect(drawer.getByText('候选选择', { exact: true })).toBeVisible();
+    await expect(drawer.getByRole('table').getByText(barcodes[1]!, { exact: true }).first()).toBeVisible();
     await drawer.getByText('批量粘贴', { exact: true }).click();
     await drawer.getByLabel('每行一个条码', { exact: true }).fill(`${barcodes[2]}\n${barcodes[0]}\nX`);
     await drawer.getByRole('button', { name: '检查并加入待录' }).click();
@@ -80,7 +95,7 @@ test('B4g 清点三通道、人工归属、撤销与导出一致，带入可改�
       weight_tonnes: '1.5000',
     });
     console.log(
-      'B4G_E2E manual/search/paste=1/1/1 revoke=-1 export=2 prefill=2 actual=1 stock=5/1.5000 confirmed_readonly=true',
+      'B4G/P24_E2E unmapped=rejected scanner/search/paste=1/1/1 attribution=catalog revoke=-1 export=2 prefill=2 actual=1 stock=5/1.5000 confirmed_readonly=true',
     );
   } finally {
     await db.close();

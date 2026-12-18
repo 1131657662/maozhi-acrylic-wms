@@ -44,7 +44,20 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
       pieces: item.pieceCount,
       total: `${tonnes(item.weightGrams)} ${copy.tonnesUnit}`,
       source: sourceCell(itemSourceText(item), weightSourceText(item)),
-      status: <Tag color="success">{workItemStatusLabels.active}</Tag>,
+      status:
+        item.reviewStatus === 'pending' ? (
+          <Flex vertical gap={2}>
+            <Tag color="success">{workItemStatusLabels.active}</Tag>
+            <Tag color="warning">{copy.reviewPending}</Tag>
+            {(item.reviewReasons ?? []).length > 0 && (
+              <Typography.Text type="secondary">
+                {(item.reviewReasons ?? []).map((reason) => copy.reviewReasonLabels[reason] ?? reason).join('、')}
+              </Typography.Text>
+            )}
+          </Flex>
+        ) : (
+          <Tag color="success">{workItemStatusLabels.active}</Tag>
+        ),
       actions: pending ? (
         <Flex gap="small" align="center">
           <Tag color="warning">{pending.kind === 'remove' ? copy.stagedRemove : copy.stagedReplace}</Tag>

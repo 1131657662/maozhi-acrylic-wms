@@ -10,6 +10,7 @@ import { AppError, ensure } from '../../shared/errors.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
 import { getOrder } from './repository.ts';
 import { addChangeLine, insertChangeHeader, loadedByLine } from './plan-changes.ts';
+import { markLineCancelledImpact } from '../scan/review.ts';
 
 /**
  * 结束行待发：只释放该行未发余量，不改计划原值、不写库存/流水/发货记录。
@@ -106,6 +107,13 @@ export async function endPendingLine(
         sqlDate(new Date().toISOString()),
       ],
     );
+    if (before.ownerCode)
+      await markLineCancelledImpact(tx, {
+        orderId,
+        ownerCode: String(before.ownerCode),
+        lineId: line.id,
+        reason: input.reason,
+      });
     await tx.run('UPDATE outbound_orders SET revision=revision+1 WHERE id=?', [orderId]);
     await audit(tx, actor, {
       action: 'outbound.line.end-pending',

@@ -6,20 +6,55 @@ import {
   type CatalogSearchQuery,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
-import { p53CatalogReady } from '../../db/schema-support.ts';
+import { p24CatalogReady, p53CatalogReady } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 import { isoDate } from '../../db/dates.ts';
 import { assertOwnerCatalogReady, entryRow, head, ownerHead } from './repository.ts';
+import { businessProductCode } from './p24/products.ts';
 
-async function currentVersion(db: Database, ownerCode?: string) {
+interface VersionContext {
+  versionId: number;
+  status: 'published';
+  revision: number;
+  publishKind?: 'reference' | 'scan_ready' | null;
+  p24: boolean;
+}
+
+function versionContext(version: VersionContext) {
+  return version.p24
+    ? { versionId: version.versionId, status: version.status, revision: version.revision, publishKind: version.publishKind ?? null }
+    : { versionId: version.versionId, status: version.status, revision: version.revision };
+}
+
+async function currentVersion(db: Database, ownerCode?: string): Promise<VersionContext | null> {
+  const p24 = await p24CatalogReady(db);
   if (ownerCode) {
     const ownerAware = await p53CatalogReady(db);
     if (!ownerAware) return null;
     const active = await ownerHead(db, ownerCode);
-    return active ? { versionId: active.versionId, status: 'published' as const, revision: active.revision } : null;
+    if (!active) return null;
+    let isP24 = false;
+    let publishKind: 'reference' | 'scan_ready' | null = null;
+    if (p24) {
+      const row = await db.get(
+        'SELECT publish_kind AS publishKind,content_schema_version AS schemaName,rule_id AS ruleId FROM catalog_versions WHERE version_id=?',
+        [active.versionId],
+      );
+      isP24 = (row?.schemaName !== null && row?.schemaName !== undefined) || (row?.ruleId !== null && row?.ruleId !== undefined);
+      publishKind = row?.publishKind === 'reference' || row?.publishKind === 'scan_ready' ? row.publishKind : null;
+    }
+    return {
+      versionId: active.versionId,
+      status: 'published' as const,
+      revision: active.revision,
+      p24: isP24,
+      ...(isP24 ? { publishKind } : {}),
+    };
   }
   const active = await head(db);
-  return active ? { versionId: active.versionId, status: 'published' as const, revision: active.revision } : null;
+  return active
+    ? { versionId: active.versionId, status: 'published' as const, revision: active.revision, p24: false }
+    : null;
 }
 
 export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
@@ -38,10 +73,24 @@ export async function searchCatalog(db: Database, query: CatalogSearchQuery) {
       (query.page - 1) * query.pageSize,
     ]);
     return catalogSearchResultSchema.parse({
-      version,
+      version: versionContext(version),
       items: rows.map((row) => {
         const entry = entryRow(row);
-        return { barcode: entry.barcode, sourceSpec: entry.sourceSpec, weightGrams: entry.weightGrams };
+        return {
+          barcode: entry.barcode,
+          sourceSpec: entry.sourceSpec,
+          weightGrams: entry.weightGrams,
+          ...(version.p24
+            ? {
+                mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
+                productName: entry.productNameSnapshot ?? null,
+                productModel: entry.productModelSnapshot ?? null,
+                productCode: businessProductCode(entry.productCodeSnapshot),
+                productExternalCode: entry.productExternalCodeSnapshot ?? null,
+                sourceGroupKey: entry.sourceGroupKey ?? null,
+              }
+            : {}),
+        };
       }),
       total: integerValue(count?.total),
       page: query.page,
@@ -64,7 +113,7 @@ export async function summarizeCatalogSpecs(db: Database, ownerCode?: string) {
       FROM catalog_entries WHERE version_id=? GROUP BY source_spec ORDER BY source_spec`,
       [version.versionId],
     );
-    return catalogSpecSummaryResultSchema.parse({ version, items: rows.map(summaryRow) });
+    return catalogSpecSummaryResultSchema.parse({ version: versionContext(version), items: rows.map(summaryRow) });
   });
 }
 
@@ -75,6 +124,7 @@ export async function traceCatalogBarcode(
 ) {
   return db.readSnapshot(async (tx) => {
     const ownerAware = await p53CatalogReady(tx);
+    const p24 = await p24CatalogReady(tx);
     if (options.ownerCode) await assertOwnerCatalogReady(tx);
     // 省略 ownerCode 仅兼容旧全局目录：只回放 legacy 版本，不跨货主汇总（T5 F9）。
     const legacyOnly = options.legacyOnly || (ownerAware && !options.ownerCode);
@@ -92,7 +142,9 @@ export async function traceCatalogBarcode(
     const rows = await tx.all(
       `SELECT e.*,CASE WHEN a.version_id IS NOT NULL THEN 'abandoned' ELSE v.status END AS status,
       v.created_at AS createdAt,v.published_at AS publishedAt${ownerAware ? ',v.owner_version_no AS ownerVersionNo' : ',NULL AS ownerVersionNo'}
+  ${p24 ? ',v.publish_kind AS publishKind,v.content_schema_version AS contentSchemaVersion,p.name AS currentProductName,p.model AS currentProductModel,p.code AS currentProductCode,p.active AS currentProductActive,p.source_del_flag AS currentProductDel' : ',NULL AS publishKind,NULL AS contentSchemaVersion,NULL AS currentProductName,NULL AS currentProductModel,NULL AS currentProductCode,NULL AS currentProductActive,NULL AS currentProductDel'}
       FROM catalog_entries e INNER JOIN catalog_versions v ON v.version_id=e.version_id
+      ${p24 ? 'LEFT JOIN master_products p ON p.id=e.product_id' : ''}
       LEFT JOIN catalog_candidate_abandons a ON a.version_id=v.version_id
       WHERE ${clauses.join(' AND ')} ${orderBy}`,
       values,
@@ -116,11 +168,12 @@ export async function lookupCatalogBarcode(db: Database, barcode: string, ownerC
       // 本货主尚无已发布 head 时也要判断他货主同码（SPEC §6.5）。
       if (ownerCode && ownerAware && (await otherOwnerHasBarcode(tx, ownerCode, barcode)))
         throw new AppError('BARCODE_OTHER_OWNER', '该条码属于其他货主目录，不能跨货主使用', 422);
-      return catalogLookupResultSchema.parse({ found: false, barcode, version, entry: null, ownerCode: ownerCode ?? null });
+      return catalogLookupResultSchema.parse({ found: false, barcode, version: null, entry: null, ownerCode: ownerCode ?? null });
     }
     const row = ownerAware
       ? await tx.get(
-          `SELECT e.*,p.id AS product_ref,p.name AS product_name,p.external_code AS product_external_code
+          `SELECT e.*,p.id AS product_ref,p.name AS product_name,p.external_code AS product_external_code,
+             p.code AS product_code,p.model AS product_model,p.active AS product_active,p.source_del_flag AS product_del,p.owner_code AS product_owner
           FROM catalog_entries e LEFT JOIN master_products p ON p.id=e.product_id
           WHERE e.version_id=? AND e.barcode=?`,
           [version.versionId, barcode],
@@ -132,27 +185,71 @@ export async function lookupCatalogBarcode(db: Database, barcode: string, ownerC
       return catalogLookupResultSchema.parse({
         found: false,
         barcode,
-        version,
+        version: versionContext(version),
         entry: null,
         ownerCode: ownerCode ?? null,
       });
     }
     const entry = entryRow(row);
-    const mapped = row.product_name !== undefined && row.product_name !== null && row.product_ref !== null;
+    const hasProduct = row.product_name !== undefined && row.product_name !== null && row.product_ref !== null;
+    const productValid =
+      hasProduct &&
+      Number(row.product_active ?? 1) === 1 &&
+      Number(row.product_del ?? 0) === 0 &&
+      (row.product_owner === undefined || row.product_owner === null || String(row.product_owner) === String(ownerCode ?? ''));
+    const mapped = version.p24 ? productValid : hasProduct;
+    const mappingStatus = version.p24
+      ? productValid
+        ? 'mapped'
+        : hasProduct
+          ? 'invalid'
+          : 'unmapped'
+      : undefined;
     return catalogLookupResultSchema.parse({
       found: true,
       barcode,
-      version,
-      entry: { sourceSpec: entry.sourceSpec, weightGrams: entry.weightGrams },
+      version: versionContext(version),
+      entry: {
+        sourceSpec: entry.sourceSpec,
+        weightGrams: entry.weightGrams,
+        ...(version.p24
+          ? {
+              mappingStatus,
+              productName: entry.productNameSnapshot ?? null,
+              productModel: entry.productModelSnapshot ?? null,
+              productCode:
+                businessProductCode(entry.productCodeSnapshot) ??
+                businessProductCode(row.product_code == null ? null : String(row.product_code)),
+              productExternalCode: entry.productExternalCodeSnapshot ?? null,
+              sourceGroupKey: entry.sourceGroupKey ?? null,
+            }
+          : {}),
+      },
       ownerCode: ownerCode ?? null,
       attribution: mapped ? 'catalog' : 'unmapped',
-      product: mapped
+      product: mapped && hasProduct
         ? {
             id: String(row.product_ref),
             name: String(row.product_name),
             externalCode: row.product_external_code === null ? null : String(row.product_external_code),
+            ...(version.p24
+              ? {
+                  code: businessProductCode(row.product_code == null ? null : String(row.product_code)) ?? undefined,
+                  model: row.product_model === null || row.product_model === undefined ? null : String(row.product_model),
+                  active: productValid,
+                }
+              : {}),
           }
         : null,
+      ...(version.p24
+        ? {
+            mappingStatus,
+            sourceGroupKey: entry.sourceGroupKey ?? null,
+            sourceFields: entry.sourceFields ?? undefined,
+            rawWeightValue: entry.rawWeightValue ?? null,
+            weightUnit: (entry.weightUnit ?? null) as 'kg' | 'g' | 't' | null,
+          }
+        : {}),
     });
   });
 }
@@ -180,7 +277,7 @@ function summaryRow(row: Row) {
 
 function traceRow(row: Row) {
   const entry = entryRow(row);
-  return {
+  const base = {
     versionId: Number(row.version_id),
     status: row.status,
     // P23-14（K1）：货主内版本号；旧库无该列/旧全局版本返回 null，不拿全局 version_id 冒充。
@@ -191,6 +288,24 @@ function traceRow(row: Row) {
     // P23-14：统一 ISO（UTC）；旧库/历史数据同列同格式，前端用 listTime 展示。
     createdAt: isoDate(row.createdAt),
     publishedAt: row.publishedAt === null || row.publishedAt === undefined ? null : isoDate(row.publishedAt),
+  };
+  if (!row.contentSchemaVersion && row.source_group_key == null && row.product_external_code_snapshot == null) return base;
+  return {
+    ...base,
+    publishKind: row.publishKind ?? null,
+    contentSchemaVersion: row.contentSchemaVersion ?? null,
+    mappingStatus: entry.productId ? ('mapped' as const) : ('unmapped' as const),
+    productName: entry.productNameSnapshot ?? null,
+    productModel: entry.productModelSnapshot ?? null,
+    productCode: businessProductCode(entry.productCodeSnapshot),
+    productExternalCode: entry.productExternalCodeSnapshot ?? null,
+    currentProductName: row.currentProductName === null || row.currentProductName === undefined ? null : String(row.currentProductName),
+    currentProductModel: row.currentProductModel === null || row.currentProductModel === undefined ? null : String(row.currentProductModel),
+    currentProductCode: businessProductCode(
+      row.currentProductCode === null || row.currentProductCode === undefined ? null : String(row.currentProductCode),
+    ),
+    currentProductActive:
+      row.currentProductActive === null || row.currentProductActive === undefined ? null : Number(row.currentProductActive) === 1,
   };
 }
 

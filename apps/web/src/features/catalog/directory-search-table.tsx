@@ -5,9 +5,15 @@ import { RequestError } from '../../components/RequestError';
 import { EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { catalogQueryCopy as copy, CATALOG_QUERY_MAX_LENGTH, CATALOG_QUERY_PAGE_SIZE_OPTIONS } from './query-copy';
-import { formatCatalogWeight } from './query-display';
+import {
+  catalogEntryScanState,
+  catalogMappingStatusLabel,
+  catalogPublishKindLabel,
+  formatCatalogWeight,
+} from './query-display';
 import { CatalogExportButton } from './export-button';
 import { catalogReadCopy } from './export-copy';
+import { catalogProductDisplayText } from './product-display';
 
 type SearchItem = CatalogSearchResult['items'][number];
 
@@ -63,7 +69,15 @@ export function DirectorySearchTable(props: SearchTableProps) {
           style={{ width: 'min(480px, 100%)' }}
         />
         {!props.unpublished && props.result && !props.conflict && !props.error && (
-          <StatusTag status={versionLabel} type="processing" />
+          <>
+            <StatusTag status={versionLabel} type="processing" />
+            {props.result.version?.publishKind && (
+              <StatusTag
+                status={catalogPublishKindLabel(props.result.version.publishKind)}
+                type={props.result.version.publishKind === 'scan_ready' ? 'success' : 'processing'}
+              />
+            )}
+          </>
         )}
         <CatalogExportButton
           query={exportQuery}
@@ -103,6 +117,7 @@ export function DirectorySearchTable(props: SearchTableProps) {
             props.result?.version?.versionId,
           )}
           dataSource={props.result?.items ?? []}
+          scroll={{ x: 1080 }}
           loading={props.loading}
           locale={{
             emptyText: props.loading
@@ -170,6 +185,40 @@ function searchColumns(
       render: (spec: string | null) => <span style={{ overflowWrap: 'anywhere' }}>{spec ?? copy.noSpec}</span>,
     },
     { title: catalogReadCopy.weight, dataIndex: 'weightGrams', render: formatCatalogWeight, align: 'right' },
+    {
+      title: copy.productColumn,
+      dataIndex: 'productName',
+      width: 240,
+      render: (_: unknown, row) => {
+        const text = catalogProductDisplayText({
+          code: row.productCode,
+          name: row.productName,
+          model: row.productModel,
+          externalCode: row.productExternalCode,
+        });
+        if (!text) return copy.productNotMapped;
+        return <span style={{ overflowWrap: 'anywhere' }}>{text}</span>;
+      },
+    },
+    {
+      title: copy.mappingStatus,
+      dataIndex: 'mappingStatus',
+      width: 100,
+      render: (_: unknown, row) => (
+        <StatusTag
+          status={catalogMappingStatusLabel(row.mappingStatus)}
+          type={row.mappingStatus === 'mapped' ? 'success' : row.mappingStatus ? 'warning' : 'default'}
+        />
+      ),
+    },
+    {
+      title: copy.scanAvailability,
+      width: 190,
+      render: (_: unknown, row) => {
+        const state = catalogEntryScanState(row.mappingStatus);
+        return <StatusTag status={state.label} type={state.tone} />;
+      },
+    },
     {
       title: catalogReadCopy.version,
       render: () =>

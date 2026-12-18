@@ -10,6 +10,7 @@ import { CountingEntry } from './entry';
 import { CountingPaste } from './paste';
 import { CountingError } from './command-error';
 import { CountingFooter } from './footer';
+import { ReviewMarksEntry } from '../outbound/review-marks';
 import { text, COUNTING_DRAWER_WIDTH } from './copy';
 
 export function Workbench({ order, prefill }: { order: Detail; prefill: () => Promise<boolean> }) {
@@ -77,6 +78,9 @@ function WorkbenchBody({
           />
         )}
         <CountingProgress id={order.id} />
+        <div>
+          <ReviewMarksEntry orderId={order.id} testId="review-marks-entry-workbench" />
+        </div>
         <label>{text.targetLine}</label>
         <Select
           aria-label={text.targetLine}

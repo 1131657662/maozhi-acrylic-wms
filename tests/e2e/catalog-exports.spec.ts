@@ -8,13 +8,16 @@ import {
   publishFile,
   catalogShot,
   closeCatalogManage,
+  openCatalogSection,
 } from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 
 test('catalog-error-csv：三条错误随422返回且下载内容一致', async ({ page, catalogDb }) => {
   await loginCatalog(page);
   const before = await catalogSnapshot(catalogDb);
-  const pending = page.waitForResponse((response) => response.url().includes('/catalog/uploads?'));
+  const pending = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/catalog/uploads?'),
+  );
   await uploadFile(page, '规格 A nope\n规格 B 0\n坏行');
   const response = await pending;
   expect(response.status()).toBe(422);
@@ -54,7 +57,7 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   const rows = Array.from({ length: 53 }, (_, i) => `导出规格 MATCH-${String(i).padStart(3, '0')} 301.5`);
   await uploadFile(page, [...rows, '不命中 OTHER 300'].join('\n'));
   await publishFile(page);
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await closeCatalogManage(page);
   await page.getByLabel('搜索条码或规格').fill('MATCH-');
   await page.getByLabel('搜索条码或规格').press('Enter');
@@ -69,12 +72,14 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   await workbook.xlsx.readFile((await (await pendingDownload).path())!);
   const sheet = workbook.getWorksheet('导出记录')!;
   expect(sheet.rowCount).toBe(55);
-  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '重量（千克）', '版本']);
+  // F-03/P24-20：导出增加商品编码（快照优先，旧行/未映射输出 —）。
+  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '重量（千克）', '版本']);
   expect(Array.from({ length: 53 }, (_, i) => sheet.getRow(i + 2).getCell(1).value)).toEqual(
     rows.map((_, i) => `MATCH-${String(i).padStart(3, '0')}`),
   );
-  expect(sheet.getRow(2).getCell(3).value).toBe(301.5);
-  expect(sheet.getRow(2).getCell(4).value).toBe('第 2 版');
+  expect(sheet.getRow(2).getCell(3).value).toBe('—');
+  expect(sheet.getRow(2).getCell(4).value).toBe(301.5);
+  expect(sheet.getRow(2).getCell(5).value).toBe('第 2 版');
   expect(await catalogSnapshot(catalogDb)).toEqual(before);
   await catalogShot(page, 'b6d3a-export');
   await page.getByLabel('搜索条码或规格').fill('ABSENT');
@@ -90,7 +95,7 @@ test('catalog-arbitrary-diff：版本历史选择两版并区分五类条目', a
   await uploadFile(page, '旧规格 WEIGHT-A 301\n新规格 SPEC-B 300\n旧规格 STABLE-D 300\n新规格 ADDED-E 300');
   await expect(page.getByText('v2 待发布', { exact: true })).toBeVisible();
   const before = await catalogSnapshot(catalogDb);
-  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await openCatalogSection(page, 'history');
   await page.getByRole('button', { name: '将 v1 设为对比基准' }).click();
   await page.getByRole('button', { name: '与 v2 对比' }).click();
   const dialog = page.getByRole('dialog', { name: '目录版本对比' });

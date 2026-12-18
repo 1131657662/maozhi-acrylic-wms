@@ -9,10 +9,20 @@ import {
   addPendingItem,
   assignPendingItem,
   listPendingItems,
+  resolveActiveTripForPending,
   revokePendingItem,
 } from './pending-items.ts';
 
 const key = (req: Request) => z.uuid().parse(req.get('idempotency-key'));
+async function pendingTripId(db: Database, req: Request, res: Response): Promise<{ orderId: string; tripId: string }> {
+  const orderId = idSchema.parse(req.params.id);
+  const raw = z.string().min(1).max(80).parse(req.params.tripId);
+  const tripId =
+    raw === 'active'
+      ? await resolveActiveTripForPending(db, orderId, raw, actorFrom(res))
+      : z.uuid().parse(raw);
+  return { orderId, tripId };
+}
 
 export function outboundChangeController(db: Database) {
   return {
@@ -35,27 +45,19 @@ export function outboundChangeController(db: Database) {
       ),
     pendingList: async (req: Request, res: Response) => {
       z.strictObject({}).parse(req.query);
-      ok(
-        res,
-        await listPendingItems(
-          db,
-          idSchema.parse(req.params.id),
-          z.uuid().parse(req.params.tripId),
-        ),
-      );
+      const orderId = idSchema.parse(req.params.id);
+      const raw = z.string().min(1).max(80).parse(req.params.tripId);
+      const tripId =
+        raw === 'active'
+          ? await resolveActiveTripForPending(db, orderId, raw, actorFrom(res), { create: false })
+          : z.uuid().parse(raw);
+      if (!tripId) return ok(res, { items: [], totals: [] });
+      ok(res, await listPendingItems(db, orderId, tripId));
     },
-    pendingAdd: async (req: Request, res: Response) =>
-      ok(
-        res,
-        await addPendingItem(
-          db,
-          idSchema.parse(req.params.id),
-          z.uuid().parse(req.params.tripId),
-          req.body,
-          key(req),
-          actorFrom(res),
-        ),
-      ),
+    pendingAdd: async (req: Request, res: Response) => {
+      const { orderId, tripId } = await pendingTripId(db, req, res);
+      ok(res, await addPendingItem(db, orderId, tripId, req.body, key(req), actorFrom(res)));
+    },
     pendingAssign: async (req: Request, res: Response) =>
       ok(
         res,

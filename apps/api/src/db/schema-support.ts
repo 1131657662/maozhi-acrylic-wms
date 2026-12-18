@@ -19,6 +19,7 @@ const p5_3Catalog = new WeakMap<object, { version: number; ready: boolean }>();
 const p6_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p11Config = new WeakMap<object, { version: number; ready: boolean }>();
 const wechatBindings = new WeakMap<object, { version: number; ready: boolean }>();
+const p24Catalog = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -215,5 +216,23 @@ export async function wechatBindingReady(db: Database): Promise<boolean> {
   if (cached && cached.version === db.readCacheClock.version) return cached.ready;
   const ready = Boolean(await db.get("SHOW TABLES LIKE 'account_wechat_binding'"));
   wechatBindings.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 062 (P24)：多货主条码目录新表/扩展列。旧库（未应用 062）P24 接口与扫码校验扩展 fail closed 409；
+// 既有上传/目录/扫码/交接行为保持原样（旧能力配置 whitespace_txt_v1 兼容路径不依赖本守卫）。
+export async function p24CatalogReady(db: Database): Promise<boolean> {
+  const cached = p24Catalog.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const ready = Boolean(
+    (await db.get("SHOW TABLES LIKE 'catalog_import_rules'")) &&
+      (await db.get("SHOW TABLES LIKE 'catalog_import_tasks'")) &&
+      (await db.get("SHOW TABLES LIKE 'catalog_entry_review_marks'")) &&
+      (await db.get("SHOW TABLES LIKE 'scan_fact_conflicts'")) &&
+      (await db.get("SHOW COLUMNS FROM catalog_versions LIKE 'candidate_revision'")) &&
+      (await db.get("SHOW COLUMNS FROM catalog_entries LIKE 'source_group_key'")) &&
+      (await db.get("SHOW COLUMNS FROM scan_fact_context LIKE 'catalog_product_id'")),
+  );
+  p24Catalog.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

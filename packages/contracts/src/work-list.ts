@@ -167,6 +167,10 @@ export const workListItemSchema = z.object({
   recordedAt: z.string(),
   endedBy: z.string().nullable(),
   endedAt: z.string().nullable(),
+  /** P24：待核对（目录纠错/改单/取消行）；保留原项，不计入有效作业统计与装车口径。 */
+  reviewStatus: z.literal('pending').nullable().optional(),
+  reviewReasons: z.array(z.string()).optional(),
+  reviewNote: z.string().nullable().optional(),
 });
 
 export const workListEventSchema = z.object({
@@ -191,6 +195,10 @@ export const workListSummarySchema = z.object({
   itemCount: z.number().int(),
   packages: z.number().int(),
   weightGrams: z.number().int(),
+  /** P24：待核对项单列，不计入有效数量。 */
+  pendingReview: z
+    .object({ itemCount: z.number().int(), packages: z.number().int(), weightGrams: z.number().int() })
+    .default({ itemCount: 0, packages: 0, weightGrams: 0 }),
 });
 
 export const workListSchema = z.object({

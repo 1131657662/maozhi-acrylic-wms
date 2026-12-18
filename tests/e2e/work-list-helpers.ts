@@ -8,7 +8,9 @@ import {
   type WorkListItemInput,
   type WorkListSession,
 } from '@wms/contracts';
+import { randomUUID } from 'node:crypto';
 import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
+import { addV1Fixture } from '../../apps/api/tests/catalog-fixture';
 
 /** 作业清单只能落在未发货的 open 计划上；商品取测试种子里的 ACR-032（目录 v1 有包装条码）。 */
 export async function workOrder(page: Page): Promise<Detail> {
@@ -16,26 +18,29 @@ export async function workOrder(page: Page): Promise<Detail> {
     warehouseCode: 'DEMO-WH',
     customerCode: 'DEMO-CUST-1',
     vehicleNo: '苏F80807',
-    lines: [{ productCode: 'ACR-032', plannedPackages: 10, plannedWeightGrams: 3_000_000 }],
+    // P24 §12.2：按包/吨行不接受按件重桶选择；本文件覆盖“无条码件重”作业项，行显式按件重。
+    lines: [{ productCode: 'ACR-032', measureMode: 'piece_weight', plannedPackages: 10, plannedWeightGrams: 3_000_000 }],
   });
   expect(response.status()).toBe(200);
   return detailSchema.parse((await response.json()).data);
 }
 
-/** 用于「发货后只读」：临时商品入库库存 200 包，便于按人工实发确认一次发货。 */
-export async function stockedWorkOrder(page: Page): Promise<Detail> {
+/** 用于「发货后只读」：临时商品入库库存 200 包并补一个目录已映射条码，按包/吨行可人工填实发确认。 */
+export async function stockedWorkOrder(page: Page): Promise<{ order: Detail; barcode: string }> {
   const db = e2eDatabase();
   try {
     const cell = await inventoryCell(db);
     await db.run("UPDATE stock_aggregate SET packages=200,weight_tonnes='60.0000' WHERE product_code=?", [cell.productCode]);
+    const barcode = `WL-P4-${randomUUID().slice(0, 8)}`;
+    await addV1Fixture(db, { barcode, product: cell.productCode, tonnes: '0.3055' });
     const response = await post(page, '/outbound', {
       warehouseCode: cell.warehouseCode,
       customerCode: 'DEMO-CUST-1',
       vehicleNo: '苏F80807',
-      lines: [{ productCode: cell.productCode, plannedPackages: 10, plannedWeightGrams: 3_000_000 }],
+      lines: [{ productCode: cell.productCode, measureMode: 'package_tonne', plannedPackages: 10, plannedWeightGrams: 3_000_000 }],
     });
     expect(response.status()).toBe(200);
-    return detailSchema.parse((await response.json()).data);
+    return { order: detailSchema.parse((await response.json()).data), barcode };
   } finally {
     await db.close();
   }

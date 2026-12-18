@@ -9,7 +9,6 @@ import {
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { isoDate, sqlDate } from '../../db/dates.ts';
-import { decimalToGrams } from '../../db/weight.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { lockPlan } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
@@ -18,7 +17,16 @@ import { activeProduct } from '../master-data/catalogs.ts';
 import { requireInventoryProduct } from '../inventory/posting.ts';
 import { barcodeEntry } from '../scan-workbench/catalog.ts';
 import { getOrder } from './repository.ts';
-import { assertBarcodeOwnedElsewhere, loadTrip, requireP51, type TripRow } from '../trips/policy.ts';
+import {
+  assertBarcodeOwnedElsewhere,
+  ensureActiveTripForOrder,
+  loadTrip,
+  requireP51,
+  type TripRow,
+} from '../trips/policy.ts';
+import { pendingReviewMap } from '../scan/review.ts';
+import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
+import { p51Ready } from '../../db/schema-support.ts';
 
 const itemSelect = `SELECT id,order_id AS orderId,trip_id AS tripId,owner_code AS ownerCode,
   product_code AS productCode,product_id AS productId,product_name_snapshot AS productName,
@@ -110,7 +118,18 @@ export async function listPendingItems(db: Database, orderId: string, tripId: st
     `${itemSelect} WHERE order_id=? AND trip_id=? ORDER BY created_at,id`,
     [orderId, tripId],
   );
-  const items = rows.map(mapItem);
+  const rawItems = rows.map(mapItem);
+  const reviews = await pendingReviewMap(
+    db,
+    'job_item',
+    rawItems.map((entry) => entry.id),
+  );
+  const items = rawItems.map((entry) => {
+    const review = reviews.get(entry.id);
+    return review
+      ? { ...entry, reviewStatus: 'pending' as const, reviewReasons: review.reasons }
+      : entry;
+  });
   const totals = new Map<
     string,
     {
@@ -123,7 +142,7 @@ export async function listPendingItems(db: Database, orderId: string, tripId: st
     }
   >();
   for (const entry of items) {
-    if (entry.status === 'revoked') continue;
+    if (entry.status === 'revoked' || entry.reviewStatus === 'pending') continue;
     const total =
       totals.get(entry.productCode) ??
       {
@@ -193,7 +212,13 @@ export async function addPendingItem(
     const catalog = input.barcode
       ? await barcodeEntry(tx, input.barcode, product.code, { orderOwnerCode: order.ownerCode })
       : null;
-    const unitWeightGrams = catalog ? decimalToGrams(catalog.weightTonnes) : input.unitWeightGrams!;
+    if (catalog && input.unitWeightGrams != null && input.unitWeightGrams !== catalog.weightGrams)
+      throw new AppError('PENDING_ITEM_WEIGHT_MISMATCH', '提交的单件重量与当前货主目录该完整码的参考重量不一致', 422, {
+        barcode: input.barcode,
+        catalogWeightGrams: catalog.weightGrams,
+        submittedWeightGrams: input.unitWeightGrams,
+      });
+    const unitWeightGrams = catalog ? catalog.weightGrams : input.unitWeightGrams!;
     if (!Number.isInteger(unitWeightGrams) || unitWeightGrams <= 0 || unitWeightGrams % 100 !== 0)
       throw new AppError('PENDING_ITEM_WEIGHT_INVALID', '单件重量必须是 100 克的整数倍且大于 0', 422);
     await assertNoDuplicate(tx, orderId, order.ownerCode, input.barcode);
@@ -276,7 +301,9 @@ export async function assignPendingItem(
     if (before.status === 'assigned')
       throw new AppError('PENDING_ITEM_ALREADY_ASSIGNED', '该待归行已归入其他行，请先撤回后重新登记', 409);
     const line = await tx.get(
-      `SELECT id,product_code AS productCode,owner_code AS ownerCode FROM outbound_lines
+      `SELECT id,product_code AS productCode,product_id AS productId,owner_code AS ownerCode,
+         measure_mode AS measureMode,batch_no_snapshot AS batchNo,grade
+       FROM outbound_lines
        WHERE id=? AND order_id=? AND source_del_flag=0`,
       [input.lineId, orderId],
     );
@@ -284,6 +311,25 @@ export async function assignPendingItem(
     const lineId = String(line.id);
     if (String(line.productCode) !== before.productCode || String(line.ownerCode) !== before.ownerCode)
       throw new AppError('PENDING_ITEM_LINE_MISMATCH', '目标行商品或货主与待归行不一致', 422);
+    // P24：设备提交的选桶/件重信息须与当前行计量方式、批号、等级一致；不一致拒绝并保留待归行。
+    const lineMode = String(line.measureMode ?? 'package_tonne') === 'piece_weight' ? 'piece_weight' : 'package_tonne';
+    if (lineMode !== before.measureMode)
+      throw new AppError('PENDING_ITEM_LINE_MISMATCH', '目标行计量方式与待归行不一致', 422, {
+        lineMeasureMode: lineMode,
+        itemMeasureMode: before.measureMode,
+      });
+    const lineBatchNo = line.batchNo == null ? null : String(line.batchNo);
+    const lineGrade = line.grade == null || String(line.grade) === '' ? null : String(line.grade);
+    if (before.batchNo != null && lineBatchNo !== null && before.batchNo !== lineBatchNo)
+      throw new AppError('PENDING_ITEM_LINE_MISMATCH', '目标行批号与待归行不一致', 422, {
+        lineBatchNo,
+        itemBatchNo: before.batchNo,
+      });
+    if (before.grade != null && lineGrade !== null && before.grade !== lineGrade)
+      throw new AppError('PENDING_ITEM_LINE_MISMATCH', '目标行等级与待归行不一致', 422, {
+        lineGrade,
+        itemGrade: before.grade,
+      });
     const closure = await tx.get('SELECT id FROM outbound_line_closures WHERE line_id=?', [lineId]);
     if (closure) throw new AppError('LINE_ALREADY_CLOSED', '目标行已结束待发', 409);
     const now = sqlDate(new Date().toISOString());
@@ -292,16 +338,66 @@ export async function assignPendingItem(
        WHERE id=?`,
       [lineId, actor.username, now, itemId],
     );
+    // P24：待归行归入正式行视为已处理，自动关闭其待核对标记（保留归行留痕）。
+    await resolveSubjectReviewMarks(tx, {
+      subjectKind: 'job_item',
+      subjectId: itemId,
+      orderId,
+      actor,
+      note: '待归行已归入正式行',
+    });
     const after = await item(tx, tripId, itemId);
     await audit(tx, actor, {
       action: 'outbound.pending-item.assign',
       targetId: orderId,
       before: { pendingItemId: itemId, status: before.status },
-      after: { pendingItemId: itemId, status: 'assigned', lineId, productCode: before.productCode },
+      after: {
+        pendingItemId: itemId,
+        status: 'assigned',
+        lineId,
+        barcode: before.barcode,
+        productCode: before.productCode,
+        pieces: before.pieces,
+        weightGrams: before.weightGrams,
+        assignedBy: actor.username,
+      },
     });
     await saveCommand(tx, 'outbound.pending-item.assign', key, { orderId, tripId, itemId, ...input }, actor, after);
     return after;
   });
+}
+
+/**
+ * 设备临时换规格：tripId 传 `active` 时按当前活动趟解析。
+ * open 单无活动趟自动开一趟；已部分发货但无进行中趟次 → TRIP_NOT_OPEN；多个活动趟 → TRIP_AMBIGUOUS。
+ */
+export async function resolveActiveTripForPending(
+  db: Database,
+  orderId: string,
+  tripParam: string,
+  actor: Actor,
+  options: { create?: boolean } = {},
+): Promise<string> {
+  if (tripParam !== 'active') return tripParam;
+  await requireP51(db);
+  if (!(await p51Ready(db))) throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，趟次与待归行暂不可用', 409);
+  const active = await db.all(
+    "SELECT id FROM outbound_trips WHERE order_id=? AND status IN ('loading','weight_pending')",
+    [orderId],
+  );
+  if (active.length > 1)
+    throw new AppError('TRIP_AMBIGUOUS', '当前单据存在多个进行中的趟次，请刷新后重试', 409);
+  if (active.length === 1) return String(active[0]!.id);
+  const order = await db.get('SELECT status,source_id AS sourceId,vehicle_no AS vehicleNo,vehicle_id AS vehicleId FROM outbound_orders WHERE id=?', [
+    orderId,
+  ]);
+  if (!order) throw new AppError('NOT_FOUND', '出库计划不存在', 404);
+  if (options.create === false) return '';
+  if (order.sourceId != null) throw new AppError('LEGACY_ORDER', '历史出库单只读，不能登记待归行', 409);
+  if (String(order.status) !== 'open')
+    throw new AppError('TRIP_NOT_OPEN', '当前没有进行中的趟次，不能登记待归行', 409);
+  const trip = await ensureActiveTripForOrder(db, orderId, actor);
+  return trip.id;
 }
 
 export async function revokePendingItem(
@@ -335,6 +431,14 @@ export async function revokePendingItem(
        WHERE id=?`,
       [actor.username, sqlDate(new Date().toISOString()), input.reason, itemId],
     );
+    // P24：待归行撤回失效后自动关闭其待核对标记。
+    await resolveSubjectReviewMarks(tx, {
+      subjectKind: 'job_item',
+      subjectId: itemId,
+      orderId,
+      actor,
+      note: '待归行已撤回',
+    });
     const after = await item(tx, tripId, itemId);
     await audit(tx, actor, {
       action: 'outbound.pending-item.revoke',

@@ -925,3 +925,57 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 失败：**FL-20 既有 OPEN**（`b6i4-resize-performance:27` inbound 70ms；隔离 repeat5 0/5）；**环境/负载超时 4 条**（`web-lists:40` stock/audit 30s；`catalog-upload-errors:15` fixture 60s、`:30` login heading 5s；隔离 10/10 通过；R1/R2 同产品通过）；均不在本轮批准例外内。
 - **用户决定（2026-12-18）**：FL-20 保持 OPEN + P23 本次例外（不关闭/不写全绿/仅本次/不自动延伸）；4 条负载/超时按环境例外（**不改测试超时/断言**）；批准第 4 次完整 L3（默认上限已到；原因：R3 仅 FL-20 + 环境超时，无产品确定性缺陷）；判定口径：仅 FL-09/FL-20/FL-05/环境负载超时例外可为失败项 → 按**原始数字**交付候选，其他产品/新增/确定性/目录失败停下；不关闭 FL/不写全绿；不自动第 5 次；新候选 = `00806e2e` + 本次 docs（docs-only；产品/测试零改动）→ T7 第 4 次完整 L3；**L3 后不追加提交（含 docs）**；L3 结果只 `.local`/用户报告；验收/合并/推送/预览/迁移待用户。
 - 详见 `P23_ACCEPTANCE` §7.11/§7.12、`DECISION_LOG` P23-55/P23-56、`E2E_FLAKE_LEDGER` P23 R3 段/FL-20 例外、`AUDIT_FINDINGS` AF-P23-15/16；**L3 未通过、不写通过**。
+
+## 30. P24 多货主条码目录与全页管理发布单元（2026-12-18 用户确认生效）
+
+> **本节依据用户 2026-12-18 确认“按建议确认并开始 P24”与 `DECISION_LOG` P24-1…P24-19、[`P24_SPEC.md`](P24_SPEC.md)、[`P24_ACCEPTANCE.md`](P24_ACCEPTANCE.md)、批次表 P24 生效。不改变 L0/L1/L2/L3 的定义与覆盖，不追溯 P23 及更早批次。** P24 = 多货主条码目录与全页管理（四级模型/规则、XLSX/CSV/TXT、来源组显式映射与模板、候选与恢复、全量/增量、参考/商品扫码可用双发布态、纠错与待核对、哈希/差异/历史、扫码/件重桶/离线/改单、Web `/catalog?manage=1` 应用主内容区全页、迁移 062、PDA/共享 API/小程序相关路径、A01–A33 追踪）。**P24 为单一合并候选/发布单元**；基线 `master`/HEAD `06d64be3`；分支 `codex/p24-barcode-catalog`；唯一迁移 062；计数保持 40/15/23/7；角色仅 admin/operator。
+
+### 30.1 子批执行边界（生效）
+
+- **子批只做 L0/L1/L2**：`npm run check:preflight`（L0）+ 定向 API/契约/Web 单测 + `npm run test:e2e:impact`（L1；impact-map 先行、无映射 fail closed；`packages/contracts`/`apps/web/src/pages`/`components` 映射 `all` 时按派发合同列出的定向 spec 集并记录清单）+ `npm run build`（L2，按合同）。**禁止子批跑完整 `npm run test` 或完整 `npm run test:e2e`**；子批 L2 不等于组级 L3；同一时间只允许一个重负载（构建/E2E）运行者；共用文件 owner 由派发合同指定。
+- **迁移相关（本批有唯一迁移 062）**：子批 L2 增加隔离测试库 up/down/再 up、旧库未迁移 409 `SCHEMA_NOT_MIGRATED`、约束/外键/owner/旧目录版本/条目/原文件哈希、旧 `scan_facts`/`scan_fact_context`、库存/流水指纹核对；down 在 P24 数据存在时显式拒绝且不删业务数据；不删业务数据凑演练；**不在开发样本/常驻预览/生产库演练或应用**；应用迁移需用户另行明确批准。
+- **契约/OpenAPI**：新增/修改 Zod 契约与 `npm run openapi` 生成物（`docs/api/openapi.json`/`ENDPOINTS.md`）随实现提交；新增可选字段优先；内部 ID/`ref` 不展示/不进 DOM/导出/日志/错误提示；超出 `P24_SPEC` §14 的路由/字段增减须先回写 `DECISION_LOG` 与规格。
+- **文件 owner/边界（按派发合同；无合同则按 `P24_SPEC` §1.1/§16）**：迁移 062 与 `apps/api/src/features/catalog/**`、`scan/**`、`scan-workbench/**`、相关 `outbound/**`、`packages/contracts/**`、`docs/api/*`；`apps/web/src/features/catalog/**` 与 catalog 测试；PDA/小程序相关路径；`tests/e2e/impact-map.json` 由合同指定唯一 owner，实现者只报告新 spec 名；新增 spec 必须被非 `all` 项显式覆盖；共享组件归属由合同指定。
+- **门禁与评审**：实现/定向验证/L2；非实现者设计理念审计（1440×960/1280×800；`principle gap` 必须修复，`acceptable deviation` 记录理由与影响）；独立评审覆盖权限/不变量/迁移/契约/状态机/恢复/扫码/桶/离线/旧断言改写/A01–A33；`needs_revision`/`reject` 未关闭不得进入下一阶段；实现者不给自己签通过。
+
+### 30.2 最终候选、L3 与冻结（生效）
+
+- **最终候选须包含**：P24 累计代码/测试（含迁移 062）+ 全部 P24 closeout docs（`P24_ACCEPTANCE` 回填、测试台账引用、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`DECISION_LOG` P24 回写、设计审计结论与指针、相关规格注记）；交付前评审/设计审计通过、A01–A33 证据齐备（未通过/残余如实登记）。
+- **一次完整 L3**：在最终候选 SHA 上执行一次完整 `npm run test` + 完整 `npm run test:e2e`（主套件/目录套件**分别执行、分别记录、分别判定**；`retries=0`、`workers=1`、独立临时库；先清 4313/5176/4312/5175 与 `maozhi_test_*`）；`apps/web/tests` 按合同补充并记录（不改 npm 脚本）；任一失败即 L3 未通过，不得只报合计或只报主套件；`retries=0`、`workers=1`、同 SHA 同条件只允许一次常规 L3。
+- **不继承 P23 FL 例外**：FL-09/FL-20 等保持 OPEN；若最终候选仅剩需豁免项，须用户针对 **P24 候选**另行明确批准（按原始数字、不写全绿、FL 保持 OPEN）；FL 关闭按 `E2E_FLAKE_LEDGER` 五列/重复复现标准；**L3 通过 ≠ FL 关闭 ≠ 可合并**；三个结论分离（L3 是否通过 / FL 是否可归因关闭 / 是否可合并）。
+- **冻结**：L3 启动后候选冻结；**L3 后不追加提交（含 docs）**，确需 docs-only 回写须事先批准并登记（不改代码/测试/迁移）；默认每批最多 2 次常规 L3、第 3 次须队长/用户批准并登记原因；不自动第 3 次；禁止同 SHA 反复全量碰绿；合并/推送/重建预览/应用迁移需用户另行明确批准。
+
+### 30.3 失败与重跑（生效）
+
+- 失败立即冻结 trace/error-context/截图/JSON 报告/API 日志到 `.local/evidence/p24/l3/<轮次>/`（不进 Git），分类 **产品/测试/环境/共享状态** 并写判定理由与证据；缩小到单 spec→单用例→`--repeat-each=5` 并记录通过数；`repeat5`/重试通过不覆盖首次失败，不得据此关闭 FL 或宣称通过。
+- 产品/测试/环境修复都必须落新提交（新 SHA），在**新 SHA** 上完整重做 L3（不只重跑失败 spec）；同 SHA 同条件只允许一次常规 L3；测试改动先证明旧写法稳定失败或规格已变更；禁止删断言/加固定 sleep/retries/fixme/放宽阈值；`impact-map` 先行；测试改动与产品改动同等评审/登记；首跑失败/重试通过登记 `E2E_FLAKE_LEDGER` P24 段（如适用）。
+- **旧断言按规格显式改写**：旧“未映射条目可人工归行/仅预填即可成功”“960 抽屉管理目录”等按 `P24-10/P24-11/P24-2` 规格失效；须显式改写为负向断言/新全页断言并登记“旧断言→新断言/原因”，**不得静默删除或仅跳过**；涉及共享库隔离/发布门禁/交接残留的测试按既有纪律清理，不放宽业务断言。
+
+### 30.4 L3 前检查清单（W0 建立；不预写通过）
+
+- [x] W0（T1）：用户 2026-12-18 确认登记（`DECISION_LOG` P24-1…P24-19）；`P24_SPEC`/`P24_ACCEPTANCE`/批次/`PRODUCT_MASTER`/相关规格注记/需求记录已交付；T1 只改 docs 与 `.local`、未改产品/测试/契约/迁移、未跑测试/构建/E2E、未 commit/push
+- [x] W1 迁移 062 + 契约/OpenAPI + 服务端规则/来源组/映射/模板/候选/双发布/纠错/哈希差异 API 与测试（隔离库 up/down/再 up、旧库 409、指纹核对）；t30 L2 迁移 5/5、旧数据零改动
+- [x] W2 文件解析（XLSX/CSV/TXT 兼容）与安全限额/模板校验/错误补丁/恢复；旧 `whitespace_txt_v1` 兼容不回归（L2 API/目录）
+- [x] W3 Web `/catalog?manage=1` 全页（恢复候选/导入/来源对应/模板/差异发布/纠错/版本/交接/旧全局）+ 1440×960/1280×800 截图/量测（t9 审计 pass、principle gap 0；R-01 low 残余、AD-03/04/05）
+- [x] W4 扫码/订单改品/同品多行/件重桶/离线回传/同 UUID 改正文/临时换规格/设备 manifest 相关路径（不新增小程序扫码选桶页、不新增 PDA 离线选桶页面）；服务端/API/JVM 通过；模拟器/instrumented/实体/现场未验（残余）
+- [x] W5 测试同步（spec/impact-map/旧断言显式改写）+ 独立验证 L2 + 设计审计（principle gap 0）+ 独立评审 + closeout docs（t10）；t30 L2 API 151/151、Web 45/45、impact 18/18、目录 38/38、主 17/18→p5-3 7/7、stock-as-of 1/1；t32 复评 pass、t9 审计 pass
+- [x] A01–A33（及 A34/A35）与 G/P/M/W/D 矩阵逐项证据回填（`P24_ACCEPTANCE` §2/§8.6；A01–A25/A28–A35 验证通过；A26/A27、D-02/03/04、D-06 残余不阻断；A33 由 t9 pass；不预写通过）
+- [ ] 最终候选含 P24 累计代码/测试 + 全部 closeout docs；在该 SHA 上执行一次完整 L3（主/目录分别；`retries=0`、`workers=1`、独立临时库；清端口与 `maozhi_test_*`）——**待 t11**（收口时代码 SHA `edda4b6d`；最终候选 SHA 待队长提交 P24 hunk 后确定；不写 L3 通过/全绿/可合并）
+- [ ] 合并/推送/预览重建/迁移应用待用户另行批准；不继承 P23 FL 例外；不写全绿/不关 FL
+
+### 30.5 证据落点
+
+- `.local/evidence/p24/**`（实现/验证/评审/审计/迁移演练/截图）、`.local/evidence/p24/l3/<轮次>/`（失败冻结）、`.local/p24-test-ledger.md`、`.local/p24-visual-audit.md`、`.local/evidence/p24-visual/**`；L3 数字/证据只落 `.local` 与用户报告；仓库内只登记结论与指针。
+
+### 30.6 P24 收口注记（2026-12-19，t10；append-only）
+
+- 实现、F-01…F-11 整改、t32 复评 **pass**（`.local/evidence/p24/review-r2.md`）、t9 设计审计 **pass**（principle gap 0；R-01 low 残余；AD-03/04/05）、t30 最终 L2（API 151/151、Web 45/45、迁移 5/5、impact 18/18、目录 38/38、主 17/18→p5-3 7/7、stock-as-of 1/1）完成；证据 `.local/evidence/p24/logs/`、`.local/p24-test-ledger.md`、`.local/p24-visual-audit.md`。
+- `P24_ACCEPTANCE` A01–A35 与 G/P/M/W/D 已按证据回填；A26/A27、D-02/03/04、D-06 为设备现场残余（不阻断）；A33 由 t9 pass；F-01…F-11 关闭。
+- **最终候选（含 closeout docs）尚未创建，完整 L3 待 t11；本批不写 L3 通过/全绿/可合并**；L3 后不追加提交（含 docs）；不继承 P23 FL 例外；合并/推送/预览重建/应用迁移需用户另行明确批准。
+- 收口时代码 SHA `edda4b6d`；工作区 B9 打印未提交 docs 属并发任务，不纳入 P24 候选（提交由队长按 P24 hunk 选择性进行）。
+
+## P24 W0 注记（2026-12-18，T1；append-only）
+
+- P24 W0 requirements（docs-only）完成：`P24_SPEC`、`P24_ACCEPTANCE`、`DECISION_LOG` P24-1…P24-19、批次表 P24、`PRODUCT_MASTER`、相关规格 P24 注记、`.local/requirements/p24-barcode-catalog.md`；**实现/测试/构建/评审/设计审计/L2/L3/验收均未开始；不写通过**。
+- 旧行 `P23-6`（仅管理目录抽屉）、`P23-23`（仅归属机制）、`P53-6/10/15/16`（仅对应范围）已标“已废弃/由 P24-x 取代”，历史保留；`P5_3_SPEC §6.3/§6.5` 未映射人工归行由 `P24-10/P24-11` 取代，引用不误指 §6.6（旧全局迁移沿用）。
+- 不继承 P23 FL 例外；合并/推送/预览重建/应用迁移需用户明确批准。

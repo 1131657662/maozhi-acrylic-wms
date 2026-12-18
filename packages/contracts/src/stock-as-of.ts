@@ -16,6 +16,7 @@ export const STOCK_SEARCH_FIELDS = [
   'all',
   'name',
   'model',
+  'productCode',
   'externalCode',
   'categoryCode',
   'packageType',

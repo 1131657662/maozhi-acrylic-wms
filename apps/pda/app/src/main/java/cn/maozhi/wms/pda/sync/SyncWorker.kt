@@ -23,7 +23,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             val dao = AppStore.get(applicationContext).dao()
             val session = SessionStore(applicationContext)
             val api = ApiClient(session)
-            if (dao.currentCatalog()?.verified != true) return@withContext Result.failure()
+            if (dao.latestVerifiedCatalog()?.verified != true) return@withContext Result.failure()
             HandoffRepository(dao, api, session).exchange()
             SyncRepository(dao, api).sync()
             Result.success()

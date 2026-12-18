@@ -112,6 +112,7 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     const structureUp = await lineStructure(context.db);
     // down：无批次/等级/件重数据时允许回退并恢复结构，再 up 后表定义完全一致。
     // 047（桶层盘点）、046（桶更正证据）、045/044（桶层/行身份）与 043（作业清单）在 042 之上，先逐个回退再验证 042。
+    await migrateDown(context.db); // 062 P24 目录（空结构回退）
     await migrateDown(context.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(context.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(context.db); // 059 P12-1 小程序绑定（空表）
@@ -175,6 +176,7 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
     );
     const before = await structuralCounts(context.db);
     // 047/046/045/044/043 在 042 之上，先回退空表迁移，再验证 042 的 down 守卫。
+    await migrateDown(context.db); // 062 P24 目录（空结构回退）
     await migrateDown(context.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(context.db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(context.db); // 059 P12-1 小程序绑定（空表）

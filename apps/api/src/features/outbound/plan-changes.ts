@@ -22,6 +22,8 @@ import { syncCustomFieldIndex } from '../custom-fields/index-store.ts';
 import { resolveNewLineMeasure } from '../document-lines/measure.ts';
 import { p53CapabilityReady } from '../../db/schema-support.ts';
 import { getOrder } from './repository.ts';
+import { p24TablesReady } from '../scan/p24.ts';
+import { markLineCancelledImpact } from '../scan/review.ts';
 
 interface LineLoad {
   packages: number;
@@ -37,6 +39,7 @@ export async function loadedByLine(db: Database, orderId: string): Promise<Map<s
   );
   if (!trip) return result;
   const tripId = String(trip.id);
+  const reviewGuard = (await p24TablesReady(db)) ? 'pending' : null;
   const add = (lineId: string, packages: number, weightGrams: number) => {
     const item = result.get(lineId) ?? { packages: 0, weightGrams: 0 };
     item.packages += packages;
@@ -49,6 +52,7 @@ export async function loadedByLine(db: Database, orderId: string): Promise<Map<s
      FROM outbound_work_items wi
      JOIN outbound_work_sessions ws ON ws.id=wi.session_id
      WHERE ws.trip_id=? AND wi.status='active'
+       ${reviewGuard ? "AND NOT EXISTS(SELECT 1 FROM catalog_entry_review_marks m WHERE m.subject_kind='job_item' AND m.subject_id=wi.id AND m.status='pending')" : ''}
      GROUP BY wi.line_id`,
     [tripId],
   ))
@@ -57,7 +61,9 @@ export async function loadedByLine(db: Database, orderId: string): Promise<Map<s
     `SELECT assigned_line_id AS lineId,COALESCE(SUM(pieces),0) AS packages,
       COALESCE(SUM(weight_grams),0) AS weightGrams
      FROM outbound_pending_items
-     WHERE trip_id=? AND status='assigned' AND assigned_line_id IS NOT NULL GROUP BY assigned_line_id`,
+     WHERE trip_id=? AND status='assigned' AND assigned_line_id IS NOT NULL
+       ${reviewGuard ? "AND NOT EXISTS(SELECT 1 FROM catalog_entry_review_marks m WHERE m.subject_kind='job_item' AND m.subject_id=outbound_pending_items.id AND m.status='pending')" : ''}
+     GROUP BY assigned_line_id`,
     [tripId],
   ))
     add(String(row.lineId), Number(row.packages), Number(row.weightGrams));
@@ -397,6 +403,13 @@ export async function changeOutboundPlan(
           cancelledPackages: remaining.packages,
           cancelledWeightGrams: remaining.weightGrams,
         });
+        if (current.ownerCode)
+          await markLineCancelledImpact(tx, {
+            orderId,
+            ownerCode: String(current.ownerCode),
+            lineId: line.id,
+            reason: input.reason,
+          });
         remainingById.set(line.id, { packages: 0, weightGrams: 0 });
       }
     }
