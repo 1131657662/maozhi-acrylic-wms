@@ -1,4 +1,4 @@
-import { rewindTo } from './migration-boundary.ts';
+import { clearP24Evidence, rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -58,6 +58,7 @@ for (const replenish of [false, true])
         for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
           await c.db.run(`UPDATE ${table} SET search_text=NULL`);
         await c.web.post('/api/v1/auth/logout').expect(200);
+        await clearP24Evidence(c.db);
         await rewindTo(c.db, '020_correction_shipment_line');
         await migrateDown(c.db);
         await migrateUp(c.db);

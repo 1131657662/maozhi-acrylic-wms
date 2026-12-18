@@ -128,7 +128,11 @@ test('P24 库存综合搜索：不选货主输入 003/011/014 命中真实商品
     .first()
     .click();
   const fieldHit = await runSearch('003');
-  expect(fieldHit.items.map((item) => item.productCode)).toEqual(['003']);
+  // Full-suite shared DB may contain other synthetic products whose code also contains "003"
+  // (e.g. WL-P000003); the field filter must still hit the real 003 and exclude internal UUID codes.
+  expect(fieldHit.items.map((item) => item.productCode)).toContain('003');
+  expect(fieldHit.items.every((item) => item.productCode.includes('003'))).toBe(true);
+  expect(fieldHit.items.some((item) => item.productCode === internalCode)).toBe(false);
   const fieldMiss = await runSearch(internalCode);
   expect(fieldMiss.total).toBe(0);
 });

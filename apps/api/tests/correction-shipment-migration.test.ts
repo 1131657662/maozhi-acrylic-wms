@@ -1,4 +1,4 @@
-import { rewindTo } from './migration-boundary.ts';
+import { clearP24Evidence, rewindTo } from './migration-boundary.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from '../../../scripts/mysql/test-database.ts';
@@ -36,6 +36,7 @@ test('020 multiple shipments or unmatched original lines stay NULL, legacy order
     for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
+    await clearP24Evidence(c.db);
     await rewindTo(c.db, '020_correction_shipment_line');
     await migrateDown(c.db);
     await migrateUp(c.db);
@@ -55,6 +56,7 @@ test('020 multiple shipments or unmatched original lines stay NULL, legacy order
     // A header pointing at an order without a matching shipment must not be guessed from another order's line.
     await c.db.run("UPDATE document_corrections SET outbound_order_id='DEMO-001'");
     await c.web.post('/api/v1/auth/logout').expect(200);
+    await clearP24Evidence(c.db);
     await rewindTo(c.db, '020_correction_shipment_line');
     await migrateDown(c.db);
     await migrateUp(c.db);
@@ -74,6 +76,7 @@ test('020 backfills one shipment without changing effective amounts; non-null re
     for (const table of ['master_products', 'master_customers', 'master_owners', 'master_vehicles'])
       await c.db.run(`UPDATE ${table} SET search_text=NULL`);
     await c.web.post('/api/v1/auth/logout').expect(200);
+    await clearP24Evidence(c.db);
     await rewindTo(c.db, '020_correction_shipment_line');
     await migrateDown(c.db);
     await migrateUp(c.db);
@@ -84,6 +87,7 @@ test('020 backfills one shipment without changing effective amounts; non-null re
     assert.deepEqual((await c.detail()).body.data.corrections.effective, before);
     assert.ok((await c.db.get('SELECT shipment_line_id FROM document_correction_lines'))?.shipment_line_id);
     await c.web.post('/api/v1/auth/logout').expect(200);
+    await clearP24Evidence(c.db);
     await rewindTo(c.db, '020_correction_shipment_line');
     const schema = await c.db.get('SHOW CREATE TABLE document_correction_lines');
     const statements: string[] = [],
