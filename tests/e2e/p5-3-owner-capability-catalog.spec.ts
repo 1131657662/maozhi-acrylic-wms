@@ -362,7 +362,8 @@ test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截
   const lookupCard = page.getByTestId('catalog-barcode-lookup');
   await expect(lookupCard.getByText('当前目录有效', { exact: true })).toBeVisible();
   await expect(lookupCard.getByText('305.500 千克', { exact: true })).toBeVisible();
-  await expect(lookupCard.getByText('腈纶目录商品甲 · EXT-A', { exact: true })).toBeVisible();
+  // F-02/P24-20：目标展示统一为“品名 · 规格 · 商品编码 · 外部编码”；内部 UUID 商品编码不展示。
+  await expect(lookupCard.getByText('腈纶目录商品甲 · 外部编码 EXT-A', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '查看版本轨迹 001A' }).click();
   const trace = page.getByRole('dialog');
   await expect(trace.getByText('该货主目录版本', { exact: true }).first()).toBeVisible();
