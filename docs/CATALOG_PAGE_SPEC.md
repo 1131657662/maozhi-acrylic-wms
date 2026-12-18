@@ -383,7 +383,7 @@ B6d-3a 已完成、用户验收通过（test 423/423、E2E 158/158、build exit 
 - **T5 Wave 4**：目录上传/上传预览/候选差异/查码/搜索/管理目录/旧全局目录文案与标注按本节；回归“同码两货主映射不同、前缀 `003` 不自动命中、缺商品编码列不映射、legacy 只读/不继承”；验收见 `P23_ACCEPTANCE` §2.6 M-01/CAT-11/BC-14；**T2 不改映射机制；不改权限/写链/迁移/契约**。
 - **未来需求另批**：如要“货主级显式商品别名/映射表”或“按货主配置条码解析规则/前缀规则”，先登记 `DECISION_LOG` 与规格并另批评审（必要时契约/迁移），本批不擅做。
 
-## 20. P24 多货主条码目录全页管理口径（2026-12-18 用户确认“按建议确认并开始 P24”；W0 requirements；实现/验收未开始）
+## 20. P24 多货主条码目录全页管理口径（2026-12-18 用户确认“按建议确认并开始 P24”；W0 requirements；实现/整改/复评 t32 pass/设计审计 t9 pass/最终 L2 完成；最终候选与完整 L3 待 t11；未合并/推送）
 
 > 依据 `DECISION_LOG` P24-2/P24-4/P24-5/P24-7/P24-8/P24-10/P24-11/P24-15、[`P24_SPEC.md`](P24_SPEC.md) §3–§11/§15、[`P24_ACCEPTANCE.md`](P24_ACCEPTANCE.md) §6；视觉参考为 `.local/evidence/p23/barcode-catalog-redesign-proposal-v4.md` 与 `barcode-catalog-redesign-prototype-v4.html`（仅意图/交互参考，非像素稿，不把原型自写壳搬入产品）。**本节取代 §18.2/§19.2 的 960px 抽屉形态与 §19.6 的“仅商品编码列归属”机制；§1–§19 其余查询、版本、发布、放弃/重建、交接、旧全局只读、权限语义保留。无新路由/侧栏/权限点；无新迁移之外的路由/权限变化（迁移 062 见 `P24_SPEC` §13）。**
 
@@ -415,6 +415,7 @@ B6d-3a 已完成、用户验收通过（test 423/423、E2E 158/158、build exit 
 - **验收**：`P24_ACCEPTANCE` §2 A01–A33、§3 G-01…G-20、§4 P-01…P-07、§6 W-01…W-10；1440×960/1280×800 覆盖长规格、完整目标商品、状态、批量操作、模板错误、纠错、交接、发布确认；截图/量测/审计报告落 `.local/evidence/p24-visual/` 与 `.local/p24-visual-audit.md`；设计理念审计由非实现者执行，`principle gap` 必须修复、`acceptable deviation` 记理由与影响；审计通过 ≠ L3 通过 ≠ 可合并。
 - 旧测试/旧文案中“未映射可人工归行”“960 抽屉管理目录”等按 `P24-10/P24-11` 与本节显式改写并在 `P24_ACCEPTANCE` 登记，不静默删除；证据与 L3 边界见 `P24_SPEC` §16、`TEAM_TEST_GOVERNANCE` §30。
 
+修订记录：2026-12-19（t10，P24 收口，docs-only）：§20 状态更新——实现、F-01…F-11 整改、t32 复评 pass（`.local/evidence/p24/review-r2.md`）、t9 设计审计 pass（principle gap 0；R-01 low 残余操作列按钮裁切；AD-03/04/05 acceptable deviation）、t30 最终 L2 全通过（API 151/151、Web 45/45、迁移 5/5、impact 18/18、目录 38/38、主 17/18→p5-3 7/7、stock-as-of 1/1）；A33/§6 W-09 由 t9 关闭（R-01 low 残余）；最终候选（含 closeout docs）与完整 L3 待 t11，不写 L3 通过/全绿/可合并；未 merge/push/预览/应用迁移；详见 `P24_ACCEPTANCE` §8.6；只改 docs 与 `.local`。
 修订记录：2026-12-18（T1，P24 W0 requirements，docs-only）：新增 §20（P24 应用主内容区全页、章节/权限/边界/验收）；§18/§19 加 P24 注记（抽屉形态与 §19.6 归属机制由 §20/`P24_SPEC` 取代，其余历史保留）；依据 `DECISION_LOG` P24-1…P24-19；只改文档，未改产品/测试/契约/迁移、未跑测试/构建、未 commit/push；不写实现/验收/L3 通过。
 
 修订记录：2026-12-11 P11 requirements 门禁（只改文档，未实现）：新增 §18（首屏查询优先顺序、`?manage=1` 管理目录面板与权限、边界重申、P11 验收）；§1–§17 的按货主目录与上传/发布/交接语义不变；依据 `DECISION_LOG` P11-12、`MASTER_CONFIG_TEAM_ALIGNMENT` §6.4。
