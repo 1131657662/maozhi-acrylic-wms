@@ -32,6 +32,30 @@ export interface P24UploadCommand {
   key: string;
   actor: Actor;
   ruleId?: string;
+  /** 重建来源版本：仅用于重建场景（跳过自身 duplicate、审计记录），新候选始终基于当前 head。 */
+  rebuildOfVersionId?: number;
+}
+
+async function taskRebuildMarker(
+  db: Database,
+  task: Record<string, unknown>,
+): Promise<number | null> {
+  if (!task.version_id) return null;
+  const auditRow = await db.get(
+    "SELECT after_json FROM operation_log WHERE action='catalog.upload' AND target_id=? ORDER BY id DESC LIMIT 1",
+    [String(task.version_id)],
+  );
+  if (!auditRow) return null;
+  let after: Record<string, unknown> | null = null;
+  try {
+    const parsed = typeof auditRow.after_json === 'string' ? JSON.parse(auditRow.after_json) : auditRow.after_json;
+    if (parsed && typeof parsed === 'object') after = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!after || String(after.taskId ?? '') !== String(task.id)) return null;
+  const marker = after.rebuildOfVersionId;
+  return marker === null || marker === undefined ? null : Number(marker);
 }
 
 function taskErrorPayload(error: unknown): { message: string; errors: Array<Record<string, unknown>>; truncated: boolean } {
@@ -191,6 +215,17 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
   const owner = await loadOwnerPreferences(db, command.ownerCode);
   if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
   if (!owner.active) throw new AppError('OWNER_INACTIVE', '货主已停用，不能上传目录', 422);
+  if (command.rebuildOfVersionId !== undefined) {
+    const rebuilt = await db.get('SELECT owner_code,is_legacy FROM catalog_versions WHERE version_id=?', [
+      command.rebuildOfVersionId,
+    ]);
+    if (!rebuilt)
+      throw new AppError('CATALOG_REBUILD_UNAVAILABLE', '待重建版本不存在，请重新上传完整文件', 422);
+    if (String(rebuilt.owner_code) !== command.ownerCode)
+      throw new AppError('CATALOG_OWNER_MISMATCH', '只能重建本货主的历史版本', 422);
+    if (Number(rebuilt.is_legacy) !== 0)
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已冻结，不能重建', 422);
+  }
   const effective = await effectiveOwnerCapability(db, command.ownerCode);
   if (!effective.catalog.enabled)
     throw new AppError('OWNER_CATALOG_DISABLED', '该货主已关闭条码目录', 422);
@@ -210,12 +245,16 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
   const fileSha = bytesHash(command.bytes);
   const existingTask = await db.get('SELECT * FROM catalog_import_tasks WHERE idempotency_key=?', [command.key]);
   if (existingTask) {
+    const requestedRebuild = command.rebuildOfVersionId ?? null;
+    const existingRebuild =
+      String(existingTask.status) === 'candidate_created' ? await taskRebuildMarker(db, existingTask) : null;
     const sameInput =
       String(existingTask.owner_code) === command.ownerCode &&
       String(existingTask.file_sha256) === fileSha &&
       String(existingTask.rule_id ?? '') === rule.ruleId &&
       String(existingTask.import_scope) === scope &&
-      String(existingTask.file_name) === command.fileName;
+      String(existingTask.file_name) === command.fileName &&
+      (String(existingTask.status) !== 'candidate_created' || existingRebuild === requestedRebuild);
     if (!sameInput)
       throw new AppError('IDEMPOTENCY_CONFLICT', '幂等键已用于不同请求', 409);
     if (String(existingTask.status) === 'failed') {
@@ -310,10 +349,14 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
          WHERE v.owner_code=? AND v.is_legacy=0 AND v.status<>'staging' AND v.content_sha256=?
            AND v.content_schema_version='p24-content-v1' AND v.content_sha256 IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM catalog_candidate_abandons a WHERE a.version_id=v.version_id)
+           ${command.rebuildOfVersionId !== undefined ? 'AND v.version_id<>?' : ''}
          ORDER BY v.version_id DESC LIMIT 1`,
-        [command.ownerCode, contentSha],
+        command.rebuildOfVersionId !== undefined
+          ? [command.ownerCode, contentSha, command.rebuildOfVersionId]
+          : [command.ownerCode, contentSha],
       );
-      if (existingVersion) {
+      // 重建始终基于当前 head 生成新候选（不因与自身/历史同内容而返回 duplicate）；非重建路径语义不变。
+      if (existingVersion && command.rebuildOfVersionId === undefined) {
         const matchedVersionId = Number(existingVersion.version_id);
         await tx.run(
           "UPDATE catalog_import_tasks SET status='candidate_created',version_id=?,updated_at=UTC_TIMESTAMP(3) WHERE id=?",
@@ -408,6 +451,7 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
           groupCount: counts.totalGroups,
           mappedCount,
           unmappedCount,
+          rebuildOfVersionId: command.rebuildOfVersionId ?? null,
         },
       });
       const row = await loadTaskRow(tx, taskId);

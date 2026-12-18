@@ -621,3 +621,109 @@ test('F-08 权限与冲突：admin 新路由 operator 403、mapping expectedRevi
     await c.dispose();
   }
 });
+
+test('t31 重建 stale 候选：排除被重建版本自身 duplicate，基于当前 head 生成新候选并可映射/发布；重复上传仍 duplicate；重建已发布版本不移动 head', async () => {
+  const c = await setup();
+  try {
+    const product = await c.addProduct({ code: '003', name: '中新三号' });
+    const a = (
+      await c.upload(
+        `ownerCode=${owner}&fileName=rebuild-a.csv&ruleId=${c.rule.ruleId}&importScope=full`,
+        csv('描述A,品名A,A1,300.5,SRC-A'),
+      )
+    ).body.data.version;
+    const b = (
+      await c.upload(
+        `ownerCode=${owner}&fileName=rebuild-b.csv&ruleId=${c.rule.ruleId}&importScope=full`,
+        csv('描述B,品名B,B1,300.5,SRC-B'),
+      )
+    ).body.data.version;
+    // B 未映射参考发布 → A stale
+    const bDetail = await c.web.get(`/api/v1/catalog/candidates/${b.versionId}`).expect(200);
+    assert.equal(bDetail.body.data.readiness.reference.eligible, true);
+    await c
+      .send(`/catalog/versions/${b.versionId}/publish`, {
+        baseRevision: bDetail.body.data.headRevision,
+        contentSha256: bDetail.body.data.version.contentSha256,
+        publishKind: 'reference',
+        expectedRevision: 0,
+      })
+      .expect(200);
+    const aDetail = await c.web.get(`/api/v1/catalog/candidates/${a.versionId}`).expect(200);
+    assert.equal(aDetail.body.data.workflowStage, 'stale');
+    const headAfterB = await c.db.get('SELECT active_version_id,revision FROM catalog_owner_heads WHERE owner_code=?', [owner]);
+    assert.equal(Number(headAfterB?.active_version_id), b.versionId);
+    const versionsBefore = Number((await c.db.get('SELECT COUNT(*) AS n FROM catalog_versions'))?.n);
+
+    // 重建 stale A（内容与 A 自身一致）：不得返回 duplicate，不移动 head
+    const rebuildKey = randomUUID();
+    const rebuiltResp = await c.send(`/catalog/versions/${a.versionId}/rebuild`, {}, rebuildKey).expect(200);
+    const rebuilt = rebuiltResp.body.data;
+    assert.equal(rebuilt.duplicate, false);
+    assert.ok(rebuilt.version, '重建应返回新候选');
+    const rebuiltId = rebuilt.version.versionId as number;
+    assert.notEqual(rebuiltId, a.versionId);
+    assert.equal(rebuilt.version.baseVersionId, b.versionId);
+    assert.equal(rebuilt.version.baseRevision, Number(headAfterB?.revision));
+    assert.notEqual(rebuilt.version.workflowStage, 'stale');
+    assert.match(String(rebuilt.version.workflowStage), /^awaiting_/);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM catalog_versions'))?.n), versionsBefore + 1);
+    assert.equal(
+      Number((await c.db.get('SELECT active_version_id FROM catalog_owner_heads WHERE owner_code=?', [owner]))?.active_version_id),
+      b.versionId,
+      '重建不移动当前 head',
+    );
+    // 旧候选保留（A 仍 stale）
+    assert.equal(String((await c.db.get('SELECT workflow_stage FROM catalog_versions WHERE version_id=?', [a.versionId]))?.workflow_stage), 'stale');
+    // 审计记录 rebuildOfVersionId
+    const uploadAudit = await c.db.get(
+      "SELECT after_json FROM operation_log WHERE action='catalog.upload' AND target_id=? ORDER BY id DESC LIMIT 1",
+      [String(rebuiltId)],
+    );
+    const auditAfter = typeof uploadAudit?.after_json === 'string' ? JSON.parse(uploadAudit.after_json) : uploadAudit?.after_json;
+    assert.equal(auditAfter.rebuildOfVersionId, a.versionId);
+    // 幂等重放：同 key 同输入返回同一新候选，不重复建版本
+    const replay = await c.send(`/catalog/versions/${a.versionId}/rebuild`, {}, rebuildKey).expect(200);
+    assert.equal(replay.body.data.duplicate, false);
+    assert.equal(replay.body.data.version.versionId, rebuiltId);
+    assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM catalog_versions'))?.n), versionsBefore + 1);
+    // 非重建路径：同文件重复上传仍返回 duplicate 提示
+    const duplicate = await c
+      .upload(
+        `ownerCode=${owner}&fileName=dup-a.csv&ruleId=${c.rule.ruleId}&importScope=full`,
+        csv('描述A,品名A,A1,300.5,SRC-A'),
+      )
+      .expect(200);
+    assert.equal(duplicate.body.data.duplicate, true);
+    assert.equal(duplicate.body.data.version, null);
+    assert.equal(duplicate.body.data.matchedVersionId, rebuiltId);
+    // 新候选可继续映射并发布（未映射 reference → 映射后 scan_ready）
+    const groups = await c.web.get(`/api/v1/catalog/candidates/${rebuiltId}/groups`).expect(200);
+    const mapResult = await c
+      .send(`/catalog/candidates/${rebuiltId}/mappings`, {
+        expectedRevision: 0,
+        items: [{ sourceKeySha256: groups.body.data.items[0].sourceKeySha256, productId: product.id }],
+      })
+      .expect(200);
+    assert.equal(mapResult.body.data.candidateRevision, 1);
+    await publishScanReady(c, rebuiltId, 1);
+    const headAfterPublish = await c.db.get('SELECT active_version_id,revision FROM catalog_owner_heads WHERE owner_code=?', [owner]);
+    assert.equal(Number(headAfterPublish?.active_version_id), rebuiltId);
+    // 重建已发布版本 B：仍生成新候选（需另行发布），不移动当前 head
+    const rebuiltB = await c.send(`/catalog/versions/${b.versionId}/rebuild`, {}).expect(200);
+    assert.equal(rebuiltB.body.data.duplicate, false);
+    assert.ok(rebuiltB.body.data.version);
+    assert.notEqual(rebuiltB.body.data.version.versionId, b.versionId);
+    assert.equal(rebuiltB.body.data.version.baseVersionId, rebuiltId);
+    assert.equal(rebuiltB.body.data.version.baseRevision, Number(headAfterPublish?.revision));
+    assert.notEqual(rebuiltB.body.data.version.workflowStage, 'stale');
+    assert.equal(
+      Number((await c.db.get('SELECT active_version_id FROM catalog_owner_heads WHERE owner_code=?', [owner]))?.active_version_id),
+      rebuiltId,
+      '重建已发布版本不移动 head',
+    );
+    console.log('T31_REBUILD self_duplicate=excluded new_candidate=ok base=head workflow=awaiting idempotent=ok normal_duplicate=ok mapped_published=ok published_rebuild_head_kept=ok');
+  } finally {
+    await c.dispose();
+  }
+});

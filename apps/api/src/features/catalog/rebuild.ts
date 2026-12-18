@@ -26,6 +26,7 @@ export async function rebuildCandidate(db: Database, input: { versionId: number;
       fileName: String(source.source_name),
       importScope: version.importScope ?? 'full',
       ruleId: rule.ruleId,
+      rebuildOfVersionId: input.versionId,
       key: input.key,
       actor: input.actor,
     });
