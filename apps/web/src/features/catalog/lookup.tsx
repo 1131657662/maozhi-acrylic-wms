@@ -24,7 +24,7 @@ import {
 } from './catalog-query-state';
 import { catalogKeys } from './keys';
 import { catalogQueryCopy as copy } from './query-copy';
-import { formatCatalogWeight } from './query-display';
+import { catalogPublishKindLabel, formatCatalogWeight } from './query-display';
 
 type Found = Extract<CatalogLookupResult, { found: true }>;
 
@@ -311,6 +311,8 @@ function LookupOutcome({
       weight={data.entry.weightGrams}
       attribution={data.attribution}
       product={data.product}
+      publishKind={data.version.publishKind ?? null}
+      mappingStatus={data.mappingStatus ?? data.entry.mappingStatus ?? null}
     />
   );
 }
@@ -351,6 +353,8 @@ function LookupResult({
   weight,
   attribution,
   product,
+  publishKind,
+  mappingStatus,
 }: {
   ownerName: string;
   ownerVersionNo: number | null;
@@ -359,21 +363,46 @@ function LookupResult({
   weight: number;
   attribution: Found['attribution'];
   product: Found['product'];
+  publishKind: Found['version']['publishKind'];
+  mappingStatus: Found['mappingStatus'] | Found['entry']['mappingStatus'];
 }) {
+  const unmapped =
+    attribution === 'unmapped' ||
+    mappingStatus === 'unmapped' ||
+    mappingStatus === 'invalid' ||
+    mappingStatus === 'ambiguous';
   return (
     <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
       <Space wrap size={spacing[8]}>
-        <StatusTag status={copy.lookupFound} type="success" />
-        <StatusTag status={copy.lookupVersion(ownerVersionNo)} type="processing" />
-        {attribution === 'unmapped' ? (
-          <Tag color="warning">{copy.lookupUnmapped}</Tag>
+        {unmapped ? (
+          <StatusTag status={copy.lookupUnmapped} type="warning" />
         ) : (
-          <Tag color="processing">{copy.lookupMapped}</Tag>
+          <StatusTag status={copy.lookupFound} type="success" />
+        )}
+        <StatusTag status={copy.lookupVersion(ownerVersionNo)} type="processing" />
+        {publishKind && (
+          <StatusTag
+            status={catalogPublishKindLabel(publishKind)}
+            type={publishKind === 'scan_ready' ? 'success' : 'processing'}
+          />
+        )}
+        {unmapped ? (
+          <Tag color="warning">{copy.lookupScanUnusable}</Tag>
+        ) : (
+          <>
+            <Tag color="processing">{copy.lookupMapped}</Tag>
+            <Tag color="success">{copy.lookupScanUsable}</Tag>
+          </>
         )}
       </Space>
       <LookupIdentity ownerName={ownerName} ownerVersionNo={ownerVersionNo} barcode={barcode} />
+      {unmapped && (
+        <Alert type="warning" showIcon title={copy.lookupReferenceOnly} description={copy.lookupInputHint} />
+      )}
       <div style={{ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: spacing[8] }}>
-        <Typography.Text type="secondary">{copy.singlePackageWeight}</Typography.Text>
+        <Typography.Text type="secondary">
+          {unmapped ? `${copy.singlePackageWeight}（参考资料）` : copy.singlePackageWeight}
+        </Typography.Text>
         <span
           style={{
             fontSize: fontSize.kpi,
@@ -389,11 +418,20 @@ function LookupResult({
         <Typography.Text type="secondary">{copy.spec}</Typography.Text>
         <span style={{ overflowWrap: 'anywhere' }}>{spec ?? copy.noSpec}</span>
       </div>
-      {product && (
+      {product && !unmapped && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8] }}>
           <Typography.Text type="secondary">{copy.lookupProduct}</Typography.Text>
           <span style={{ overflowWrap: 'anywhere' }}>{`${product.name}${product.externalCode ? ` · ${product.externalCode}` : ''}`}</span>
         </div>
+      )}
+      {product && !unmapped && product.model && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8] }}>
+          <Typography.Text type="secondary">{copy.lookupProductModel}</Typography.Text>
+          <span style={{ overflowWrap: 'anywhere' }}>{product.model}</span>
+        </div>
+      )}
+      {!unmapped && product?.active === false && (
+        <Alert type="warning" showIcon title={copy.lookupCurrentProductChanged} />
       )}
     </Space>
   );

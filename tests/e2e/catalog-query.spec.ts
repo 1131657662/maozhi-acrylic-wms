@@ -34,7 +34,7 @@ async function expectFirstScreenQuery(page: Page) {
   const search = page.getByTestId('catalog-directory-search');
   for (const section of [overview, query, lookup, search]) await expect(section).toBeVisible();
   // 查询态与管理态分离：上传/发布控件不在首屏，入口只有「管理目录」。
-  await expect(page.getByRole('button', { name: '上传并检查' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '上传并解析' })).toHaveCount(0);
   await expect(page.locator('input[type=file]')).toHaveCount(0);
   await expect(page.getByText('上传全部条码', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '管理目录', exact: true })).toBeVisible();
@@ -79,9 +79,9 @@ async function expectSearchAndTrace(page: Page) {
   await expect(trace.getByText('待发布', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(trace).toBeHidden();
-  // 管理目录入口仍可用；上传/发布留在面板内。
+  // 管理目录入口仍可用；上传/发布留在全页的「导入与文件规则」章节内。
   await openCatalogManage(page);
-  await expect(page.getByRole('button', { name: '上传并检查' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '上传并解析' })).toBeVisible();
   await closeCatalogManage(page);
 }
 

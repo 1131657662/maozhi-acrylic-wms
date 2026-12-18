@@ -11,10 +11,29 @@ import { isoDate } from '../../db/dates.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { p61Ready } from '../../db/schema-support.ts';
 import { activeTrip, loadTrip, requireP51, tripRowFromDb, tripSelect, type TripRow } from './policy.ts';
+import { p24TableReady } from '../scan/p24.ts';
+import { pendingReviewMap } from '../scan/review.ts';
+
+interface TripPendingReviewRow {
+  kind: 'job_item' | 'pending_item';
+  id: string;
+  barcode: string | null;
+  lineId: string | null;
+  lineNo: number | null;
+  packages: number;
+  weightGrams: number;
+}
 
 function tripFromRow(
   row: TripRow,
-  totals: { packages: number; weightGrams: number; pendingItemCount: number },
+  totals: {
+    packages: number;
+    weightGrams: number;
+    pendingItemCount: number;
+    pendingReviewPackages: number;
+    pendingReviewWeightGrams: number;
+    pendingReviewItemCount: number;
+  },
 ): Trip {
   return {
     id: row.id,
@@ -34,6 +53,9 @@ function tripFromRow(
     packages: totals.packages,
     weightGrams: totals.weightGrams,
     pendingItemCount: totals.pendingItemCount,
+    pendingReviewPackages: totals.pendingReviewPackages,
+    pendingReviewWeightGrams: totals.pendingReviewWeightGrams,
+    pendingReviewItemCount: totals.pendingReviewItemCount,
   };
 }
 
@@ -46,6 +68,10 @@ interface TripTotals {
   draftWeightGrams: number;
   draftRows: number;
   pendingItemCount: number;
+  /** P24：待核对工作项 + 待核对待归行（有效统计已排除，单列保留）。 */
+  pendingReviewPackages: number;
+  pendingReviewWeightGrams: number;
+  pendingReviewItemCount: number;
 }
 
 async function tripTotals(db: Database, tripIds: string[]): Promise<Map<string, TripTotals>> {
@@ -61,8 +87,18 @@ async function tripTotals(db: Database, tripIds: string[]): Promise<Map<string, 
     draftWeightGrams: 0,
     draftRows: 0,
     pendingItemCount: 0,
+    pendingReviewPackages: 0,
+    pendingReviewWeightGrams: 0,
+    pendingReviewItemCount: 0,
   });
   for (const id of tripIds) result.set(id, blank());
+  const reviewReady = await p24TableReady(db, 'catalog_entry_review_marks');
+  const workReview = reviewReady
+    ? "EXISTS(SELECT 1 FROM catalog_entry_review_marks m WHERE m.subject_kind='job_item' AND m.subject_id=wi.id AND m.status='pending')"
+    : '0';
+  const pendingReview = reviewReady
+    ? "EXISTS(SELECT 1 FROM catalog_entry_review_marks m WHERE m.subject_kind='job_item' AND m.subject_id=outbound_pending_items.id AND m.status='pending')"
+    : '0';
   for (const row of await db.all(
     `SELECT sh.trip_id AS tripId,COALESCE(SUM(sl.packages),0) AS packages,
       COALESCE(SUM(sl.weight_grams),0) AS weightGrams
@@ -75,8 +111,12 @@ async function tripTotals(db: Database, tripIds: string[]): Promise<Map<string, 
     item.shipmentWeightGrams = Number(row.weightGrams);
   }
   for (const row of await db.all(
-    `SELECT ws.trip_id AS tripId,COALESCE(SUM(wi.piece_count),0) AS packages,
-      COALESCE(SUM(wi.unit_weight_grams*wi.piece_count),0) AS weightGrams
+    `SELECT ws.trip_id AS tripId,
+      COALESCE(SUM(CASE WHEN ${workReview} THEN 0 ELSE wi.piece_count END),0) AS packages,
+      COALESCE(SUM(CASE WHEN ${workReview} THEN 0 ELSE wi.unit_weight_grams*wi.piece_count END),0) AS weightGrams,
+      COALESCE(SUM(CASE WHEN ${workReview} THEN wi.piece_count ELSE 0 END),0) AS reviewPackages,
+      COALESCE(SUM(CASE WHEN ${workReview} THEN wi.unit_weight_grams*wi.piece_count ELSE 0 END),0) AS reviewWeightGrams,
+      COALESCE(SUM(CASE WHEN ${workReview} THEN 1 ELSE 0 END),0) AS reviewItems
      FROM outbound_work_items wi JOIN outbound_work_sessions ws ON ws.id=wi.session_id
      WHERE ws.trip_id IN (${slots}) AND wi.status='active' GROUP BY ws.trip_id`,
     tripIds,
@@ -84,6 +124,9 @@ async function tripTotals(db: Database, tripIds: string[]): Promise<Map<string, 
     const item = result.get(String(row.tripId))!;
     item.workPackages = Number(row.packages);
     item.workWeightGrams = Number(row.weightGrams);
+    item.pendingReviewPackages += Number(row.reviewPackages);
+    item.pendingReviewWeightGrams += Number(row.reviewWeightGrams);
+    item.pendingReviewItemCount += Number(row.reviewItems);
   }
   for (const row of await db.all(
     `SELECT trip_id AS tripId,COALESCE(SUM(packages),0) AS packages,COALESCE(SUM(weight_grams),0) AS weightGrams,
@@ -98,28 +141,45 @@ async function tripTotals(db: Database, tripIds: string[]): Promise<Map<string, 
     item.draftRows = Number(row.rows_);
   }
   for (const row of await db.all(
-    `SELECT trip_id AS tripId,COUNT(*) AS n FROM outbound_pending_items
+    `SELECT trip_id AS tripId,
+       COALESCE(SUM(CASE WHEN ${pendingReview} THEN 0 ELSE 1 END),0) AS n,
+       COALESCE(SUM(CASE WHEN ${pendingReview} THEN 1 ELSE 0 END),0) AS reviewItems,
+       COALESCE(SUM(CASE WHEN ${pendingReview} THEN pieces ELSE 0 END),0) AS reviewPackages,
+       COALESCE(SUM(CASE WHEN ${pendingReview} THEN weight_grams ELSE 0 END),0) AS reviewWeightGrams
+     FROM outbound_pending_items
      WHERE trip_id IN (${slots}) AND status IN ('pending','assigned') GROUP BY trip_id`,
     tripIds,
   )) {
-    result.get(String(row.tripId))!.pendingItemCount = Number(row.n);
+    const item = result.get(String(row.tripId))!;
+    item.pendingItemCount = Number(row.n);
+    item.pendingReviewItemCount += Number(row.reviewItems);
+    item.pendingReviewPackages += Number(row.reviewPackages);
+    item.pendingReviewWeightGrams += Number(row.reviewWeightGrams);
   }
   return result;
 }
 
-function pickTotals(trip: TripRow, totals: TripTotals): { packages: number; weightGrams: number; pendingItemCount: number } {
+function pickTotals(trip: TripRow, totals: TripTotals) {
+  const review = {
+    pendingReviewPackages: totals.pendingReviewPackages,
+    pendingReviewWeightGrams: totals.pendingReviewWeightGrams,
+    pendingReviewItemCount: totals.pendingReviewItemCount,
+  };
   if (trip.status === 'confirmed')
     return {
       packages: totals.shipmentPackages,
       weightGrams: totals.shipmentWeightGrams,
       pendingItemCount: totals.pendingItemCount,
+      ...review,
     };
-  if (trip.status === 'cancelled') return { packages: 0, weightGrams: 0, pendingItemCount: totals.pendingItemCount };
+  if (trip.status === 'cancelled')
+    return { packages: 0, weightGrams: 0, pendingItemCount: totals.pendingItemCount, ...review };
   const useDraft = totals.draftRows > 0;
   return {
     packages: useDraft ? totals.draftPackages : totals.workPackages,
     weightGrams: useDraft ? totals.draftWeightGrams : totals.workWeightGrams,
     pendingItemCount: totals.pendingItemCount,
+    ...review,
   };
 }
 
@@ -161,6 +221,53 @@ export async function tripDetail(db: Database, orderId: string, tripId: string):
      WHERE tl.trip_id=? ORDER BY l.line_position,l.id`,
     [tripId],
   );
+  const reviewReady = await p24TableReady(db, 'catalog_entry_review_marks');
+  const reviewItems: TripPendingReviewRow[] = [];
+  if (reviewReady) {
+    const workItems = await db.all(
+      `SELECT wi.id,wi.barcode,wi.line_id AS lineId,wi.line_no AS lineNo,
+         wi.piece_count AS packages,wi.unit_weight_grams*wi.piece_count AS weightGrams
+       FROM outbound_work_items wi JOIN outbound_work_sessions ws ON ws.id=wi.session_id
+       WHERE ws.trip_id=? AND wi.status='active'
+         AND EXISTS(SELECT 1 FROM catalog_entry_review_marks m
+           WHERE m.subject_kind='job_item' AND m.subject_id=wi.id AND m.status='pending')`,
+      [tripId],
+    );
+    for (const item of workItems)
+      reviewItems.push({
+        kind: 'job_item',
+        id: String(item.id),
+        barcode: item.barcode == null ? null : String(item.barcode),
+        lineId: item.lineId == null ? null : String(item.lineId),
+        lineNo: item.lineNo == null ? null : Math.max(Number(item.lineNo), 1),
+        packages: Number(item.packages),
+        weightGrams: Number(item.weightGrams),
+      });
+    const pendingItems = await db.all(
+      `SELECT pi.id,pi.barcode,pi.assigned_line_id AS lineId,l.line_position AS linePosition,
+         pi.pieces AS packages,pi.weight_grams AS weightGrams
+       FROM outbound_pending_items pi LEFT JOIN outbound_lines l ON l.id=pi.assigned_line_id
+       WHERE pi.trip_id=? AND pi.status IN ('pending','assigned')
+         AND EXISTS(SELECT 1 FROM catalog_entry_review_marks m
+           WHERE m.subject_kind='job_item' AND m.subject_id=pi.id AND m.status='pending')`,
+      [tripId],
+    );
+    for (const item of pendingItems)
+      reviewItems.push({
+        kind: 'pending_item',
+        id: String(item.id),
+        barcode: item.barcode == null ? null : String(item.barcode),
+        lineId: item.lineId == null ? null : String(item.lineId),
+        lineNo: item.linePosition == null ? null : Math.max(Number(item.linePosition), 1),
+        packages: Number(item.packages),
+        weightGrams: Number(item.weightGrams),
+      });
+  }
+  const reviews = await pendingReviewMap(
+    db,
+    'job_item',
+    reviewItems.map((item) => item.id),
+  );
   return tripDetailSchema.parse({
     ...base,
     lines: lines.map((line) => ({
@@ -174,6 +281,16 @@ export async function tripDetail(db: Database, orderId: string, tripId: string):
       updatedBy: String(line.updatedBy),
       updatedAt: isoDate(line.updatedAt),
     })),
+    pendingReviewItems: reviewItems
+      .map((item) => {
+        const review = reviews.get(item.id);
+        return {
+          ...item,
+          reasons: review?.reasons ?? [],
+          note: review?.note ?? null,
+        };
+      })
+      .sort((left, right) => left.kind.localeCompare(right.kind) || left.id.localeCompare(right.id)),
   });
 }
 

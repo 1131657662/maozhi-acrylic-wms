@@ -120,6 +120,10 @@ export const tripSchema = z.object({
   packages: z.number().int().nonnegative(),
   weightGrams: z.number().int().nonnegative(),
   pendingItemCount: z.number().int().nonnegative().default(0),
+  /** P24：待核对（目录纠错/改单等）单列，不计入有效装车 packages/weightGrams/pendingItemCount。 */
+  pendingReviewPackages: z.number().int().nonnegative().default(0),
+  pendingReviewWeightGrams: z.number().int().nonnegative().default(0),
+  pendingReviewItemCount: z.number().int().nonnegative().default(0),
 });
 export type Trip = z.infer<typeof tripSchema>;
 
@@ -145,7 +149,23 @@ export const tripLineSchema = z.object({
   updatedBy: z.string(),
   updatedAt: z.string(),
 });
-export const tripDetailSchema = tripSchema.extend({ lines: z.array(tripLineSchema) });
+export const tripPendingReviewItemSchema = z.object({
+  kind: z.enum(['job_item', 'pending_item']),
+  id: z.string(),
+  barcode: z.string().nullable(),
+  lineId: z.string().nullable(),
+  lineNo: z.number().int().positive().nullable(),
+  packages: z.number().int().nonnegative(),
+  weightGrams: z.number().int().nonnegative(),
+  reasons: z.array(z.string()),
+  note: z.string().nullable(),
+});
+export type TripPendingReviewItem = z.infer<typeof tripPendingReviewItemSchema>;
+export const tripDetailSchema = tripSchema.extend({
+  lines: z.array(tripLineSchema),
+  /** P24：待核对装车项/待归行单列并保留原因；不计入有效装车统计。 */
+  pendingReviewItems: z.array(tripPendingReviewItemSchema).default([]),
+});
 export type TripDetail = z.infer<typeof tripDetailSchema>;
 
 export const tripVehicleChangeSchema = z.object({

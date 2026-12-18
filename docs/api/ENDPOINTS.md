@@ -64,16 +64,16 @@
 | GET | /api/v1/statements/{id} | web | 月单版本详情：头、合计、参考期初/期末、事实/更正行、差额区与版本链 |
 | POST | /api/v1/statements/generate | web | 生成原版/更正版月单：单货主、货主列表或本月有数据货主；更正版必须有原因且与上一版有差异 |
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
-| GET | /api/v1/outbound/{id}/bucket-options | web | 按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存 |
+| GET | /api/v1/outbound/{id}/bucket-options | any | 按件重行返回只读实桶候选（当前仓库/货主/商品/行批号等级、is_shadow=0、pieces>0），Web 与 pda/miniapp 在线渠道同口径；不写表、不锁库存、不新增离线选桶 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
 | POST | /api/v1/outbound/{id}/complete | web | 所有明细待发为零时完成发货 |
 | POST | /api/v1/outbound/{id}/short-close | web | 记录剩余数量与原因并短关；不变库存 |
 | PATCH | /api/v1/outbound/{id}/plan | web | 计划中或部分发货时修改现有计划行；已发记录不变 |
-| GET | /api/v1/outbound/{id}/scan-candidates | web | 本单商品候选，片段至少四位；无可靠映射需人工确认归属 |
-| POST | /api/v1/outbound/{id}/scan-candidates/check | web | 批量候选校验：每批至多 100 条，逐条返回可计入性与原因，不写库 |
-| GET | /api/v1/outbound/{id}/scan-summary | web | 未撤销清点记录的计划、已录、差额及商品汇总 |
-| POST | /api/v1/outbound/{id}/scan-records | web | 按本单商品计入清点记录，不扣库存 |
+| GET | /api/v1/outbound/{id}/scan-candidates | web | 本单选中行商品的有效候选（仅当前货主当前已发布目录已映射且目标有效的条码），片段至少四位；同品多行需带 lineId，未映射不再人工归行 |
+| POST | /api/v1/outbound/{id}/scan-candidates/check | web | 批量候选校验：每批至多 100 条，逐条返回可计入性与原因（未映射/歧义/目标失效/跨货主不成功），不写库；同品多行需带 lineId |
+| GET | /api/v1/outbound/{id}/scan-summary | web | 未撤销清点记录的计划、已录、差额及商品汇总；待核对事实单列 pendingReview 且不计入 recorded |
+| POST | /api/v1/outbound/{id}/scan-records | web | 按当前货主当前目录有效映射与本单选中有效计划行计入清点记录，不扣库存；未映射/歧义/错商品/跨货主/同品多行缺 lineId 拒绝 |
 | POST | /api/v1/outbound/{id}/scan-records/batch | web | 逐条独立提交，允许同批多商品与部分成功 |
 | DELETE | /api/v1/outbound/{id}/scan-records/{recordId} | web | 仅未确认时撤销；保留原始证据 |
 | GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；三端共用，不扣库存 |
@@ -277,19 +277,37 @@
 | GET | /api/v1/catalog/versions/{id}/handoffs | web | 候选基准版本的已登记交接摘要；分页只读，不代表实时设备状态 |
 | POST | /api/v1/catalog/versions/{id}/abandon | web | 整版放弃；原因必填、追加证据与审计同事务；同键重放成功，新键重复422 |
 | POST | /api/v1/catalog/versions/{id}/rebuild | web | 从上传原文显式重建新候选，使用当前基准，不恢复旧版本 |
+| GET | /api/v1/catalog/import-rules | web | 货主导入规则列表与当前生效规则/规则头修订（P24；读=登录） |
+| POST | /api/v1/catalog/import-rules | web | 创建货主版本化导入规则草稿（admin；格式/表头/编码/分隔符/列角色/单位/规范化/来源键；幂等） |
+| POST | /api/v1/catalog/import-rules/{ruleId}/activate | web | 启用导入规则（admin）；CAS expectedRevision；仅列/表头变化且来源键定义等价时需 confirmEquivalent；返回取代关系与映射影响（不自动迁移旧组） |
+| GET | /api/v1/catalog/uploads | web | 上传/解析任务恢复列表（ownerCode 必填；支持 status/limit；成功/失败任务均可查） |
+| GET | /api/v1/catalog/candidates/{versionId} | web | 候选详情：进程阶段/候选修订/来源快照/映射计数/差异与来源组计数/参考与扫码可用发布就绪 blockers（服务端计算，前端禁用不代替门禁） |
+| GET | /api/v1/catalog/candidates/{versionId}/groups | web | 来源组服务端分页/筛选/搜索（已确认映射/首次唯一候选/无候选/歧义/归属冲突/待核对/失效）；返回组数、影响条码数与完整目标商品；空规格只匹配空规格 |
+| POST | /api/v1/catalog/candidates/{versionId}/mappings | web | 保存候选内映射草稿/唯一候选批量确认（operator+admin；只改候选草稿，不改全局映射记忆；expectedRevision CAS；普通更新禁止静默换已归属商品） |
+| POST | /api/v1/catalog/candidates/{versionId}/clear-mapping | web | 清空候选内已继承/已有映射（admin 独立操作；sourceKeySha256=null 清空全部；展示清除组数/条码数；不改全局映射记忆/当前目录） |
+| POST | /api/v1/catalog/candidates/{versionId}/submit | web | 仓管员保存并交管理员（不新增审批节点；candidate_revision+1；幂等） |
+| POST | /api/v1/catalog/candidates/{versionId}/templates | web | 生成上下文模板记录（XLSX 主/CSV 兼容；硬上下文=货主+合并后完整来源快照+来源键定义+模板版本+模板记录；candidate_revision 仅上下文信息） |
+| GET | /api/v1/catalog/candidates/{versionId}/templates/{templateId}/download | web | 下载上下文模板文件（format=xlsx|csv；隐藏技术上下文列/XLSX 隐藏列；CSV 公式注入处理不影响来源键/条码） |
+| POST | /api/v1/catalog/candidates/{versionId}/templates/{templateId}/validate | web | 模板校验预览（只读；raw 文件 + fileName；先扫全部行；写 run 记录 base_revision=当前候选修订；同组不同目标全部冲突；重复行合并；空目标不清空；硬上下文过期 409 CATALOG_TEMPLATE_STALE；不写候选） |
+| POST | /api/v1/catalog/candidates/{versionId}/templates/{templateId}/apply | web | 确认应用通过项（当前候选修订须等于该次校验 base_revision，否则 409 CATALOG_CANDIDATE_REVISION_CONFLICT 要求重新预览；一次事务写通过项+候选修订+审计；错误项留清单不删条码；幂等） |
+| GET | /api/v1/catalog/candidates/{versionId}/template-runs/{runId}/errors | web | 模板校验错误清单/错误补丁（format=json 返回明细；xlsx/csv 返回可补传补丁文件，同一来源快照下可重新校验后应用） |
+| POST | /api/v1/catalog/versions/{versionId}/corrections | web | 从当前已发布目录复制为纠错候选（admin；原因必填；scope=source_group 整组按新目标纠正 / partial_barcodes 需修正来源值或增加区分字段后重新解析）；影响预览含待处理作业项与旧目录使用（未知显示未知）；旧版/旧事实不改 |
+| GET | /api/v1/catalog/versions/{versionId}/corrections | web | 版本纠错记录列表（只读；按 baseVersionId） |
+| GET | /api/v1/catalog/corrections/{id} | web | 纠错详情：原因/范围/影响预览/纠错候选版本与发布就绪（只读） |
 | GET | /api/v1/catalog/export | web | 当前搜索全部命中结果 XLSX，固定屏幕版本，不持久化；超过十万行422 |
 | GET | /api/v1/catalog | web | 当前目录与可执行发布门禁；ownerCode 缺省为旧全局目录（只读兼容）；owner 模式下 gate.allowed 同时反映货主停用/目录关闭（原因为追加进 gate.reasons，A-01）；current.createdAt/publishedAt 为 ISO（UTC）；当前目录查码不受 gate 阻断 |
 | GET | /api/v1/catalog/search | web | 当前已发布目录搜索；ownerCode 指定货主，省略=旧全局目录只读兼容 |
 | GET | /api/v1/catalog/spec-summary | web | 当前已发布目录按规格汇总重量；ownerCode 指定货主，省略=旧全局目录只读兼容 |
 | GET | /api/v1/catalog/barcode-trace | web | 条码轨迹；ownerCode 指定货主，省略=只回放旧全局目录，不跨货主；versions[].ownerVersionNo 为货主内版本号（legacy/无法归属=null，K1，不用全局 version_id 替代）；status 含 published/validated/abandoned；createdAt/publishedAt 为 ISO（UTC，P23-14） |
 | GET | /api/v1/catalog/lookup | web | 按货主当前目录查码；他货主同码 422 BARCODE_OTHER_OWNER，无匹配 found=false |
-| POST | /api/v1/catalog/uploads | web | 整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误 |
-| GET | /api/v1/catalog/uploads/{id} | web | 按原上传 UUID 核验结果，支持响应丢失恢复 |
+| POST | /api/v1/catalog/uploads | web | 上传目录：P24 规则路径（ruleId/importScope，XLSX/CSV/明确分隔符 TXT）或旧 whitespace_txt_v1 兼容路径（无生效规则时）；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；接收即落 catalog_import_tasks，失败/中断可查；422 返回行/列/原因 |
+| GET | /api/v1/catalog/uploads/{id} | web | 按任务 id 或原上传幂等键查询上传结果（成功/失败均可查；旧成功幂等结果兼容） |
 | GET | /api/v1/catalog/versions | web | 不可变版本历史；ownerCode 指定货主，缺省为旧全局目录兼容；createdAt/publishedAt 为 ISO（UTC，P23-14） |
 | GET | /api/v1/catalog/versions/{versionId}/source | web | 下载原文件；owner/legacy 版本均可读，不写库 |
 | GET | /api/v1/catalog/versions/{versionId}/diff | web | 任意两版游标分页；against缺省沿用基线；不存在404、未校验422 |
 | POST | /api/v1/catalog/versions/{versionId}/publish | web | 门禁通过后原子发布；指针、审计、幂等结果同事务 |
-| GET | /api/v1/scan/catalog/manifest | web-pda | 当前已发布目录清单；不要求 PDA 在线扫码 |
+| GET | /api/v1/scan/catalog/manifest | web-pda | 设备目录清单：ownerCode 指定货主返回该货主当前已发布目录（发布态/版本/映射计数/条目完整性摘要 entriesSha256）；省略 ownerCode 保留旧全局目录只读兼容；miniapp 403 |
+| GET | /api/v1/scan/catalog/legacy/manifest | web-pda | 旧全局目录只读清单（不用于新作业）；miniapp 403 |
 | GET | /api/v1/scan/catalog/versions/{versionId}/entries | web-pda | 固定历史版分页；同期发布不会混页 |
 | GET | /api/v1/scan/plans/{id}/fact-contexts | web-pda | 事实当时版本、ERP作业行、规格及当前版本差异；不改变事实或摘要 |
 | GET | /api/v1/catalog/legacy/overview | web | 旧全局目录冻结概况（只读，不参与新作业查码） |
@@ -318,8 +336,8 @@
 | POST | /api/v1/outbound/{id}/trips/{tripId}/date-corrections | web | 按趟更正已确认趟次业务日期；只移动该趟确认流水 effective_date，已关账月 409 |
 | POST | /api/v1/outbound/{id}/plan-changes | web | 一次保存取消余量/新增规格/加量减量；保留原行与已确认趟次，不写库存 |
 | POST | /api/v1/outbound/{id}/lines/{lineId}/end-pending | web | 结束指定行待发并记录取消量/原因/人/时间；不写库存，最后一行需整单短关 |
-| GET | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 本趟 006 待归行与按商品小计；只读，不写库存 |
-| POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items | web | 登记未进正式计划的临时规格实物（006 待归行）；不写库存/不能直接确认 |
+| GET | /api/v1/outbound/{id}/trips/{tripId}/pending-items | any | 本趟 006 待归行与按商品小计；只读，不写库存。tripId 可为 active（按当前活动趟解析）；Web 与 pda/miniapp 在线渠道可读 |
+| POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items | any | 登记未进正式计划的临时规格实物（006 待归行/待对应计划行）；完整码必须属于当前货主有效目标商品；不写库存、不直接成为有效发货。tripId 可为 active；Web 与 pda/miniapp 在线渠道可写 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items/{itemId}/assign | web | 把待归行归入正式计划行；保留原来源与撤回痕迹 |
 | POST | /api/v1/outbound/{id}/trips/{tripId}/pending-items/{itemId}/revoke | web | 撤回待归行并保留原因；未归行不得确认 |
 | POST | /api/v1/inbound/{id}/confirm | web | 明确确认待确认入库单；库存、流水、审计和幂等结果同事务 |

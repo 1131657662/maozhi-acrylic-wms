@@ -94,6 +94,7 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'txt-v1',X'00',0,0,JSON_OBJECT(),'owner',UTC_TIMESTAMP(3),NULL)`,
       [randomUUID(), owner],
     );
+  await migrateDown(db); // 062 P24 目录（空结构回退）
   await migrateDown(db); // 061 P21 出库趟次柜号（空证据，结构回退）
   await migrateDown(db); // 060 P19 通用显示方案（空表、无重量来源）
   await migrateDown(db); // 059 P12-1 小程序绑定（空表）
@@ -126,6 +127,7 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'INSERT INTO owner_capability_heads(owner_code,active_version_id,revision,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3))',
       [owner, versionId],
     );
+    await migrateDown(db); // 062 P24 目录（空结构回退）
     await migrateDown(db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(db); // 060 P19 通用显示方案（空表、无重量来源）
     await migrateDown(db); // 059 P12-1 小程序绑定（空表）

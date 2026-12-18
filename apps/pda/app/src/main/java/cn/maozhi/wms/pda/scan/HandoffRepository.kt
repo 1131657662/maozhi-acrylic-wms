@@ -28,7 +28,7 @@ class HandoffRepository(private val dao: ScanDao, private val api: ApiClient, pr
         snapshot(replace = true)
     }
     private suspend fun snapshot(replace: Boolean = false): LocalHandoff {
-        val version = dao.currentCatalog() ?: error("交接前请先下载完整条码目录，旧扫码记录仍会保留")
+        val version = dao.latestVerifiedCatalog() ?: error("交接前请先下载完整条码目录，旧扫码记录仍会保留")
         require(version.verified) { "交接前请确认本机条码目录完整，旧扫码记录仍会保留" }
         val records = JSONArray(); val manifest = JSONArray()
         for (fact in dao.allFacts().sortedBy { it.id }) {

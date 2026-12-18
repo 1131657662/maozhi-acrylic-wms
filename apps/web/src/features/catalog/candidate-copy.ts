@@ -52,9 +52,9 @@ export const candidateCopy = {
   publishBlockedPrefix: '暂不能发布：',
   publishCount: (count: number) => `发布后当前目录为 ${count} 条`,
   unchanged: '未变化',
-  mappedTitle: '未映射条目只供资料/预填',
+  mappedTitle: '未映射条码仅资料，不能作为有效扫码项',
   mappedHint:
-    '未映射商品仅参考重量；商品归属只按该货主配置的商品编码列匹配，不按条码前缀推断商品；不自动创建商品或批次。',
+    '未映射条码只保留资料与参考重量，不能作为有效扫码项，也不会自动挂到当前选中行；商品归属按货主规则确认的来源商品组显式对应，不按条码前缀推断商品；不自动创建商品或批次。',
   confirmPublish: '确认发布整版',
   abandonedTitle: (label: string) => `${label} 已放弃`,
   reviewAbandoned: (label: string) => `查看 ${label} 放弃记录`,

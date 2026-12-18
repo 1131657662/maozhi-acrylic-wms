@@ -16,6 +16,7 @@ import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
 import { BarcodeTraceDrawer } from './barcode-trace-drawer';
 import { catalogKeys, catalogVersionSourcePath, copyLegacyPath } from './keys';
+import { invalidateCatalogQueries } from './p24-command';
 import { catalogVersionLabel, formatCatalogWeight } from './query-display';
 
 type EntryRow = CatalogSearchResult['items'][number];
@@ -79,7 +80,7 @@ export function CatalogLegacyPanel({
                   type="info"
                   showIcon
                   title="旧全局目录已冻结"
-                  description="旧版本、原文件与扫描事实保留；发布任何货主目录都不会移动旧全局当前版。旧全局商品归属仅历史保留，不作当前商品归属、不用于新上传或当前查码；当前商品归属仅按货主配置的商品编码列匹配，不按条码前缀推断商品。复制不会重新解析、不会改原码，也不继承旧归属、不自动重映射，复制后仍需发布。"
+                  description="旧版本、原文件与扫描事实保留；发布任何货主目录都不会移动旧全局当前版。旧全局商品归属仅历史保留，不作当前商品归属、不用于新上传或当前查码；当前商品归属按货主规则确认的来源商品组显式对应，不按条码前缀推断商品。复制不会重新解析、不会改原码，也不继承旧归属、不自动重映射，复制后仍需发布。"
                 />
                 {overview.error && <RequestError error={overview.error} />}
                 {overview.data && (
@@ -218,7 +219,7 @@ function useLegacyCopy() {
     },
     onSuccess: () => {
       pending.current = null;
-      return client.invalidateQueries({ queryKey: catalogKeys._def });
+      return invalidateCatalogQueries(client);
     },
   });
 }

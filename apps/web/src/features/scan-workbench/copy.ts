@@ -1,7 +1,7 @@
 import { scanCheckReasonText } from '@wms/contracts';
 
 export const COUNTING_DRAWER_WIDTH = 720;
-export const COUNTING_TABLE_WIDTH = 660;
+export const COUNTING_TABLE_WIDTH = 840;
 export const text = {
   title: '清点工作台',
   targetLine: '目标行',
@@ -25,7 +25,8 @@ export const text = {
   actor: '操作人',
   origin: '来源',
   attribution: '归属来源',
-  notice: '扫码只做计数参考，出库数量以网页填写为准。无目录商品对应关系时，按当前商品人工确认归属。',
+  notice:
+    '扫码只做计数参考，出库数量以网页填写为准。未映射条码仅资料，不能作为有效扫码项，也不会自动挂到当前选中行；同品多行请先选择目标行再扫码。',
   // 只读限制只描述清点本身：部分发货后仍可继续装车，旧文案「已结束作业」会误导作业判断。
   readonly: '清点记录只读：当前状态下不能新增或撤销清点，已有记录仅供核对。',
   closed: '已结束扫码；需继续计入时，请先重新开启扫码。',
@@ -68,6 +69,20 @@ export const text = {
   over: (n: number) => `已超计划 ${n} 包`,
   count: (n: number) => `仅计入有效 ${n} 条`,
   limit: (n: number) => `一次最多检查 ${n} 条，请分批粘贴`,
+  reviewPending: '待核对',
+  reviewExcludedHint: '待核对记录保留原记录与原商品解释，但不计入有效扫码、进度、预填与导出；需业务更正走网页既有更正链路。',
+  pendingReviewLine: (packages: number, tonnes: string) =>
+    `待核对 ${packages} 包 / ${tonnes} 吨（不计入有效扫码与统计）`,
+  reviewReasonLabels: {
+    directory_corrected: '目录已纠错',
+    line_changed: '订单行已变更',
+    product_changed: '商品已变更',
+    line_cancelled: '订单行已取消',
+    unmapped: '未映射商品',
+    line_missing: '原订单行缺失',
+    device_mismatch: '设备提交信息不一致',
+    plan_changed: '计划已变化',
+  } as Record<string, string>,
 };
 export { scanSourceLabels as sourceText, scanAttributionLabels as attributionText } from '@wms/contracts';
 export const candidateStatusText = { available: '可计入', recorded: '已录入', revoked: '已录入（已撤销）' };
@@ -79,4 +94,11 @@ export const scanErrorText: Record<string, string> = {
   PACKAGE_ALREADY_COUNTED: '该包装已在其他行或其他作业次计入，原记录保留',
   PRODUCT_MISMATCH: '商品与条码目录不一致，请核对商品',
   DUPLICATE_BARCODE: '该条码已录入',
+  CATALOG_SCAN_UNMAPPED: '该条码未映射商品，仅资料，不能作为有效扫码项',
+  CATALOG_SCAN_AMBIGUOUS: '该条码对应存在歧义，不能作为有效扫码项',
+  CATALOG_MAPPING_TARGET_INVALID: '该条码对应商品已失效或不属于当前货主',
+  CATALOG_SCAN_NOT_READY: '当前目录尚未达到扫码可用状态，请先完成商品对应',
+  CATALOG_REVIEW_REQUIRED: '该记录需要人工核对，未计入有效扫码',
+  BARCODE_OTHER_OWNER: '该条码属于其他货主目录，不能跨货主使用',
+  LINE_REQUIRED: '同商品多行时必须先选择目标行',
 };

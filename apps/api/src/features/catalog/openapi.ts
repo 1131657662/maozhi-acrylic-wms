@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   catalogOverviewSchema,
-  catalogUploadResultSchema,
   catalogHistorySchema,
   catalogDiffPageSchema,
   catalogPublishInputSchema,
@@ -22,12 +21,16 @@ import {
   catalogLegacyOverviewSchema,
   catalogOwnerOverviewSchema,
   catalogOwnerCodeSchema,
+  catalogP24UploadResultSchema,
+  catalogManifestSchema,
 } from '@wms/contracts';
 import type { Operation } from '../../openapi.ts';
 import { candidateOperations } from './candidate-openapi.ts';
+import { p24Operations } from './p24-openapi.ts';
 
 export const catalogOperations: Operation[] = [
   ...candidateOperations,
+  ...p24Operations,
   {
     method: 'get',
     path: '/catalog/export',
@@ -82,15 +85,18 @@ export const catalogOperations: Operation[] = [
   {
     method: 'post',
     path: '/catalog/uploads',
-    summary: '整版校验 txt；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；422最多返回500条行错误',
+    summary:
+      '上传目录：P24 规则路径（ruleId/importScope，XLSX/CSV/明确分隔符 TXT）或旧 whitespace_txt_v1 兼容路径（无生效规则时）；ownerCode 必填；带 rebuildOfVersionId 的重建仅 admin（operator 403）；接收即落 catalog_import_tasks，失败/中断可查；422 返回行/列/原因',
     rawBody: true,
     query: z.object({
       ownerCode: catalogOwnerCodeSchema,
-      encoding: z.enum(['utf-8', 'gb18030']),
+      encoding: z.enum(['utf-8', 'gb18030']).optional(),
       fileName: z.string(),
       rebuildOfVersionId: z.number().int().positive().optional(),
+      ruleId: z.uuid().optional(),
+      importScope: z.enum(['full', 'incremental']).optional(),
     }),
-    response: catalogUploadResultSchema,
+    response: catalogP24UploadResultSchema,
     errorData: z.union([
       catalogUploadErrorsSchema,
       z.object({
@@ -103,8 +109,8 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/catalog/uploads/{id}',
-    summary: '按原上传 UUID 核验结果，支持响应丢失恢复',
-    response: catalogUploadResultSchema,
+    summary: '按任务 id 或原上传幂等键查询上传结果（成功/失败均可查；旧成功幂等结果兼容）',
+    response: catalogP24UploadResultSchema,
     channel: 'web',
   },
   {
@@ -143,13 +149,17 @@ export const catalogOperations: Operation[] = [
   {
     method: 'get',
     path: '/scan/catalog/manifest',
-    summary: '当前已发布目录清单；不要求 PDA 在线扫码',
-    response: z.object({
-      versionId: z.number(),
-      entryCount: z.number(),
-      contentSha256: z.string(),
-      hashVersion: z.literal('json-entries-v1'),
-    }),
+    summary:
+      '设备目录清单：ownerCode 指定货主返回该货主当前已发布目录（发布态/版本/映射计数/条目完整性摘要 entriesSha256）；省略 ownerCode 保留旧全局目录只读兼容；miniapp 403',
+    query: z.object({ ownerCode: catalogOwnerCodeSchema.optional() }),
+    response: catalogManifestSchema,
+    channel: 'web-pda',
+  },
+  {
+    method: 'get',
+    path: '/scan/catalog/legacy/manifest',
+    summary: '旧全局目录只读清单（不用于新作业）；miniapp 403',
+    response: catalogManifestSchema,
     channel: 'web-pda',
   },
   {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { App, Alert, Button, Flex, Popconfirm, Skeleton, Tag, Typography } from 'antd';
-import type { WorkListItem, WorkListItemInput, WorkListLine } from '@wms/contracts';
+import { tonnes, type WorkListItem, type WorkListItemInput, type WorkListLine } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import type { OutboundDocument } from '../outbound/object-header';
@@ -104,7 +104,19 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
             {copy.summary(list.summary.itemCount, list.summary.packages, list.summary.weightGrams)}
           </Typography.Text>
         )}
+        {list && list.summary.pendingReview.packages > 0 && (
+          <Typography.Text type="warning" data-testid="work-list-pending-review">
+            {copy.pendingReviewLine(
+              list.summary.pendingReview.itemCount,
+              list.summary.pendingReview.packages,
+              tonnes(list.summary.pendingReview.weightGrams),
+            )}
+          </Typography.Text>
+        )}
       </Flex>
+      {list && list.summary.pendingReview.packages > 0 && (
+        <Alert type="warning" showIcon title={copy.reviewPending} description={copy.pendingReviewHint} className="work-list-hint" />
+      )}
       {writable ? (
         <Alert type="info" showIcon title={copy.hint} className="work-list-hint" />
       ) : (

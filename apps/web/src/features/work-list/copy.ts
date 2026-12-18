@@ -93,6 +93,10 @@ export const workListCopy = {
   lookupFound: '目录已找到该包',
   lookupSpec: (spec: string) => `规格 ${spec}`,
   lookupWeight: (kilograms: string) => `参考重量 ${kilograms} 千克`,
+  lookupUnmappedTitle: '该条码未映射商品：仅资料，不能作为有效扫码项',
+  lookupUnmappedHint: '未映射条码不会挂到当前选中行；请先在条码目录完成商品对应并发布，再扫码或登记。',
+  lookupUnmappedBlocked: '未映射条码仅资料，不能作为有效扫码项；请先完成商品对应并发布。',
+  lookupUnavailable: '该条码未取得有效商品对应，暂不能作为有效扫码项',
   lookupNotFound: '目录无此条码，请核对标签后重试',
   lookupFailed: '目录查询失败，请重试',
   lookupOtherOwner: '该条码属于其他货主目录，不能跨货主使用',
@@ -127,6 +131,20 @@ export const workListCopy = {
   dash: '—',
   plannedText: (packages: number, weightTonnes: string) => `${packages} 包 / ${weightTonnes} 吨`,
   perCount: (kilograms: string, count: number) => `${kilograms} 千克 × ${count} 件`,
+  reviewPending: '待核对',
+  pendingReviewLine: (items: number, packages: number, tonnes: string) =>
+    `待核对 ${items} 项 / ${packages} 包 / ${tonnes} 吨（不计入有效作业与装车统计）`,
+  pendingReviewHint: '待核对项保留原记录与原商品解释，不计入有效清单；需业务更正走网页既有更正链路。',
+  reviewReasonLabels: {
+    directory_corrected: '目录已纠错',
+    line_changed: '订单行已变更',
+    product_changed: '商品已变更',
+    line_cancelled: '订单行已取消',
+    unmapped: '未映射商品',
+    line_missing: '原订单行缺失',
+    device_mismatch: '设备提交信息不一致',
+    plan_changed: '计划已变化',
+  } as Record<string, string>,
 } as const;
 
 export const WORK_LIST_UI = {

@@ -16,26 +16,32 @@ import { actorFrom, ok, requireChannel, requireRole } from '../../middleware/htt
 import { AppError } from '../../shared/errors.ts';
 import { queryVersionDiff } from './diff-query.ts';
 import { exportCatalog } from './export.ts';
-import { uploadCatalog } from './upload.ts';
 import { publishCatalog } from './publish.ts';
 import { assertOwnerCatalogReady, history, ownerHistory } from './repository.ts';
-import { overview, uploadResult, manifest, versionEntries } from './read.ts';
+import { overview, manifest, versionEntries } from './read.ts';
 import { lookupCatalogBarcode, searchCatalog, summarizeCatalogSpecs, traceCatalogBarcode } from './query.ts';
 import { copyLegacyVersion, legacyOverview, legacyVersions, readLegacyVersion } from './legacy.ts';
 import { readCatalogSource, safeDownloadName } from './source.ts';
 import { factContexts } from '../scan/notices.ts';
 import { attachCandidateRoutes } from './candidate-routes.ts';
+import { attachP24Routes } from './p24-routes.ts';
+import { p24CatalogReady } from '../../db/schema-support.ts';
+import { activeRule } from './rules.ts';
+import { uploadP24Catalog, uploadLegacyCatalogWithTask } from './p24-upload.ts';
+import { uploadTaskResult } from './p24-tasks.ts';
 
 const ownerCodeQuery = z.object({ ownerCode: catalogOwnerCodeSchema.optional() });
 const uploadQuery = z.object({
   ownerCode: catalogOwnerCodeSchema,
-  encoding: z.enum(['utf-8', 'gb18030']),
+  encoding: z.enum(['utf-8', 'gb18030']).optional(),
   fileName: z
     .string()
     .min(1)
     .max(255)
-    .regex(/^[^/\\]+\.txt$/i),
+    .regex(/^[^/\\]+\.(txt|xlsx|csv)$/i),
   rebuildOfVersionId: z.coerce.number().int().positive().optional(),
+  ruleId: z.uuid().optional(),
+  importScope: z.enum(['full', 'incremental']).optional(),
 });
 const paging = z.object({
   afterBarcode: z.string().max(80).default(''),
@@ -48,6 +54,7 @@ export function catalogRouter(db: Database, origins: string[], enabled: boolean)
   attachOwnerRoutes(router, db, web, enabled, requireRole('admin'));
   attachLegacyRoutes(router, db, web);
   attachCandidateRoutes(router, db, web);
+  attachP24Routes(router, db, web, enabled);
   attachReaders(router, db);
   return router;
 }
@@ -101,25 +108,47 @@ function attachOwnerRoutes(
   router.post(
     '/catalog/uploads',
     web,
-    express.raw({ type: 'application/octet-stream', limit: '5mb' }),
+    express.raw({ type: 'application/octet-stream', limit: '10mb' }),
     async (req, res) => {
       const query = uploadQuery.parse(req.query);
       // MU-13：普通候选上传仍允许 operator；带 rebuildOfVersionId 的“重建”属 admin 写操作。
       if (query.rebuildOfVersionId !== undefined) admin(req, res, () => {});
-      if (!Buffer.isBuffer(req.body)) throw new AppError('CATALOG_FILE_INVALID', '请选择完整的 txt 文件', 422);
+      if (!Buffer.isBuffer(req.body)) throw new AppError('CATALOG_FILE_INVALID', '请选择完整的目录文件', 422);
+      const actor = actorFrom(res);
+      const key = z.uuid().parse(req.get('Idempotency-Key'));
+      if (await p24CatalogReady(db)) {
+        const rule = query.ruleId ? null : await activeRule(db, query.ownerCode);
+        if (query.ruleId || rule) {
+          ok(
+            res,
+            await uploadP24Catalog(db, {
+              ownerCode: query.ownerCode,
+              fileName: query.fileName,
+              bytes: req.body,
+              importScope: query.importScope ?? 'full',
+              key,
+              actor,
+              ...(query.ruleId ? { ruleId: query.ruleId } : {}),
+            }),
+          );
+          return;
+        }
+      }
+      if (!query.encoding) throw new AppError('CATALOG_FILE_INVALID', '请选择文件编码（UTF-8 或 GB18030）', 422);
       ok(
         res,
-        await uploadCatalog(db, {
+        await uploadLegacyCatalogWithTask(db, {
           ...query,
+          encoding: query.encoding,
           bytes: req.body,
-          key: z.uuid().parse(req.get('Idempotency-Key')),
-          actor: actorFrom(res),
+          key,
+          actor,
         }),
       );
     },
   );
   router.get('/catalog/uploads/:id', web, async (req, res) =>
-    ok(res, await uploadResult(db, z.uuid().parse(req.params.id), actorFrom(res).username)),
+    ok(res, await uploadTaskResult(db, z.uuid().parse(req.params.id), actorFrom(res).username)),
   );
   router.get('/catalog/versions/:versionId/diff', web, async (req, res) => {
     ok(
@@ -190,7 +219,10 @@ function attachReaders(router: express.Router, db: Database): void {
       throw new AppError('CLIENT_NOT_ALLOWED', '小程序不提供条码目录管理', 403);
     next();
   };
-  router.get('/scan/catalog/manifest', read, async (_req, res) => ok(res, await manifest(db)));
+  router.get('/scan/catalog/manifest', read, async (req, res) =>
+    ok(res, await manifest(db, catalogOwnerCodeSchema.optional().parse(req.query.ownerCode))),
+  );
+  router.get('/scan/catalog/legacy/manifest', read, async (_req, res) => ok(res, await manifest(db)));
   router.get('/scan/catalog/versions/:versionId/entries', read, async (req, res) => {
     const p = paging.parse(req.query);
     ok(

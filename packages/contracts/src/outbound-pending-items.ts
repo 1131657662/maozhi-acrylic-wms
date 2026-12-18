@@ -7,7 +7,11 @@ const code = z
   .min(1)
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/);
-const barcode = z.string().trim().min(1).max(80);
+const barcode = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine((value) => value.trim().length > 0 && !/\s/.test(value), '条码不能为空白或包含空白');
 
 export const pendingItemInputSchema = z.strictObject({
   productCode: code,
@@ -64,6 +68,9 @@ export const pendingItemSchema = z.object({
   revokedBy: z.string().nullable(),
   revokedAt: z.string().nullable(),
   revokeReason: z.string().nullable(),
+  /** P24：目录纠错/改单影响后的待核对（保留原项，不计入有效汇总）。 */
+  reviewStatus: z.literal('pending').nullable().optional(),
+  reviewReasons: z.array(z.string()).optional(),
 });
 export type PendingItem = z.infer<typeof pendingItemSchema>;
 

@@ -1,7 +1,7 @@
 import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Radio, Space } from 'antd';
+import { Alert, Button, Radio, Space } from 'antd';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import { CATALOG_DIFF_PAGE_SIZE, type CatalogDiffRow, type CatalogVersion } from '@wms/contracts';
 import { catalogKeys } from './keys';
@@ -41,6 +41,34 @@ const columns: ProColumns<CatalogDiffRow>[] = [
         <br />→ {weight(row.newWeightGrams)}
       </>
     ),
+  },
+  {
+    title: copy.productChange,
+    width: 260,
+    render: (_, row) =>
+      row.productChanged ? (
+        <>
+          {row.oldProductName ?? copy.productUnmapped}
+          {row.oldProductModel ? ` · ${row.oldProductModel}` : ''}
+          <br />→ {row.newProductName ?? copy.productUnmapped}
+          {row.newProductModel ? ` · ${row.newProductModel}` : ''}
+        </>
+      ) : (
+        '—'
+      ),
+  },
+  {
+    title: copy.mappingChange,
+    width: 180,
+    render: (_, row) =>
+      row.oldMappingStatus || row.newMappingStatus ? (
+        <>
+          {row.oldMappingStatus ?? '—'}
+          <br />→ {row.newMappingStatus ?? '—'}
+        </>
+      ) : (
+        '—'
+      ),
   },
 ];
 export function DiffPreview({
@@ -86,6 +114,13 @@ export function DiffPreview({
           action={<Button onClick={() => void refetch()}>{copy.retryDiff}</Button>}
         />
       )}
+      {diff?.groupCounts && <div>{copy.groupDiff(diff.groupCounts)}</div>}
+      {diff?.removedSamples && diff.removedSamples.length > 0 && (
+        <Alert type="warning" showIcon title={copy.removedSamples(diff.removedSamples)} />
+      )}
+      {diff?.addedSamples && diff.addedSamples.length > 0 && (
+        <Alert type="info" showIcon title={copy.addedSamples(diff.addedSamples)} />
+      )}
       <ProTable<CatalogDiffRow>
         rowKey="barcode"
         headerTitle={copy.comparison(
@@ -98,7 +133,7 @@ export function DiffPreview({
         dataSource={diff?.items ?? []}
         loading={isFetching}
         pagination={false}
-        scroll={{ x: 840 }}
+        scroll={{ x: 1400 }}
         locale={{ emptyText: <EmptyState description={copy.noDiff} /> }}
       />
       <Space wrap>

@@ -22,7 +22,9 @@ export function Candidates({
 }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<React.Key[]>([]);
-  const { data, error, isFetching } = useQuery(countingKeys.candidates(id, { productCode, query, page }));
+  const { data, error, isFetching } = useQuery(
+    countingKeys.candidates(id, { productCode, query, lineId, page }),
+  );
   async function add() {
     for (const barcode of selected) {
       try {

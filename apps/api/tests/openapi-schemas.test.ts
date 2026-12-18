@@ -49,12 +49,14 @@ test('重复嵌套 schema 共享组件且唯一 schema 保持内联顺序', () =
   assert.deepEqual(unique.responses[200].content['application/json'].schema, { type: 'integer', minimum: 1 });
 });
 
-test('O1：按桶实发候选接口已登记到 OpenAPI 生成器', () => {
+test('O1/P24：按桶实发候选接口已登记到 OpenAPI 生成器，且对 web/pda/miniapp 在线开放（channel=any）', () => {
   const operation = shipmentOperations.find(
     (item) => item.method === 'get' && item.path === '/outbound/{id}/bucket-options',
   );
   assert.ok(operation, 'GET /outbound/{id}/bucket-options 必须出现在 docs/api 生成物中');
-  assert.equal(operation?.channel, 'web');
+  // 规格变更（P24_SPEC §12.2 / P24_ACCEPTANCE A28、D-05）：共享只读桶候选接口供 web/pda/miniapp 在线复用；
+  // 旧断言 channel='web' 已按规格失效，改为 'any'（不新增离线选桶页面，最终扣减仍只在 Web 确认）。
+  assert.equal(operation?.channel, 'any');
 });
 
 test('P5-2 月单与趟级更正接口必须登记到 OpenAPI 生成器', () => {

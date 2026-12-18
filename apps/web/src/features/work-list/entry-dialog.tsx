@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Flex, Input, InputNumber, Modal, Radio, Typography } from 'antd';
 import { WORK_LIST_LIMITS, type WorkListItem, type WorkListItemInput, type WorkListLine } from '@wms/contracts';
 import { catalogKeys } from '../catalog/keys';
+import { catalogLookupUsability } from '../catalog/lookup-usable';
 import { ApiError } from '../../api/client';
 import { kilogramsToGrams } from '../document-lines/measure-format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
@@ -38,7 +39,8 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
     enabled: queried.length > 0 && Boolean(ownerCode),
   });
   const matched = queried !== '' && queried === barcode.trim() ? lookup.data : undefined;
-  const found = matched?.found === true;
+  const usability = catalogLookupUsability(matched);
+  const found = usability === 'usable';
   function search() {
     const value = barcode.trim();
     setError(value ? null : copy.barcodeRequired);
@@ -47,7 +49,8 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
   function confirm() {
     const reasonText = reason.trim() ? reason.trim() : null;
     if (mode === 'barcode') {
-      if (!found) return setError(copy.barcodeRequired);
+      if (usability === 'unmapped') return setError(copy.lookupUnmappedBlocked);
+      if (!found || !matched?.found) return setError(copy.barcodeRequired);
       if (replaceOf?.barcode && replaceOf.barcode === barcode.trim()) return setError(copy.replaceNeedsDifferent);
       return submit(
         {
@@ -124,7 +127,7 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
               }}
               onSearch={search}
             />
-            {matched?.found === true && (
+            {found && matched?.found === true && (
               <Alert
                 type="success"
                 showIcon
@@ -132,10 +135,28 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
                 description={[
                   matched.entry.sourceSpec ? copy.lookupSpec(matched.entry.sourceSpec) : null,
                   copy.lookupWeight((matched.entry.weightGrams / 1000).toFixed(1)),
+                  matched.product ? matched.product.name : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               />
+            )}
+            {usability === 'unmapped' && matched?.found === true && (
+              <Alert
+                type="warning"
+                showIcon
+                title={copy.lookupUnmappedTitle}
+                description={[
+                  matched.entry.sourceSpec ? copy.lookupSpec(matched.entry.sourceSpec) : null,
+                  copy.lookupWeight((matched.entry.weightGrams / 1000).toFixed(1)),
+                  copy.lookupUnmappedHint,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              />
+            )}
+            {usability === 'unavailable' && matched?.found === true && (
+              <Alert type="warning" showIcon title={copy.lookupUnavailable} description={copy.lookupUnmappedHint} />
             )}
             {matched?.found === false && <Alert type="warning" showIcon title={copy.lookupNotFound} />}
             {lookup.error && <Alert type="error" showIcon title={lookupFailureText(lookup.error)} />}

@@ -1,4 +1,12 @@
-import { listTime, type CatalogBarcodeTraceResult, type CatalogVersion } from '@wms/contracts';
+import {
+  listTime,
+  type CatalogBarcodeTraceResult,
+  type CatalogEntryMappingStatus,
+  type CatalogGroupStatus,
+  type CatalogPublishKind,
+  type CatalogVersion,
+  type CatalogWorkflowStage,
+} from '@wms/contracts';
 import type { StatusTagType } from '../../components/ui/StatusTag';
 import { catalogQueryCopy } from './query-copy';
 import { candidateCopy } from './candidate-copy';
@@ -55,4 +63,62 @@ export function catalogStatusPresentation(status: CatalogVersionStatus): { label
   return status === 'published'
     ? { label: catalogQueryCopy.published, tone: 'success' }
     : { label: catalogQueryCopy.validated, tone: 'default' };
+}
+
+export function catalogPublishKindLabel(kind: CatalogPublishKind | null | undefined): string {
+  if (kind === 'reference') return catalogQueryCopy.publishKindReference;
+  if (kind === 'scan_ready') return catalogQueryCopy.publishKindScanReady;
+  return catalogQueryCopy.publishKindUnknown;
+}
+
+/** 已映射条码在任何发布态都可作为有效扫码项；其余状态一律仅资料。 */
+export function catalogEntryScanState(
+  status: CatalogEntryMappingStatus | null | undefined,
+): { label: string; tone: StatusTagType } {
+  if (status === 'mapped') return { label: catalogQueryCopy.scanAvailable, tone: 'success' };
+  if (status === 'unmapped') return { label: catalogQueryCopy.scanUnavailable, tone: 'warning' };
+  if (status === 'invalid' || status === 'ambiguous')
+    return { label: catalogQueryCopy.scanUnavailable, tone: 'warning' };
+  return { label: catalogQueryCopy.scanUnknown, tone: 'default' };
+}
+
+export function catalogMappingStatusLabel(status: CatalogEntryMappingStatus | null | undefined): string {
+  if (status === 'mapped') return catalogQueryCopy.mappingMapped;
+  if (status === 'unmapped') return catalogQueryCopy.mappingUnmapped;
+  if (status === 'invalid') return catalogQueryCopy.mappingInvalid;
+  if (status === 'ambiguous') return catalogQueryCopy.mappingAmbiguous;
+  return catalogQueryCopy.mappingUnknown;
+}
+
+export function catalogWorkflowStageLabel(stage: CatalogWorkflowStage | null | undefined): string {
+  const labels: Record<CatalogWorkflowStage, string> = {
+    parsing: '解析中',
+    parse_failed: '解析失败',
+    awaiting_mapping: '待对应商品',
+    awaiting_review: '待核对',
+    submitted: '已提交管理员',
+    stale: '已过期',
+  };
+  return stage ? labels[stage] : '—';
+}
+
+export function catalogGroupStatusLabel(status: CatalogGroupStatus | null | undefined): string {
+  const labels: Record<CatalogGroupStatus, string> = {
+    mapped: '已确认映射',
+    unique_candidate: '首次唯一候选',
+    no_candidate: '无候选',
+    ambiguous: '歧义',
+    conflict: '归属冲突',
+    review: '待核对',
+    invalid: '对应失效',
+  };
+  return status ? labels[status] : '—';
+}
+
+export function catalogGroupStatusTone(status: CatalogGroupStatus | null | undefined): StatusTagType {
+  if (status === 'mapped') return 'success';
+  if (status === 'unique_candidate') return 'processing';
+  if (status === 'conflict') return 'error';
+  if (status === 'ambiguous' || status === 'invalid' || status === 'review') return 'warning';
+  return 'default';
 }

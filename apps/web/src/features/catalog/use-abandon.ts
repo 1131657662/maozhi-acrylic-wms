@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { catalogAbandonResultSchema } from '@wms/contracts';
 import { request } from '../../api/client';
-import { catalogKeys } from './keys';
+import { invalidateCatalogQueries } from './p24-command';
 
 export function useAbandon(versionId: number) {
   const client = useQueryClient();
@@ -16,6 +16,6 @@ export function useAbandon(versionId: number) {
         body: JSON.stringify({ reason }),
       });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: catalogKeys._def }),
+    onSettled: () => invalidateCatalogQueries(client),
   });
 }

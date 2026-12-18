@@ -7,42 +7,83 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 class ScanRepository(private val dao: ScanDao, private val session: SessionStore) {
+    /**
+     * 本机扫码录制。不再全局条码查重、不再用计划包数硬拦；未映射/错商品/原行失效/未知码/多行未选行
+     * 保存为“待联网核验/待核对”记录（kind 非 valid），不形成成功项。
+     * 只要本机目录有参考重量能构成不可变事实，且操作者已选原行（或单行唯一行），就保存原行上下文并回传；
+     * 未知码/缺重量只保留本机“待核对原码”，不伪造重量与目录版本。
+     */
     suspend fun enqueue(planId: String, barcode: String, selectedLine: String? = null): String = mutex.withLock {
         require(barcode.isNotBlank()) { "请扫描条码" }
-        require(dao.findBarcode(barcode) == null) { "本机已记录此条码，请勿重复扫描" }
         val plan = JSONObject(dao.plan(planId)?.json ?: error("请先在线下载计划"))
-        require(plan.getString("status") == "open" && plan.isNull("scanClosedAt")) { "该单已结束扫码或出库" }
-        require(dao.submission(planId) == null) { "结束扫码结果待核对，暂不能继续扫码" }
-        val version = dao.currentCatalog() ?: error("请先下载完整目录")
-        val item = dao.versionEntry(version.version, barcode) ?: error("本机 v${version.version} 无此条码；联网刷新后可用原单继续扫")
-        val line = selectLine(plan, selectedLine, if (version.verified) null else item.legacyProduct)
-        checkCapacity(plan, line)
-        val fact = FactBuilder.create(planId, CatalogItem(barcode, line.getString("productCode"), item.weightGrams, item.version), session.deviceId)
-        val context = if (version.verified) LocalFactContext(fact.id, JSONObject().put("outboundLineId", line.getString("id"))
-            .put("sourceSpec", item.sourceSpec ?: JSONObject.NULL).put("resolvedAt", JSONObject(fact.payload).getString("scannedAt")).toString()) else null
-        dao.persist(fact, context)
-        "已保存至本机：$barcode / ${item.weightGrams / 1000.0} kg · v${item.version}"
-    }
-    private fun selectLine(plan: JSONObject, selected: String?, legacyProduct: String?): JSONObject {
-        val rows = plan.getJSONArray("lines")
-        val lines = (0 until rows.length()).map { rows.getJSONObject(it) }
-        val line = if (selected != null) lines.singleOrNull { it.getString("id") == selected }
-            else if (lines.size == 1) lines.single() else lines.singleOrNull { it.getString("productCode") == legacyProduct }
-        require(line != null) { "请先选择本单商品行，扫码目录不会自动替您选择商品" }
-        if (legacyProduct != null) require(line.getString("productCode") == legacyProduct) { "请先同步完整条码目录并核对本单商品行" }
-        return line
-    }
-    private suspend fun checkCapacity(plan: JSONObject, line: JSONObject) {
-        val remote = plan.getJSONArray("facts")
-        val ids = (0 until remote.length()).map { remote.getJSONObject(it).getString("id") }.toSet()
-        val local = dao.facts(plan.getString("id")).filter { it.id !in ids }
-        var count = 0
-        for (f in local) {
-            val context = dao.context(f.id)
-            // Unbound legacy records reserve capacity until the original ERP line is verified.
-            if (context == null || JSONObject(context.json).getString("outboundLineId") == line.getString("id")) count++
+        val catalog = catalogFor(plan)
+        val entry = catalog?.let { dao.versionEntry(it.version, barcode) }
+        val local = dao.facts(planId)
+        val lines = plan.getJSONArray("lines")
+        val resolvedLine = selectedLine ?: if (lines.length() == 1) lines.getJSONObject(0).getString("id") else null
+        val decision = ScanRules.decide(
+            plan = plan,
+            selectedLine = selectedLine,
+            barcode = barcode,
+            catalog = catalog,
+            entry = entry,
+            // 本单判重：原码待核对（held，无法组成事实）不阻止联网补到目录后重扫形成有效记录。
+            duplicateInPlan = ScanRules.isDuplicateInPlan(local, barcode),
+            localValidInLine = local.count { ScanRules.countsAsLocalValid(it) && it.lineId == resolvedLine },
+        )
+        val record = when (decision) {
+            is ScanDecision.Rejected -> throw IllegalArgumentException(decision.reason)
+            is ScanDecision.Record -> decision
         }
-        require(line.getInt("actualPackages") + count < line.getInt("plannedPackages")) { "已达到本行计划包数（包含待上传和待核对的记录）" }
+        val formable = ScanRules.formableFact(entry, record.kind)
+        val fact = recordFact(planId, barcode, record, catalog, entry, formable)
+        // 只要操作者已选原行（或单行唯一行）且能构成事实，就带原行上下文上传（未映射/错商品/原行失效也不例外），
+        // 由服务端保存待核对并保留原行；未选行（多行单据）或无事实时不上送计划行，不自动挂行。
+        val context = if (formable && record.lineId != null) {
+            LocalFactContext(fact.id, FactContexts.build(JSONObject(fact.payload), record.lineId, entry?.sourceSpec))
+        } else null
+        dao.persist(fact, context)
+        val weightText = entry?.takeIf { formable && it.weightGrams > 0 }
+            ?.let { " · ${it.weightGrams / 1000.0} kg · 目录 v${it.version}" } ?: ""
+        val prefix = when {
+            !formable -> ScanText.heldLocal
+            record.kind == ScanKind.VALID -> ScanText.localRecorded
+            else -> ScanText.pendingReview
+        }
+        buildString {
+            append("$prefix：$barcode$weightText")
+            record.notices.forEach { append("；$it") }
+        }
     }
+
+    /** 当前计划货主对应的本机目录；计划无货主（旧缓存）时回退旧全局目录（只读兼容）。 */
+    suspend fun catalogFor(plan: JSONObject): LocalCatalogVersion? = planCatalog(dao, plan)
+
+    private suspend fun recordFact(
+        planId: String,
+        barcode: String,
+        record: ScanDecision.Record,
+        catalog: LocalCatalogVersion?,
+        entry: LocalCatalogEntry?,
+        formable: Boolean,
+    ): ScanFact {
+        val created = if (!formable) {
+            // 未知码/缺参考重量：不猜测重量，保留原码与本地目录版本（无则 0）。
+            FactBuilder.createPending(planId, barcode, session.deviceId, catalog?.version ?: 0)
+        } else {
+            FactBuilder.createFor(planId, barcode, entry!!.weightGrams, entry.version, session.deviceId)
+        }
+        val reason = if (!formable) {
+            if (record.kind == ScanKind.UNKNOWN) ScanText.heldReasonUnknown else ScanText.heldReasonNoWeight
+        } else record.notices.joinToString("；")
+        return created.copy(
+            kind = record.kind.wire,
+            lineId = record.lineId,
+            catalogVersion = created.catalogVersion,
+            state = if (formable) "pending" else "held",
+            error = reason,
+        )
+    }
+
     companion object { private val mutex = Mutex() }
 }

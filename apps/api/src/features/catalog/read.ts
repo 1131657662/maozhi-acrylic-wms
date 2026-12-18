@@ -2,12 +2,19 @@ import { z } from 'zod';
 import type { Database } from '../../db/mysql.ts';
 import { ensure, AppError } from '../../shared/errors.ts';
 import { isoDate } from '../../db/dates.ts';
-import { assertOwnerCatalogReady, getVersion, head, entryRow, ownerHead } from './repository.ts';
+import { assertOwnerCatalogReady, getVersion, head, entryRow, ownerHead, readEntries } from './repository.ts';
 import { publicationGate } from './gate.ts';
 import { queryVersionDiff } from './diff-query.ts';
-import { catalogCopyResultSchema, catalogDiffQuerySchema, catalogUploadResultSchema } from '@wms/contracts';
+import {
+  catalogCopyResultSchema,
+  catalogDiffQuerySchema,
+  catalogManifestSchema,
+  catalogUploadResultSchema,
+} from '@wms/contracts';
 import { projectUploadResult } from './upload-projection.ts';
 import { effectiveOwnerCapability, loadOwnerPreferences } from '../owner-capability/service.ts';
+import { p24CatalogReady } from '../../db/schema-support.ts';
+import { contentHash } from './hash.ts';
 
 /** 库内 DATETIME(3) 文本（UTC，`dateStrings:true` 下的旧持久化格式）。 */
 const LEGACY_DB_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
@@ -106,35 +113,112 @@ export async function versionDiff(
     ...catalogDiffQuerySchema.parse({ kind: input.kind, afterBarcode: input.after, limit: input.limit }),
   });
 }
-/** 设备清单仍读旧全局目录（旧设备/回放兼容）；owner 目录按货主同步留 P4-2。 */
-export async function manifest(db: Database) {
+/**
+ * 设备目录清单：指定 ownerCode 时返回该货主当前已发布目录（含发布态/版本/映射计数/条目完整性摘要）；
+ * 省略 ownerCode 保留旧全局目录只读兼容（不用于新作业）。
+ */
+export async function manifest(db: Database, ownerCode?: string) {
+  const p24 = await p24CatalogReady(db);
+  if (ownerCode) {
+    if (!p24) throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录 P24 迁移尚未完成，请先完成迁移', 409);
+    const owner = await loadOwnerPreferences(db, ownerCode);
+    if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
+    const current = await ownerHead(db, ownerCode);
+    if (!current) throw new AppError('CATALOG_NOT_PUBLISHED', '该货主尚无已发布目录', 409);
+    const version = await getVersion(db, current.versionId);
+    ensure(version.status === 'published', 'CATALOG_NOT_PUBLISHED', '该货主尚无已发布目录');
+    let entriesSha256 = version.contentSha256;
+    if (version.contentSchemaVersion) {
+      const entries = await readEntries(db, version.versionId);
+      entriesSha256 = contentHash(entries);
+    }
+    const rule = version.ruleId
+      ? await db.get('SELECT source_key_def_sha256 FROM catalog_import_rules WHERE id=?', [version.ruleId])
+      : undefined;
+    return catalogManifestSchema.parse({
+      versionId: version.versionId,
+      entryCount: version.entryCount,
+      contentSha256: version.contentSha256,
+      entriesSha256,
+      hashVersion: 'json-entries-v1',
+      ownerCode,
+      ownerVersionNo: version.ownerVersionNo,
+      publishKind: version.publishKind,
+      publishedAt: version.publishedAt,
+      mappedCount: version.mappedCount ?? 0,
+      unmappedCount: version.unmappedCount ?? 0,
+      sourceKeyDefSha256: rule?.source_key_def_sha256 == null ? null : String(rule.source_key_def_sha256),
+      contentSchemaVersion: version.contentSchemaVersion,
+      syncedAt: new Date().toISOString(),
+    });
+  }
   const current = await head(db);
   ensure(current, 'CATALOG_MIGRATION_NOT_READY', '目录尚未初始化');
   const version = await getVersion(db, current.versionId);
-  return {
+  return catalogManifestSchema.parse({
     versionId: version.versionId,
     entryCount: version.entryCount,
     contentSha256: version.contentSha256,
+    entriesSha256: version.contentSha256,
     hashVersion: 'json-entries-v1',
-  };
+    ownerCode: null,
+    ownerVersionNo: null,
+    publishKind: null,
+    publishedAt: version.publishedAt,
+    mappedCount: version.mappedCount ?? 0,
+    unmappedCount: version.unmappedCount ?? 0,
+    sourceKeyDefSha256: null,
+    contentSchemaVersion: null,
+    syncedAt: new Date().toISOString(),
+  });
 }
 export async function versionEntries(db: Database, input: { versionId: number; after: string; limit: number }) {
   const version = await getVersion(db, input.versionId);
   ensure(version.status === 'published', 'CATALOG_VERSION_UNAVAILABLE', '此目录版本尚未发布');
-  const rows = await db.all('SELECT * FROM catalog_entries WHERE version_id=? AND barcode>? ORDER BY barcode LIMIT ?', [
-    input.versionId,
-    input.after,
-    input.limit + 1,
-  ]);
-  const items = rows
-    .slice(0, input.limit)
-    .map(entryRow)
-    .map((e) => ({
+  const p24 = await p24CatalogReady(db);
+  const rows = p24
+    ? await db.all(
+        `SELECT e.*,p.active AS product_active,p.source_del_flag AS product_del,p.owner_code AS product_owner,
+           p.code AS product_code,p.name AS product_name,p.model AS product_model,p.external_code AS product_external_code
+         FROM catalog_entries e LEFT JOIN master_products p ON p.id=e.product_id
+         WHERE e.version_id=? AND e.barcode>? ORDER BY e.barcode LIMIT ?`,
+        [input.versionId, input.after, input.limit + 1],
+      )
+    : await db.all('SELECT * FROM catalog_entries WHERE version_id=? AND barcode>? ORDER BY barcode LIMIT ?', [
+        input.versionId,
+        input.after,
+        input.limit + 1,
+      ]);
+  const items = rows.slice(0, input.limit).map((row) => {
+    const e = entryRow(row);
+    const base = {
       barcode: e.barcode,
       sourceSpec: e.sourceSpec,
       weightGrams: e.weightGrams,
       catalogVersion: input.versionId,
-    }));
+    };
+    if (!p24 || (!version.contentSchemaVersion && !version.ruleId)) return base;
+    const hasProduct = row.product_id !== null && row.product_id !== undefined && row.product_name !== null && row.product_name !== undefined;
+    const valid =
+      hasProduct &&
+      Number(row.product_active ?? 1) === 1 &&
+      Number(row.product_del ?? 0) === 0 &&
+      (version.ownerCode === null || String(row.product_owner) === version.ownerCode);
+    return {
+      ...base,
+      mappingStatus: valid ? 'mapped' : hasProduct ? 'invalid' : 'unmapped',
+      productId: e.productId ?? null,
+      productCode: row.product_code == null ? null : String(row.product_code),
+      productName: e.productNameSnapshot ?? (row.product_name == null ? null : String(row.product_name)),
+      productModel: e.productModelSnapshot ?? (row.product_model == null ? null : String(row.product_model)),
+      productExternalCode: e.productExternalCodeSnapshot ?? (row.product_external_code == null ? null : String(row.product_external_code)),
+      sourceGroupKey: e.sourceGroupKey ?? null,
+      sourceFields: e.sourceFields ?? undefined,
+      rawWeightValue: e.rawWeightValue ?? null,
+      weightUnit: e.weightUnit ?? null,
+      sourceRowNo: e.sourceRowNo ?? null,
+    };
+  });
   return {
     items,
     nextBarcode: rows.length > input.limit ? items.at(-1)!.barcode : null,
@@ -144,5 +228,8 @@ export async function versionEntries(db: Database, input: { versionId: number; a
     ownerCode: version.ownerCode,
     ownerVersionNo: version.ownerVersionNo,
     isLegacy: version.isLegacy,
+    publishKind: version.publishKind,
+    mappedCount: version.mappedCount ?? undefined,
+    unmappedCount: version.unmappedCount ?? undefined,
   };
 }

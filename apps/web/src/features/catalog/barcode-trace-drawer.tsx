@@ -8,6 +8,9 @@ import { request } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { catalogQueryCopy, CATALOG_TRACE_DRAWER_SIZE } from './query-copy';
 import {
+  catalogEntryScanState,
+  catalogMappingStatusLabel,
+  catalogPublishKindLabel,
   catalogStatusPresentation,
   catalogTraceRangeLabel,
   catalogTraceVersionLabel,
@@ -105,7 +108,7 @@ function TraceContent({
         dataSource={trace.versions}
         loading={loading}
         pagination={false}
-        scroll={{ x: 640 }}
+        scroll={{ x: 1200 }}
         locale={{ emptyText: <EmptyState description={catalogQueryCopy.traceEmpty} /> }}
       />
     </Space>
@@ -134,6 +137,64 @@ function traceColumns(ownerAware: boolean): TableColumnsType<TraceVersion> {
       title: catalogQueryCopy.spec,
       dataIndex: 'sourceSpec',
       render: (spec: string | null) => <span style={{ overflowWrap: 'anywhere' }}>{spec ?? catalogQueryCopy.noSpec}</span>,
+    },
+    {
+      title: catalogQueryCopy.lookupPublishKind,
+      dataIndex: 'publishKind',
+      width: 120,
+      render: (kind: TraceVersion['publishKind']) =>
+        kind ? (
+          <StatusTag status={catalogPublishKindLabel(kind)} type={kind === 'scan_ready' ? 'success' : 'processing'} />
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: catalogQueryCopy.productSnapshotLabel,
+      width: 220,
+      render: (_, row) => {
+        const snapshot = [row.productName, row.productModel].filter(Boolean).join(' · ');
+        if (!snapshot && !row.productExternalCode) return catalogQueryCopy.productNotMapped;
+        const changedName = row.currentProductName && row.currentProductName !== row.productName;
+        const changedModel = row.currentProductModel && row.currentProductModel !== row.productModel;
+        const inactive = row.currentProductActive === false;
+        return (
+          <Space orientation="vertical" size={spacing[4]}>
+            <span style={{ overflowWrap: 'anywhere' }}>
+              {snapshot || catalogQueryCopy.notRecorded}
+              {row.productExternalCode ? ` · ${row.productExternalCode}` : ''}
+            </span>
+            {(changedName || changedModel || inactive) && (
+              <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
+                {`${catalogQueryCopy.currentProductLabel}：${[
+                  row.currentProductName ?? row.productName,
+                  row.currentProductModel,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}${inactive ? `（${catalogQueryCopy.currentProductInactive}）` : ''}${
+                  changedName || changedModel ? `（${catalogQueryCopy.currentProductRenamed}）` : ''
+                }`}
+              </Typography.Text>
+            )}
+          </Space>
+        );
+      },
+    },
+    {
+      title: catalogQueryCopy.mappingStatus,
+      width: 200,
+      render: (_, row) => {
+        const scan = catalogEntryScanState(row.mappingStatus);
+        return (
+          <Space orientation="vertical" size={spacing[4]}>
+            <StatusTag
+              status={catalogMappingStatusLabel(row.mappingStatus)}
+              type={row.mappingStatus === 'mapped' ? 'success' : row.mappingStatus ? 'warning' : 'default'}
+            />
+            {row.mappingStatus && <StatusTag status={scan.label} type={scan.tone} />}
+          </Space>
+        );
+      },
     },
     {
       title: catalogQueryCopy.weight,

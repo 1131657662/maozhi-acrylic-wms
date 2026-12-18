@@ -8,6 +8,7 @@ import {
   publishFile,
   catalogShot,
   closeCatalogManage,
+  openCatalogSection,
 } from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
 
@@ -54,7 +55,7 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   const rows = Array.from({ length: 53 }, (_, i) => `导出规格 MATCH-${String(i).padStart(3, '0')} 301.5`);
   await uploadFile(page, [...rows, '不命中 OTHER 300'].join('\n'));
   await publishFile(page);
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await closeCatalogManage(page);
   await page.getByLabel('搜索条码或规格').fill('MATCH-');
   await page.getByLabel('搜索条码或规格').press('Enter');
@@ -90,7 +91,7 @@ test('catalog-arbitrary-diff：版本历史选择两版并区分五类条目', a
   await uploadFile(page, '旧规格 WEIGHT-A 301\n新规格 SPEC-B 300\n旧规格 STABLE-D 300\n新规格 ADDED-E 300');
   await expect(page.getByText('v2 待发布', { exact: true })).toBeVisible();
   const before = await catalogSnapshot(catalogDb);
-  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await openCatalogSection(page, 'history');
   await page.getByRole('button', { name: '将 v1 设为对比基准' }).click();
   await page.getByRole('button', { name: '与 v2 对比' }).click();
   const dialog = page.getByRole('dialog', { name: '目录版本对比' });

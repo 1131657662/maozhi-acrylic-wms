@@ -16,12 +16,19 @@ import {
   validateCatalogBarcode,
 } from '../src/features/catalog/catalog-query-state';
 import {
+  catalogEntryScanState,
+  catalogGroupStatusLabel,
+  catalogMappingStatusLabel,
   catalogStatusPresentation,
   catalogHandoffTimeLabel,
+  catalogPublishKindLabel,
   catalogTraceRangeLabel,
   catalogTraceVersionLabel,
+  catalogWorkflowStageLabel,
   formatCatalogWeight,
 } from '../src/features/catalog/query-display';
+import { catalogLookupUsability, catalogLookupUsable } from '../src/features/catalog/lookup-usable';
+import { catalogManageSearch, resolveCatalogManageSection } from '../src/features/catalog/manage-sections';
 
 const overview = {
   current: { versionId: 11 },
@@ -184,13 +191,18 @@ test('weights use three-decimal kilograms; M-01 labels are visible in copy', () 
   assert.match(catalogPageCopy.inventoryHint, /不记录扫码/);
   assert.match(catalogPageCopy.inventoryHint, /目录移出不代表已出库/);
   assert.match(catalogQueryCopy.lookupInputHint, /不按前缀推断商品/);
-  assert.match(catalogQueryCopy.lookupInputHint, /商品编码列/);
-  assert.match(catalogQueryCopy.lookupInputHint, /未映射商品仅参考重量/);
-  assert.match(catalogQueryCopy.searchMappingHint, /归属仅按该货主配置的商品编码列匹配/);
+  assert.match(catalogQueryCopy.lookupUnmapped, /仅资料/);
+  assert.match(catalogQueryCopy.lookupUnmapped, /不能作为有效扫码项/);
+  assert.match(catalogQueryCopy.lookupInputHint, /来源商品组/);
+  assert.match(catalogQueryCopy.lookupInputHint, /不能作为有效扫码项/);
+  assert.match(catalogQueryCopy.searchMappingHint, /来源商品组/);
+  assert.match(catalogQueryCopy.searchMappingHint, /不能作为有效扫码项/);
   assert.match(candidateCopy.mappedHint, /不按条码前缀推断商品/);
   assert.match(candidateCopy.mappedHint, /不自动创建商品或批次/);
+  assert.match(candidateCopy.mappedHint, /不能作为有效扫码项/);
   assert.match(catalogPageCopy.manageDescription, /不继承旧归属/);
-  assert.match(catalogPageCopy.manageDescription, /商品归属只按该货主配置的商品编码列匹配/);
+  assert.match(catalogPageCopy.manageDescription, /来源商品组/);
+  assert.match(catalogPageCopy.manageDescription, /不能作为有效扫码项/);
   assert.match(catalogPageCopy.copiedCandidate, /不继承/);
   assert.match(candidateCopy.evidence, /本货主候选交接证据/);
   assert.match(candidateCopy.publishNotChangingQuery, /候选不会改变当前查询/);
@@ -253,3 +265,67 @@ test('handoff ISO time labels render Asia/Shanghai without 8h drift or Invalid D
 function catalogLookupView(input: Parameters<typeof deriveCatalogLookupState>[0]) {
   return deriveCatalogLookupState(input);
 }
+
+test('P24 unmapped lookup never becomes a usable scan item', () => {
+  const mapped: CatalogLookupResult = {
+    ...hitData,
+    found: true,
+    attribution: 'catalog',
+    product: { id: '00000000-0000-4000-8000-000000000001', name: '商品甲', model: 'M1', externalCode: 'P-01', active: true },
+    mappingStatus: 'mapped',
+  };
+  const unmapped: CatalogLookupResult = {
+    ...hitData,
+    found: true,
+    attribution: 'unmapped',
+    product: null,
+    mappingStatus: 'unmapped',
+  };
+  const invalid: CatalogLookupResult = { ...mapped, mappingStatus: 'invalid' };
+  assert.equal(catalogLookupUsability(mapped), 'usable');
+  assert.equal(catalogLookupUsable(mapped), true);
+  assert.equal(catalogLookupUsability(unmapped), 'unmapped');
+  assert.equal(catalogLookupUsable(unmapped), false);
+  assert.equal(catalogLookupUsable(invalid), false);
+  assert.equal(catalogLookupUsability(invalid), 'unavailable');
+  assert.equal(catalogLookupUsability({ ...mapped, product: null }), 'unavailable');
+  assert.equal(catalogLookupUsability(missData), 'not-found');
+  assert.equal(catalogLookupUsability(undefined), 'unavailable');
+});
+
+test('P24 manage section URL keeps owner, defaults to import, and clears on return', () => {
+  assert.equal(resolveCatalogManageSection('groups'), 'groups');
+  assert.equal(resolveCatalogManageSection('unknown'), 'import');
+  assert.equal(resolveCatalogManageSection(null), 'import');
+  const opened = catalogManageSearch('owner=OWNER-A&manage=1&section=groups', { open: true, section: 'template' });
+  assert.equal(opened.get('owner'), 'OWNER-A');
+  assert.equal(opened.get('manage'), '1');
+  assert.equal(opened.get('section'), 'template');
+  const closed = catalogManageSearch(opened, { open: false });
+  assert.equal(closed.get('owner'), 'OWNER-A');
+  assert.equal(closed.get('manage'), null);
+  assert.equal(closed.get('section'), null);
+});
+
+test('P24 publish state, mapping, scan and workflow labels are Chinese, not color-only', () => {
+  assert.equal(catalogPublishKindLabel('reference'), '参考资料目录');
+  assert.equal(catalogPublishKindLabel('scan_ready'), '商品扫码可用');
+  assert.equal(catalogPublishKindLabel(null), '发布态待核实');
+  assert.equal(catalogMappingStatusLabel('mapped'), '已映射');
+  assert.equal(catalogMappingStatusLabel('unmapped'), '未映射');
+  assert.equal(catalogMappingStatusLabel('invalid'), '对应失效');
+  assert.equal(catalogMappingStatusLabel('ambiguous'), '对应歧义');
+  assert.equal(catalogMappingStatusLabel(undefined), '对应待核实');
+  assert.equal(catalogEntryScanState('mapped').label, '可作为有效扫码项');
+  assert.equal(catalogEntryScanState('unmapped').label, '仅资料，不能作为有效扫码项');
+  assert.equal(catalogEntryScanState('invalid').label, '仅资料，不能作为有效扫码项');
+  assert.equal(catalogEntryScanState(undefined).label, '扫码可用性待核实');
+  assert.equal(catalogWorkflowStageLabel('awaiting_mapping'), '待对应商品');
+  assert.equal(catalogWorkflowStageLabel('submitted'), '已提交管理员');
+  assert.equal(catalogWorkflowStageLabel('stale'), '已过期');
+  assert.equal(catalogGroupStatusLabel('unique_candidate'), '首次唯一候选');
+  assert.equal(catalogGroupStatusLabel('conflict'), '归属冲突');
+  assert.equal(catalogGroupStatusLabel('invalid'), '对应失效');
+  assert.match(catalogPageCopy.manageDescription, /来源商品组/);
+  assert.match(catalogPageCopy.operatorHint, /仓管员/);
+});

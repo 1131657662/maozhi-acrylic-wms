@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { catalogOwnerCodeSchema, catalogVersionId } from './catalog.ts';
+import {
+  catalogEntryMappingStatusSchema,
+  catalogPublishKindSchema,
+} from './catalog-p24-common.ts';
 
 export const CATALOG_SEARCH_PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 export const CATALOG_SEARCH_DEFAULT_PAGE_SIZE = 50;
@@ -30,11 +34,19 @@ export const catalogVersionContextSchema = z.object({
   versionId: catalogVersionId,
   status: z.literal('published'),
   revision: z.number().int().nonnegative(),
+  publishKind: catalogPublishKindSchema.nullable().optional(),
 });
 const catalogQueryEntrySchema = z.object({
   barcode: z.string(),
   sourceSpec: z.string().nullable(),
   weightGrams: z.number().int().positive().max(1_000_000_000).multipleOf(100),
+  // P24 加性可选：映射状态与商品/来源组快照（旧版本/旧接口不返回）。
+  mappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
+  productCode: z.string().nullable().optional(),
+  productName: z.string().nullable().optional(),
+  productModel: z.string().nullable().optional(),
+  productExternalCode: z.string().nullable().optional(),
+  sourceGroupKey: z.string().nullable().optional(),
 });
 
 export const catalogSearchResultSchema = z.object({
@@ -72,7 +84,18 @@ export const catalogBarcodeTraceResultSchema = z.object({
        */
       ownerVersionNo: z.number().int().positive().nullable().optional(),
       sourceSpec: z.string().nullable(),
-      weightGrams: catalogQueryEntrySchema.shape.weightGrams,
+      /** 单位未确认的 P24 候选草稿（未发布）重量为 null；已发布版本仍为精确克重。 */
+      weightGrams: catalogQueryEntrySchema.shape.weightGrams.nullable(),
+      publishKind: catalogPublishKindSchema.nullable().optional(),
+      contentSchemaVersion: z.string().nullable().optional(),
+      mappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
+      productName: z.string().nullable().optional(),
+      productModel: z.string().nullable().optional(),
+      productExternalCode: z.string().nullable().optional(),
+      /** 当前档案是否已更名/停用（历史快照保持当时证据，不被当前名称替换）。 */
+      currentProductName: z.string().nullable().optional(),
+      currentProductModel: z.string().nullable().optional(),
+      currentProductActive: z.boolean().nullable().optional(),
       /** ISO-8601（UTC）；P23-14（K1b）起由服务端 isoDate 归一（K1b 契约 z.iso.datetime），前端用 listTime 展示。 */
       createdAt: z.iso.datetime(),
       publishedAt: z.iso.datetime().nullable(),
@@ -87,13 +110,34 @@ export const catalogLookupResultSchema = z.discriminatedUnion('found', [
     found: z.literal(true),
     barcode: z.string(),
     version: catalogVersionContextSchema,
-    entry: catalogQueryEntrySchema.pick({ sourceSpec: true, weightGrams: true }),
+    entry: catalogQueryEntrySchema.pick({
+      sourceSpec: true,
+      weightGrams: true,
+      mappingStatus: true,
+      productCode: true,
+      productName: true,
+      productModel: true,
+      productExternalCode: true,
+      sourceGroupKey: true,
+    }),
     ownerCode: z.string().max(80).nullable().default(null),
     attribution: z.enum(['catalog', 'unmapped']).default('catalog'),
     product: z
-      .object({ id: z.uuid(), name: z.string(), externalCode: z.string().nullable() })
+      .object({
+        id: z.uuid(),
+        code: z.string().optional(),
+        name: z.string(),
+        model: z.string().nullable().optional(),
+        externalCode: z.string().nullable(),
+        active: z.boolean().optional(),
+      })
       .nullable()
       .default(null),
+    mappingStatus: catalogEntryMappingStatusSchema.nullable().optional(),
+    sourceGroupKey: z.string().nullable().optional(),
+    sourceFields: z.record(z.string(), z.string().nullable()).optional(),
+    rawWeightValue: z.string().nullable().optional(),
+    weightUnit: z.enum(['kg', 'g', 't']).nullable().optional(),
   }),
   z.object({
     found: z.literal(false),

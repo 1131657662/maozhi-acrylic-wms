@@ -11,6 +11,7 @@ import { isoDate } from '../../db/dates.ts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { p51Ready } from '../../db/schema-support.ts';
+import { pendingReviewMap } from '../scan/review.ts';
 
 export const workOrderRowSchema = z.object({
   id: z.string(),
@@ -89,6 +90,9 @@ export const itemRowSchema = z.object({
   recordedAt: z.string().transform(isoDate),
   endedBy: z.string().nullable(),
   endedAt: z.string().transform(isoDate).nullable(),
+  reviewStatus: z.literal('pending').nullable().optional(),
+  reviewReasons: z.array(z.string()).optional(),
+  reviewNote: z.string().nullable().optional(),
 });
 
 export const eventRowSchema = z.object({
@@ -195,14 +199,31 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
       lines: lines.map(toWorkListLine),
       items: [],
       events: [],
-      summary: { itemCount: 0, packages: 0, weightGrams: 0 },
+      summary: { itemCount: 0, packages: 0, weightGrams: 0, pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 } },
     });
   }
-  const items = z.array(itemRowSchema).parse(await db.all(`${itemSql} WHERE session_id=? ORDER BY recorded_at,id`, [session.id]));
+  const rawItems = z.array(itemRowSchema).parse(await db.all(`${itemSql} WHERE session_id=? ORDER BY recorded_at,id`, [session.id]));
+  const reviews = await pendingReviewMap(
+    db,
+    'job_item',
+    rawItems.map((item) => item.id),
+  );
+  const items = rawItems.map((item) => {
+    const review = reviews.get(item.id);
+    return review
+      ? {
+          ...item,
+          reviewStatus: 'pending' as const,
+          reviewReasons: review.reasons,
+          reviewNote: review.note,
+        }
+      : item;
+  });
   const events = z
     .array(eventRowSchema)
     .parse(await db.all(`${eventSql} WHERE session_id=? ORDER BY created_at,id`, [session.id]));
-  const active = items.filter((item) => item.status === 'active');
+  const active = items.filter((item) => item.status === 'active' && item.reviewStatus !== 'pending');
+  const pending = items.filter((item) => item.status === 'active' && item.reviewStatus === 'pending');
   return workListSchema.parse({
     session: toWorkListSession(session),
     order: toWorkListOrder(order),
@@ -213,6 +234,11 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
       itemCount: active.length,
       packages: active.reduce((sum, item) => sum + item.pieceCount, 0),
       weightGrams: active.reduce((sum, item) => sum + item.weightGrams, 0),
+      pendingReview: {
+        itemCount: pending.length,
+        packages: pending.reduce((sum, item) => sum + item.pieceCount, 0),
+        weightGrams: pending.reduce((sum, item) => sum + item.weightGrams, 0),
+      },
     },
   });
 }

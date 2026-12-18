@@ -8,6 +8,7 @@ import {
   pdaToken,
   selectCatalogEncoding,
   openCatalogManage,
+  openCatalogSection,
   closeCatalogManage,
 } from './catalog-helpers';
 import { catalogSnapshot } from '../../apps/api/tests/catalog-fixture';
@@ -16,12 +17,15 @@ test('catalog-invalid-encoding-rejected：编码解码失败不改变目录数�
   await loginCatalog(page);
   await selectCatalogEncoding(page);
   const before = await catalogSnapshot(db);
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'sku.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from([0xff]),
-  });
-  await page.getByRole('button', { name: '上传并检查' }).click();
+  await page
+    .getByTestId('catalog-section-upload')
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'sku.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from([0xff]),
+    });
+  await page.getByRole('button', { name: '上传并解析' }).click();
   await expect(page.locator('.ant-alert').filter({ hasText: '文件编码无法完整解码，请核对所选编码' })).toBeVisible();
   await expect(page.getByText('sku.txt', { exact: true })).toBeVisible();
   expect(await catalogSnapshot(db)).toEqual(before);
@@ -49,7 +53,12 @@ test('catalog-publish-failure-keeps-v1：数据库中途失败可用原键恢复
     "CREATE TRIGGER fail_publish AFTER INSERT ON catalog_owner_heads FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='CATALOG E2E rollback'",
   );
   await publishFile(page);
-  await expect(page.getByText(/发布未完成或结果待核验/)).toBeVisible();
+  // P24：发布走服务端校验/幂等命令，失败保留候选并按错误提示；发布确认不落 head、不改数据。
+  await expect(page.locator('.ant-alert-error').first()).toBeVisible();
+  // 确认框可能仍打开；若已关闭则重新点发布进入确认。
+  if (!(await page.getByRole('button', { name: '确认发布整版', exact: true }).isVisible().catch(() => false))) {
+    await page.getByRole('button', { name: '发布整版', exact: true }).click();
+  }
   expect(await catalogSnapshot(db)).toEqual(before);
   expect(
     await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"),
@@ -57,12 +66,12 @@ test('catalog-publish-failure-keeps-v1：数据库中途失败可用原键恢复
   await catalogShot(page, 'rollback');
   await db.run('DROP TRIGGER fail_publish');
   await page.getByRole('button', { name: '确认发布整版', exact: true }).click();
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   expect(pageErrors).toEqual([]);
   console.log('B1C1_E2E_ROLLBACK after_head_failure=current_v1 all_tables_unchanged=true same_key_retry=success');
 });
 
-test('catalog-publish-response-lost：提交后丢响应自动核验不重复发布', async ({ page, catalogDb: db }) => {
+test('catalog-publish-response-lost：提交后丢响应按原请求查询结果不重复发布', async ({ page, catalogDb: db }) => {
   await loginCatalog(page);
   await uploadFile(page, '规格 LOST-A 300');
   await page.route(
@@ -74,8 +83,12 @@ test('catalog-publish-response-lost：提交后丢响应自动核验不重复发
     { times: 1 },
   );
   await publishFile(page);
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  // P24 §8.2：发布结果未确认时先查询原请求结果，不重复发布（同一幂等键，无重复版本）。
+  await expect(page.getByText('发布请求超时或结果未确认', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '查询原发布结果', exact: true }).click();
+  await expect(page.getByText('查询结果：新版本已生效。', { exact: true })).toBeVisible();
   expect((await db.get("SELECT COUNT(*) AS n FROM operation_log WHERE action='catalog.publish'"))?.n).toBe('1');
+  expect(Number((await db.get('SELECT COUNT(*) AS n FROM catalog_versions'))?.n)).toBe(2);
   console.log('B1C1_E2E_LOST_RESPONSE recovered=true publish_audits=1');
 });
 
@@ -90,9 +103,12 @@ test('catalog-legacy-gate：旧协议请求阻断发布门禁，上传/发布入
   await page.getByRole('button', { name: '刷新状态', exact: true }).click();
   await expect(page.getByText('暂不能发布新版本', { exact: true })).toBeVisible();
   await expect(page.getByText(/旧协议请求 1 次/).first()).toBeVisible();
-  const panel = await openCatalogManage(page);
-  await expect(panel.locator('input[type=file]')).toBeDisabled();
-  await expect(panel.getByRole('button', { name: '选择全量文件' })).toBeDisabled();
+  await openCatalogManage(page);
+  await expect(page.getByText(/发布检查未通过：/).first()).toBeVisible();
+  await openCatalogSection(page, 'import');
+  await expect(page.getByTestId('catalog-section-upload').locator('input[type=file]')).toBeDisabled();
+  await expect(page.getByRole('button', { name: '上传并解析' })).toBeDisabled();
+  await openCatalogSection(page, 'publish');
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
   expect(
     await db.get("SELECT active_version_id FROM catalog_owner_heads WHERE owner_code='DEMO-SUPPLIER'"),

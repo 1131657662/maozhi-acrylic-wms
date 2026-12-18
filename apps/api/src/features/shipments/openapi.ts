@@ -13,9 +13,10 @@ export const shipmentOperations: Operation[] = [
   {
     method: 'get',
     path: '/outbound/{id}/bucket-options',
-    summary: '按件重行返回只读实桶候选（is_shadow=0、pieces>0），供 Web 选桶实发；不写表、不锁库存',
+    summary:
+      '按件重行返回只读实桶候选（当前仓库/货主/商品/行批号等级、is_shadow=0、pieces>0），Web 与 pda/miniapp 在线渠道同口径；不写表、不锁库存、不新增离线选桶',
     response: outboundBucketOptionsSchema,
-    channel: 'web',
+    channel: 'any',
   },
   {
     method: 'get',

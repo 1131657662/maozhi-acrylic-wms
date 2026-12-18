@@ -29,7 +29,7 @@ export function CountingPaste({
   const [retryPending, setRetryPending] = useState(false);
   const lock = useSubmitLock({ lockMs: 0 }); // 动作结束即可重试；busy 只覆盖真实请求期
   const valid = rows.filter((row) => row.state === 'valid');
-  const send = (barcodes: string[]) => fetchCandidateCheck(id, { productCode, barcodes });
+  const send = (barcodes: string[]) => fetchCandidateCheck(id, { productCode, lineId, barcodes });
   async function inspect() {
     setError(undefined);
     const retry = pending.length > 0;

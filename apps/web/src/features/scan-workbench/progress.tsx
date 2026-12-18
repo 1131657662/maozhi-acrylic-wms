@@ -39,6 +39,19 @@ export function CountingProgress({ id }: { id: string }) {
         ]}
       />
       <QuantityProgress data={data} />
+      {data.pendingReview &&
+        (data.pendingReview.packages > 0 || data.pendingReview.weightGrams > 0) && (
+          <Alert
+            type="warning"
+            showIcon
+            title={text.pendingReviewLine(
+              data.pendingReview.packages,
+              tonnes(data.pendingReview.weightGrams),
+            )}
+            description={text.reviewExcludedHint}
+            data-testid="counting-pending-review"
+          />
+        )}
       {data.difference.packages < 0 && <Alert type="warning" title={text.over(-data.difference.packages)} />}
     </Flex>
   );

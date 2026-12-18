@@ -145,6 +145,10 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
   'scan.revoke': entry('撤销清点记录', 'outbound', true, ['barcode', 'productName', 'source', 'attribution']),
   'scan.freeze': entry('结束扫码', 'outbound', false, ['scanClosedAt']),
   'scan.reopen': entry('重新扫码', 'outbound', false, ['scanClosedAt']),
+  // P24：同 UUID 改正文/上下文冲突证据留存（不覆盖原事实、不静默丢弃）。
+  'scan.conflict': entry('留存扫码冲突证据', 'outbound', false, ['factId', 'reasonCode']),
+  // P24：待核对标记处理（业务更正/核对关闭）。
+  'catalog.review': entry('处理目录待核对', 'catalog', false, ['factId', 'reasonCode', 'status']),
   'work-list.create': entry('新建作业清单', 'outbound', false, ['version']),
   'work-list.add': entry('登记作业项', 'outbound', false, [
     'barcode',

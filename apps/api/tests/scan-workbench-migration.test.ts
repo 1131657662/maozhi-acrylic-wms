@@ -35,6 +35,18 @@ test('018 down refuses new evidence before DDL without changing schema', async (
     // P5-1 053：本用例只验证 018 扫码回退；清掉 053 的趟次关联，避免 053 down 守卫拦截。
     await c.db.run('UPDATE scan_facts SET trip_id=NULL');
     await c.db.run('DELETE FROM outbound_trips');
+    // P24 062：本用例只验证 018 扫码回退；清掉本次产生的 P24 标记/快照，避免 062 down 守卫拦截。
+    await c.db.run('DELETE FROM catalog_entry_review_marks');
+    await c.db.run('DELETE FROM scan_fact_conflicts');
+    await c.db.run(
+      `UPDATE scan_fact_context SET catalog_publish_kind=NULL,catalog_product_id=NULL,
+       catalog_product_name_snapshot=NULL,catalog_product_model_snapshot=NULL,catalog_source_group_key=NULL`,
+    );
+    await c.db.run(
+      `UPDATE catalog_entries SET source_group_key=NULL,source_fields_json=NULL,weight_grams=NULL,raw_weight_value=NULL,
+       weight_unit=NULL,product_name_snapshot=NULL,product_model_snapshot=NULL,product_external_code_snapshot=NULL,
+       mapping_source=NULL,source_row_no=NULL`,
+    );
     await rewindTo(c.db, '018_scan_workbench');
     const plan = await c.db.all("EXPLAIN SELECT id FROM scan_facts WHERE plan_id='DEMO-001' AND barcode='DEMO-032-11'");
     assert.equal(plan[0]?.key, 'fact_order_barcode');

@@ -7,6 +7,7 @@ import { assembleOrders } from './assemble.ts';
 import { correctionSummary } from '../corrections/summary.ts';
 import { headerSql, lineSql, factSql, headerSchema, rawLineSchema, rawFactSchema } from './rows.ts';
 import { p51Ready } from '../../db/schema-support.ts';
+import { pendingReviewMap } from '../scan/review.ts';
 
 async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): Promise<Detail[]> {
   if (!headers.length) return [];
@@ -26,6 +27,11 @@ async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): 
       JOIN scan_facts f ON f.id=c.fact_id WHERE f.plan_id IN (${slots})`,
       ids,
     ),
+  );
+  const reviews = await pendingReviewMap(
+    db,
+    'scan_fact',
+    facts.map((fact) => fact.id),
   );
   let lineMeta:
     | Map<string, { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }>
@@ -54,6 +60,7 @@ async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): 
     facts,
     products: new Map(contexts.map((row) => [row.factId, row.lineId])),
     lineMeta,
+    reviews,
   });
 }
 export async function getOrder(db: Database, id: string): Promise<Detail> {

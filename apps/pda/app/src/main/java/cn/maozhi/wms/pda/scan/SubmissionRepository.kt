@@ -10,7 +10,10 @@ import java.util.UUID
 
 class SubmissionRepository(private val dao: ScanDao, private val api: ApiClient) {
     suspend fun freeze(planId: String) {
-        require(dao.facts(planId).all { it.state == "synced" }) { "仍有未同步或冲突记录，暂不能结束扫码" }
+        // P24：待核对/冲突记录已保留（或本机原文保留），可留给网页核对；只有尚未上传/上传失败的记录阻止结束扫码。
+        require(dao.facts(planId).none { it.state == "pending" || it.state == "failed" }) {
+            "仍有未上传或上传失败的扫码记录，暂不能结束扫码"
+        }
         val command = dao.submission(planId) ?: createCommand(planId)
         try {
             val result = api.post("/scan/plans/$planId/submit", command.payload, command.key) as JSONObject

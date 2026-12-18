@@ -65,6 +65,27 @@ export function CountingRecords({ order }: { order: Detail }) {
               </>
             ),
           },
+          {
+            title: text.reviewPending,
+            width: 190,
+            render: (_, f) => {
+              if (f.reviewStatus !== 'pending') return <Typography.Text type="secondary">—</Typography.Text>;
+              const reasons = (f.reviewReasons ?? [])
+                .map((reason) => text.reviewReasonLabels[reason] ?? text.unknown)
+                .join('、');
+              return (
+                <>
+                  <Tag color="warning">{text.reviewPending}</Tag>
+                  {reasons && <Typography.Text type="secondary">{reasons}</Typography.Text>}
+                  {f.reviewNote && (
+                    <Typography.Text type="secondary" style={{ display: 'block' }}>
+                      {f.reviewNote}
+                    </Typography.Text>
+                  )}
+                </>
+              );
+            },
+          },
         ]}
       />
     </Flex>

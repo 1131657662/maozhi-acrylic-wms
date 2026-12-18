@@ -34,6 +34,20 @@ export const actualText = {
   scanTime: '扫码时间',
   unknown: '未记录',
   scanTotal: '扫码合计',
+  reviewStatus: '核对',
+  reviewPending: '待核对',
+  reviewReasons: {
+    directory_corrected: '目录已纠错',
+    line_changed: '订单行已变更',
+    product_changed: '商品已变更',
+    line_cancelled: '订单行已取消',
+    unmapped: '未映射商品',
+    line_missing: '原订单行缺失',
+    device_mismatch: '设备提交信息不一致',
+    plan_changed: '计划已变化',
+  } as Record<string, string>,
+  pendingScanTotal: (count: number, weightTonnes: string) =>
+    `待核对 ${count} 包 / ${weightTonnes} 吨（不计入扫码合计与有效数量）`,
 };
 export const ACTUAL_TABLE_WIDTH = 1130;
 export const SCAN_TABLE_WIDTH = 850;

@@ -40,6 +40,12 @@ test('冻结与确认查询不读取任何目录表；跨版去重与上下文�
       { code: 'IDEMPOTENCY_CONFLICT' },
     );
     const version = (await upload(db, '合成规格 DEMO-032-11 302.5\n合成规格 DEMO-032-12 297.5')).version!;
+    // P24：未映射条目不得成为有效扫码项；本用例验证同版/跨版事实，先将新版本条目映射到 ACR-032。
+    await db.run(
+      `UPDATE catalog_entries SET product_id=(SELECT id FROM master_products WHERE code='ACR-032'),legacy_product_code='ACR-032'
+       WHERE version_id=?`,
+      [version.versionId],
+    );
     await publish(db, version.versionId);
     await assert.rejects(
       recordFact(db, {

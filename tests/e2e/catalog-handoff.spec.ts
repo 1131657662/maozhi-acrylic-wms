@@ -1,4 +1,4 @@
-import { test, expect, loginCatalog, openCatalogManage } from './catalog-helpers';
+import { test, expect, loginCatalog, openCatalogSection } from './catalog-helpers';
 import { prepareHandoff, handoffPlan } from '../../apps/api/tests/handoff-fixture';
 import { startHandoff } from '../../apps/api/src/features/handoff/start';
 import { registerRecords } from '../../apps/api/src/features/handoff/records';
@@ -34,7 +34,7 @@ test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥
       })),
     );
   await loginCatalog(page);
-  await openCatalogManage(page);
+  await openCatalogSection(page, 'handoff');
   await expect(page.getByText('发布前检查 · 设备与待上传记录', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '确认交接', exact: true })).toBeDisabled();
   await shot(page, 'handoff-blocked');

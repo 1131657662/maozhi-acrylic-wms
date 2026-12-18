@@ -5,7 +5,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { test } from './list-test';
 import { ownerServiceLogin, signInAs } from './session';
 import { e2eDatabase } from './inventory-helpers';
-import { openCatalogManage } from './catalog-helpers';
+import { openCatalogManage, openCatalogSection, selectCatalogEncoding } from './catalog-helpers';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { createApp } from '../../apps/api/src/app';
 
@@ -395,6 +395,7 @@ test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截
   await page.goto('/catalog');
   await expect(page.getByText('请选择货主', { exact: false }).first()).toBeVisible();
   await openCatalogManage(page);
+  await openCatalogSection(page, 'legacy');
   await page.getByText('历史全局目录（只读）', { exact: true }).click();
   await expect(page.getByText('未归属任何货主', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('不用于新作业查码', { exact: false }).first()).toBeVisible();
@@ -522,38 +523,39 @@ test('P5-3 商品建档按货主能力：必填与隐藏项生效，operator 仅
   await expect(page.getByRole('button', { name: '新建基础资料', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await openCatalogManage(page);
-  await page.getByLabel('文件编码', { exact: true }).click();
-  await page.getByTitle('UTF-8', { exact: true }).click();
-  await page.locator('input[type=file]').setInputFiles({
+  await selectCatalogEncoding(page);
+  await page.getByTestId('catalog-section-upload').locator('input[type=file]').setInputFiles({
     name: 'operator.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('OP-SPEC OP-BAR 900.0', 'utf8'),
   });
-  await page.getByRole('button', { name: '上传并检查' }).click();
+  await page.getByRole('button', { name: '上传并解析' }).click();
   await expect(page.getByTestId('catalog-candidate')).toContainText('v1 待发布');
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '放弃整版候选', exact: true })).toHaveCount(0);
-  await expect(page.getByText('仓管员可上传候选（只建候选、不发布）', { exact: false })).toBeVisible();
+  await expect(page.getByText('发布、放弃、重建仅管理员可操作', { exact: true })).toBeVisible();
+  await expect(page.getByText('保存并提交管理员', { exact: true })).toBeVisible();
   // 重复上传：operator 只看到“未创建新版本”，不提供“仍需重建”（重建仍属管理员候选操作）。
-  await page.locator('input[type=file]').setInputFiles({
+  await selectCatalogEncoding(page);
+  await page.getByTestId('catalog-section-upload').locator('input[type=file]').setInputFiles({
     name: 'operator.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('OP-SPEC OP-BAR 900.0', 'utf8'),
   });
-  await page.getByRole('button', { name: '上传并检查' }).click();
-  await expect(page.getByText('与 v1 内容一致', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '上传并解析' }).click();
+  await expect(page.getByText('与 v1 内容一致，未重复生成候选。', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '仍需重建', exact: true })).toHaveCount(0);
-  await expect(page.getByText('重建候选仅管理员可操作', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: '重建候选', exact: true })).toHaveCount(0);
   // 管理员发布：运营员候选已被保留，可继续核对后发布。
   await signInAs(page, 'owner');
   await page.goto(`/catalog?owner=${owner.code}`);
   await openCatalogManage(page);
-  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await openCatalogSection(page, 'history');
   await page.getByRole('button', { name: '继续核对 v1' }).click();
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeVisible();
-  // 从版本历史恢复的候选没有上传时的映射计数：必须显示“未统计”，不能伪装成 0。
-  await expect(page.getByTestId('candidate-mapping-counts')).toContainText('已映射商品 未统计');
-  await expect(page.getByTestId('candidate-mapping-counts')).toContainText('未映射商品 未统计');
+  // P24：候选详情由服务端返回权威映射计数（从版本历史恢复也重新读取，不沿用旧上传响应）。
+  await expect(page.getByTestId('candidate-mapping-counts')).toContainText('已映射商品 0 条');
+  await expect(page.getByTestId('candidate-mapping-counts')).toContainText('未映射商品 1 条');
   const db = e2eDatabase();
   const candidate = await db.get(
     'SELECT version_id,base_revision,content_sha256 FROM catalog_versions WHERE owner_code=? ORDER BY version_id DESC LIMIT 1',

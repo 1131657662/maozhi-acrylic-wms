@@ -5,8 +5,10 @@ import {
   uploadFile,
   publishFile,
   openCatalogManage,
+  openCatalogSection,
   closeCatalogManage,
   CATALOG_OWNER_CODE,
+  CATALOG_MANAGE_SECTIONS,
 } from './catalog-helpers';
 
 test('catalog-first-screen-order：首屏只有查询，管理目录后置', async ({ page }) => {
@@ -22,34 +24,32 @@ test('catalog-first-screen-order：首屏只有查询，管理目录后置', asy
   expect(tops[0]).toBeLessThan(tops[1]!);
   expect(tops[1]).toBeLessThan(tops[2]!);
   // 上传/差异/发布/版本历史/交接不在首屏，只能从「管理目录」进入。
-  for (const hidden of ['catalog-section-upload', 'catalog-section-history', 'catalog-section-handoff']) {
+  for (const hidden of ['catalog-section-upload', 'catalog-section-history', 'catalog-section-handoff', 'catalog-manage-panel']) {
     await expect(page.getByTestId(hidden)).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: '管理目录', exact: true })).toBeVisible();
 });
 
-test('catalog-manage-panel：入口保持 owner、面板顺序与 ?manage=1 直达', async ({ page }) => {
+test('catalog-manage-panel：全页入口保持 owner、章节顺序与 ?manage=1&section= 直达可后退', async ({ page }) => {
   await loginCatalog(page);
   await page.getByRole('button', { name: '管理目录', exact: true }).click();
   const panel = page.getByTestId('catalog-manage-panel');
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`owner=${CATALOG_OWNER_CODE}`));
   await expect(page).toHaveURL(/manage=1/);
-  const sections = [
-    panel.getByTestId('catalog-section-upload'),
-    panel.getByTestId('catalog-section-history'),
-    panel.getByTestId('catalog-section-handoff'),
-    panel.getByTestId('catalog-section-legacy'),
-  ];
-  for (const section of sections) await expect(section).toBeVisible();
-  const tops = await Promise.all(
-    sections.map((section) => section.evaluate((element) => element.getBoundingClientRect().top)),
-  );
-  expect(tops[0]).toBeLessThan(tops[1]!);
-  expect(tops[1]).toBeLessThan(tops[2]!);
-  expect(tops[2]).toBeLessThan(tops[3]!);
-  await expect(panel.getByRole('button', { name: '上传并检查' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: '版本历史', exact: true })).toBeVisible();
+  // P24：管理目录从 960 抽屉改为应用主内容区全页；章节导航常驻，默认进入「导入与文件规则」。
+  const tabs = panel.getByTestId('catalog-section-nav').getByRole('tab');
+  await expect(tabs).toHaveText(Object.values(CATALOG_MANAGE_SECTIONS));
+  await expect(page.getByTestId('catalog-section-import')).toBeVisible();
+  await expect(page.getByRole('button', { name: '上传并解析' })).toBeVisible();
+  // 章节通过 ?section= 写 URL；切到版本历史再浏览器后退可恢复上一章节。
+  const historyTab = panel.getByTestId('catalog-section-nav').getByRole('tab', { name: '版本历史', exact: true });
+  await historyTab.click();
+  await expect(page).toHaveURL(new RegExp('section=history'));
+  await expect(page.getByTestId('catalog-section-history')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/section=import/);
+  await expect(page.getByTestId('catalog-section-import')).toBeVisible();
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -57,23 +57,28 @@ test('catalog-manage-panel：入口保持 owner、面板顺序与 ?manage=1 直�
   await closeCatalogManage(page);
   await expect(page).not.toHaveURL(/manage=1/);
   await expect(page).toHaveURL(new RegExp(`owner=${CATALOG_OWNER_CODE}`));
-  // 分享/直达：?manage=1 可直接打开管理目录面板。
+  // 返回查码回焦「管理目录」触发按钮。
+  await expect(page.getByRole('button', { name: '管理目录', exact: true })).toBeFocused();
+  // 分享/直达：?manage=1 直接打开全页默认章节；?section= 可直达指定章节。
   await page.goto(`/catalog?owner=${CATALOG_OWNER_CODE}&manage=1`);
   await expect(page.getByTestId('catalog-manage-panel')).toBeVisible();
-  await expect(page.getByTestId('catalog-section-upload')).toBeVisible();
+  await expect(page.getByTestId('catalog-section-import')).toBeVisible();
+  await page.goto(`/catalog?owner=${CATALOG_OWNER_CODE}&manage=1&section=legacy`);
+  await expect(page.getByTestId('catalog-section-legacy')).toBeVisible();
 });
 
-test('catalog-candidate-recovery：刷新后从版本历史恢复候选并发布', async ({ page }) => {
+test('catalog-candidate-recovery：刷新后从恢复候选章节恢复并发布', async ({ page }) => {
   await loginCatalog(page);
   await uploadFile(page, '恢复规格 RESUME-A 301');
   await expect(page.getByText('v1 待发布', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('catalog-manage-panel')).toBeVisible();
-  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await openCatalogSection(page, 'recovery');
   await page.getByRole('button', { name: '继续核对 v1' }).click();
+  await expect(page).toHaveURL(/section=publish/);
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeVisible();
   await publishFile(page);
-  await expect(page.getByText('整版发布成功，已有扫码记录未改变')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await closeCatalogManage(page);
   await expect(page.getByTestId('catalog-section-overview')).toContainText('v1');
 });
@@ -93,8 +98,9 @@ test('catalog-four-states：错误可重试、无权限可理解、空态与未�
   await expect(page.getByRole('button', { name: '重试目录状态' })).toBeHidden();
   await uploadFile(page, '');
   await publishFile(page);
-  await expect(page.getByText('当前目录无有效条码；已有扫码记录仍可结束扫码并确认出库')).toBeVisible();
+  await expect(page.getByText('发布成功：v1（参考资料目录）', { exact: true }).first()).toBeVisible();
   await closeCatalogManage(page);
+  await expect(page.getByText('当前目录无有效条码；已有扫码记录仍可结束扫码并确认出库')).toBeVisible();
   await page.route(/\/api\/v1\/catalog(\?|$)/, (route) =>
     route.fulfill({
       status: 403,
@@ -115,9 +121,12 @@ test('catalog-no-owner：未选货主只显示选择卡；管理目录可看旧�
   await expect(page.getByTestId('catalog-section-upload')).toHaveCount(0);
   await openCatalogManage(page);
   const panel = page.getByTestId('catalog-manage-panel');
+  await expect(panel.getByText('请先选择货主', { exact: false }).first()).toBeVisible();
+  await expect(panel.getByRole('button', { name: '上传并解析' })).toHaveCount(0);
+  await openCatalogSection(page, 'legacy');
   await expect(panel.getByTestId('catalog-section-legacy')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '上传并检查' })).toHaveCount(0);
-  await expect(panel.getByText('请先选择货主', { exact: false })).toBeVisible();
+  await expect(panel.getByText('历史全局目录（只读）', { exact: true })).toBeVisible();
+  await expect(panel.getByText('未归属任何货主', { exact: true }).first()).toBeVisible();
 });
 
 test('F07 匿名直达目录走统一登录门禁并回原页', async ({ page, context }) => {
