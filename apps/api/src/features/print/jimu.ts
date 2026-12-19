@@ -5,11 +5,14 @@ import {
   printSnapshotKeySchema,
   type PrintErrorCategory,
 } from '@wms/contracts';
+import { createHash } from 'node:crypto';
 
 export interface JimuReportInfo {
   reportId: string;
   /** 目标报表中文字段标签；null 表示积木未返回可核对字段（B9-5 元数据适配项）。 */
   fields: string[] | null;
+  /** 字段来源：元数据接口 / 报表设计中的 #{数据集.字段} 引用 / 无（B9-5 R-01）。 */
+  fieldSource?: 'metadata' | 'designRefs' | 'none';
   /** 目标报表纸张说明；null 表示积木未返回。 */
   paper: string | null;
   imageDependencyHash: string | null;
@@ -236,7 +239,7 @@ function parseReportMetadata(body: unknown, reportId: string): JimuReportInfo | 
     result.datasetFields ??
     (jsonStr?.fields as unknown) ??
     null;
-  let fields: string[] | null = null;
+  const metadataFields: string[] = [];
   if (Array.isArray(rawFields)) {
     const mapped = rawFields
       .map((field) => {
@@ -248,15 +251,85 @@ function parseReportMetadata(body: unknown, reportId: string): JimuReportInfo | 
         return '';
       })
       .filter(Boolean);
-    fields = mapped.length ? mapped : null;
+    metadataFields.push(...mapped);
   }
-  const image = result.imageDependencyHash ?? result.imageHash ?? result.image_dependency_hash ?? jsonStr?.imageDependencyHash ?? null;
+  // B9-0 R-01：真实 Jimu 2.3.0 的 GET /jmreport/get/{id} 不返回独立字段列表/图片 hash，
+  // 但会返回报表设计 jsonStr；从设计单元格的 #{数据集.字段} 引用核对中文字段，从 imgList 引用生成图片依赖指纹。
+  const designFields = jsonStr ? collectDesignFields(jsonStr) : [];
+  const fields = [...new Set([...metadataFields, ...designFields])];
+  const imageRefsHash = jsonStr ? imageReferencesHash(jsonStr) : null;
+  const image =
+    result.imageDependencyHash ??
+    result.imageHash ??
+    result.image_dependency_hash ??
+    jsonStr?.imageDependencyHash ??
+    imageRefsHash ??
+    null;
   return {
     reportId,
-    fields,
+    fields: fields.length ? fields : null,
+    fieldSource: metadataFields.length ? 'metadata' : designFields.length ? 'designRefs' : 'none',
     paper: printConfig?.paper == null ? null : String(printConfig.paper),
     imageDependencyHash: typeof image === 'string' && /^[a-f0-9]{64}$/.test(image) ? image : null,
   };
+}
+
+/** 从报表设计 JSON 的任何字符串单元格/表达式中提取 #{数据集.字段} 的中文字段名。 */
+function collectDesignFields(design: unknown): string[] {
+  const found = new Set<string>();
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > 12 || value == null) return;
+    if (typeof value === 'string') {
+      for (const match of value.matchAll(/#\{([^{}.\s]+)\.([^{}]+)\}/g)) {
+        const field = match[2]?.trim();
+        if (field) found.add(field);
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (typeof value === 'object') {
+      for (const item of Object.values(value as Record<string, unknown>)) visit(item, depth + 1);
+    }
+  };
+  visit(design, 0);
+  return [...found];
+}
+
+/**
+ * 图片依赖指纹：对设计 imgList 中的底图引用（路径 + 版面几何）做规范 JSON 的 SHA-256。
+ * 真实底图文件字节与归档 hash 由模板适配清单登记；Jimu 2.3.0 不在报表 JSON 内嵌底图字节。
+ */
+function imageReferencesHash(design: Record<string, unknown>): string | null {
+  const list = Array.isArray(design.imgList) ? design.imgList : [];
+  const refs = list
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const item = entry as Record<string, unknown>;
+      const src = typeof item.src === 'string' && item.src.trim() ? item.src.trim() : null;
+      if (!src) return null;
+      return {
+        src,
+        width: item.width == null ? null : String(item.width),
+        height: item.height == null ? null : String(item.height),
+        row: item.row == null ? null : Number(item.row),
+        col: item.col == null ? null : Number(item.col),
+        rowspan: item.rowspan == null ? null : Number(item.rowspan),
+        colspan: item.colspan == null ? null : Number(item.colspan),
+        backend: Boolean(item.isBackend),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  if (!refs.length) return null;
+  return createHash('sha256').update(JSON.stringify(refs)).digest('hex');
+}
+
+/** 供 B9-5 单测/脚本核对真实 Jimu 元数据解析；不访问网络。 */
+export function parseJimuReportMetadata(body: unknown, reportId: string): JimuReportInfo | null {
+  return parseReportMetadata(body, reportId);
 }
 
 /**

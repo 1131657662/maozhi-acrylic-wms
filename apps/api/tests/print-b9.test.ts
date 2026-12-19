@@ -24,6 +24,7 @@ import { loginWeb } from './account-fixture.ts';
 import {
   PrintJimuError,
   buildJimuExportQuery,
+  parseJimuReportMetadata,
   validateJimuResponse,
   type JimuClient,
   type JimuExportRequest,
@@ -33,6 +34,9 @@ import {
 import { cleanupExpiredSnapshots, readSnapshot, utcMillis } from '../src/features/print/snapshots.ts';
 import { createPrintContext } from '../src/features/print/runtime.ts';
 import { runPrintMaintenance, startPrintMaintenance } from '../src/features/print/jobs.ts';
+import { applyReadModels, provisionReadonly, READ_MODEL_VIEWS } from '../../../scripts/print/provision-readonly.ts';
+import { adminConfig } from '../../../scripts/mysql/local-config.ts';
+import { openDatabase } from '../src/db/mysql.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -144,7 +148,7 @@ class FakeJimu implements JimuClient {
 }
 
 async function setup() {
-  const { db, dispose } = await createTestDatabase();
+  const { db, name, dispose } = await createTestDatabase();
   await seedDemo(db, 'test-only-password');
   const filesRoot = path.resolve('.local/print-test-files', randomUUID());
   const jimu = new FakeJimu();
@@ -161,7 +165,7 @@ async function setup() {
     await dispose();
     await rm(filesRoot, { recursive: true, force: true }).catch(() => undefined);
   };
-  return { db, app, jimu, admin, send, filesRoot, dispose: disposeAll };
+  return { db, dbName: name, app, jimu, admin, send, filesRoot, dispose: disposeAll };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -1881,6 +1885,231 @@ test('B9 repair V-08：documents 视图按聚合单据分页且 total=单据数�
     assert.equal(tasksPage2.items.length, 1);
     console.log('PRINT_B9_REPAIR documents_view_paginated=ok total=documents tasks_view_total=jobs');
   } finally {
+    await c.dispose();
+  }
+});
+
+test('B9-5 R-01：真实 Jimu 字段/图片元数据缺失时从设计引用提取指纹，发布与新任务不被阻断', async () => {
+  const reportId = '1888888888888888888';
+  const design = {
+    printConfig: { paper: 'A4' },
+    imgList: [
+      {
+        row: 0,
+        col: 0,
+        colspan: 13,
+        rowspan: 45,
+        width: '794px',
+        height: '1123px',
+        src: 'jimureport/A4_test.png',
+        isBackend: true,
+      },
+    ],
+    rows: {
+      '9': {
+        cells: {
+          '0': { text: '#{WMS_PRINT_INBOUND_HEADER.入库单号}' },
+          '1': { text: '#{WMS_PRINT_INBOUND_HEADER.货主名称}' },
+          '2': { text: '=#{WMS_PRINT_INBOUND_LINES.实收包数}+#{WMS_PRINT_INBOUND_LINES.实收件数}' },
+        },
+      },
+    },
+  };
+  const info = parseJimuReportMetadata(
+    { success: true, result: { id: reportId, jsonStr: JSON.stringify(design) } },
+    reportId,
+  );
+  assert.ok(info);
+  assert.deepEqual([...info.fields!].sort(), ['入库单号', '实收包数', '实收件数', '货主名称'].sort());
+  assert.equal(info.fieldSource, 'designRefs');
+  assert.equal(info.paper, 'A4');
+  assert.match(String(info.imageDependencyHash), /^[a-f0-9]{64}$/);
+  // 元数据字段仍优先兼容；与设计引用合并去重。
+  const metadata = parseJimuReportMetadata(
+    { success: true, result: { id: reportId, fields: ['货主名称', '字段甲'], jsonStr: JSON.stringify(design) } },
+    reportId,
+  );
+  assert.ok(metadata?.fields?.includes('字段甲'));
+  assert.ok(metadata?.fields?.includes('实收包数'));
+  assert.equal(metadata?.fieldSource, 'metadata');
+  // 设计无图片依赖 -> 图片指纹 null；无字段元数据/引用 -> fields null，不阻断发布。
+  const empty = parseJimuReportMetadata(
+    { success: true, result: { id: reportId, jsonStr: JSON.stringify({ rows: {} }) } },
+    reportId,
+  );
+  assert.equal(empty?.fields, null);
+  assert.equal(empty?.imageDependencyHash, null);
+
+  const c = await setup();
+  try {
+    c.jimu.register('inbound.detail.print', 2199, 'A4');
+    c.jimu.reports.set('2199', {
+      reportId: '2199',
+      fields: null,
+      paper: 'A4',
+      imageDependencyHash: null,
+    });
+    const validation = await c.send(c.admin, '/print/templates/validate', {
+      buttonKey: 'inbound.detail.print',
+      ownerCode: null,
+      reportId: 2199,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    assert.equal(validation.status, 200, JSON.stringify(validation.body));
+    assert.equal(validation.body.data.passed, true, JSON.stringify(validation.body.data));
+    const fieldsCheck = validation.body.data.checks.find((check: { key: string }) => check.key === 'fields');
+    assert.equal(fieldsCheck.passed, true);
+    assert.ok(String(fieldsCheck.message).includes('数据合同') && String(fieldsCheck.message).includes('真实导出'));
+    const created = await c.send(c.admin, '/print/templates', {
+      name: '无字段元数据模板',
+      buttonKey: 'inbound.detail.print',
+      ownerCode: null,
+      reportId: 2199,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const published = await c.send(c.admin, `/print/templates/${created.body.data.id}/publish`, {});
+    assert.equal(published.status, 200, JSON.stringify(published.body));
+    const inbound = await createInbound(c);
+    const jobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'inbound.detail.print',
+        templateId: created.body.data.id,
+        documentIds: [inbound],
+        format: 'pdf',
+      });
+    assert.equal(jobRes.status, 200, JSON.stringify(jobRes.body));
+    const job = await waitJob(c.admin, String(jobRes.headers['x-print-job-id']));
+    assert.equal(job.status, 'succeeded');
+    console.log('PRINT_B9_5 metadata_refs=ok image_ref_hash=ok publish_without_metadata=ok job_without_metadata=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('B9-5 R-03：受限打印快照视图/中文投影与只读账号最小权限（隔离库）', async () => {
+  const c = await setup();
+  let readerUser = '';
+  const admin = openDatabase(adminConfig());
+  try {
+    const inbound = await createInbound(c);
+    const template = await publishTemplate(c, {
+      name: '只读视图验证',
+      buttonKey: 'inbound.detail.print',
+      ownerCode: null,
+      reportId: 2401,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    const jobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'inbound.detail.print',
+        templateId: template.id,
+        documentIds: [inbound],
+        format: 'pdf',
+      });
+    assert.equal(jobRes.status, 200, JSON.stringify(jobRes.body));
+    const jobId = String(jobRes.headers['x-print-job-id']);
+    await waitJob(c.admin, jobId);
+    const item = await c.db.get('SELECT id,snapshot_key,target_ref_json FROM print_job_items WHERE job_id=?', [jobId]);
+    const tempKey = String(item!.snapshot_key);
+    const targetRef = (
+      typeof item!.target_ref_json === 'string' ? JSON.parse(item!.target_ref_json) : item!.target_ref_json
+    ) as { durableSnapshotKey?: string };
+    const durableKey = String(targetRef.durableSnapshotKey ?? '');
+    assert.match(durableKey, /^[a-f0-9]{32}$/);
+
+    const applied = await applyReadModels(c.db);
+    assert.ok(applied >= 30);
+    assert.equal(READ_MODEL_VIEWS.length, 16);
+    const header = await c.db.get('SELECT * FROM v_print_inbound_header WHERE snapshot_key=?', [tempKey]);
+    assert.ok(header, '视图应返回入库单头');
+    assert.equal(String(header!.入库单号), String((await c.db.get('SELECT receipt_no FROM inbound_receipts WHERE id=?', [inbound]))?.receipt_no));
+    assert.equal(String(header!.货主名称), '合成货主');
+    assert.equal(String(header!.仓库显示名称), '合成仓库');
+    const lines = await c.db.all('SELECT * FROM v_print_inbound_lines WHERE snapshot_key=? ORDER BY seq', [tempKey]);
+    assert.ok(lines.length >= 1);
+    assert.ok('实收包数' in lines[0]! && '实收件数' in lines[0]! && '实收重量（吨）' in lines[0]!);
+    assert.ok(Number(lines[0]!.实收包数) >= 0);
+    const totals = await c.db.get('SELECT * FROM v_print_inbound_totals WHERE snapshot_key=?', [tempKey]);
+    assert.ok(totals);
+    assert.ok('实收包数合计' in totals! && '实收件数合计' in totals!);
+    const publicInfo = await c.db.get('SELECT * FROM v_print_public WHERE snapshot_key=?', [tempKey]);
+    assert.ok(publicInfo);
+    assert.ok(String(publicInfo!.打印人显示名).length > 0);
+    assert.equal(Number(publicInfo!.补打次数), 0);
+    // 无效 key / 持久业务副本 key 不可通过只读视图读取；过期临时快照由视图按 UTC 到期过滤。
+    assert.equal(
+      await c.db.get('SELECT 1 AS n FROM v_print_inbound_header WHERE snapshot_key=?', ['0'.repeat(32)]),
+      undefined,
+    );
+    assert.equal(
+      await c.db.get('SELECT 1 AS n FROM v_print_inbound_header WHERE snapshot_key=?', [durableKey]),
+      undefined,
+    );
+
+    // 只读账号：仅 15 个视图 SELECT；基础表/业务表/用户表全部拒绝。
+    readerUser = `b9_ro_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const readerPassword = randomUUID().replaceAll('-', '') + 'Aa1!';
+    const provisioned = await provisionReadonly({
+      database: c.dbName!,
+      user: readerUser,
+      password: readerPassword,
+      host: '127.0.0.1',
+      admin: adminConfig(),
+    });
+    assert.equal(provisioned.verified, true);
+    assert.deepEqual(provisioned.deniedChecks.sort(), ['inbound_receipts', 'owner', 'print_job_snapshots'].sort());
+    const reader = openDatabase({
+      host: '127.0.0.1',
+      port: 3307,
+      user: readerUser,
+      password: readerPassword,
+      database: c.dbName!,
+    });
+    try {
+      const allowed = await reader.all('SELECT 入库单号,货主名称 FROM v_print_inbound_header WHERE snapshot_key=?', [
+        tempKey,
+      ]);
+      assert.equal(allowed.length, 1);
+      assert.equal(String(allowed[0]!.入库单号), String(header!.入库单号));
+      for (const table of ['print_job_snapshots', 'inbound_receipts', 'owner', 'operation_log']) {
+        await assert.rejects(
+          () => reader.all(`SELECT 1 FROM \`${table}\` LIMIT 1`),
+          (error: { code?: string }) => error.code === 'ER_TABLEACCESS_DENIED_ERROR',
+        );
+      }
+      await assert.rejects(
+        () => reader.run('DELETE FROM v_print_inbound_header WHERE snapshot_key=?', [tempKey]),
+      );
+      const visible = await reader.all(
+        "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME NOT LIKE 'v\\_print\\_%'",
+      );
+      assert.equal(visible.length, 0, '只读账号不应看到任何非打印视图对象');
+    } finally {
+      await reader.close();
+    }
+    // 过期后视图返回 0 行（不依赖 Jimu 校验有效期）。
+    await c.db.run('UPDATE print_job_snapshots SET created_at=?,expires_at=? WHERE snapshot_key=?', [
+      '2020-01-01 00:00:00.000',
+      '2020-01-02 00:00:00.000',
+      tempKey,
+    ]);
+    assert.equal(await c.db.get('SELECT 1 AS n FROM v_print_inbound_header WHERE snapshot_key=?', [tempKey]), undefined);
+    console.log('PRINT_B9_5 readonly_views=16 projection=chinese least_privilege=ok expired_filter=ok durable_hidden=ok');
+  } finally {
+    if (readerUser) await admin.run(`DROP USER IF EXISTS '${readerUser}'@'127.0.0.1'`);
+    await admin.close();
     await c.dispose();
   }
 });

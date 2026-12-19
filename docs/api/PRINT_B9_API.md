@@ -38,7 +38,7 @@
 
 - `reportId` 是十进制字符串（真实 Jimu 19 位雪花 ID 超出 JS 安全整数；输入可传数字或纯数字字符串，输出/落库均为字符串）。传来源 code、旧 ID 或非数字返回中文 422/检查失败。
 - `GET /print/templates?buttonKey=&ownerCode=&scope=business|manage`：`business`（默认，登录用户）只返回已启用且已发布模板；**未传 `ownerCode` 时只返回通用模板（`owner_code IS NULL`）**，传 `ownerCode` 时返回 `owner_code IS NULL OR owner_code=?`（不枚举其他货主专用模板名称）；`manage` 仅 admin，返回全部（含停用）。模板返回 `{ id, name, buttonKey, buttonLabel, purpose, ownerCode, ownerName, ownerScope: 'owner'|'common', reportId, outputFormat, paper, enabled, published, publishedVersion, publishedAt, capabilities: { showOwnerName, showConsigneeName }, updatedAt }`。
-- `POST /print/templates/validate`：入参 `{ buttonKey, ownerCode, reportId, outputFormat, paper }`，返回 `{ passed, checks: [{ key: 'report'|'fields'|'format'|'paper'|'image'|'owner', label, passed, message }], fingerprint, dataContract: 'b9-1', imageDependencyHash }`。**预览不写模板、不建任务**。检查失败以中文列出原因（字段缺口列出缺少的中文名）。
+- `POST /print/templates/validate`：入参 `{ buttonKey, ownerCode, reportId, outputFormat, paper }`，返回 `{ passed, checks: [{ key: 'report'|'fields'|'format'|'paper'|'image'|'owner', label, passed, message }], fingerprint, dataContract: 'b9-1', imageDependencyHash }`。**预览不写模板、不建任务**。检查失败以中文列出原因（字段缺口列出缺少的中文名）。**B9-5 元数据适配**：真实 Jimu 2.3.0 不返回独立字段/图片元数据时，从 `jsonStr` 设计的 `#{数据集.字段}` 引用提取字段、从 `imgList` 生成图片依赖引用指纹；存在报表但字段元数据/引用均不可得时，`fields` 检查不直接阻断，消息明确按 WMS 数据合同版本 + 模板适配清单核对、发布后以真实导出验证。全角括号字段以安全 `fieldName`（如 `实收重量千克`）被引用、`fieldText` 保留合同中文名，WMS 用 `jimuFieldAlias` 映射还原后核对。
 - `POST /print/templates`：保存为**停用**模板，写审计；`GET /print/templates/:id` 未提供独立路径，使用列表返回。
 - `PUT /print/templates/:id`：未发布模板可改绑定字段；**已发布模板绑定字段（入口/货主/报表 ID/格式/纸张）不可原地修改** → 409 `PRINT_TEMPLATE_PUBLISHED_READONLY`；仅可改 `name` 与 `enabled`。未发布模板 `enabled=true` → 422 `PRINT_TEMPLATE_NOT_PUBLISHED`。
 - `POST /print/templates/:id/publish`：重新执行检查；不通过 422（返回检查结果），通过后冻结 `reportId`、`data_contract`、`outputFormat`、`paper`、`definition_fingerprint`、`image_dependency_hash`、`capabilities` 为 `print_template_versions` 新版本并启用。返回 `{ template, version, fingerprint }`。已发布模板再次发布 → 409。
@@ -92,7 +92,7 @@
 
 **校验（服务端二次校验）**：
 
-- 单据：入口与模板匹配、模板启用且已发布、目标指纹一致；同货主（跨货主 422 `PRINT_MIXED_OWNER`）；单据存在；入库仅 `posting_state=confirmed`；出库列表/详情仅 `confirmed/partially_shipped/short_closed`，拣货任务仅 `open/partially_shipped`（`frozen` 不允许）；`outbound.trip.delivery-note.print` 必须带明确趟次、且趟次 `status=confirmed` 且属于该单；出库列表/详情/任务不使用计划量冒充实发（计划量与已确认实发分列）；手持终端/历史单通过出库状态与业务字段约束（当前库无独立手持终端标记，沿用既有出库状态/来源约束）。
+- 单据：入口与模板匹配、模板启用且已发布、目标指纹一致；同货主（跨货主 422 `PRINT_MIXED_OWNER`）；单据存在；入库仅 `posting_state=confirmed`；出库列表/详情仅 `confirmed/partially_shipped/short_closed`，拣货任务仅 `open/partially_shipped`（`frozen` 不允许）；`outbound.trip.delivery-note.print` 必须带明确趟次、且趟次 `status=confirmed` 且属于该单；出库列表/详情/任务不使用计划量冒充实发（计划量与已确认实发分列）；**R-02 已记录产品决定（`DECISION_LOG` B9R-7）：不新增手持终端标记/来源字段**，仅纸单/拣货任务约束沿用既有出库状态与入口权限，不虚构来源标记；若未来端侧订单需独立区分另立数据模型决定并迁移。
 - 报表：`query` 按对应报表参数 schema 严格解析（不接受任意 SQL/URL）；`viewToken` 与当前视图/快照校验，变化返回 409 `PRINT_VIEW_CHANGED`；`selected` 的 id/token 必须匹配（409 `PRINT_REPORT_SELECTION`）；范围行数上限 100,000（超限 422 `PRINT_REPORT_TOO_LARGE`，不截断）；空范围 422 `PRINT_REPORT_EMPTY`。`owner` 支持多货主（逗号分隔）；`owner_scope_snapshot` 保存 `{ mode: 'single'|'multi'|'all', owners: [{ code, name }], ownerCodes }`，不会用单值 `owner_code` 过滤报表。**别名按每行所属货主解析并冻结进报表模板导出数据**：收发存汇总/库存流水/盘点差异用行内 `ownerCode`；出入库明细行无 `ownerCode`，以行 `id` 关联 `stock_journal.owner_code`（单货主筛选时回退到该货主）；库龄/周转率按仓库+商品聚合且行内无货主，仅当筛选恰为单一货主时套用该货主别名，多货主/全部时不猜测（避免把某货主叫法套到混合行）；当前六报表无客户列，故不涉及客户别名。
 - 月单：只读指定版本落库快照（`monthly_statements`/`lines`/`changes`），不联当前主数据、不重算、不套用当前别名；请求原因必填；写入 `statement.print` 审计（`after.period/version/reason`）；停用货主历史版本仍可重印。
 - 预留 `billing_statement` 422。
@@ -142,7 +142,7 @@
 实现位置：`apps/api/src/features/print/jimu.ts`。只读取部署环境 `JIMU_EXPORT_BASE_URL`、`JIMU_API_TOKEN`、`JIMU_HEALTH_REPORT_ID`、`WMS_PRINT_READ_DSN`（仅用于「已配置」布尔判断）；浏览器不录入、不回显、不落库。
 
 - **请求构造（B9-0 F-12）**：逐项调用 `GET /jmreport/exportReport?exportParams=<JSON 数组>`；数组元素 `{ reportId（字符串）, exportType: 'pdf'|'excel', fileName, sheetId:'', queryParam: { snapshot_key } }`；由 `URLSearchParams` 单层编码（禁止双重编码）；Token 仅放 `X-Access-Token` 请求头，不入 URL/日志；不使用 Jimu 多报表 ZIP（F-05：全有或全无）。
-- **元信息（B9-0 E8）**：`GET /jmreport/get/{reportId}` 确认目标报表存在并读取 `jsonStr`/`printConfig`；中文字段/图片依赖元数据缺口由 B9-5 适配（F-07/F-08），字段缺失时模板检查 fail closed 并中文列出。
+- **元信息（B9-0 E8/R-01）**：`GET /jmreport/get/{reportId}` 确认目标报表存在并读取 `jsonStr`/`printConfig`；真实 Jimu 2.3.0 不返回独立中文字段列表/图片 hash 时，从设计 `#{数据集.字段}` 引用提取字段、从 `imgList` 引用与几何生成图片依赖引用指纹；`fields` 来源元数据/设计引用兼容；元数据与引用均缺失时不再直接阻断发布/新任务，按 WMS 数据合同版本 + 模板适配清单核对，发布后以真实导出验证（消息明确）。图片底图字节 hash 由模板适配清单登记，`image_dependency_hash` 为设计图片引用指纹。
 - **响应校验（F-04/F-06/E6）**：状态码非 2xx 分类映射；MIME 与文件签名+非空双校验（PDF 允许 `application/pdf`、`application/vnd.ms-pdf`、`application/octet-stream`；XLSX 允许 OOXML/`application/vnd.ms-excel`/`application/octet-stream`；**空/缺失 Content-Type、HTML/JSON/空体/错类型一律失败**，真实 Jimu 2.3.0 已返回明确 PDF/XLSX MIME）；通过后 WMS 统一以 `application/pdf` 或 XLSX MIME 输出。Jimu 原始错误/SQL/DB 用户名/表名/地址绝不透传。
 - **快照 key 与持久业务副本（F-03/E4、V-01/V-02/V-03）**：`snapshot_key` 固定 **32 位小写十六进制**（`^[a-f0-9]{32}$`），由 WMS `randomBytes(16)` 生成；读取/构造 Jimu 请求前做白名单校验；快照绑定 `job_id`/`item_id`/所属货主范围/有效期；`readSnapshot` 校验任务、子项、货主、允许数据集与过期（无效/过期 404 中文；跨任务/跨子项/跨货主/跨数据集 403；**到期时间按 UTC 显式解析**，24h 精确边界：+23:59 通过、+24:00 过期）。每个子项同时写一份**持久业务快照副本**（独立 32-hex 内部 key，存 `print_job_snapshots`、到期 9999-12-31；只存 `target_ref_json` 内部引用，永不下发 Jimu/浏览器），供超过 24h 的补打/历史重印复制；24h 清理只删除过期临时 key 行与文件，任务历史、尝试记录、持久业务副本永久保留；不以当前数据替代过期快照。**清理（V-02）**：打印服务启动即注册统一维护任务（`startPrintMaintenance`，默认 10 分钟，可用服务器环境 `PRINT_MAINTENANCE_INTERVAL_MS` 调整），立即并周期性清理过期临时快照、过期临时文件并置 `file_state='expired'`，不依赖用户访问；创建任务时也会顺带执行一次。**残余风险**：Jimu 2.3.0 SQL 数据集对 `${snapshot_key}` 是转义字符串替换而非 prepared binding（E4 已记录）；因此 WMS 侧必须保持 32-hex 白名单 + 只读数据源最小权限 + 不开放任意 SQL 数据集直连业务库。是否改用 Jimu API 数据集仍待 B9-5/用户决定。
 - **数据集保存**：WMS 不调用 Jimu `saveDb`/`saveReport`，避免 B9-0 F-01（重复 saveDb 生成多行数据集导致导出 500）；模板设计与复制由管理员在隔离/目标实例完成，WMS 只登记并校验 `reportId` 与指纹。
@@ -152,4 +152,10 @@
 
 - 临时文件目录：默认 `.local/print-files/<数据库名>`（测试可注入隔离目录）；文件名仅由服务端 UUID 与格式生成，不接受用户路径；下载再次校验 hash/签名/大小/过期与 UTC 解析的过期时间。24h 后由维护任务（或创建任务时）删除临时文件并置 `expired`，保留任务历史；过期后补打/重印读取持久业务快照副本。
 - 首期不实现计费/简易打印降级任务（`fallbackEnabled` 仅保存设置）；不新增第二种打印入口；报表与单据模板入口严格分离。
-- 测试与证据：`npx tsx --test apps/api/tests/print-b9.test.ts apps/api/tests/print-migration.test.ts`（Fake Jimu，覆盖 B9-0 失败模式）；真实 Jimu 联调与 PDF/XLSX 实物验收待 B9-5，不在本文件声明通过。
+- 测试与证据：`npx tsx --test apps/api/tests/print-b9.test.ts apps/api/tests/print-migration.test.ts apps/api/tests/print-b9-templates.test.ts`（Fake Jimu + 模板资产检查，覆盖 B9-0 失败模式与 B9-5 视图/元数据适配）；本地真实 Jimu 验证证据见 `.local/evidence/b9-5/`（不进 Git），**生产部署、HTTPS/登录/真实账号、实体套打验收仍未完成，B9-0 不写通过**。
+
+## 8. B9-5 受限只读数据源与模板资产（本地前置）
+
+- **只读数据源**：`scripts/print/read-models.sql` 在 `print_job_snapshots` 上建 16 个 `v_print_*` 视图（只读 24h 临时快照、中文字段投影、隐藏 9999 持久业务副本、SQL SECURITY DEFINER、不读业务/用户/权限表）；`scripts/print/provision-readonly.ts` 应用视图、创建/更新只读账号、仅授予 16 个视图 `SELECT`、并自检拒绝 `print_job_snapshots`/`owner`/`inbound_receipts`。详见 `docs/api/PRINT_B9_READONLY_VIEWS.md`。
+- **模板资产**：`docs/references/print-templates/`（来源只读适配版、宁波合成样张、底图、manifest、README）；数据集 SQL 只查 `v_print_*` 视图并使用 `snapshot_key` 参数；模板字段使用安全 `fieldName` + 合同 `fieldText`；来源/输出/底图 SHA-256 在 manifest 记录。套打预印底图物理定位/纸张测量未完成，不得作为生产套打定位验收。
+- **本地验证**：隔离库 `maozhi_test_b95…` + loopback Jimu 2.3.0 配置 C 上，只读账号 `testConnection` 成功、允许视图查询成功、基础/业务/账号表被拒；有效 key 60 行，过期/无效/注入 key 0 行；WMS 真实 Jimu 校验/发布入库（26 字段）、送货单/套打（31 字段+图片引用指纹）并完成真实入库打印任务。**E1/E2 生产部署/HTTPS/登录/部署密钥/真实账号仍 pending；B9-0 仍未通过。**

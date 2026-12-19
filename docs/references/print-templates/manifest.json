@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "b9-5-template-manifest-1",
+  "generatedAt": "2026-12-19",
+  "status": "B9-5 适配资产（待评审、待本地真实 Jimu 验证；不替代实体套打/生产验收）",
+  "background": {
+    "file": "assets/A4_1786084179690.png",
+    "sha256": "c36a1e975fd6519bb1117307f1430241b8558d3eb701701671e44a208ae50fc3",
+    "bytes": 284397,
+    "source": "D:/opt/upload/jimureport/A4_1786084179690.png（源只读）",
+    "jimuUploadPath": "jimureport/A4_1786084179690.png"
+  },
+  "sources": {
+    "inbound": {
+      "file": "入库单.json",
+      "sha256": "d77d174d50c509b0427113b5ef7976fe7dba25a79f881860610d6f4d5e0c372b",
+      "bytes": 14646
+    },
+    "outbound": {
+      "file": "出库单.json",
+      "sha256": "cadae9547277e242d2c586acd5ac6e9524ebad48b3c33b10c7566311a08ec101",
+      "bytes": 30247
+    },
+    "overlay": {
+      "file": "出库单_套打.json",
+      "sha256": "9c5e3581aee227d3b2ed89c3f39f49851e798c1172205ab697b5727ce7f6e597",
+      "bytes": 31556
+    }
+  },
+  "outputs": [
+    {
+      "name": "inbound.adapted.json",
+      "sha256": "512e39a54dba5187acf4a041cf6d100f5c21109043bd2bdf7f85c62b08b14d53",
+      "bytes": 19269
+    },
+    {
+      "name": "outbound.adapted.json",
+      "sha256": "8d9dac13f068c9b07d2c2f408471a6628c8d3fd96872529be18c0f70b7a93a98",
+      "bytes": 24451
+    },
+    {
+      "name": "outbound-overlay.adapted.json",
+      "sha256": "10e626192b7cf22be8e16d4f0c8ea0029c9360ddb7fd00af684e5f2b2de42415",
+      "bytes": 26178
+    },
+    {
+      "name": "ningbo-inbound.sample.json",
+      "sha256": "859b03fc5dc983deeb790b6ba631fd87d9a490ccdfaf729accaf38782b617c5b",
+      "bytes": 19715
+    },
+    {
+      "name": "ningbo-delivery-note.sample.json",
+      "sha256": "3d32a988ccffbe67e60f0e37609e68e8e1b6e2d9ce8b16ae388ec70d5299d1c3",
+      "bytes": 24920
+    },
+    {
+      "name": "ningbo-piece-appendix.sample.json",
+      "sha256": "874aa3ccef7defc306fa5cc546868eb14d0c604fe2f819f77380ad51da2e4dbd",
+      "bytes": 13474
+    }
+  ],
+  "mapping": {
+    "inbound.adapted.json": "inbound.detail.print / inbound.list.print（B9 入库数据合同）",
+    "outbound.adapted.json": "outbound.trip.delivery-note.print（本次送货单；来源出库单）",
+    "outbound-overlay.adapted.json": "outbound.trip.delivery-note.print（套打版；来源出库单_套打）",
+    "ningbo-inbound.sample.json": "方案样张·合成数据（入库单 A4）",
+    "ningbo-delivery-note.sample.json": "方案样张·合成数据（本次送货单 A4，附件重汇总）",
+    "ningbo-piece-appendix.sample.json": "方案样张·合成数据（件重附表）"
+  },
+  "notes": [
+    "来源桌面 JSON 只读，未修改；适配版基于来源的版头/字段/版式意图重构，旧称已清零（供应商/客户名称/代理商等）。",
+    "入库/出库旧来源没有 B9 数据合同的包/件分列、显示名字段、合计数据集；适配版按 docs/PRINT_SPEC.md 与契约字段重建。",
+    "套打底图文件字节 hash 由本清单登记；Jimu 2.3.0 报表 JSON 只保留 imgList 引用，不含底图字节。",
+    "套打适配版当前用于准备底图归档与字段/数据合同核对；预印底图物理定位与纸张测量未完成（不在本任务范围），不得作为生产套打定位验收。",
+    "套打实物定位、纸张测量、生产部署与实体套打验收不在 B9-5 准备范围；需用户提供实物另行验收。",
+    "宁波合成样张只验证版式/字段/多页/合计/别名，不是正式样张或生产验收。"
+  ]
+}

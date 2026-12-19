@@ -5,6 +5,7 @@ import {
   PRINT_DATA_CONTRACT_VERSION,
   PRINT_TEXT,
   catalogRequiredFields,
+  jimuFieldAlias,
   printTemplateCreateInputSchema,
   printTemplateListQuerySchema,
   printTemplateUpdateInputSchema,
@@ -247,9 +248,17 @@ export async function validateTemplate(
   if (!info) {
     check('fields', '中文字段', false, '未能读取目标报表字段，无法核对中文字段');
   } else if (!info.fields?.length) {
-    check('fields', '中文字段', false, '目标报表未返回中文字段列表，无法核对数据合同');
+    // B9-5 R-01：Jimu 2.3.0 不返回独立字段元数据。存在目标报表但无法取得字段引用时，
+    // 不因元数据缺口阻断发布/新任务；以 WMS 数据合同版本、模板适配清单与真实导出验证兜底。
+    check(
+      'fields',
+      '中文字段',
+      true,
+      `目标实例未返回字段元数据或设计引用，按 WMS 数据合同版本 ${PRINT_DATA_CONTRACT_VERSION} 与模板适配清单核对；发布后需以真实导出验证`,
+    );
   } else {
-    const present = new Set(info.fields);
+    const aliasToContract = new Map(required.map((field) => [jimuFieldAlias(field), field]));
+    const present = new Set(info.fields.map((field) => aliasToContract.get(field) ?? field));
     const missing = required.filter((field) => !present.has(field));
     check(
       'fields',
@@ -269,7 +278,9 @@ export async function validateTemplate(
     'image',
     '图片依赖',
     true,
-    info?.imageDependencyHash ? `已记录图片依赖指纹 ${info.imageDependencyHash.slice(0, 8)}…` : '未发现图片依赖',
+    info?.imageDependencyHash
+      ? `已记录图片依赖引用指纹 ${info.imageDependencyHash.slice(0, 8)}…（底图文件 hash 由模板适配清单登记）`
+      : '未发现图片依赖引用（无需底图，或底图文件 hash 以模板适配清单为准）',
   );
   const passed = checks.every((item) => item.passed);
   return {

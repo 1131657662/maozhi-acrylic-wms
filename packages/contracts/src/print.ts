@@ -633,6 +633,13 @@ const groups: PrintCatalogGroup[] = [
   },
 ];
 export const PRINT_DATA_CATALOG: readonly PrintCatalogGroup[] = groups;
+/**
+ * B9-5/Jimu 2.3.0 兼容：Freemarker 的 #{数据集.字段} 不能解析全角括号/斜杠等字段名，
+ * 模板数据集 SQL 以安全别名（fieldName）暴露数据，fieldText 仍为合同中文名；WMS 校验时按此映射还原。
+ */
+export function jimuFieldAlias(field: string): string {
+  return field.replace(/[（）／/·Σ\s]/g, '').replace(/／/g, '_').trim();
+}
 export function catalogDatasetsForButton(buttonKey: PrintButtonKey): readonly PrintCatalogDataset[] {
   const button = PRINT_BUTTONS[buttonKey];
   const groupNames =
