@@ -95,3 +95,4 @@ ORDER BY seq
 - `01-templates-local-jimu.txt` / `import-render-result.json`：6 个模板/样张渲染，第 2 页重复表头、末页合计、无旧称。
 
 **边界**：以上仅本地隔离验证；E1/E2 生产部署、HTTPS/反代、登录开启、部署密钥与真实账号仍 pending；B9-0 不写成通过；实体套打定位/纸张测量另行验收。
+- **R2 模板补齐（2026-12-19）**：`v_print_report` 用于六份报表 XLSX 模板（`reports.*.xlsx.json`）：`WMS_REPORT_META` 取报表名称/查询范围/导出时间/行数，`WMS_REPORT_ROWS` 按报表列合同展开 `行数据` JSON 并转换数值；在隔离库和本机 Jimu 2.3.0 真实导出六份 XLSX（均 200/OOXML MIME/PK 头、每份 5 数据行、列头齐全）。`outbound-order.adapted.json` 用 `v_print_outbound_order_*`，`statement.adapted.json` 用 `v_print_statement_*`；详见 `.local/b9-5-r2.md`、`.local/evidence/b9-5-r2/`。**B9-0 未通过、E1/E2/E9 与实体套打仍为残余。**

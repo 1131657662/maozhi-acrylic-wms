@@ -64,6 +64,8 @@
 
 > **B9-5 本地复验（2026-12-19，仍不写 B9-0 通过）**：`b9-api` 在隔离库 `maozhi_test_b95…` + loopback JimuReport 2.3.0（配置 C：登录开启、WARN 日志、独立上传目录）复验 WMS/本地可验证项：**E3** 只读账号仅 SELECT 16 个 `v_print_*` 视图，`testConnection` 成功，`print_job_snapshots`/`inbound_receipts`/`owner`/`operation_log` 被拒；**E4** 有效 key 60 行、过期 key/无效 key/`OR`/`UNION` 注入 key 均 0 行（视图按 UTC 有效期过滤并隐藏持久副本；WMS 仍在调用前做 key 白名单与任务校验，Jimu 2.3.0 仍是转义字符串替换而非绑定参数）；**E5** 适配模板数据集经只读视图返回中文字段、全角括号字段用安全 `fieldName` + 合同 `fieldText`；**E7** 三份来源模板适配版 + 宁波加成合成样张 + 归档底图入 `docs/references/print-templates/`，真实 Jimu 渲染入库 60 行/送货单 40 行均 2 页、第 2 页重复表头、末页合计、无旧称、套打带底图；WMS 以真实 Jimu 校验/发布入库（26 字段）、送货单/套打（31 字段+图片引用指纹）并完成真实入库打印任务。**E1/E2 生产 HTTPS/反代/登录开启/部署密钥/真实账号仍 pending；E9 门禁未通过；B9-0 仍未通过。**证据 `.local/evidence/b9-5/`（不进 Git）。套打预印底图物理定位/纸张测量另行验收。
 
+> **B9-5 R2 模板补齐（2026-12-19，用户决定；不写 B9-0 通过）**：T9-01/T9-02 的模板资产缺口由 `docs/references/print-templates/` 新增资产补齐——六张报表各一份 XLSX 模板（`reports.*.xlsx.json`，绑定对应 `reports.*.template-export`）、`outbound-order.adapted.json`（`outbound.detail.print`/`outbound.list.print`/`outbound.task.print` 同出库单合同复用）、`statement.adapted.json`（`statements.detail.reprint`）；三份桌面来源 JSON 只读未改，README/manifest/输出 hash/合同来源 hash 已更新。隔离库+本机 Jimu 2.3.0 真实验证：六份报表 XLSX 均 200、OOXML MIME、PK 头、每份 1 sheet/5 数据行/列头齐全；出库单/月单 PDF 均 200、%PDF-、1 页；WMS 真实 Jimu 检查/发布 10 次覆盖 13 入口（字段 12/14/16/12/11/14 及 26/40 齐全）。证据 `.local/evidence/b9-5-r2/`、报告 `.local/b9-5-r2.md`。**T9-03（生产/E1/E2/E9/真实生产模板录入）、T9-04（实体套打定位）、T9-05/T9-06 低残余未关闭；B9-0 仍未通过。**
+
 ## 3. B9-1 数据合同、迁移与 API
 
 ### 3.1 迁移与数据模型
@@ -175,7 +177,7 @@
 ### 7.1 模板与数据目录
 
 - 三份中新模板适配副本：入库单、出库单、出库套打（来源 JSON 只读，复制为 WMS 适配版，目标实例重新绑定数据源/报表 ID）：入库旧称「供应商名称」改「货主」；出库「客户名称」映射「收货方名称」；单位/编码/套打底图/定位核验；不得沿用来源实例 ID/code；模板归档 `docs/references/print-templates/` 作为资产并走评审。
-- **B9-5 模板资产已准备**：`docs/references/print-templates/` 含 `inbound.adapted.json`、`outbound.adapted.json`、`outbound-overlay.adapted.json`、宁波合成样张（入库单/本次送货单/件重附表）、`assets/A4_1786084179690.png`、`manifest.json`、`README.md`；来源只读且 hash 记录；包/件分列、重量 kg/t、跨页固定表头、末页合计、列宽、旧称清零、显示名/别名；套打底图归档 hash 与 `imgList` 引用已记录（物理定位/纸张测量未做，不得作为生产套打定位验收）。模板数据集只查受限只读视图，字段命名兼容见 `docs/api/PRINT_B9_READONLY_VIEWS.md`。
+- **B9-5 模板资产已准备（含 R2 补齐）**：`docs/references/print-templates/` 含 `inbound.adapted.json`、`outbound.adapted.json`、`outbound-overlay.adapted.json`、`outbound-order.adapted.json`、`statement.adapted.json`、六份报表 XLSX 模板 `reports.*.xlsx.json`、宁波合成样张（入库单/本次送货单/件重附表）、`assets/A4_1786084179690.png`、`manifest.json`、`README.md`；来源只读且 hash 记录；包/件分列、重量 kg/t、跨页固定表头、末页合计、列宽、旧称清零、显示名/别名；套打底图归档 hash 与 `imgList` 引用已记录（物理定位/纸张测量未做，不得作为生产套打定位验收）。13 入口均有模板资产或明确同数据合同复用；模板数据集只查受限只读视图，字段命名兼容见 `docs/api/PRINT_B9_READONLY_VIEWS.md`。R2 本地真实 Jimu 验证见 `.local/b9-5-r2.md`、`.local/evidence/b9-5-r2/`。
 - 宁波加成合成样张（入库单 A4、本次送货单 A4、件重附表）：覆盖聚合/件重两种计量、多批次/等级、多趟柜号、长名称、跨页重复表头/合计、别名、补打、有效更正、旧月单版本、PDF/XLSX 能力；明确标注「方案样张·合成数据」，不编造盖章条款/联系人/正式收货地址；只作版式/字段合同核对，不是正式样张或实体套打验收。
 - 六个报表模板导出：每张报表对应 XLSX 模板，中文数据集/字段；每个报表任务一份 XLSX，范围按当前筛选/选中快照，遵守原字段权限、排序、行数上限；不按单据拆 ZIP；不改变现有数据导出。
 - 数据与字段说明抽屉按约定分组可搜索；中文数据集/字段/类型/单位/口径/合成例值齐全；内部代号/snapshot key/UUID/货主编码不出现。
@@ -258,7 +260,7 @@
 
 1. **B9-0**：已授权、独立验证任务并行执行，**尚未通过**；B9-5 已对 E3/E4/E5/E7 的 WMS/本地可验证项复验（受限只读视图/只读账号、过期/无效/注入 key、中文投影、模板本地渲染），**E1/E2 生产部署/HTTPS/登录/部署密钥/真实账号仍 pending**；E9 门禁未通过。未通过前不宣称打印集成可用。
 2. **B9-1 迁移**：实际迁移为 `063_print`（9 张打印表/索引）；只在隔离临时库演练，未应用预览/开发/生产库。
-3. **B9 实现/验证**：B9-1/B9-4 后端第二轮独立验证通过（2026-12-19，c226be53）；B9-5 完成 WMS/模板/本地 Jimu 前置（受限视图/只读账号、元数据适配、三份来源模板适配与宁波合成样张、E3/E4/E5/E7 本地复验），**不含真实生产部署/实体套打/生产验收**；B9-2/B9-3 并行实现不在本任务范围；B9-0 未通过；L2 批次收口/设计审计/统一 L3 未完成；B9-A01…A15 未整体通过。
+3. **B9 实现/验证**：B9-1/B9-4 后端第二轮独立验证通过（2026-12-19，c226be53）；B9-5 完成 WMS/模板/本地 Jimu 前置（受限视图/只读账号、元数据适配、三份来源模板适配与宁波合成样张、E3/E4/E5/E7 本地复验）并完成 R2 模板补齐（六报表 XLSX、出库纸单/列表/任务复用、月单重印；13 入口模板资产覆盖；本地真实 Jimu 导出与 WMS 检查/发布 10 次覆盖 13 入口），**不含真实生产部署/生产模板录入/实体套打/生产验收**；B9-2/B9-3 并行实现不在本任务范围；B9-0 未通过；L2 批次收口/设计审计/统一 L3 未完成；B9-A01…A15 未整体通过；T9-03/T9-04/T9-05/T9-06 仍为残余。
 4. **L3/合并/推送**：B9 不单独执行 L3；四组 L2 完成后统一 L3 需另行用户批准；合并/推送/预览重建/迁移应用均需用户明确批准；**未合并/未推送**。
 5. **用户/生产验收**：未做；实体套打、生产安全、生产验收另行签署；计费不在 B9 首期。
 6. 本文件不改变已确认业务决定；若实现中发现必须扩范围（新路由/表/权限/角色/写链/新库等），先停下报告并按流程更新规格/台账。

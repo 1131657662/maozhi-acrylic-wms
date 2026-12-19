@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { catalogRequiredFields, jimuFieldAlias } from '@wms/contracts';
+import { PRINT_BUTTON_KEYS, PRINT_DATA_CATALOG, catalogRequiredFields, jimuFieldAlias, type PrintButtonKey } from '@wms/contracts';
 
 const ROOT = 'docs/references/print-templates';
 const read = (name: string) => JSON.parse(readFileSync(join(ROOT, name), 'utf8')) as Record<string, any>;
@@ -38,16 +38,25 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
   assert.equal(sha256(join(ROOT, manifest.background.file)), manifest.background.sha256);
   assert.equal(manifest.background.sha256, 'c36a1e975fd6519bb1117307f1430241b8558d3eb701701671e44a208ae50fc3');
 
-  const inboundRequired = catalogRequiredFields('inbound.detail.print');
-  const tripRequired = catalogRequiredFields('outbound.trip.delivery-note.print');
-  const checks: Array<[string, string | null]> = [
+  const checks: Array<[string, PrintButtonKey | null]> = [
     ['inbound.adapted.json', 'inbound.detail.print'],
     ['ningbo-inbound.sample.json', 'inbound.detail.print'],
     ['outbound.adapted.json', 'outbound.trip.delivery-note.print'],
     ['outbound-overlay.adapted.json', 'outbound.trip.delivery-note.print'],
     ['ningbo-delivery-note.sample.json', 'outbound.trip.delivery-note.print'],
     ['ningbo-piece-appendix.sample.json', null],
+    ['outbound-order.adapted.json', 'outbound.detail.print'],
+    ['statement.adapted.json', 'statements.detail.reprint'],
+    ['reports.details.xlsx.json', 'reports.details.template-export'],
+    ['reports.stock-summary.xlsx.json', 'reports.stock-summary.template-export'],
+    ['reports.stock-ledger.xlsx.json', 'reports.stock-ledger.template-export'],
+    ['reports.aging.xlsx.json', 'reports.aging.template-export'],
+    ['reports.turnover.xlsx.json', 'reports.turnover.template-export'],
+    ['reports.count-variance.xlsx.json', 'reports.count-variance.template-export'],
   ];
+  const catalogFields = PRINT_DATA_CATALOG.flatMap((group) =>
+    group.datasets.flatMap((dataset) => dataset.fields.map((field) => field.name)),
+  );
   for (const [name, buttonKey] of checks) {
     const tpl = read(name);
     const design = tpl.jimuReport as Record<string, any>;
@@ -58,23 +67,21 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
     assert.ok(!raw.includes('产品编码'), `${name} 不应显示内部产品编码列`);
     const refs = allRefs(design);
     if (buttonKey) {
-      const required = buttonKey === 'inbound.detail.print' ? inboundRequired : tripRequired;
-      const refAliases = new Set([...refs].map(jimuFieldAlias));
+      const required = catalogRequiredFields(buttonKey);
+      // 设计里既可能是已安全别名（含 f_ 前缀的报告字段），也兼容直接写合同字段名的模板。
+      const refAliases = new Set([...refs, ...[...refs].map(jimuFieldAlias)]);
       const missing = required.filter((field) => !refAliases.has(jimuFieldAlias(field)));
       assert.deepEqual(missing, [], `${name} 缺少数据合同字段：${missing.join('、')}`);
+      if (buttonKey.startsWith('reports.')) {
+        assert.equal(tpl.outputFormat, 'xlsx', `${name} 报表模板应为 XLSX`);
+        const headerText = JSON.stringify(design.rows);
+        for (const field of required) assert.ok(headerText.includes(field), `${name} 缺中文列表头：${field}`);
+      }
     }
     // 所有引用字段都应属于 B9 数据合同（无来源旧字段/内部键）。
-    const contractFields = new Set([
-      ...inboundRequired,
-      ...tripRequired,
-      ...catalogRequiredFields('inbound.detail.print'),
-      ...catalogRequiredFields('outbound.trip.delivery-note.print'),
-    ]);
     const allowedFields = new Set(
       [
-        ...contractFields,
-        ...catalogRequiredFields('inbound.detail.print'),
-        ...catalogRequiredFields('outbound.trip.delivery-note.print'),
+        ...catalogFields,
         ...[
           '打印时间',
           '打印人显示名',
@@ -94,10 +101,14 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
           '件数合计',
           '汇总重量（千克）合计',
           '汇总重量（吨）合计',
+          '报表名称',
+          '查询范围',
+          '导出时间',
+          '行数',
         ],
-      ].map(jimuFieldAlias),
+      ].flatMap((field) => [field, jimuFieldAlias(field)]),
     );
-    const unknown = [...refs].filter((field) => !allowedFields.has(jimuFieldAlias(field)));
+    const unknown = [...refs].filter((field) => !allowedFields.has(field));
     assert.deepEqual(unknown, [], `${name} 引用了合同外字段：${unknown.join('、')}`);
     if (name !== 'ningbo-piece-appendix.sample.json') {
       assert.ok(Array.isArray(design.fixedPrintHeadRows) && design.fixedPrintHeadRows.length > 0, `${name} 缺少固定表头`);
@@ -123,6 +134,17 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
       assert.equal(design.printConfig.isBackend, false);
     }
     assert.ok(Array.isArray(tpl.datasets) && tpl.datasets.length >= 2, `${name} 缺数据集`);
+    if (name === 'outbound-order.adapted.json') {
+      assert.ok(headers.includes('计划包数') && headers.includes('确认实发'), `${name} 缺计划/实发分列`);
+      assert.ok(headers.includes('出库单号') && headers.includes('商品名称'), `${name} 缺出库单字段`);
+    }
+    if (name === 'statement.adapted.json') {
+      assert.ok(headers.includes('月单号') && headers.includes('差额区（更正版）'), `${name} 缺月单/差额区`);
+      assert.ok(headers.includes('事实/更正类型') && headers.includes('更正原因'), `${name} 缺更正字段`);
+    }
+    if (tpl.buttonKey && String(tpl.buttonKey).startsWith('reports.')) {
+      assert.ok(headers.includes('查询范围') && headers.includes('行数'), `${name} 缺报表范围/行数`);
+    }
     for (const dataset of tpl.datasets as Array<{ sql: string }>) {
       assert.ok(dataset.sql.includes('v_print_'), `${name} 数据集未使用只读视图`);
       assert.ok(dataset.sql.includes('${snapshot_key}'), `${name} 数据集缺 snapshot_key 过滤`);
@@ -148,5 +170,11 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
   assert.equal(manifest.sources.inbound.sha256, 'd77d174d50c509b0427113b5ef7976fe7dba25a79f881860610d6f4d5e0c372b');
   assert.equal(manifest.sources.outbound.sha256, 'cadae9547277e242d2c586acd5ac6e9524ebad48b3c33b10c7566311a08ec101');
   assert.equal(manifest.sources.overlay.sha256, '9c5e3581aee227d3b2ed89c3f39f49851e798c1172205ab697b5727ce7f6e597');
-  console.log('PRINT_B9_5 templates=6 old_terms=0 package_piece=split fixed_head=set overlay_asset_hash=ok manifest_hashes=ok');
+  assert.equal(Object.keys(manifest.contractSources).length, 3);
+  for (const hash of Object.values(manifest.contractSources)) assert.match(String(hash), /^[a-f0-9]{64}$/);
+  // 13 个入口均有适配模板或明确的同数据合同复用登记。
+  const mappingText = Object.values(manifest.mapping as Record<string, string>).join('\n');
+  const missingButtons = PRINT_BUTTON_KEYS.filter((key) => !mappingText.includes(key));
+  assert.deepEqual(missingButtons, [], `manifest 未覆盖入口：${missingButtons.join('、')}`);
+  console.log(`PRINT_B9_5 templates=${checks.length} buttons=13 old_terms=0 package_piece=split fixed_head=set overlay_asset_hash=ok manifest_hashes=ok`);
 });

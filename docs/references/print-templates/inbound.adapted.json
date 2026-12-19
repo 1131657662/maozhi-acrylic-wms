@@ -5,6 +5,7 @@
   "buttonKey": "inbound.detail.print",
   "sample": false,
   "overlay": false,
+  "outputFormat": "pdf",
   "datasetSource": "scripts/print/read-models.sql",
   "fieldAliases": {
     "实收重量（千克）": "实收重量千克",
@@ -19,7 +20,14 @@
     "汇总重量（千克）": "汇总重量千克",
     "汇总重量（吨）": "汇总重量吨",
     "汇总重量（千克）合计": "汇总重量千克合计",
-    "汇总重量（吨）合计": "汇总重量吨合计"
+    "汇总重量（吨）合计": "汇总重量吨合计",
+    "计划重量（吨）": "计划重量吨",
+    "计划重量（吨）合计": "计划重量吨合计",
+    "已确认实发重量（吨）": "已确认实发重量吨",
+    "已确认实发重量（吨）合计": "已确认实发重量吨合计",
+    "入库重量（吨）合计": "入库重量吨合计",
+    "出库重量（吨）合计": "出库重量吨合计",
+    "事实/更正类型": "事实更正类型"
   },
   "source": {
     "file": "入库单.json",
@@ -783,6 +791,133 @@
         },
         "align": "left",
         "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
       }
     ],
     "printConfig": {

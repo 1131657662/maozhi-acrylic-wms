@@ -638,7 +638,11 @@ export const PRINT_DATA_CATALOG: readonly PrintCatalogGroup[] = groups;
  * 模板数据集 SQL 以安全别名（fieldName）暴露数据，fieldText 仍为合同中文名；WMS 校验时按此映射还原。
  */
 export function jimuFieldAlias(field: string): string {
-  return field.replace(/[（）／/·Σ\s]/g, '').replace(/／/g, '_').trim();
+  // Freemarker 字段引用只保留 Unicode 字母/数字/下划线；去掉 Σ 以及括号、斜杠、空格、>、– 等表达式字符。
+  // 真实 Jimu 2.3.0 会把 SQL 字段名里的 ASCII 字母转小写，模板 alias 不保留 ASCII 字母以避免大小写失配。
+  const cleaned = field.replace(/[A-Za-z]/g, '').replace(/Σ/g, '').replace(/[^\p{L}\p{N}_]/gu, '');
+  // Freemarker 标识符不能以数字开头（如 0–30 天、>365 天 去符号后会以数字开头）。
+  return /^[\p{L}_]/u.test(cleaned) ? cleaned : `f_${cleaned}`;
 }
 export function catalogDatasetsForButton(buttonKey: PrintButtonKey): readonly PrintCatalogDataset[] {
   const button = PRINT_BUTTONS[buttonKey];
