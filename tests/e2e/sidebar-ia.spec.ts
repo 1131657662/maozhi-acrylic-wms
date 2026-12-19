@@ -294,6 +294,30 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
     await expect
       .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
       .toBe(true);
+    // 真实滚动容器（.ant-pro-sider-menu 的父 div）使用共享 6px/token 细滚动条；六组展开时 1440/1280 均溢出。
+    // 先把指针移出侧栏（点击分组后指针停留在侧栏上会命中 thumb:hover），测量静置滑块 token 色。
+    await page.mouse.move(0, 0);
+    const sidebarScrollbar = await scrollRegion.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        scrollbarColor: style.scrollbarColor,
+        scrollbarWidth: style.scrollbarWidth,
+        vbar: element.offsetWidth - element.clientWidth,
+        webkitWidth: getComputedStyle(element, '::-webkit-scrollbar').width,
+        thumb: getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor,
+        track: getComputedStyle(element, '::-webkit-scrollbar-track').backgroundColor,
+        thumbRadius: getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius,
+      };
+    });
+    expect(sidebarScrollbar.scrollbarColor).toBe('auto');
+    expect(sidebarScrollbar.scrollbarWidth).toBe('auto');
+    expect(sidebarScrollbar.webkitWidth).toBe('6px');
+    expect(sidebarScrollbar.thumb).toBe('rgb(216, 224, 229)');
+    expect(sidebarScrollbar.track).toBe('rgba(0, 0, 0, 0)');
+    expect(sidebarScrollbar.thumbRadius).toBe('8px');
+    // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
+    if (sidebarScrollbar.vbar > 0) expect(sidebarScrollbar.vbar).toBe(6);
+    console.log(`SCROLLBAR_SIDEBAR ${JSON.stringify({ width, height, ...sidebarScrollbar })}`);
     await expect(hint).toBeVisible();
     await expect(hint).toHaveText('滚动查看');
     await expect(hint.locator('.anticon-column-height')).toHaveCount(1);

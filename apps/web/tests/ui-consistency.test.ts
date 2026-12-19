@@ -22,11 +22,12 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   assert.match(scrollbar, /border-radius:\s*var\(--wms-radius-control\);/);
   assert.match(scrollbar, /background-color:\s*var\(--wms-scrollbar-thumb-hover\);/);
 
-  // 作用范围：页面主体、表格内部、Modal/Drawer 内容区、有独立滚动的浮层。
+  // 作用范围：页面主体、表格内部、侧栏真实滚动容器、Modal/Drawer 内容区、有独立滚动的浮层。
   for (const selector of [
     'html::-webkit-scrollbar',
     '.ant-table-body::-webkit-scrollbar',
     '.ant-table-content::-webkit-scrollbar',
+    '.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar',
     '.ant-modal-body::-webkit-scrollbar',
     '.ant-drawer-body::-webkit-scrollbar',
     '.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar',
@@ -35,10 +36,30 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   ]) {
     assert.equal(scrollbar.includes(selector), true, selector);
   }
-  // Firefox 降级使用标准属性，但不覆盖 Chromium 的 6px webkit 规则。
+  // Chromium 121+ 的标准 scrollbar-color 会压过 ::-webkit-scrollbar；共享入口在 Chromium 作用域复位 antd 的继承值。
+  assert.match(scrollbar, /@supports selector\(::-webkit-scrollbar\)\s*\{/);
+  for (const selector of [
+    'html .ant-table-wrapper .ant-table',
+    'html .ant-table-wrapper .ant-table-body',
+    'html .ant-table-wrapper .ant-table-content',
+  ]) {
+    assert.equal(scrollbar.includes(selector), true, selector);
+  }
+  const chromiumReset = scrollbar.slice(
+    scrollbar.indexOf('@supports selector(::-webkit-scrollbar)'),
+    scrollbar.indexOf('/* Chromium 系'),
+  );
+  assert.match(chromiumReset, /scrollbar-color:\s*auto;/);
+  assert.match(chromiumReset, /scrollbar-width:\s*auto;/);
+  // Firefox 降级使用标准属性，但不覆盖 Chromium 的 6px webkit 规则；侧栏真实滚动容器同样获得细滚动条。
   assert.match(scrollbar, /@supports not selector\(::-webkit-scrollbar\)\s*\{/);
   assert.match(scrollbar, /scrollbar-width:\s*thin;/);
   assert.match(scrollbar, /scrollbar-color:\s*var\(--wms-scrollbar-thumb\) var\(--wms-scrollbar-track\);/);
+  const firefoxFallback = scrollbar.slice(scrollbar.indexOf('@supports not selector(::-webkit-scrollbar)'));
+  assert.equal(
+    firefoxFallback.includes('.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)'),
+    true,
+  );
 
   // 不用 * 全站覆盖、不改变 overflow/滚动语义、不全局 overscroll-behavior、不新增全局 scrollbar-gutter。
   assert.equal(/(^|[\s,}])\*(?=[\s,{:]|$)/m.test(scrollbar), false);
@@ -58,7 +79,16 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   const sidebar = read('../src/components/sidebar-menu/style.css');
   assert.match(sidebar, /overscroll-behavior:\s*contain;/);
   assert.equal(scrollbar.includes('wb-vehicle-chips'), false);
-  assert.equal(scrollbar.includes('ant-pro-sider'), false);
+  // 只给 .ant-pro-sider-menu 的真实父级滚动容器应用共享规则，不重复引入 ProComponents 自己的 .ant-pro-sider-scroll 规则。
+  assert.equal(scrollbar.includes('ant-pro-sider-scroll'), false);
+  const widthRule = scrollbar.slice(
+    scrollbar.indexOf('html::-webkit-scrollbar,'),
+    scrollbar.indexOf('width: var(--wms-scrollbar-size);'),
+  );
+  assert.equal(
+    widthRule.includes('.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar'),
+    true,
+  );
 });
 
 test('UI-CONSISTENCY T：纯文本仅真实截断提示；默认视图与纯图标按钮按场景提示', () => {

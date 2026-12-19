@@ -1,6 +1,6 @@
 /* UI-CONSISTENCY（2026-12-19 生效）：共享 6px/token 细滚动条。
  * 规则只作用于明确列出的滚动容器，不使用 `*` 通配；滚动仍由原生滚动承担，不改变 overflow/宽高。
- * 侧栏保持 ProComponents 既有细滚动条规则；工作台 .wb-vehicle-chips 等刻意隐藏滚动条的区域不在范围内。
+ * 侧栏真实滚动容器（.ant-pro-sider-menu 的父级 div）使用同一套规则；工作台 .wb-vehicle-chips 等刻意隐藏例外不在范围内。
  * 6px 与颜色/圆角只在这里通过 CSS 变量维护，颜色/圆角全部复用既有 --wms-* 主题 token。 */
 :root {
   --wms-scrollbar-size: 6px;
@@ -10,10 +10,25 @@
   --wms-scrollbar-track: color-mix(in srgb, var(--wms-color-border) 0%, var(--wms-color-border) 0%);
 }
 
+/* Chromium 121+ 在元素存在标准 scrollbar-color / scrollbar-width 时会忽略 ::-webkit-scrollbar 规则。
+ * antd 在 .ant-table 上声明了可继承的 scrollbar-color（tableScrollThumbBg/tableScrollBg），
+ * 会让 .ant-table-body/.ant-table-content 退回 15px 默认滚动条。这里只在支持 webkit 伪元素的浏览器中
+ * 把表格滚动容器的标准属性复位为 auto，使共享 6px/token 规则实际生效；
+ * Firefox 不匹配本块，继续走文件末尾的 scrollbar-width: thin / scrollbar-color token 降级。 */
+@supports selector(::-webkit-scrollbar) {
+  html .ant-table-wrapper .ant-table,
+  html .ant-table-wrapper .ant-table-body,
+  html .ant-table-wrapper .ant-table-content {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+}
+
 /* Chromium 系：6px 细滚动条；轨道透明不铺底色；滑块静置可见、hover 变深、主题圆角。 */
 html::-webkit-scrollbar,
 .ant-table-body::-webkit-scrollbar,
 .ant-table-content::-webkit-scrollbar,
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar,
 .receipt-table-scroll::-webkit-scrollbar,
 .p51-table-scroll::-webkit-scrollbar,
 .statement-table-scroll::-webkit-scrollbar,
@@ -33,6 +48,7 @@ html::-webkit-scrollbar,
 html::-webkit-scrollbar-track,
 .ant-table-body::-webkit-scrollbar-track,
 .ant-table-content::-webkit-scrollbar-track,
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-track,
 .receipt-table-scroll::-webkit-scrollbar-track,
 .p51-table-scroll::-webkit-scrollbar-track,
 .statement-table-scroll::-webkit-scrollbar-track,
@@ -56,6 +72,7 @@ html::-webkit-scrollbar-corner,
 html::-webkit-scrollbar-thumb,
 .ant-table-body::-webkit-scrollbar-thumb,
 .ant-table-content::-webkit-scrollbar-thumb,
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-thumb,
 .receipt-table-scroll::-webkit-scrollbar-thumb,
 .p51-table-scroll::-webkit-scrollbar-thumb,
 .statement-table-scroll::-webkit-scrollbar-thumb,
@@ -75,6 +92,7 @@ html::-webkit-scrollbar-thumb,
 html::-webkit-scrollbar-thumb:hover,
 .ant-table-body::-webkit-scrollbar-thumb:hover,
 .ant-table-content::-webkit-scrollbar-thumb:hover,
+.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-thumb:hover,
 .receipt-table-scroll::-webkit-scrollbar-thumb:hover,
 .p51-table-scroll::-webkit-scrollbar-thumb:hover,
 .statement-table-scroll::-webkit-scrollbar-thumb:hover,
@@ -95,6 +113,7 @@ html::-webkit-scrollbar-thumb:hover,
   html,
   .ant-table-body,
   .ant-table-content,
+  .ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu),
   .receipt-table-scroll,
   .p51-table-scroll,
   .statement-table-scroll,
