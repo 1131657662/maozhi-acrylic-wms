@@ -6,6 +6,7 @@ import { setBillingClockForTests } from '../src/features/billing/clock.ts';
 import { parseDec, formatD, roundD } from '../src/features/billing/decimal.ts';
 import { exportInvoiceExcel } from '../src/features/billing/excel/export.ts';
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import { buildBillingStatementSnapshot } from '../src/features/billing/print/projection.ts';
 
 function key() { return randomUUID(); }
@@ -13,6 +14,21 @@ function write(agent: any, method: 'post' | 'put' | 'patch', path: string, body:
   const req = agent[method](`/api/v1${path}`).set('Origin', accountOrigin).send(body);
   if (idem) req.set('Idempotency-Key', idem);
   return req;
+}
+async function unpackXlsxContent(buffer: Buffer): Promise<Array<{ name: string; bytes: Buffer }>> {
+  const zip = await JSZip.loadAsync(buffer);
+  const entries = await Promise.all(
+    Object.values(zip.files)
+      .filter((entry) => !entry.dir)
+      .map(async (entry) => ({ name: entry.name, bytes: await entry.async('nodebuffer') })),
+  );
+  return entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+}
+function assertSameXlsxContent(actual: Array<{ name: string; bytes: Buffer }>, expected: Array<{ name: string; bytes: Buffer }>, label: string) {
+  assert.deepEqual(actual.map((entry) => entry.name), expected.map((entry) => entry.name), `${label}: ZIP 非目录 entry 名称集合必须一致`);
+  for (let index = 0; index < expected.length; index += 1) {
+    assert.equal(actual[index]!.bytes.equals(expected[index]!.bytes), true, `${label}: entry ${expected[index]!.name} 内容字节必须一致`);
+  }
 }
 test('billing decimal ROUND_HALF_UP 对称且 0/1/2 位定点正确', () => {
   assert.equal(formatD(roundD(parseDec('300.80'), 0), 0), '301');
@@ -179,7 +195,20 @@ test('billing 公式 Excel 导出：可无损投影的吨位版账单经受控 v
     const auditRow = await c.db.get("SELECT after_json FROM operation_log WHERE action='billing.invoice.excel_export' AND target_id=? ORDER BY id DESC LIMIT 1", [invId]);
     assert.ok(auditRow && String(auditRow.after_json).includes('templateSha256'));
     const again = await exportInvoiceExcel(c.db, invId, { username: 'owner', role: 'admin', channel: 'web', traceId: 'excel-test-2' } as any);
-    assert.equal(again.buffer.equals(exported.buffer), true);
+    // ZIP 容器带 DOS 2 秒精度时间戳，跨秒边界时整文件 Buffer 不可比；改比解包后全部非目录 entry 的名称+内容字节。
+    const firstEntries = await unpackXlsxContent(exported.buffer);
+    const againEntries = await unpackXlsxContent(again.buffer);
+    assert.ok(firstEntries.length > 0);
+    for (const required of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']) {
+      assert.ok(firstEntries.some((entry) => entry.name === required), `缺少 XLSX entry: ${required}`);
+    }
+    assertSameXlsxContent(againEntries, firstEntries, '同版本重复导出');
+    // 负控：仅篡改一个内部 entry 的 1 个字节仍必须被判失败，证明内容级断言未放宽。
+    const tampered = againEntries.map((entry) => ({ name: entry.name, bytes: Buffer.from(entry.bytes) }));
+    const target = tampered.find((entry) => entry.name === 'xl/workbook.xml')!;
+    target.bytes[0] = target.bytes[0]! ^ 0xff;
+    assert.throws(() => assertSameXlsxContent(tampered, firstEntries, '内容差异负控'), /entry xl\/workbook\.xml 内容字节必须一致/);
+    assert.throws(() => assertSameXlsxContent(tampered.slice(1), firstEntries, 'entry 缺失负控'), /ZIP 非目录 entry 名称集合必须一致/);
   } finally {
     setBillingClockForTests(null);
     await c.dispose();
