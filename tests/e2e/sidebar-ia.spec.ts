@@ -386,6 +386,17 @@ test('P22 滚动提示只在菜单实际溢出时出现', async ({ page }) => {
   await expect
     .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
     .toBe(true);
+  // 五组依次展开的动画尚未结束时 scrollHeight 仍在增长（实测 920→941→970）；等高度稳定后再滚到底。
+  // 否则滚动是在旧高度上完成的，动画结束后又不在底部，提示会按设计继续显示。
+  let previousHeight = -1;
+  await expect
+    .poll(async () => {
+      const height = await scrollRegion.evaluate((element) => element.scrollHeight);
+      const stable = height === previousHeight;
+      previousHeight = height;
+      return stable;
+    })
+    .toBe(true);
   // 滚动到末端提示消失，回顶后恢复。
   await scrollRegion.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
