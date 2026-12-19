@@ -1,6 +1,6 @@
 # P13-WX 微信小程序验收矩阵（WX-0 建立）
 
-> 状态：**WX-0 文档与合同已获用户确认；WX-1…WX-6 已实现；独立第二轮定向复审 pass（`.local/evidence/p13-wx/verify-report-r2.md`）；完整 L3/模拟器/真机/生产验收未开始**。本文件的“待实现/待验证/阻塞”不是通过。
+> 状态：**WX-0 文档与合同已获用户确认；WX-1…WX-6 已实现；R3 复核整改功能/合同复验 pass（SHA 4ea332ad，`.local/evidence/p13-wx/r3-verify-report-r2.md`）；模拟器/视觉/设计审查进行中（t4）；完整 L3/真机/生产验收未开始**。本文件的“待实现/待验证/阻塞”不是通过。
 > 基线：`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`；分支 `codex/P13-WX`；worktree `.local/p13-wx-work`。
 > 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-13、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
 
@@ -136,7 +136,22 @@
 | 模拟器 320×568/390×844、完整 L3 | **未执行** | 不得以定向复审/实现完成代替；captain 已在最终态运行 `npm run build` exit 0（`.local/evidence/p13-wx/captain-build.log`，worktree `.local`），L3 未执行 |
 | 真机/现场/生产验收 | **未执行/阻塞** | appid/环境/平台材料未提供；不能以模拟器/开发完成代替 |
 
-## 9. 修订记录
+## 9. WX-8 R3 复核整改关闭表（2026-12-19，按用户复核意见）
+
+> 复核意见 `.local/evidence/p13-wx-advice/reassessment.md`；新对象 SHA **4ea332ad**（实现 718cd03f + F01/F02/L01 修复）。功能/合同复验报告 `.local/evidence/p13-wx/r3-verify-report-r2.md`。下表是 R3 复核项状态；最终验收/L3 仍按 §7 另行授权。
+
+| ID | 复核项 | 处置与证据 | 状态 |
+|---|---|---|---|
+| WX8-A | 数量同趟、同原行、同作业版本；实发更正后有效值；第二趟/撤销/短关 | work-list 加性 `confirmed{matched,packages,weightGrams,lines}` 由 `confirmed.ts` 用同趟发货+`effective` 计算；仅 closed+confirmed trip+该趟唯一工作会话 matched；否则 null→待确认；miniapp metrics 只读 confirmed、无 `order.actual*` 回退、clamp 仅匹配。API 测试第二趟（整单 10/原始 12→第二趟 2）、更正 10→8、offset 回原、short_closed；verifier t7 复核 A 无回归 | **关闭（t7 pass）** |
+| WX8-B | 库存双层（包吨+件重）不漏算/不重复 | `GET /api/v1/miniapp/stock`：聚合层 stock 与实桶层分列、服务端 summary/分页；同商品两类并存；miniapp 库存页双分区。测试仅包吨/仅件重/混合/筛选/总数；verifier t7 发现 L01（零库存桶）后已修：桶层 `pieces>0` 与 Web 库存列表同口径、聚合层保持 Web 同口径；`p13-wx-r3` 6/6；t7 L01 关闭 | **关闭（t7 pass）** |
+| WX8-C | 现场辨单 + 原趟保护 + 409 后重新确认 | 返回仓库名/车号/趟等加性字段；四页持续显示收货方/车号/货主/仓库/趟号/原行；写请求 guard 成对、409 `WORK_TRIP_CHANGED` 写前校验零写入；客户端冻结原 session/trip，不自动挂新趟。首轮 t3 发现 F01/F02 high，t5 修复：原账号安全解除路径；四页 reconfirm 先解除/核对再按 `context.activeTrip` POST 新趟 session，latestSite 与文案同源，无 activeTrip 禁提交；t7 探针/测试确认新 s2/trip-2/新车号、旧 s1 不再用 | **关闭（F01/F02 经 t7 pass）** |
+| WX8-D | 未知结果提示可隐藏但身份/账号关联保留 | pending-action hidden 标志、跨重启、actor 绑定；hide/reopen/retry/verify 账号检查；仅 resolved 后 resolve；恢复入口在复核/工作页/我的。F01 后新增：原账号在服务端明确 409 零写入、原 session 查无该 clientKey、旧 guard 不可能匹配时，经二次确认可显式解除原请求（不是 hide/自动 clear）；网络/仍匹配/他账号/冲突/已成功不误清；createSession 保守留待核对。t7 探针 16 场景、trip-release 7 等通过 | **关闭（核心 + F01 经 t7 pass）** |
+| WX8-E | 更正页可见实际批号；只改一桶回原桶 | `CorrectionSummary`/records buckets 加 `batchNo` 来自 product_batches（非 UUID）；Web 更正表格/摘要/aria 显示实际批号，同重同等级不同批可辨；完整桶键 rowKey/提交；E2E 断言只改 A 桶 `A:1->0`、`B:1->1`，流水仅 A +1，余额 A/B 正确；verifier t3/t7 通过 | **关闭（t7 pass）** |
+| WX8-F | 已发布目录货主候选（无库存/无出库） | 新增 `GET /api/v1/miniapp/catalog-owners`（已发布目录 owner heads，keyword/page/pageSize）；miniapp 查码页只用此接口、只显示 ownerName、可分页保已选；API 验证仅已发布目录且无库存/无出库的货主可查单码，未发布不返回；权限负向；t7 通过 | **关闭（t7 pass）** |
+| WX8-G | 迁移编号冲突/发布顺序/集成基线 | P13WX-13 记录；旧未应用 063 改名唯一 065，063_print/064_billing 预留给四组；注册/守卫/迁移链/测试/规格同步；独立库 up/down/再 up、down guard、checksum/幂等通过；当前独立基线 4873d5b3 的 063/064 缺口为集成前状态；最终候选须在含四组 063/064 的整合树重跑 L2/L3；未触碰四组/未应用业务库 | **关闭（t7 pass，仅独立基线；整合树待做）** |
+| WX8-H | R3 验证（L0/构建/定向/受影响 E2E/模拟器/视觉） | 4ea332ad：preflight exit0 38.7s、build exit0 63.8s、API 合同 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、OpenAPI 一致 2,631,143 chars/371 ops、受影响 E2E 8 spec **35/35**、既有受影响 API 49/49、迁移样本 7/7；首跑 E2E 环境失败已保留并登记 `E2E_FLAKE_LEDGER`；模拟器双尺寸/Web 1440/1280/独立设计审查见 t4 报告（进行中，完成后回填） | **部分通过；UI/模拟器待 t4** |
+
+## 10. 修订记录
 
 - 2026-12-19 WX-0：建立验收矩阵；纳入 D1–D7、接口/渠道/权限/错误恢复合同与待补/阻塞项；未改产品/测试/迁移，未跑测试/构建/模拟器/真机/生产。
 - 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 P13WX-10；更新 WX2-A03/WX3-A01/WX3-A04/WX4-A05/WX4-A06/§8：扫码/手输预填不伪造批号/等级、Web 确认实际桶限制、clientKey 正文冲突、数量标签来源与估算不推算。

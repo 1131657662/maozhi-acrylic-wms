@@ -48,6 +48,14 @@ export function batchGradeText(
   return [item.batchNo ?? text.unbatched, item.grade].filter(Boolean).join(' · ');
 }
 
+/** R3：批次/等级列的无障碍完整说明（aria-label）——未确认实物时给全句提示，其余与可见文本一致。 */
+export function batchGradeTitle(
+  item: Pick<WorkListItem, 'entryMethod' | 'batchNo' | 'grade'>,
+): string {
+  if (item.entryMethod !== 'select') return text.batchUnconfirmedHint;
+  return batchGradeText(item);
+}
+
 /** F-06：暂存新增/换包行只展示本次输入的实际桶来源，绝不能用计划行 batch/grade 冒充。 */
 export function stagedBatchGradeText(
   input: Pick<WorkListItemInput, 'entryMethod' | 'bucket'>,
@@ -56,6 +64,14 @@ export function stagedBatchGradeText(
   const batch = input.bucket.batchId ? text.bucketBatchYes : text.bucketBatchNo;
   const grade = input.bucket.grade?.trim() ? input.bucket.grade.trim() : text.bucketGradeNone;
   return text.bucketActualStaged(batch, grade);
+}
+
+/** R3：暂存行批次/等级列的无障碍完整说明（aria-label）（未确认实物时给全句提示，其余与可见文本一致）。 */
+export function stagedBatchGradeTitle(
+  input: Pick<WorkListItemInput, 'entryMethod' | 'bucket'>,
+): string {
+  if (input.entryMethod !== 'select' || !input.bucket) return text.batchUnconfirmedHint;
+  return stagedBatchGradeText(input);
 }
 
 export function itemSourceText(item: Pick<WorkListItem, 'source' | 'entryMethod'>): string {

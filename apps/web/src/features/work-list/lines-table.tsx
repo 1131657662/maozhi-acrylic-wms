@@ -38,33 +38,65 @@ export function WorkListLines({
         {
           title: copy.columnProduct,
           width: ui.productWidth,
+          ellipsis: true,
           render: (_, line) => {
             const remainingLabel = remainingText(line);
+            const productText = productLine(line);
+            const modelLine = modelText(line.productModel);
+            const extraLine = [
+              line.contractNo?.trim() ? copy.contractNo(line.contractNo.trim()) : '',
+              line.memo?.trim() ? copy.memo(line.memo.trim()) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <Flex vertical>
-                <span>{productLine(line)}</span>
-                <Typography.Text type="secondary">{modelText(line.productModel)}</Typography.Text>
-                {(line.contractNo?.trim() || line.memo?.trim()) && (
-                  <Typography.Text type="secondary">
-                    {[
-                      line.contractNo?.trim() ? copy.contractNo(line.contractNo.trim()) : '',
-                      line.memo?.trim() ? copy.memo(line.memo.trim()) : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                <span className="work-list-cell-line" aria-label={productText}>
+                  {productText}
+                </span>
+                <Typography.Text type="secondary" className="work-list-cell-line" aria-label={modelLine}>
+                  {modelLine}
+                </Typography.Text>
+                {extraLine && (
+                  <Typography.Text type="secondary" className="work-list-cell-line" aria-label={extraLine}>
+                    {extraLine}
                   </Typography.Text>
                 )}
-                {remainingLabel && <Typography.Text type="secondary">{remainingLabel}</Typography.Text>}
+                {remainingLabel && (
+                  <Typography.Text type="secondary" className="work-list-cell-line" aria-label={remainingLabel}>
+                    {remainingLabel}
+                  </Typography.Text>
+                )}
               </Flex>
             );
           },
         },
-        { title: copy.columnBatch, width: ui.batchWidth, render: (_, line) => planBatchGradeText(line) },
+        {
+          title: copy.columnBatch,
+          width: ui.batchWidth,
+          ellipsis: true,
+          render: (_, line) => {
+            const batchText = planBatchGradeText(line);
+            return (
+              <span className="work-list-cell-line" aria-label={batchText}>
+                {batchText}
+              </span>
+            );
+          },
+        },
         {
           title: copy.planned,
           width: ui.planWidth,
           align: 'right',
-          render: (_, line) => copy.plannedText(line.plannedPackages, tonnes(line.plannedWeightGrams)),
+          ellipsis: true,
+          render: (_, line) => {
+            const plannedText = copy.plannedText(line.plannedPackages, tonnes(line.plannedWeightGrams));
+            return (
+              <span className="work-list-cell-line" aria-label={plannedText}>
+                {plannedText}
+              </span>
+            );
+          },
         },
         {
           title: copy.columnActions,

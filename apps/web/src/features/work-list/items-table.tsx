@@ -2,12 +2,14 @@ import { Button, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { tonnes, workItemStatusLabels, type WorkListItem, type WorkListLine } from '@wms/contracts';
 import {
+  batchGradeTitle,
   batchGradeText,
   itemLabel,
   itemSourceText,
   kilograms,
   modelText,
   productLine,
+  stagedBatchGradeTitle,
   stagedBatchGradeText,
   weightSourceText,
 } from './format';
@@ -18,7 +20,7 @@ interface Row {
   key: string;
   lineNo: number;
   product: ReactNode;
-  batch: string;
+  batch: ReactNode;
   package: ReactNode;
   pieces: number;
   total: string;
@@ -48,7 +50,7 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
       key: item.id,
       lineNo: item.lineNo,
       product: productCell(item.productName, item.productModel),
-      batch: batchGradeText(item),
+      batch: batchLine(batchGradeText(item), batchGradeTitle(item)),
       package: packageCell(item.barcode, item.unitWeightGrams),
       pieces: item.pieceCount,
       total: `${tonnes(item.weightGrams)} ${copy.tonnesUnit}`,
@@ -58,11 +60,17 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
           <Flex vertical gap={2}>
             <Tag color="success">{workItemStatusLabels.active}</Tag>
             <Tag color="warning">{copy.reviewPending}</Tag>
-            {(item.reviewReasons ?? []).length > 0 && (
-              <Typography.Text type="secondary">
-                {(item.reviewReasons ?? []).map((reason) => copy.reviewReasonLabels[reason] ?? reason).join('、')}
-              </Typography.Text>
-            )}
+            {(item.reviewReasons ?? []).length > 0 &&
+              (() => {
+                const reasonsText = (item.reviewReasons ?? [])
+                  .map((reason) => copy.reviewReasonLabels[reason] ?? reason)
+                  .join('、');
+                return (
+                  <Typography.Text type="secondary" className="work-list-cell-line" aria-label={reasonsText}>
+                    {reasonsText}
+                  </Typography.Text>
+                );
+              })()}
           </Flex>
         ) : (
           <Tag color="success">{workItemStatusLabels.active}</Tag>
@@ -104,11 +112,15 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
       key: entry.key,
       lineNo: line?.lineNo ?? 0,
       product: productCell(line ? productLine(line) : copy.dash, line?.productModel ?? null),
-      batch: stagedBatchGradeText(entry.input),
+      batch: batchLine(stagedBatchGradeText(entry.input), stagedBatchGradeTitle(entry.input)),
       package: (
         <Flex vertical>
           {packageCell(entry.input.barcode, entry.input.unitWeightGrams ?? grams ?? 0)}
-          {note && <Typography.Text type="secondary">{note}</Typography.Text>}
+          {note && (
+            <Typography.Text type="secondary" className="work-list-cell-line" aria-label={note}>
+              {note}
+            </Typography.Text>
+          )}
         </Flex>
       ),
       pieces: entry.input.pieceCount,
@@ -134,13 +146,14 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
       data-testid="work-list-items"
       columns={[
         { title: copy.lineNo, dataIndex: 'lineNo', width: ui.lineNoWidth, render: (lineNo: number) => pad(lineNo) },
-        { title: copy.columnProduct, dataIndex: 'product', width: ui.productWidth },
-        { title: copy.columnBatch, dataIndex: 'batch', width: ui.batchWidth },
-        { title: copy.columnPackage, dataIndex: 'package', width: ui.packageWidth },
+        // R3 设计审查：固定窄列 + 长文案时单元内逐行省略（aria-label 保留全文），不越出 td 叠压相邻列。
+        { title: copy.columnProduct, dataIndex: 'product', width: ui.productWidth, ellipsis: true },
+        { title: copy.columnBatch, dataIndex: 'batch', width: ui.batchWidth, ellipsis: true },
+        { title: copy.columnPackage, dataIndex: 'package', width: ui.packageWidth, ellipsis: true },
         { title: copy.columnPieces, dataIndex: 'pieces', width: ui.numberWidth, align: 'right' },
-        { title: copy.columnTotal, dataIndex: 'total', width: ui.numberWidth, align: 'right' },
-        { title: copy.columnSource, dataIndex: 'source', width: ui.sourceWidth },
-        { title: copy.columnStatus, dataIndex: 'status', width: ui.statusWidth },
+        { title: copy.columnTotal, dataIndex: 'total', width: ui.numberWidth, align: 'right', ellipsis: true },
+        { title: copy.columnSource, dataIndex: 'source', width: ui.sourceWidth, ellipsis: true },
+        { title: copy.columnStatus, dataIndex: 'status', width: ui.statusWidth, ellipsis: true },
         { title: copy.columnActions, dataIndex: 'actions', width: ui.actionsWidth },
       ]}
     />
@@ -150,27 +163,51 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
 function pad(lineNo: number): string {
   return String(lineNo).padStart(2, '0');
 }
+function batchLine(value: string, title: string): ReactNode {
+  return (
+    <span className="work-list-cell-line" aria-label={title}>
+      {value}
+    </span>
+  );
+}
 function productCell(name: string, model: string | null): ReactNode {
+  const modelLine = modelText(model);
   return (
     <Flex vertical>
-      <span>{name}</span>
-      <Typography.Text type="secondary">{modelText(model)}</Typography.Text>
+      <span className="work-list-cell-line" aria-label={name}>
+        {name}
+      </span>
+      <Typography.Text type="secondary" className="work-list-cell-line" aria-label={modelLine}>
+        {modelLine}
+      </Typography.Text>
     </Flex>
   );
 }
 function packageCell(barcode: string | null, unitWeightGrams: number): ReactNode {
+  const barcodeLine = barcode ? copy.barcodeText(barcode) : copy.noBarcode;
+  const weightLine = copy.perPiece(kilograms(unitWeightGrams));
   return (
     <Flex vertical>
-      <span>{barcode ? copy.barcodeText(barcode) : copy.noBarcode}</span>
-      <Typography.Text type="secondary">{copy.perPiece(kilograms(unitWeightGrams))}</Typography.Text>
+      <span className="work-list-cell-line" aria-label={barcodeLine}>
+        {barcodeLine}
+      </span>
+      <Typography.Text type="secondary" className="work-list-cell-line" aria-label={weightLine}>
+        {weightLine}
+      </Typography.Text>
     </Flex>
   );
 }
 function sourceCell(main: string, secondary: string | null): ReactNode {
   return (
     <Flex vertical>
-      <span>{main}</span>
-      {secondary && <Typography.Text type="secondary">{secondary}</Typography.Text>}
+      <span className="work-list-cell-line" aria-label={main}>
+        {main}
+      </span>
+      {secondary && (
+        <Typography.Text type="secondary" className="work-list-cell-line" aria-label={secondary}>
+          {secondary}
+        </Typography.Text>
+      )}
     </Flex>
   );
 }

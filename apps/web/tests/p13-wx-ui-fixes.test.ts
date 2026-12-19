@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ShipmentList } from '@wms/contracts';
 import {
+  batchGradeTitle,
   batchGradeText,
   planBatchGradeText,
+  stagedBatchGradeTitle,
   stagedBatchGradeText,
 } from '../src/features/work-list/format';
 import {
@@ -140,13 +142,20 @@ test('F-03 更正可访问名称按实际桶批/级区分；发货记录桶 rowK
 });
 
 test('F-06 工作清单非 select 项显示未确认实物批/级；select 显示实际桶；暂存行不沿用计划行批/级', () => {
-  const unconfirmed = '预填，未确认实物批次/等级';
+  // R3 设计审查：窄列可见短文案「未确认」，绝非「未分批」；完整说明保留在 title/aria 提示常量。
+  const unconfirmed = '未确认';
+  const unconfirmedHint = '预填，未确认实物批次/等级';
   // 历史/旧版快照即使带计划行 batchNo/grade，扫码与手输也不得显示成已确认实物批次。
   assert.equal(batchGradeText({ entryMethod: 'scan', batchNo: '计划批号', grade: '优等品' }), unconfirmed);
   assert.equal(batchGradeText({ entryMethod: 'manual', batchNo: null, grade: null }), unconfirmed);
+  assert.notEqual(unconfirmed, '未分批');
+  assert.ok(!unconfirmed.includes('未分批'));
+  assert.equal(batchGradeTitle({ entryMethod: 'scan', batchNo: '计划批号', grade: '优等品' }), unconfirmedHint);
+  assert.equal(batchGradeTitle({ entryMethod: 'manual', batchNo: null, grade: null }), unconfirmedHint);
   // 只有 select 实际桶来源展示实际批号/等级（未分批是实际桶事实）。
   assert.equal(batchGradeText({ entryMethod: 'select', batchNo: 'P13-A2', grade: '优等品' }), 'P13-A2 · 优等品');
   assert.equal(batchGradeText({ entryMethod: 'select', batchNo: null, grade: null }), '未分批');
+  assert.equal(batchGradeTitle({ entryMethod: 'select', batchNo: 'P13-A2', grade: '优等品' }), 'P13-A2 · 优等品');
 
   // 计划行留空是“该维度不限”，不是“只选未分批/未分级”。
   assert.equal(planBatchGradeText({ batchNo: null, grade: null }), '批次不限 · 等级不限');
@@ -171,5 +180,16 @@ test('F-06 工作清单非 select 项显示未确认实物批/级；select 显�
       bucket: { batchId: null, grade: null, pieceWeightGrams: 305000 },
     }),
     '实际桶 · 未分批 · 未分级',
+  );
+  assert.equal(stagedBatchGradeText({ entryMethod: 'manual', bucket: null }), unconfirmed);
+  assert.equal(stagedBatchGradeText({ entryMethod: 'scan', bucket: null }), unconfirmed);
+  assert.equal(stagedBatchGradeTitle({ entryMethod: 'manual', bucket: null }), unconfirmedHint);
+  assert.equal(stagedBatchGradeTitle({ entryMethod: 'scan', bucket: null }), unconfirmedHint);
+  assert.equal(
+    stagedBatchGradeTitle({
+      entryMethod: 'select',
+      bucket: { batchId: BATCH_A, grade: '优等品', pieceWeightGrams: 305000 },
+    }),
+    '实际桶 · 已分批 · 优等品',
   );
 });

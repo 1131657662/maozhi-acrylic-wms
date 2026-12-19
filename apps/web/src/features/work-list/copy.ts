@@ -126,8 +126,12 @@ export const workListCopy = {
   unbatched: UNBATCHED,
   batchAny: '批次不限',
   gradeAny: '等级不限',
-  /** P13WX-10：扫码/手输没有实物批号/等级来源，界面不得显示成“未分批”等已确认事实。 */
-  batchUnconfirmed: '预填，未确认实物批次/等级',
+  /**
+   * P13WX-10：扫码/手输没有实物批号/等级来源，界面不得显示成“未分批”等已确认事实。
+   * R3 设计审查：窄列内可见文案用短句「未确认」（绝非“未分批”）；完整说明保留在 aria 提示常量。
+   */
+  batchUnconfirmed: '未确认',
+  batchUnconfirmedHint: '预填，未确认实物批次/等级',
   bucketBatchYes: '已分批',
   bucketBatchNo: '未分批',
   bucketGradeNone: '未分级',
