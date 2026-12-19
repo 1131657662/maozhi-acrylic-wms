@@ -43,6 +43,7 @@ import {
   cleanupExpiredSnapshots,
   newSnapshotKey,
   readSnapshot,
+  storeItemSnapshots,
   storeSnapshots,
 } from './snapshots.ts';
 import { loadPublishedTemplate, requirePrint } from './templates.ts';
@@ -425,6 +426,7 @@ interface PendingItem {
   targetLabel: string;
   ownerScope: BuiltSnapshot['ownerScope'];
   snapshotKey: string;
+  durableKey: string;
   datasets: BuiltSnapshot['datasets'];
   baseWatermark: string;
 }
@@ -505,6 +507,7 @@ async function buildPendingItems(
       targetLabel: snapshot.targetLabel,
       ownerScope: snapshot.ownerScope,
       snapshotKey: newSnapshotKey(),
+      durableKey: newSnapshotKey(),
       datasets: [...snapshot.datasets, publicDataset],
       baseWatermark: snapshot.watermark,
     });
@@ -525,8 +528,9 @@ export async function createJob(
   runtime?: PrintRuntime,
 ): Promise<JobCreateOutcome> {
   await requirePrint(db);
-  // 24h 快照清理由 WMS 强制执行（B9-0 E4/F-03：Jimu 不校验有效期）。
-  await cleanupExpiredSnapshots(db).catch(() => undefined);
+  const ctx = await createPrintContext(db, runtime);
+  // 24h 临时快照/文件清理由 WMS 强制执行（B9-0 E4/F-03：Jimu 不校验有效期；持久业务副本保留）。
+  await runPrintMaintenance(ctx).catch(() => undefined);
   if (raw && typeof raw === 'object' && (raw as { jobType?: unknown }).jobType === 'billing_statement')
     throw new AppError('PRINT_BILLING_NOT_AVAILABLE', PRINT_TEXT.billingNotAvailable, 422);
   const input = printJobInputSchema.parse(raw) as PrintJobInput;
@@ -534,7 +538,6 @@ export async function createJob(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey))
     throw new AppError('PRINT_IDEMPOTENCY_REQUIRED', PRINT_TEXT.idempotencyRequired, 422);
   const requestHash = hash(JSON.stringify(input));
-  const ctx = await createPrintContext(db, runtime);
   const existing = await db.get('SELECT * FROM print_jobs WHERE operator=? AND idempotency_key=?', [
     actor.username,
     idempotencyKey,
@@ -628,14 +631,19 @@ export async function createJob(
           jobId,
           item.itemNo,
           item.itemType,
-          JSON.stringify({ ...item.targetRef, ownerCodes: item.ownerScope.owners.map((owner) => owner.code) }),
+          JSON.stringify({
+            ...item.targetRef,
+            ownerCodes: item.ownerScope.owners.map((owner) => owner.code),
+            durableSnapshotKey: item.durableKey,
+          }),
           item.targetLabel,
           JSON.stringify(item.ownerScope),
           item.snapshotKey,
         ],
       );
-      await storeSnapshots(tx, {
+      await storeItemSnapshots(tx, {
         snapshotKey: item.snapshotKey,
+        durableKey: item.durableKey,
         jobId,
         itemId: item.id,
         datasets: item.datasets,
@@ -1011,13 +1019,42 @@ export async function retryJob(
   const items = await loadItemRows(db, id);
   const failed = items.filter((item) => item.status === 'failed');
   if (!failed.length) throw new AppError('PRINT_JOB_NOT_RETRYABLE', PRINT_TEXT.jobNotRetryable, 409);
+  const now = Date.now();
   await db.transaction(async (tx) => {
     await tx.run("UPDATE print_jobs SET status='waiting',retry_count=retry_count+1,error_code=NULL,error_message=NULL,finished_at=NULL,file_name=NULL,file_sha256=NULL,file_bytes=NULL,file_mime=NULL,file_state='none',file_expires_at=NULL WHERE id=?", [id]);
-    for (const item of failed)
+    for (const item of failed) {
+      // V-03：失败任务超过 24h 后重试时，从持久业务副本刷新临时 key；正常 24h 内重试保持原 key 与快照。
+      let snapshotKey = item.snapshotKey;
+      let expired = false;
+      try {
+        await readSnapshot(tx, snapshotKey, { jobId: id, itemId: item.id, now });
+      } catch (error) {
+        if (error instanceof AppError && error.code === 'PRINT_SNAPSHOT_INVALID') expired = true;
+        else throw error;
+      }
+      if (expired) {
+        const durableKey =
+          typeof item.targetRef.durableSnapshotKey === 'string' &&
+          /^[a-f0-9]{32}$/.test(item.targetRef.durableSnapshotKey)
+            ? item.targetRef.durableSnapshotKey
+            : '';
+        if (!durableKey)
+          throw new AppError('PRINT_SNAPSHOT_INVALID', PRINT_TEXT.snapshotInvalid, 404);
+        const copied = await readSnapshot(tx, durableKey, { jobId: id, itemId: item.id, now });
+        snapshotKey = newSnapshotKey();
+        await storeSnapshots(tx, {
+          snapshotKey,
+          jobId: id,
+          itemId: item.id,
+          datasets: Object.entries(copied).map(([dataset, rows]) => ({ dataset, rows })),
+          now,
+        });
+      }
       await tx.run(
-        "UPDATE print_job_items SET status='waiting',error_code=NULL,error_message=NULL,updated_at=UTC_TIMESTAMP(3) WHERE id=?",
-        [item.id],
+        "UPDATE print_job_items SET status='waiting',snapshot_key=?,error_code=NULL,error_message=NULL,updated_at=UTC_TIMESTAMP(3) WHERE id=?",
+        [snapshotKey, item.id],
       );
+    }
     await audit(tx, actor, {
       action: 'print.job.retry',
       targetId: id,
@@ -1129,6 +1166,7 @@ export async function reprintJob(
       itemNo += 1;
       const itemId = randomUUID();
       const snapshotKey = newSnapshotKey();
+      const durableKey = newSnapshotKey();
       const baseWatermark = String(baseWatermarks[source.itemNo - 1] ?? '');
       const publicDataset = publicPrintDataset({
         now,
@@ -1147,7 +1185,7 @@ export async function reprintJob(
           newJobId,
           itemNo,
           source.itemType,
-          JSON.stringify(source.targetRef),
+          JSON.stringify({ ...source.targetRef, durableSnapshotKey: durableKey }),
           source.targetLabel,
           JSON.stringify(parseJson(source.raw.owner_scope_json) ?? {}),
           snapshotKey,
@@ -1157,15 +1195,22 @@ export async function reprintJob(
         const statementId = String(original.scope.statementId ?? source.targetRef.id ?? '');
         if (!statementId) throw new AppError('PRINT_STATEMENT_NOT_FOUND', PRINT_TEXT.statementNotFound, 404);
         const rebuilt = await buildStatementSnapshot(tx, statementId);
-        await storeSnapshots(tx, {
+        await storeItemSnapshots(tx, {
           snapshotKey,
+          durableKey,
           jobId: newJobId,
           itemId,
           datasets: [...rebuilt.datasets, publicDataset],
           now,
         });
       } else {
-        const copied = await readSnapshot(tx, source.snapshotKey, {
+        // V-03：补打/历史重印从持久业务副本复制，不依赖已过期的 24h 临时 key。
+        const durableSourceKey =
+          typeof source.targetRef.durableSnapshotKey === 'string' &&
+          /^[a-f0-9]{32}$/.test(source.targetRef.durableSnapshotKey)
+            ? source.targetRef.durableSnapshotKey
+            : source.snapshotKey;
+        const copied = await readSnapshot(tx, durableSourceKey, {
           jobId: original.id,
           itemId: source.id,
           now,
@@ -1173,8 +1218,9 @@ export async function reprintJob(
         const datasets = Object.entries(copied)
           .filter(([dataset]) => dataset !== 'WMS_PRINT_PUBLIC')
           .map(([dataset, rows]) => ({ dataset, rows }));
-        await storeSnapshots(tx, {
+        await storeItemSnapshots(tx, {
           snapshotKey,
+          durableKey,
           jobId: newJobId,
           itemId,
           datasets: [...datasets, publicDataset],
@@ -1232,6 +1278,85 @@ function escapeLike(value: string): string {
   return value.replace(/[!%_]/g, '!$&');
 }
 
+export interface PrintMaintenanceResult {
+  snapshotsDeleted: number;
+  jobsExpired: number;
+  itemsExpired: number;
+}
+
+/**
+ * V-02：统一清理过期临时快照（24h key）、过期文件并置 expired；持久业务快照副本（到期 9999）与任务历史保留。
+ * 由启动/周期维护任务调用，也可由测试/维护脚本显式触发；不依赖用户访问。
+ */
+export async function runPrintMaintenance(
+  ctx: PrintContext,
+  now = Date.now(),
+): Promise<PrintMaintenanceResult> {
+  const { db, files } = ctx;
+  const nowSql = sqlDate(new Date(now).toISOString());
+  const snapshotsDeleted = await cleanupExpiredSnapshots(db, now);
+  const expiredJobs = await db.all(
+    "SELECT id,format FROM print_jobs WHERE file_state='ready' AND file_expires_at IS NOT NULL AND file_expires_at<=?",
+    [nowSql],
+  );
+  let jobsExpired = 0;
+  for (const row of expiredJobs) {
+    const format = String(row.format) === 'xlsx' ? 'xlsx' : 'pdf';
+    await files.remove(String(row.id), format);
+    await db.run("UPDATE print_jobs SET file_state='expired' WHERE id=? AND file_state='ready'", [String(row.id)]);
+    jobsExpired += 1;
+  }
+  const expiredItems = await db.all(
+    `SELECT i.id,j.format FROM print_job_items i JOIN print_jobs j ON j.id=i.job_id
+     WHERE i.file_state='ready' AND i.file_expires_at IS NOT NULL AND i.file_expires_at<=?`,
+    [nowSql],
+  );
+  let itemsExpired = 0;
+  for (const row of expiredItems) {
+    const format = String(row.format) === 'xlsx' ? 'xlsx' : 'pdf';
+    await files.remove(String(row.id), format);
+    await db.run(
+      "UPDATE print_job_items SET file_state='expired',updated_at=UTC_TIMESTAMP(3) WHERE id=? AND file_state='ready'",
+      [String(row.id)],
+    );
+    itemsExpired += 1;
+  }
+  return { snapshotsDeleted, jobsExpired, itemsExpired };
+}
+
+const maintenanceTimers = new WeakMap<object, NodeJS.Timeout>();
+
+/**
+ * 启动/周期维护钩子：按 db 实例只启动一个 unref 定时器；默认 10 分钟，可用部署环境
+ * `PRINT_MAINTENANCE_INTERVAL_MS` 调整（仅服务器配置，不经浏览器）。立即执行一次后周期执行。
+ */
+export function startPrintMaintenance(ctx: PrintContext, intervalMs?: number): () => void {
+  const configured = Number(process.env.PRINT_MAINTENANCE_INTERVAL_MS);
+  const interval =
+    intervalMs && intervalMs > 0
+      ? intervalMs
+      : Number.isFinite(configured) && configured > 0
+        ? configured
+        : 10 * 60_000;
+  const existing = maintenanceTimers.get(ctx.db);
+  if (existing) {
+    if (!intervalMs) return () => undefined;
+    clearInterval(existing);
+    maintenanceTimers.delete(ctx.db);
+  }
+  const tick = () => {
+    void runPrintMaintenance(ctx).catch(() => undefined);
+  };
+  tick();
+  const timer = setInterval(tick, Math.max(20, interval));
+  timer.unref?.();
+  maintenanceTimers.set(ctx.db, timer);
+  return () => {
+    clearInterval(timer);
+    maintenanceTimers.delete(ctx.db);
+  };
+}
+
 export async function listJobs(
   db: Database,
   rawQuery: unknown,
@@ -1276,52 +1401,65 @@ export async function listJobs(
     values.push(pattern, pattern);
   }
   const predicate = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const total = Number((await db.get(`SELECT COUNT(*) AS total FROM print_jobs j ${predicate}`, values))?.total ?? 0);
-  const rows = await db.all(
-    `SELECT j.* FROM print_jobs j ${predicate} ORDER BY j.created_at DESC,j.id DESC LIMIT ? OFFSET ?`,
-    [...values, query.pageSize, (query.page - 1) * query.pageSize],
-  );
   const items: PrintJobSummary[] = [];
-  for (const row of rows) {
-    const job = jobRowOf(row);
-    const template = await templateInfo(db, job);
-    const operatorName = await displayNameOf(db, job.operator);
-    const counts = await db.get(
-      `SELECT COUNT(*) AS total,SUM(status='succeeded') AS succeeded,SUM(status='failed') AS failed,SUM(status='cancelled') AS cancelled
-       FROM print_job_items WHERE job_id=?`,
-      [job.id],
-    );
-    items.push(
-      summaryOf(job, {
-        templateName: template.name,
-        templateVersion: template.version,
-        operatorName,
-        counts: {
-          total: Number(counts?.total ?? 0),
-          succeeded: Number(counts?.succeeded ?? 0),
-          failed: Number(counts?.failed ?? 0),
-          cancelled: Number(counts?.cancelled ?? 0),
-        },
-      }),
-    );
-  }
   const documentItems: PrintDocumentAggregate[] = [];
-  if (query.view === 'documents') {
-    const itemRows = await db.all(
-      `SELECT i.*,j.job_no,j.job_type,j.button_key,j.format AS job_format,j.status AS job_status,
-         j.parent_job_id,j.reprint_no,j.reprint_reason,j.created_at AS job_created_at,j.operator,j.error_message AS job_error,
-         j.file_name AS job_file_name,j.file_sha256 AS job_file_sha,j.file_bytes AS job_file_bytes,j.file_mime AS job_file_mime,
-         j.file_state AS job_file_state,j.file_expires_at AS job_file_expires_at,j.owner_scope_snapshot,j.template_id,
-         j.template_version_id
-       FROM print_job_items i JOIN print_jobs j ON j.id=i.job_id ${predicate.replaceAll('j.', 'j.')}
-       ORDER BY j.created_at DESC,j.id DESC,i.item_no`,
-      values,
+  let total: number;
+  if (query.view === 'tasks') {
+    total = Number((await db.get(`SELECT COUNT(*) AS total FROM print_jobs j ${predicate}`, values))?.total ?? 0);
+    const rows = await db.all(
+      `SELECT j.* FROM print_jobs j ${predicate} ORDER BY j.created_at DESC,j.id DESC LIMIT ? OFFSET ?`,
+      [...values, query.pageSize, (query.page - 1) * query.pageSize],
     );
-    const seen = new Set<string>();
+    for (const row of rows) {
+      const job = jobRowOf(row);
+      const template = await templateInfo(db, job);
+      const operatorName = await displayNameOf(db, job.operator);
+      const counts = await db.get(
+        `SELECT COUNT(*) AS total,SUM(status='succeeded') AS succeeded,SUM(status='failed') AS failed,SUM(status='cancelled') AS cancelled
+         FROM print_job_items WHERE job_id=?`,
+        [job.id],
+      );
+      items.push(
+        summaryOf(job, {
+          templateName: template.name,
+          templateVersion: template.version,
+          operatorName,
+          counts: {
+            total: Number(counts?.total ?? 0),
+            succeeded: Number(counts?.succeeded ?? 0),
+            failed: Number(counts?.failed ?? 0),
+            cancelled: Number(counts?.cancelled ?? 0),
+          },
+        }),
+      );
+    }
+  } else {
+    // V-08：documents 视图按 (item_type,target_label) 聚合最新任务；`total` 为聚合后的单据/目标数，
+    // page/pageSize 作用于聚合结果（items 为空数组）。tasks 视图 total 为任务数、items 为当前页任务。
+    total = Number(
+      (
+        await db.get(
+          `SELECT COUNT(*) AS total FROM (
+             SELECT 1 FROM print_job_items i JOIN print_jobs j ON j.id=i.job_id ${predicate}
+             GROUP BY i.item_type,i.target_label
+           ) grouped`,
+          values,
+        )
+      )?.total ?? 0,
+    );
+    const itemRows = await db.all(
+      `SELECT * FROM (
+         SELECT i.*,j.job_no,j.job_type,j.button_key,j.format AS job_format,j.status AS job_status,
+           j.parent_job_id,j.reprint_no,j.reprint_reason,j.created_at AS job_created_at,j.operator,j.error_message AS job_error,
+           j.file_name AS job_file_name,j.file_sha256 AS job_file_sha,j.file_bytes AS job_file_bytes,j.file_mime AS job_file_mime,
+           j.file_state AS job_file_state,j.file_expires_at AS job_file_expires_at,j.owner_scope_snapshot,
+           j.options_snapshot,j.scope_snapshot,j.template_id,j.template_version_id,
+           ROW_NUMBER() OVER (PARTITION BY i.item_type,i.target_label ORDER BY j.created_at DESC,j.id DESC,i.item_no ASC) AS rn
+         FROM print_job_items i JOIN print_jobs j ON j.id=i.job_id ${predicate}
+       ) ranked WHERE rn=1 ORDER BY job_created_at DESC,job_id DESC,target_label LIMIT ? OFFSET ?`,
+      [...values, query.pageSize, (query.page - 1) * query.pageSize],
+    );
     for (const row of itemRows) {
-      const key = `${String(row.item_type)}:${String(row.target_label)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
       const job = jobRowOf({
         ...row,
         id: row.job_id,

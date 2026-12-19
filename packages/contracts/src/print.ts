@@ -59,6 +59,7 @@ export const PRINT_TEXT = {
   aliasNotFound: '打印别名不存在',
   aliasImportInvalid: '导入校验未通过，整版不生效；请修正后重新预览',
   aliasPreviewExpired: '导入预览已失效或已使用，请重新校验',
+  aliasFingerprintRequired: '缺少或无效的预览指纹，请重新校验后提交',
   snapshotInvalid: '打印数据已过期，请重新选择单据',
   snapshotForbidden: '无权读取该打印快照',
   jobNotFound: '打印任务不存在',
@@ -1084,7 +1085,8 @@ export const printAliasImportPreviewSchema = z.strictObject({
 export type PrintAliasImportPreview = z.infer<typeof printAliasImportPreviewSchema>;
 export const printAliasImportCommitInputSchema = z.strictObject({
   previewToken: z.string().regex(/^[a-f0-9]{64}$/),
-  fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  /** V-05：预览指纹必填，提交时始终比对；缺省/格式错返回中文 422，与预览不符返回 409。 */
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const printAliasImportCommitSchema = z.strictObject({
   applied: z.number().int().nonnegative(),

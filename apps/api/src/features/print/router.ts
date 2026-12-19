@@ -36,6 +36,7 @@ import {
   printableButtonList,
   reprintJob,
   retryJob,
+  startPrintMaintenance,
   type JobCreateOutcome,
 } from './jobs.ts';
 
@@ -66,6 +67,12 @@ export function printRouter(db: Database, origins: string[], runtime?: PrintRunt
   const admin = requireRole('admin');
   let context: Promise<Awaited<ReturnType<typeof createPrintContext>>> | null = null;
   const ctx = () => (context ??= createPrintContext(db, runtime));
+  // V-02：打印服务启动即注册统一维护任务（快照/文件 24h 清理，不依赖请求触发）。
+  void ctx()
+    .then((current) => {
+      startPrintMaintenance(current);
+    })
+    .catch(() => undefined);
   const roleOf = (res: Parameters<typeof ok>[0]) => sessionSchema.parse(res.locals.session).role;
 
   // ---- 设置与连接检查（仅 admin；不返回/不接受 Token、内网地址、只读账号）----

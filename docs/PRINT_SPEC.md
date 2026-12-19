@@ -120,12 +120,12 @@ WMS 为模板提供可核对的数据。库存收发取 Web 已确认的业务�
 |---|---|
 | `print_job_items` | 每个单据/趟次/报表/月单版本一项：业务类型、服务器内部目标引用、owner scope 快照、`snapshot_key`、当前结果/错误、文件状态/过期时间 |
 | `print_job_attempts` | 每次积木请求（含失败重试）的尝试记录：耗时、错误分类、文件 hash、重试次数；不保存 Token |
-| `print_job_snapshots` | 仅供限定任务查询的头/明细/报表结果数据；24 小时清理，不作为库存/业务表；按任务授权、`snapshot_key` 绑定 |
+| `print_job_snapshots` | 仅供限定任务查询的头/明细/报表结果数据；**24 小时临时 `snapshot_key` 到期清理**；另保留同表的持久业务快照副本（独立内部 key，到期 9999-12-31，永不下发 Jimu/浏览器）供超过 24h 的补打/历史重印复制；不作为库存/业务表；按任务授权、`snapshot_key` 绑定 |
 | `print_template_versions` | 目标实例 `report_id`、定义指纹、数据合同版本、纸张/格式、图片依赖 hash、发布人/时间、是否停用 |
 
 - **重试**：失败重试复用原 `jobId`、原快照、原模板版本，只重跑失败子项，写新的 `print_job_attempts` 行；成功项不重复生成，不新建重复任务记录。
 - **补打**：新建关联任务（`parent_job_id`）并必填原因，复用原业务快照/别名/模板发布版本；补打次数与原因进入公共打印信息（纸面「补打·第 N 次·原因」）。
-- **文件**：临时文件与 hash 保留 24 小时后清理；只改变文件状态（「文件已过期」），任务历史与打印记录永久保留。
+- **文件与临时 key**：临时文件与 hash、24h 临时 `snapshot_key` 保留 24 小时后由统一维护任务清理；只改变文件状态（「文件已过期」），任务历史、尝试记录、业务快照副本与打印记录永久保留；过期后补打/重印复用业务快照副本与模板发布版本，不按当前主数据重算。
 - **取消**：在当前积木请求完成后停止后续子项；已生成项可下载；不可中断的单份导出等请求超时后回收。
 
 ### print_aliases（打印别名，B9）
@@ -350,7 +350,7 @@ docs/references/print-templates/
 3. 主数据后来改名、改电话，不影响历史打印件；
 4. **显示名取别名快照**：`print_jobs.display_snapshot` 记录打印当时有效的别名（仓库/客户/商品的对外叫法），后来改别名或停用别名都不回写历史任务；
 5. **显示开关取选项快照**：`options_snapshot` 记录当时的「显示货主名称 / 显示收货方名称 / 份数」，补打不按当前默认值重算；
-6. **快照按任务授权**：`snapshot_key` 为不透明短期凭据，绑定具体任务/子项与允许的快照对象；正常、无效、过期、跨快照的 key 均不得越权；不得以字符串拼接 SQL 或开放任意 SQL 数据集直连业务库；快照 24 小时清理，不作为库存/业务表。
+6. **快照按任务授权与生命周期**：`snapshot_key` 为不透明短期凭据（32 位小写十六进制），绑定具体任务/子项、货主范围与允许的快照对象；正常、无效、过期、跨快照的 key 均不得越权；不得以字符串拼接 SQL 或开放任意 SQL 数据集直连业务库；24 小时按 UTC 精确到期（+23:59 有效、+24:00 过期），到期由启动/周期维护任务清理临时 key 与文件。**任务历史与业务快照副本和 24h 临时 key 生命周期解耦**：每项同时保留持久业务快照副本（内部不透明 key，永不下发 Jimu/浏览器），供超过 24h 的补打/历史重印原样复制；不得用当前数据替代原业务快照；不作为库存/业务表。
 
 模板版本不可变：`print_template_versions` 存目标实例数值 `report_id`、数据合同版本、纸张/格式、定义指纹、图片依赖 hash、发布人/时间和是否停用；**已发布模板不原地改版**，新版复制为新 `report_id` 后检查并发布新版本，旧任务与补打仍指向原发布版本；目标模板内容变化或指纹不符时停止新任务并给中文提示，旧版本继续供历史任务重印（不声称 WMS 能恢复积木中不存在的旧版式）。旧「编辑模板 = version+1」「按 `report_code` 存版本」被 §16 取代。别名只在「打印」与「导出模板」生效——页面、库存、报表、明细数据导出始终用内部名，不得因为配了别名而改显示。
 
@@ -445,7 +445,7 @@ docs/references/print-templates/
 | PUT /api/v1/print/settings | admin：更新工作台 HTTPS 地址、超时、默认份数等 UI 值；脱敏审计；不接受 Token/内部导出地址/只读账号 |
 | POST /api/v1/print/settings/test | admin：**分开返回四类**检查结果（WMS→Jimu、Jimu→只读数据源、管理员浏览器→工作台、中文字段目录）与中文原因；不创建正式打印任务 |
 | GET /api/v1/print/buttons | 登录用户：返回 13 个入口的中文用途、动作、目标类型与实际可用状态；不暴露内部 key 给界面显示；预留 `billing_statement` 不在 B9 返回可配置项 |
-| GET /api/v1/print/templates | 登录用户：按入口/货主返回已启用模板、中文名、格式、纸张、已声明能力与发布版本；不回内部连接地址或 Token |
+| GET /api/v1/print/templates | 登录用户：按入口/货主返回已启用模板、中文名、格式、纸张、已声明能力与发布版本；**业务视图未传 `ownerCode` 只返回通用模板（`owner_code IS NULL`），传 `ownerCode` 才返回通用+该货主专用**；`manage` 仅 admin；不回内部连接地址或 Token |
 | POST /api/v1/print/templates/validate | admin：临时报表 ID、用途、合成样例；检查目标实例 reportId 存在、字段差异、格式、纸张、图片依赖；无发布、无正式任务 |
 | POST /api/v1/print/templates | admin：保存停用模板；用途必须在 13 入口注册表内，货主显式选择或明确通用；审计 |
 | POST /api/v1/print/templates/:id/publish | admin：检查通过后冻结 reportId、模板指纹、数据合同版本、纸张/格式，产生发布版本；发布审计 |
@@ -455,10 +455,10 @@ docs/references/print-templates/
 | POST /api/v1/print/jobs/:id/retry | 登录用户：只重试失败子项，复用原冻结快照/发布版本；新 attempt，成功项不重复生成，不计补打 |
 | POST /api/v1/print/jobs/:id/reprints | 登录用户：新建补打关联任务，必填原因/备注，复用原业务快照与模板发布版本 |
 | POST /api/v1/print/jobs/:id/cancel | 登录用户：请求停止后续子项（`cancel_requested`），当前请求完成后停止 |
-| GET /api/v1/print/jobs | 登录用户：按任务或单据聚合两视图；按角色和权限过滤 |
+| GET /api/v1/print/jobs | 登录用户：按任务或单据聚合两视图；`view=tasks` 的 `total` 为任务数、`items` 为当前页任务；`view=documents` 按 `(item_type,target_label)` 聚合最新任务，`total` 为单据/目标数，`page/pageSize` 作用于聚合结果、`items` 为空数组；按角色和权限过滤 |
 | GET/POST/PUT /api/v1/print/aliases | 登录用户读取、admin 写入：按 ownerCode + objectType 查询；唯一键校验 |
 | POST /api/v1/print/aliases/import/preview | admin：全表校验，返回行号与中文问题；**不写生效别名** |
-| POST /api/v1/print/aliases/import/commit | admin：带预览指纹一次性提交，整批原子写入并审计；指纹失效/过期给中文原因 |
+| POST /api/v1/print/aliases/import/commit | admin：`previewToken` 与 `fingerprint` 均必填；缺省/格式错指纹 422 中文、与预览不符 409；带预览指纹一次性提交，整批原子写入并审计；指纹失效/过期给中文原因 |
 | GET /api/v1/print/aliases/template | 登录用户：下载别名导入模板（XLSX） |
 
 - 所有接口要求登录态；写操作按角色（admin 配置/发布/别名；operator 使用已启用模板与查看/下载有权记录）；**不新增权限点/角色**。
@@ -543,3 +543,5 @@ docs/references/print-templates/
 修订记录：2026-12-11 P11 requirements 门禁（只改文档，未实现）：在 §10 开头登记 **P11 排除**——打印配置/B9 不在 P11「资料与配置」批实现，不新增 `/print-config` 路由/侧栏项/API/表/占位页，不并入业务配置/业务字典；P11 只落地基础资料/业务配置/条码目录 3 项；B9 另批登记（届时侧栏 22→23、路由 39→40，C17 例外不变）。§1–§13 设计锁定与验收不变；依据 `DECISION_LOG` P11-1/P11-20、`MASTER_CONFIG_TEAM_ALIGNMENT` §6.2。
 
 修订记录：2026-12-19 B9 requirements 回写（**只改 docs，未实现、未改代码/测试/迁移、未跑完整 test/E2E/L3、未合并/push**）：按用户 2026-12-19 已确认的 `PRINT_DESIGN_PROPOSAL` §16 与 `DECISION_LOG` B9C-1/B9-1…，把本文件收敛为 B9 生效规格：①13 个入口注册表（含六报表模板导出、月单重印）与预留 `billing_statement`；②360px 面板桌面 hover/focus/click、触摸点击、指针移入不关闭、Esc/外部点击/再点击关闭；③1–2 张单据同步、3 张及以上与报表/月单一律异步；④失败重试复用原任务，补打新建关联任务并必填原因；⑤角色 admin/operator，不新增权限点/角色（旧 `print.design.open`/单用户被取代）；⑥连接安全：仅部署密钥/服务器配置保存内部导出地址、Token、只读数据库账号，浏览器不录入/不回显，四类连接检查分开报告；⑦模板发布版本：已发布不原地改，复制新 reportId 后发布，指纹/内容变化停止新任务、旧版供历史重印；⑧别名校验预览不写生效值、带指纹一次性提交整批原子写入；⑨新增 `print_jobs`/`print_job_items`/`print_job_attempts`/`print_job_snapshots`/`print_template_versions` 最小模型与 `POST /print/jobs` 三类 payload、重试/补打/取消接口；⑩验收改为指向新增 `PRINT_B9_ACCEPTANCE.md`（B9-A01…A15），原 1–27 条冲突项标明被 §16 取代；⑪计数基线 40/15/23/7 → B9 目标 41/15/24/7，迁移基线 062、下一号 063 待 B9-1 重核；⑫B9 首期不计费但注册表/任务可扩展；验证层级 L0/L1/L2，不单独执行 L3（四组 L2 后统一 L3）。B9-0 已授权并行验证，状态与退出条件见 `PRINT_B9_ACCEPTANCE.md` §2；**本修订不表示 B9-0 或 B9 已通过**。
+
+修订记录：2026-12-19 B9-2V 修复回写（V-01…V-08，**B9-0 仍未通过、不等于 B9 验收**）：①`expires_at` 按 UTC 显式解析，24h 边界为 +23:59 有效、+24:00 过期；②任务历史/业务快照副本与 24h 临时 `snapshot_key`/文件生命周期解耦，补打/历史重印复用原业务快照副本与原模板发布版本，超 24h 仍可补打；③打印服务启动即注册统一维护任务（默认 10 分钟，可配置）周期清理过期临时 key 与文件并置 `expired`，不依赖访问；④报表模板导出别名按每行 owner 解析并冻结（明细行以行 id 关联 `stock_journal.owner_code`；库龄/周转率仅在单一货主筛选时套用该货主别名）；⑤别名导入提交 `fingerprint` 必填并始终比对（缺省 422 中文、不符 409）；⑥模板业务列表未传 `ownerCode` 仅返回通用模板；⑦Jimu 响应不再接受空 `Content-Type`（真实 Jimu 已返回明确 PDF/XLSX MIME）；⑧`GET /print/jobs` 明确 tasks/documents 的 `total`、分页与 `items` 语义。**B9-0 未通过、真实 Jimu/PDF/XLSX 联调未验证，不写通过。**

@@ -62355,7 +62355,8 @@
                   }
                 },
                 "required": [
-                  "previewToken"
+                  "previewToken",
+                  "fingerprint"
                 ],
                 "type": "object"
               }

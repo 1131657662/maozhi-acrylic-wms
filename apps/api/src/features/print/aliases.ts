@@ -332,6 +332,10 @@ export async function commitAliasImport(
   actor: Actor,
 ): Promise<PrintAliasImportCommit> {
   await requirePrint(db);
+  const rawFingerprint =
+    raw && typeof raw === 'object' ? (raw as { fingerprint?: unknown }).fingerprint : undefined;
+  if (typeof rawFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(rawFingerprint))
+    throw new AppError('PRINT_ALIAS_FINGERPRINT_REQUIRED', PRINT_TEXT.aliasFingerprintRequired, 422);
   const input = printAliasImportCommitInputSchema.parse(raw ?? {});
   return db.transaction(async (tx) => {
     const preview = await tx.get('SELECT * FROM print_alias_import_previews WHERE token=?', [input.previewToken]);
@@ -340,7 +344,7 @@ export async function commitAliasImport(
       !preview ||
       preview.consumed_at != null ||
       Date.parse(String(preview.expires_at).replace(' ', 'T') + 'Z') <= now ||
-      (input.fingerprint && String(preview.fingerprint) !== input.fingerprint)
+      String(preview.fingerprint) !== input.fingerprint
     )
       throw new AppError('PRINT_ALIAS_PREVIEW_EXPIRED', PRINT_TEXT.aliasPreviewExpired, 409);
     if (Number(preview.valid) !== 1) throw new AppError('PRINT_ALIAS_IMPORT_INVALID', PRINT_TEXT.aliasImportInvalid, 422);

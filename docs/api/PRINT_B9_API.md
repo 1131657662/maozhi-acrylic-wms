@@ -37,7 +37,7 @@
 模板绑定字段：`name`（模板菜单项名称）、`buttonKey`（13 入口之一，来自注册表）、`ownerCode`（显式货主或 `null` 通用）、`reportId`（目标积木实例**数值** ID）、`outputFormat`（`pdf`/`xlsx`/`both`；报表入口仅接受 `xlsx`/`both`，单据与月单仅 `pdf`/`both`）、`paper`。
 
 - `reportId` 是十进制字符串（真实 Jimu 19 位雪花 ID 超出 JS 安全整数；输入可传数字或纯数字字符串，输出/落库均为字符串）。传来源 code、旧 ID 或非数字返回中文 422/检查失败。
-- `GET /print/templates?buttonKey=&ownerCode=&scope=business|manage`：`business`（默认，登录用户）只返回已启用且已发布模板，并按 `ownerCode` 过滤 `owner_code IS NULL OR owner_code=?`；`manage` 仅 admin，返回全部（含停用）。模板返回 `{ id, name, buttonKey, buttonLabel, purpose, ownerCode, ownerName, ownerScope: 'owner'|'common', reportId, outputFormat, paper, enabled, published, publishedVersion, publishedAt, capabilities: { showOwnerName, showConsigneeName }, updatedAt }`。
+- `GET /print/templates?buttonKey=&ownerCode=&scope=business|manage`：`business`（默认，登录用户）只返回已启用且已发布模板；**未传 `ownerCode` 时只返回通用模板（`owner_code IS NULL`）**，传 `ownerCode` 时返回 `owner_code IS NULL OR owner_code=?`（不枚举其他货主专用模板名称）；`manage` 仅 admin，返回全部（含停用）。模板返回 `{ id, name, buttonKey, buttonLabel, purpose, ownerCode, ownerName, ownerScope: 'owner'|'common', reportId, outputFormat, paper, enabled, published, publishedVersion, publishedAt, capabilities: { showOwnerName, showConsigneeName }, updatedAt }`。
 - `POST /print/templates/validate`：入参 `{ buttonKey, ownerCode, reportId, outputFormat, paper }`，返回 `{ passed, checks: [{ key: 'report'|'fields'|'format'|'paper'|'image'|'owner', label, passed, message }], fingerprint, dataContract: 'b9-1', imageDependencyHash }`。**预览不写模板、不建任务**。检查失败以中文列出原因（字段缺口列出缺少的中文名）。
 - `POST /print/templates`：保存为**停用**模板，写审计；`GET /print/templates/:id` 未提供独立路径，使用列表返回。
 - `PUT /print/templates/:id`：未发布模板可改绑定字段；**已发布模板绑定字段（入口/货主/报表 ID/格式/纸张）不可原地修改** → 409 `PRINT_TEMPLATE_PUBLISHED_READONLY`；仅可改 `name` 与 `enabled`。未发布模板 `enabled=true` → 422 `PRINT_TEMPLATE_NOT_PUBLISHED`。
@@ -93,7 +93,7 @@
 **校验（服务端二次校验）**：
 
 - 单据：入口与模板匹配、模板启用且已发布、目标指纹一致；同货主（跨货主 422 `PRINT_MIXED_OWNER`）；单据存在；入库仅 `posting_state=confirmed`；出库列表/详情仅 `confirmed/partially_shipped/short_closed`，拣货任务仅 `open/partially_shipped`（`frozen` 不允许）；`outbound.trip.delivery-note.print` 必须带明确趟次、且趟次 `status=confirmed` 且属于该单；出库列表/详情/任务不使用计划量冒充实发（计划量与已确认实发分列）；手持终端/历史单通过出库状态与业务字段约束（当前库无独立手持终端标记，沿用既有出库状态/来源约束）。
-- 报表：`query` 按对应报表参数 schema 严格解析（不接受任意 SQL/URL）；`viewToken` 与当前视图/快照校验，变化返回 409 `PRINT_VIEW_CHANGED`；`selected` 的 id/token 必须匹配（409 `PRINT_REPORT_SELECTION`）；范围行数上限 100,000（超限 422 `PRINT_REPORT_TOO_LARGE`，不截断）；空范围 422 `PRINT_REPORT_EMPTY`。`owner` 支持多货主（逗号分隔）；`owner_scope_snapshot` 保存 `{ mode: 'single'|'multi'|'all', owners: [{ code, name }], ownerCodes }`，不会用单值 `owner_code` 过滤报表。
+- 报表：`query` 按对应报表参数 schema 严格解析（不接受任意 SQL/URL）；`viewToken` 与当前视图/快照校验，变化返回 409 `PRINT_VIEW_CHANGED`；`selected` 的 id/token 必须匹配（409 `PRINT_REPORT_SELECTION`）；范围行数上限 100,000（超限 422 `PRINT_REPORT_TOO_LARGE`，不截断）；空范围 422 `PRINT_REPORT_EMPTY`。`owner` 支持多货主（逗号分隔）；`owner_scope_snapshot` 保存 `{ mode: 'single'|'multi'|'all', owners: [{ code, name }], ownerCodes }`，不会用单值 `owner_code` 过滤报表。**别名按每行所属货主解析并冻结进报表模板导出数据**：收发存汇总/库存流水/盘点差异用行内 `ownerCode`；出入库明细行无 `ownerCode`，以行 `id` 关联 `stock_journal.owner_code`（单货主筛选时回退到该货主）；库龄/周转率按仓库+商品聚合且行内无货主，仅当筛选恰为单一货主时套用该货主别名，多货主/全部时不猜测（避免把某货主叫法套到混合行）；当前六报表无客户列，故不涉及客户别名。
 - 月单：只读指定版本落库快照（`monthly_statements`/`lines`/`changes`），不联当前主数据、不重算、不套用当前别名；请求原因必填；写入 `statement.print` 审计（`after.period/version/reason`）；停用货主历史版本仍可重印。
 - 预留 `billing_statement` 422。
 
@@ -113,11 +113,12 @@
 - `GET /print/jobs/:id/file`：仅当任务为 `succeeded/partial/cancelled` 且 `file.state='ready'` 时返回文件原件（PDF `application/pdf`、XLSX `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`）；`cancel_requested` 或执行中 409 `PRINT_FILE_NOT_READY`；文件过期（24h）返回 410 `PRINT_FILE_EXPIRED`（中文「文件已过期，记录仍保留，可按原因发起补打」），同时把文件状态置 `expired` 并删除临时文件，任务/子项/尝试记录保留；文件缺失/校验失败 409 `PRINT_FILE_MISSING`。
 - `GET /print/jobs?view=tasks|documents&page=&pageSize=&jobType=&status=&format=&ownerCode=&keyword=` →
   - `view=tasks`（默认）：`items: PrintJobSummary[]`（不含 items 列表，含计数与文件摘要）；
-  - `view=documents`：`documentItems: [{ targetType, targetLabel, latestJobId, latestJobNo, jobType, jobTypeLabel, buttonLabel, templateName, ownerNames, format, status, statusLabel, reprintNo, reprintReasonLabel, createdAt, operatorName, file }]`（按业务对象取最新一条任务）；`items` 仍返回当前页任务摘要（与筛选一致）。
+  - `view=documents`：按 `(item_type, target_label)` 聚合最新一条任务，返回 `documentItems: [{ targetType, targetLabel, latestJobId, latestJobNo, jobType, jobTypeLabel, buttonLabel, templateName, ownerNames, format, status, statusLabel, reprintNo, reprintReasonLabel, createdAt, operatorName, file }]`；**`total` 为聚合后的单据/目标总数，`page`/`pageSize` 作用于聚合结果，`documentItems` 仅当前页；`items` 固定为空数组**。
+  - `view=tasks`：**`total` 为任务总数，`items` 为当前页任务摘要；`documentItems` 固定为空数组**。
   - operator 仅本人任务；admin 全部。
 - `POST /print/jobs/:id/retry`：仅 `failed`/`partial` 任务且有失败子项；复用原 `jobId`、原快照、原模板版本，只把失败子项重置为 `waiting`、写新的 `print_job_attempts`（`retry_no` 递增），成功项不重跑、不重复调用积木；不计补打。**202** `{ jobId, jobNo, status:'waiting', ... }`。可选 `Idempotency-Key`（同键同 jobId 重放返回首次受理结果）。没有失败项/状态不符 → 409 `PRINT_JOB_NOT_RETRYABLE`。
 - `POST /print/jobs/:id/cancel`：`waiting/running` → `cancel_requested`；当前积木请求完成后停止后续子项，未开始子项置 `cancelled`，已生成项保留并合并可下载，最终状态 `cancelled`。已结束任务 409 `PRINT_JOB_NOT_CANCELLABLE`。返回任务详情。可选 `Idempotency-Key`。
-- `POST /print/jobs/:id/reprints`：必须带 `Idempotency-Key`；请求体 `{ reason: 'lost'|'damaged'|'customer_request'|'other', note? }`（`other` 必须带备注）。仅 `succeeded/partial` 原任务可补打（失败任务用重试）；创建**新任务**：`parent_job_id` 指向原任务、`reprint_no` 递增、`reprint_reason/note` 记录；复用原业务快照、`display_snapshot`、`options_snapshot` 与原模板版本（月单从版本快照重建，不重算）；公共打印信息写 `补打标记=是`、`补打次数=N`、`补打原因`、`水印文案=补打 · 第 N 次 · 原因`。新任务按原任务类型同规则返回：单据 1–2 张同步 200 文件，其余 202 `{ jobId, ... }`。原任务不被改写。幂等重放返回同一补打任务。
+- `POST /print/jobs/:id/reprints`：必须带 `Idempotency-Key`；请求体 `{ reason: 'lost'|'damaged'|'customer_request'|'other', note? }`（`other` 必须带备注）。仅 `succeeded/partial` 原任务可补打（失败任务用重试）；创建**新任务**：`parent_job_id` 指向原任务、`reprint_no` 递增、`reprint_reason/note` 记录；复用原业务快照、`display_snapshot`、`options_snapshot` 与原模板版本（月单从版本快照重建，不重算）；公共打印信息写 `补打标记=是`、`补打次数=N`、`补打原因`、`水印文案=补打 · 第 N 次 · 原因`。新任务按原任务类型同规则返回：单据 1–2 张同步 200 文件，其余 202 `{ jobId, ... }`。原任务不被改写。幂等重放返回同一补打任务。**临时快照 key 超过 24h 或已被清理后仍可补打**：补打从任务的持久业务快照副本（WMS 内部保留，不随 24h 清理）复制到新任务的新临时 key，不退回当前业务数据。
 
 ### 4.3 状态 / 错误
 
@@ -132,7 +133,7 @@
 - `GET /print/aliases?ownerCode=&objectType=` → `{ items: [{ ownerCode, ownerName, objectType, objectTypeLabel, objectCode, objectName, alias, enabled, updatedAt }] }`（`objectCode` 仅数据层/接口使用，界面不展示；`objectName` 为内部对象名称）。
 - `POST /print/aliases` / `PUT /print/aliases`（admin）：`{ ownerCode, objectType: 'warehouse'|'customer'|'product', objectCode, alias, enabled? }`。唯一键 `(ownerCode, objectType, objectCode)`；重复新增 409 `PRINT_ALIAS_DUPLICATE`；编辑不存在 404 `PRINT_ALIAS_NOT_FOUND`；审计 `print.alias.save`。`objectCode`：仓库/客户编码；商品为 `master_products.id`（UUID）或其 `code` 均可（服务端归一为商品 id）。
 - `POST /print/aliases/import/preview`（admin）：`{ ownerCode, objectType, rows: [{ objectCode?, objectName?, alias, enabled? }] }`（1–1000 行；对象标识与名称至少一项；名称歧义须填标识）。返回 `{ previewToken, fingerprint, valid, expiresAt, rows: [{ rowNo, objectCode, objectName, alias, enabled, action:'create'|'update'|'noop'|'error', issues }], issues }`。**预览不写生效别名**，只写临时预览表（15 分钟有效）。
-- `POST /print/aliases/import/commit`（admin）：`{ previewToken, fingerprint? }`；事务内复核对象仍存在、预览未过期/未使用、指纹一致；整批原子 upsert 并审计 `print.alias.import`；返回 `{ applied, created, updated, unchanged }`。无效/已用/过期 → 409 `PRINT_ALIAS_PREVIEW_EXPIRED`；校验失败整版不生效 422 `PRINT_ALIAS_IMPORT_INVALID`。
+- `POST /print/aliases/import/commit`（admin）：`{ previewToken, fingerprint }`（**二者均必填**；缺省/格式错指纹 → 422 `PRINT_ALIAS_FINGERPRINT_REQUIRED` 中文）；事务内复核对象仍存在、预览未过期/未使用、指纹一致（不符 → 409 `PRINT_ALIAS_PREVIEW_EXPIRED`）；整批原子 upsert 并审计 `print.alias.import`；返回 `{ applied, created, updated, unchanged }`。无效/已用/过期 → 409 `PRINT_ALIAS_PREVIEW_EXPIRED`；校验失败整版不生效 422 `PRINT_ALIAS_IMPORT_INVALID`。
 - `GET /print/aliases/template`：XLSX 模板（列：对象标识、对象名称、对外叫法、是否启用 + 填写说明）。
 - 别名只影响打印与模板导出快照；页面/库存/报表/明细导出不变。历史任务用 `display_snapshot`，改别名不回写。
 
@@ -142,13 +143,13 @@
 
 - **请求构造（B9-0 F-12）**：逐项调用 `GET /jmreport/exportReport?exportParams=<JSON 数组>`；数组元素 `{ reportId（字符串）, exportType: 'pdf'|'excel', fileName, sheetId:'', queryParam: { snapshot_key } }`；由 `URLSearchParams` 单层编码（禁止双重编码）；Token 仅放 `X-Access-Token` 请求头，不入 URL/日志；不使用 Jimu 多报表 ZIP（F-05：全有或全无）。
 - **元信息（B9-0 E8）**：`GET /jmreport/get/{reportId}` 确认目标报表存在并读取 `jsonStr`/`printConfig`；中文字段/图片依赖元数据缺口由 B9-5 适配（F-07/F-08），字段缺失时模板检查 fail closed 并中文列出。
-- **响应校验（F-04/F-06/E6）**：状态码非 2xx 分类映射；MIME 与文件签名+非空双校验（PDF 允许 `application/pdf`、`application/vnd.ms-pdf`、`application/octet-stream`；XLSX 允许 OOXML/`application/vnd.ms-excel`/`application/octet-stream`；HTML/JSON/空体/错类型一律失败）；通过后 WMS 统一以 `application/pdf` 或 XLSX MIME 输出。Jimu 原始错误/SQL/DB 用户名/表名/地址绝不透传。
-- **快照 key（F-03/E4）**：`snapshot_key` 固定 **32 位小写十六进制**（`^[a-f0-9]{32}$`），由 WMS `randomBytes(16)` 生成；读取/构造 Jimu 请求前做白名单校验；快照绑定 `job_id`/`item_id`/所属货主范围/有效期；`readSnapshot` 校验任务、子项、货主、允许数据集与过期（无效/过期 404 中文；跨任务/跨子项/跨货主/跨数据集 403）；24 小时后 `cleanupExpiredSnapshots` 物理删除；不以当前数据替代过期快照。**残余风险**：Jimu 2.3.0 SQL 数据集对 `${snapshot_key}` 是转义字符串替换而非 prepared binding（E4 已记录）；因此 WMS 侧必须保持 32-hex 白名单 + 只读数据源最小权限 + 不开放任意 SQL 数据集直连业务库。是否改用 Jimu API 数据集仍待 B9-5/用户决定。
+- **响应校验（F-04/F-06/E6）**：状态码非 2xx 分类映射；MIME 与文件签名+非空双校验（PDF 允许 `application/pdf`、`application/vnd.ms-pdf`、`application/octet-stream`；XLSX 允许 OOXML/`application/vnd.ms-excel`/`application/octet-stream`；**空/缺失 Content-Type、HTML/JSON/空体/错类型一律失败**，真实 Jimu 2.3.0 已返回明确 PDF/XLSX MIME）；通过后 WMS 统一以 `application/pdf` 或 XLSX MIME 输出。Jimu 原始错误/SQL/DB 用户名/表名/地址绝不透传。
+- **快照 key 与持久业务副本（F-03/E4、V-01/V-02/V-03）**：`snapshot_key` 固定 **32 位小写十六进制**（`^[a-f0-9]{32}$`），由 WMS `randomBytes(16)` 生成；读取/构造 Jimu 请求前做白名单校验；快照绑定 `job_id`/`item_id`/所属货主范围/有效期；`readSnapshot` 校验任务、子项、货主、允许数据集与过期（无效/过期 404 中文；跨任务/跨子项/跨货主/跨数据集 403；**到期时间按 UTC 显式解析**，24h 精确边界：+23:59 通过、+24:00 过期）。每个子项同时写一份**持久业务快照副本**（独立 32-hex 内部 key，存 `print_job_snapshots`、到期 9999-12-31；只存 `target_ref_json` 内部引用，永不下发 Jimu/浏览器），供超过 24h 的补打/历史重印复制；24h 清理只删除过期临时 key 行与文件，任务历史、尝试记录、持久业务副本永久保留；不以当前数据替代过期快照。**清理（V-02）**：打印服务启动即注册统一维护任务（`startPrintMaintenance`，默认 10 分钟，可用服务器环境 `PRINT_MAINTENANCE_INTERVAL_MS` 调整），立即并周期性清理过期临时快照、过期临时文件并置 `file_state='expired'`，不依赖用户访问；创建任务时也会顺带执行一次。**残余风险**：Jimu 2.3.0 SQL 数据集对 `${snapshot_key}` 是转义字符串替换而非 prepared binding（E4 已记录）；因此 WMS 侧必须保持 32-hex 白名单 + 只读数据源最小权限 + 不开放任意 SQL 数据集直连业务库。是否改用 Jimu API 数据集仍待 B9-5/用户决定。
 - **数据集保存**：WMS 不调用 Jimu `saveDb`/`saveReport`，避免 B9-0 F-01（重复 saveDb 生成多行数据集导致导出 500）；模板设计与复制由管理员在隔离/目标实例完成，WMS 只登记并校验 `reportId` 与指纹。
 - **版本/新 reportId（F-11）**：如使用 Jimu `reportCopy`，需从列表查询确认新 reportId 后再在 WMS 新建模板发布；WMS 不伪造 code/ID。
 
 ## 7. 其他边界
 
-- 临时文件目录：默认 `.local/print-files/<数据库名>`（测试可注入隔离目录）；文件名仅由服务端 UUID 与格式生成，不接受用户路径；下载再次校验 hash/签名/大小/过期。24h 后只删文件、保留任务历史。
+- 临时文件目录：默认 `.local/print-files/<数据库名>`（测试可注入隔离目录）；文件名仅由服务端 UUID 与格式生成，不接受用户路径；下载再次校验 hash/签名/大小/过期与 UTC 解析的过期时间。24h 后由维护任务（或创建任务时）删除临时文件并置 `expired`，保留任务历史；过期后补打/重印读取持久业务快照副本。
 - 首期不实现计费/简易打印降级任务（`fallbackEnabled` 仅保存设置）；不新增第二种打印入口；报表与单据模板入口严格分离。
 - 测试与证据：`npx tsx --test apps/api/tests/print-b9.test.ts apps/api/tests/print-migration.test.ts`（Fake Jimu，覆盖 B9-0 失败模式）；真实 Jimu 联调与 PDF/XLSX 实物验收待 B9-5，不在本文件声明通过。

@@ -145,6 +145,8 @@ export async function listTemplates(db: Database, rawQuery: unknown, role: 'admi
   const values: string[] = [];
   if (query.scope === 'business') {
     where.push('t.enabled=1 AND t.published_version_id IS NOT NULL');
+    // V-06：业务视图未传 ownerCode 时只返回通用模板，避免枚举其他货主专用模板名称。
+    if (!query.ownerCode) where.push('t.owner_code IS NULL');
   }
   if (query.buttonKey) {
     where.push('t.button_key=?');

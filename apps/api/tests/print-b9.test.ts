@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import ExcelJS from 'exceljs';
 import {
   PRINT_TEXT,
   catalogRequiredFields,
+  printJobListSchema,
   printJobSchema,
   reportDetailsSchema,
   statementGenerateResponseSchema,
@@ -28,7 +30,9 @@ import {
   type JimuExportResult,
   type JimuReportInfo,
 } from '../src/features/print/jimu.ts';
-import { cleanupExpiredSnapshots, readSnapshot } from '../src/features/print/snapshots.ts';
+import { cleanupExpiredSnapshots, readSnapshot, utcMillis } from '../src/features/print/snapshots.ts';
+import { createPrintContext } from '../src/features/print/runtime.ts';
+import { runPrintMaintenance, startPrintMaintenance } from '../src/features/print/jobs.ts';
 import type { Database } from '../src/db/mysql.ts';
 
 const origin = 'http://127.0.0.1:5173';
@@ -157,7 +161,7 @@ async function setup() {
     await dispose();
     await rm(filesRoot, { recursive: true, force: true }).catch(() => undefined);
   };
-  return { db, app, jimu, admin, send, dispose: disposeAll };
+  return { db, app, jimu, admin, send, filesRoot, dispose: disposeAll };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -191,14 +195,17 @@ async function publishTemplate(
   return { id, version: published.body.data.version as number };
 }
 
-async function createInbound(c: Setup, overrides: { ownerCode?: string; packages?: number; confirm?: boolean } = {}) {
+async function createInbound(
+  c: Setup,
+  overrides: { ownerCode?: string; packages?: number; confirm?: boolean; productCode?: string } = {},
+) {
   const created = await c.send(c.admin, '/inbound', {
     ownerCode: overrides.ownerCode ?? 'DEMO-SUPPLIER',
     warehouseCode: 'DEMO-WH',
     businessDate: '2026-12-19',
     lines: [
       {
-        productCode: 'ACR-032',
+        productCode: overrides.productCode ?? 'ACR-032',
         packages: overrides.packages ?? 2,
         weightGrams: (overrides.packages ?? 2) * 300000,
       },
@@ -1085,6 +1092,7 @@ test('B9 打印别名：唯一键、两段式预览不写/指纹原子提交、�
     assert.deepEqual(await c.db.all('SELECT * FROM print_aliases ORDER BY object_code'), aliasesBefore);
     const invalidCommit = await c.send(c.admin, '/print/aliases/import/commit', {
       previewToken: invalidPreview.body.data.previewToken,
+      fingerprint: invalidPreview.body.data.fingerprint,
     });
     assert.equal(invalidCommit.status, 422);
     assert.equal(invalidCommit.body.code, 'PRINT_ALIAS_IMPORT_INVALID');
@@ -1110,6 +1118,14 @@ test('B9 打印别名：唯一键、两段式预览不写/指纹原子提交、�
     });
     assert.equal(explicit.body.data.valid, true, JSON.stringify(explicit.body));
     const fingerprint = explicit.body.data.fingerprint as string;
+    assert.deepEqual(await c.db.all('SELECT * FROM print_aliases ORDER BY object_code'), aliasesBefore);
+    // V-05：预览指纹必填并始终比对；缺省给中文 422，不写入。
+    const missingFingerprint = await c.send(c.admin, '/print/aliases/import/commit', {
+      previewToken: explicit.body.data.previewToken,
+    });
+    assert.equal(missingFingerprint.status, 422, JSON.stringify(missingFingerprint.body));
+    assert.equal(missingFingerprint.body.code, 'PRINT_ALIAS_FINGERPRINT_REQUIRED');
+    assert.ok(missingFingerprint.body.message.includes('预览指纹'));
     assert.deepEqual(await c.db.all('SELECT * FROM print_aliases ORDER BY object_code'), aliasesBefore);
     const wrongFingerprint = await c.send(c.admin, '/print/aliases/import/commit', {
       previewToken: explicit.body.data.previewToken,
@@ -1434,6 +1450,13 @@ test('B9 Jimu 客户端契约：F-12 exportParams 单层编码、F-04 MIME+签�
     message: '',
   });
   assert.equal(validateJimuResponse('pdf', pdf, 'application/pdf;charset=utf-8').ok, true);
+  // V-07：真实 Jimu 已返回明确 MIME；空/缺失/纯空白 Content-Type 不再降级通过，按 MIME 校验失败。
+  for (const missing of [null, '', '   ']) {
+    const noMime = validateJimuResponse('pdf', pdf, missing);
+    assert.equal(noMime.ok, false);
+    assert.equal(noMime.code, 'PRINT_FILE_MIME_INVALID');
+  }
+  assert.equal(validateJimuResponse('xlsx', await fakeXlsx(), null).code, 'PRINT_FILE_MIME_INVALID');
   const htmlMime = validateJimuResponse('pdf', pdf, 'text/html');
   assert.equal(htmlMime.ok, false);
   assert.equal(htmlMime.code, 'PRINT_FILE_MIME_INVALID');
@@ -1449,4 +1472,415 @@ test('B9 Jimu 客户端契约：F-12 exportParams 单层编码、F-04 MIME+签�
   assert.equal(validateJimuResponse('xlsx', xlsx, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=utf-8').ok, true);
   assert.equal(validateJimuResponse('xlsx', xlsx, 'application/pdf').ok, false);
   console.log('PRINT_B9 jimu_export_params=single_encode ok mime_signature=ok snapshot_key=32hex');
+});
+
+test('B9 repair V-01/V-02/V-03：UTC TTL 边界、持久业务快照、超 24h 补打、周期清理', async () => {
+  const c = await setup();
+  try {
+    const inbound = await createInbound(c);
+    const template = await publishTemplate(c, {
+      name: '入库单修复验证',
+      buttonKey: 'inbound.detail.print',
+      ownerCode: null,
+      reportId: 2101,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    const jobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'inbound.detail.print',
+        templateId: template.id,
+        documentIds: [inbound],
+        format: 'pdf',
+      });
+    assert.equal(jobRes.status, 200, JSON.stringify(jobRes.body));
+    const jobId = String(jobRes.headers['x-print-job-id']);
+    const job = await waitJob(c.admin, jobId);
+    assert.equal(job.status, 'succeeded');
+    const item = await c.db.get('SELECT id,snapshot_key,target_ref_json FROM print_job_items WHERE job_id=?', [jobId]);
+    const targetRef = (
+      typeof item!.target_ref_json === 'string' ? JSON.parse(item!.target_ref_json) : item!.target_ref_json
+    ) as { durableSnapshotKey?: string };
+    const tempKey = String(item!.snapshot_key);
+    const durableKey = String(targetRef.durableSnapshotKey ?? '');
+    assert.match(tempKey, /^[a-f0-9]{32}$/);
+    assert.match(durableKey, /^[a-f0-9]{32}$/);
+    assert.notEqual(durableKey, tempKey);
+    const tempRow = await c.db.get(
+      'SELECT created_at,expires_at FROM print_job_snapshots WHERE snapshot_key=? ORDER BY dataset,row_no LIMIT 1',
+      [tempKey],
+    );
+    const durableRow = await c.db.get(
+      'SELECT expires_at FROM print_job_snapshots WHERE snapshot_key=? ORDER BY dataset,row_no LIMIT 1',
+      [durableKey],
+    );
+    assert.equal(String(durableRow?.expires_at), '9999-12-31 23:59:59.000');
+    const createdMs = utcMillis(tempRow?.created_at);
+    const expiresMs = utcMillis(tempRow?.expires_at);
+    assert.equal(expiresMs - createdMs, 24 * 3600_000);
+
+    // V-01：在非 UTC（Asia/Shanghai）进程时区下，UTC 墙钟按 UTC 解析；+23:59 通过、+24:00 过期。
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      assert.notEqual(Date.parse(String(tempRow?.expires_at)), expiresMs, '本地时区解析应与 UTC 不同，测试才有效');
+      const at2359 = await readSnapshot(c.db, tempKey, { jobId, itemId: String(item!.id), now: expiresMs - 60_000 });
+      assert.ok(at2359.WMS_PRINT_INBOUND_HEADER);
+      await assert.rejects(
+        () => readSnapshot(c.db, tempKey, { jobId, itemId: String(item!.id), now: expiresMs }),
+        (error: { code?: string; status?: number }) => error.code === 'PRINT_SNAPSHOT_INVALID' && error.status === 404,
+      );
+      await assert.rejects(
+        () => readSnapshot(c.db, tempKey, { jobId, itemId: String(item!.id), now: expiresMs + 60_000 }),
+        (error: { code?: string; status?: number }) => error.code === 'PRINT_SNAPSHOT_INVALID' && error.status === 404,
+      );
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+
+    // 模拟超过 24h：临时快照与文件均过期；统一维护任务清理临时 key/文件但保留持久业务副本。
+    await c.db.run('UPDATE print_job_snapshots SET created_at=?,expires_at=? WHERE snapshot_key=?', [
+      '2020-01-01 00:00:00.000',
+      '2020-01-02 00:00:00.000',
+      tempKey,
+    ]);
+    await c.db.run('UPDATE print_jobs SET file_expires_at=? WHERE id=?', ['2020-01-01 00:00:00.000', jobId]);
+    await c.db.run('UPDATE print_job_items SET file_expires_at=? WHERE id=?', [
+      '2020-01-01 00:00:00.000',
+      String(item!.id),
+    ]);
+    const ctx = await createPrintContext(c.db, { jimu: c.jimu, filesRoot: c.filesRoot });
+    const maintenance = await runPrintMaintenance(ctx, Date.now() + 25 * 3600_000);
+    assert.ok(maintenance.snapshotsDeleted >= 1);
+    assert.ok(maintenance.jobsExpired >= 1);
+    assert.ok(maintenance.itemsExpired >= 1);
+    assert.equal(
+      await c.db.get('SELECT id FROM print_job_snapshots WHERE snapshot_key=? LIMIT 1', [tempKey]),
+      undefined,
+    );
+    assert.ok(await c.db.get('SELECT id FROM print_job_snapshots WHERE snapshot_key=? LIMIT 1', [durableKey]));
+    const expiredJob = await c.admin.get(`/api/v1/print/jobs/${jobId}`).expect(200);
+    assert.equal(expiredJob.body.data.file.state, 'expired');
+    assert.equal(existsSync(path.join(c.filesRoot, `${jobId}.pdf`)), false);
+
+    // V-03：临时 key 清理/过期后，补打仍从持久业务快照复制，复用原模板发布版本。
+    const reprintRes = await c.admin
+      .post(`/api/v1/print/jobs/${jobId}/reprints`)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({ reason: 'lost' });
+    assert.equal(reprintRes.status, 200, JSON.stringify(reprintRes.body));
+    const reprintId = String(reprintRes.headers['x-print-job-id']);
+    const reprintJob = await waitJob(c.admin, reprintId);
+    assert.equal(reprintJob.status, 'succeeded');
+    assert.equal(reprintJob.parentJobId, jobId);
+    assert.equal(reprintJob.reprintNo, 1);
+    assert.match(String(reprintRes.headers['content-type']), /application\/pdf/);
+    const reprintSnapshot = await snapshotOf(c, reprintId);
+    assert.equal(reprintSnapshot.data.WMS_PRINT_PUBLIC![0]!['补打次数'], 1);
+    assert.equal(
+      reprintSnapshot.data.WMS_PRINT_INBOUND_HEADER![0]!['入库单号'],
+      (await c.db.get('SELECT receipt_no FROM inbound_receipts WHERE id=?', [inbound]))?.receipt_no,
+    );
+    const reprintItem = await c.db.get('SELECT id,target_ref_json FROM print_job_items WHERE job_id=?', [reprintId]);
+    const reprintRef = (
+      typeof reprintItem!.target_ref_json === 'string'
+        ? JSON.parse(reprintItem!.target_ref_json)
+        : reprintItem!.target_ref_json
+    ) as { durableSnapshotKey?: string };
+    assert.match(String(reprintRef.durableSnapshotKey ?? ''), /^[a-f0-9]{32}$/);
+    assert.notEqual(reprintRef.durableSnapshotKey, durableKey);
+
+    // V-02：周期维护任务在无任何打印 API 访问时清理临时快照与文件并置 expired。
+    const inbound2 = await createInbound(c);
+    const job2Res = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'inbound.detail.print',
+        templateId: template.id,
+        documentIds: [inbound2],
+        format: 'pdf',
+      });
+    assert.equal(job2Res.status, 200, JSON.stringify(job2Res.body));
+    const job2Id = String(job2Res.headers['x-print-job-id']);
+    await waitJob(c.admin, job2Id);
+    const item2 = await c.db.get('SELECT id,snapshot_key FROM print_job_items WHERE job_id=?', [job2Id]);
+    const tempKey2 = String(item2!.snapshot_key);
+    await c.db.run('UPDATE print_job_snapshots SET created_at=?,expires_at=? WHERE snapshot_key=?', [
+      '2020-01-01 00:00:00.000',
+      '2020-01-02 00:00:00.000',
+      tempKey2,
+    ]);
+    await c.db.run('UPDATE print_jobs SET file_expires_at=? WHERE id=?', ['2020-01-01 00:00:00.000', job2Id]);
+    await c.db.run('UPDATE print_job_items SET file_expires_at=? WHERE id=?', [
+      '2020-01-01 00:00:00.000',
+      String(item2!.id),
+    ]);
+    const stop = startPrintMaintenance(ctx, 40);
+    const deadline = Date.now() + 3000;
+    let cleaned = false;
+    while (Date.now() < deadline) {
+      const remaining = await c.db.get('SELECT id FROM print_job_snapshots WHERE snapshot_key=? LIMIT 1', [tempKey2]);
+      const state = await c.db.get('SELECT file_state FROM print_jobs WHERE id=?', [job2Id]);
+      if (!remaining && state?.file_state === 'expired') {
+        cleaned = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    stop();
+    assert.equal(cleaned, true, '周期维护应在无访问时清理过期临时快照并置文件 expired');
+    assert.equal(existsSync(path.join(c.filesRoot, `${job2Id}.pdf`)), false);
+
+    // V-03 补充：失败任务超过 24h 后重试也从持久业务副本刷新临时 key，不因临时快照过期而 404。
+    const inbound3 = await createInbound(c);
+    c.jimu.exportFailuresRemaining = 1;
+    const failedRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'inbound.detail.print',
+        templateId: template.id,
+        documentIds: [inbound3],
+        format: 'pdf',
+      });
+    assert.equal(failedRes.status, 502, JSON.stringify(failedRes.body));
+    const failedJobId = String(failedRes.body.data?.jobId ?? '');
+    const failedJob = await waitJob(c.admin, failedJobId);
+    assert.equal(failedJob.status, 'failed');
+    const failedItem = await c.db.get('SELECT id,snapshot_key FROM print_job_items WHERE job_id=?', [failedJobId]);
+    assert.match(String(failedItem!.snapshot_key), /^[a-f0-9]{32}$/);
+    await c.db.run('UPDATE print_job_snapshots SET created_at=?,expires_at=? WHERE snapshot_key=?', [
+      '2020-01-01 00:00:00.000',
+      '2020-01-02 00:00:00.000',
+      String(failedItem!.snapshot_key),
+    ]);
+    const retryRes = await c.admin
+      .post(`/api/v1/print/jobs/${failedJobId}/retry`)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({});
+    assert.equal(retryRes.status, 202, JSON.stringify(retryRes.body));
+    const retriedJob = await waitJob(c.admin, failedJobId);
+    assert.equal(retriedJob.status, 'succeeded');
+    const retriedItem = await c.db.get('SELECT snapshot_key FROM print_job_items WHERE job_id=?', [failedJobId]);
+    assert.notEqual(String(retriedItem!.snapshot_key), String(failedItem!.snapshot_key));
+    assert.match(String(retriedItem!.snapshot_key), /^[a-f0-9]{32}$/);
+    console.log('PRINT_B9_REPAIR ttl=utc_2359ok_2400expired durable_snapshot=kept reprint_after_24h=ok periodic_cleanup=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('B9 repair V-04/V-06：多货主报表导出按行 owner 应用别名；模板列表未传 ownerCode 仅通用', async () => {
+  const c = await setup();
+  try {
+    await addSecondOwner(c);
+    await createInbound(c);
+    await createInbound(c, { ownerCode: 'OWNER-B', productCode: 'B-PROD' });
+    const productA = await c.db.get("SELECT id FROM master_products WHERE code='ACR-032'");
+    const productB = await c.db.get("SELECT id FROM master_products WHERE code='B-PROD'");
+    for (const alias of [
+      { ownerCode: 'DEMO-SUPPLIER', objectType: 'warehouse', objectCode: 'DEMO-WH', alias: '甲仓' },
+      { ownerCode: 'OWNER-B', objectType: 'warehouse', objectCode: 'DEMO-WH', alias: '乙仓' },
+      {
+        ownerCode: 'DEMO-SUPPLIER',
+        objectType: 'product',
+        objectCode: String(productA!.id),
+        alias: '甲商品',
+      },
+      { ownerCode: 'OWNER-B', objectType: 'product', objectCode: String(productB!.id), alias: '乙商品' },
+    ]) {
+      const saved = await c.send(c.admin, '/print/aliases', alias);
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    }
+    const reportTemplate = await publishTemplate(c, {
+      name: '多货主明细模板',
+      buttonKey: 'reports.details.template-export',
+      ownerCode: null,
+      reportId: 2201,
+      outputFormat: 'xlsx',
+      paper: 'A4',
+    });
+    const query = {
+      scope: 'inventory',
+      fromDay: '2026-12-19',
+      toDay: '2026-12-19',
+      owner: 'DEMO-SUPPLIER,OWNER-B',
+    };
+    const page = await c.admin.get('/api/v1/web/reports/details').query(query).expect(200);
+    const data = reportDetailsSchema.parse(page.body.data);
+    assert.ok(data.items.some((row) => row.ownerName === '合成货主'));
+    assert.ok(data.items.some((row) => row.ownerName === '第二货主'));
+    const jobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'report_template_export',
+        buttonKey: 'reports.details.template-export',
+        templateId: reportTemplate.id,
+        format: 'xlsx',
+        scope: 'all',
+        query,
+        viewToken: data.viewToken,
+        selected: [],
+      });
+    assert.equal(jobRes.status, 202, JSON.stringify(jobRes.body));
+    const reportJob = await waitJob(c.admin, String(jobRes.body.data.jobId));
+    assert.equal(reportJob.status, 'succeeded');
+    const snapshot = await snapshotOf(c, reportJob.id);
+    const payload = snapshot.data.WMS_PRINT_REPORT![0] as {
+      数据: Array<Record<string, unknown>>;
+    };
+    const rowA = payload.数据.find((row) => row['货主'] === '合成货主');
+    const rowB = payload.数据.find((row) => row['货主'] === '第二货主');
+    assert.ok(rowA, '报表快照应含第一货主行');
+    assert.ok(rowB, '报表快照应含第二货主行');
+    assert.equal(rowA!['仓库'], '甲仓');
+    assert.equal(rowA!['商品名称'], '甲商品');
+    assert.equal(rowB!['仓库'], '乙仓');
+    assert.equal(rowB!['商品名称'], '乙商品');
+    assert.ok(
+      !payload.数据.some((row) => row['仓库'] === '合成仓库' || row['商品名称'] === '第二货主商品'),
+      '别名应替换内部名称，跨货主按行 owner 映射',
+    );
+
+    // 报表任务临时快照过期后，补打仍使用持久业务副本。
+    const rItem = await c.db.get('SELECT id,snapshot_key FROM print_job_items WHERE job_id=?', [reportJob.id]);
+    await c.db.run('UPDATE print_job_snapshots SET created_at=?,expires_at=? WHERE snapshot_key=?', [
+      '2020-01-01 00:00:00.000',
+      '2020-01-02 00:00:00.000',
+      String(rItem!.snapshot_key),
+    ]);
+    const rReprint = await c.admin
+      .post(`/api/v1/print/jobs/${reportJob.id}/reprints`)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({ reason: 'customer_request' });
+    assert.equal(rReprint.status, 202, JSON.stringify(rReprint.body));
+    const rJob = await waitJob(c.admin, String(rReprint.body.data.jobId));
+    assert.equal(rJob.status, 'succeeded');
+    assert.equal(rJob.parentJobId, reportJob.id);
+    assert.equal(rJob.reprintReasonLabel, '客户要求');
+
+    // V-06：业务视图未传 ownerCode 仅返回通用模板；传 ownerCode 返回通用+该货主专用；manage 仅 admin。
+    const commonTemplate = await publishTemplate(c, {
+      name: '入库单通用',
+      buttonKey: 'inbound.detail.print',
+      ownerCode: null,
+      reportId: 2202,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    const ownerBTemplate = await publishTemplate(c, {
+      name: '第二货主专用',
+      buttonKey: 'inbound.detail.print',
+      ownerCode: 'OWNER-B',
+      reportId: 2203,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    const adminNoOwner = await c.admin
+      .get('/api/v1/print/templates')
+      .query({ buttonKey: 'inbound.detail.print' })
+      .expect(200);
+    assert.equal(adminNoOwner.body.data.items.length, 1);
+    assert.equal(adminNoOwner.body.data.items[0].id, commonTemplate.id);
+    const adminForB = await c.admin
+      .get('/api/v1/print/templates')
+      .query({ buttonKey: 'inbound.detail.print', ownerCode: 'OWNER-B' })
+      .expect(200);
+    assert.equal(adminForB.body.data.items.length, 2);
+    assert.ok(adminForB.body.data.items.some((t: { id: string }) => t.id === ownerBTemplate.id));
+    const manage = await c.admin.get('/api/v1/print/templates').query({ scope: 'manage' }).expect(200);
+    assert.ok(manage.body.data.items.some((t: { id: string }) => t.id === ownerBTemplate.id));
+    const operator = await createOperator(c);
+    const opNoOwner = await operator
+      .get('/api/v1/print/templates')
+      .query({ buttonKey: 'inbound.detail.print' })
+      .expect(200);
+    assert.equal(opNoOwner.body.data.items.length, 1);
+    assert.equal(opNoOwner.body.data.items[0].id, commonTemplate.id);
+    const opForB = await operator
+      .get('/api/v1/print/templates')
+      .query({ buttonKey: 'inbound.detail.print', ownerCode: 'OWNER-B' })
+      .expect(200);
+    assert.equal(opForB.body.data.items.length, 2);
+    const opManage = await operator.get('/api/v1/print/templates').query({ scope: 'manage' });
+    assert.equal(opManage.status, 403);
+    console.log('PRINT_B9_REPAIR report_alias_per_owner=ok multi_owner=ok report_reprint_after_24h=ok template_owner_scope=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('B9 repair V-08：documents 视图按聚合单据分页且 total=单据数；tasks 视图 total=任务数', async () => {
+  const c = await setup();
+  try {
+    const docs = [await createInbound(c), await createInbound(c), await createInbound(c)];
+    const template = await publishTemplate(c, {
+      name: '入库列表分页模板',
+      buttonKey: 'inbound.list.print',
+      ownerCode: null,
+      reportId: 2301,
+      outputFormat: 'pdf',
+      paper: 'A4',
+    });
+    const jobOf = async (documentIds: string[]) => {
+      const response = await c.admin
+        .post('/api/v1/print/jobs')
+        .set('Origin', origin)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          jobType: 'document_print',
+          buttonKey: 'inbound.list.print',
+          templateId: template.id,
+          documentIds,
+          format: 'pdf',
+        });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      const jobId = String(response.headers['x-print-job-id']);
+      await waitJob(c.admin, jobId);
+      return jobId;
+    };
+    const job1 = await jobOf([docs[0]!, docs[1]!]);
+    const job2 = await jobOf([docs[2]!]);
+    const job3 = await jobOf([docs[0]!]);
+    const list = async (query: Record<string, string | number>) =>
+      printJobListSchema.parse((await c.admin.get('/api/v1/print/jobs').query(query).expect(200)).body.data);
+    const page1 = await list({ view: 'documents', page: 1, pageSize: 2 });
+    assert.equal(page1.total, 3, 'documents total 为聚合后的单据数');
+    assert.equal(page1.documentItems.length, 2);
+    assert.equal(page1.items.length, 0);
+    const page2 = await list({ view: 'documents', page: 2, pageSize: 2 });
+    assert.equal(page2.total, 3);
+    assert.equal(page2.documentItems.length, 1);
+    const labels = [...page1.documentItems, ...page2.documentItems].map((item) => item.targetLabel);
+    assert.equal(new Set(labels).size, 3);
+    const docNo1 = String((await c.db.get('SELECT receipt_no FROM inbound_receipts WHERE id=?', [docs[0]!]))?.receipt_no);
+    const doc1Aggregate = [...page1.documentItems, ...page2.documentItems].find((item) => item.targetLabel === docNo1);
+    assert.equal(doc1Aggregate?.latestJobId, job3, '同一单据多条任务时取最新任务');
+    assert.ok([job1, job2, job3].includes(String(doc1Aggregate?.latestJobId)));
+    const tasks = await list({ view: 'tasks', page: 1, pageSize: 2 });
+    assert.equal(tasks.total, 3, 'tasks total 为任务数');
+    assert.equal(tasks.items.length, 2);
+    assert.equal(tasks.documentItems.length, 0);
+    const tasksPage2 = await list({ view: 'tasks', page: 2, pageSize: 2 });
+    assert.equal(tasksPage2.total, 3);
+    assert.equal(tasksPage2.items.length, 1);
+    console.log('PRINT_B9_REPAIR documents_view_paginated=ok total=documents tasks_view_total=jobs');
+  } finally {
+    await c.dispose();
+  }
 });

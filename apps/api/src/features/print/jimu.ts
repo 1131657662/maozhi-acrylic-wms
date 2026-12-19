@@ -272,14 +272,14 @@ export function validateJimuResponse(
   const mime = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
   const allowedMime =
     format === 'pdf'
-      ? ['application/pdf', 'application/vnd.ms-pdf', 'application/octet-stream', '']
+      ? ['application/pdf', 'application/vnd.ms-pdf', 'application/octet-stream']
       : [
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'application/vnd.ms-excel',
           'application/octet-stream',
-          '',
         ];
-  if (mime && !allowedMime.includes(mime))
+  // V-07：不再接受空 Content-Type；真实 Jimu 2.3.0 已返回 application/vnd.ms-pdf / XLSX MIME，缺失 MIME fail closed。
+  if (!allowedMime.includes(mime))
     return { ok: false, mediaType: '', code: 'PRINT_FILE_MIME_INVALID', message: PRINT_TEXT.jimuResponseInvalid };
   const signature = validateFileSignature(format, bytes);
   if (!signature.ok)

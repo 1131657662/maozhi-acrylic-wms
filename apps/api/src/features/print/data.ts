@@ -647,6 +647,108 @@ function assertReportView(kind: string, token: string, current: ExportPage): voi
   if (!kind) throw new AppError('PRINT_REPORT_SCOPE', PRINT_TEXT.reportScopeInvalid, 422);
 }
 
+/**
+ * V-04：报表模板导出的别名按「每行所属货主」解析并冻结。
+ * - 行自带 ownerCode 的报表（收发存汇总/库存流水/盘点差异）直接使用；
+ * - 出入库明细行不含 ownerCode：用行 id 关联 stock_journal 的 owner_code；单货主筛选时回退到该货主；
+ * - 库龄/周转率按仓库+商品聚合、行内无货主：仅当筛选恰好一个货主时套用该货主别名，多货主/全部时不猜测。
+ */
+interface ReportAliasView {
+  rowOwner: Map<number, string>;
+  aliases: Map<string, DisplayAliases>;
+  productIds: Map<string, string>;
+  rowOwners: Set<string>;
+  requestedOwners: string[];
+}
+
+async function reportAliasView(
+  db: Database,
+  kind: string,
+  rows: Array<Record<string, unknown>>,
+  requestedOwners: string[],
+): Promise<ReportAliasView> {
+  const rowOwner = new Map<number, string>();
+  const rowOwners = new Set<string>();
+  const ownerCodes = new Set(requestedOwners);
+  const detailRows: Array<{ index: number; id: string }> = [];
+  rows.forEach((row, index) => {
+    const direct = typeof row.ownerCode === 'string' && row.ownerCode ? row.ownerCode : '';
+    if (direct) {
+      rowOwner.set(index, direct);
+      rowOwners.add(direct);
+      ownerCodes.add(direct);
+      return;
+    }
+    if (kind === 'report-details' && /^\d+$/.test(String(row.id ?? ''))) {
+      detailRows.push({ index, id: String(row.id) });
+      return;
+    }
+    if (requestedOwners.length === 1) {
+      rowOwner.set(index, requestedOwners[0]!);
+      rowOwners.add(requestedOwners[0]!);
+    }
+  });
+  if (detailRows.length) {
+    const byId = new Map<string, string>();
+    for (let start = 0; start < detailRows.length; start += 500) {
+      const chunk = detailRows.slice(start, start + 500);
+      const found = await db.all(
+        `SELECT id,owner_code FROM stock_journal WHERE id IN (${chunk.map(() => '?').join(',')})`,
+        chunk.map((row) => row.id),
+      );
+      for (const row of found) byId.set(String(row.id), String(row.owner_code ?? ''));
+    }
+    for (const row of detailRows) {
+      const owner = byId.get(row.id) || (requestedOwners.length === 1 ? requestedOwners[0]! : '');
+      if (!owner) continue;
+      rowOwner.set(row.index, owner);
+      rowOwners.add(owner);
+      ownerCodes.add(owner);
+    }
+  }
+  const aliases = new Map<string, DisplayAliases>();
+  for (const code of ownerCodes) {
+    if (!code) continue;
+    aliases.set(code, await loadDisplayAliases(db, code));
+  }
+  const productCodes = [
+    ...new Set(
+      rows
+        .map((row) => (typeof row.productCode === 'string' ? row.productCode : ''))
+        .filter((code): code is string => Boolean(code)),
+    ),
+  ];
+  const productIds = new Map<string, string>();
+  for (let start = 0; start < productCodes.length; start += 500) {
+    const chunk = productCodes.slice(start, start + 500);
+    const found = await db.all(
+      `SELECT code,id FROM master_products WHERE code IN (${chunk.map(() => '?').join(',')})`,
+      chunk,
+    );
+    for (const row of found) productIds.set(String(row.code), String(row.id));
+  }
+  return { rowOwner, aliases, productIds, rowOwners, requestedOwners };
+}
+
+function applyReportAliases(
+  row: Record<string, unknown>,
+  ownerCode: string | undefined,
+  context: ReportAliasView,
+): Record<string, unknown> {
+  if (!ownerCode) return row;
+  const aliases = context.aliases.get(ownerCode);
+  if (!aliases) return row;
+  const next = { ...row };
+  const warehouseCode = typeof row.warehouseCode === 'string' ? row.warehouseCode : '';
+  const productCode = typeof row.productCode === 'string' ? row.productCode : '';
+  const productIdentity = context.productIds.get(productCode) ?? productCode;
+  if (warehouseCode)
+    next.warehouseName = displayOf(aliases, 'warehouse', warehouseCode, row.warehouseName as string | null | undefined);
+  if (productCode || productIdentity)
+    next.productName = displayOf(aliases, 'product', productIdentity, row.productName as string | null | undefined);
+  return next;
+}
+
 /** 六个报表模板导出：按当前筛选/选中快照取数，遵守字段、排序与行数上限；跨货主多值范围。 */
 export async function buildReportSnapshot(
   db: Database,
@@ -713,12 +815,20 @@ export async function buildReportSnapshot(
   if (rows.length > 100_000) throw new AppError('PRINT_REPORT_TOO_LARGE', PRINT_TEXT.reportTooLarge, 422);
   const columns = reportColumns[kind];
   if (!columns) throw new AppError('PRINT_REPORT_SCOPE', PRINT_TEXT.reportScopeInvalid, 422);
-  const formatted = rows.map((row) => Object.fromEntries(columns.map((col) => [col.name, formatReportCell(col, row)])));
-  const observedOwners = [...new Set(rows.map((row) => row.ownerCode).filter((code): code is string => typeof code === 'string' && !!code))];
   const requestedOwners = (input.query.owner ?? '')
     .split(',')
     .map((code) => code.trim())
     .filter(Boolean);
+  const aliasView = await reportAliasView(db, kind, rows, requestedOwners);
+  const formatted = rows.map((row, index) =>
+    Object.fromEntries(
+      columns.map((col) => [
+        col.name,
+        formatReportCell(col, applyReportAliases(row, aliasView.rowOwner.get(index), aliasView)),
+      ]),
+    ),
+  );
+  const observedOwners = [...aliasView.rowOwners];
   const owners = [...new Set([...requestedOwners, ...observedOwners])];
   const ownerRows = owners.length
     ? await db.all(

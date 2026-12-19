@@ -9,6 +9,9 @@ export interface SnapshotDataset {
   rows: unknown[];
 }
 
+/** 持久业务快照副本的到期时间（UTC 墙钟，DATETIME(3) 最大值）；不随 24h 临时 key 清理。 */
+export const PRINT_DURABLE_SNAPSHOT_EXPIRY = '9999-12-31 23:59:59.000';
+
 /** 32 位小写十六进制不透明短期凭据（B9-0 F-03/E4）；绑定具体任务/子项/货主/有效期，不可枚举。 */
 export function newSnapshotKey(): string {
   return randomBytes(PRINT_SNAPSHOT_KEY_LENGTH / 2).toString('hex');
@@ -16,6 +19,55 @@ export function newSnapshotKey(): string {
 
 export function snapshotExpiry(now: number): string {
   return sqlDate(new Date(now + PRINT_SNAPSHOT_TTL_MS).toISOString());
+}
+
+/**
+ * V-01：MySQL DATETIME(3) 存的是 UTC 墙钟（无时区后缀），`Date.parse` 直接解析会按进程本地时区
+ * 解释导致 Asia/Shanghai 下 24h 缩水为 16h。这里显式按 UTC 解析；带 Z/偏移的 ISO 字符串按原值解析。
+ */
+export function utcMillis(value: unknown): number {
+  if (value == null) return Number.NaN;
+  if (value instanceof Date) return value.getTime();
+  const text = String(value).trim();
+  if (!text) return Number.NaN;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) return Date.parse(text.replace(' ', 'T'));
+  return Date.parse(`${text.replace(' ', 'T')}Z`);
+}
+
+async function insertSnapshotRows(
+  db: Database,
+  snapshotKey: string,
+  jobId: string,
+  itemId: string,
+  datasets: SnapshotDataset[],
+  createdAt: string,
+  expiresAt: string,
+): Promise<void> {
+  for (const dataset of datasets) {
+    if (!dataset.rows.length) continue;
+    for (let index = 0; index < dataset.rows.length; index += 1) {
+      const payload = dataset.rows[index];
+      const normalized =
+        payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+          ? payload
+          : { value: payload ?? null };
+      await db.run(
+        `INSERT INTO print_job_snapshots(id,snapshot_key,job_id,item_id,dataset,row_no,payload_json,created_at,expires_at)
+         VALUES(?,?,?,?,?,?,?,?,?)`,
+        [
+          randomUUID(),
+          snapshotKey,
+          jobId,
+          itemId,
+          dataset.dataset,
+          index + 1,
+          JSON.stringify(normalized),
+          createdAt,
+          expiresAt,
+        ],
+      );
+    }
+  }
 }
 
 /** 写入某子项的短期快照；每个数据集一行一条记录。仅服务端/只读数据源查询使用。 */
@@ -31,31 +83,44 @@ export async function storeSnapshots(
 ): Promise<void> {
   const createdAt = sqlDate(new Date(input.now).toISOString());
   const expiresAt = snapshotExpiry(input.now);
-  for (const dataset of input.datasets) {
-    if (!dataset.rows.length) continue;
-    for (let index = 0; index < dataset.rows.length; index += 1) {
-      const payload = dataset.rows[index];
-      const normalized =
-        payload !== null && typeof payload === 'object' && !Array.isArray(payload)
-          ? payload
-          : { value: payload ?? null };
-      await db.run(
-        `INSERT INTO print_job_snapshots(id,snapshot_key,job_id,item_id,dataset,row_no,payload_json,created_at,expires_at)
-         VALUES(?,?,?,?,?,?,?,?,?)`,
-        [
-          randomUUID(),
-          input.snapshotKey,
-          input.jobId,
-          input.itemId,
-          dataset.dataset,
-          index + 1,
-          JSON.stringify(normalized),
-          createdAt,
-          expiresAt,
-        ],
-      );
-    }
-  }
+  await insertSnapshotRows(db, input.snapshotKey, input.jobId, input.itemId, input.datasets, createdAt, expiresAt);
+}
+
+/**
+ * V-03：为子项同时写入两份快照：
+ * - 临时 key（snapshotKey，24h 过期，供 Jimu 只读数据源直读）；
+ * - 持久业务副本（durableKey，不随 24h 清理，仅供 WMS 内部补打/历史重印复制，永不下发给 Jimu/浏览器）。
+ */
+export async function storeItemSnapshots(
+  db: Database,
+  input: {
+    snapshotKey: string;
+    durableKey: string;
+    jobId: string;
+    itemId: string;
+    datasets: SnapshotDataset[];
+    now: number;
+  },
+): Promise<void> {
+  const createdAt = sqlDate(new Date(input.now).toISOString());
+  await insertSnapshotRows(
+    db,
+    input.snapshotKey,
+    input.jobId,
+    input.itemId,
+    input.datasets,
+    createdAt,
+    snapshotExpiry(input.now),
+  );
+  await insertSnapshotRows(
+    db,
+    input.durableKey,
+    input.jobId,
+    input.itemId,
+    input.datasets,
+    createdAt,
+    PRINT_DURABLE_SNAPSHOT_EXPIRY,
+  );
 }
 
 export interface SnapshotReadOptions {
@@ -87,7 +152,7 @@ export async function readSnapshot(
   );
   if (!rows.length) throw new AppError('PRINT_SNAPSHOT_INVALID', PRINT_TEXT.snapshotInvalid, 404);
   const first = rows[0]!;
-  if (Date.parse(String(first.expires_at)) <= now)
+  if (utcMillis(first.expires_at) <= now)
     throw new AppError('PRINT_SNAPSHOT_INVALID', PRINT_TEXT.snapshotInvalid, 404);
   if (options.jobId && String(first.job_id) !== options.jobId)
     throw new AppError('PRINT_SNAPSHOT_FORBIDDEN', PRINT_TEXT.snapshotForbidden, 403);
@@ -129,7 +194,7 @@ export async function readSnapshot(
   return result;
 }
 
-/** 24 小时后清理快照；任务/子项/尝试历史永久保留。 */
+/** 24 小时后清理过期临时快照 key；持久业务副本（到期 9999）与任务/子项/尝试历史保留。 */
 export async function cleanupExpiredSnapshots(db: Database, now = Date.now()): Promise<number> {
   const result = await db.run('DELETE FROM print_job_snapshots WHERE expires_at<=?', [
     sqlDate(new Date(now).toISOString()),
