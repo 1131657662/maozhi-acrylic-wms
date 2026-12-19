@@ -1,10 +1,12 @@
 # UI 一致性（UI-CONSISTENCY）· 验收方案与记录
 
-> **状态（2026-12-19 收口，t5 docs-only）**：用户 2026-12-19 已确认推荐方案与实施顺序（**UI 一致性 → 打印 B9 → 计费**）并授权组建团队开工。**requirements 完成（t1，`c2cf894e`，docs-only）；实现完成（`92a8315a` + 修复 `c43ab544` + 评审修复 `9f1b721d` + 测试时序 `fb77cf94`）；独立验证/设计审计：第 1 轮 t3 @`92a8315a` 未通过（G-01/G-02 principle gap）→ 第 2 轮 t7 @`c43ab544` L2 通过 / aligned（历史）→ 第 3 轮 t10 @`fb77cf94` 定向复验通过 / aligned（绑定当前产品/测试字节）；独立评审：第 1 轮 t4 @`c43ab544` needs_revision（F-01…F-05）→ 第 2 轮 t9 @`fb77cf94` pass；收口 t5（本提交，仅 docs）**。**未执行 L3、未合并/推送、未重建预览、未用户验收/生产验收；L2/设计审计/评审 pass ≠ L3 ≠ 合并/推送授权 ≠ 验收通过。**
+> **状态（2026-12-19 收口，t5 docs-only）**：用户 2026-12-19 已确认推荐方案与实施顺序（**UI 一致性 → 打印 B9 → 计费**）并授权组建团队开工。**requirements 完成（t1，`c2cf894e`，docs-only）；实现完成（`92a8315a` + 修复 `c43ab544` + 评审修复 `9f1b721d` + 测试时序 `fb77cf94`）；独立验证/设计审计：第 1 轮 t3 @`92a8315a` 未通过（G-01/G-02 principle gap）→ 第 2 轮 t7 @`c43ab544` L2 通过 / aligned（历史）→ 第 3 轮 t10 @`fb77cf94` 定向复验通过 / aligned（绑定当前产品/测试字节）；独立评审：第 1 轮 t4 @`c43ab544` needs_revision（F-01…F-05）→ 第 2 轮 t9 @`fb77cf94` pass；收口 t5（本提交，仅 docs）**。**用户视觉验收（2026-12-19）：通过（仅界面视觉）；未执行 L3、未合并/推送、未重建预览、未授权整体/生产验收；L2/设计审计/评审 pass ≠ L3 ≠ 合并/推送授权 ≠ 整体验收通过。**
 > 批次：**UI-CONSISTENCY 发布单元**——统一滚动条、Tooltip 展示规则与已列出的少数展示缺口；**不含打印 B9、计费、PDA/小程序、业务写链或页面结构改版**。
 > 基线：`master` HEAD `4873d5b3`；方案确认提交 `64d27f45`；分支 `codex/ui-consistency`；实现/测试 HEAD `fb77cf94`（本收口提交仅追加 docs，产品/测试字节不变）；迁移保持 **062（124 文件 / 62 组）**；计数保持 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3） / 7 报表**；角色仅 `admin`/`operator`。
 > 依据：[UI_CONSISTENCY_PROPOSAL.md](UI_CONSISTENCY_PROPOSAL.md)；`DECISION_LOG` 2026-12-19 UIC-1/UIC-2/SEQ-1；[VISUAL_SPEC.md](VISUAL_SPEC.md) §6「悬浮提示」「滚动条」；[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §1.1/§9.2/§14.15；[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md) §5.2/§5.3；[PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「列表默认视图（P10）」；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)「UI 一致性」。
 > 证据边界：本文件只登记验收口径、矩阵与结论指针。截图、量测、命令退出码/数字、失败记录与测试台账落 `.local/evidence/ui-scroll-tooltip/`、`.local/ui-consistency-visual-audit-r2.md`、`.local/ui-consistency-visual-audit-r3.md`、`.local/ui-consistency-review.md`、`.local/ui-consistency-review-r2.md`、`.local/ui-consistency-test-ledger.md`（不进 Git）；仓库只登记结论与指针。**本批不执行 L3、不合并、不推送、不重建预览、不应用迁移。**
+
+> **用户视觉验收（2026-12-19）**：用户查看 UI 证据后确认“界面视觉看看还行 同意通过”。仅界面视觉验收；未授权 L3、合并/推送、整体验收或生产验收。正式 L3/合并仍需用户明确批准。
 
 ## 1. 范围、不做项与不变量
 
@@ -199,9 +201,10 @@
 | 独立评审（第 1 轮） | UI-REVIEW | **needs_revision（t4 @`c43ab544`；历史）** | `.local/ui-consistency-review.md`：F-01/F-02 medium、F-03/F-04/F-05 low；由 t8 修复 `9f1b721d` 关闭 |
 | 独立评审（第 2 轮） | UI-REVIEW（非实现者） | **pass（t9 @`fb77cf94`）** | `.local/ui-consistency-review-r2.md`：F-01…F-05 全部关闭，无新增 blocker/high/medium；仅评审结论，非 L3/验收 |
 | 收口 | UI-CLOSEOUT | **已完成（t5，本提交，docs-only）** | 本文件 §2/§6–§11、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC` §6、`WEB_UX_SPEC` §1.1/§9.2、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`；残余见 §11 |
-| L3 / 合并 / 推送 / 用户验收 / 生产验收 | — | **未执行 / 未授权 / 未进行** | 需用户明确批准；本批未跑完整 `npm run test`/完整 `npm run test:e2e`；未 merge/push/重建预览/应用迁移 |
+| 用户视觉验收 | 用户 | **通过（2026-12-19）** | 仅界面视觉；用户确认“界面视觉看看还行 同意通过”；不代表 L3、合并/推送、整体验收或生产验收 |
+| L3 / 合并 / 推送 / 生产验收 | — | **未执行 / 未授权 / 未进行** | 需用户明确批准；本批未跑完整 `npm run test`/完整 `npm run test:e2e`；未 merge/push/重建预览/应用迁移 |
 
-**收口结论（t5）**：S/T/K/V/I 矩阵已按 t7/t9/t10 及实现/评审证据逐项回填；最终字节 `fb77cf94` 有独立验证（t10）与独立评审（t9）绑定；无未关闭 blocker/high/medium；§11 为不阻断残余/未覆盖项。**本结论仅代表本批 L2 证据与收口文档完成，不构成 L3、不构成合并/推送授权、不构成用户验收或生产验收通过。**
+**收口结论（t5）**：S/T/K/V/I 矩阵已按 t7/t9/t10 及实现/评审证据逐项回填；最终字节 `fb77cf94` 有独立验证（t10）与独立评审（t9）绑定；无未关闭 blocker/high/medium；§11 为不阻断残余/未覆盖项。**本结论仅代表本批 L2 证据与收口文档完成，不构成 L3、不构成合并/推送授权、不构成整体验收或生产验收通过；用户 2026-12-19 的视觉验收仅针对界面视觉，另记于文首。**
 
 ## 7. 实现、提交与文件范围
 
@@ -297,5 +300,6 @@
 
 ## 12. 修订记录
 
+- 2026-12-19（用户视觉验收）：用户查看 UI 证据后确认“界面视觉看看还行 同意通过”。仅界面视觉验收；未授权 L3、合并/推送、整体验收或生产验收；L3/合并/推送仍需用户明确批准。
 - 2026-12-19：创建本文件（UI-CONSISTENCY requirements 门禁，docs-only）。建立 S/T/K/V/I/G 验收矩阵、L0/构建/定向单测/定向 E2E/视觉证据命令、1440×960 与 1280×800 证据要求、键盘/Tooltip 检查、无页面横滚检查、禁止项与门禁回填区。未改产品代码/测试/迁移、未跑测试/构建/E2E、未合并/未推送。
 - 2026-12-19（t5 收口，docs-only）：按 t2/t6/t8 实现、t3（未通过）/t7（历史通过）/t10（`fb77cf94` 定向复验通过，L2 + aligned）、t4（needs_revision）/t9（`fb77cf94` pass）证据回填 §2 S/T/K/V/I/G 矩阵、§6 门禁状态、§7 提交与文件范围、§8 命令/退出码/原始数字、§9 设计审计与评审结论、§10 1440/1280 截图索引、§11 残余/未覆盖项；同步 `VISUAL_SPEC` §6 与 `WEB_UX_SPEC` §1.1/§9.2 侧栏表述为"侧栏真实滚动容器由共享入口直接应用同一套 6px/token 规则"，更新 `IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL` 状态与指针。**未执行 L3、未合并/推送/重建预览/应用迁移、未用户验收/生产验收；未改产品代码/测试/迁移/契约/路由/权限/打印与计费。**
