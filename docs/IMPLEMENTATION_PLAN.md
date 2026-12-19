@@ -2,6 +2,18 @@
 
 > **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push，master=origin/master；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky）；常驻预览已重建于 master `1c05015c`，库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061（历史 trips 柜号保持 NULL）；FL-05 关闭、FL-09/FL-20 保持 OPEN；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；计费不做。
 >
+## UI 一致性（UI-CONSISTENCY，2026-12-19 **用户确认方案；方案文档已提交；requirements 未完成；实现未开始；未合并/推送**）
+
+- **一句话**：统一滚动条、Tooltip 展示规则和已列出的少数展示缺口，作为独立小批先行；本批不碰打印、计费、业务写链和页面结构。
+- **基线**：`master` HEAD `4873d5b3`；分支 `codex/ui-consistency`；迁移保持 **062**；计数保持 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3） / 7 报表**；角色仅 `admin`/`operator`。
+- **依据**：用户 2026-12-19 确认“UI 一致性 → 打印 B9 → 计费”的推荐方案与开工；[UI_CONSISTENCY_PROPOSAL.md](UI_CONSISTENCY_PROPOSAL.md)；`DECISION_LOG` 2026-12-19「三模块方案确认与实施顺序」；P22_SPEC §4.2、VISUAL_SPEC §6、WEB_UX_SPEC §1.1/§14.15。
+- **范围**：① 共享 6px/token 细滚动条，覆盖侧栏既有规则、页面、表格内部、Modal/Drawer 内容区；保留已刻意隐藏滚动条的例外；不改滚动语义。② 纯文本只在真实截断时弹 antd Tooltip；修正 `DefaultViewBar` 的始终提示/旧 `title` 口径；补齐纯图标按钮提示；保留状态、业务说明、禁用原因提示；核对自定义/保留列。③ requirements 回写生效规范并形成验收，随后实现、独立验证/视觉审计、评审、收口。
+- **必须守住的不变量**：不改布局、列宽算法、业务口径、查询、路由、权限、导出；不新增路由/权限/角色/写链；不引入新 UI 库/字体；只使用 antd 6.7/ProComponents/theme token；只改 UI 一致性直接相关文件。
+- **不做项**：打印/B9/计费产品代码与迁移；表格列重排、列宽调整或业务改造；完整重做页面；新增全局搜索/菜单/权限；L3/合并/推送/预览重建（另行批准）。
+- **验证**：`npm run check:preflight`、`npm run check:hover-tooltip`、`npm run build`、定向 Web 单测、受影响 E2E（L1）；1440×960/1280×800 的滚动容器与 Tooltip 截图；不跑完整 `npm run test` / 完整 `npm run test:e2e`；不预写 L2/L3 通过。
+- **团队与顺序**：`UI-SPEC`（requirements/规范回写）→ `UI-DEV`（实现）→ `UI-VERIFY`（独立验证与视觉审计）→ `UI-REVIEW`（独立评审）→ `UI-CLOSEOUT`（收口文档）；队长只做只读核对、计划、派发和汇总。
+- **当前状态**：方案已确认；requirements 未开始；实现未开始；未跑测试/构建/E2E；未合并/推送；后续状态以团队任务的实际证据回填，不预写通过。
+
 ## P24 多货主条码目录与全页管理（2026-12-18 **用户确认“按建议确认并开始 P24”；W0 requirements 已完成（T1，docs-only）；实现/整改（F-01…F-11）完成；t32 复评 pass；t9 设计审计 pass（principle gap 0；R-01 low 残余；AD-03/04/05）；t30 最终 L2 全通过；A01–A35/G/P/M/W/D 已回填（A26/A27 与 D-02/03/04/D-06 设备现场残余不阻断）；最终候选（含 closeout docs）与完整 L3 待 t11；未合并/推送/预览/应用迁移**；基线 `master`/HEAD `06d64be3`；分支 `codex/p24-barcode-catalog`；主工作区；唯一迁移 **062**（P24 后 124 文件/62 组/最新 062）；计数保持 **40 path / 15 hideInMenu / 侧栏 23（2/2/6/7/3/3）/ 报表分析 7**；角色仅 `admin`/`operator`；不继承 P23 FL 例外；不自动 merge/push/预览重建/应用迁移；不启动生产/实体设备验收/小程序新增扫码选桶页）
 > **2026-12-19 合并/推送/预览（用户指示）**：候选 `695e7a04` 以 `--no-ff` 合并 master **`02cf8092`** 并 push；预览重建到 master 当前 HEAD（`maozhi_preview_ee33f6c8441a55c0`，迁移 062 已应用）。L3 R1（`2a34b4f1`）完整单测 1202/1204（2 条旧迁移回退测试夹具未清 P24 快照，测试侧）、主 E2E 749/750（`p24-stock-search` 共享库断言过窄，测试侧）、目录 38/38；L3 R2（`695e7a04`，第 2 次/默认最后一次）完整单测 **1204/1204**、主 E2E **749 pass / 1 fail**（唯一失败 `list-ux-a-resize.spec.ts` inbound longtask **53ms > 50ms**，FL-09 既有 OPEN；隔离 repeat5 **1 passed / 4 failed**）、目录 **38/38**；无新增 FL、未关闭任何 FL、未改 50ms 阈值/断言/retries/fixme，未重跑同 SHA、未跑第 3 次。 **FL-09 保持 OPEN、未关闭、不写全绿、仅本批、不自动延伸；L3 未判定通过；不合并后续批次。** 证据 `.local/evidence/p24/l3/r2/`、`.local/p24-test-ledger.md` §11。
 
@@ -1381,7 +1393,7 @@ SQL：[`scripts/sql/verify-stock-sources.sql`](../scripts/sql/verify-stock-sourc
 | B6i-4 列宽松手与保存渲染 | B6I_4_PERFORMANCE_SPEC、B6I_4_ACCEPTANCE；AF-056；前置B6i-3收尾153040d | **已完成并通过用户验收，非快进合并推送**，功能合并 `8943ab3`、远端master核对相同；功能分支推送exit0。第1笔规格/基线 `b3e7db8`，第2笔实现/回归 `6e92e31`，第3笔验收/状态 `66f6665`。dev入库/出库最终各10次连续手势，松手0/10、完整拖动/保存观察窗口超限任务0，10次均保存完成，最终宽度320/220逐次匹配。原断言、50ms未改；未切production测量。完整 test 533/533、build exit0、完整E2E主195+目录18全绿，最终单次执行失败/跳过/重试=0/0/0。主E2E首轮194/195发现库存fixed summary独立表未跟随；保留首轮失败trace并补修，再重跑全量通过。完整历史与限制见验收记录；无迁移，B7b未启动 |
 | **B8d 小程序补页** | README 术语表 | 补入库、库存、流水只读页；B8c 后 |
 | **B11 PDA 连续扫码** | PDA_SCAN_SPEC | 广播优先 + 键盘楔兜底、手工输完整条码、撤销、声音；B9 前 |
-| B9 打印接入 | PRINT_SPEC | M-PRINT-TEMPLATES（含请求去重），依赖主数据快照/B5c/B5d数据契约及真实模板配置，先合成样本PDF验收 |
+| B9 打印接入 | PRINT_SPEC、PRINT_DESIGN_PROPOSAL、PRINT_CONFIG_PROTOTYPE、PRINT_DOCUMENT_PROTOTYPE | M-PRINT-TEMPLATES（含请求去重），依赖主数据快照/B5c/B5d数据契约及真实模板配置；2026-12-18 方案补充自助工作台、安全连接、快照数据源、中文字段、六报表模板导出、月单、任务合同及三个 HTML 原型；**2026-12-19 用户已确认 `PRINT_DESIGN_PROPOSAL` §16 收敛口径**，按钮名称/角色/面板交互/凭证等已收口；B9 排在 UI 之后，B9-0 隔离技术验证未做，B9 尚未开工；迁移 062 中无打印表，B9 需新建表并核对迁移号；目标 41 path/15 hideInMenu/24 侧栏/7 报表；计费不在 B9 首期 |
 | B10 切换专项 | CUTOVER_PLAN | **不承接未完成单据、不迁移历史单据**；只导主数据与期初库存，主数据编码重编，PD 编号对齐；B6a/B5c/B8a及业务页面/打印完成后，先隔离演练再另行执行切换 |
 
 目录 backlog：若将来引入多目录，再补版本对比的目录归属校验。当前保留单目录模型，不预留 `catalog_id`、字段或参数；缺失版本返回 404，未校验版本返回 422，不能替代跨目录校验。

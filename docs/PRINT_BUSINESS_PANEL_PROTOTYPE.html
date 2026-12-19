@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>业务页打印入口方案原型</title>
+  <style>
+    :root{--primary:#315A78;--layout:#F3F6F8;--surface:#fff;--soft:#F7F8FA;--border:#D8E0E5;--text:#202C36;--muted:#52616D;--success:#226047;--success-bg:#EDF4ED;--warning:#775012;--warning-bg:#F9F1DF;--error:#983F42;--info:#ECF2F9;--radius:8px}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
+    body{background:var(--layout)}
+    button{font:inherit;cursor:pointer}
+    .top{height:56px;position:fixed;inset:0 0 auto;background:white;border-bottom:1px solid var(--border);z-index:3;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:9px;font-weight:600}
+    .brand-mark{width:26px;height:26px;border-radius:6px;background:var(--primary);color:white;display:grid;place-items:center;font-size:12px}
+    .top-meta{font-size:12px;color:var(--muted)}
+    .sider{position:fixed;left:0;top:56px;bottom:0;width:208px;overflow:auto;background:white;border-right:1px solid var(--border);padding:15px 8px}
+    .nav-head{font-size:12px;color:var(--muted);padding:5px 12px 4px}
+    .nav{height:31px;padding:0 12px;margin:2px 0;display:flex;align-items:center;gap:9px;color:#385064;border-radius:7px;font-size:13px}
+    .nav-icon{width:13px;height:13px;border:1px solid currentColor;border-radius:3px;opacity:.75}
+    .nav.active{background:var(--info);color:var(--primary);font-weight:600}
+    .content{margin-left:208px;padding:24px;min-height:100vh;padding-top:80px;position:relative}
+    .head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:20px;line-height:28px;margin:0;font-weight:600}
+    .sub{margin-top:3px;font-size:13px;color:var(--muted)}
+    .actions{display:flex;align-items:center;gap:8px}
+    .btn{height:34px;padding:0 13px;border:1px solid var(--border);background:#fff;border-radius:var(--radius);color:var(--text);display:inline-flex;align-items:center;gap:7px}
+    .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+    .btn.selected-count{background:var(--info);border-color:transparent;color:var(--primary)}
+    .card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+    .toolbar{height:54px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+    .filter{height:32px;padding:0 10px;border:1px solid var(--border);border-radius:7px;color:var(--muted);display:inline-flex;align-items:center;gap:7px;font-size:12px}
+    .spacer{flex:1}
+    .selected{color:var(--primary);background:var(--info);padding:6px 9px;border-radius:6px;font-size:12px}
+    table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+    th{height:38px;background:var(--soft);text-align:left;color:var(--muted);font-size:12px;font-weight:500;padding:0 11px;border-bottom:1px solid var(--border)}
+    td{height:46px;padding:0 11px;border-bottom:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    tr:last-child td{border-bottom:0}
+    .check{width:16px;height:16px;border:1px solid #9EABB5;border-radius:4px;display:inline-grid;place-items:center;color:white;font-size:11px}
+    .check.on{background:var(--primary);border-color:var(--primary)}
+    .num{font-variant-numeric:tabular-nums}
+    .status{font-size:12px;color:var(--success)}
+    .footnote{margin-top:10px;color:var(--muted);font-size:11px}
+    .popover{position:absolute;top:137px;right:35px;width:360px;max-height:570px;overflow:auto;background:white;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(32,44,54,.16);z-index:4}
+    .pop-head{padding:14px 16px 11px;display:flex;justify-content:space-between;gap:10px}
+    .pop-close{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:22px;width:26px;height:26px;border-radius:5px;cursor:pointer}
+    .pop-close:hover,.pop-close:focus{background:var(--soft);outline:1px solid var(--border)}
+    .pop-title{font-weight:600;font-size:14px;line-height:20px}
+    .pop-meta{color:var(--muted);font-size:11px;margin-top:3px}
+    .owner-tag,.generic-tag{display:inline-block;border-radius:4px;padding:2px 6px;background:var(--info);color:var(--primary);font-size:10px;margin-right:5px;white-space:nowrap;flex:none}
+    .generic-tag{background:var(--soft);color:var(--muted)}
+    .tpl-list{padding:0 8px 7px}
+    .tpl{border:0;background:white;text-align:left;width:100%;min-height:48px;border-radius:7px;padding:7px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text)}
+    .tpl:hover,.tpl:focus{background:var(--info);outline:0}
+    .tpl-name{font-size:13px;font-weight:600;line-height:18px}
+    .tpl-detail{font-size:11px;color:var(--muted);line-height:16px;margin-top:2px}
+    .divider{height:1px;background:var(--border);margin:0 14px}
+    .opts{padding:9px 16px 12px}
+    .opts summary{color:var(--muted);font-size:12px;cursor:pointer;list-style:none}
+    .opts summary:before{content:"＋";margin-right:6px}
+    .opts[open] summary:before{content:"−"}
+    .option-row{display:flex;align-items:center;gap:8px;font-size:12px;margin:9px 0}
+    .mini-check{width:16px;height:16px;border:1px solid #8FA2B1;border-radius:4px;background:var(--primary);color:white;display:grid;place-items:center;font-size:10px}
+    .qty{width:54px;height:27px;border:1px solid var(--border);border-radius:5px;display:grid;place-items:center}
+    .reprint{padding:9px 16px;border-top:1px solid var(--border)}
+    .reprint label{font-size:11px;color:var(--warning);display:block;margin-bottom:5px}
+    .reason{height:31px;width:100%;border:1px solid var(--border);border-radius:6px;padding:0 8px;color:var(--text)}
+    .pop-hint{padding:8px 16px 12px;color:var(--muted);font-size:10px}
+    .modal-backdrop{position:fixed;inset:56px 0 0;background:rgba(32,44,54,.27);z-index:6;display:grid;place-items:center}
+    .modal{width:520px;background:white;border-radius:12px;box-shadow:0 12px 36px rgba(32,44,54,.2);overflow:hidden}
+    .modal-head{padding:17px 20px;border-bottom:1px solid var(--border);font-size:16px;font-weight:600}
+    .modal-body{padding:18px 20px}
+    .progress-line{height:8px;background:#E8EDF0;border-radius:99px;overflow:hidden;margin:8px 0 12px}
+    .progress-fill{height:100%;width:60%;background:var(--primary)}
+    .progress-count{font-size:12px;color:var(--muted)}
+    .item-list{border:1px solid var(--border);border-radius:8px;margin-top:12px;max-height:250px;overflow:auto}
+    .item{height:38px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);font-size:12px}
+    .item:last-child{border:0}
+    .state-ok{color:var(--success)}
+    .state-wait{color:var(--muted)}
+    .state-fail{color:var(--error)}
+    .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;border-top:1px solid var(--border)}
+    .view-state{position:fixed;left:224px;bottom:12px;background:#fff;border:1px solid var(--border);padding:5px 8px;border-radius:5px;color:var(--muted);font-size:10px;z-index:2}
+    .hidden{display:none!important}
+    @media(max-width:1350px){.content{padding:20px;padding-top:76px}.popover{right:24px}.modal{width:min(520px,calc(100vw - 300px))}th,td{padding-left:8px;padding-right:8px}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="brand"><span class="brand-mark">M</span>茂智腈纶仓 · Maozhi Acrylic Fiber WMS</div><div class="top-meta">工作台 / 入库记录　　管理员</div></header>
+  <aside class="sider">
+    <div class="nav-head">总览</div><div class="nav"><span class="nav-icon"></span>工作台</div><div class="nav"><span class="nav-icon"></span>数据看板</div>
+    <div class="nav-head">出入库作业</div><div class="nav active"><span class="nav-icon"></span>入库记录</div><div class="nav"><span class="nav-icon"></span>出库列表</div>
+    <div class="nav-head">库存</div><div class="nav"><span class="nav-icon"></span>库存概览</div><div class="nav"><span class="nav-icon"></span>库存查询</div><div class="nav"><span class="nav-icon"></span>截止库存</div><div class="nav"><span class="nav-icon"></span>库存盘点</div><div class="nav"><span class="nav-icon"></span>循环盘点</div><div class="nav"><span class="nav-icon"></span>异常包台账</div>
+    <div class="nav-head">报表分析</div><div class="nav"><span class="nav-icon"></span>出入库明细</div><div class="nav"><span class="nav-icon"></span>收发存汇总</div><div class="nav"><span class="nav-icon"></span>库存流水</div><div class="nav"><span class="nav-icon"></span>库存库龄</div><div class="nav"><span class="nav-icon"></span>周转率</div><div class="nav"><span class="nav-icon"></span>盘点差异</div><div class="nav"><span class="nav-icon"></span>货主对账单</div>
+    <div class="nav-head">资料与配置</div><div class="nav"><span class="nav-icon"></span>基础资料</div><div class="nav"><span class="nav-icon"></span>业务配置</div><div class="nav"><span class="nav-icon"></span>条码目录</div><div class="nav"><span class="nav-icon"></span>打印配置</div>
+    <div class="nav-head">系统管理</div><div class="nav"><span class="nav-icon"></span>操作记录</div><div class="nav"><span class="nav-icon"></span>账号管理</div><div class="nav"><span class="nav-icon"></span>系统维护</div>
+  </aside>
+  <main class="content">
+    <div class="head"><div><h1>入库记录</h1><div class="sub">合成样例 · 已选 3 张 · 同一货主：宁波加成有限公司</div></div><div class="actions"><span class="selected">已选 3 张</span><button class="btn primary" id="print-trigger" aria-haspopup="dialog" aria-expanded="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>打印　⌄</button></div></div>
+    <section class="card">
+      <div class="toolbar"><div class="filter">日期　近 30 天　⌄</div><div class="filter">状态　全部　⌄</div><div class="filter">货主　宁波加成有限公司　⌄</div><span class="spacer"></span><span class="top-meta">显示 128 项</span></div>
+      <table><colgroup><col style="width:42px"><col style="width:18%"><col style="width:18%"><col style="width:15%"><col style="width:22%"><col style="width:14%"><col style="width:13%"></colgroup>
+        <thead><tr><th><span class="check on">✓</span></th><th>入库单号</th><th>货主</th><th>入库日期</th><th>商品</th><th>包数 / 吨数</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td><span class="check on">✓</span></td><td class="num">RK-SYN-20261218-003</td><td>宁波加成有限公司</td><td>2026-12-18</td><td>腈纶短纤（合成）</td><td>12 / 3.6000</td><td class="status">已确认</td></tr>
+          <tr><td><span class="check on">✓</span></td><td class="num">RK-SYN-20261218-002</td><td>宁波加成有限公司</td><td>2026-12-18</td><td>腈纶短纤（合成）</td><td>8 / 2.4480</td><td class="status">已确认</td></tr>
+          <tr><td><span class="check on">✓</span></td><td class="num">RK-SYN-20261217-018</td><td>宁波加成有限公司</td><td>2026-12-17</td><td>腈纶条（合成）</td><td>6 / 1.8000</td><td class="status">已确认</td></tr>
+          <tr><td><span class="check"></span></td><td class="num">RK-SYN-20261217-017</td><td>通用货主甲</td><td>2026-12-17</td><td>腈纶短纤（合成）</td><td>15 / 4.5000</td><td class="status">已确认</td></tr>
+          <tr><td><span class="check"></span></td><td class="num">RK-SYN-20261216-011</td><td>宁波加成有限公司</td><td>2026-12-16</td><td>腈纶短纤（合成）</td><td>20 / 6.0000</td><td class="status">已确认</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <div class="footnote">方案交互：悬停/键盘聚焦/点击均可展开，指针移入面板不关闭。模板行点击即执行。</div>
+    <aside class="popover" id="template-popover" role="dialog" aria-label="打印模板选择">
+      <div class="pop-head"><div><div class="pop-title">打印 · 已选 3 张</div><div class="pop-meta"><span class="owner-tag">宁波加成有限公司</span>选择模板后立即生成</div></div><button class="pop-close" id="close-popover" aria-label="关闭">×</button></div>
+      <div class="tpl-list">
+        <button class="tpl" id="run-print"><span><span class="tpl-name">宁波加成入库单（A4）</span><span class="tpl-detail">A4 纵向 · PDF · 已发布 v1</span></span><span class="owner-tag">货主专用</span></button>
+        <button class="tpl"><span><span class="tpl-name">入库单（通用）</span><span class="tpl-detail">A4 纵向 · PDF · 已发布 v2</span></span><span class="generic-tag">通用</span></button>
+      </div>
+      <div class="divider"></div>
+      <details class="opts"><summary>显示选项</summary><div class="option-row"><span class="mini-check">✓</span>显示货主名称</div><div class="option-row">份数　<span class="qty">1</span></div><div class="pop-hint">入库单无独立收货方开关；出库模板可按能力显示收货方名称。</div></details>
+      <div class="pop-hint">模板列表只显示已启用且适用于当前单据的项目。</div>
+    </aside>
+    <aside class="popover hidden" id="reprint-popover" role="dialog" aria-label="补打原因">
+      <div class="pop-head"><div><div class="pop-title">补打 · 已选 1 张</div><div class="pop-meta"><span class="owner-tag">宁波加成有限公司</span>使用原打印数据和模板版本</div></div><button class="pop-close" id="close-reprint" aria-label="关闭">×</button></div>
+      <div class="reprint"><label>选择补打原因后再点模板</label><select class="reason"><option>请选择补打原因</option><option>原件丢失</option><option>原件污损</option><option>客户要求</option><option>其他</option></select></div>
+      <div class="tpl-list"><button class="tpl"><span><span class="tpl-name">宁波加成入库单（A4）</span><span class="tpl-detail">补打时使用原模板版本</span></span><span class="owner-tag">货主专用</span></button></div>
+      <div class="pop-hint">未选原因时模板不可执行。失败任务重试不属于补打。</div>
+    </aside>
+    <section class="modal-backdrop hidden" id="progress-modal">
+      <div class="modal"><div class="modal-head">正在生成打印文件</div><div class="modal-body"><div class="progress-count">正在处理第 2 / 3 张　·　已生成 1 张 · 失败 0 张</div><div class="progress-line"><div class="progress-fill" style="width:34%"></div></div><div class="item-list"><div class="item"><span>RK-SYN-20261218-001</span><span class="state-ok">文件已生成</span></div><div class="item"><span>RK-SYN-20261218-002</span><span class="state-wait">正在生成</span></div><div class="item"><span>RK-SYN-20261218-003</span><span class="state-wait">等待中</span></div></div></div><div class="modal-foot"><button class="btn primary">后台继续</button><button class="btn">取消后续任务</button></div></div>
+    </section>
+    <section class="modal-backdrop hidden" id="partial-modal">
+      <div class="modal"><div class="modal-head">打印部分完成</div><div class="modal-body"><div class="progress-count">3 张单 · 2 张已生成 · 1 张失败</div><div class="item-list"><div class="item"><span>RK-SYN-20261218-001</span><span class="state-ok">文件已生成</span></div><div class="item"><span>RK-SYN-20261218-002</span><span class="state-ok">文件已生成</span></div><div class="item"><span>RK-SYN-20261218-003</span><span class="state-fail">生成失败 · 数据源超时</span></div></div><div class="sample-note">已生成文件可以下载。重试只重跑失败项，不新增重复成功项。</div></div><div class="modal-foot"><button class="btn">关闭</button><button class="btn">下载已生成文件</button><button class="btn primary">重试失败项</button></div></div>
+    </section>
+    <div class="view-state">方案预览状态：<a href="?view=chooser">选模板</a> · <a href="?view=reprint">补打原因</a> · <a href="?view=progress">生成中</a> · <a href="?view=partial">部分失败</a></div>
+  </main>
+  <script>
+    const params=new URLSearchParams(location.search);
+    const state=params.get('view')||'chooser';
+    const panel=document.getElementById('template-popover');
+    const reprint=document.getElementById('reprint-popover');
+    const progress=document.getElementById('progress-modal');
+    const partial=document.getElementById('partial-modal');
+    const selectedCountByState={chooser:3,reprint:1,progress:3,partial:3};
+    const selectedCount=selectedCountByState[state]??3;
+    document.querySelector('.head .selected').textContent=`已选 ${selectedCount} 张`;
+    document.querySelector('.head .sub').textContent=`合成样例 · 已选 ${selectedCount} 张 · 同一货主：宁波加成有限公司`;
+    [...document.querySelectorAll('tbody .check')].forEach((el,index)=>{
+      const on=index<selectedCount;
+      el.classList.toggle('on',on);
+      el.textContent=on?'✓':'';
+    });
+    const activeNav=document.querySelector('.sider .nav.active');
+    if(activeNav){
+      const sider=activeNav.closest('.sider');
+      const itemRect=activeNav.getBoundingClientRect();
+      const siderRect=sider.getBoundingClientRect();
+      if(itemRect.bottom>siderRect.bottom)sider.scrollTop+=itemRect.bottom-siderRect.bottom+8;
+      else if(itemRect.top<siderRect.top)sider.scrollTop-=siderRect.top-itemRect.top+8;
+    }
+    let suppressFocusOpen=false;
+    panel.classList.toggle('hidden',state!=='chooser');
+    reprint.classList.toggle('hidden',state!=='reprint');
+    progress.classList.toggle('hidden',state!=='progress');
+    partial.classList.toggle('hidden',state!=='partial');
+    const trigger=document.getElementById('print-trigger');
+    trigger.addEventListener('mouseenter',()=>{if(state==='chooser')panel.classList.remove('hidden')});
+    trigger.addEventListener('focus',()=>{if(state==='chooser'&&!suppressFocusOpen)panel.classList.remove('hidden')});
+    trigger.addEventListener('click',()=>panel.classList.toggle('hidden'));
+    document.getElementById('close-popover').addEventListener('click',()=>panel.classList.add('hidden'));
+    document.getElementById('close-reprint').addEventListener('click',()=>reprint.classList.add('hidden'));
+    document.addEventListener('keydown',(event)=>{
+      if(event.key==='Escape'){
+        panel.classList.add('hidden');
+        reprint.classList.add('hidden');
+        suppressFocusOpen=true;
+        trigger.focus();
+        setTimeout(()=>{suppressFocusOpen=false},0);
+      }
+    });
+    document.addEventListener('pointerdown',(event)=>{
+      if(!event.target.closest('#template-popover')&&!event.target.closest('#reprint-popover')&&!event.target.closest('#print-trigger')){
+        panel.classList.add('hidden');
+        reprint.classList.add('hidden');
+      }
+    });
+    document.getElementById('run-print').addEventListener('click',()=>{location.search='?view=progress'});
+  </script>
+</body>
+</html>

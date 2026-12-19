@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>打印配置方案原型</title>
+  <style>
+    :root {
+      --primary:#315A78;
+      --primary-hover:#274A63;
+      --layout:#F3F6F8;
+      --surface:#FFFFFF;
+      --surface-soft:#F7F8FA;
+      --border:#D8E0E5;
+      --border-strong:#C3CFD8;
+      --text:#202C36;
+      --text-secondary:#52616D;
+      --success:#226047;
+      --success-bg:#EDF4ED;
+      --warning:#775012;
+      --warning-bg:#F9F1DF;
+      --info-bg:#ECF2F9;
+      --radius-card:12px;
+      --radius-control:8px;
+      --space-4:4px;
+      --space-8:8px;
+      --space-16:16px;
+      --space-24:24px;
+      --shadow:0 1px 2px rgba(32,44,54,.04);
+      --drawer-shadow:-12px 0 32px rgba(32,44,54,.12);
+    }
+    * { box-sizing:border-box }
+    html,body { margin:0; min-height:100%; color:var(--text); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px }
+    body { background:var(--layout) }
+    button,input,select { font:inherit }
+    button { cursor:pointer }
+    .topbar { height:56px; position:fixed; inset:0 0 auto 0; z-index:5; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 24px }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:600 }
+    .brand-mark { width:28px; height:28px; border-radius:7px; display:grid; place-items:center; background:var(--primary); color:white; font-size:12px }
+    .brand-sub { color:var(--text-secondary); font-size:12px; margin-left:6px; font-weight:400 }
+    .top-right { display:flex; align-items:center; gap:18px; color:var(--text-secondary); font-size:12px }
+    .shell { min-height:100vh; padding-top:56px }
+    .sidebar { position:fixed; left:0; top:56px; bottom:0; width:208px; overflow:auto; background:var(--surface); border-right:1px solid var(--border); padding:16px 8px }
+    .nav-group { margin:0 0 13px }
+    .nav-heading { height:24px; padding:2px 12px; color:var(--text-secondary); font-size:12px }
+    .nav-item { height:32px; display:flex; align-items:center; gap:10px; padding:0 12px; border-radius:7px; margin:2px 0; color:#385064; font-size:13px }
+    .nav-glyph { display:inline-block; width:14px; height:14px; border:1.5px solid currentColor; border-radius:3px; opacity:.75 }
+    .nav-item.active { background:var(--info-bg); color:var(--primary); font-weight:600 }
+    .content { margin-left:208px; padding:24px; min-height:calc(100vh - 56px) }
+    .page-head { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:16px }
+    .title-wrap { display:flex; align-items:flex-start; gap:10px }
+    .title-icon { color:var(--primary); width:20px; height:20px; margin-top:3px }
+    h1 { margin:0; font-size:20px; line-height:28px; font-weight:600 }
+    .subtitle { margin-top:3px; color:var(--text-secondary); line-height:20px; font-size:13px }
+    .head-actions { display:flex; gap:8px; align-items:center }
+    .btn { height:34px; border-radius:var(--radius-control); padding:0 13px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
+    .btn:hover { color:var(--primary); border-color:var(--primary) }
+    .btn.primary { background:var(--primary); color:white; border-color:var(--primary); font-weight:600 }
+    .btn.primary:hover { background:var(--primary-hover) }
+    .btn.small { height:30px; padding:0 10px; font-size:12px }
+    .btn .external { font-size:12px }
+    .tabs { height:44px; display:flex; align-items:stretch; gap:28px; border-bottom:1px solid var(--border); margin:0 0 16px }
+    .tab { position:relative; display:flex; align-items:center; color:var(--text-secondary); padding:0 2px; font-size:14px; border:0; background:transparent; cursor:pointer }
+    .tab.active { color:var(--primary); font-weight:600 }
+    .tab.active:after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--primary); border-radius:2px }
+    .count { margin-left:6px; color:var(--text-secondary); font-size:12px; font-weight:400 }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); box-shadow:var(--shadow) }
+    .connect-card { padding:14px 18px; display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:16px }
+    .connect-left { display:flex; align-items:center; gap:14px; min-width:0 }
+    .connect-icon { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; background:var(--info-bg); color:var(--primary); font-size:17px }
+    .connect-title { font-weight:600; margin-bottom:3px }
+    .connect-detail { color:var(--text-secondary); font-size:12px }
+    .dot { width:7px; height:7px; background:var(--success); display:inline-block; border-radius:50%; margin-right:5px }
+    .connect-actions { display:flex; align-items:center; gap:8px }
+    .notice { border:1px solid #D5E1EA; background:#F5F9FC; color:#3F5D74; padding:9px 12px; border-radius:8px; font-size:12px; margin-bottom:16px; display:flex; align-items:center; gap:8px }
+    .notice-badge { width:17px; height:17px; border:1px solid #90A7B9; border-radius:50%; display:grid; place-items:center; font-size:11px; flex:none }
+    .filters { display:flex; align-items:flex-end; gap:12px; padding:13px 16px; margin-bottom:14px }
+    .filter { display:flex; flex-direction:column; gap:5px; min-width:145px }
+    .filter.search { flex:1; min-width:220px }
+    .filter label { color:var(--text-secondary); font-size:12px }
+    .input,.select { height:34px; border:1px solid var(--border-strong); border-radius:7px; background:white; color:var(--text); padding:0 10px; display:flex; align-items:center; justify-content:space-between }
+    .input { justify-content:flex-start; color:var(--text-secondary) }
+    .filter-actions { display:flex; gap:8px; margin-left:auto }
+    .table-wrap { overflow:hidden }
+    .table-toolbar { padding:14px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); gap:12px }
+    .table-heading { font-weight:600 }
+    .table-hint { color:var(--text-secondary); font-size:12px; margin-left:10px }
+    .table-actions { display:flex; align-items:center; gap:8px }
+    table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px }
+    th { height:38px; text-align:left; color:var(--text-secondary); font-size:12px; font-weight:500; padding:0 12px; background:var(--surface-soft); border-bottom:1px solid var(--border); white-space:nowrap }
+    td { height:54px; padding:0 12px; border-bottom:1px solid var(--border); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle }
+    tr:last-child td { border-bottom:0 }
+    tbody tr:hover { background:#FAFBFC }
+    .tpl-name { font-weight:600; color:var(--text) }
+    .tpl-sub { color:var(--text-secondary); font-size:11px; margin-top:3px }
+    .tag { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:1px solid var(--border); border-radius:5px; font-size:11px; color:var(--text-secondary); background:#FAFBFC }
+    .tag.success { border-color:#D5E5D8; color:var(--success); background:var(--success-bg) }
+    .tag.owner { border-color:#D6E4EF; color:var(--primary); background:var(--info-bg) }
+    .ops { color:var(--primary); font-size:12px; display:flex; gap:10px }
+    .table-foot { border-top:1px solid var(--border); padding:10px 16px; display:flex; justify-content:space-between; color:var(--text-secondary); font-size:12px }
+    .drawer-backdrop { position:fixed; inset:56px 0 0; background:rgba(32,44,54,.20); z-index:8 }
+    .drawer { position:fixed; z-index:9; right:0; top:56px; bottom:0; width:548px; background:var(--surface); box-shadow:var(--drawer-shadow); display:flex; flex-direction:column }
+    .drawer.hidden,.drawer-backdrop.hidden { display:none }
+    .drawer-head { padding:20px 24px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start }
+    .drawer-title { font-size:18px; line-height:26px; font-weight:600 }
+    .drawer-sub { font-size:12px; line-height:19px; color:var(--text-secondary); margin-top:4px }
+    .close { border:0; background:transparent; font-size:22px; color:var(--text-secondary); cursor:pointer; padding:0 4px }
+    .drawer-body { flex:1; overflow:auto; padding:18px 24px 22px }
+    .steps { display:flex; gap:9px; margin-bottom:18px }
+    .step { flex:1; border:1px solid var(--border); border-radius:7px; padding:8px 9px; font-size:11px; line-height:17px; color:var(--text-secondary); background:#FBFCFD }
+    .step.active { border-color:#A8BDCC; background:var(--info-bg); color:var(--primary); font-weight:600 }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+    .form-item { margin-bottom:13px; min-width:0 }
+    .form-item.full { grid-column:1 / -1 }
+    .form-item label { display:block; margin-bottom:6px; color:var(--text); font-size:12px; font-weight:500 }
+    .required { color:#983F42; margin-left:3px }
+    .control { height:36px; border:1px solid var(--border-strong); border-radius:7px; background:white; padding:0 10px; display:flex; align-items:center; justify-content:space-between; color:var(--text); font-size:13px }
+    .control.placeholder { color:#87939C }
+    .help { color:var(--text-secondary); font-size:11px; line-height:16px; margin-top:4px }
+    .soft-box { border:1px solid var(--border); background:#FBFCFD; border-radius:8px; padding:12px; margin-top:4px }
+    .soft-title { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600; margin-bottom:7px }
+    .dataset-pill { border:1px solid var(--border); border-radius:5px; padding:3px 7px; color:#415B6D; background:white; font-size:11px; margin-right:5px }
+    .field-checks { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; font-size:11px; color:#315E46 }
+    .field-check { display:flex; align-items:center; gap:6px }
+    .field-check.fail { color:#983F42 }
+    .field-check.fail .checkmark { border-color:#E6C7C9; color:#983F42 }
+    .checkmark { width:14px; height:14px; border:1px solid #B8D3BF; color:var(--success); border-radius:50%; display:grid; place-items:center; font-size:9px; flex:none }
+    .sample-note { color:var(--warning); background:var(--warning-bg); padding:8px 10px; border-radius:6px; font-size:11px; line-height:16px; margin-top:10px }
+    .check-result { margin-top:10px }
+    .check-result .result-title { font-weight:600; font-size:12px; margin-bottom:4px }
+    .check-result.pass { border-color:#CFE0D2; background:var(--success-bg) }
+    .check-result.fail { border-color:#E6C7C9; background:#FBF1F1 }
+    .check-result.pass .result-title { color:var(--success) }
+    .check-result.fail .result-title { color:#983F42 }
+    .btn:disabled { opacity:.5; cursor:not-allowed }
+    .dict-search { width:100%; height:34px; border:1px solid var(--border-strong); border-radius:7px; padding:0 10px; color:var(--text); margin-bottom:12px }
+    .dict-group { margin-top:16px }
+    .dict-group:first-child { margin-top:0 }
+    .dict-group-title { font-size:14px; font-weight:600; color:var(--text); margin:0 0 6px; padding-left:2px }
+    .dict-dataset { border-top:1px solid var(--border); padding-top:8px; margin-top:8px }
+    .dict-dataset:first-of-type { border-top:0; padding-top:0; margin-top:0 }
+    .dict-dataset-name { font-size:12px; font-weight:600; color:var(--primary); margin-bottom:2px }
+    .dict-dataset-note { font-size:11px; color:var(--text-secondary); line-height:16px; padding-bottom:4px }
+    .dict-field { padding:7px 0; border-bottom:1px dashed #E4EAEF }
+    .dict-field:last-child { border-bottom:0 }
+    .dict-field-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+    .dict-name { font-size:12px; font-weight:600 }
+    .dict-type { font-size:10px; color:#415B6D; background:#EEF3F8; border-radius:4px; padding:1px 5px }
+    .dict-field-meta { margin-top:3px; font-size:10px; line-height:16px; color:var(--text-secondary) }
+    .dict-empty { padding:24px 0; text-align:center; color:var(--text-secondary); font-size:12px }
+    .drawer-foot { padding:14px 24px 18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px }
+    .foot-note { color:var(--text-secondary); font-size:11px }
+    .foot-actions { display:flex; gap:8px }
+    .screen-tag { display:inline-flex; border-radius:5px; padding:3px 7px; color:#6F581D; background:#F8F1DC; font-size:10px; vertical-align:2px; margin-left:7px; font-weight:500 }
+    .view.hidden { display:none }
+    .owner-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px }
+    .owner-selection { display:flex; align-items:center; gap:9px }
+    .segmented { display:inline-flex; border:1px solid var(--border); border-radius:8px; padding:3px; background:white; gap:2px }
+    .segment { border:0; border-radius:6px; background:transparent; padding:6px 11px; color:var(--text-secondary); font-size:12px }
+    .segment.active { background:var(--info-bg); color:var(--primary); font-weight:600 }
+    .record-controls { display:flex; align-items:center; gap:14px; margin-bottom:14px }
+    .record-controls .filter { min-width:130px }
+    .notice-row { margin-bottom:14px }
+    @media (max-width:1350px) {
+      .content { padding:20px }
+      .drawer { width:480px }
+      .drawer-head { padding:14px 20px 10px }
+      .drawer-title { font-size:16px; line-height:22px }
+      .drawer-sub { font-size:11px; line-height:16px }
+      .drawer-body { padding:12px 20px }
+      .steps { gap:6px; margin-bottom:10px }
+      .step { padding:5px 6px; font-size:10px; line-height:14px }
+      .form-item { margin-bottom:8px }
+      .form-item label { margin-bottom:4px; font-size:11px }
+      .control { height:30px; font-size:12px }
+      .help { margin-top:2px; line-height:14px }
+      .soft-box { padding:8px }
+      .soft-title { margin-bottom:5px; font-size:11px }
+      .field-checks { gap:4px 8px }
+      .sample-note { margin-top:6px; padding:6px 8px; font-size:10px; line-height:14px }
+      .drawer-foot { padding:10px 20px 12px }
+      .filters { gap:8px }
+      .filter { min-width:125px }
+      th,td { padding-left:9px; padding-right:9px }
+      .table-hint { display:none }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">M</span><span>茂智腈纶仓 <span class="brand-sub">Maozhi Acrylic Fiber WMS</span></span></div>
+    <div class="top-right"><span>工作台 / 资料与配置 / 打印配置</span><span>管理员　⌄</span></div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <section class="nav-group"><div class="nav-heading">总览</div><div class="nav-item"><span class="nav-glyph"></span>工作台</div><div class="nav-item"><span class="nav-glyph"></span>数据看板</div></section>
+      <section class="nav-group"><div class="nav-heading">出入库作业</div><div class="nav-item"><span class="nav-glyph"></span>入库记录</div><div class="nav-item"><span class="nav-glyph"></span>出库列表</div></section>
+      <section class="nav-group"><div class="nav-heading">库存</div><div class="nav-item"><span class="nav-glyph"></span>库存概览</div><div class="nav-item"><span class="nav-glyph"></span>库存查询</div><div class="nav-item"><span class="nav-glyph"></span>截止库存</div><div class="nav-item"><span class="nav-glyph"></span>库存盘点</div><div class="nav-item"><span class="nav-glyph"></span>循环盘点</div><div class="nav-item"><span class="nav-glyph"></span>异常包台账</div></section>
+      <section class="nav-group"><div class="nav-heading">报表分析</div><div class="nav-item"><span class="nav-glyph"></span>出入库明细</div><div class="nav-item"><span class="nav-glyph"></span>收发存汇总</div><div class="nav-item"><span class="nav-glyph"></span>库存流水</div><div class="nav-item"><span class="nav-glyph"></span>库存库龄</div><div class="nav-item"><span class="nav-glyph"></span>周转率</div><div class="nav-item"><span class="nav-glyph"></span>盘点差异</div><div class="nav-item"><span class="nav-glyph"></span>货主对账单</div></section>
+      <section class="nav-group"><div class="nav-heading">资料与配置</div><div class="nav-item"><span class="nav-glyph"></span>基础资料</div><div class="nav-item"><span class="nav-glyph"></span>业务配置</div><div class="nav-item"><span class="nav-glyph"></span>条码目录</div><div class="nav-item active"><span class="nav-glyph"></span>打印配置</div></section>
+      <section class="nav-group"><div class="nav-heading">系统管理</div><div class="nav-item"><span class="nav-glyph"></span>操作记录</div><div class="nav-item"><span class="nav-glyph"></span>账号管理</div><div class="nav-item"><span class="nav-glyph"></span>系统维护</div></section>
+    </aside>
+    <main class="content">
+      <div class="page-head">
+        <div class="title-wrap">
+          <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 11h.01"/></svg>
+          <div><h1>打印配置 <span class="screen-tag">方案原型</span></h1><div class="subtitle">维护积木报表模板、打印别名与生成记录。模板完成后回这里绑定并启用。</div></div>
+        </div>
+        <div class="head-actions"><button class="btn js-open-dictionary" type="button">数据与字段说明</button><button class="btn" type="button">打开积木报表工作台 <span class="external">↗</span></button></div>
+      </div>
+      <nav class="tabs" aria-label="打印配置页签"><button class="tab active" data-view="templates">模板 <span class="count">4</span></button><button class="tab" data-view="aliases">打印别名</button><button class="tab" data-view="records">打印记录 <span class="count">48</span></button></nav>
+      <div class="view" id="templates-view">
+      <section class="card connect-card">
+        <div class="connect-left"><span class="connect-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><div><div class="connect-title">积木连接　<span class="tag">状态示意</span></div><div class="connect-detail">核心版本 2.3.0 · 工作台地址示意 · 打印数据源只读方案 · 未连接真实服务</div></div></div>
+        <div class="connect-actions"><button class="btn small">检查连接</button><button class="btn small" id="open-connection-settings">连接设置</button></div>
+      </section>
+      <div class="notice"><span class="notice-badge">i</span><span>原型示意，连接状态、模板行和检查结果均为合成数据。本轮未连接积木服务。上线后用户在工作台设计，再回本页填写报表 ID 和打印按钮名称。</span></div>
+      <section class="card filters">
+        <div class="filter search"><label>模板名称 / 报表 ID</label><div class="input">⌕　搜索模板名称或报表 ID</div></div>
+        <div class="filter"><label>用途</label><div class="select">全部用途 <span>⌄</span></div></div>
+        <div class="filter"><label>适用货主</label><div class="select">全部货主 <span>⌄</span></div></div>
+        <div class="filter"><label>状态</label><div class="select">全部状态 <span>⌄</span></div></div>
+        <div class="filter-actions"><button class="btn small">重置</button><button class="btn small">查询</button></div>
+      </section>
+      <section class="card table-wrap">
+        <div class="table-toolbar">
+          <div><span class="table-heading">模板 · 4 项</span><span class="table-hint">一个页面入口可配置多套模板，任务使用已发布版本</span></div>
+          <div class="table-actions"><button class="btn small js-open-dictionary" type="button">字段目录</button><button class="btn primary small" id="open-template-binding">＋ 新增模板</button></div>
+        </div>
+        <table>
+          <colgroup><col style="width:25%"><col style="width:19%"><col style="width:18%"><col style="width:12%"><col style="width:9%"><col style="width:9%"><col style="width:8%"></colgroup>
+          <thead><tr><th>打印按钮名称</th><th>用途与入口</th><th>适用货主</th><th>格式 / 纸张</th><th>版本</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><div class="tpl-name">宁波加成入库单（A4）</div><div class="tpl-sub">报表 ID 已绑定 · 入库单头/入库明细</div></td><td>入库记录 · 打印</td><td>宁波加成有限公司</td><td>A4 · PDF</td><td>v1</td><td><span class="tag success">启用</span></td><td><div class="ops"><span>检查</span><span>编辑</span></div></td></tr>
+            <tr><td><div class="tpl-name">宁波加成本次送货单</div><div class="tpl-sub">报表 ID 已绑定 · 本次出库趟次</div></td><td>出库趟次 · 打印</td><td>宁波加成有限公司</td><td>A4 · PDF</td><td>v1</td><td><span class="tag success">启用</span></td><td><div class="ops"><span>检查</span><span>编辑</span></div></td></tr>
+            <tr><td><div class="tpl-name">入库单（通用）</div><div class="tpl-sub">报表 ID 已绑定 · 入库单头/入库明细</div></td><td>入库记录 · 打印</td><td><span class="tag">通用</span></td><td>A4 · PDF</td><td>v2</td><td><span class="tag success">启用</span></td><td><div class="ops"><span>检查</span><span>编辑</span></div></td></tr>
+            <tr><td><div class="tpl-name">出库单套打（适配稿）</div><div class="tpl-sub">报表 ID 已绑定 · 本次出库趟次</div></td><td>出库趟次 · 打印</td><td><span class="tag owner">中新货主</span></td><td>套打 · PDF</td><td>v1</td><td><span class="tag">停用</span></td><td><div class="ops"><span>检查</span><span>编辑</span></div></td></tr>
+          </tbody>
+        </table>
+        <div class="table-foot"><span>报表 ID 仅在模板配置中查看，业务页只显示打印按钮名称</span><span>第 1 / 1 页　　20 条/页</span></div>
+      </section>
+      </div>
+      <div class="view hidden" id="aliases-view">
+        <div class="notice notice-row"><span class="notice-badge">i</span><span>别名只影响打印和导出模板。页面、库存、报表及明细数据导出仍使用内部业务名称；每次任务冻结当时别名。</span></div>
+        <div class="owner-toolbar">
+          <div class="owner-selection"><div class="filter"><label>货主（必选）</label><div class="select">宁波加成有限公司 <span>⌄</span></div></div><div class="segmented"><button class="segment active">仓库</button><button class="segment">客户</button><button class="segment">商品</button></div></div>
+          <div class="table-actions"><button class="btn small">下载模板</button><button class="btn small">导入 Excel</button><button class="btn primary small">＋ 新增别名</button></div>
+        </div>
+        <section class="card table-wrap">
+          <div class="table-toolbar"><div><span class="table-heading">仓库别名 · 3 项</span><span class="table-hint">同一货主的同一对象只保留一条记录</span></div><span class="tag">示例数据</span></div>
+          <table>
+            <colgroup><col style="width:31%"><col style="width:28%"><col style="width:15%"><col style="width:16%"><col style="width:10%"></colgroup>
+            <thead><tr><th>内部对象名称</th><th>打印显示名称</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>合成一号仓</td><td><strong>加成北区仓</strong></td><td><span class="tag success">启用</span></td><td>2026-12-18 14:20</td><td><div class="ops"><span>编辑</span><span>停用</span></div></td></tr>
+              <tr><td>合成二号仓</td><td><strong>加成南区仓</strong></td><td><span class="tag success">启用</span></td><td>2026-12-17 10:12</td><td><div class="ops"><span>编辑</span><span>停用</span></div></td></tr>
+              <tr><td>合成中转仓</td><td><strong>加成中转库</strong></td><td><span class="tag">停用</span></td><td>2026-12-12 09:40</td><td><div class="ops"><span>编辑</span><span>启用</span></div></td></tr>
+            </tbody>
+          </table>
+          <div class="table-foot"><span>导入先做全表校验，通过后再确认写入</span><span>不展示内部编码</span></div>
+        </section>
+      </div>
+      <div class="view hidden" id="records-view">
+        <div class="card filters record-controls">
+          <div class="filter search"><label>单号 / 模板名称</label><div class="input">⌕　搜索单据号或模板</div></div>
+          <div class="filter"><label>时间范围</label><div class="select">近 7 天 <span>⌄</span></div></div>
+          <div class="filter"><label>任务类型</label><div class="select">全部类型 <span>⌄</span></div></div>
+          <div class="filter"><label>结果</label><div class="select">全部结果 <span>⌄</span></div></div>
+          <div class="filter-actions"><button class="btn small">查询</button></div>
+        </div>
+        <div class="table-toolbar" style="padding:0 0 12px;border:0">
+          <div><span class="table-heading">打印记录 · 48 条</span><span class="table-hint">文件 24 小时清理，任务历史保留</span></div>
+          <div class="segmented"><button class="segment active">按任务</button><button class="segment">按单据</button></div>
+        </div>
+        <section class="card table-wrap">
+          <table>
+            <colgroup><col style="width:14%"><col style="width:16%"><col style="width:13%"><col style="width:17%"><col style="width:10%"><col style="width:9%"><col style="width:10%"><col style="width:11%"></colgroup>
+            <thead><tr><th>时间</th><th>单据 / 报表</th><th>类型</th><th>货主</th><th>格式</th><th>份数</th><th>结果</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>2026-12-18 15:20</td><td>RK-SYN-20261218-001</td><td>入库单</td><td>宁波加成有限公司</td><td>PDF</td><td>1</td><td><span class="tag success">文件已生成</span></td><td><div class="ops"><span>下载</span><span>补打</span></div></td></tr>
+              <tr><td>2026-12-18 14:52</td><td>CK-SYN-20261218-005 · 第 2 趟</td><td>本次送货单</td><td>宁波加成有限公司</td><td>PDF</td><td>1</td><td><span class="tag success">文件已生成</span></td><td><div class="ops"><span>下载</span><span>补打</span></div></td></tr>
+              <tr><td>2026-12-18 13:40</td><td>收发存汇总 · 2026-12</td><td>报表模板导出</td><td>多货主</td><td>XLSX</td><td>—</td><td><span class="tag">生成中</span></td><td><div class="ops"><span>查看进度</span></div></td></tr>
+              <tr><td>2026-12-18 11:06</td><td>CK-SYN-20261218-004 · 第 1 趟</td><td>本次送货单</td><td>宁波加成有限公司</td><td>PDF</td><td>1</td><td><span class="tag" style="color:#983F42">部分失败</span></td><td><div class="ops"><span>查看</span><span>重试失败项</span></div></td></tr>
+            </tbody>
+          </table>
+          <div class="table-foot"><span>失败重试复用原任务；补打是关联原任务的新记录</span><span>第 1 / 3 页　　20 条/页</span></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="drawer-backdrop" id="template-backdrop"></div>
+  <aside class="drawer" id="template-drawer" aria-label="新增模板">
+    <header class="drawer-head"><div><div class="drawer-title">绑定积木报表模板</div><div class="drawer-sub">在积木工作台保存模板后，将报表 ID 绑定到 WMS 页面入口。</div></div><button class="close" id="close-template" aria-label="关闭">×</button></header>
+    <div class="drawer-body">
+      <div class="steps"><div class="step">1　打开工作台</div><div class="step">2　设计并复制 ID</div><div class="step active">3　绑定并启用</div></div>
+      <section class="soft-box check-result hidden" id="binding-check-result" role="status" aria-live="polite"></section>
+      <div class="form-row">
+        <div class="form-item full"><label>用途 / 页面入口<span class="required">*</span></label><div class="control">入库记录 · 打印 <span>⌄</span></div><div class="help">只选系统已注册入口，不填写页面路径或技术 key。</div></div>
+        <div class="form-item full"><label>适用货主<span class="required">*</span></label><div class="control">宁波加成有限公司 <span>⌄</span></div><div class="help">指定货主模板仅对该货主单据显示。货主编码不展示。</div></div>
+        <div class="form-item full"><label>打印按钮名称<span class="required">*</span></label><div class="control">宁波加成入库单（A4）</div><div class="help">显示在业务页打印模板列表中。页面外层入口仍显示“打印”。</div></div>
+        <div class="form-item full"><label>积木报表 ID<span class="required">*</span></label><div class="control placeholder">粘贴目标积木工作台中的报表 ID</div><div class="help">请填写目标实例的报表 ID，不是报表编码或工作台 URL。</div></div>
+        <div class="form-item"><label>输出格式</label><div class="control">PDF <span>⌄</span></div></div>
+        <div class="form-item"><label>纸张</label><div class="control">A4 纵向 <span>⌄</span></div></div>
+      </div>
+      <section class="soft-box">
+        <div class="soft-title"><span>数据集和字段检查</span><span class="tag" id="field-check-tag">合成预览</span></div>
+        <div style="margin-bottom:8px"><span class="dataset-pill">入库单头</span><span class="dataset-pill">入库明细</span></div>
+        <div class="field-checks">
+          <div class="field-check"><span class="checkmark">✓</span>单据编号</div>
+          <div class="field-check"><span class="checkmark">✓</span>货主名称</div>
+          <div class="field-check"><span class="checkmark">✓</span>商品名称 / 规格型号</div>
+          <div class="field-check"><span class="checkmark">✓</span>实收包数</div>
+          <div class="field-check" id="field-weight-check"><span class="checkmark">✓</span>实收重量（吨）</div>
+          <div class="field-check"><span class="checkmark">✓</span>批号 / 等级</div>
+          <div class="field-check"><span class="checkmark">✓</span>仓库名称 / 车号</div>
+        </div>
+        <div class="sample-note">预览使用合成业务数据。检查通过前模板保持停用，正式输出不会用样例数据兜底。</div>
+      </section>
+    </div>
+    <footer class="drawer-foot"><span class="foot-note">启用前检查报表、字段、纸张与样张。</span><div class="foot-actions"><button class="btn" id="check-template" type="button">检查并预览</button><button class="btn primary" id="save-template" type="button">保存并启用</button></div></footer>
+  </aside>
+  <div class="drawer-backdrop hidden" id="connection-backdrop"></div>
+  <aside class="drawer hidden" id="connection-drawer" aria-label="连接设置">
+    <header class="drawer-head"><div><div class="drawer-title">积木连接设置</div><div class="drawer-sub">检查服务器连接状态，并维护管理员可访问的工作台地址。</div></div><button class="close" id="close-connection" aria-label="关闭">×</button></header>
+    <div class="drawer-body">
+      <div class="notice"><span class="notice-badge">i</span><span>内部导出地址和服务 Token 由服务器部署密钥配置管理，浏览器不录入也不回显。此处仅维护管理员可访问的工作台 HTTPS 地址。</span></div>
+      <div class="form-item full"><label>WMS 服务端 → 积木导出服务</label><div class="control">由服务器部署配置提供 <span class="tag">状态示意</span></div><div class="help">内部服务地址不在浏览器页面展示。容器环境用内部服务名，不用另一个容器的 localhost。</div></div>
+      <div class="form-item full"><label>工作台访问地址<span class="required">*</span></label><div class="control placeholder">填写管理员浏览器可访问的 HTTPS 地址</div><div class="help">该地址用于“打开积木报表工作台”。不包含服务 Token。</div></div>
+      <div class="form-item full"><label>积木服务凭证</label><div class="control">由服务器密钥管理提供 <span class="tag">仅服务端</span></div><div class="help">页面只检查凭证是否已配置，不提供查看或复制入口。</div></div>
+      <div class="form-row">
+        <div class="form-item"><label>请求超时</label><div class="control">30 秒 <span>⌄</span></div></div>
+        <div class="form-item"><label>打印数据源</label><div class="control">由服务器部署提供 <span class="tag">只读</span></div></div>
+      </div>
+      <section class="soft-box">
+        <div class="soft-title"><span>连接检查</span><span class="tag">尚未测试</span></div>
+        <div class="field-checks">
+          <div class="field-check"><span class="checkmark">1</span>WMS 到积木导出服务</div>
+          <div class="field-check"><span class="checkmark">2</span>积木到只读打印数据源</div>
+          <div class="field-check"><span class="checkmark">3</span>管理员浏览器能打开工作台</div>
+          <div class="field-check"><span class="checkmark">4</span>中文数据集目录可用</div>
+        </div>
+        <div class="sample-note">此原型不连接真实服务。上线前分别验证网络、认证和数据源权限。</div>
+      </section>
+    </div>
+    <footer class="drawer-foot"><span class="foot-note">服务器地址与 Token 不经由浏览器录入。</span><div class="foot-actions"><button class="btn">测试连接</button><button class="btn primary">保存工作台地址</button></div></footer>
+  </aside>
+  <div class="drawer-backdrop hidden" id="dictionary-backdrop"></div>
+  <aside class="drawer hidden" id="dictionary-drawer" aria-label="数据与字段说明">
+    <header class="drawer-head">
+      <div>
+        <div class="drawer-title">数据与字段说明</div>
+        <div class="drawer-sub">按入库、本次出库、月度对账、报表模板导出和公共信息分组。字段名均为中文业务名。</div>
+      </div>
+      <button class="close" id="close-dictionary" aria-label="关闭">×</button>
+    </header>
+    <div class="drawer-body">
+      <div class="notice"><span class="notice-badge">i</span><span>字段目录为数据合同草案；名称、类型、单位、口径和合成例值以正式数据合同为准。内部数据集代号、snapshot key、UUID、货主编码不在工作台展示。</span></div>
+      <input class="dict-search" id="dict-search" type="search" placeholder="搜索字段、单位或口径，如：柜号 / 实发 / 吨" aria-label="搜索字段、单位或口径">
+      <div id="dict-groups"></div>
+      <div class="dict-empty hidden" id="dict-empty">没有匹配的字段。请尝试“柜号”“实发”“吨”等业务词。</div>
+      <div class="sample-note">“报表模板导出”沿用对应报表的当前导出列、筛选快照和字段权限；不在本目录展开内部计算列。</div>
+    </div>
+    <footer class="drawer-foot"><span class="foot-note">字段合同版本：R3 草案 · 合成例值仅用于版式核对</span><div class="foot-actions"><button class="btn" id="close-dictionary-foot" type="button">关闭</button></div></footer>
+  </aside>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const templateDrawer = document.getElementById('template-drawer');
+    const templateBackdrop = document.getElementById('template-backdrop');
+    const connectionDrawer = document.getElementById('connection-drawer');
+    const connectionBackdrop = document.getElementById('connection-backdrop');
+    const dictionaryDrawer = document.getElementById('dictionary-drawer');
+    const dictionaryBackdrop = document.getElementById('dictionary-backdrop');
+    const bindingResult = document.getElementById('binding-check-result');
+    const saveTemplate = document.getElementById('save-template');
+    const pageViews = {
+      templates: document.getElementById('templates-view'),
+      aliases: document.getElementById('aliases-view'),
+      records: document.getElementById('records-view'),
+    };
+    const tabButtons = [...document.querySelectorAll('.tabs .tab[data-view]')];
+    let activeTab = ['templates', 'aliases', 'records'].includes(params.get('view')) ? params.get('view') : 'templates';
+    let returnToBinding = false;
+    const PRINT_FIELD_DATA = [
+      {
+        group: '入库单',
+        datasets: [
+          {
+            name: '入库单头',
+            fields: [
+              ['入库单号', '文本', '—', '订单快照中的单据编号', 'RK-SYN-20261218-001'],
+              ['单据类型', '文本', '—', '订单快照；中文业务值', '采购入库'],
+              ['货主名称', '文本', '—', '货主快照；不展示货主编码', '宁波加成有限公司'],
+              ['入库业务日期', '日期', '—', '订单确认时业务日期', '2026-12-18'],
+              ['仓库显示名称', '文本', '—', '仓库快照；解析打印别名后冻结', '合成一号仓'],
+              ['车号', '文本', '—', '单据快照', 'SYN-CAR-001'],
+              ['柜号', '文本', '—', '入库单头；选填', 'SYN-CN-001'],
+              ['来货单号', '文本', '—', '单据快照', 'SYN-DELIVERY-001'],
+              ['备注', '文本', '—', '单据快照；不补出未填内容', '—'],
+              ['单据状态', '文本', '—', '中文业务值', '已确认'],
+              ['确认时间', '日期时间', '—', '确认入账时间', '2026-12-18 09:20'],
+            ],
+          },
+          {
+            name: '入库明细',
+            fields: [
+              ['行号', '整数', '—', '明细顺序', '1'],
+              ['商品显示名称', '文本', '—', '商品快照；解析打印别名', '腈纶短纤（合成）'],
+              ['规格型号', '文本', '—', '商品快照', '半消光 1.5 dtex'],
+              ['批号', '文本', '—', '批次快照', 'AC-SYN-2601'],
+              ['等级', '文本', '—', '批次属性', 'A'],
+              ['计量方式', '文本', '—', '中文业务值', '按包/吨'],
+              ['实收包数', '整数', '包', '仅按包/吨行填写', '12'],
+              ['实收件数', '整数', '件', '仅按件重行填写', '—'],
+              ['实收重量（千克）', '数值', '千克', '精确整数重量；不互相推算', '3600'],
+              ['实收重量（吨）', '数值', '吨（4 位）', '由千克换算，显示四位', '3.6000'],
+              ['行备注', '文本', '—', '明细快照', '—'],
+            ],
+          },
+          {
+            name: '入库合计',
+            fields: [
+              ['实收包数合计', '整数', '包', '按各计量模式分别汇总', '18'],
+              ['实收件数合计', '整数', '件', '按各计量模式分别汇总', '8'],
+              ['实收重量（千克）合计', '数值', '千克', '按计量行合计', '7848'],
+              ['实收重量（吨）合计', '数值', '吨（4 位）', '按计量行合计', '7.8480'],
+            ],
+          },
+        ],
+      },
+      {
+        group: '本次出库',
+        datasets: [
+          {
+            name: '本次出库趟次',
+            fields: [
+              ['出库单号', '文本', '—', '订单快照', 'CK-SYN-20261218-005'],
+              ['货主名称', '文本', '—', '货主快照', '宁波加成有限公司'],
+              ['收货方名称', '文本', '—', '客户快照；不展示“客户名称”旧称', '合成收货单位'],
+              ['客户联系人', '文本', '—', '客户快照', '合成联系人'],
+              ['联系电话', '文本', '—', '客户快照', '0574-00000000'],
+              ['收货地址', '文本', '—', '客户快照', '合成地址 1 号'],
+              ['仓库显示名称', '文本', '—', '仓库快照；解析打印别名', '合成二号仓'],
+              ['趟次序号', '整数', '—', '本单内趟次', '第 2 趟'],
+              ['本次业务日期', '日期', '—', '被选趟次', '2026-12-18'],
+              ['车号', '文本', '—', '被选趟次', 'SYN-TRIP-002'],
+              ['本趟柜号', '文本', '—', '被选趟次；不回退计划柜号', 'SYN-CN-002'],
+              ['趟次状态', '文本', '—', '中文业务值', '已确认'],
+            ],
+          },
+          {
+            name: '本次出库明细',
+            fields: [
+              ['行号', '整数', '—', '明细顺序', '1'],
+              ['商品显示名称', '文本', '—', '商品快照；解析打印别名', '腈纶短纤（合成）'],
+              ['规格型号', '文本', '—', '商品快照', '半消光 1.5 dtex'],
+              ['批号', '文本', '—', '批次快照', 'AC-SYN-2601'],
+              ['等级', '文本', '—', '批次属性', 'A'],
+              ['实发包数', '整数', '包', '仅按包/吨行填写', '5'],
+              ['实发件数', '整数', '件', '仅按件重行填写', '—'],
+              ['实发重量（千克）', '数值', '千克', '精确整数重量；不互相推算', '1500'],
+              ['实发重量（吨）', '数值', '吨（4 位）', '由千克换算，显示四位', '1.5000'],
+              ['合同号', '文本', '—', '合同/自定义字段快照', '—'],
+              ['行备注', '文本', '—', '明细快照', '—'],
+            ],
+          },
+          {
+            name: '本次件重汇总',
+            fields: [
+              ['商品显示名称', '文本', '—', '商品快照', '腈纶短纤（合成）'],
+              ['规格型号', '文本', '—', '商品快照', '有光 3.33 dtex'],
+              ['批号', '文本', '—', '批次快照', 'AC-SYN-2602'],
+              ['等级', '文本', '—', '批次属性', '合格品'],
+              ['单件重量（千克）', '数值', '千克（0.1）', '逐件重量汇总；不生成件级码', '305.5'],
+              ['件数', '整数', '件', '该件重桶件数', '2'],
+              ['汇总重量（千克）', '数值', '千克', '件数 × 单件重量', '611.0'],
+              ['汇总重量（吨）', '数值', '吨（4 位）', '由千克换算', '0.6110'],
+            ],
+          },
+        ],
+      },
+      {
+        group: '月度对账',
+        datasets: [
+          {
+            name: '月单头',
+            fields: [
+              ['月单号', '文本', '—', '月单版本编号', 'YD-2026-11-01'],
+              ['货主名称', '文本', '—', '月单版本快照', '宁波加成有限公司'],
+              ['业务月份', '文本', '—', '业务月', '2026-11'],
+              ['版本号', '整数', '—', '原版/更正版版本', 'v1'],
+              ['版本状态', '文本', '—', '中文业务值', '原版'],
+              ['入库包数/吨数合计', '数值', '包/吨（4 位）', '只读该版本快照', '18 / 7.8480'],
+              ['出库包数/吨数合计', '数值', '包/吨（4 位）', '只读该版本快照', '7 / 3.3240'],
+              ['更正原因', '文本', '—', '仅更正版填写', '—'],
+              ['生成时间', '日期时间', '—', '版本冻结时间', '2026-12-05 10:00'],
+              ['生成人', '文本', '—', '操作人显示名', '管理员'],
+            ],
+          },
+          {
+            name: '月单出入库事实/差额',
+            fields: [
+              ['业务日期', '日期', '—', '月单版本事实行', '2026-11-18'],
+              ['方向', '文本', '—', '中文业务值', '出库'],
+              ['来源单号', '文本', '—', '月单版本事实行', 'CK-SYN-20261118-001'],
+              ['趟次序号', '整数', '—', '出库事实', '第 1 趟'],
+              ['车号', '文本', '—', '事实快照', 'SYN-TRIP-001'],
+              ['仓库显示名称', '文本', '—', '事实快照', '合成一号仓'],
+              ['收货方名称', '文本', '—', '事实快照', '合成收货单位'],
+              ['商品显示名称', '文本', '—', '事实快照', '腈纶短纤（合成）'],
+              ['规格型号', '文本', '—', '事实快照', '半消光 1.5 dtex'],
+              ['批号', '文本', '—', '事实快照', 'AC-SYN-2601'],
+              ['等级', '文本', '—', '事实快照', 'A'],
+              ['包数', '整数', '包', '事实行数量', '5'],
+              ['吨数', '数值', '吨（4 位）', '事实行重量', '1.5000'],
+              ['事实/更正类型', '文本', '—', '中文业务值', '原事实'],
+              ['差额', '数值', '吨（4 位）', '仅更正版有值', '—'],
+              ['更正原因', '文本', '—', '仅更正版填写', '—'],
+            ],
+          },
+        ],
+      },
+      {
+        group: '报表模板导出',
+        datasets: [
+          { name: '出入库明细', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+          { name: '收发存汇总', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+          { name: '库存流水', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+          { name: '库存库龄', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+          { name: '周转率', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+          { name: '盘点差异', note: '字段按对应报表当前导出列、筛选/排序快照和字段权限提供；不在本目录展开内部计算列。' },
+        ],
+      },
+      {
+        group: '公共打印信息',
+        datasets: [
+          {
+            name: '打印信息',
+            fields: [
+              ['打印时间', '日期时间', '—', '任务生成并冻结', '2026-12-18 15:20'],
+              ['打印人显示名', '文本', '—', '当前操作人显示名', '管理员'],
+              ['补打标记', '布尔', '—', '是否补打；界面显示中文', '否'],
+              ['补打次数', '整数', '—', '该单第几次补打', '0'],
+              ['补打原因', '文本', '—', '补打任务必填；中文业务值', '—'],
+              ['水印文案', '文本', '—', '任务冻结', '—'],
+              ['显示货主名称', '布尔', '—', '模板声明支持时可用', '是'],
+              ['显示收货方名称', '布尔', '—', '模板声明支持时可用', '否'],
+            ],
+          },
+        ],
+      },
+    ];
+    function setTab(view) {
+      activeTab = view;
+      for (const [key, element] of Object.entries(pageViews)) element.classList.toggle('hidden', key !== view);
+      tabButtons.forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+      templateDrawer.classList.add('hidden');
+      templateBackdrop.classList.add('hidden');
+      connectionDrawer.classList.add('hidden');
+      connectionBackdrop.classList.add('hidden');
+      dictionaryDrawer.classList.add('hidden');
+      dictionaryBackdrop.classList.add('hidden');
+      returnToBinding = false;
+    }
+    function showConnectionSettings() {
+      returnToBinding = !templateDrawer.classList.contains('hidden');
+      templateDrawer.classList.add('hidden');
+      templateBackdrop.classList.add('hidden');
+      connectionDrawer.classList.remove('hidden');
+      connectionBackdrop.classList.remove('hidden');
+      dictionaryDrawer.classList.add('hidden');
+      dictionaryBackdrop.classList.add('hidden');
+    }
+    function closeConnectionSettings() {
+      connectionDrawer.classList.add('hidden');
+      connectionBackdrop.classList.add('hidden');
+      if (returnToBinding && activeTab === 'templates') {
+        templateDrawer.classList.remove('hidden');
+        templateBackdrop.classList.remove('hidden');
+      }
+      returnToBinding = false;
+    }
+    function renderDictionary() {
+      const root = document.getElementById('dict-groups');
+      root.innerHTML = PRINT_FIELD_DATA.map((group) => {
+        const datasets = group.datasets.map((dataset) => {
+          const meta = [group.group, dataset.name, dataset.note || ''].join(' ');
+          const fields = (dataset.fields || []).map((field) => {
+            const [name, type, unit, scope, example] = field;
+            const search = field.join(' ');
+            return `<div class="dict-field" data-search="${search}">
+              <div class="dict-field-head"><span class="dict-name">${name}</span><span class="dict-type">${type}</span></div>
+              <div class="dict-field-meta">单位：${unit} · 口径：${scope} · 合成例值：${example}</div>
+            </div>`;
+          }).join('');
+          return `<div class="dict-dataset" data-meta-search="${meta}">
+            <div class="dict-dataset-name">${dataset.name}</div>
+            ${dataset.note ? `<div class="dict-dataset-note">${dataset.note}</div>` : ''}
+            ${fields}
+          </div>`;
+        }).join('');
+        return `<section class="dict-group"><div class="dict-group-title">${group.group}</div>${datasets}</section>`;
+      }).join('');
+    }
+    function filterDictionary(query) {
+      const needle = query.trim().toLowerCase();
+      let visibleDatasets = 0;
+      document.querySelectorAll('#dict-groups .dict-group').forEach((group) => {
+        let groupVisible = 0;
+        group.querySelectorAll('.dict-dataset').forEach((dataset) => {
+          const metaMatched = !needle || (dataset.dataset.metaSearch || '').toLowerCase().includes(needle);
+          let fieldMatched = 0;
+          dataset.querySelectorAll('.dict-field').forEach((field) => {
+            const match = !needle || metaMatched || (field.dataset.search || '').toLowerCase().includes(needle);
+            field.classList.toggle('hidden', !match);
+            if (match) fieldMatched++;
+          });
+          const visible = metaMatched || fieldMatched > 0;
+          dataset.classList.toggle('hidden', !visible);
+          if (visible) groupVisible++;
+        });
+        group.classList.toggle('hidden', groupVisible === 0);
+        visibleDatasets += groupVisible;
+      });
+      document.getElementById('dict-empty').classList.toggle('hidden', visibleDatasets > 0);
+    }
+    function showDictionary() {
+      templateDrawer.classList.add('hidden');
+      templateBackdrop.classList.add('hidden');
+      connectionDrawer.classList.add('hidden');
+      connectionBackdrop.classList.add('hidden');
+      dictionaryDrawer.classList.remove('hidden');
+      dictionaryBackdrop.classList.remove('hidden');
+    }
+    function closeDictionary() {
+      dictionaryDrawer.classList.add('hidden');
+      dictionaryBackdrop.classList.add('hidden');
+    }
+    function showBindingResult(failed) {
+      bindingResult.classList.remove('hidden');
+      bindingResult.classList.toggle('pass', !failed);
+      bindingResult.classList.toggle('fail', failed);
+      bindingResult.innerHTML = failed
+        ? '<div class="result-title">检查未通过</div><div>缺少字段「实收重量（吨）」；模板保持停用，不能保存并启用。请回积木工作台补充字段并发布新版本。</div>'
+        : '<div class="result-title">合成预览通过</div><div>全部必需字段、A4 纵向和 PDF 输出均可用；当前使用合成数据。</div>';
+      const weightCheck = document.getElementById('field-weight-check');
+      if (weightCheck) {
+        weightCheck.classList.toggle('fail', failed);
+        const mark = weightCheck.querySelector('.checkmark');
+        if (mark) mark.textContent = failed ? '×' : '✓';
+      }
+      const checkTag = document.getElementById('field-check-tag');
+      if (checkTag) checkTag.textContent = failed ? '检查未通过' : '合成预览';
+      saveTemplate.disabled = failed;
+    }
+    renderDictionary();
+    setTab(activeTab);
+    if (params.get('view') === 'connections') showConnectionSettings();
+    if (params.get('view') === 'binding') {
+      templateDrawer.classList.remove('hidden');
+      templateBackdrop.classList.remove('hidden');
+      if (params.get('check') === 'fail') showBindingResult(true);
+    }
+    if (params.get('view') === 'fields') showDictionary();
+    tabButtons.forEach((button) => button.addEventListener('click', () => setTab(button.dataset.view)));
+    document.getElementById('open-connection-settings').addEventListener('click', showConnectionSettings);
+    document.getElementById('open-template-binding').addEventListener('click', () => {
+      templateDrawer.classList.remove('hidden');
+      templateBackdrop.classList.remove('hidden');
+    });
+    document.getElementById('close-connection').addEventListener('click', closeConnectionSettings);
+    document.getElementById('close-template').addEventListener('click', () => {
+      templateDrawer.classList.add('hidden');
+      templateBackdrop.classList.add('hidden');
+    });
+    document.getElementById('check-template').addEventListener('click', () => {
+      showBindingResult(params.get('check') === 'fail');
+    });
+    document.querySelectorAll('.js-open-dictionary').forEach((button) => button.addEventListener('click', showDictionary));
+    document.getElementById('close-dictionary').addEventListener('click', closeDictionary);
+    document.getElementById('close-dictionary-foot').addEventListener('click', closeDictionary);
+    document.getElementById('dictionary-backdrop').addEventListener('click', closeDictionary);
+    document.getElementById('dict-search').addEventListener('input', (event) => filterDictionary(event.target.value));
+    const activeNav = document.querySelector('.sidebar .nav-item.active');
+    if (activeNav) {
+      const sidebar = activeNav.closest('.sidebar');
+      const itemRect = activeNav.getBoundingClientRect();
+      const sideRect = sidebar.getBoundingClientRect();
+      if (itemRect.bottom > sideRect.bottom) sidebar.scrollTop += itemRect.bottom - sideRect.bottom + 8;
+      else if (itemRect.top < sideRect.top) sidebar.scrollTop -= sideRect.top - itemRect.top + 8;
+    }
+  </script>
+</body>
+</html>
