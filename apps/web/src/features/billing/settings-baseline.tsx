@@ -19,6 +19,7 @@ import {
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
+import { useBillingDirtyClose } from './use-billing-dirty-close';
 import {
   confirmOpeningBaseline,
   createOpeningBaseline,
@@ -332,6 +333,7 @@ function EditorDrawer({
   const [pasteErrors, setPasteErrors] = useState<string[]>([]);
   const [referenceNote, setReferenceNote] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const handleClose = useBillingDirtyClose(form, onClose, pasteText.trim().length > 0 || pasteErrors.length > 0);
   const title = mode === 'create' ? copy.newTitle : mode === 'edit' ? copy.editTitle : copy.replaceTitle;
   const productOptions = products.filter((product) => product.active || (baseline?.lines ?? []).some((line) => line.productCode === product.code));
 
@@ -465,12 +467,12 @@ function EditorDrawer({
       open={open}
       width={880}
       title={title}
-      onClose={onClose}
+      onClose={handleClose}
       destroyOnHidden
       styles={{ body: { overflowY: 'auto' } }}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose} disabled={mutation.isPending}>
+          <Button onClick={handleClose} disabled={mutation.isPending}>
             {copy.cancel}
           </Button>
           <Button type="primary" loading={mutation.isPending} onClick={() => void submit()} data-testid="baseline-editor-save">

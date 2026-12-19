@@ -24,10 +24,10 @@ export async function assignContainerWarehouse(
 ) {
   requireAdmin(actor);
   const input = billingContainerAssignSchema.parse(raw);
+  const ownerHint = await locate(db, id);
   return idempotentTx(db, 'billing.container_charge.assign_warehouse', key, { id, ...input }, actor, async (tx) => {
     const unit = await locate(tx, id);
     if (!unit) throw new AppError('BILLING_CONTAINER_NOT_FOUND', '柜费计费单元不存在或来源未确认', 404);
-    await tx.acquireNamedLock(`billing:container:${unit.ownerCode}`, 5);
     if (unit.revision !== input.revision)
       throw new AppError('BILLING_REVISION_CONFLICT', '柜费单元已被更新，请刷新后重试', 409);
     if (unit.status === 'billed' || unit.invoice)
@@ -78,5 +78,5 @@ export async function assignContainerWarehouse(
     const difference = previousAmount != null && amount != null
       ? formatD(subD(parseDec(amount), parseDec(previousAmount)), 2) : null;
     return { ...after, previousAmount, newAmount: amount, difference };
-  });
+  }, ownerHint ? [ownerHint.ownerCode] : []);
 }

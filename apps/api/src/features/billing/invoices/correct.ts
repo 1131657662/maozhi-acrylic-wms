@@ -14,12 +14,12 @@ import { getInvoiceDetail } from './read.ts';
 export async function correctInvoice(db: Database, id: string, raw: unknown, key: string, actor: Actor) {
   requireAdmin(actor);
   const input = billingInvoiceCorrectSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_invoices WHERE id=?', [id]);
+  const ownerCodes = ownerHint ? [String(ownerHint.ownerCode)] : [];
   return idempotentTx(db, 'billing.invoice.correct', key, { id, ...input }, actor, async (tx) => {
     const original = await tx.get('SELECT * FROM billing_invoices WHERE id=? FOR UPDATE', [id]);
     if (!original) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据不存在', 404);
     const ownerCode = String(original.owner_code);
-    const locked = await tx.acquireNamedLock(`billing:owner:${ownerCode}`, 5);
-    if (!locked) throw new AppError('BILLING_OWNER_BUSY', '该货主正在执行出账/更正，请稍后重试', 409);
     const current = await tx.get('SELECT * FROM billing_invoices WHERE id=? FOR UPDATE', [id]);
     if (!current) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据不存在', 404);
     if (String(current.status) !== 'confirmed') {
@@ -100,5 +100,5 @@ export async function correctInvoice(db: Database, id: string, raw: unknown, key
         deltaAmount, reason: input.reason, status: 'confirmed', addEventIds },
     });
     return getInvoiceDetail(tx, persisted.id);
-  });
+  }, ownerCodes);
 }

@@ -7,6 +7,7 @@ interface TripFact {
   tripId: string; tripNo: number; orderNo: string; warehouseCode: string; warehouseName: string;
   containerNo: string; containerType: 'large' | 'small' | null; weightGrams: number;
 }
+const tripEffectiveDate = `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c WHERE c.trip_id=t.id ORDER BY c.seq DESC LIMIT 1),t.business_date)`;
 function deterministicId(ownerCode: string, businessDate: string, normalized: string): string {
   const h = createHash('sha256').update(`billing-container:${ownerCode}|${businessDate}|${normalized}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
@@ -16,10 +17,10 @@ async function tripFacts(tx: Database, query: { ownerCode?: string | undefined; 
     't.container_no IS NOT NULL', "TRIM(t.container_no)<>''", "sl.line_disposition='shipped'", 'sl.weight_grams>0'];
   const values: string[] = [];
   if (query.ownerCode) { where.push('o.owner_code=?'); values.push(query.ownerCode); }
-  if (query.fromDate) { where.push('t.business_date>=?'); values.push(query.fromDate); }
-  if (query.toDate) { where.push('t.business_date<=?'); values.push(query.toDate); }
+  if (query.fromDate) { where.push(`${tripEffectiveDate}>=?`); values.push(query.fromDate); }
+  if (query.toDate) { where.push(`${tripEffectiveDate}<=?`); values.push(query.toDate); }
   const rows = await tx.all(
-    `SELECT t.id AS tripId,t.trip_no AS tripNo,t.business_date AS businessDate,t.container_no AS containerNo,
+    `SELECT t.id AS tripId,t.trip_no AS tripNo,${tripEffectiveDate} AS businessDate,t.container_no AS containerNo,
        t.container_type AS containerType,o.order_no AS orderNo,o.owner_code AS ownerCode,
        o.warehouse_code AS warehouseCode,w.name AS warehouseName,SUM(sl.weight_grams) AS weightGrams
      FROM outbound_trips t JOIN outbound_orders o ON o.id=t.order_id
@@ -27,9 +28,9 @@ async function tripFacts(tx: Database, query: { ownerCode?: string | undefined; 
      JOIN outbound_shipment_lines sl ON sl.shipment_id=sh.id
      JOIN master_warehouses w ON w.code=o.warehouse_code
      WHERE ${where.join(' AND ')}
-     GROUP BY t.id,t.trip_no,t.business_date,t.container_no,t.container_type,o.order_no,o.owner_code,
+     GROUP BY t.id,t.trip_no,${tripEffectiveDate},t.container_no,t.container_type,o.order_no,o.owner_code,
        o.warehouse_code,w.name
-     ORDER BY t.business_date,t.id`, values);
+     ORDER BY ${tripEffectiveDate},t.id`, values);
   return rows.map((row) => ({
     ownerCode: String(row.ownerCode), businessDate: String(row.businessDate), trip: {
       tripId: String(row.tripId), tripNo: Number(row.tripNo), orderNo: String(row.orderNo),

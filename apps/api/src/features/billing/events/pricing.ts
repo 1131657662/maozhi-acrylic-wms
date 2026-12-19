@@ -4,7 +4,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { requireAdmin } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
-import { idempotent } from '../command.ts';
+import { idempotent, acquireBillingOwnerLock } from '../command.ts';
 import { assertAdjustmentAmount, deriveEventPricing } from './math.ts';
 import { activeEventInvoice, getFeeEvent } from './read.ts';
 import { assertValidDate } from '../calendar-valid.ts';
@@ -12,8 +12,10 @@ import { assertValidDate } from '../calendar-valid.ts';
 export async function priceFeeEvent(db: Database, id: string, raw: unknown, key: string, actor: Actor) {
   requireAdmin(actor);
   const input = billingFeeEventPriceSchema.parse(raw);
-  return db.transaction(async (tx) =>
-    idempotent(tx, 'billing.fee_event.price', key, { id, ...input }, actor, async () => {
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_fee_events WHERE id=?', [id]);
+  return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
+    return idempotent(tx, 'billing.fee_event.price', key, { id, ...input }, actor, async () => {
       const row = await tx.get('SELECT * FROM billing_fee_events WHERE id=? FOR UPDATE', [id]);
       if (!row) throw new AppError('BILLING_FEE_EVENT_NOT_FOUND', '费用事件不存在', 404);
       if (await activeEventInvoice(tx, id))
@@ -47,15 +49,18 @@ export async function priceFeeEvent(db: Database, id: string, raw: unknown, key:
         after: { ...after, pricingReason: input.reason ?? null },
       });
       return after;
-    }));
+    });
+  });
 }
 
 export async function transferFeeEvent(db: Database, id: string, raw: unknown, key: string, actor: Actor) {
   requireAdmin(actor);
   const input = billingFeeEventTransferSchema.parse(raw);
   assertValidDate(input.targetMonth + '-01', '目标归属月不是有效月份');
-  return db.transaction(async (tx) =>
-    idempotent(tx, 'billing.fee_event.transfer', key, { id, ...input }, actor, async () => {
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_fee_events WHERE id=?', [id]);
+  return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
+    return idempotent(tx, 'billing.fee_event.transfer', key, { id, ...input }, actor, async () => {
       const row = await tx.get('SELECT * FROM billing_fee_events WHERE id=? FOR UPDATE', [id]);
       if (!row) throw new AppError('BILLING_FEE_EVENT_NOT_FOUND', '费用事件不存在', 404);
       if (await activeEventInvoice(tx, id))
@@ -78,5 +83,6 @@ export async function transferFeeEvent(db: Database, id: string, raw: unknown, k
       const after = await getFeeEvent(tx, id);
       await audit(tx, actor, { action: 'billing.fee_event.transfer', targetId: id, before, after });
       return after;
-    }));
+    });
+  });
 }

@@ -13,6 +13,7 @@ import { ownerRow, requireAdmin, warehouseRow } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
 import { assertOpeningDate } from '../calendar.ts';
 import { formatD, parseDec } from '../decimal.ts';
+import { acquireBillingOwnerLock } from '../command.ts';
 import { baselineInUse, openingBaselineOf } from './read.ts';
 import { compareReference, systemReferenceAt } from './reference.ts';
 
@@ -72,7 +73,7 @@ export async function createOpeningBaseline(db: Database, raw: unknown, actor: A
   await warehouseRow(db, input.warehouseCode, true);
   assertOpeningDate(input.effectiveFrom);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:baseline:${input.ownerCode}:${input.warehouseCode}`, 5);
+    await acquireBillingOwnerLock(tx, input.ownerCode);
     await ensureNoDraft(tx, input.ownerCode, input.warehouseCode);
     if (input.supersedesId) await validateSupersedes(tx, input.supersedesId, input.ownerCode, input.warehouseCode);
     const lines = await validatedLines(tx, input.ownerCode, input.lines);
@@ -92,13 +93,14 @@ export async function createOpeningBaseline(db: Database, raw: unknown, actor: A
 export async function updateOpeningBaseline(db: Database, id: string, raw: unknown, actor: Actor) {
   requireAdmin(actor);
   const input = billingBaselineUpdateSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_opening_baselines WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
     const row = await tx.get('SELECT * FROM billing_opening_baselines WHERE id=? FOR UPDATE', [id]);
     if (!row) throw new AppError('BILLING_BASELINE_NOT_FOUND', '开账基线不存在', 404);
     const ownerCode = String(row.owner_code), warehouseCode = String(row.warehouse_code);
     await ownerRow(tx, ownerCode, true);
     await warehouseRow(tx, warehouseCode, true);
-    await tx.acquireNamedLock(`billing:baseline:${ownerCode}:${warehouseCode}`, 5);
     if (String(row.status) !== 'draft')
       throw new AppError('BILLING_BASELINE_IMMUTABLE', '已确认或已替换的开账基线不可编辑', 409);
     if (Number(row.revision) !== input.revision)
@@ -120,11 +122,12 @@ export async function updateOpeningBaseline(db: Database, id: string, raw: unkno
 export async function confirmOpeningBaseline(db: Database, id: string, raw: unknown, actor: Actor) {
   requireAdmin(actor);
   const input = billingBaselineConfirmSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_opening_baselines WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
     const row = await tx.get('SELECT * FROM billing_opening_baselines WHERE id=? FOR UPDATE', [id]);
     if (!row) throw new AppError('BILLING_BASELINE_NOT_FOUND', '开账基线不存在', 404);
     const ownerCode = String(row.owner_code), warehouseCode = String(row.warehouse_code);
-    await tx.acquireNamedLock(`billing:baseline:${ownerCode}:${warehouseCode}`, 5);
     if (String(row.status) === 'confirmed')
       throw new AppError('BILLING_BASELINE_ALREADY_CONFIRMED', '开账基线已确认，不能重复确认', 409);
     if (String(row.status) !== 'draft')
@@ -170,13 +173,14 @@ export async function confirmOpeningBaseline(db: Database, id: string, raw: unkn
 export async function replaceOpeningBaseline(db: Database, id: string, raw: unknown, actor: Actor) {
   requireAdmin(actor);
   const input = billingBaselineReplaceSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_opening_baselines WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
     const oldRow = await tx.get('SELECT * FROM billing_opening_baselines WHERE id=? FOR UPDATE', [id]);
     if (!oldRow) throw new AppError('BILLING_BASELINE_NOT_FOUND', '开账基线不存在', 404);
     const ownerCode = String(oldRow.owner_code), warehouseCode = String(oldRow.warehouse_code);
     await ownerRow(tx, ownerCode, true);
     await warehouseRow(tx, warehouseCode, true);
-    await tx.acquireNamedLock(`billing:baseline:${ownerCode}:${warehouseCode}`, 5);
     await validateSupersedes(tx, id, ownerCode, warehouseCode);
     await ensureNoDraft(tx, ownerCode, warehouseCode);
     const effectiveFrom = input.effectiveFrom ?? String(oldRow.effective_from);

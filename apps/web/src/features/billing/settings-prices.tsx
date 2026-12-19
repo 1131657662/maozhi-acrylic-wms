@@ -4,6 +4,7 @@ import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Selec
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
+import { useBillingDirtyClose } from './use-billing-dirty-close';
 import { createPriceVersion, updatePriceVersion } from './api';
 import { useInvalidateBilling } from './keys';
 import { billingCopy as t } from './copy';
@@ -51,6 +52,7 @@ function PriceDrawer({
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
   const [error, setError] = useState<string | null>(null);
+  const handleClose = useBillingDirtyClose(form, onClose);
   const feeType = Form.useWatch('feeType', form);
   const unitPrice = Form.useWatch('unitPrice', form);
   const isContainer = feeType === 'container_large' || feeType === 'container_small';
@@ -117,11 +119,11 @@ function PriceDrawer({
       open={open}
       width={600}
       title={copy.add}
-      onClose={onClose}
+      onClose={handleClose}
       destroyOnHidden
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{copy.cancel}</Button>
+          <Button onClick={handleClose}>{copy.cancel}</Button>
           <Button type="primary" loading={create.isPending} onClick={() => void submit()}>
             {create.isPending ? copy.submitting : copy.submit}
           </Button>

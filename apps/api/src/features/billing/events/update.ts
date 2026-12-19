@@ -4,7 +4,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { ownerRow, warehouseRow } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
-import { idempotent } from '../command.ts';
+import { idempotent, acquireBillingOwnerLocks } from '../command.ts';
 import { assertValidDate } from '../calendar-valid.ts';
 import { assertAdjustmentAmount, deriveEventPricing, eventAmountDiffers } from './math.ts';
 import { activeEventInvoice, getFeeEvent } from './read.ts';
@@ -44,7 +44,9 @@ async function validateReferences(tx: Database, ownerCode: string, refs: {
 export async function updateFeeEvent(db: Database, id: string, raw: unknown, key: string | null, actor: Actor) {
   const input = billingFeeEventPatchSchema.parse(raw);
   const isAdmin = actor.role === 'admin';
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_fee_events WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    await acquireBillingOwnerLocks(tx, [ownerHint ? String(ownerHint.ownerCode) : undefined, input.ownerCode]);
     const work = async () => {
       const row = await tx.get('SELECT * FROM billing_fee_events WHERE id=? FOR UPDATE', [id]);
       if (!row) throw new AppError('BILLING_FEE_EVENT_NOT_FOUND', '费用事件不存在', 404);

@@ -5,6 +5,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ApiError } from '../../api/errors';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
+import { useBillingDirtyClose } from './use-billing-dirty-close';
 import {
   createPackageAgreement,
   saveWarehouseMonthRule,
@@ -71,6 +72,7 @@ function AgreementDrawer({
   const invalidate = useInvalidateBilling();
   const [error, setError] = useState<string | null>(null);
   const rentMethod = Form.useWatch('rentMethod', form);
+  const handleClose = useBillingDirtyClose(form, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -120,11 +122,11 @@ function AgreementDrawer({
       open={open}
       width={600}
       title={copy.add}
-      onClose={onClose}
+      onClose={handleClose}
       destroyOnHidden
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button onClick={handleClose}>{t.common.cancel}</Button>
           <Button type="primary" loading={create.isPending} onClick={() => void submit()}>
             {copy.submit}
           </Button>

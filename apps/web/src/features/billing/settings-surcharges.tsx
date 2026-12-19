@@ -4,6 +4,7 @@ import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNum
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
+import { useBillingDirtyClose } from './use-billing-dirty-close';
 import { createSurchargeItem, updateSurchargeItem, type SurchargePriceInput } from './api';
 import { useInvalidateBilling } from './keys';
 import { billingCopy as t } from './copy';
@@ -54,6 +55,7 @@ function SurchargeDrawer({
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
   const [error, setError] = useState<string | null>(null);
+  const handleClose = useBillingDirtyClose(form, onClose);
   const method = Form.useWatch('method', form);
 
   useEffect(() => {
@@ -157,11 +159,11 @@ function SurchargeDrawer({
       open={open}
       width={680}
       title={item ? copy.drawerTitleEdit : copy.drawerTitleCreate}
-      onClose={onClose}
+      onClose={handleClose}
       destroyOnHidden
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button onClick={handleClose}>{t.common.cancel}</Button>
           <Button type="primary" loading={mutation.isPending} onClick={() => void submit()}>
             {mutation.isPending ? copy.submitting : copy.submit}
           </Button>

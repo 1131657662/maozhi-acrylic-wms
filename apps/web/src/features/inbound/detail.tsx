@@ -16,6 +16,7 @@ import { ReceiptBody } from './detail-body';
 import { InboundOriginalStatus, InboundPostingStatus } from './list-status';
 import { PrintPanelTrigger } from '../print/print-panel';
 import { printCopy } from '../print/copy';
+import { BillingFeeEntry } from '../billing/fee-entry';
 import './object-page.css';
 
 function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
@@ -56,6 +57,20 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
                 },
               ]}
             />
+            {receipt.postingState === 'confirmed' && receipt.status === 'confirmed' && (
+              <BillingFeeEntry
+                testId="inbound-fee-entry"
+                seed={{
+                  ownerCode: receipt.ownerCode,
+                  warehouseCode: receipt.warehouseCode,
+                  occurredOn: receipt.effectiveBusinessDate ?? receipt.businessDate ?? undefined,
+                  sourceType: 'inbound',
+                  sourceDocumentId: receipt.id,
+                  name: '入库附加费',
+                  reason: `来源入库单 ${receipt.receiptNo}`,
+                }}
+              />
+            )}
           </>
         )}
       </div>

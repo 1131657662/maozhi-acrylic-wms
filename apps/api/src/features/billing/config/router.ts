@@ -35,7 +35,7 @@ export function configRouter(db: Database, origins: string[]): Router {
     const actor = actorFrom(res);
     const result = key
       ? await idempotentTx(db, 'billing.settings.update', idempotencyKey(req), { ownerCode, ...input }, actor,
-        (tx) => putOwnerSettings(tx, ownerCode, input, actor))
+        (tx) => putOwnerSettings(tx, ownerCode, input, actor), [ownerCode])
       : await putOwnerSettings(db, ownerCode, input, actor);
     ok(res, result);
   });
@@ -47,7 +47,7 @@ export function configRouter(db: Database, origins: string[]): Router {
     const actor = actorFrom(res);
     const result = key
       ? await idempotentTx(db, 'billing.warehouse_month_rule.set', idempotencyKey(req), { ...params, ...input }, actor,
-        (tx) => putWarehouseMonthRule(tx, params, input, actor))
+        (tx) => putWarehouseMonthRule(tx, params, input, actor), [params.ownerCode])
       : await putWarehouseMonthRule(db, params, input, actor);
     ok(res, result);
   });
@@ -62,7 +62,7 @@ export function configRouter(db: Database, origins: string[]): Router {
     const input = billingPriceVersionCreateSchema.parse(req.body);
     const actor = actorFrom(res);
     const result = await idempotentTx(db, 'billing.price_version.create', idempotencyKey(req), input, actor,
-      (tx) => createPriceVersion(tx, input, actor));
+      (tx) => createPriceVersion(tx, input, actor), [input.ownerCode]);
     ok(res, result);
   });
   router.put('/price-versions/:id', web, admin, async (req, res) => {
@@ -82,7 +82,7 @@ export function configRouter(db: Database, origins: string[]): Router {
     const input = billingPackageAgreementCreateSchema.parse(req.body);
     const actor = actorFrom(res);
     const result = await idempotentTx(db, 'billing.package_agreement.create', idempotencyKey(req), input, actor,
-      (tx) => createAgreement(tx, input, actor));
+      (tx) => createAgreement(tx, input, actor), [input.ownerCode]);
     ok(res, result);
   });
   router.put('/package-agreements/:id', web, admin, async (req, res) => {
@@ -102,7 +102,7 @@ export function configRouter(db: Database, origins: string[]): Router {
     const input = billingSurchargeItemCreateSchema.parse(req.body);
     const actor = actorFrom(res);
     const result = await idempotentTx(db, 'billing.surcharge_item.create', idempotencyKey(req), input, actor,
-      (tx) => createSurchargeItem(tx, input, actor));
+      (tx) => createSurchargeItem(tx, input, actor), [input.ownerCode]);
     ok(res, result);
   });
   router.put('/surcharge-items/:id', web, admin, async (req, res) => {

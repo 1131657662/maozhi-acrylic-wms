@@ -33,7 +33,7 @@ interface SummaryDraft {
 interface ExtraDraft {
   warehouseCode: string; occurredOn: string; allocationMonth: string; name: string; description: string; amount: string;
 }
-interface DayState { opening: Dec; delta: Dec; closing: Dec; reduction: Dec; q: Dec; }
+interface DayState { opening: Dec; increase: Dec; decrease: Dec; delta: Dec; closing: Dec; reduction: Dec; q: Dec; }
 interface DailyStates { byWarehouse: Map<string, Map<string, Map<string, DayState>>>; activePairs:Set<string> }
 const keyOf = (...parts: string[]) => parts.join('\u0000');
 function anomalyKey(a: Anomaly): string {
@@ -53,17 +53,27 @@ function dailyStatesOf(ledgers: Map<string, LedgerData>, fromMonth: string, toMo
         for (const line of ledger.baselineLines) balances.set(line.productCode, addD(balances.get(line.productCode) ?? zeroD(), line.tonnes));
       }
       const dayRows = ledger.byDate.get(date) ?? [];
-      const deltas = new Map<string, Dec>();
-      for (const row of dayRows) deltas.set(row.productCode, addD(deltas.get(row.productCode) ?? zeroD(), row.tonnes));
-      const products = new Set([...balances.keys(), ...deltas.keys()]);
+      const increases = new Map<string, Dec>();
+      const decreases = new Map<string, Dec>();
+      for (const row of dayRows) {
+        // 同日同商品先分别累计全部正向入库增量与全部负向出库减量（gross），不得先净额化。
+        increases.set(row.productCode, addD(increases.get(row.productCode) ?? zeroD(), row.inbound));
+        decreases.set(row.productCode, addD(decreases.get(row.productCode) ?? zeroD(), { n: -row.outbound.n, s: row.outbound.s }));
+      }
+      const products = new Set([...balances.keys(), ...increases.keys(), ...decreases.keys()]);
       const states = new Map<string, DayState>();
       for (const product of products) {
         const opening = balances.get(product) ?? zeroD();
-        const delta = deltas.get(product) ?? zeroD();
+        const increase = increases.get(product) ?? zeroD();
+        const decrease = decreases.get(product) ?? zeroD();
+        const delta = subD(increase, decrease);
         const closing = addD(opening, delta);
-        const reduction = delta.n < 0n ? { n: -delta.n, s: delta.s } : zeroD();
+        // 收费数量 Q=E+N：N 为当日全部负向减量（毛额），即使净额为正仍加回减量。
+        const reduction = decrease;
         const q = addD(closing, reduction);
-        if (opening.n !== 0n || delta.n !== 0n || closing.n !== 0n || q.n !== 0n) states.set(product, { opening, delta, closing, reduction, q });
+        if (opening.n !== 0n || increase.n !== 0n || decrease.n !== 0n || closing.n !== 0n || q.n !== 0n) {
+          states.set(product, { opening, increase, decrease, delta, closing, reduction, q });
+        }
         if (closing.n !== 0n) balances.set(product, closing); else balances.delete(product);
       }
       if (states.size) {

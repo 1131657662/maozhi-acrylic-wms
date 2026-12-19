@@ -257,3 +257,164 @@ test('BILL-WEB 真实后端：选货主→试算→费用汇总/两版对比/装
     await dbFixture.dispose();
   }
 });
+
+test('BILL-RV F-RV-04 入库详情/出库详情/实际趟次三入口：已确认来源只读带入同一 FeeFormDrawer，草稿无入口，管理员与 operator 可用', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const dbFixture = await createTestDatabase();
+  await seedDemo(dbFixture.db, 'test-only-password');
+  setBillingClockForTests(() => new Date('2027-02-01T04:00:00.000Z'));
+  const app = createApp(dbFixture.db, [E2E_WEB_ORIGIN]);
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const apiBase = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  let api: Awaited<ReturnType<typeof playwrightRequest.newContext>> | null = null;
+  try {
+    const owner = 'RV-E2E', wh = 'RV-E2E-WH', product = 'RV-E2E-P', receiptId = 'rv-e2e-in-1', draftId = 'rv-e2e-draft-1', orderId = 'rv-e2e-out-1';
+    await dbFixture.db.run(`INSERT INTO master_owners(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [owner, '费用入口验证货主']);
+    await dbFixture.db.run(`INSERT INTO master_warehouses(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [wh, '费用入口验证仓']);
+    await dbFixture.db.run(`INSERT INTO master_products(code,owner_code,name,model,active,created_at,updated_at) VALUES(?,?,?,'RV-E2E-M',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [product, owner, '费用入口验证商品']);
+    await dbFixture.db.run(`INSERT INTO master_customers(code,name,active,created_at,updated_at) VALUES('RV-E2E-CUST','费用入口客户',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`);
+    const pid = String((await dbFixture.db.get('SELECT id FROM master_products WHERE code=?', [product]))!.id);
+    await dbFixture.db.run(`INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,created_by,created_at,status,posting_state,business_date,source_del_flag,correction_revision) VALUES(?,?,?,?,'owner',UTC_TIMESTAMP(3),'confirmed','confirmed','2027-01-10',0,0)`, [receiptId, 'RV-E2E-IN-1', owner, wh]);
+    await dbFixture.db.run(`INSERT INTO inbound_lines(id,receipt_id,owner_code,product_code,product_id,packages,weight_tonnes,measure_mode,source_del_flag) VALUES(?,?,?,?,?,10,1.0000,'package_tonne',0)`, ['rv-e2e-inl-1', receiptId, owner, product, pid]);
+    await dbFixture.db.run(`INSERT INTO inbound_receipts(id,receipt_no,owner_code,warehouse_code,created_by,created_at,status,posting_state,business_date,source_del_flag,correction_revision) VALUES(?,?,?,?,'owner',UTC_TIMESTAMP(3),'pending','pending','2027-01-11',0,0)`, [draftId, 'RV-E2E-DRAFT-1', owner, wh]);
+    const tripId = randomUUID();
+    const olid = 'rv-e2e-ol-1', sid = randomUUID(), opid = randomUUID();
+    await dbFixture.db.run(`INSERT INTO inventory_operations(id,operation_type,target_id,reason,actor,created_at) VALUES(?,'outbound.confirm',?,'费用入口E2E出库','owner',UTC_TIMESTAMP(3))`, [opid, orderId]);
+    await dbFixture.db.run(`INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,warehouse_name_snapshot,vehicle_no,status,revision,created_at,source_del_flag,business_date) VALUES(?,?,?,?,?,?,?,?,'费用入口车牌','confirmed',0,UTC_TIMESTAMP(3),0,'2027-01-12')`, [orderId, 'RV-E2E-OUT-1', '费用入口客户', 'RV-E2E-CUST', owner, '费用入口验证货主', wh, '费用入口验证仓']);
+    await dbFixture.db.run(`INSERT INTO outbound_lines(id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag,measure_mode,line_position) VALUES(?,?,?,?,?,?,10,1.0000,0,'package_tonne',0)`, [olid, orderId, owner, product, pid, '费用入口验证商品']);
+    await dbFixture.db.run(`INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,business_date,opened_by,opened_at,closed_by,closed_at,container_no,container_type) VALUES(?,?,1,'confirmed','费用入口车牌','2027-01-12','owner',UTC_TIMESTAMP(3),'owner',UTC_TIMESTAMP(3),NULL,NULL)`, [tripId, orderId]);
+    await dbFixture.db.run(`INSERT INTO outbound_shipments(id,order_id,trip_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id) VALUES(?,?,?,1,'费用入口车牌',UTC_TIMESTAMP(3),'2027-01-12','owner',?)`, [sid, orderId, tripId, opid]);
+    await dbFixture.db.run(`INSERT INTO outbound_shipment_lines(shipment_id,order_line_id,line_disposition,packages,weight_grams) VALUES(?,?,'shipped',10,1000000)`, [sid, olid]);
+
+    api = await playwrightRequest.newContext({ baseURL: apiBase });
+    expect((await api.post('/api/v1/auth/login', { headers: { Origin: E2E_WEB_ORIGIN }, data: { username: 'owner', password: 'test-only-password', channel: 'web' } })).status()).toBe(200);
+    const storage = await api.storageState();
+    await context.clearCookies();
+    await context.addCookies(storage.cookies.map((cookie) => ({ ...cookie, domain: '127.0.0.1' })));
+    await page.clock.setFixedTime(new Date('2027-02-01T04:00:00.000Z'));
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.route('**/api/**', async (route) => {
+      const url = new URL(route.request().url());
+      try { await route.fulfill({ response: await route.fetch({ url: `${apiBase}${url.pathname}${url.search}` }) }); } catch { await route.abort(); }
+    });
+    const events = async () => (await (await api!.get(`/api/v1/billing/fee-events?ownerCode=${owner}`)).json()).data.items as any[];
+    const assertLocked = async (dialog: any) => {
+      await expect(dialog.getByRole('combobox', { name: '货主' })).toBeDisabled();
+      await expect(dialog.getByRole('combobox', { name: '仓库' })).toBeDisabled();
+      await expect(dialog.getByRole('textbox', { name: '发生日' })).toBeDisabled();
+      await expect(dialog.getByTestId('fee-source')).toContainText('来源');
+    };
+
+    await page.goto(`/inbound/${receiptId}`);
+    await expect(page.getByTestId('inbound-fee-entry')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('inbound-fee-entry').click();
+    let dialog = page.getByRole('dialog').filter({ hasText: '记一笔费用' });
+    await expect(dialog).toBeVisible();
+    await assertLocked(dialog);
+    await expect(dialog.getByRole('combobox', { name: '名称' })).toHaveValue('入库附加费');
+    await expect(dialog.getByRole('textbox', { name: '事由' })).toHaveValue('来源入库单 RV-E2E-IN-1');
+    await dialog.getByRole('spinbutton', { name: '应收金额' }).fill('12.34');
+    await page.screenshot({ path: '.local/evidence/billing-visual/rv-inbound-fee-drawer-1440.png', animations: 'disabled' });
+    await dialog.getByTestId('fee-save').click();
+    await expect(dialog).toHaveCount(0);
+    let list = await events();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ ownerCode: owner, warehouseCode: wh, occurredOn: '2027-01-10', sourceType: 'inbound', sourceDocumentId: receiptId, receivable: '12.34' });
+
+    await page.goto(`/inbound/${draftId}`);
+    await expect(page.getByRole('heading', { name: 'RV-E2E-DRAFT-1' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('inbound-fee-entry')).toHaveCount(0);
+
+    await page.goto(`/outbound/${orderId}`);
+    await expect(page.getByTestId('outbound-fee-entry')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('outbound-fee-entry').click();
+    dialog = page.getByRole('dialog').filter({ hasText: '记一笔费用' });
+    await expect(dialog).toBeVisible();
+    await assertLocked(dialog);
+    await expect(dialog.getByRole('combobox', { name: '名称' })).toHaveValue('出库附加费');
+    await dialog.getByRole('spinbutton', { name: '应收金额' }).fill('5.00');
+    await page.screenshot({ path: '.local/evidence/billing-visual/rv-outbound-fee-drawer-1440.png', animations: 'disabled' });
+    await dialog.getByTestId('fee-save').click();
+    await expect(dialog).toHaveCount(0);
+    list = await events();
+    expect(list).toHaveLength(2);
+    expect(list.find((event) => event.sourceType === 'outbound')).toMatchObject({ sourceDocumentId: orderId, occurredOn: '2027-01-12', receivable: '5.00' });
+
+    const tripEntry = page.getByTestId(`trip-fee-entry-${tripId}`);
+    await expect(tripEntry).toBeVisible();
+    await tripEntry.click();
+    dialog = page.getByRole('dialog').filter({ hasText: '记一笔费用' });
+    await expect(dialog).toBeVisible();
+    await assertLocked(dialog);
+    await expect(dialog.getByRole('combobox', { name: '名称' })).toHaveValue('出库趟次附加费');
+    await expect(dialog.getByRole('textbox', { name: '事由' })).toHaveValue('来源出库单 RV-E2E-OUT-1 第1趟');
+    await dialog.getByRole('spinbutton', { name: '应收金额' }).fill('7.50');
+    await page.screenshot({ path: '.local/evidence/billing-visual/rv-trip-fee-drawer-1440.png', animations: 'disabled' });
+    await dialog.getByTestId('fee-save').click();
+    await expect(dialog).toHaveCount(0);
+    list = await events();
+    expect(list).toHaveLength(3);
+    expect(list.find((event) => event.sourceType === 'outbound_trip')).toMatchObject({ sourceDocumentId: orderId, sourceTripId: tripId, occurredOn: '2027-01-12', receivable: '7.50' });
+
+    const username = `rv-operator-${randomUUID().slice(0, 6)}`;
+    const created = await api.post('/api/v1/accounts', { headers: { Origin: E2E_WEB_ORIGIN }, data: { username, displayName: '费用入口仓管员', password: 'Operator-rv-e2e-password', role: 'operator' } });
+    expect(created.status()).toBe(200);
+    const operator = await playwrightRequest.newContext({ baseURL: apiBase });
+    try {
+      expect((await operator.post('/api/v1/auth/login', { headers: { Origin: E2E_WEB_ORIGIN }, data: { username, password: 'Operator-rv-e2e-password', channel: 'web' } })).status()).toBe(200);
+      await context.clearCookies();
+      await context.addCookies((await operator.storageState()).cookies.map((cookie) => ({ ...cookie, domain: '127.0.0.1' })));
+      await page.goto(`/inbound/${receiptId}`);
+      await expect(page.getByTestId('inbound-fee-entry')).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId('inbound-fee-entry').click();
+      dialog = page.getByRole('dialog').filter({ hasText: '记一笔费用' });
+      await expect(dialog).toBeVisible();
+      await assertLocked(dialog);
+      await expect(dialog.getByRole('button', { name: /^取\s*消$/ })).toBeVisible();
+    } finally { await operator.dispose(); }
+  } finally {
+    if (api) await api.dispose();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    setBillingClockForTests(null);
+    await dbFixture.dispose();
+  }
+});
+
+test('BILL-RV F-RV-05 开账基线抽屉 Esc dirty/未 dirty：未修改直接关闭，修改必须确认放弃才关闭且重置手工输入', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/billing/settings');
+  await expect(page.getByTestId('billing-settings-page')).toBeVisible({ timeout: 60_000 });
+  await pickFirstActiveOwner(page);
+  const settingsNav = page.getByRole('navigation', { name: '设置项' });
+  await settingsNav.getByRole('menuitem', { name: '开账基线', exact: true }).click();
+  await expect(page.getByTestId('baseline-status-strip')).toBeVisible();
+  const newDraft = page.getByTestId('baseline-new-draft');
+  await expect(newDraft).toBeVisible();
+  await expect(newDraft).toBeEnabled();
+  // 未 dirty：Esc 直接关闭，不弹未保存确认
+  await newDraft.click();
+  await expect(page.getByTestId('baseline-editor')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('baseline-editor')).toHaveCount(0);
+  await expect(page.locator('.ant-modal-confirm-title')).toHaveCount(0);
+  // dirty：手工输入来源说明后 Esc 必须提示未保存；取消则保留输入/抽屉打开，确认放弃才关闭并重置
+  await newDraft.click();
+  const editor = page.getByTestId('baseline-editor');
+  const source = editor.getByRole('textbox', { name: '来源说明' });
+  await expect(source).toBeVisible();
+  await source.fill('手工未保存来源说明-RV05');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ant-modal-confirm-title')).toHaveText('内容尚未保存');
+  await page.getByRole('button', { name: '继续填写' }).click();
+  await expect(page.locator('.ant-modal-confirm-title')).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await expect(source).toHaveValue('手工未保存来源说明-RV05');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ant-modal-confirm-title')).toHaveText('内容尚未保存');
+  await page.screenshot({ path: '.local/evidence/billing-visual/rv-baseline-dirty-esc-1440.png' });
+  await page.locator('.ant-modal-confirm-btns .ant-btn-primary').click();
+  await expect(page.getByTestId('baseline-editor')).toHaveCount(0);
+  await newDraft.click();
+  await expect(page.getByTestId('baseline-editor').getByRole('textbox', { name: '来源说明' })).toHaveValue('');
+});

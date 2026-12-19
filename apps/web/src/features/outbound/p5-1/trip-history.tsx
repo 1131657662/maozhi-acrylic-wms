@@ -7,6 +7,7 @@ import { PrintPanelTrigger } from '../../print/print-panel';
 import { printCopy } from '../../print/copy';
 import { p51Copy as text, P51_UI } from './copy';
 import { tripDateCopy } from './trip-date-copy';
+import { BillingFeeEntry } from '../../billing/fee-entry';
 
 const statusColor: Record<Trip['status'], string> = {
   loading: 'processing',
@@ -78,6 +79,21 @@ export function TripHistory({
             width: 240,
             render: (_, trip: Trip) => (
               <Space size={4}>
+                {trip.status === 'confirmed' && !order.historyReadOnly && order.ownerCode && (
+                  <BillingFeeEntry
+                    testId={`trip-fee-entry-${trip.id}`}
+                    seed={{
+                      ownerCode: order.ownerCode,
+                      warehouseCode: order.warehouseCode,
+                      occurredOn: trip.businessDate ?? order.effectiveBusinessDate ?? undefined,
+                      sourceType: 'outbound_trip',
+                      sourceDocumentId: order.id,
+                      sourceTripId: trip.id,
+                      name: '出库趟次附加费',
+                      reason: `来源出库单 ${order.orderNo} 第${trip.tripNo}趟`,
+                    }}
+                  />
+                )}
                 <PrintPanelTrigger
                   buttonKey="outbound.trip.delivery-note.print"
                   label="打印本次送货单"

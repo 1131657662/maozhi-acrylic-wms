@@ -13,6 +13,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { ownerRow, requireAdmin, warehouseRow, boolDb } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
+import { acquireBillingOwnerLock, acquireBillingOwnerLocks } from '../command.ts';
 import { agreementOf, priceOf, surchargeItemOf } from './read.ts';
 
 async function overlapPrice(tx: Database, candidate: {
@@ -34,7 +35,7 @@ export async function createPriceVersion(db: Database, raw: unknown, actor: Acto
   await ownerRow(db, input.ownerCode, true);
   if (input.warehouseCode) await warehouseRow(db, input.warehouseCode, true);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:config:${input.ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, input.ownerCode);
     await overlapPrice(tx, {
       ownerCode: input.ownerCode, warehouseCode: input.warehouseCode ?? null, feeType: input.feeType,
       appliesCategory: input.appliesCategory?.trim() || null, appliesModel: input.appliesModel?.trim() || null,
@@ -57,7 +58,9 @@ export async function createPriceVersion(db: Database, raw: unknown, actor: Acto
 export async function updatePriceVersion(db: Database, id: string, raw: unknown, actor: Actor) {
   requireAdmin(actor);
   const input = billingPriceVersionUpdateSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_price_versions WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    if (ownerHint) await acquireBillingOwnerLock(tx, String(ownerHint.ownerCode));
     const oldRow = await tx.get('SELECT * FROM billing_price_versions WHERE id=? FOR UPDATE', [id]);
     if (!oldRow) throw new AppError('BILLING_PRICE_NOT_FOUND', '价格版本不存在', 404);
     await ownerRow(tx, String(oldRow.owner_code), false);
@@ -96,7 +99,7 @@ export async function createAgreement(db: Database, raw: unknown, actor: Actor) 
   await ownerRow(db, input.ownerCode, true);
   await warehouseRow(db, input.warehouseCode, true);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:config:${input.ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, input.ownerCode);
     if (input.enabled !== false) await assertAgreementNoOverlap(tx, { ...input });
     const id = randomUUID(), now = utcNowSql();
     await tx.run(
@@ -119,7 +122,9 @@ function commercialChanged(old: BillingPackageAgreement, next: BillingPackageAgr
 export async function updateAgreement(db: Database, id: string, raw: unknown, actor: Actor) {
   requireAdmin(actor);
   const input = billingPackageAgreementUpdateSchema.parse(raw);
+  const ownerHint = await db.get('SELECT owner_code AS ownerCode FROM billing_package_agreements WHERE id=?', [id]);
   return db.transaction(async (tx) => {
+    await acquireBillingOwnerLocks(tx, [ownerHint ? String(ownerHint.ownerCode) : undefined, input.ownerCode]);
     const oldRow = await tx.get('SELECT * FROM billing_package_agreements WHERE id=? FOR UPDATE', [id]);
     if (!oldRow) throw new AppError('BILLING_AGREEMENT_NOT_FOUND', '包库协议不存在', 404);
     const old = agreementOf(oldRow) as BillingPackageAgreement;
@@ -211,7 +216,7 @@ export async function createSurchargeItem(db: Database, raw: unknown, actor: Act
     throw new AppError('BILLING_SURCHARGE_ITEM_INVALID', '数量×单价附加费档案必须填写单位', 422);
   if (input.method === 'fixed_amount' && input.unit) throw new AppError('BILLING_SURCHARGE_ITEM_INVALID', '直接金额附加费档案不填写单位', 422);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:config:${input.ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, input.ownerCode);
     const duplicate = await tx.get('SELECT id FROM billing_surcharge_items WHERE owner_code=? AND name=?', [input.ownerCode, input.name]);
     if (duplicate) throw new AppError('BILLING_SURCHARGE_NAME_DUPLICATE', '同一货主下附加费项名称不能重复', 422);
     const id = randomUUID(), now = utcNowSql();
@@ -236,7 +241,7 @@ export async function updateSurchargeItem(db: Database, id: string, raw: unknown
       throw new AppError('BILLING_REVISION_CONFLICT', '附加费档案已被更新，请刷新后重试', 409);
     const ownerCode = String(oldRow.owner_code);
     const before = await surchargeItemFull(tx, id);
-    await tx.acquireNamedLock(`billing:config:${ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, ownerCode);
     const name = input.name ?? String(oldRow.name);
     const unit = input.unit === undefined ? oldRow.unit == null ? null : String(oldRow.unit) : input.unit;
     if (String(oldRow.method) === 'quantity_times_unit_price' && !unit?.trim())

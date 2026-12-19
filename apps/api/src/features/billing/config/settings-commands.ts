@@ -8,6 +8,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { ownerRow, requireAdmin, warehouseRow, boolDb } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
+import { acquireBillingOwnerLock } from '../command.ts';
 import { assertMonth } from '../calendar.ts';
 import { ownerSettingsOf, ruleOf } from './read.ts';
 
@@ -21,7 +22,7 @@ export async function putOwnerSettings(
   const input = billingOwnerSettingsPutSchema.parse(raw);
   await ownerRow(db, ownerCode, true);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:config:${ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, ownerCode);
     const oldRow = await tx.get('SELECT * FROM billing_owner_settings WHERE owner_code=? FOR UPDATE', [ownerCode]);
     const old = ownerSettingsOf(ownerCode, oldRow);
     if (input.revision !== old.revision)
@@ -107,7 +108,7 @@ export async function putWarehouseMonthRule(
   await ownerRow(db, params.ownerCode, true);
   await warehouseRow(db, params.warehouseCode, true);
   return db.transaction(async (tx) => {
-    await tx.acquireNamedLock(`billing:config:${params.ownerCode}`, 5);
+    await acquireBillingOwnerLock(tx, params.ownerCode);
     const oldRow = await tx.get(
       'SELECT * FROM billing_warehouse_month_rules WHERE owner_code=? AND warehouse_code=? AND month=? FOR UPDATE',
       [params.ownerCode, params.warehouseCode, month],

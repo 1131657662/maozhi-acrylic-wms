@@ -9,6 +9,7 @@ import { useBillingSettings, useInvalidateBilling } from './keys';
 import { billingCopy as t } from './copy';
 import { OwnerPicker, WarehousePicker, billingErrorText, useWarehouseDirectory } from './shared';
 import type { FeeEvent } from './schema';
+import { useBillingDirtyClose } from './use-billing-dirty-close';
 
 export interface FeeFormSeed {
   ownerCode?: string;
@@ -17,6 +18,8 @@ export interface FeeFormSeed {
   sourceType?: string;
   sourceDocumentId?: string;
   sourceTripId?: string;
+  name?: string;
+  reason?: string;
 }
 
 interface FeeFormValues {
@@ -57,8 +60,8 @@ function initialValues(event: FeeEvent | null | undefined, seed: FeeFormSeed | u
     ownerCode: seed?.ownerCode,
     warehouseCode: seed?.warehouseCode,
     occurredOn: seed?.occurredOn ? dayjs(seed.occurredOn) : dayjs(),
-    name: '',
-    reason: '',
+    name: seed?.name ?? '',
+    reason: seed?.reason ?? '',
     pricing: 'determined',
     method: 'fixed_amount',
     receivable: null,
@@ -201,19 +204,7 @@ export function FeeFormDrawer({ open, event, seed, onClose, onSaved }: FeeFormDr
     form.setFieldsValue({ ownerCode: next });
   }
 
-  function handleClose() {
-    if (form.isFieldsTouched()) {
-      Modal.confirm({
-        title: t.fees.drawer.unsavedTitle,
-        content: t.fees.drawer.unsavedBody,
-        okText: t.fees.drawer.unsavedDiscard,
-        cancelText: t.fees.drawer.unsavedKeep,
-        onOk: onClose,
-      });
-      return;
-    }
-    onClose();
-  }
+  const handleClose = useBillingDirtyClose(form, onClose);
 
   async function submit() {
     setError(null);
@@ -252,6 +243,7 @@ export function FeeFormDrawer({ open, event, seed, onClose, onSaved }: FeeFormDr
     >
       <Form form={form} layout="vertical" requiredMark initialValues={initialValues(event, seed)}>
         <div className="billing-drawer-body">
+          <Form.Item name="ownerCode" hidden><Input /></Form.Item>
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {!admin ? <Alert type="info" showIcon title={t.common.operatorEditHint} /> : null}
           {operatorPending ? <Alert type="warning" showIcon title={t.fees.drawer.operatorPendingLocked} /> : null}

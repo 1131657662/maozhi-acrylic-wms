@@ -266,3 +266,18 @@ test('公开试算行契约：billingLineSchema 强校验 lineKind，顶层/sele
   assert.equal(billingLineSchema.parse(publicLine).lineKind, 'storage_ton_day');
   assert.equal(billingLineSchema.safeParse({ ...publicLine, lineKind: undefined }).success, false);
 });
+
+test('BILL-RV 所有 billing 可编辑抽屉统一 dirty guard：Esc/取消/遮罩共用 handleClose，确认放弃才 reset/close', () => {
+  const hook = read('../src/features/billing/use-billing-dirty-close.ts');
+  assert.ok(hook.includes('Modal.confirm'));
+  assert.ok(hook.includes('if (!form.isFieldsTouched() && !extraDirty)'));
+  assert.ok(hook.includes('form.resetFields();'));
+  for (const file of ['fee-form-drawer.tsx', 'settings-baseline.tsx', 'settings-prices.tsx', 'settings-surcharges.tsx', 'settings-warehouse.tsx']) {
+    const source = read(`../src/features/billing/${file}`);
+    assert.ok(source.includes('useBillingDirtyClose'), `${file} 必须使用统一 dirty guard`);
+    assert.ok(source.includes('onClose={handleClose}'), `${file} 的 Drawer 必须走 handleClose`);
+    assert.equal(source.includes('onClose={onClose}'), false, `${file} 不得直接关闭丢修改`);
+  }
+  const baseline = read('../src/features/billing/settings-baseline.tsx');
+  assert.ok(baseline.includes('pasteText.trim().length > 0 || pasteErrors.length > 0'));
+});

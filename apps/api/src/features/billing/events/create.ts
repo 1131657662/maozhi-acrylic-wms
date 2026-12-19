@@ -5,7 +5,7 @@ import { audit, type Actor } from '../../../shared/audit.ts';
 import { AppError } from '../../../shared/errors.ts';
 import { ownerRow, requireAdmin, warehouseRow } from '../guards.ts';
 import { utcNowSql } from '../clock.ts';
-import { nextSequence, idempotent } from '../command.ts';
+import { nextSequence, idempotent, acquireBillingOwnerLock } from '../command.ts';
 import { deriveEventPricing, assertAdjustmentAmount } from './math.ts';
 import { getFeeEvent } from './read.ts';
 
@@ -36,8 +36,9 @@ export async function resolveCatalogPrice(
 }
 export async function createFeeEvent(db: Database, raw: unknown, key: string, actor: Actor) {
   const input = billingFeeEventCreateSchema.parse(raw);
-  return db.transaction(async (tx) =>
-    idempotent(tx, 'billing.fee_event.create', key, input, actor, async () => {
+  return db.transaction(async (tx) => {
+    await acquireBillingOwnerLock(tx, input.ownerCode);
+    return idempotent(tx, 'billing.fee_event.create', key, input, actor, async () => {
       await ownerRow(tx, input.ownerCode, true);
       await warehouseRow(tx, input.warehouseCode, true);
       if (input.occurredOn > '9999-12-31') throw new AppError('BILLING_FEE_DATE_INVALID', '发生日期不正确', 422);
@@ -103,5 +104,6 @@ export async function createFeeEvent(db: Database, raw: unknown, key: string, ac
       const after = await getFeeEvent(tx, id);
       await audit(tx, actor, { action: 'billing.fee_event.create', targetId: id, before: null, after });
       return after;
-    }));
+    });
+  });
 }
