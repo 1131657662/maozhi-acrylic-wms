@@ -12,7 +12,8 @@
 }
 .document-toolbar-conditions {
   display: grid;
-  grid-template-columns: 280px 220px 200px 160px;
+  /* UIC-3：日期 + 单号 + 柜号 + 货主/客户 + 车号/货主 五项；1440 单行、1280 操作行换行后仍不横滚。 */
+  grid-template-columns: 280px 176px 128px 140px 124px;
   gap: var(--wms-space-8);
 }
 .document-toolbar-actions {

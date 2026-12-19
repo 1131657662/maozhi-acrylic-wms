@@ -17,6 +17,7 @@ import {
   type WebOutboundRow,
 } from '@wms/contracts';
 import { fixture } from './fixture.ts';
+import { outboundPredicate } from '../src/features/web-lists/outbound.ts';
 
 async function setup() {
   const c = await fixture();
@@ -191,6 +192,42 @@ test('P21 出库列表 trips[]/摘要（D1）：全趟含取消、有效趟=非�
     const all = await c.list({ containerNo: '', keyword: '', pageSize: '50' });
     assert.equal(all.body.data.total, baseTotal + 5);
     assert.equal((await c.list({ containerNo: 'x', bogus: '1' })).status, 422);
+    // UIC-3：documentNo 只匹配出库单号（order_no），不命中计划/趟次柜号；containerNo 只匹配柜号；二者 AND。
+    const byDocumentNo = await c.list({ documentNo: a.orderNo, pageSize: '50' });
+    assert.equal(byDocumentNo.status, 200);
+    assert.equal(byDocumentNo.body.data.items.length, 1);
+    assert.equal(byDocumentNo.body.data.total, 1);
+    assert.equal(byDocumentNo.body.data.items[0].id, a.id);
+    assert.equal(byDocumentNo.body.data.items[0].trips.length, 3);
+    assert.equal(byDocumentNo.body.data.summary.documents, 1);
+    assert.equal(
+      Object.values(byDocumentNo.body.data.statusCounts as Record<string, number>).reduce((sum, n) => sum + n, 0),
+      1,
+    );
+    assert.equal(byDocumentNo.body.data.matchedTotals, undefined);
+    const partialOrderNo = a.orderNo.slice(2);
+    const byPartialDocumentNo = await c.list({ documentNo: partialOrderNo, pageSize: '50' });
+    assert.equal(byPartialDocumentNo.status, 200);
+    assert.ok(byPartialDocumentNo.body.data.items.some((row: WebOutboundRow) => row.id === a.id));
+    assert.equal((await c.list({ documentNo: 'MSCU44567C', pageSize: '50' })).body.data.total, 0);
+    assert.equal((await c.list({ documentNo: 'PLAN-44567-A', pageSize: '50' })).body.data.total, 0);
+    assert.equal((await c.list({ containerNo: a.orderNo, pageSize: '50' })).body.data.total, 0);
+    const bothHit = await c.list({ documentNo: a.orderNo, containerNo: 'MSCU44567C', pageSize: '50' });
+    assert.equal(bothHit.body.data.items.length, 1);
+    assert.equal(bothHit.body.data.total, 1);
+    assert.equal(bothHit.body.data.items[0].id, a.id);
+    assert.equal((await c.list({ documentNo: a.orderNo, containerNo: 'CC-B', pageSize: '50' })).body.data.total, 0);
+    // 旧 keyword 与 documentNo/containerNo 同时出现仍按 AND。
+    assert.equal(
+      (await c.list({ keyword: '44567', documentNo: a.orderNo, containerNo: 'MSCU44567C' })).body.data.total,
+      1,
+    );
+    assert.equal((await c.list({ keyword: '44567', documentNo: 'NO-SUCH-DOC' })).body.data.total, 0);
+    // 空/纯空白忽略；trim 生效；documentNo 超过 200 → 422；未知参数仍 422。
+    assert.equal((await c.list({ documentNo: '   ', pageSize: '50' })).body.data.total, baseTotal + 5);
+    assert.equal((await c.list({ documentNo: `  ${a.orderNo}  `, pageSize: '50' })).body.data.total, 1);
+    assert.equal((await c.list({ documentNo: 'x'.repeat(201) })).status, 422);
+    assert.equal((await c.list({ documentNo: 'x', bogus: '1' })).status, 422);
     // 与商品反查组合：matchedTotals 去重（仅此组合返回）。
     const matched = await c.list({
       containerNo: '44567',
@@ -245,6 +282,13 @@ test('P21 出库列表 trips[]/摘要（D1）：全趟含取消、有效趟=非�
     assert.deepEqual(parsedLegacy.trips, []);
     assert.equal(parsedLegacy.tripVehicleSummary, null);
     assert.equal(parsedLegacy.tripContainerSummary, null);
+    // UIC-3 旧库（p61Ready=false）分支：documentNo/containerNo 仅用 order_no/计划柜号，不拼 outbound_trips。
+    const baseQuery = webOutboundQuerySchema.parse({ documentNo: 'DOC-1', containerNo: 'CON-1', keyword: 'DOC-1' });
+    const legacyPredicate = outboundPredicate(baseQuery, null, [], false);
+    assert.equal(legacyPredicate.sql.includes('outbound_trips'), false);
+    assert.match(legacyPredicate.sql, /o\.order_no LIKE/);
+    assert.match(legacyPredicate.sql, /o\.container_no LIKE/);
+    assert.match(outboundPredicate(baseQuery, null, [], true).sql, /EXISTS \(SELECT 1 FROM outbound_trips/);
     console.log('P21_List trips_full=yes cancelled_in_trips=yes effective_nonCancelled=yes summaries=dedupe search_dedupe=1 matchedTotals=1');
   } finally {
     await c.dispose();
@@ -290,6 +334,26 @@ test('P21 入库搜索/筛选：keyword 单号或表头柜号、containerNo 包�
     assert.equal((await listIn({ containerNo: '4567', warehouse: 'NO-SUCH' })).items.length, 0);
     const emptyB = await listIn({ keyword: 'P21IN-B' });
     assert.equal(emptyB.items[0].containerNo, null);
+    // UIC-3：documentNo 只匹配入库单号（receipt_no），不命中表头柜号；containerNo 只匹配柜号；二者 AND。
+    assert.equal((await listIn({ documentNo: '4567' })).items.length, 0);
+    assert.equal((await listIn({ containerNo: 'P21IN-A' })).items.length, 0);
+    const byDocumentNo = await listIn({ documentNo: 'P21IN-A' });
+    assert.equal(byDocumentNo.items.length, 1);
+    assert.equal(byDocumentNo.items[0].id, inA.id);
+    assert.equal(byDocumentNo.items[0].containerNo, 'IN-4567-A');
+    assert.equal((await listIn({ documentNo: '21IN-B' })).items[0].id, inB.id);
+    const bothDocAndContainer = await listIn({ documentNo: 'P21IN-A', containerNo: 'IN-4567-A' });
+    assert.equal(bothDocAndContainer.items.length, 1);
+    assert.equal(bothDocAndContainer.items[0].id, inA.id);
+    assert.equal((await listIn({ documentNo: 'P21IN-A', containerNo: 'P21IN-B' })).items.length, 0);
+    assert.equal((await listIn({ keyword: '4567', documentNo: 'P21IN-B' })).items.length, 0);
+    const allIn = await listIn({});
+    const blankDoc = await listIn({ documentNo: '   ' });
+    assert.equal(blankDoc.items.length, allIn.items.length);
+    assert.equal(blankDoc.total, allIn.total);
+    assert.equal((await listIn({ documentNo: '  P21IN-A  ' })).items[0].id, inA.id);
+    await c.web.get('/api/v1/web/lists/inbound').query({ documentNo: 'x'.repeat(201) }).expect(422);
+    await c.web.get('/api/v1/web/lists/inbound').query({ documentNo: 'x', bogus: '1' }).expect(422);
 
     // 字段/标签/文本：入库/出库 listFields 新增柜号并紧随车号；出库车号标签改“车号”；报表明细标签改“车号”。
     for (const kind of ['inbound', 'outbound'] as const) {
@@ -330,6 +394,15 @@ test('P21 入库搜索/筛选：keyword 单号或表头柜号、containerNo 包�
     assert.equal(webOutboundQuerySchema.parse({}).containerNo, '');
     assert.equal(webInboundQuerySchema.safeParse({ containerNo: 'x', bogus: '1' }).success, false);
     assert.equal(webOutboundQuerySchema.safeParse({ containerNo: 'x', bogus: '1' }).success, false);
+    // UIC-3：documentNo 可选、trim、max 200、默认 ''；strict 仍拒绝未知。
+    assert.equal(webInboundQuerySchema.parse({ documentNo: '  RK-1  ' }).documentNo, 'RK-1');
+    assert.equal(webInboundQuerySchema.parse({}).documentNo, '');
+    assert.equal(webOutboundQuerySchema.parse({ documentNo: '  CK-1  ' }).documentNo, 'CK-1');
+    assert.equal(webOutboundQuerySchema.parse({}).documentNo, '');
+    assert.equal(webInboundQuerySchema.safeParse({ documentNo: 'x'.repeat(201) }).success, false);
+    assert.equal(webOutboundQuerySchema.safeParse({ documentNo: 'x'.repeat(201) }).success, false);
+    assert.equal(webInboundQuerySchema.safeParse({ documentNo: 'x', bogus: '1' }).success, false);
+    assert.equal(webOutboundQuerySchema.safeParse({ documentNo: 'x', bogus: '1' }).success, false);
 
     // 共享 helper 摘要/导出文本（D1/D6 样本）。
     const trip = (

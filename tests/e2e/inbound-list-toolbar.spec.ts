@@ -5,7 +5,7 @@ import { e2eDatabase } from './inventory-helpers';
 import { test } from './list-test';
 import { showInboundTransport } from './inbound-toolbar-helpers';
 
-const url = '/inbound?keyword=WL-RK-&quickStatus=pending&page=2&pageSize=20&sortBy=receiptNo&direction=asc';
+const url = '/inbound?documentNo=WL-RK-&quickStatus=pending&page=2&pageSize=20&sortBy=receiptNo&direction=asc';
 const toolbar = (page: Page) => page.getByTestId('list-filters');
 const trigger = (page: Page) => toolbar(page).getByRole('button', { name: /视图/ });
 
@@ -36,6 +36,47 @@ for (const width of [1440, 1280])
         (await chips.boundingBox())!.height,
     ).toBe(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // UIC-3：五项快捷条件与四个操作按钮全部可见、输入宽度 ≥120px、控件不重叠、工具栏无横滚。
+    await expect(toolbar(page).locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
+      '登记时间',
+      '入库单号',
+      '柜号',
+      '货主',
+      '车号',
+    ]);
+    await expect(toolbar(page).getByRole('searchbox', { name: '搜索入库单号' })).toBeVisible();
+    // 单号是唯一 searchbox；柜号是 textbox（不新增第二个 searchbox）。
+    await expect(toolbar(page).getByRole('searchbox')).toHaveCount(1);
+    await expect(toolbar(page).getByRole('textbox', { name: '搜索柜号' })).toBeVisible();
+    const geometry = await toolbar(page).evaluate((root) => {
+      const box = (element: Element | null) => {
+        if (!element) return null;
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+      };
+      const controls = [...root.querySelectorAll('.document-toolbar-conditions > .ant-form-item')].map((item) =>
+        box(item.querySelector('.ant-picker, .ant-input-affix-wrapper, .ant-select, .ant-input')),
+      );
+      const buttons = [...root.querySelectorAll('.document-toolbar-actions button')].map((button) => box(button));
+      return { controls, buttons, scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    });
+    expect(geometry.controls).toHaveLength(5);
+    expect(geometry.buttons).toHaveLength(4);
+    const all = [...geometry.controls, ...geometry.buttons];
+    for (const entry of all) {
+      expect(entry).not.toBeNull();
+      expect(entry!.w).toBeGreaterThan(0);
+      expect(entry!.h).toBeGreaterThan(0);
+    }
+    for (const width of geometry.controls.map((entry) => entry!.w)) expect(width).toBeGreaterThanOrEqual(120);
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i]!;
+        const b = all[j]!;
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        expect(overlap, `controls ${i} and ${j} overlap`).toBe(false);
+      }
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
     await page.screenshot({
       path: `.local/evidence/inbound-list-toolbar/toolbar-${width}.png`,
       animations: 'disabled',
@@ -70,7 +111,7 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   );
   expect(stored[0].params).not.toHaveProperty('page');
   expect(stored[0].params).toMatchObject({
-    keyword: 'WL-RK-',
+    documentNo: 'WL-RK-',
     quickStatus: 'pending',
     sortBy: 'receiptNo',
     direction: 'asc',

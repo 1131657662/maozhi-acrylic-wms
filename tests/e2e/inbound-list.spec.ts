@@ -157,7 +157,7 @@ test('入库状态 tabs 计数与全量 summary 与接口同源', async ({ page 
   await expect(page.getByTestId('status-count-all')).toHaveText(String(api.total));
 });
 
-test('入库“全部”计数跟随当前非状态条件（tab 选中后改关键词）', async ({ page }) => {
+test('入库“全部”计数跟随当前非状态条件（tab 选中后改单号）', async ({ page }) => {
   const params = 'keyword=WL-RK-&pageSize=20';
   const api = (await (await page.request.get(`/api/v1/web/lists/inbound?${params}`)).json()).data;
   await page.goto(`/inbound?${params}`);
@@ -165,10 +165,10 @@ test('入库“全部”计数跟随当前非状态条件（tab 选中后改关�
   await page.getByRole('tab').filter({ hasText: '待确认入账' }).click();
   await expect(page).toHaveURL(/quickStatus=pending/);
   await expect(page.getByTestId('status-count-all')).toHaveText(String(api.total));
-  // 改关键词后，全部=当前非状态条件（keyword=本批 fixture）的 total=2；不得沿用旧 240。
+  // 改单号后，全部=当前非状态条件（documentNo=本批 fixture）的 total=2；不得沿用旧 240。
   await page.getByRole('searchbox').fill(prefix);
   await page.getByRole('searchbox').press('Enter');
-  await expect(page).toHaveURL(new RegExp(`keyword=${prefix}`));
+  await expect(page).toHaveURL(new RegExp(`documentNo=${prefix}`));
   await expect(page).toHaveURL(/quickStatus=pending/);
   await expect(page.getByText('查询结果 · 0 条', { exact: true })).toBeVisible();
   await expect(page.getByTestId('status-count-all')).toHaveText('2');
@@ -252,6 +252,8 @@ test('入库条件 chips 与清空全部', async ({ page }) => {
   const chips = page.getByRole('group', { name: '已用筛选条件' });
   await expect(chips).toBeVisible();
   await expect(chips.locator('.business-filter-chip')).toHaveCount(2);
+  // UIC-3：旧 keyword 条件仍是旧 URL 兼容，chip 两页统一显示「单号 / 柜号」，但 UI 无对应输入框。
+  await expect(chips).toContainText('单号 / 柜号：WL-RK-');
   await expect(chips.getByText('已应用条件', { exact: true })).toBeVisible();
   await chips.getByRole('button', { name: '清空全部' }).click();
   await expect(page.getByRole('group', { name: '已用筛选条件' })).toHaveCount(0);

@@ -51,6 +51,8 @@ export function inboundPredicate(
   };
   // P21：keyword 匹配单号或表头柜号；新增柜号高级筛选为包含匹配（独立于 keyword，AND 组合）。
   textFilter(parts, ['r.receipt_no', 'r.container_no'], query.keyword);
+  // UIC-3：documentNo 仅匹配入库单号（receipt_no），不匹配柜号；与 keyword/containerNo 及其他条件 AND。
+  textFilter(parts, ['r.receipt_no'], query.documentNo);
   textFilter(parts, ['r.container_no'], query.containerNo);
   textFilter(parts, ['r.owner_code', 'r.owner_name_snapshot'], query.supplier);
   ownerScopeFilter(parts, 'r.owner_code', owners);

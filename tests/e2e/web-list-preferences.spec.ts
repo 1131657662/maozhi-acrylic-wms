@@ -32,8 +32,8 @@ test('B1b1 列显隐持久化，排序/分页保留选择，改筛选清空', as
   await expect(page.getByTestId('outbound-summary')).not.toHaveText('全量 —');
   await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
   await expect(page.getByText('已选 2 条', { exact: true })).toBeVisible();
-  await page.getByRole('searchbox', { name: '搜索出库单或柜号' }).fill('WL-CK-000001');
-  await page.getByRole('searchbox', { name: '搜索出库单或柜号' }).press('Enter');
+  await page.getByRole('searchbox', { name: '搜索出库单号' }).fill('WL-CK-000001');
+  await page.getByRole('searchbox', { name: '搜索出库单号' }).press('Enter');
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
   await expect(page.getByText(/^已选 \d+ 条$/)).toHaveCount(0);
   console.log('B1B1_PREFERENCES hidden_column_reload=preserved cross_page_selection=2 filter_change_selection=0');

@@ -91,6 +91,7 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
     submitted.current = rangeKey(chosen);
     const filters = toParams({ ...values, dateRange: chosen?.map((date) => date?.format('YYYY-MM-DD')) });
     if (state.params.quickStatus) filters.quickStatus = state.params.quickStatus;
+    delete filters.keyword;
     if (open) close();
     state.searchFor(filters);
   }
@@ -156,6 +157,9 @@ export function DocumentToolbar(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const initial = filterValues(props.state.params);
+  // UIC-3：入/出库顶部已无合并关键字输入；旧 keyword 仅保留旧 URL/旧视图的查询兼容，不回填输入框，
+  // 新提交也不携带（旧 keyword 条件由 chips 展示，提交新条件/重置时自然清除）。
+  delete initial.keyword;
   const customFields = useCustomFieldIndexStatus(props.kind === 'inbound' ? 'inbound_header' : 'outbound_header').data;
   const count = conditions(props.state.params, props.kind, customFields).length;
   function close() {

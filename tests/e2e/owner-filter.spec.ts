@@ -220,7 +220,7 @@ test('P1_2 报表四页查询/重置保留货主，合计/导出/下钻不回落
   await page.request.post(`/api/v1/web/exports/${id}/cancel`, { headers: { Origin: E2E_WEB_ORIGIN } });
 });
 
-test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车号只在高级筛选', async ({ page }) => {
+test('P1_2 出库顶部为日期/状态/出库单号/柜号/客户/货主，车号只在高级筛选', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/outbound');
   const bar = page.getByTestId('list-filters');
@@ -229,11 +229,13 @@ test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车号只在�
   await expect(page.getByRole('tab', { name: /全部/ })).toBeVisible();
   await expect(bar.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
     '建单时间',
-    '关键字',
+    '出库单号',
+    '柜号',
     '客户',
     '货主',
   ]);
   await expect(bar.getByLabel('车号')).toHaveCount(0);
+  await expect(bar.getByRole('textbox', { name: '搜索柜号' })).toBeVisible();
   await chooseOwner(page, bar);
   await bar.getByRole('button', { name: /查\s*询/ }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('owner')).toBe(defaultOwnerCode);
@@ -241,6 +243,8 @@ test('P1_2 出库顶部为日期/状态/关键字/客户/货主，车号只在�
   await bar.getByRole('button', { name: /筛选/ }).click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
   await expect(drawer.getByLabel('车号')).toBeVisible();
+  // UIC-3：柜号只保留顶部一个入口，高级筛选抽屉不再渲染同名 containerNo。
+  await expect(drawer.getByLabel('柜号', { exact: true })).toHaveCount(0);
 });
 
 test('P1_2 报表与看板独立货主栏，选择后进入 URL 与请求', async ({ page }) => {

@@ -69,6 +69,7 @@ test('双区未提交值、单端日期、移除条件与保存视图', async ({
   await expect(trigger).toHaveText('筛选 6');
   await expect(start).toHaveValue('2026-11-11');
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    documentNo: sample,
     deliveryNo: 'LF-DN-',
     vehicleNo: 'LF-VH-',
     createdBy: 'owner',

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
@@ -672,4 +673,85 @@ test('P10 存储不可写：默认只落会话内存、中文失败提示、刷�
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(50);
   await expect(bar(page)).toHaveCount(0);
   console.log('P10_SESSION_DEFAULT toast=1 not_persisted=1 in_session=1 after_reload=0');
+});
+
+test('UIC-3 含 documentNo/containerNo 的保存/默认视图：首请求生效、输入与 chips 回填、× 与重置清除', async ({ page }) => {
+  test.setTimeout(120000);
+  const containerNo = `UIC3-DV-${randomUUID().slice(0, 8)}`;
+  const db = e2eDatabase();
+  try {
+    await db.run("UPDATE inbound_receipts SET container_no=? WHERE receipt_no='WL-RK-000001'", [containerNo]);
+  } finally {
+    await db.close();
+  }
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/web/lists/inbound?')) requests.push(request.url());
+  });
+  const docInput = () => page.getByTestId('list-filters').getByRole('searchbox', { name: '搜索入库单号' });
+  const containerInput = () => page.getByTestId('list-filters').getByRole('textbox', { name: '搜索柜号' });
+  const chips = page.getByRole('group', { name: '已用筛选条件' });
+
+  await page.goto(`/inbound?documentNo=WL-RK-000001&containerNo=${containerNo}`);
+  await expect(rows(page)).toHaveCount(1);
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('W02 拆分');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '设为默认视图' }).click();
+  await expect(page.getByText('已将「W02 拆分」设为默认视图')).toBeVisible();
+  const stored = await page.evaluate(
+    ([viewsKey, defaultKey]) => ({
+      views: JSON.parse(localStorage.getItem(viewsKey) ?? 'null'),
+      defaultValue: JSON.parse(localStorage.getItem(defaultKey) ?? 'null'),
+    }),
+    [VIEWS, DEFAULT] as const,
+  );
+  expect(stored.defaultValue).toEqual({ name: 'W02 拆分' });
+  expect(stored.views[0]).toMatchObject({
+    name: 'W02 拆分',
+    params: { documentNo: 'WL-RK-000001', containerNo },
+  });
+  expect(stored.views[0].params).not.toHaveProperty('keyword');
+
+  // 默认视图进入首屏一次请求即带 documentNo + containerNo（先全部再过滤为零次）。
+  requests.length = 0;
+  await page.goto('/inbound');
+  await expect(bar(page)).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  expect(requests[0]).toContain('documentNo=WL-RK-000001');
+  expect(requests[0]).toContain(`containerNo=${containerNo}`);
+  expect(requests.filter((url) => !url.includes('documentNo=WL-RK-000001'))).toEqual([]);
+  expect(await page.evaluate(() => location.search)).toBe('');
+  await expect(docInput()).toHaveValue('WL-RK-000001');
+  await expect(containerInput()).toHaveValue(containerNo);
+  await expect(chips).toContainText('入库单号：WL-RK-000001');
+  await expect(chips).toContainText(`柜号：${containerNo}`);
+
+  // 默认条 ×：清除含新字段在内的业务筛选（含退出默认态）。
+  await bar(page).getByRole('button', { name: '清除默认视图筛选' }).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  await expect(docInput()).toHaveValue('');
+  await expect(containerInput()).toHaveValue('');
+  await expect(chips).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('documentNo')).toBe(false);
+  expect(new URL(page.url()).searchParams.has('containerNo')).toBe(false);
+
+  // 重置：清空两输入与 chips、URL 回默认，且不整页刷新（SPA 标记保留）。
+  await page.goto(`/inbound?documentNo=WL-RK-000001&containerNo=${containerNo}`);
+  await expect(rows(page)).toHaveCount(1);
+  await page.evaluate(() => {
+    (window as unknown as { __resetMarker?: string }).__resetMarker = 'kept';
+  });
+  await page.getByTestId('list-filters').getByRole('button', { name: /重\s*置/ }).click();
+  await expect(docInput()).toHaveValue('');
+  await expect(containerInput()).toHaveValue('');
+  await expect(chips).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  expect(new URL(page.url()).searchParams.has('documentNo')).toBe(false);
+  expect(new URL(page.url()).searchParams.has('containerNo')).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __resetMarker?: string }).__resetMarker)).toBe('kept');
+  console.log('UIC3_VIEW default_first_request=documentNo+containerNo inputs=1 chips=1 clear=1 reset=1');
 });

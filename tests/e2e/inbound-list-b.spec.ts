@@ -194,13 +194,14 @@ async function firstScreen(row: Locator, width: number) {
 for (const width of [1440, 1280])
   test(`入库列表 ${width} 双宽和筛选分区`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
-    await page.goto(`/inbound?keyword=${prefix}`);
+    await page.goto(`/inbound?documentNo=${prefix}`);
     const row = rowFor(page, 'pending');
     await expect(row).toBeVisible();
     const quick = page.locator('form').first();
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
       '登记时间',
-      '单号 / 柜号',
+      '入库单号',
+      '柜号',
       '货主',
       '车号',
     ]);
@@ -249,7 +250,6 @@ for (const width of [1440, 1280])
       '仓库',
       '商品编码',
       '匹配方式',
-      '柜号',
       '随货单号',
       '登记人',
     ]);

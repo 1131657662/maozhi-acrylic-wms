@@ -80,9 +80,15 @@ test('P21 列表柜号列、多趟摘要/Popover、柜号搜索筛选与预览',
   await addTrip(empty.id, 1, 'confirmed', `${marker}-V4`, null);
 
   // 列表列：柜号紧随车号、默认可见、宽 160、不冻结、不设柜号排序；车号保留排序。
-  await page.goto(`/outbound?keyword=${encodeURIComponent(`${marker}-C1`)}&pageSize=20`);
+  await page.goto('/outbound?pageSize=20');
   const list = page.getByTestId('outbound-list');
   const row = list.locator(`tbody tr[data-row-key="${order.id}"]`);
+  // UIC-3：柜号检索改走顶部独立「柜号」字段（textbox），URL 为 containerNo，不再用合并 keyword。
+  const containerSearch = page.getByRole('textbox', { name: '搜索柜号' });
+  await expect(list.locator('tbody tr[data-row-key]').first()).toBeVisible();
+  await containerSearch.fill(`${marker}-C1`);
+  await containerSearch.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(`${marker}-C1`);
   await expect(row).toBeVisible();
   const headers = await list
     .locator('thead th[data-column-key]')
@@ -115,21 +121,28 @@ test('P21 列表柜号列、多趟摘要/Popover、柜号搜索筛选与预览',
   await page.keyboard.press('Escape');
   await expect(popover).toBeHidden();
 
-  // keyword 命中取消趟也返回该单一次；摘要仍只算有效趟（不含 C3）。
-  const search = page.getByRole('searchbox', { name: '搜索出库单或柜号' });
-  await search.fill(`${marker}-C3`);
-  await search.press('Enter');
-  await expect(page).toHaveURL(/keyword=/);
+  // 顶部柜号命中取消趟也返回该单一次；摘要仍只算有效趟（不含 C3）。
+  await containerSearch.fill(`${marker}-C3`);
+  await containerSearch.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(`${marker}-C3`);
   await expect(containerCell(page, order.id)).toHaveText(`${marker}-C1`);
   await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: '已用筛选条件' })).toContainText(`柜号：${marker}-C3`);
+  // 旧 keyword URL 仍兼容合并口径（取消趟命中也去重），chip 两页统一「单号 / 柜号」。
+  await page.goto(`/outbound?keyword=${encodeURIComponent(`${marker}-C3`)}&pageSize=20`);
+  await expect(containerCell(page, order.id)).toHaveText(`${marker}-C1`);
+  await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: '已用筛选条件' })).toContainText(`单号 / 柜号：${marker}-C3`);
 
-  // 高级筛选柜号：回填、chips 与 URL；任意趟匹配只出一单。
+  // 高级筛选不再渲染柜号；顶部是唯一入口，任意趟匹配只出一单。
   await page.goto('/outbound?pageSize=20');
   await expect(list.locator('tbody tr[data-row-key]').first()).toBeVisible();
   await page.getByRole('button', { name: /筛选/ }).first().click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
-  await drawer.getByLabel('柜号', { exact: true }).fill(`${marker}-C1`);
+  await expect(drawer.getByLabel('柜号', { exact: true })).toHaveCount(0);
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
+  await containerSearch.fill(`${marker}-C1`);
+  await containerSearch.press('Enter');
   await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(`${marker}-C1`);
   await expect(containerCell(page, order.id)).toBeVisible();
   await expect(page.getByRole('group', { name: '已用筛选条件' })).toContainText(`柜号：${marker}-C1`);
@@ -212,34 +225,50 @@ test('P21 旧列偏好自动补柜号列，且保留原列显示设置', async (
 });
 
 test('P21 入库柜号搜索/高级筛选与 chips 文案', async ({ page }) => {
-  const containerNo = `P21IN-${randomUUID().slice(0, 8)}`;
+  const marker = randomUUID().slice(0, 8);
+  const containerNo = `P21IN-${marker}`;
+  const receiptNo = `P21R-${marker}`;
   const id = randomUUID();
   const db = e2eDatabase();
   try {
     await db.run(
       `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,owner_code,legacy_supplier_code,warehouse_code,container_no,created_by,created_at)
        VALUES(?,?,'pending','pending','DEMO-SUPPLIER','DEMO-SUPPLIER','DEMO-WH',?,'owner',UTC_TIMESTAMP(3))`,
-      [id, `P21IN-${containerNo}`, containerNo],
+      [id, receiptNo, containerNo],
     );
   } finally {
     await db.close();
   }
   await page.goto(`/inbound?pageSize=20`);
-  const search = page.getByRole('searchbox', { name: '搜索入库单或柜号' });
-  await expect(search).toBeVisible();
-  await search.fill(containerNo);
-  await search.press('Enter');
+  const containerSearch = page.getByRole('textbox', { name: '搜索柜号' });
+  await expect(containerSearch).toBeVisible();
+  await containerSearch.fill(containerNo);
+  await containerSearch.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(containerNo);
   const list = page.getByTestId('inbound-list');
   const row = list.locator(`tbody tr[data-row-key="${id}"]`);
   await expect(row).toBeVisible();
   await expect(row.locator('td[data-export-field="containerNo"]')).toHaveText(containerNo);
+  const chips = page.getByRole('group', { name: '已用筛选条件' });
+  await expect(chips).toContainText(`柜号：${containerNo}`);
+  await expect(chips).not.toContainText('单号 / 柜号');
+  // 旧 keyword URL 兼容合并口径；UI 无合并输入框，不回填；顶部单号只匹配 receipt_no。
+  await page.goto(`/inbound?keyword=${containerNo}&pageSize=20`);
+  await expect(row).toBeVisible();
   await expect(page.getByRole('group', { name: '已用筛选条件' })).toContainText(`单号 / 柜号：${containerNo}`);
+  await expect(page.getByRole('searchbox', { name: '搜索入库单号' })).toHaveValue('');
+  await expect(containerSearch).toHaveValue('');
+  await page.goto(`/inbound?documentNo=${containerNo}&pageSize=20`);
+  await expect(page.getByText('暂无匹配单据')).toBeVisible();
+  await expect(row).toHaveCount(0);
 
   await page.goto('/inbound?pageSize=20');
   await page.getByRole('button', { name: /筛选/ }).first().click();
   const drawer = page.getByRole('dialog', { name: '高级筛选' });
-  await drawer.getByLabel('柜号', { exact: true }).fill(containerNo);
+  await expect(drawer.getByLabel('柜号', { exact: true })).toHaveCount(0);
   await drawer.getByRole('button', { name: /查\s*询/ }).click();
+  await containerSearch.fill(containerNo);
+  await containerSearch.press('Enter');
   await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(containerNo);
   await expect(row).toBeVisible();
   await expect(page.getByRole('group', { name: '已用筛选条件' })).toContainText(`柜号：${containerNo}`);
