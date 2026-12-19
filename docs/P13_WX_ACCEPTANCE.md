@@ -27,7 +27,7 @@
 
 以下 §3–§6 保留 WX-0 建立的判据原文；其“待实现/待验证”状态是 WX-0 建立时值，**当前实施状态以本节和 §8 为准**（未逐行重写每行状态列）。
 
-- **实现**：WX-1…WX-6 已在 `.local/p13-wx-work` 的 `codex/P13-WX` 实现（提交见该分支 git 历史；未推送）：原生四 tab 壳、P12-4 `wx.login`/绑定/解绑/过期/退出流程、发货列表/详情与四类数量标签、work-list 扫码/手输/选件重/恢复、D3 实际桶与 Web 确认一致、库存/入库/查码只读、我的/作业回执；文件能力按 B9 阻塞显示、不模拟。
+- **实现**：WX-1…WX-6 已在 `.local/p13-wx-work` 的 `codex/P13-WX` 实现，实现提交 **`41dd4fe8`**（未推送；R2 复审字节与该提交代码一致，复审后仅补文档/构建）：原生四 tab 壳、P12-4 `wx.login`/绑定/解绑/过期/退出流程、发货列表/详情与四类数量标签、work-list 扫码/手输/选件重/恢复、D3 实际桶与 Web 确认一致、库存/入库/查码只读、我的/作业回执；文件能力按 B9 阻塞显示、不模拟。
 - **独立复审**：verifier 第二轮定向复审 **pass**（首轮 F-01…F-09/F-11 关闭；F-10 残余登记）。证据 `.local/evidence/p13-wx/verify-report-r2.md`、`.local/p13-wx-test-ledger.md`。定向数字：p13 API 5/5、line-batch-grade 系列 16/16、miniapp.test.ts 1/1、Web 7/7、miniapp node 73/73、work-list/outbound-buckets/p24-scan-offline 23/23、抽样迁移 5/5；API/Web typecheck 0，OpenAPI 字节一致。
 - **P13WX-11 / 迁移 063**：仅放宽 `outbound_lines` 的等级依附批次约束，出库计划 API/Web 可真实创建“仅指定等级”行；inbound 仍拒绝；迁移 up/down/守卫/登记、迁移链测试通过；无测试 `DROP CHECK` 绕过。迁移现在 **126 文件/63 组/最新 063**。
 - **残余（low，不阻断定向复审）**：R2 L-R2-01 无 miniapp 独立货主名录（F-10 已登记，页面用真实数据加载更多，不足以覆盖从未出现的货主）；L-R2-02 更正可访问名在同重同等级不同 batchId 时相同，但表单键/rowKey/提交用完整 JSON 键不串值（摘要契约无 batchNo）。
