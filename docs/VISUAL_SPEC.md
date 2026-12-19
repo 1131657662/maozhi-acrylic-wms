@@ -631,9 +631,9 @@ CSS 变量由同一模块输出变量对象及 `:root` CSS 文本，长度带 px
 - P5-2 实施批给列表、详情、打印态各 1440/1280 截图（打印态可只 1440），存 `.local/evidence/`，不进 Git；本规格提交只改文档，不产出截图、不改代码与测试。
 - 空/错/禁用三态按 §10：空 = 说明 + 生成，错 = 中文原因 + 重试，禁用 = 灰字 + tooltip（停用货主/无权限/旧库）。
 
-## 20. 费用管理页面视觉与双宽（计费 BILL-R/R2 requirements，2026-12-19；BL-Q1…Q7 已确认（2027-01-01/受控基线）、Excel 验收口径见 BILLR-11；待实现，未审计）
+## 20. 费用管理页面视觉与双宽（计费 BILL-R/R2/R3 → BILL-CL L2 收口，2026-12-19；已实现，视觉 r3 审计 aligned、principle gap 0；对象 `004b31aa`）
 
-> 本节只登记视觉/几何/密度目标；交互与权限见 `WEB_UX_SPEC` §14.21，版式定位见 `PAGE_REDESIGN_SPEC` §十二，验收见 `BILLING_ACCEPTANCE` B-K01…B-K05。**全部为待实现目标态，尚未产出 1440/1280 截图，未做设计理念审计；不写 aligned/通过。** 沿用 antd 6.7 / ProComponents / `@ant-design/icons` / 现有 theme token；不新增 UI 库/字体/图表库/新 token；不复制原型 CSS；页面标题左侧 16px 线性图标，正文 14px、辅助 12px、按钮常规尺寸，不缩字号硬挤。
+> 本节登记视觉/几何/密度目标与实现收口回填；交互与权限见 `WEB_UX_SPEC` §14.21，版式定位见 `PAGE_REDESIGN_SPEC` §十二，验收见 `BILLING_ACCEPTANCE` B-K01…B-K05。沿用 antd 6.7 / ProComponents / `@ant-design/icons` / 现有 theme token；不新增 UI 库/字体/图表库/新 token；不复制原型 CSS；页面标题左侧 16px 线性图标，正文 14px、辅助 12px、按钮常规尺寸，不缩字号硬挤。**实现/独立视觉审计结果见 §20.6；本节 20.1–20.5 的目标态条文继续作为回归口径。**
 
 ### 20.1 费用结算 `/billing/settlement`
 
@@ -669,6 +669,14 @@ CSS 变量由同一模块输出变量对象及 `:root` CSS 文本，长度带 px
 - 1440×960 与 1280×800 必测关键态：结算（正常/含附加费/待定价阻断/缺基线阻断/两版对比/装柜核对抽屉/确认弹窗/试算公开预览）；附加费用（五 Tabs/登记抽屉/待定价/转期链/operator 只读）；费用单据（列表当前与历史/详情版本链/更正弹窗/公开预览/打印面板/Excel 禁用原因）；计费设置（仓库计费/费率/附加费用/开账基线草稿与确认/变更记录/operator 只读）。每态截图存 `.local/evidence/billing-visual/`（不进 Git），仓库验收只登记结论与指针。
 - 几何约束：页面无整页横滚；宽表只表内滚动；Drawer/Modal 固定头尾+正文滚动、底部操作吸底；表格行高/字体/间距沿用现有标准与 token，不为塞下而缩字号/按钮；状态/禁用/危险不只靠颜色；图标按钮有可访问名与 Tooltip；勾选/批量（如有）不造成表格位移；键盘可达、焦点可见、Esc 关闭并保留已输入值（有未保存确认）；骨架屏/加载不闪假 0。
 - 设计理念审计：组内收口前由非实现者按 `TEAM_TEST_GOVERNANCE` 设计审计清单执行；四页须 aligned 或登记 acceptable deviation（理由/影响）；principle gap 必须修复；报告 `.local/billing-visual-audit.md`（不进 Git），仓库只登记结论/残余/指针；未审计前不写 aligned/通过。
+
+### 20.6 实现与独立视觉审计回填（t15 r3 / t18 / t19；对象 `004b31aa` 计费 L2 收口）
+
+- **结论**：视觉与设计理念审计 **通过**；可达页面/关键态 **aligned、principle gap 0**；独立真实后端截图 **20 张**（`.local/evidence/billing-visual-r3/`）+ 真实后端 E2E 归档 **18 张**（共 38 张 png）+ t18 新增 **4 张**（三入口费用抽屉 + 基线 dirty Esc；`.local/evidence/billing-rv-round2/`）。20 张独立截图全部 `overflow:false`（`scrollWidth==innerWidth`），无整页横滚；360px B9 打印面板实测 **360.0px**；四页 1440×960/1280×800 与 operator 全页均已截图审查。报告 `.local/billing-visual-audit-r3.md`（不进 Git），t19 复审核对报告 `.local/billing-review-r2.md`。
+- **关键态覆盖**：结算结果四指标卡/费用汇总/两版对比并排/装柜核对与逐月明细/收费仓指派抽屉/确认出账弹窗（未勾选禁用提示）；附加费用五 Tabs/登记抽屉四分组；费用单据列表/详情版本链/公开预览/360px 打印面板；计费设置七区块/开账基线草稿 1440+1280/基线确认弹窗/空差异说明字段级错误/operator 只读原因与保存禁用；operator 结算确认出账 `disabled=true`。t10 发现的三入口「记一笔费用」与基线 Esc dirty guard 已在 t18 补齐，t19 核对新增 4 张截图与 E2E 8/8 日志（无 retry）。
+- **组件/密度**：antd 6.7 + ProComponents + `@ant-design/icons` + theme token；preflight 通过（新增 token 0/待清理 0/裸 DOM title 0）；无新 UI 库/字体/图表库/依赖；金额右对齐、状态中文标签+文字/图标不只靠颜色；危险动作二次确认且不与主操作并排；固定头尾抽屉、表内滚动；抽屉关闭统一 `useBillingDirtyClose`（Esc/取消/遮罩统一，确认放弃才 reset/close；基线 `pasteText/pasteErrors` 计入 extraDirty），fee/baseline/price/surcharge/agreement 五抽屉静态契约通过。
+- **实现 UI 残留（low，不阻断 L2）**：F-RV-06 包库协议 UI 仅提供「新增协议」与启停，无就地编辑现有协议入口（业务路径新建，或停用旧后新建；后端 `updateAgreement` 支持未引用协议更新仅作 API 能力，不宣称 UI 可编辑）；F-RV-07 证据卫生残余（`.local` raw JSON 的旧/手工 `head` 不作 SHA 绑定，见 `BILLING_ACCEPTANCE` §13）；L-R2-01 仅点击「读取系统账面库存作为草稿参考」（`setFieldsValue` 未标 touched）后按 Esc/遮罩直接关闭、不弹确认（参考行可重取，无账务/权限风险）；其余手工输入/粘贴 dirty guard 正常。
+- **边界**：视觉通过 ≠ 统一 L3 通过 ≠ 可合并 ≠ 用户验收/生产验收；B9-0 生产/真实生产模板/实体套打/生产账号仍未通过；Microsoft Excel 未验证（仅接受 LO 26.8.3.1 严格 profile）；统一 L3 未执行、未合并/推送/未用户验收/生产验收。详见 `BILLING_ACCEPTANCE` §13/§14、`DECISION_LOG` BILLR-16…20。
 
 ## 组件视觉细则（待填）
 

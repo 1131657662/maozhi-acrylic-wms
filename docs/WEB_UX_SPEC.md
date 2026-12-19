@@ -895,9 +895,9 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 - E2E：更新受影响的旧合并框/标签/chips/抽屉断言并新增拆分搜索/AND/旧 keyword URL/chips/重置/抽屉无重复柜号/双宽无整页横滚断言（`web-lists.spec.ts`、`web-list-preferences.spec.ts`、`p21-container-w2.spec.ts`、`inbound-list.spec.ts`、`inbound-list-b.spec.ts`、`inbound-list-toolbar.spec.ts`、`document-list-filters.spec.ts`、`owner-filter.spec.ts`、`outbound.spec.ts`、`list-default-view.spec.ts`）；不得用全量 E2E 替代；若新增/改名 spec 先同步 `tests/e2e/impact-map.json`（本批不要求新增）。
 - 验收矩阵与证据：`UI_CONSISTENCY_ACCEPTANCE.md` §2.7 D-01…D-16；证据目录 `.local/evidence/ui-consistency-split-search/`（截图/量测/日志，不进 Git）；1440×960/1280×800 顶部工具栏截图；`npm run check:preflight`、`npm run build`、`npm run openapi`；不跑完整 `npm run test`/完整 `npm run test:e2e`；L3 并入本批最终候选一次执行，另行用户批准。
 
-### 14.21 费用管理（计费 BILL-R/R2，2026-12-19 requirements 已写；用户已确认 BL-Q1…Q7（2027-01-01/受控基线）与公式 Excel（LO 26.8.3.1 严格 profile、R3/R4 源模板），见 `DECISION_LOG` BILLR-10…BILLR-13；**未实现**，待实现批按证据回填）
+### 14.21 费用管理（计费 BILL-R/R2/R3 → BILL-CL L2 收口，2026-12-19；已实现并完成计费 L2 收口；对象 `codex/billing@004b31aa`；t15/t17/t19；统一 L3 未执行、未合并/推送/未用户验收/生产验收）
 
-> 依据：`BILLING_SPEC` §4/§5/§6/§10/§11、`BILLING_ACCEPTANCE`、`DECISION_LOG` BILLR-1…BILLR-9。本节定交互与权限可见性；视觉/几何见 `VISUAL_SPEC` §20，版式定位见 `PAGE_REDESIGN_SPEC` §十二，页面清单见 `PAGE_INVENTORY` 行 42–45。**以下均为待实现目标态，不是已实现/已验收。**
+> 依据：`BILLING_SPEC` §4/§5/§6/§10/§11、`BILLING_ACCEPTANCE`（回填见 §14）、`DECISION_LOG` BILLR-1…BILLR-20（BILLR-10…15 用户决定保留）。本节定交互与权限可见性；视觉/几何见 `VISUAL_SPEC` §20，版式定位见 `PAGE_REDESIGN_SPEC` §十二，页面清单见 `PAGE_INVENTORY` 行 42–45。**以下条文仍为生效目标态；实现/独立视觉与评审结果见本节「验收指针」与文末修订记录**（实测 45/15/28/7；视觉 aligned、principle gap 0；low F-RV-06/F-RV-07/L-R2-01 已登记；统一 L3 未执行、未合并/推送、未用户验收/生产验收）。
 
 **导航与页面**
 
@@ -940,7 +940,7 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 
 **验收指针**
 
-- `BILLING_ACCEPTANCE` B-A01…B-A09、B-B01…B-B06、B-K01…B-K05、EX-01…EX-25；1440×960/1280×800 关键态截图 `.local/evidence/billing-visual/`（不进 Git）；设计理念审计由非实现者完成，报告 `.local/billing-visual-audit.md`（不进 Git），仓库只登记结论/残余。本 requirements 未实现、未截图、未验收。
+- `BILLING_ACCEPTANCE` B-A01…B-A09、B-B01…B-B06、B-K01…B-K05、EX-01…EX-25；1440×960/1280×800 关键态截图 `.local/evidence/billing-visual-r3/`（独立 20 张 + E2E 归档 18 张）与 `.local/evidence/billing-rv-round2/`（t18 新增 4 张），均不进 Git；设计理念审计报告 `.local/billing-visual-audit-r3.md`（不进 Git）：**四页/关键态 aligned、principle gap 0、全部 overflow:false、360px 面板实测 360.0px**；operator 四页只读禁用原因、试算结果/两版对比/装柜核对/收费仓指派/确认弹窗/基线草稿与差异必填/版本链均独立真实后端截图。t10 评审指出的三入口「记一笔费用」与基线 Esc dirty guard 由 t18 补齐并经 t19 复审；实现 UI 残留：F-RV-06 包库协议 UI 仅新增/启停（新建或停用后新建，后端有未引用更新 API）、F-RV-07 证据卫生低残余、L-R2-01 仅「读取系统账面参考」后 Esc 直接关闭（可重取）。**计费 L2 通过；统一 L3 未执行、未合并/推送、未用户验收/生产验收。**
 
 ## 15. 修订记录
 
@@ -997,3 +997,5 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 修订记录：2026-12-19（计费 BILL-R requirements，docs-only，未实现）：§1.1 增「费用管理」为第 4 组（7 组/28 项，组项数 2/2/6/4/7/4/3；目标 45 path / 15 hideInMenu / 28 侧栏 / 7 报表）的已登记新增组例外与目标态；新增 §14.21 费用管理（结算/附加费用/费用单据/计费设置四页、角色只读/禁用、待定价/转期/版本链/更正/公开预览/Excel/B9 面板、开账基线区块/入口带入/通用交互/验收指针）。依据 `BILLING_SPEC`/`BILLING_ACCEPTANCE`、`DECISION_LOG` BILLR-1…BILLR-9；未改产品代码/测试/迁移/契约，未跑完整 test/E2E/L3，未写实现/通过，未合并/推送。
 
 修订记录：2026-12-19（计费 BILL-R2 用户决定回写，docs-only，未实现）：§14.21 开账基线区块写入用户确认值——货主+仓库+商品粒度、admin 手工/粘贴+系统账面只读参考（不做外部导入/无上传入口）、首个计费月/开账基准日 **2027-01-01**（自然月首日、之前月份不可正式计费）、差异/参考不可得须说明、显式零期初须 admin 确认（缺行草稿未确认≠0）、老 ERP 仅只读参考不迁入。依据 `DECISION_LOG` BILLR-10…BILLR-13；公式 Excel 用户接受 LO 26.8.3.1 严格 profile（`OOXMLRecalcMode=0`）、ExcelJS 直出、R3/R4 源受控脱敏模板（交互不变，验收/交付口径见 `BILLING_SPEC` §10/`BILLING_ACCEPTANCE` §6）。未改产品代码/测试/迁移/原始工作簿，未跑完整 test/E2E/L3，未写实现/通过，未合并/推送。
+
+修订记录：2026-12-19（BILL-CL 计费 L2 收口，t11，docs-only）：§14.21 状态由「未实现」更新为**已实现并完成计费 L2 收口**（对象 `codex/billing@004b31aa`，父 `b9335afb`；t18 修复后 t19 复审 pass）；实测 45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 7 报表；唯一迁移 064（128 SQL/64 组）；B9 第 14 入口 `billing.statement.print`/`billing_statement` 已注册；视觉 r3 aligned/principle gap 0/38 张 + t18 4 张、360px 实测 360；入口带入三入口同 `FeeFormDrawer`/事件 API、五抽屉统一 `useBillingDirtyClose`；实现 UI 残留 F-RV-06（包库协议 UI 仅新增/启停）、F-RV-07（证据卫生 amendment）、L-R2-01（读取参考后 Esc 直接关，可重取）；B9-0 生产/真实生产模板/实体套打/生产账号仍未通过（已接受残余）；公式 Excel 仅 LO 26.8.3.1 严格 profile（Microsoft Excel 未验证）；统一 L3 未执行、未合并/推送、未用户验收/生产验收。依据 `BILLING_ACCEPTANCE` §14、`DECISION_LOG` BILLR-16…20；只改 docs，未改代码/测试/迁移/模板，未跑完整 test/E2E/L3。

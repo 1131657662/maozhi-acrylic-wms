@@ -1,10 +1,10 @@
 # 计费模块生效规格（BILLING_SPEC）
 
-> **2026-12-19 BILL-R requirements 生效回写 + BILL-R2 用户决定回写 + BILL-R3 全费用类型覆盖回写（docs-only；计费实现批进行中、尚未完成/未验收，L2/L3 未执行、未合并/未推送）**
+> **2026-12-19 BILL-R requirements / R2 / R3 回写 + BILL-CL 计费 L2 收口（docs-only）**：实现、独立验证/视觉审计与独立评审完成，**计费 L2 通过**（对象 `codex/billing@004b31aa`，父 `b9335afb`；验收回填见 [BILLING_ACCEPTANCE.md](BILLING_ACCEPTANCE.md) §14，决定见 `DECISION_LOG` BILLR-16…20）。**统一 L3 未执行、未合并/推送、未用户验收/生产验收**；以下 requirements/R2/R3 条文为历史生效规格与决定（BL-Q1…Q7 已确认、LO 严格 profile、v1.1.0 全类型覆盖）继续有效，不被收口改写。
 >
 > 本文件把用户 2026-12-19 已确认的 [BILLING_REQUIREMENTS_PROPOSAL.md](BILLING_REQUIREMENTS_PROPOSAL.md) 收敛为可实施的计费生效规格。业务决定不重新发明；本文件只冻结项目口径、数据/算费/出账/更正/文件/权限边界和开账基线。**BILL-R2（2026-12-19）用户已确认开账基线 BL-Q1…Q7 与公式 Excel 重算/模板口径**（`DECISION_LOG` BILLR-10…BILLR-13），原待确认项全部关闭、无未决项；**BILL-R3（2026-12-19）按用户“完整计费/公式 Excel”要求回写受控模板全费用类型覆盖：v1.1.0 覆盖全部生产费用类型/8 Sheet，v1.0.0 保留不可变仅用于已支持账单/历史，包库/装柜/型号版不得 notCovered 或 fail closed 终止**（`BILLR-14/15`）；原 BILLC-1/BILLR-1…BILLR-13 历史行保留。依据：`DECISION_LOG` BILLC-1、B9R-1…B9R-13、`BILLR-1…BILLR-15`；验收见 [BILLING_ACCEPTANCE.md](BILLING_ACCEPTANCE.md)；打印 B9 已确认口径见 [PRINT_SPEC.md](PRINT_SPEC.md) 与 [PRINT_B9_ACCEPTANCE.md](PRINT_B9_ACCEPTANCE.md)。
 >
-> **编写基线**：初版（BILL-R）`codex/billing@4cae85d2`（B9 L2 收口提交）；R2 回写基线 `codex/billing@34a78ac3`（BILL-R 文档提交）；R3 回写时实现批在进行中（工作区含其未提交改动，**本 t7 只改 docs，未改/未纳入/未验收那些实现文件**）。`apps/web/config/routes.ts` 实测（初版基线）**41 path / 15 hideInMenu**、侧栏 **24 项（2/2/6/7/4/3）**、报表分析 7；`apps/api/migrations` 实测 **126 个 SQL 文件 / 63 组 / 最新 `063_print`**；唯一迁移编号核为 **064**（见 §7）。角色仍仅 `admin`/`operator`。**计费实现批进行中、尚未完成/未验收；本文件不把任何实现/验证写成完成或通过；v1.1.0 尚未交付/未验证。**
+> **编写基线与收口实测**：初版（BILL-R）`codex/billing@4cae85d2`（B9 L2 收口提交）；R2 回写基线 `codex/billing@34a78ac3`；R3 回写时实现批进行中。**收口实测（`004b31aa`）**：`apps/web/config/routes.ts` + `sidebar-groups.tsx` 实测 **45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 报表分析 7**；`apps/api/migrations` **128 个 SQL 文件 / 64 组 / 最新 `064_billing`**（唯一计费迁移 064，18 张计费表 + `outbound_trips.container_type`）；角色仍仅 `admin`/`operator`；`/print/buttons` **14 项**（B9 原 13 + `billing.statement.print`）。**计费实现、独立验证/视觉审计、独立评审完成；L2 通过；统一 L3 未执行、未合并/推送、未用户/生产验收；B9-0 仍未通过、生产/真实生产模板/实体套打残余不变。**
 >
 > **开账基线（用户已确认，详见 §6）**：当前系统原无可用受控基线（基础资料导入只建档案不写库存、`accounting_periods` 仅月结、`/statements` 仅参考库存、`stock`/历史导入行不是经确认的 T0 锚点、B10 未实施）。用户 2026-12-19 已确认：**在计费批内新增受控计费开账基线**（064 + `/billing/settings` 区块；admin 草稿→差异说明→二次确认→不可变，不写库存）；**首个计费月/开账基准日 2027-01-01**；BL-Q3…Q7 全部按建议（与本节/§6.4 所列确认值）。无基线/未覆盖时试算必须标不完整、正式确认必须拒绝；不得假定 0 或迁入老 ERP 数据。
 >
@@ -116,7 +116,7 @@
 
 ## 4. 导航、路由、计数与页面合同
 
-### 4.1 路由与计数（目标，实现后实测回填）
+### 4.1 路由与计数（已实现并实测：45 / 15 / 28 / 7）
 
 新增独立业务组 **「费用管理」**，位于「库存」之后、「报表分析」之前；组内 4 个可见入口：
 
@@ -127,9 +127,9 @@
 | 费用单据 | `/billing/invoices` | 业务列表 + 详情/预览/打印抽屉 | 无额外主操作（确认在结算页） | 登录态读；更正 admin；导出/打印按已确认版本 |
 | 计费设置 | `/billing/settings` | 系统配置（左侧设置项+右侧表单） | 保存设置（admin） | 读登录态；写 admin；基线确认 admin |
 
-- **目标计数（B9 后实测 41/15/24/7 + 计费 4 个可见入口）**：**45 path / 15 hideInMenu / 28 侧栏 / 报表分析 7**；侧栏组顺序与项数 **总览 2 / 出入库作业 2 / 库存 6 / 费用管理 4 / 报表分析 7 / 资料与配置 4 / 系统管理 3 = 28**（即 `2/2/6/4/7/4/3`）。这 7 组是本批经确认新增「费用管理」组后的最终态，取代此前「固定六组」的计数表述；原六组名称/顺序/组内项不变，`/statements` 仍在报表分析组第 7 项。
+- **实测计数（B9 后 41/15/24/7 + 计费 4 个可见入口）**：**45 path / 15 hideInMenu / 28 侧栏 / 报表分析 7**；侧栏组顺序与项数 **总览 2 / 出入库作业 2 / 库存 6 / 费用管理 4 / 报表分析 7 / 资料与配置 4 / 系统管理 3 = 28**（即 `2/2/6/4/7/4/3`）；t15 Web 单测 11/11、t18/t19 Web 单测 12/12 与独立只读核对实测。这 7 组是本批经确认新增「费用管理」组后的最终态，取代此前「固定六组」的计数表述；原六组名称/顺序/组内项不变，`/statements` 仍在报表分析组第 7 项。
 - 不新增隐藏路由：详情、公开预览、装柜核对、试点/两版对比、设置子页、开账基线、变更记录全部用页内 Tabs / Drawer / Modal；不新增 `/billing/invoices/:id` 路由；不新增三级菜单。
-- 路由/侧栏/面包屑/页面清单/impact-map/`sidebar-ia` 等测试须随实现批同步；实现后以 `routes.ts`、`sidebar-groups.tsx` 实测回填 `PAGE_INVENTORY`；未实测前文档只写目标计数并标「待实现」。
+- 路由/侧栏/面包屑/页面清单/impact-map/`sidebar-ia` 已随实现同步；`PAGE_INVENTORY` 行 42–45 已按实测 45/15/28/7 回填；无新增隐藏路由/三级菜单；`/statements` 与六报表不变。
 
 ### 4.2 费用结算 `/billing/settlement`
 
@@ -518,14 +518,15 @@
   5. 导出 API/页面：审计、权限、未确认/无模板禁用、失败不产生半文件/不改账、同版本重复导出一致；生产账单（含包库/装柜/型号版）必须成功导出 v1.1.0，不得因 notCovered/模板覆盖缺口 fail closed；证据 `.local/evidence/billing-excel/`（或实现批证据目录，不进 Git）；仓库只留脱敏模板资产/合成夹具/测试与结论文档。
   6. 独立验证/评审复核上述证据（PoC 报告属实现前置/非产品验收，不替代实现批的模板与产品验收；v1.0.0 旧证据不替代 v1.1.0 全类型证据）。
 - **判定**：实现验收门槛 = 全类型受控 **v1.1.0**（R3/R4 源脱敏、8 Sheet、六类分组/五类分项/舍入差额/装柜核对/型号逐日明细）+ 合成多月多仓含包库/装柜/型号版/附加费/补正/舍入的账单，经 ExcelJS 直出后由 LO 26.8.3.1 严格 profile 强制重算逐项一致，并通过负向控制、动态扩展/页面/跨 Sheet/公开隔离/装柜归属核对；模板单测+API 导出测试通过；v1.0.0 保留不可变只回归已支持账单/历史。若 v1.1.0 未交付、全类型覆盖缺口仍在、真实重算（LO 严格 profile）证据缺失或用错环境，B-H04…B-H08/B-H14…B-H16 不通过、不得宣称核对 Excel 可交付/已通过；**包库/装柜/型号版缺口不得写成用户接受的残余或以 notCovered/fail closed 终止**；两版对比仅预览不含见 §10.2；Microsoft Excel 后续补验为后续增强，不阻断本批按用户确认的 LO 验收边界。
+- **实现验收结果回填（t15/t17/t19；证据 `.local/` 不进 Git）**：**v1.1.0 已交付**，active=1.1.0（模板 sha `3e4b3f86…`）、v1.0.0 历史 sha `221b6195…` 保留不可变；真实 API `GET /billing/invoices/:id/export.xlsx` HTTP 导出 **10 个 xlsx**（ExcelJS 直出，非 LO 往返件），覆盖 storage 吨天、storagePackage 固定+面积、containerFee 大/小柜+跨仓+空格柜号、modelStorage 逐日分摊、handling 入/出、surcharge 正/负/补收、负向更正 v2、吨天+包库/型号+包库混合、非零舍入差（p0 分仓 −0.37 两张）；8 Sheet 齐全；**1339 公式实例经 LibreOffice 26.8.3.1 隔离严格 profile（`OOXMLRecalcMode=0`）强制重算逐格差异 0**、缺缓存 0、非数值 0、哨兵 0、白名单违规 0、生成页面/格式错误 0；负控故意改错 `仓储明细!I6` 检出 **11 个传播差异**；覆盖矩阵全 true；`v1.0.0` 仅历史回归。**仅接受 LO 严格 profile；Microsoft Excel 未验证（后续可补）。** 正数舍入差 +0.26 仅计算验证、未确认导出。t18/t19 未改生成器/模板字节，以 gross 回归实际导出 xlsx（10/6/4）与 B9 投影（DETAIL/SUMMARY 10.00）核对新引擎进入下游，未在 `004b31aa` 重跑完整 LO 批处理。详见 `BILLING_ACCEPTANCE` §6/§14.2/§14.5。
 
-## 11. B9 账单 PDF/打印合同（`billing_statement`；计费批新增，B9 首期未实现）
+## 11. B9 账单 PDF/打印合同（`billing_statement`；计费批新增，已实现/已验证第 14 入口）
 
 ### 11.1 与 B9 既有决定的关系
 
 - 不改写 B9 已确认决定（`PRINT_DESIGN_PROPOSAL` §16、B9R-1…B9R-13）：13 个入口、360px 面板、同步/异步、重试/补打、admin/operator、部署密钥与四类连接检查、模板发布版本、只读快照与只读视图、24h 文件/持久业务快照、别名快照等保持。B9 首期不计费的事实保持；B9-0 仍未通过、生产/实体套打残余不变。本计费批按当时合同**新增** `billing_statement` 与 `billing.statement.print`，并同步 `PRINT_SPEC`/`PRINT_B9_ACCEPTANCE`/注册表/记录；不覆盖 B9 历史/验收结论，不把 B9-0 写成通过。
 - 不另起打印引擎：PDF/打印完全复用 B9 的任务/模板/快照/文件/重试/补打/取消/记录/兼容 Jimu 客户端与只读数据源机制；仅新增任务类型与按钮注册、计费数据合同、模板绑定（按货主/通用）、B9 只读视图中的计费公开数据集与相关测试。
-- **启用边界（计费实现批）**：本规格只冻结合同；`billing.statement.print`/`billing_statement` 只有在计费实现批完成 064 迁移、已确认账单/不可变快照、API/契约、公开快照/受限只读公开视图、B9 模板发布/任务接口与定向测试并经独立验证/评审确认后，才注册为第 14 入口并对外返回。**在此之前 `/print/buttons` 仍只返回 B9 13 项、`/print-config` 不提供「计费账单」模板用途、不创建计费模板/任务/只读视图；任何部分实现（仅 API 或仅 UI）不得提前开放。** B9 原 13 入口与 B9-0 未通过/生产/实体套打残余状态不变；B9 计费 PDF 不替代公式核对 Excel，核对 Excel 不依赖 PDF 实现。
+- **启用边界（计费实现批，已满足并启用）**：`billing.statement.print`/`billing_statement` 只有在计费实现批完成 064 迁移、已确认账单/不可变快照、API/契约、公开快照/受限只读公开视图、B9 模板发布/任务接口与定向测试并经独立验证/评审确认后，才注册为第 14 入口并对外返回。**当前已满足：t18 `004b31aa` 已注册第 14 入口；t15 真实本地隔离 Jimu 2.3.0 30/30（t19 复核）**；历史启用前状态（`/print/buttons` 只 13 项、不提供计费用途/不建模板任务视图）已在实现过程中按该边界开放。B9 原 13 入口与 B9-0 未通过/生产/实体套打残余状态不变；B9 计费 PDF 不替代公式核对 Excel，核对 Excel 不依赖 PDF 实现。
 
 ### 11.2 任务类型与按钮
 
@@ -539,6 +540,7 @@
 ### 11.3 验收边界
 
 - B9 已实现的 13 入口/报表/月单/配置/安全/只读视图/模板检查回归不得被计费扩展破坏；`billing_statement` 需定向 API/单测/（如实现）Jimu 真机/PDF 证据、公开字段隔离、模板发布/版本/重印/重试/权限/幂等测试；证据落 `.local/evidence/billing-print/` 等，不进 Git。B9-0 生产/实体套打状态不因计费批改变；不写 B9-0 通过。B9 原 13 入口的按钮/模板注册表新增第 14 项时，同步 `PRINT_SPEC`（新增 §16）、`PRINT_B9_ACCEPTANCE` §3.3/§10/§13 与本规格；实际实现/验证结果由独立验证/评审回填，不在 requirements 预写。
+- **实现/验证回填（t15/t17/t19；证据 `.local/evidence/billing-print-r3/` 等，不进 Git）**：`/print/buttons` **14 项**（原 13 不变 + `billing.statement.print`）；模板经真实本地隔离 Jimu 2.3.0 导入 6 数据集（Header16/Summary7/Detail11/Extra5/Warehouses2/Public8），校验 **41/41 字段**、发布 version=1/`billing_statement.v1`；仅 PDF（xlsx 校验不通过/创建拒）；`POST /print/jobs` 一律异步 202 `{jobId}`、幂等键必填/同 key 重放同任务/不同 payload 409、缺幂等键 422、错配 jobType 422、未确认/随机 invoice 拒绝；真实 PDF **58,766B / 2 页**（`%PDF-`、文本含费用单号/应收 397.00、内部备注/internalNote/sourceRef 哨兵 0）、补打 **58,930B / 2 页**（parent/ reprint_no=1/damaged/原模板发布版本）；只读账号仅 21 个 `v_print_*` 视图 SELECT、业务/内部/打印快照/审计表全 denied；打印快照 6 数据集、24h 过期；停 Jimu 创建 502 不落半任务、重启成功、无任务 retry 404；审计 `print.job.create/finish/reprint`、`print.template.create/publish`。B9 原 13 入口与 `print-b9`/`sidebar-ia` E2E 12/12 回归通过。**边界**：真实 Jimu 运行中失败任务 retry/取消仅 Fake Jimu API 测试覆盖（未在真实实例建立）；**B9-0 生产/真实生产模板/实体套打/生产账号仍未通过（用户已接受残余，不写通过）**。详见 `BILLING_ACCEPTANCE` §7/§14.2 与 `PRINT_B9_ACCEPTANCE` §13。
 
 ## 12. 变更记录与生效回写
 
@@ -547,3 +549,4 @@
 | 2026-12-19 | BILL-R requirements（docs-only） | 新增本规格与 `BILLING_ACCEPTANCE.md`；把已确认计费需求收敛为生效规格：四入口/计数（45/15/28/7；侧栏 2/2/6/4/7/4/3）与页面合同；角色矩阵；吨天/包库/柜费/附加费/两版/精度/分合仓/取价/更正补收；唯一迁移 064 与逻辑数据模型/唯一占用/幂等/并发/快照；API 职责；公式核对 Excel 合同与真实验收路径；B9 `billing_statement` 扩展（不覆盖 B9 已确认决定）；开账基线现状核查结论、受控基线建议与待用户确认决定（BL-Q1…Q7）。同步 `DECISION_LOG` BILLR-1…BILLR-9、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`WEB_UX_SPEC` §14.21、`VISUAL_SPEC` §20、`PAGE_REDESIGN_SPEC` §十二、`PRINT_SPEC` §16、`PRINT_B9_ACCEPTANCE` §13、`BILLING_REQUIREMENTS_PROPOSAL` 状态。**未改代码/迁移/测试；未跑完整 test/E2E/L3；未写实现/通过；未合并/推送。** |
 | 2026-12-19 | BILL-R2 requirements（docs-only；用户决定回写） | 用户已确认（`DECISION_LOG` BILLR-10…BILLR-13）并回写：①§6 BL-Q1…Q7 全部关闭：BL-Q1 首个计费月/开账基准日 **2027-01-01**、BL-Q2 计费批内受控基线（064 + `/billing/settings` 区块）、BL-Q3 admin 手工/粘贴 + 系统账面只读参考（不做外部导入）、BL-Q4 货主+仓库+商品粒度（吨/参考包数，不按批次）、BL-Q5 显式零期初须 admin 确认、BL-Q6 差异须说明、BL-Q7 老 ERP 期初仅只读参考不迁入；§6.3 原 B10 备选标明未采纳历史保留。②§10 用户接受 **LibreOffice 26.8.3.1 严格 profile（`OOXMLRecalcMode=0`）** 作为真实重算验收（Microsoft Excel 后续可补）；交付由 ExcelJS 直出，不用 LO 往返件；受控模板以 **R3/R4 当前月报样式**为源重制脱敏空白模板，不复制真实数据；记录 PoC 报告 `.local/billing-formula-excel-poc.md`/证据 `.local/evidence/billing-excel/` 及限制（合成机制可行性有条件通过；非产品/正式模板/验收）。③§11 明确 `billing_statement` 启用边界（实现完成并验证后才注册第 14 入口；之前仍只 13 项，不改 B9-0/残余）。④同步 `BILLING_ACCEPTANCE`、`BILLING_REQUIREMENTS_PROPOSAL`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`WEB_UX_SPEC`、`VISUAL_SPEC`、`PAGE_REDESIGN_SPEC`、`PRINT_SPEC`、`PRINT_B9_ACCEPTANCE`。**未改代码/测试/迁移/原始工作簿；未跑完整 test/E2E/L3；未写实现/通过；未合并/推送。** |
 | 2026-12-19 | BILL-R3 requirements（docs-only；受控模板全费用类型覆盖决定回写） | 按 `DECISION_LOG` BILLR-14/15 与用户“完整计费/公式 Excel”要求更新 §10.2/§10.3/§10.4：新增全类型受控版本 **v1.1.0**（模板 key 仍 `billing-check-standard-monthly`；独立模板/manifest/schema/fixtures；active 指向 v1.1.0）覆盖全部生产费用类型——`storage` 吨天、`modelStorage` 型号版按型号逐日分摊取分、`storagePackage` 包库月租（fixed/area，独立分类）、`handling`、`containerFee` 大/小柜/收费仓归属/参与仓与 `装柜核对`、`surcharge`、舍入差额；6 组键/5 类分项/8 Sheet/最终应收冻结输入；`v1.0.0` 保留不可变仅用于已支持账单/历史，其生产费用类型缺口不是用户接受残余，不得永久 notCovered/fail closed；两版对比仅结算预览可不在核对 Excel；验收更新为 v1.1.0 全类型 LO 严格 profile 真重算证据，不写实现/通过。**未改代码/测试/迁移/原始工作簿；未跑完整 test/E2E/L3；未合并/推送。** |
+| 2026-12-19 | **BILL-CL 计费 L2 收口（t11，docs-only）** | 回填当前对象 `codex/billing@004b31aa`、计费 L2 通过（t15/t17/t19；t10→t18→t19 闭环）、实测 45/15/28/7、迁移 128 SQL/64 组/最新 064、B9 第 14 入口与真实本地隔离 Jimu 30/30（真实 PDF 58,766B/2 页、补打 58,930B/2 页）；§10.4 回填公式 Excel v1.1.0 交付与真实 API 10 xlsx/LO 26.8.3.1 严格 profile 1339 公式差异 0/负控 11；§11.1 启用边界已满足、§11.3 回填实现/验证与边界；明确仅接受 LO 严格 profile/Microsoft Excel 未验证、B9-0 生产/真实生产模板/实体套打/生产账号仍未通过、真实 Jimu 失败 retry/取消仅 Fake、+0.26 未确认导出、统一 L3 未执行、未合并/推送；仅改 docs，未改代码/测试/迁移/模板，未跑完整 test/E2E/L3/构建/迁移/Excel/Jimu。 |

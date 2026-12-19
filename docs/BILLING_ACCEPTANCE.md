@@ -1,8 +1,8 @@
 # 计费模块验收方案与矩阵（BILLING_ACCEPTANCE）
 
-> **2026-12-19 BILL-R / BILL-R2 / BILL-R3 requirements 阶段（docs-only）**：验收方案与矩阵已编写；**计费产品代码/DDL/API/UI/测试由实现批进行中（截至本回写未完成/未验收），本文件不预写任何实现、L2/L3、用户或生产验收通过**。规格见 [BILLING_SPEC.md](BILLING_SPEC.md)，需求基线见 [BILLING_REQUIREMENTS_PROPOSAL.md](BILLING_REQUIREMENTS_PROPOSAL.md)，决定见 `DECISION_LOG` BILLC-1/BILLR-1…BILLR-15。**BILL-R2（用户 2026-12-19）已确认 BL-Q1…Q7 全部决定与公式 Excel 的 LO 严格 profile 验收/模板口径，本文件已按确认值更新；无未决 BL-Q 项。BILL-R3（2026-12-19）已按用户“完整计费/公式 Excel”要求回写受控模板 v1.1.0 全费用类型覆盖与 v1.0.0 有限历史边界；v1.1.0 尚未交付/未验证，不写实现/通过。**
+> **2026-12-19 BILL-CL 计费 L2 收口（docs-only；t11）**：计费实现、独立验证/视觉审计与独立评审完成，**计费 L2 通过**（范围与证据见 §14）；**统一 L3 未执行、未合并/推送、未用户验收/生产验收**。当前对象 `codex/billing@004b31aa`（父 `b9335afb`；工作区干净；t18 修复后 t19 复审 pass）。提交链：`4704eb4e`（后端 064/API/B9/Excel）→ `cbecc8ee`（Web 四入口）→ `a5af0c39`（Excel 证据本地化）→ `e0db23c2`/`d311eab8`（t9/t13 修复）→ `b9335afb`（仅测试去 flake，t16）→ `004b31aa`（t18 修复 F-RV-01…05）。**实测 45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 报表 7**；迁移 **128 SQL 文件 / 64 组 / 最新 `064_billing`**（唯一计费迁移 064，18 张计费表 + `outbound_trips.container_type`）。公式核对 Excel **v1.1.0** 8 Sheet/6 类/9 总计字段，ExcelJS 直出，真实 API 导出 10 个 xlsx 经 **LibreOffice 26.8.3.1 隔离严格 profile（`OOXMLRecalcMode=0`）强制重算 1339 公式实例逐格差异 0**、负控 11 传播差异；**仅接受 LO 严格 profile，Microsoft Excel 未验证（后续可补）**。B9 `billing.statement.print`/`billing_statement` 已注册为**第 14 入口**，真实本地隔离 Jimu 2.3.0 **30/30**（真实 PDF 58,766B/2 页、补打 58,930B/2 页、只读视图/公开数据/无内部备注）；**B9-0 生产部署/真实生产模板/实体套打/生产账号仍未通过且为已接受残余，不写通过**。视觉 r3：独立 20 张 + E2E 归档 18 张 + t18 新增 4 张，aligned、principle gap 0、360px 实测 360.0px、无整页横滚。t15 产品/Excel/PDF/视觉证据绑定 `d311eab8`；t16 仅改测试；t17 确认 `b9335afb` 仅 1 个测试文件变化并复验；t18 修复 F-RV-01…05 未改迁移/模板/渲染链；t19 独立复审 pass 并以 gross 回归实际导出 xlsx/B9 投影复核（未在 `004b31aa` 重跑完整 LO/Jimu 批处理，见 §14.5 边界）。证据统一在 `.local/`（不进 Git），按 `.local/billing-*` 文件与 §14 指针引用；`.local` raw JSON 的旧/手工 `head` 不作 SHA 绑定（见 §13）。
 >
-> 编写基线：初版 `codex/billing@4cae85d2`，R2 回写基线 `codex/billing@34a78ac3`（BILL-R 文档提交；产品/迁移未变）；R3 回写时实现批进行中（工作区含其未提交改动，本 t7 只改 docs、未改/未验收实现）；41 path / 15 hideInMenu / 24 侧栏（2/2/6/7/4/3）/ 7 报表；迁移 126 SQL 文件/63 组/最新 `063_print`；唯一计费迁移核为 **064**。角色仅 `admin`/`operator`。B9 L2 已由独立验证/评审记录（B9R-10…B9R-13）保持原结论；**B9-0 仍未通过**，本文件不改变 B9 验收。**PoC 报告 `.local/billing-formula-excel-poc.md` / 证据 `.local/evidence/billing-excel/` 是合成机制可行性证据，不是产品实现、正式模板或验收通过。**
+> **历史状态（requirements 阶段，保留追溯）**：初版 `codex/billing@4cae85d2`，R2 回写基线 `codex/billing@34a78ac3`；R3 回写时实现批进行中；当时 41 path / 15 hideInMenu / 24 侧栏（2/2/6/7/4/3）/ 7 报表、迁移 126 SQL/63 组/最新 `063_print`、计费唯一迁移核为 **064**、目标 **45/15/28/7**。用户 2026-12-19 已确认 BL-Q1…Q7 全部决定与公式 Excel LO 严格 profile/R3-R4 源脱敏模板口径，BILL-R3 回写 v1.1.0 全费用类型覆盖与 v1.0.0 有限历史边界（`DECISION_LOG` BILLR-10…BILLR-15；BILLC/BILLR 历史保留）。**PoC 报告 `.local/billing-formula-excel-poc.md` / 证据 `.local/evidence/billing-excel/` 是合成机制可行性证据，不是产品实现、正式模板或验收通过。**
 
 ## 1. 验收对象、证据边界与原则
 
@@ -26,7 +26,7 @@
 
 ## 3. 验收矩阵
 
-> 状态列在 requirements 阶段统一为「未开始（待实现）」，除文档项外不填通过。验收证据均要求真实存在且可复核，以下「证据」是要求位置/类型，不代表已存在。
+> **状态列历史说明**：§3 各行状态列为 requirements 阶段快照（大部分写「未开始」），保留原文不改写；**计费 L2 收口后的实际状态、证据与边界以 §14 为准**（B-H 与 EX 在 §14.2/§14.3 逐行回填，其余分组见 §14.4）。验收证据均要求真实存在且可复核，以下「证据」是要求位置/类型。
 
 ### 3.1 A. 范围、路由、计数与页面（B-A）
 
@@ -304,10 +304,120 @@
 |---|---|---|
 | 2026-12-19 | 初版：新增计费验收方案与矩阵（B-A/B/C/D/E/F/G/H/I/J/K/L）、必测业务例、迁移/Excel/B9 验收路径、分层命令、未决决定与 requirements 记录 | docs-only；无实现/通过声明 |
 | 2026-12-19 | BILL-R2 用户决定回写：BL-Q1…Q7 全部关闭并写入确认值（2027-01-01、计费批内受控基线、手工/粘贴+账面只读参考无外部导入、货主+仓库+商品、显式零期初 admin 确认、差异须说明、老 ERP 仅只读参考不迁入）；Excel 接受 LO 26.8.3.1 严格 profile（`OOXMLRecalcMode=0`）真实重算验收（Microsoft Excel 后续可补），ExcelJS 直出交付、不用 LO 往返件，模板以 R3/R4 当前月报样式为源重制脱敏受控空白模板；记录 PoC 报告/证据/限制；B9 `billing_statement` 启用边界明确；无实现/L3/合并通过 | docs-only；未改代码/测试/迁移/原始工作簿；未跑完整 test/E2E/L3 |
-| 2026-12-19 | BILL-R3 模板全费用类型覆盖决定回写：全类型受控模板 v1.1.0（storage/modelStorage 型号版逐日分摊取分/storagePackage 包库月租独立分类/handling/containerFee 大/小柜/收费仓归属/参与仓/装柜核对/surcharge/舍入差额；6 组键、5 类分项+差额=应收、8 Sheet）；v1.0.0 保留不可变仅用于已支持账单/历史，不用于含包库/装柜/型号明细的新生产账单；包库/装柜/型号版不得列为 notCovered 或 fail closed 终止，也不是用户接受残余；两版对比仅预览可不在核对 Excel；新增 B-H14…B-H16、更新 B-H04…B-H08/EX-20/§6；v1.1.0 截至本回写未交付/未验证；仅 docs，未实现/未跑完整 test/E2E/L3 | docs-only；未改代码/测试/迁移/模板资产/原始工作簿；未写产品实现/通过 |
-
+| 2026-12-19 | BILL-R3 模板全费用类型覆盖决定回写：全类型受控模板 v1.1.0（storage/modelStorage 型号版逐日分摊取分/storagePackage 包库月租独立分类/handling/containerFee 大/小柜/收费仓归属/参与仓/装柜核对/surcharge/舍入差额；6 组键、5 类分项+差额=应收、8 Sheet）；v1.0.0 保留不可变仅用于已支持账单/历史，不用于含包库/装柜/型号明细的新生产账单；包库/装柜/型号版不得列为 notCovered 或 fail closed 终止，也不是用户接受残余；两版对比仅预览可不在核对 Excel；新增 B-H14…B-H16、更新 B-H04…B-H08/EX-20/§6；v1.1.0 截至本回写未交付/未验证；仅 docs，未实现/未跑完整 test/E2E/L3 | docs-only；未改代码/测试/迁移/模板/原始工作簿；未写产品实现/通过 |
+| 2026-12-19 | **BILL-CL 计费 L2 收口回填（t11，docs-only）**：当前对象 `codex/billing@004b31aa`（t18 修复，父 `b9335afb`）；计费 L2 通过（t15/t17/t19 复验/复审、t10→t18→t19 闭环）；新增 §14：阶段证据、B-H01…H16 与 EX-01…EX-25 逐行回填、其他分组汇总、残余边界、F-R3-01 测试侧 ZIP 时间戳 flake 首跑/隔离/t16 修复/t17 复验/t19 独立结果；§13 追加 F-RV-06（已登记）、F-RV-07 证据卫生 amendment、L-R2-01；实测 45/15/28/7、迁移 128 SQL/64 组/最新 064、B9 第 14 入口；公式 Excel v1.1.0 仅 LO 26.8.3.1 严格 profile（Microsoft Excel 未验证）；B9-0 生产/真实生产模板/实体套打/生产账号残余不写通过；统一 L3 未执行、未合并/推送、未用户/生产验收 | docs-only；未改代码/测试/迁移/模板/契约/脚本；未跑完整 test/E2E/L3/构建/迁移/Excel/Jimu；未合并/推送 |
 
 ## 13. 第 4 轮评审残余登记（t18，2026-12-19）
 
 - **F-RV-06（low，可接受残余，不单独阻断）**：包库协议 UI 当前仅提供「新增协议」与启停（无编辑现有协议入口）；业务操作路径为**新建协议**，或**停用旧协议后新建**；后端 `updateAgreement` 支持未引用协议更新，仅作为后端能力，不宣称 UI 可编辑。B-C03 的新建 + 停用路径可完成，不阻断本批 L2；后续若补 UI 编辑入口另行登记。
-- 本条仅登记 t10 评审 low 残余，不代表 L3、合并或生产验收。
+- **F-RV-07（low，证据卫生；不阻断 L2，原始文件保留并附 amendment）**：t18 已把 4 个 `.local` 脚本改为动态 `git rev-parse HEAD`；但 `.local/evidence/billing-excel-r2/api-final-r3/api-excel-audit.json` 的 `head` 仍为硬编码 `4704eb4e`（无修正 note）；run/visual/print 三个原始 JSON 被手工改成 `b9335afb` 并加 note，而其 `at`（2026-12-19T13:07Z–13:14Z，本地 21:07–21:14）早于 `b9335afb` 提交时间（本地 21:32:25），实际运行对象应为 `d311eab8`；t18 README 把 `api-review.log` 误标为 3/3，该日志实为首次 `tests 3 / pass 2 / fail 1`（`BILLING_NEGATIVE_STOCK`，`billing-review-round2.test.ts:77`），最终 `api-all.log` 为 11/11，t19 本轮独立 `billing-review-round2.test.ts` 为 3/3。**Amendment**：历史 raw JSON 原文不回写、不当作 SHA 绑定；t15 结论以 `.local/evidence/billing-final-r3/bound-sha256.txt` 的 132 文件 git blob 与 t17/t19 复核为准（`d311eab8→b9335afb` 仅 `apps/api/tests/billing-api.test.ts` 变化；`004b31aa` 仅 27 个修复文件）。t11 不引用 raw JSON `head` 作证明。
+- **L-R2-01（low，UX；不阻断 L2）**：开账基线「读取系统账面库存作为草稿参考」用 `form.setFieldsValue` 填行，未标 touched；仅点击读取参考、未手工改动时，Esc/遮罩会直接关闭（生成的参考行丢弃，可再次读取）。手工输入/粘贴已由统一 `useBillingDirtyClose` 保护并 E2E 验证；当前无账务/权限风险。建议后续把参考填充计入 dirty 或 `setFields` 标 touched。
+- 本条仅登记 t19 复审的 low 残余，不代表 L3、合并或生产验收。
+
+## 14. 计费 L2 收口回填（2026-12-19，t11，docs-only）
+
+### 14.1 对象、结论与阶段证据
+
+- **绑定对象**：分支 `codex/billing`，**HEAD `004b31aa4b85e0aa4ee64fa1eae3e8a594fde67e`**（`fix(billing): gross daily ton-days and owner-serialized billing writes`，父 `b9335afb`；27 files +665/−71；t11 开工/提交前工作区干净）。当前 SHA 由 git 历史与 t19 复审记录绑定；不以 `.local` raw JSON 的 `head` 字段作 SHA 证明。
+- **提交链**：`4704eb4e`（后端：064/API/B9/Excel）、`cbecc8ee`（Web 四入口）、`a5af0c39`（Excel 验证证据本地化）、`e0db23c2`/`d311eab8`（t9/t13 findings 修复：PDF/并发/更正/Excel/E2E/试算 lineKind/跨仓柜费更正）、`b9335afb`（仅 `apps/api/tests/billing-api.test.ts` +30/−1，去 F-R3-01 flake）、`004b31aa`（t18 修复 F-RV-01…05）。
+- **结论**：**计费 L2 通过**（定向实现/独立验证/视觉审计/独立评审范围），不是统一 L3、不是合并授权、不是用户验收或生产验收。
+  - 独立验证/视觉：t9 初验 + t13/t15 复验；t15（对象 `d311eab8`）产品/功能层通过，F-R2-01/F-R2-02 关闭、t9 F-01…F-08 无回退；唯一新发现为测试侧 F-R3-01。
+  - t16（`b9335afb`，仅测试）按根因修复 F-R3-01：删除 ZIP 容器整文件字节比较，改用 JSZip 解包按名排序全部非目录 entry + 名称集合/逐 entry 字节强断言 + 必需 entry + 两项负控（翻转 `xl/workbook.xml` 1 字节、删除 entry）；无 retries/sleep/fixme/放宽；串行 3 轮 3/3（约 27–29s/轮）。
+  - t17（对象 `b9335afb`）复验：**通过、F-R3-01 关闭**；`npx tsx --test apps/api/tests/billing-api.test.ts` 独立串行 4 轮每轮 3/3（总 12/12；31.3/29.7/31.0/30.9s）；`git diff --stat d311eab8..b9335afb -- . ':!apps/api/tests/billing-api.test.ts'` 为空（产品字节零变化）；132 个绑定文件仅该测试文件变化。
+  - t10 独立评审（对象 `b9335afb`）：**needs_revision / 不通过**，F-RV-01（blocker，吨天同日净额少计）、F-RV-02（high，写链锁域不一致）、F-RV-03/04/05（medium，柜费日期更正/三入口带入/抽屉 dirty guard）、F-RV-06/07（low）。
+  - t18 修复并提交 `004b31aa`：gross 日增减、owner 级锁统一、柜费最新有效业务日、入库/出库/确认趟次三入口共用 `BillingFeeEntry`/`FeeFormDrawer`、五个可编辑抽屉统一 `useBillingDirtyClose`、F-RV-06 low 登记、F-RV-07 脚本动态 HEAD；定向验证 `billing-review-round2` 3/3、API 套件 11/11、Web 12/12、E2E `billing.spec.ts` **8 passed (1.7m)** 与 preflight/typecheck/diff check 0。
+  - t19 独立复审（对象 `004b31aa`）：**pass**，F-RV-01…05 全部关闭、无未关闭 blocker/high/medium；独立复跑 `billing-review-round2.test.ts` 3/3（40.1s）、`billing-api.test.ts` 3/3（27.5s）、`apps/web/tests/billing.test.ts` 12/12（282ms）、`npm run check:preflight` exit0；E2E 因端口 4313/5176 被其他进程占用未独立重跑（exit1，非产品失败），核对 t18 最终 `e2e-billing-full.log` 8 passed 无 retry 与新增 4 张截图。报告 `.local/billing-review-r2.md`。
+- **计数/迁移/入口实测**：`routes.ts` + `sidebar-groups.tsx` 与 Web 单测实测 **45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 7 报表**（t15 Web 11/11、t18/t19 Web 12/12）；`apps/api/migrations` **128 SQL 文件 / 64 组 / 最新 064**（唯一 `064_billing.{up,down}.sql`，18 张计费表 + `outbound_trips.container_type` CHECK）；`/print/buttons` **14 项**（原 13 不变 + `billing.statement.print`），B9 `billing_statement` 第 14 入口经真实本地隔离 Jimu 验证。
+- **证据报告**（`.local/`，不进 Git）：`.local/billing-final-verification-r3.md`、`.local/billing-visual-audit-r3.md`、`.local/billing-final-verification-r4.md`、`.local/billing-review.md`、`.local/billing-review-r2.md`、`.local/billing-rv-round2/README.md`；证据目录 `.local/evidence/billing-final-r3/`、`billing-final-r4/`、`billing-excel-r2/api-final-r3/`、`billing-print-r3/`、`billing-visual-r3/`、`billing-rv-round2/`。
+
+### 14.2 B-H 验收矩阵回填（公开预览、公式 Excel、B9 PDF/打印）
+
+| 编号 | 收口状态 | 证据/边界 |
+|---|---|---|
+| B-H01 | 通过 | t15/t19：试算/已确认公开预览白名单、登录态、`试算预览·未出账`；内部备注/UUID/内部价格版本/审计哨兵 0；公开预览 200、未登录 401 |
+| B-H02 | 通过 | 内部事件详情可见内部备注，公开预览/快照不可见；字段白名单单元测试与真实 API 断言 |
+| B-H03 | 通过 | WMS 服务端 ExcelJS 直出；真实 API `GET /billing/invoices/:id/export.xlsx` 10 个 xlsx；未确认/草稿不可导出、无模板中文禁用；审计/模板/快照 hash；非 LO 往返件 |
+| B-H04 | 通过 | 受控模板 **v1.1.0** 交付：8 Sheet、6 类 groups、`invoiceTotals` 9 字段；active=1.1.0（模板 sha `3e4b3f86…`）；`v1.0.0` 历史文件 sha `221b6195…` 保留不可变；覆盖矩阵全 true；合成脱敏模板/fixtures 在仓库 |
+| B-H05 | 通过 | 10 个真实 API xlsx 解包：8 Sheet、动态行/空分类 `rows=[]/0.00`、跨 Sheet 引用/小计；生成页面错误 0、格式错误 0（t15 44/44） |
+| B-H06 | 通过 | 1339 公式实例逐格与独立 oracle 差异 0、缺缓存 0、非数值 0、陈旧哨兵 0、公式白名单违规 0；公式为真公式、缓存为冻结值；五类分项+舍入差额=应收 |
+| B-H07 | 通过（用户接受的 LO 严格 profile） | 同文件副本经 **LibreOffice 26.8.3.1 隔离严格 profile `OOXMLRecalcMode=0`** 强制重算；export 与陈旧哨兵模式、负控故意改错 `仓储明细!I6` 检出 11 个传播差异；错误公式负控必检出；**Microsoft Excel 未验证（后续可补，不阻断）**；13 个文件约 88 条 LO 往返元数据差异仅 informational、不交付 |
+| B-H08 | PoC 历史项已完成；产品验收见 B-H04…H07 | PoC `.local/billing-formula-excel-poc.md` + `.local/evidence/billing-excel/`（合成机制可行性有条件通过 752/752、负控 5、默认 LO 反证）；非正式模板/产品验收；v1.1.0 产品证据另列 |
+| B-H09 | 通过 | 第 14 入口已注册；真实本地 Jimu：`/print/buttons` 14 项、B9 原 13 不变；模板用途「计费账单」仅 PDF（xlsx 校验不通过/创建拒）；payload 仅 `{invoiceId}`；未确认/草稿/错版本拒绝 |
+| B-H10 | 通过（明确边界） | 一律异步 202 `{jobId}`、幂等键必填、同 key 重放同任务、不同 payload 409；真实 PDF 58,766B/2 页；补打缺原因 422、带原因新建关联任务 PDF 58,930B/2 页；停 Jimu 创建 502 不落半任务、重启成功、无任务 retry 404；**真实 Jimu 运行中失败任务 retry/取消仅 Fake Jimu API 测试覆盖（未在真实实例建立）** |
+| B-H11 | 通过 | 只读 6 数据集/公开快照投影；只读账号仅 21 个 `v_print_*` 视图 SELECT、业务/内部/打印快照/审计表全 denied；PDF 文本与打印快照内部备注/internalNote/sourceRef 哨兵 0；24h 过期、6 数据集 |
+| B-H12 | 通过（B9 原决定/残余不变） | 定向 `print-b9`/`print-b9-templates`/`print-migration`/`p21-*` 与 `print-b9.spec.ts`、`sidebar-ia.spec.ts` 12/12 回归通过；B9 原 13 入口/报表 XLSX/月单/配置/别名/只读视图不被破坏；**B9-0 仍未通过、生产/实体套打残余不变** |
+| B-H13 | 通过（已测范围内） | 同一已确认公开快照/金额进入 Excel/PDF/B9 投影；t19 gross 回归实际导出 xlsx（10/6/4）与 B9 投影 DETAIL/SUMMARY 10.00 一致；补打/重导出不重算业务金额、不改账 |
+| B-H14 | 通过 | 10 个真实 API xlsx 覆盖 storage 吨天、storagePackage 固定+面积、containerFee 大/小柜+跨仓+空格柜号、modelStorage 逐日分摊、handling 入/出、surcharge 正/负调整/补收、负向更正 v2、吨天+包库/型号+包库混合、非零舍入差（p0 分仓 −0.37 两张）；8 Sheet/6 类独立、小计与明细一致、装柜核对可追溯 |
+| B-H15 | 通过 | active=1.1.0；v1.0.0 资产/manifest/schema/fixtures/哈希未原地改；新生产账单绑定 1.1.0；10 快照均绑定 1.1.0；v1.0.0 仅历史已支持账单回归 |
+| B-H16 | 通过 | 两版对比只在预览、不进核对 Excel；单张已确认账单只含所选算法（未选仓储类别 rows=[]/0.00），型号版仍输出 modelStorage 逐日明细；含包库/装柜/型号版的已确认账单均成功导出（10/10 xlsx，无 notCovered/fail closed） |
+
+### 14.3 EX 必测业务例回填
+
+| 编号 | 收口状态 | 证据/边界 |
+|---|---|---|
+| EX-01 | 通过 | 调价日分段/存量同价切换/按日归集由定向 API/业务脚本覆盖 |
+| EX-04 | 通过 | 抽象例分仓 100+200=300、合并 300.80→301；实际 p0 分仓 93+186=279（差 −0.74）/合并 280（差 +0.26）；p1 279.8/279.7；p2 279.74/279.74 |
+| EX-05 | 通过 | 同柜号大小写规范化跨 W3+W6 唯一一笔 350.00 入收费仓 W3，仅参与 W6 不收费；其他仓实发不变 |
+| EX-06 | 通过 | 已出账后同柜迟到/已占用不重复收费、原单不变；需补差走更正；定向 API/并发回归 |
+| EX-07 | 通过（API 定向） | 有柜号无柜型/同柜型冲突阻断定位、不猜填；异常细目未全部实跑（见 §14.5） |
+| EX-08 | 通过 | 空柜号不产生柜费；普通出库装卸按有效实发 |
+| EX-09 | 通过 | 直接金额/数量×单价/对外说明/内部备注隔离/后续改价不影响已保存事件 |
+| EX-10 | 通过 | 待定价 null 非 0 阻断；补价 25.00→待入账；转期 2027-02 归属月变、发生日不变、链 1 条；回退 422 |
+| EX-11 | 通过 | 分仓 W3 更正 v2 445.48（原 455.48、差额 −10.00、继承 tonnage/2/split、原版 superseded、v2 current、事件 billed→v2）；型号+包库更正 v2 103.50→95.50；下期已确认冲突 409 定位 |
+| EX-12 | 通过 | 包库固定 200.00/面积 50×3=150.00；另结只提醒、不生成租金/收款事实、不进服务费单 |
+| EX-13 | 通过 | 仅包含的覆盖月每仓一次；跨月规则逐月取；不按型号/日重复 |
+| EX-14 | 通过 | 包库月无吨天行/金额，吨天月按吨天；反向往返有定向回归 |
+| EX-15 | 通过 | t18 gross 回归：期初 0，1/30 入 6 出 2+2→Q 6/6.00；1/31 入 2 出 2+2→Q 4/4.00；两算法总额 10.00；明细/快照/Excel/B9 投影一致 |
+| EX-16 | 通过 | 月中调价、无业务日切段、首尾日含、补登按业务日取价；t19 复核 |
+| EX-17 | 部分（异常细目未全量实跑） | 缺价/零价/重叠/缺规则/缺协议/负库存由 API 单测与定向回归覆盖并中文阻断；**未把全部异常细目实跑为通过**；不按 0/上期价/默认模式，显式零价+依据可计 0；负控/负向测试通过 |
+| EX-18 | 通过 | 未确认按有效事实重算不占源；已确认原版/快照不改，差异走更正/补收；柜费日期跨月更正 t18/t19（1/31→2/5、150.28预览/确认/v2） |
+| EX-19 | 未执行（本批边界） | 授权只读真实样账（约 39,681.72/39,681.80）不在本批；B-F02 保留不写通过；仓库只用合成夹具 |
+| EX-20 | 通过 | 真实 API 10 个 xlsx、v1.1.0 全类型/8 Sheet/1339 公式、LO 26.8.3.1 严格 profile 强制重算差异 0、负控 11；v1.0.0 仅历史回归；见 §6 与 B-H04…H07/H14…H16 |
+| EX-21 | 通过 | 公开预览/Excel 所有 Sheet/PDF/B9 数据打印文本内部备注哨兵 0；只来自公开快照白名单；金额一致 |
+| EX-22 | 通过 | 基线 2027-01-01 门禁：草稿≠零期初、缺行/草稿阻断、2026-12/未结束月、非首日/早于基准日 422、差异未说明 422、显式零期初 admin 确认、无内容不产 0 元单；手工/粘贴+参考，无外部导入；不写库存 |
+| EX-23 | 通过 | 空数据不产 0 元单；纯另结提醒不生成应收；仅事件按范围规则纳入或阻断 |
+| EX-24 | 通过 | operator 11 个 admin 写接口全 403 中文零写入；受限字段篡改拒绝/零变更；未登录 401；admin 全流程成功；Web operator 只读/禁用/原因 |
+| EX-25 | 通过 | 确认/更正幂等重放同结果；真实并发：确认 C9 [200,409]，事件改额/转期/收费仓改派/替换基线确认 vs 出账各 [200,409]；无重复占用/半写/半文件；错 digest 409 `BILLING_PREVIEW_STALE` |
+
+### 14.4 其余验收分组状态汇总（B-A…B-L；逐行状态仍见 §3，按此为准）
+
+| 分组 | 收口状态 | 主要证据与例外 |
+|---|---|---|
+| B-A 范围/路由/计数/页面 | 通过（L2 定向） | t15/t18/t19 Web 单测、`billing.spec.ts` 8/8、独立真实后端 38 张 + 4 张截图、45/15/28/7、侧栏 2/2/6/4/7/4/3；`/statements` 与六报表无改动（静态评审）；四页唯一主操作与角色态 |
+| B-B 权限/角色/审计 | 通过（L2 定向） | t15/t17/t19：11 个 admin 写接口 operator 403、未登录 401、受限编辑拒绝、审计多类 `billing.*`、错误体无 SQL/stack/内部信息 |
+| B-C 配置/费率/仓储方式/包库 | 通过（L2 定向） | 设置/价格/规则/协议/附加费档案/柜费取价定向测试；**B-C03 仅新增+停用路径，现有协议 UI 无编辑入口为 low 残余 F-RV-06（见 §13）** |
+| B-D 费用事件/待定价/转期 | 通过（L2 定向） | 三入口同一 API（t18/t19）；待定价 null、补价、转期链、operator 受限编辑、内部备注隔离 |
+| B-E 开账基线 | 通过（L2 定向） | 2027-01-01 门禁、草稿/零期初/差异说明/替换/旧库；t15 90/90 业务核对 |
+| B-F 算费与业务例 | 通过（例外见 §14.3/§14.5） | F01/F03…F17 主要口径定向回归；**F02 真实只读样账未执行**；**F15 异常细目未全量实跑**；t18 gross 修正覆盖 F12 |
+| B-G 出账/占用/幂等/并发/更正 | 通过（L2 定向） | 试算只读、确认事务/快照/占用/幂等、并发 C9 与四组 t19、更正补收/版本链/冲突 409；各定向用例见 t15 90/90 与 t18/t19 |
+| B-H 公开预览/Excel/B9 | 通过（逐行见 §14.2） | B-H01…H16；B9-0 生产/实体/真实生产模板不通过；Microsoft Excel 未验证；真实 Jimu 失败重试/取消仅 Fake |
+| B-I 不变量/负向/旧库/空态 | 通过（L2 定向） | 计费动作前后库存/流水/单据零变化、不改 `/statements`；旧库 409/中文；负控/空态；DECIMAL/契约无 float；无新权限点/角色/第二打印引擎 |
+| B-J 唯一迁移 064 | 通过 | `064_billing.{up,down}.sql` 唯一，128 文件/64 组；18 表 + `container_type` CHECK；up/down/再 up、down 有数据拒绝、旧库 409、历史 `container_type` NULL、指纹零变化、migration-chain 同步 |
+| B-K UI/视觉/双宽/设计审计 | 通过 | `.local/billing-visual-audit-r3.md`：独立 20 张 + E2E 18 张（共 38 张）+ t18 4 张，aligned、principle gap 0、全部 overflow:false、360px 实测 360.0px、operator 四页；t10 评审指出的三入口/基线 Esc 由 t18 补齐 |
+| B-L 文档与台账 | 通过（本回写） | `DECISION_LOG` BILLR-16…、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`WEB_UX_SPEC` §14.21、`VISUAL_SPEC` §20、`PAGE_REDESIGN_SPEC` §十二、`PRINT_SPEC` §16、`PRINT_B9_ACCEPTANCE` §13、`BILLING_REQUIREMENTS_PROPOSAL` 已同步；测试/flaky 记录见 §14.6 |
+
+### 14.5 残余与不写通过边界（t11 收口）
+
+1. **B9-0 仍未通过**：生产 HTTPS/登录/部署密钥/真实账号、真实生产模板录入/生产联调、实体套打/纸张测量、生产环境验证均为用户 2026-12-19 已接受的残余（T9-03/T9-04），本批不重新打开、不写通过；`billing_statement` 第 14 入口的本地隔离 Jimu 验证不等于生产验收。
+2. **真实 Jimu 运行中失败任务 retry/取消**：真实实例未建立；仅 Fake Jimu API 定向测试覆盖。停机创建 502 不落半任务、重启成功、无任务 retry 404 是已验证行为。
+3. **公式 Excel 验收边界**：只接受 **LibreOffice 26.8.3.1 严格 profile（`OOXMLRecalcMode=0`）**；**Microsoft Excel 未验证**（后续可补）；不写 Excel 桌面通过。正数舍入差 **+0.26 仅计算验证、未确认导出**；负向更正 −0.37 分仓两张已实际导出并 LO 重算。
+4. **业务异常细目**：负库存/缺价/重叠/缺协议/缺柜型/跨月切换等部分由单测/定向脚本覆盖，未全部实跑；B-F02 授权只读真实样账不在本批。不把这两项写成已通过。
+5. **证据时间/绑定边界**：t15 的 1339 公式 LO 重算、真实 Jimu 30/30、视觉 r3 与 90/90 业务脚本原始证据绑定 `d311eab8`；t17 已验证 `b9335afb` 相对 `d311eab8` 仅测试文件变化。t18 `004b31aa` 未改 Excel 渲染/模板/B9 投影/只读视图/打印模板字节（t19 复核）；t19 以 gross 回归实际导出 xlsx（10/6/4）与 B9 投影（DETAIL 6.0000/4.0000、SUMMARY 10.00）核对新引擎进入下游，但**未在 `004b31aa` 重跑完整 LO 批处理或真实 Jimu 批处理**；不写「已在新 SHA 全量重跑」。
+6. **low 残余**：F-RV-06（包库协议 UI 仅新增/启停）、F-RV-07（证据元数据卫生，§13 amendment）、L-R2-01（仅读取账面参考后 Esc 不弹确认，可重取）；均不阻断 L2。
+7. **未执行**：完整 `npm run test`、完整 `npm run test:e2e`、四组（UI / B9 / 柜号 / 计费）统一 L3 均未执行（L3 须待四组 L2 完成后由用户另行批准）；未合并 master、未推送、未重建预览、未应用预览/生产库、未创建/修改生产数据；未用户验收/生产验收。
+8. **用户决定保留**：BILLR-10…BILLR-15（开账基线 BL-Q1…Q7、LO 严格 profile 验收、R3/R4 源脱敏受控模板、v1.1.0 全类型覆盖、v1.0.0 有限历史边界）与 B9-0 残余接受（B9R-9/B9R-11 等）不被本收口覆盖；第 4 轮追加修复范围（F-RV-01…05）由 t18 完成、t19 复验。
+
+### 14.6 测试/flaky 登记：F-R3-01（测试侧 ZIP 时间戳非确定性；已关闭）
+
+- **分类**：测试侧 flake（非产品缺陷）。首跑失败保留，不记为产品失败，也不以重试刷绿。
+- **首跑**：t15 在 `d311eab8` 并行重负载下定向 API 40 tests：**39 pass / 1 fail**；`apps/api/tests/billing-api.test.ts:182` 旧断言 `again.buffer.equals(exported.buffer)` 比较 XLSX ZIP 容器整文件字节，耗时约 52,025ms；两次导出跨 DOS ZIP 2 秒精度时间戳边界导致容器字节不同，解包后公式/缓存/样式逐字节一致。
+- **隔离/归因**：隔离单文件 `npx tsx --test apps/api/tests/billing-api.test.ts` 3/3（28.2s）；独立业务脚本 G7 以解包全部内部文件字节比较通过；Excel 审计 10 文件逐格 0 差异。判定为 ZIP 时间戳元数据依赖，不是金额/公式错误。
+- **修复（t16，`b9335afb`，仅测试文件 +30/−1）**：删除容器整文件字节比较；`unpackXlsxContent` 用 JSZip 解包按名称排序全部非目录 entry；`assertSameXlsxContent` 强断言名称集合 deepEqual + 每 entry 解压字节 `Buffer.equals`；断言必需 entry（`[Content_Types].xml`、`xl/workbook.xml`、`xl/worksheets/sheet1.xml`）；用例内负控翻转 `xl/workbook.xml` 1 字节、删除 entry 均被检出；保留金额/文件名/PK/≥8 sheets/模板 1.1.0/审计 `templateSha256` 等全部原断言；无 retries/sleep/fixme/skip/放宽。修后定向串行 3 轮均 3/3（约 27–29s/轮）。
+- **复验**：t17 在 `b9335afb` 独立串行 4 轮每轮 3/3（总 12/12，31.3/29.7/31.0/30.9s），preflight exit0；t19 在 `004b31aa` 独立 `billing-api.test.ts` 3/3（27.5s）与 `billing-review-round2.test.ts` 3/3（40.1s）。
+- **关闭状态**：**F-R3-01 关闭（测试侧根因修复）**；原始首跑/隔离/修复/复验数字全部保留。属 API 定向单测而非 E2E 首跑，按本项目台账登记于本节与 `.local/billing-test-ledger.md`（不进 Git）；未改 `E2E_FLAKE_LEDGER`。
+- **其他测试改动记录**：t18 的测试改动（`billing-review-round2.test.ts` 等新增回归、E2E `billing.spec.ts` 新增三入口与 dirty guard 用例、`billing-api.test.ts`/Web 契约补充）均随 `004b31aa` 进评审；E2E 首轮失败（日期字段 accessible name 选择器不匹配、文案选择器 strict mode 两匹配）已在 t18 修复并由最终 `e2e-billing-full.log` 8 passed 无 retry 证明，t19 已核对记录；非产品缺陷，不删断言/不放宽阈值。
+
+### 14.7 收口约束声明
+
+- 本节仅回填 docs（in-scope 12 个 docs 路径）；未改 `apps/api`、`apps/web`、`packages/contracts`、`apps/api/migrations`、`tests`、`docs/references`、`scripts`；未跑完整 `test`/完整 `E2E`/L3/构建/迁移/Excel/Jimu；未合并/推送/重建预览。
+- 本收口不改变任何代码或测试字节；`git diff --check` 为文档门禁。验证命令数字/原始日志只在 `.local/`（不进 Git），仓库只登记结论/指针。
