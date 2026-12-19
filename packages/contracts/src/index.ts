@@ -274,3 +274,4 @@ export * from './maintenance-restore.ts';
 export * from './identity.ts';
 export * from './messages.ts';
 export * from './message-copy.ts';
+export * from './print.ts';

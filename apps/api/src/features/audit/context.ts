@@ -6,6 +6,7 @@ export interface AuditIdentity {
   username: string;
   traceId: string;
   channel?: AuditChannel;
+  role?: 'admin' | 'operator';
 }
 export interface AttemptTarget {
   action: string;

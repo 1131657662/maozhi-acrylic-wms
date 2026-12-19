@@ -41,8 +41,15 @@ import { dateCorrectionRouter } from './features/date-corrections/router.ts';
 import { dashboardRouter } from './features/workbench/router.ts';
 import { analysisRouter } from './features/analysis/router.ts';
 import { statementRouter } from './features/statements/router.ts';
+import { printRouter } from './features/print/router.ts';
+import type { PrintRuntime } from './features/print/runtime.ts';
 
-export function businessRouter(db: Database, origins: string[], catalogPublishEnabled = false): Router {
+export function businessRouter(
+  db: Database,
+  origins: string[],
+  catalogPublishEnabled = false,
+  printRuntime?: PrintRuntime,
+): Router {
   const router = Router();
   const outbound = outboundController(db);
   const outboundPlans = outboundPlanController(db);
@@ -67,6 +74,7 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.use(bucketSwitchRouter(db, origins));
   router.use(accountingPeriodRouter(db, origins));
   router.use(statementRouter(db, origins));
+  router.use(printRouter(db, origins, printRuntime));
   router.use(dateCorrectionRouter(db, origins));
   router.use(outboundChangeRouter(db, origins));
   router.use(tripRouter(db, origins));

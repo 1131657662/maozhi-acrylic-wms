@@ -64,6 +64,29 @@
 | GET | /api/v1/statements/{id} | web | 月单版本详情：头、合计、参考期初/期末、事实/更正行、差额区与版本链 |
 | POST | /api/v1/statements/generate | web | 生成原版/更正版月单：单货主、货主列表或本月有数据货主；更正版必须有原因且与上一版有差异 |
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
+| GET | /api/v1/print/settings | web | 管理员读取打印设置：工作台 HTTPS 地址、超时、默认份数、密钥已配置布尔状态与最近四类检查摘要；不返回内部导出地址、Token 或只读账号 |
+| PUT | /api/v1/print/settings | web | 管理员更新工作台 HTTPS 地址、超时、默认份数、降级开关并写脱敏审计；不接受 Token、内部导出地址、只读账号 |
+| POST | /api/v1/print/settings/test | web | 连接检查分开返回四类结果（WMS→积木、积木→只读数据源、浏览器→工作台、中文字段目录）；不创建正式打印任务 |
+| GET | /api/v1/print/buttons | web | 13 个打印入口注册表：中文用途、动作、目标类型、可用状态与已启用模板数；不返回预留计费入口 |
+| GET | /api/v1/print/catalog | web | 数据与字段说明：按入库、本次出库、月度对账、报表模板导出、公共信息分组的中文字段目录；不展示内部数据集代号/snapshot key/UUID/货主编码 |
+| GET | /api/v1/print/templates | web | 按入口/货主读取模板；业务视图仅启用已发布模板，管理员 manage 视图含停用模板；不返回内部连接地址或 Token |
+| POST | /api/v1/print/templates/validate | web | 管理员检查并预览模板：目标数值 reportId 存在、中文字段、格式、纸张、图片依赖；无发布、无正式任务 |
+| POST | /api/v1/print/templates | web | 管理员保存停用模板；用途必须在 13 入口注册表内，货主显式选择或明确通用；写脱敏审计 |
+| PUT | /api/v1/print/templates/{id} | web | 管理员编辑未发布模板或停用/启用已发布模板；已发布模板绑定字段不可原地修改（返回中文 409） |
+| POST | /api/v1/print/templates/{id}/publish | web | 管理员检查通过后发布版本：冻结 reportId、数据合同版本、格式/纸张、模板指纹、图片依赖 hash 并启用；已发布模板不原地改版 |
+| POST | /api/v1/print/jobs | web | 创建打印任务（document_print/report_template_export/statement_reprint；预留计费类型拒绝）；必须带幂等键；1–2 张单据 PDF 同步返回文件（200 + X-Print-Job-Id），其余 202 返回 jobId；先落任务/子项/快照/审计 |
+| GET | /api/v1/print/jobs | web | 打印记录：按任务（默认）或按单据聚合两视图；admin 查看全部，operator 仅本人任务；支持类型/状态/格式/货主/关键字筛选 |
+| GET | /api/v1/print/jobs/{id} | web | 打印任务详情：中文总状态、子项进度、失败原因、文件过期时间；按角色过滤可见记录 |
+| GET | /api/v1/print/jobs/{id}/file | web | 下载未过期的成功文件；读取原件不重算；校验权限、类型签名与过期；过期返回中文「文件已过期」 |
+| POST | /api/v1/print/jobs/{id}/retry | web | 只重试失败子项：复用原任务、原快照与原模板发布版本，写新 attempt；成功项不重复生成，不计补打；202 返回 jobId |
+| POST | /api/v1/print/jobs/{id}/reprints | web | 补打：新建关联任务（parent_job_id），原因必填，复用原业务快照/别名/模板发布版本；单据 1–2 张同步返回文件，其余 202 返回 jobId |
+| POST | /api/v1/print/jobs/{id}/cancel | web | 请求停止后续子项（cancel_requested），当前积木请求完成后停止，已生成项保留可下载 |
+| GET | /api/v1/print/aliases | web | 按货主/对象类型读取打印别名；同一货主同一对象唯一记录 |
+| POST | /api/v1/print/aliases | web | 管理员新增打印别名；同一货主同一对象已存在时返回中文 409；写审计 |
+| PUT | /api/v1/print/aliases | web | 管理员编辑/启停已有打印别名；同一货主同一对象不新增第二行；写审计 |
+| POST | /api/v1/print/aliases/import/preview | web | 管理员全表校验别名导入：返回行号与中文问题，不写生效别名；返回预览指纹与一次性令牌 |
+| POST | /api/v1/print/aliases/import/commit | web | 管理员带预览指纹一次性提交：整批原子写入并审计；指纹失效/过期/已使用返回中文原因，失败整版不生效 |
+| GET | /api/v1/print/aliases/template | web | 下载打印别名导入模板（XLSX） |
 | GET | /api/v1/outbound/{id}/bucket-options | any | 按件重行返回只读实桶候选（当前仓库/货主/商品/行批号等级、is_shadow=0、pieces>0），Web 与 pda/miniapp 在线渠道同口径；不写表、不锁库存、不新增离线选桶 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |

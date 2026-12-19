@@ -16,6 +16,7 @@ import { JSON_BODY_BYTES, STOCK_PEEK_BODY_LIMIT_BYTES } from '@wms/contracts';
 import { maintenanceRouter } from './features/maintenance/router.ts';
 import { MaintenanceService } from './features/maintenance/service.ts';
 import { messageRouter } from './features/notifications/router.ts';
+import type { PrintRuntime } from './features/print/runtime.ts';
 
 export const localOrigins = [
   'http://localhost:5174',
@@ -36,6 +37,7 @@ export function createApp(
   catalogPublishEnabled = process.env.CATALOG_PUBLISH_ENABLED === 'true',
   maintenance = new MaintenanceService(db, undefined),
   wechat: WechatRuntime | null = wechatRuntimeFromEnv(),
+  printRuntime?: PrintRuntime,
 ): express.Express {
   const app = express();
   app.post(
@@ -86,7 +88,7 @@ export function createApp(
   app.use('/api/v1/miniapp', miniappRouter(db, wechat));
   app.use('/api/v1/messages', messageRouter(db, origins));
   app.use('/api/v1/maintenance', maintenanceRouter(db, origins, maintenance));
-  app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled));
+  app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled, printRuntime));
   app.use(() => {
     throw new AppError('NOT_FOUND', '接口不存在', 404);
   });
