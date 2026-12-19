@@ -1,0 +1,154 @@
+{
+  "asset": "docs/references/billing-templates/templates/billing-check-standard-monthly-v1.1.0.xlsx",
+  "pass": true,
+  "sha256": "3e4b3f869f1ff91da3b13a61e8e7f25ff6ff33c29167f256feb466e6ac659ca6",
+  "bytes": 23052,
+  "placeholderCells": 216,
+  "nonzeroFeeLikeNumericInputs": [],
+  "formulaCount": 43,
+  "formulaCacheMismatches": 0,
+  "pageErrors": 0,
+  "formatErrors": 0,
+  "fullCalcOnLoad": true,
+  "audit": {
+    "workbook": "D:/maozhi-acrylic-wms/docs/references/billing-templates/templates/billing-check-standard-monthly-v1.1.0.xlsx",
+    "mode": "generated",
+    "expectedCache": "export",
+    "bytes": 23052,
+    "sha256": "3e4b3f869f1ff91da3b13a61e8e7f25ff6ff33c29167f256feb466e6ac659ca6",
+    "rawWorkbook": {
+      "calcPr": "<calcPr calcId=\"171027\" fullCalcOnLoad=\"1\"/>",
+      "fullCalcOnLoad": true
+    },
+    "actualSheetOrder": [
+      "费用汇总",
+      "分月分仓汇总",
+      "仓储明细",
+      "型号仓租明细",
+      "包库租金明细",
+      "装卸明细",
+      "附加费明细",
+      "装柜核对"
+    ],
+    "sheetOrderMatches": true,
+    "formulaAudit": {
+      "expectedCount": 43,
+      "actualCount": 43,
+      "missingFormulaCells": [],
+      "unexpectedFormulaCells": [],
+      "missingCaches": [],
+      "nonNumericCaches": [],
+      "mismatches": [],
+      "formulaTextMismatches": [],
+      "policyViolations": [],
+      "sentinelCacheCount": 0
+    },
+    "pageAudit": {
+      "pages": {
+        "费用汇总": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:H18",
+          "frozen": 6,
+          "merges": 14
+        },
+        "分月分仓汇总": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:I8",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:C",
+          "frozen": 4,
+          "merges": 3
+        },
+        "仓储明细": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:K10",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 10
+        },
+        "型号仓租明细": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:F10",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 5
+        },
+        "包库租金明细": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:I11",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 10
+        },
+        "装卸明细": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:J10",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 10
+        },
+        "附加费明细": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:J11",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 10
+        },
+        "装柜核对": {
+          "errors": [],
+          "orientation": "landscape",
+          "paperSize": 9,
+          "fitToWidth": 1,
+          "fitToHeight": 0,
+          "printArea": "A1:I11",
+          "printTitlesRow": "1:4",
+          "printTitlesColumn": "A:B",
+          "frozen": 4,
+          "merges": 10
+        }
+      },
+      "errors": []
+    },
+    "formatErrors": [],
+    "layoutAudit": {
+      "generatedLayoutClean": true,
+      "note": "must be clean for ExcelJS direct delivery"
+    },
+    "structuralClean": true,
+    "cacheClean": true,
+    "pass": true
+  }
+}

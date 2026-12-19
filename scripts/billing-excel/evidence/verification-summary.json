@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "billing-excel-evidence@1.1.0",
+  "generatedAt": "2026-12-19T11:10:16.491Z",
+  "notice": "Reference implementation evidence for controlled template v1.1.0; synthetic data only; independent review/product acceptance not claimed.",
+  "cases": [
+    {
+      "case": "standard-p2-quarter-v1.1",
+      "cacheMode": "export",
+      "generated": {
+        "sha256": "2638d823d58dc206ca0949b78318d33a263b0264ac735f6bd5128b9b13c0cff2",
+        "bytes": 31752,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 250,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "db21f548edcd04724e32b58897af36dcd9c3c08f7ebd4930400c16841fc7e190",
+        "bytes": 35968,
+        "pass": true,
+        "formulaCount": 250,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "2638d823d58dc206ca0949b78318d33a263b0264ac735f6bd5128b9b13c0cff2",
+        "outputSha256": "db21f548edcd04724e32b58897af36dcd9c3c08f7ebd4930400c16841fc7e190"
+      }
+    },
+    {
+      "case": "standard-p2-quarter-v1.1",
+      "cacheMode": "stale",
+      "generated": {
+        "sha256": "a83dfe7a3edab71bd6ec3c13bc7371d95d203f6309e9ad53519e31f15d95c695",
+        "bytes": 30888,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 250,
+        "sentinelCaches": 250,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "7a0405f4d69116229195a4eb19e893740bed73d7be96360c64e80b06d4555b70",
+        "bytes": 35968,
+        "pass": true,
+        "formulaCount": 250,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "a83dfe7a3edab71bd6ec3c13bc7371d95d203f6309e9ad53519e31f15d95c695",
+        "outputSha256": "7a0405f4d69116229195a4eb19e893740bed73d7be96360c64e80b06d4555b70"
+      }
+    },
+    {
+      "case": "compact-p0-correction-v1.1",
+      "cacheMode": "export",
+      "generated": {
+        "sha256": "e590b9e208efa8225f1437107ccd909d2d475cf0be2c7659f051e2ba96bfd6cc",
+        "bytes": 24763,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 72,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "932acf5e2e0ddcc34bfe6ca94a33b0b8a28fcb58cfae4def3baf7c5ffc5f4e18",
+        "bytes": 28612,
+        "pass": true,
+        "formulaCount": 72,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "e590b9e208efa8225f1437107ccd909d2d475cf0be2c7659f051e2ba96bfd6cc",
+        "outputSha256": "932acf5e2e0ddcc34bfe6ca94a33b0b8a28fcb58cfae4def3baf7c5ffc5f4e18"
+      }
+    },
+    {
+      "case": "compact-p0-correction-v1.1",
+      "cacheMode": "stale",
+      "generated": {
+        "sha256": "353c153de07367930cb70f7799573c20792de0027b3876d9aaecbcb24edc10b4",
+        "bytes": 24567,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 72,
+        "sentinelCaches": 72,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "4bdfb3505401ae768695f15bb6abeaba471263cec6db86b59de6c6948af71556",
+        "bytes": 28612,
+        "pass": true,
+        "formulaCount": 72,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "353c153de07367930cb70f7799573c20792de0027b3876d9aaecbcb24edc10b4",
+        "outputSha256": "4bdfb3505401ae768695f15bb6abeaba471263cec6db86b59de6c6948af71556"
+      }
+    },
+    {
+      "case": "compact-p1-two-warehouse-v1.1",
+      "cacheMode": "export",
+      "generated": {
+        "sha256": "994a3aaa638b1e2d73f8be619efd33b8aec4d494ad7f2b6fac23ec6d7a946568",
+        "bytes": 24773,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 79,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "eb2e68077dc24b0e82a9ad292417710d5e2b702ca595557a4d8a3c7b3472de81",
+        "bytes": 28633,
+        "pass": true,
+        "formulaCount": 79,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "994a3aaa638b1e2d73f8be619efd33b8aec4d494ad7f2b6fac23ec6d7a946568",
+        "outputSha256": "eb2e68077dc24b0e82a9ad292417710d5e2b702ca595557a4d8a3c7b3472de81"
+      }
+    },
+    {
+      "case": "compact-p1-two-warehouse-v1.1",
+      "cacheMode": "stale",
+      "generated": {
+        "sha256": "b252b9674dbfc8700bc553f1a94fb4ac6b7977d66aa31a6ceda597f346e9c4cd",
+        "bytes": 24579,
+        "pass": true,
+        "fullCalcOnLoad": true,
+        "formulaCount": 79,
+        "sentinelCaches": 79,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "pageErrors": 0,
+        "formatErrors": 0
+      },
+      "recalculated": {
+        "sha256": "0b6c03dfe2795bbdf5ffd676561ddb33e86a3a68f819b5aa16adc8e1f6f928ad",
+        "bytes": 28633,
+        "pass": true,
+        "formulaCount": 79,
+        "sentinelCaches": 0,
+        "cacheMismatches": 0,
+        "missingCaches": 0,
+        "nonNumericCaches": 0,
+        "roundtripMetadataDiffsInformational": 88
+      },
+      "strictRecalc": {
+        "toolVersion": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+        "exitCode": 0,
+        "outputExists": true,
+        "inputUnchanged": true,
+        "inputSha256": "b252b9674dbfc8700bc553f1a94fb4ac6b7977d66aa31a6ceda597f346e9c4cd",
+        "outputSha256": "0b6c03dfe2795bbdf5ffd676561ddb33e86a3a68f819b5aa16adc8e1f6f928ad"
+      }
+    }
+  ],
+  "aggregate": {
+    "cases": 6,
+    "uniqueFormulaCellsPerFixture": {
+      "standard-p2-quarter-v1.1": 250,
+      "compact-p0-correction-v1.1": 72,
+      "compact-p1-two-warehouse-v1.1": 79
+    },
+    "generatedFormulaComparisons": 802,
+    "generatedCacheMismatches": 0,
+    "generatedSentinelCaches": 401,
+    "generatedPageErrors": 0,
+    "generatedFormatErrors": 0,
+    "recalculatedFormulaComparisons": 802,
+    "recalculatedCacheMismatches": 0,
+    "recalculatedSentinelCaches": 0,
+    "recalculatedMissingCaches": 0,
+    "recalculatedNonNumericCaches": 0,
+    "roundtripMetadataDiffsInformational": 528
+  },
+  "negativeControl": {
+    "pass": true,
+    "detected": true,
+    "generatedCacheMismatches": 0,
+    "generatedFormulaTextMismatches": 1,
+    "generatedPolicyViolations": 1,
+    "recalculatedCacheMismatches": 11,
+    "mismatchCells": [
+      "费用汇总!D7",
+      "费用汇总!D12",
+      "费用汇总!D14",
+      "分月分仓汇总!D10",
+      "分月分仓汇总!I10",
+      "分月分仓汇总!D11",
+      "分月分仓汇总!I11",
+      "仓储明细!I41",
+      "仓储明细!J41",
+      "仓储明细!I42",
+      "仓储明细!J42"
+    ]
+  }
+}

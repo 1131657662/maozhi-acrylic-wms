@@ -1,0 +1,521 @@
+[
+  {
+    "step": "validate-template-asset",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-template-asset.mjs",
+    "arguments": [
+      "--out",
+      "<repo>\\scripts\\billing-excel\\evidence\\template-audit.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 605
+  },
+  {
+    "step": "validate-manifest",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-manifest.mjs",
+    "arguments": [
+      "--out",
+      "<repo>\\scripts\\billing-excel\\evidence\\manifest-audit.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 640
+  },
+  {
+    "step": "fixture-input-guards",
+    "tool": "node",
+    "script": "scripts/billing-excel/test-input-guards.mjs",
+    "arguments": [
+      "--out",
+      "<repo>\\scripts\\billing-excel\\evidence\\input-guards.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 653
+  },
+  {
+    "step": "generate-standard-p2-quarter-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\standard-p2-quarter-v1.1__export.formulas.json",
+      "--cache",
+      "export"
+    ],
+    "exitCode": 0,
+    "durationMs": 698
+  },
+  {
+    "step": "audit-generated-standard-p2-quarter-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "export",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\standard-p2-quarter-v1.1__export.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 719
+  },
+  {
+    "step": "strict-recalc-standard-p2-quarter-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\standard-p2-quarter-v1.1__export.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 6819
+  },
+  {
+    "step": "audit-recalculated-standard-p2-quarter-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\standard-p2-quarter-v1.1__export.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\standard-p2-quarter-v1.1__export.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 670
+  },
+  {
+    "step": "generate-standard-p2-quarter-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__stale.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\standard-p2-quarter-v1.1__stale.formulas.json",
+      "--cache",
+      "stale"
+    ],
+    "exitCode": 0,
+    "durationMs": 652
+  },
+  {
+    "step": "audit-generated-standard-p2-quarter-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__stale.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "stale",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\standard-p2-quarter-v1.1__stale.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 627
+  },
+  {
+    "step": "strict-recalc-standard-p2-quarter-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__stale.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\standard-p2-quarter-v1.1__stale.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 7009
+  },
+  {
+    "step": "audit-recalculated-standard-p2-quarter-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\standard-p2-quarter-v1.1__stale.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\standard-p2-quarter-v1.1__stale.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 649
+  },
+  {
+    "step": "generate-compact-p0-correction-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__export.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\compact-p0-correction-v1.1__export.formulas.json",
+      "--cache",
+      "export"
+    ],
+    "exitCode": 0,
+    "durationMs": 656
+  },
+  {
+    "step": "audit-generated-compact-p0-correction-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__export.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "export",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p0-correction-v1.1__export.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 623
+  },
+  {
+    "step": "strict-recalc-compact-p0-correction-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__export.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\compact-p0-correction-v1.1__export.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 7078
+  },
+  {
+    "step": "audit-recalculated-compact-p0-correction-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\compact-p0-correction-v1.1__export.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p0-correction-v1.1__export.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 692
+  },
+  {
+    "step": "generate-compact-p0-correction-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__stale.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\compact-p0-correction-v1.1__stale.formulas.json",
+      "--cache",
+      "stale"
+    ],
+    "exitCode": 0,
+    "durationMs": 644
+  },
+  {
+    "step": "audit-generated-compact-p0-correction-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__stale.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "stale",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p0-correction-v1.1__stale.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 650
+  },
+  {
+    "step": "strict-recalc-compact-p0-correction-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p0-correction-v1.1__stale.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\compact-p0-correction-v1.1__stale.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 6842
+  },
+  {
+    "step": "audit-recalculated-compact-p0-correction-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p0-correction-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\compact-p0-correction-v1.1__stale.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p0-correction-v1.1__stale.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 569
+  },
+  {
+    "step": "generate-compact-p1-two-warehouse-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__export.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\compact-p1-two-warehouse-v1.1__export.formulas.json",
+      "--cache",
+      "export"
+    ],
+    "exitCode": 0,
+    "durationMs": 558
+  },
+  {
+    "step": "audit-generated-compact-p1-two-warehouse-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__export.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "export",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p1-two-warehouse-v1.1__export.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 589
+  },
+  {
+    "step": "strict-recalc-compact-p1-two-warehouse-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__export.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\compact-p1-two-warehouse-v1.1__export.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 7202
+  },
+  {
+    "step": "audit-recalculated-compact-p1-two-warehouse-v1.1__export",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\compact-p1-two-warehouse-v1.1__export.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p1-two-warehouse-v1.1__export.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 656
+  },
+  {
+    "step": "generate-compact-p1-two-warehouse-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__stale.xlsx",
+      "--plan-out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\plans\\compact-p1-two-warehouse-v1.1__stale.formulas.json",
+      "--cache",
+      "stale"
+    ],
+    "exitCode": 0,
+    "durationMs": 635
+  },
+  {
+    "step": "audit-generated-compact-p1-two-warehouse-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__stale.xlsx",
+      "--mode",
+      "generated",
+      "--expected-cache",
+      "stale",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p1-two-warehouse-v1.1__stale.generated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 565
+  },
+  {
+    "step": "strict-recalc-compact-p1-two-warehouse-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\compact-p1-two-warehouse-v1.1__stale.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\compact-p1-two-warehouse-v1.1__stale.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 8038
+  },
+  {
+    "step": "audit-recalculated-compact-p1-two-warehouse-v1.1__stale",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\compact-p1-two-warehouse-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\compact-p1-two-warehouse-v1.1__stale.xlsx",
+      "--mode",
+      "recalculated",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\audits\\compact-p1-two-warehouse-v1.1__stale.recalculated.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 1080
+  },
+  {
+    "step": "generate-negative-mutant",
+    "tool": "node",
+    "script": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--out",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export__mutant.xlsx",
+      "--cache",
+      "export",
+      "--fault",
+      "storage-last-amount"
+    ],
+    "exitCode": 0,
+    "durationMs": 949
+  },
+  {
+    "step": "strict-recalc-negative-mutant",
+    "tool": "node",
+    "script": "scripts/billing-excel/strict-recalc.mjs",
+    "arguments": [
+      "--soffice",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo\\program\\soffice.com",
+      "--profile-dir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\tools\\lo-profile-strict",
+      "--input",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export__mutant.xlsx",
+      "--outdir",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated",
+      "--out-json",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\strict-logs\\standard-p2-quarter-v1.1__export__mutant.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 9067
+  },
+  {
+    "step": "audit-negative-control",
+    "tool": "node",
+    "script": "scripts/billing-excel/validate-billing-workbook.mjs",
+    "arguments": [
+      "--input",
+      "<repo>\\docs\\references\\billing-templates\\fixtures\\standard-p2-quarter-v1.1.json",
+      "--workbook",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\generated\\standard-p2-quarter-v1.1__export__mutant.xlsx",
+      "--recalculated",
+      "<repo>\\.local\\evidence\\billing-excel-r2\\final\\recalculated\\standard-p2-quarter-v1.1__export__mutant.xlsx",
+      "--expect-detection",
+      "--out",
+      "<repo>\\scripts\\billing-excel\\evidence\\negative-control.json"
+    ],
+    "exitCode": 0,
+    "durationMs": 914
+  }
+]

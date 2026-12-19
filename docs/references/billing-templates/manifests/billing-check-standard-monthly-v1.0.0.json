@@ -1,0 +1,727 @@
+{
+  "manifestSchemaVersion": "billing-excel-manifest@1.0.0",
+  "templateKey": "billing-check-standard-monthly",
+  "templateVersion": "1.0.0",
+  "notice": "项目重制的受控基础模板候选（R3/R4 月报语义/版式来源；全部名称、金额、单价均为占位/合成）。TEMPLATE_VERSION 发布后不可原地改；新变更=新版本/新资产/新 manifest。独立评审与产品验收未预写。",
+  "releaseState": {
+    "controlledVersionedAsset": true,
+    "integrationReferenceReady": true,
+    "independentReview": "pending",
+    "productionAccepted": false,
+    "scope": "reference template and generator for bill-api integration; not product API acceptance"
+  },
+  "ownerBinding": {
+    "mode": "generic-controlled-base",
+    "explicitlyApprovedForProduction": false,
+    "note": "通用受控基础版本供 bill-api 接入；具体货主绑定/发布审批由产品配置与验收流程登记，不在模板 manifest 伪造。"
+  },
+  "templateFile": {
+    "path": "templates/billing-check-standard-monthly-v1.0.0.xlsx",
+    "sha256": "221b6195dfefbcacdb46bf897ac6900d11ae83b7fd5b89672af1873fd67fa1f8",
+    "bytes": 16787,
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "generatedBy": "scripts/billing-excel/build-controlled-template.mjs"
+  },
+  "frozenInput": {
+    "schema": "schema/frozen-invoice.v1.schema.json",
+    "schemaVersion": "billing-check-frozen-invoice@1.0.0",
+    "snapshotHash": "SHA-256 over canonical JSON excluding snapshotSha256",
+    "unknownFields": "reject; caller must project public whitelist before passing"
+  },
+  "provenance": {
+    "sourceStyles": [
+      {
+        "alias": "R3",
+        "sha256": "6fc4eae4c71330cfd167a5e1aae6a04389de31962ca4913a2433f6625154ac12",
+        "bytes": 26086,
+        "use": "read-only style/structure reference for monthly statement semantics; not copied; original never stored in repository"
+      },
+      {
+        "alias": "R4",
+        "sha256": "9d9dda6f0b01c1bf514fdd92167d25cfce06dbf2fdab71fc0dd6a8f31f83d967",
+        "bytes": 33466,
+        "use": "read-only style/structure reference for rent + handling monthly statement semantics; not copied; original never stored in repository"
+      }
+    ],
+    "notUsedAsMaster": [
+      "R1",
+      "R2",
+      "R5",
+      "G1",
+      "G2",
+      "G3",
+      "PoC synthetic four-sheet generator"
+    ],
+    "copiedOriginalBytes": false,
+    "copiedRealNamesOrAmounts": false,
+    "reworkSummary": [
+      "neutral placeholder title/meta/header/footer",
+      "R4-like storage ledger with injected per-row price and explicit audit document/note columns",
+      "R3/R4-like handling rows normalized for multi-warehouse groups",
+      "promoted invoice and per-month/warehouse summaries",
+      "new surcharge detail and final rounding difference presentation needed by confirmed requirements"
+    ]
+  },
+  "generator": {
+    "packageEntry": "scripts/billing-excel/generate-billing-workbook.mjs",
+    "libraryEntry": "scripts/billing-excel/lib/template-engine.mjs",
+    "cliRequiresExistingExceljs": "4.4.0",
+    "templateIsHashBound": true,
+    "templateEngine": "manifest + layout implementation in scripts/billing-excel/lib; template xlsx is published controlled exemplar and hash-bound; runtime never opens source workbooks"
+  },
+  "supported": {
+    "currency": [
+      "CNY"
+    ],
+    "roundingDigits": [
+      0,
+      1,
+      2
+    ],
+    "rounding": "frozen inputs use HALF_UP; finalReceivable is frozen, not derived by Excel formula",
+    "periods": "one or more calendar months ascending",
+    "warehouses": "one or more named warehouses per month",
+    "groups": {
+      "min": 1,
+      "max": 120,
+      "uniqueness": "month + warehouseName",
+      "ordering": "month ascending; warehouse order as supplied"
+    },
+    "feeTypes": [
+      "storage ledger/rent",
+      "handling inbound/outbound",
+      "surcharge quantity_price",
+      "surcharge direct_amount",
+      "final rounding difference"
+    ],
+    "emptyCategories": "allowed per group (rows=[] and frozen subtotal=\"0.00\"); rendered as band + zero structural subtotal formula",
+    "rowLimits": {
+      "storagePerGroup": 2000,
+      "handlingPerGroup": 2000,
+      "surchargePerGroup": 500
+    },
+    "versionKinds": [
+      "original",
+      "correction"
+    ],
+    "notCoveredByV1": [
+      "other currencies/tax/percentage surcharge formulas",
+      "model-based allocation detail",
+      "container reconciliation sheet",
+      "two-version comparison sheet",
+      "original signed/sealed scan images or macros",
+      "real Excel desktop rendering",
+      "automatic production calculation of business amounts"
+    ],
+    "sourceGapNote": "R3/R4 originals do not contain surcharge/direct-amount, multi-warehouse grouping, final rounding difference or corrected-version presentation. Those are explicitly new controlled sections, not claimed as copied original formulas. Original old literal prices/rates are not reused."
+  },
+  "pageDefaults": {
+    "paperSize": 9,
+    "orientation": "landscape",
+    "fitToPage": true,
+    "fitToWidth": 1,
+    "fitToHeight": 0,
+    "horizontalCentered": true,
+    "marginsInches": {
+      "left": 0.3,
+      "right": 0.3,
+      "top": 0.55,
+      "bottom": 0.55,
+      "header": 0.2,
+      "footer": 0.2
+    },
+    "headerFooter": {
+      "oddHeader": "&L{ownerName}｜{invoiceNo}&R公式核对·非会计凭证",
+      "oddFooter": "&L billing-check-standard-monthly v1.0.0｜{versionLabel}&C第 &P / &N 页&R{issuedDate}",
+      "note": "相邻文本中的 & 在写入时必须双写转义；以 render-plan.mjs 为准。"
+    }
+  },
+  "sheets": {
+    "费用汇总": {
+      "tier": "controlled_added_from_summary_semantics",
+      "derivedFrom": [
+        "R3/R4 footer subtotal/amount semantics, promoted to a dedicated controlled summary page"
+      ],
+      "columns": [
+        10,
+        28,
+        38,
+        22,
+        28,
+        15,
+        15,
+        15
+      ],
+      "title": "A1:H1",
+      "freezeYSplit": 6,
+      "printArea": "A1:H15",
+      "printTitles": null,
+      "autoFilter": false,
+      "inputs": {
+        "B2": "meta.invoiceNo",
+        "D2": "meta.versionLabel",
+        "F2": "meta.versionKind (original→原版, correction→更正版)",
+        "H2": "meta.currency",
+        "B3": "meta.ownerName",
+        "D3": "meta.periodFrom + (periodFrom=periodTo ? \"\" : \" 至 \" + periodTo)",
+        "F3": "meta.roundingDigits (integer)",
+        "H3": "meta.issuedDate",
+        "B4": "meta.originalInvoiceNo ?? \"—\"",
+        "D4:H4 merged": "meta.correctionReason ?? \"—\""
+      },
+      "formulaCells": [
+        {
+          "cell": "D7",
+          "role": "invoice.storage_total",
+          "formula": "=ROUND(分月分仓汇总!D{monthlyTotalsRow},2)",
+          "source": "invoiceTotals.storageSubtotal"
+        },
+        {
+          "cell": "D8",
+          "role": "invoice.handling_total",
+          "formula": "=ROUND(分月分仓汇总!E{monthlyTotalsRow},2)",
+          "source": "invoiceTotals.handlingSubtotal"
+        },
+        {
+          "cell": "D9",
+          "role": "invoice.surcharge_total",
+          "formula": "=ROUND(分月分仓汇总!F{monthlyTotalsRow},2)",
+          "source": "invoiceTotals.surchargeSubtotal"
+        },
+        {
+          "cell": "D10",
+          "role": "invoice.pre_rounding_total",
+          "formula": "=ROUND(SUM(D7:D9),2)",
+          "source": "invoiceTotals.preRoundingTotal"
+        },
+        {
+          "cell": "D12",
+          "role": "invoice.rounding_difference",
+          "formula": "=ROUND(D11-D10,2)",
+          "source": "invoiceTotals.roundingDifference",
+          "signed": true
+        }
+      ],
+      "frozenValueInputs": [
+        {
+          "cell": "D11",
+          "role": "invoice.final_receivable_input",
+          "source": "invoiceTotals.finalReceivable",
+          "note": "最终应收是冻结输入，不是公式结果；公式只显示舍入差额。"
+        }
+      ],
+      "identity": "D11 = D10 + D12（分项合计 + 最终舍入差额 = 最终应收）；生成前以定点值验证。"
+    },
+    "分月分仓汇总": {
+      "tier": "controlled_added_multi_warehouse_and_month",
+      "derivedFrom": [
+        "R3/R4 single-warehouse monthly totals generalized to ordered group rows"
+      ],
+      "columns": [
+        8,
+        14,
+        28,
+        19,
+        19,
+        19,
+        22
+      ],
+      "titleRow": 1,
+      "headerRow": 4,
+      "freezeYSplit": 4,
+      "dynamicRegion": {
+        "firstDataRow": 5,
+        "lastDataRow": "5 + groups.length - 1",
+        "totalRow": "T = 5 + groups.length",
+        "noteRow": "T + 2"
+      },
+      "printArea": "A1:G{T+2}",
+      "printTitlesRow": "1:4",
+      "printTitlesColumn": "A:C",
+      "autoFilter": "A4:G{T-1}",
+      "groupRowInputs": {
+        "A": "1-based sequence",
+        "B": "groups[i].month",
+        "C": "groups[i].warehouseName"
+      },
+      "formulaTemplates": [
+        {
+          "column": "D",
+          "role": "month_warehouse.storage_subtotal",
+          "formula": "=ROUND(仓储明细!P{storageSubtotalRow},2)",
+          "source": "groups[i].storage.subtotal"
+        },
+        {
+          "column": "E",
+          "role": "month_warehouse.handling_subtotal",
+          "formula": "=ROUND(装卸明细!H{handlingSubtotalRow},2)",
+          "source": "groups[i].handling.subtotal"
+        },
+        {
+          "column": "F",
+          "role": "month_warehouse.surcharge_subtotal",
+          "formula": "=ROUND(附加费明细!H{surchargeSubtotalRow},2)",
+          "source": "groups[i].surcharge.subtotal"
+        },
+        {
+          "column": "G",
+          "role": "month_warehouse.total",
+          "formula": "=ROUND(SUM(D{r}:F{r}),2)",
+          "source": "evaluated sum of frozen subtotals"
+        }
+      ],
+      "grandTotalTemplates": [
+        {
+          "column": "D",
+          "role": "month_warehouse.storage_grand_total",
+          "formula": "=ROUND(SUM(D5:D{T-1}),2)",
+          "source": "invoiceTotals.storageSubtotal"
+        },
+        {
+          "column": "E",
+          "role": "month_warehouse.handling_grand_total",
+          "formula": "=ROUND(SUM(E5:E{T-1}),2)",
+          "source": "invoiceTotals.handlingSubtotal"
+        },
+        {
+          "column": "F",
+          "role": "month_warehouse.surcharge_grand_total",
+          "formula": "=ROUND(SUM(F5:F{T-1}),2)",
+          "source": "invoiceTotals.surchargeSubtotal"
+        },
+        {
+          "column": "G",
+          "role": "month_warehouse.grand_total",
+          "formula": "=ROUND(SUM(G5:G{T-1}),2)",
+          "source": "invoiceTotals.preRoundingTotal"
+        }
+      ]
+    },
+    "仓储明细": {
+      "tier": "controlled_rebuild_of_R4_monthly_ledger",
+      "derivedFrom": [
+        "R4 main sheet: title band, product/date, opening/inbound/outbound/closing, stored days, rent amount subtotals"
+      ],
+      "columns": [
+        16,
+        12,
+        19,
+        24,
+        12,
+        13,
+        13,
+        13,
+        13,
+        13,
+        14,
+        14,
+        11,
+        14,
+        15,
+        17,
+        24
+      ],
+      "titleRow": 1,
+      "headerRow": 4,
+      "printArea": "A1:Q{lastNoteRow}",
+      "printTitlesRow": "1:4",
+      "printTitlesColumn": "A:B",
+      "freezeYSplit": 4,
+      "autoFilter": false,
+      "rowCursor": "start=5; each group: bandRow=cursor; rows start=cursor+1; subtotalRow=rowsStart+rows.length; cursor=subtotalRow+2 for next group (one row-height 8 spacer); noteRow=cursor+1 after final group.",
+      "columnsMap": [
+        {
+          "letter": "A",
+          "header": "商品名称",
+          "input": "storage.rows[].productName"
+        },
+        {
+          "letter": "B",
+          "header": "业务日期",
+          "input": "storage.rows[].date"
+        },
+        {
+          "letter": "C",
+          "header": "来源单号",
+          "input": "storage.rows[].documentNo"
+        },
+        {
+          "letter": "D",
+          "header": "摘要",
+          "input": "storage.rows[].summary"
+        },
+        {
+          "letter": "E",
+          "header": "期初参考包数",
+          "input": "rows[0].openingBags; later null/blank"
+        },
+        {
+          "letter": "F",
+          "header": "期初吨",
+          "input": "rows[0].openingTonnes; later null/blank"
+        },
+        {
+          "letter": "G",
+          "header": "入库参考包数",
+          "input": "storage.rows[].inboundBags",
+          "numFmt": "0"
+        },
+        {
+          "letter": "H",
+          "header": "入库吨",
+          "input": "storage.rows[].inboundTonnes",
+          "numFmt": "0.0000"
+        },
+        {
+          "letter": "I",
+          "header": "出库参考包数",
+          "input": "storage.rows[].outboundBags",
+          "numFmt": "0"
+        },
+        {
+          "letter": "J",
+          "header": "出库吨",
+          "input": "storage.rows[].outboundTonnes",
+          "numFmt": "0.0000"
+        },
+        {
+          "letter": "M",
+          "header": "计费天数",
+          "input": "storage.rows[].storedDays",
+          "numFmt": "0"
+        },
+        {
+          "letter": "O",
+          "header": "吨天单价（元）",
+          "input": "storage.rows[].unitPrice",
+          "numFmt": "#,##0.00"
+        },
+        {
+          "letter": "Q",
+          "header": "备注",
+          "input": "storage.rows[].note ?? \"\""
+        },
+        {
+          "letter": "K",
+          "header": "结存参考包数（公式）",
+          "role": "storage.closing_bags"
+        },
+        {
+          "letter": "L",
+          "header": "结存吨（公式）",
+          "role": "storage.closing_tonnes"
+        },
+        {
+          "letter": "N",
+          "header": "计费吨天（公式）",
+          "role": "storage.billable_ton_days"
+        },
+        {
+          "letter": "P",
+          "header": "仓租金额（元，公式）",
+          "role": "storage.amount"
+        }
+      ],
+      "rowFormulaTemplates": [
+        {
+          "column": "K",
+          "role": "storage.closing_bags",
+          "firstRow": "=E{r}+G{r}-I{r}",
+          "laterRow": "=K{r-1}+G{r}-I{r}",
+          "numFmt": "0",
+          "frozenField": "closingBags"
+        },
+        {
+          "column": "L",
+          "role": "storage.closing_tonnes",
+          "firstRow": "=ROUND(F{r}+H{r}-J{r},4)",
+          "laterRow": "=ROUND(L{r-1}+H{r}-J{r},4)",
+          "numFmt": "0.0000",
+          "frozenField": "closingTonnes"
+        },
+        {
+          "column": "N",
+          "role": "storage.billable_ton_days",
+          "formula": "=ROUND(L{r}*M{r},4)",
+          "numFmt": "0.0000",
+          "frozenField": "billableTonDays"
+        },
+        {
+          "column": "P",
+          "role": "storage.amount",
+          "formula": "=ROUND(N{r}*O{r},2)",
+          "numFmt": "#,##0.00",
+          "frozenField": "amount"
+        }
+      ],
+      "subtotalRowTemplates": [
+        {
+          "column": "G",
+          "role": "storage.subtotal_inbound_bags",
+          "formula": "=SUM(G{start}:G{end})",
+          "emptyGroup": "=0",
+          "numFmt": "0"
+        },
+        {
+          "column": "H",
+          "role": "storage.subtotal_inbound_tonnes",
+          "formula": "=ROUND(SUM(H{start}:H{end}),4)",
+          "emptyGroup": "=ROUND(0,4)",
+          "numFmt": "0.0000"
+        },
+        {
+          "column": "I",
+          "role": "storage.subtotal_outbound_bags",
+          "formula": "=SUM(I{start}:I{end})",
+          "emptyGroup": "=0",
+          "numFmt": "0"
+        },
+        {
+          "column": "J",
+          "role": "storage.subtotal_outbound_tonnes",
+          "formula": "=ROUND(SUM(J{start}:J{end}),4)",
+          "emptyGroup": "=ROUND(0,4)",
+          "numFmt": "0.0000"
+        },
+        {
+          "column": "N",
+          "role": "storage.subtotal_billable_ton_days",
+          "formula": "=ROUND(SUM(N{start}:N{end}),4)",
+          "emptyGroup": "=ROUND(0,4)",
+          "numFmt": "0.0000"
+        },
+        {
+          "column": "P",
+          "role": "storage.subtotal_amount",
+          "formula": "=ROUND(SUM(P{start}:P{end}),2)",
+          "emptyGroup": "=ROUND(0,2)",
+          "numFmt": "#,##0.00",
+          "source": "groups[i].storage.subtotal"
+        }
+      ]
+    },
+    "装卸明细": {
+      "tier": "controlled_rebuild_of_R3_R4_handling_semantics",
+      "derivedFrom": [
+        "R3/R4 fee detail rows and per-group subtotals, normalized with direction and injected per-row unit price"
+      ],
+      "columns": [
+        16,
+        12,
+        19,
+        22,
+        12,
+        14,
+        16,
+        18,
+        28
+      ],
+      "titleRow": 1,
+      "headerRow": 4,
+      "printArea": "A1:I{lastNoteRow}",
+      "printTitlesRow": "1:4",
+      "printTitlesColumn": "A:B",
+      "freezeYSplit": 4,
+      "autoFilter": false,
+      "rowCursor": "same group cursor as 仓储明细 on this sheet",
+      "inputs": {
+        "A": "productName",
+        "B": "date",
+        "C": "documentNo",
+        "D": "itemName",
+        "E": "direction label (inbound→入库, outbound→出库)",
+        "F": "tonnes",
+        "G": "unitPrice",
+        "I": "note ?? \"\""
+      },
+      "rowFormulaTemplates": [
+        {
+          "column": "H",
+          "role": "handling.amount",
+          "formula": "=ROUND(F{r}*G{r},2)",
+          "numFmt": "#,##0.00",
+          "frozenField": "amount"
+        }
+      ],
+      "subtotalRowTemplates": [
+        {
+          "column": "F",
+          "role": "handling.subtotal_tonnes",
+          "formula": "=ROUND(SUM(F{start}:F{end}),4)",
+          "emptyGroup": "=ROUND(0,4)",
+          "numFmt": "0.0000"
+        },
+        {
+          "column": "H",
+          "role": "handling.subtotal_amount",
+          "formula": "=ROUND(SUM(H{start}:H{end}),2)",
+          "emptyGroup": "=ROUND(0,2)",
+          "numFmt": "#,##0.00",
+          "source": "groups[i].handling.subtotal"
+        }
+      ]
+    },
+    "附加费明细": {
+      "tier": "controlled_added_for_confirmed_billing_requirements",
+      "derivedFrom": [
+        "new normalized sheet using R3/R4 title band/header/subtotal style; not present verbatim in source originals"
+      ],
+      "columns": [
+        22,
+        22,
+        12,
+        34,
+        14,
+        10,
+        16,
+        20,
+        28
+      ],
+      "titleRow": 1,
+      "headerRow": 4,
+      "printArea": "A1:I{lastNoteRow}",
+      "printTitlesRow": "1:4",
+      "printTitlesColumn": "A:B",
+      "freezeYSplit": 4,
+      "autoFilter": false,
+      "rowCursor": "same group cursor as 仓储明细 on this sheet",
+      "inputs": {
+        "A": "name",
+        "B": "mode label (quantity_price→数量×单价, direct_amount→直接填应收)",
+        "C": "date",
+        "D": "basis",
+        "E": "quantity only quantity_price, else blank",
+        "F": "unit only quantity_price, else blank",
+        "G": "unitPrice only quantity_price, else blank",
+        "I": "note ?? \"\""
+      },
+      "rowFormulaTemplates": [
+        {
+          "column": "H",
+          "role": "surcharge.amount",
+          "formula": "=ROUND(E{r}*G{r},2)",
+          "numFmt": "#,##0.00",
+          "onlyWhen": "row.mode == quantity_price",
+          "frozenField": "amount"
+        }
+      ],
+      "directRowInput": {
+        "column": "H",
+        "when": "row.mode == direct_amount",
+        "type": "frozen numeric input",
+        "source": "surcharge.rows[].amount"
+      },
+      "subtotalRowTemplates": [
+        {
+          "column": "H",
+          "role": "surcharge.subtotal_amount",
+          "formula": "=ROUND(SUM(H{start}:H{end}),2)",
+          "emptyGroup": "=ROUND(0,2)",
+          "numFmt": "#,##0.00",
+          "source": "groups[i].surcharge.subtotal"
+        }
+      ]
+    }
+  },
+  "sheetOrder": [
+    "费用汇总",
+    "分月分仓汇总",
+    "仓储明细",
+    "装卸明细",
+    "附加费明细"
+  ],
+  "formulaPolicy": {
+    "allowedFunctions": [
+      "ROUND",
+      "SUM"
+    ],
+    "allowedOperators": [
+      "+",
+      "-",
+      "*",
+      "SUM",
+      "ROUND",
+      "parentheses",
+      "argument comma",
+      "range colon"
+    ],
+    "numericLiteralsAllowedOnly": {
+      "0": "structural zero for empty categorical subtotal fallback only",
+      "2": "money rounding digits in check formula",
+      "4": "quantity rounding digits in check formula"
+    },
+    "forbidden": [
+      "hardcoded fee rates, unit prices, rent/deposit amounts, dates, owner/warehouse literals in formulas",
+      "IF/LOOKUP/XLOOKUP/dynamic arrays/Excel Tables/macros",
+      "string literals or hidden internal references",
+      "formula-derived finalReceivable"
+    ],
+    "serverAuthority": [
+      "row unitPrice/amount",
+      "subtotal fields",
+      "finalReceivable",
+      "roundingDifference",
+      "roundingDigits selection"
+    ],
+    "checkFormulaMeaning": "All formulas mirror already-frozen quantities/rates/amounts. Generator verifies formula arithmetic against frozen fields before writing; export mode writes frozen results as caches; mismatch fails closed."
+  },
+  "integration": {
+    "inputMapping": "README.md §4 + manifest.sheets",
+    "formulaPlan": "buildRenderPlan(frozen).formulas → [{sheet,cell,formula,expected,role,sourcePath,numFmt,groupIndex,rowIndex}]",
+    "formulaPlanFunction": "import { buildRenderPlan } from scripts/billing-excel/lib/template-engine.mjs",
+    "renderFunction": "renderWorkbook(frozen,{cacheMode:\"export\"}) or generateWorkbookBuffer(frozen,{cacheMode:\"export\"})",
+    "generatorErrors": "BillingTemplateError with stable code + Chinese message; reject before writing partial file",
+    "deliveryMode": "ExcelJS 4.4.0 direct write only; cacheMode export; stale only for verification tests",
+    "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "suggestedFileName": "{invoiceNo}-{versionLabel}.xlsx (caller sanitizes and binds audit/hash)"
+  },
+  "fixtures": {
+    "directory": "fixtures",
+    "syntheticOnly": true,
+    "cases": {
+      "standard-p2-quarter.json": {
+        "sha256": "e9ad5962b81a040053ed55a3c1216db03a21bf3f8f2525ec099c8ef6878d9d5b",
+        "snapshotSha256": "5c773571321967f6821866614a2cecff0ad1627f15920ec00e713b2879205c86",
+        "groups": 6,
+        "roundingDigits": 2,
+        "versionKind": "original"
+      },
+      "compact-p0-correction.json": {
+        "sha256": "495cc8436b1d985376970a7e73f048b3023b5fc8df5d3c938e17538213dc367b",
+        "snapshotSha256": "2611f614736aec3f3f20f7c30d1a7c9bf62a84101338307fb318a5c784d0691c",
+        "groups": 2,
+        "roundingDigits": 0,
+        "versionKind": "correction"
+      },
+      "compact-p1-two-warehouse.json": {
+        "sha256": "9bd32793a24b21cb672a509b1667f21feb94871197b1bebb635bb9ec3ee04fd2",
+        "snapshotSha256": "61511057dffefe05306036e2bb51705afd007f31bebbe736a772e5d9b03a2875",
+        "groups": 2,
+        "roundingDigits": 1,
+        "versionKind": "original"
+      }
+    },
+    "coverage": {
+      "standard-p2-quarter.json": "6 groups = 2 warehouses × 3 months; 24 storage rows, 17 handling rows, 12 surcharge rows (6 quantity_price + 6 direct_amount); p2",
+      "compact-p0-correction.json": "2 groups one warehouse two months; correction V2 with original invoice number/public reason; 5 storage, 5 handling, 4 surcharge rows; p0; negative rounding difference",
+      "compact-p1-two-warehouse.json": "2 groups two warehouses one month; 7 storage, 5 handling, 4 surcharge rows; p1; positive rounding difference"
+    }
+  },
+  "verification": {
+    "referenceStatus": "reference evidence produced by bill-excel; independent review pending",
+    "evidenceDirectory": "scripts/billing-excel/evidence",
+    "requiredEnvironment": "LibreOffice 26.8.3.1 + isolated profile with OOXMLRecalcMode=0 and ODFRecalcMode=0; default conversion is not evidence",
+    "checks": [
+      "template placeholder/hash audit",
+      "generated formula/cache/page/format audit",
+      "stale sentinel clears after strict recalc",
+      "every recalculated formula cache equals frozen expected",
+      "known wrong formula negative control detected"
+    ],
+    "boundaries": [
+      "Microsoft Excel not installed/verified; user accepted LO strict profile and later Excel evidence may supplement",
+      "not product API/DB/UI/B9 acceptance",
+      "LO roundtrip is not deliverable and rewrites workbook metadata/width representations"
+    ]
+  }
+}

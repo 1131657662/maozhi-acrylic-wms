@@ -1,0 +1,54 @@
+{
+  "pass": true,
+  "validFixturesChecked": [
+    "standard-p2-quarter-v1.1.json",
+    "compact-p0-correction-v1.1.json",
+    "compact-p1-two-warehouse-v1.1.json"
+  ],
+  "negativeInputChecks": [
+    {
+      "name": "unknown internal field is rejected",
+      "expected": "UNKNOWN_FIELD",
+      "actual": "UNKNOWN_FIELD",
+      "pass": true
+    },
+    {
+      "name": "stale snapshot hash is rejected",
+      "expected": "SNAPSHOT_HASH_MISMATCH",
+      "actual": "SNAPSHOT_HASH_MISMATCH",
+      "pass": true
+    },
+    {
+      "name": "row amount differing from formula/frozen identity is rejected even with recomputed hash",
+      "expected": "FROZEN_MISMATCH",
+      "actual": "FROZEN_MISMATCH",
+      "pass": true
+    },
+    {
+      "name": "wrong template version binding is rejected",
+      "expected": "TEMPLATE_BINDING",
+      "actual": "TEMPLATE_BINDING",
+      "pass": true
+    },
+    {
+      "name": "tonnage rental rows in a package month are rejected",
+      "expected": "ALGORITHM_ROWS",
+      "actual": "ALGORITHM_ROWS",
+      "pass": true
+    }
+  ],
+  "formulaPolicyChecks": [
+    {
+      "formula": "=ROUND(N6*O6,2)",
+      "allowed": true
+    },
+    {
+      "formula": "=ROUND(N6*O6*13,2)",
+      "rejected": true
+    },
+    {
+      "formula": "=VLOOKUP(A1,B:C,2,FALSE)",
+      "rejected": true
+    }
+  ]
+}

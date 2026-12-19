@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "billing-check-frozen-invoice@1.1.0",
+  "title": "计费核对 Excel 冻结公开输入（全类型/高精度 v1.1.0）",
+  "description": "仅允许公开快照白名单字段。金额由计费服务冻结；原始10位、可见2位、最终应收与差额均作为冻结结果传入。未知字段被参考 validator 拒绝。",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "meta", "groups", "invoiceTotals", "snapshotSha256"],
+  "properties": {
+    "schemaVersion": { "const": "billing-check-frozen-invoice@1.1.0" }, "meta": { "$ref": "#/$defs/meta" },
+    "groups": { "type": "array", "minItems": 1, "maxItems": 120, "items": { "$ref": "#/$defs/group" } },
+    "invoiceTotals": { "$ref": "#/$defs/invoiceTotals" }, "snapshotSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "$defs": {
+    "signedMoney2": { "type": "string", "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{2}$" },
+    "tonnes4": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{4}$" },
+    "signedTonnes4": { "type": "string", "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{4}$" },
+    "price6": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{6}$" },
+    "raw10": { "type": "string", "pattern": "^-?(?:0|[1-9][0-9]*)\\.[0-9]{10}$" },
+    "signedText": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+    "month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "meta": {
+      "type": "object", "additionalProperties": false,
+      "required": ["invoiceNo", "versionLabel", "versionKind", "originalInvoiceNo", "correctionReason", "ownerName", "currency", "periodFrom", "periodTo", "issuedDate", "roundingDigits", "storageAlgorithm", "templateKey", "templateVersion"],
+      "properties": {
+        "invoiceNo": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, "versionLabel": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,15}$" },
+        "versionKind": { "enum": ["original", "correction"] }, "originalInvoiceNo": { "anyOf": [{ "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, { "type": "null" }] },
+        "correctionReason": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 300 }, { "type": "null" }] }, "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 }, "currency": { "const": "CNY" },
+        "periodFrom": { "$ref": "#/$defs/month" }, "periodTo": { "$ref": "#/$defs/month" }, "issuedDate": { "$ref": "#/$defs/date" }, "roundingDigits": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "storageAlgorithm": { "enum": ["tonne_day", "model_day"], "description": "整单算法：按吨位或按型号；只作用于 storageMode=ton_day 的月份，包库月份独立。" },
+        "templateKey": { "const": "billing-check-standard-monthly" }, "templateVersion": { "const": "1.1.0" }
+      }
+    },
+    "group": {
+      "type": "object", "additionalProperties": false,
+      "required": ["month", "warehouseName", "storageMode", "storage", "modelStorage", "storagePackage", "handling", "surcharge", "containerFee"],
+      "properties": {
+        "month": { "$ref": "#/$defs/month" }, "warehouseName": { "type": "string", "minLength": 1, "maxLength": 120 }, "storageMode": { "enum": ["ton_day", "package"] },
+        "storage": { "$ref": "#/$defs/storage" }, "modelStorage": { "$ref": "#/$defs/modelStorage" }, "storagePackage": { "$ref": "#/$defs/storagePackage" },
+        "handling": { "$ref": "#/$defs/handling" }, "surcharge": { "$ref": "#/$defs/surcharge" }, "containerFee": { "$ref": "#/$defs/containerFee" }
+      }
+    },
+    "storageRow": {
+      "type": "object", "additionalProperties": false,
+      "required": ["productName", "date", "documentNo", "summary", "endingTonnes", "decreaseTonnes", "chargeableTonnes", "unitPrice", "rawAmount", "amount"],
+      "properties": {
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 }, "date": { "$ref": "#/$defs/date" }, "documentNo": { "type": "string", "minLength": 1, "maxLength": 80 }, "summary": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "endingTonnes": { "$ref": "#/$defs/tonnes4", "description": "E(d) 日末库存" }, "decreaseTonnes": { "$ref": "#/$defs/tonnes4", "description": "N(d) 当日全部减少（非负）" },
+        "chargeableTonnes": { "$ref": "#/$defs/tonnes4", "description": "Q(d)=E(d)+N(d)，出库/减少当日仍计租" }, "unitPrice": { "$ref": "#/$defs/price6" },
+        "rawAmount": { "$ref": "#/$defs/raw10", "description": "吨位版未舍入 ROUND(Q×price6,10)，非负" }, "amount": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$", "description": "行可见金额=ROUND_HALF_UP(raw10,2)" },
+        "note": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "storage": {
+      "type": "object", "additionalProperties": false, "required": ["rows", "rawSubtotal", "subtotal"],
+      "properties": { "rows": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/storageRow" } }, "rawSubtotal": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{10}$" }, "subtotal": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" } }
+    },
+    "modelStorageRow": {
+      "type": "object", "additionalProperties": false, "required": ["modelName", "date", "tonnes", "unitPrice", "amount"],
+      "properties": { "modelName": { "type": "string", "minLength": 1, "maxLength": 120 }, "date": { "$ref": "#/$defs/date" }, "tonnes": { "$ref": "#/$defs/tonnes4" }, "unitPrice": { "$ref": "#/$defs/price6" }, "amount": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" }, "note": { "type": "string", "maxLength": 300 } }
+    },
+    "modelStorage": { "type": "object", "additionalProperties": false, "required": ["rows", "subtotal"], "properties": { "rows": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/modelStorageRow" } }, "subtotal": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" } } },
+    "storagePackageRow": {
+      "type": "object", "additionalProperties": false, "required": ["agreementLabel", "mode", "basis", "quantity", "unit", "unitPrice", "amount"],
+      "properties": { "agreementLabel": { "type": "string", "minLength": 1, "maxLength": 80 }, "mode": { "enum": ["fixed_monthly", "area_unit_price"] }, "basis": { "type": "string", "minLength": 1, "maxLength": 240 }, "quantity": { "anyOf": [{ "$ref": "#/$defs/tonnes4" }, { "type": "null" }] }, "unit": { "$ref": "#/$defs/signedText" }, "unitPrice": { "anyOf": [{ "$ref": "#/$defs/price6" }, { "type": "null" }] }, "amount": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" }, "note": { "type": "string", "maxLength": 300 } },
+      "allOf": [
+        { "if": { "properties": { "mode": { "const": "area_unit_price" } } }, "then": { "properties": { "quantity": { "$ref": "#/$defs/tonnes4" }, "unit": { "type": "string", "minLength": 1, "maxLength": 24 }, "unitPrice": { "$ref": "#/$defs/price6" } } } },
+        { "if": { "properties": { "mode": { "const": "fixed_monthly" } } }, "then": { "properties": { "quantity": { "type": "null" }, "unit": { "type": "null" }, "unitPrice": { "type": "null" } } } }
+      ]
+    },
+    "storagePackage": { "type": "object", "additionalProperties": false, "required": ["rows", "subtotal"], "properties": { "rows": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/storagePackageRow" } }, "subtotal": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" } } },
+    "handlingRow": {
+      "type": "object", "additionalProperties": false, "required": ["modelName", "productName", "date", "documentNo", "itemName", "direction", "tonnes", "unitPrice", "rawAmount", "amount"],
+      "properties": {
+        "modelName": { "$ref": "#/$defs/signedText", "description": "storageAlgorithm=model_day 时必须非空；tonne_day 时必须 null" }, "productName": { "type": "string", "minLength": 1, "maxLength": 120 }, "date": { "$ref": "#/$defs/date" }, "documentNo": { "type": "string", "minLength": 1, "maxLength": 80 }, "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "direction": { "enum": ["inbound", "outbound"] }, "tonnes": { "$ref": "#/$defs/signedTonnes4", "description": "允许负向调整/来源减少更正" }, "unitPrice": { "$ref": "#/$defs/price6" }, "rawAmount": { "$ref": "#/$defs/raw10", "description": "tonne_day=未舍入10位；model_day=逐行取分2位扩10位；可负" }, "amount": { "$ref": "#/$defs/signedMoney2", "description": "对外行显示金额=raw按2位HALF_UP，可负" }, "note": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "handling": { "type": "object", "additionalProperties": false, "required": ["rows", "rawSubtotal", "subtotal"], "properties": { "rows": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/handlingRow" } }, "rawSubtotal": { "$ref": "#/$defs/raw10" }, "subtotal": { "$ref": "#/$defs/signedMoney2" } } },
+    "surchargeRow": {
+      "type": "object", "additionalProperties": false, "required": ["name", "mode", "date", "basis", "quantity", "unit", "unitPrice", "rawAmount", "amount"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 120 }, "mode": { "enum": ["quantity_price", "direct_amount"] }, "date": { "$ref": "#/$defs/date" }, "basis": { "type": "string", "minLength": 1, "maxLength": 240 }, "quantity": { "anyOf": [{ "$ref": "#/$defs/signedTonnes4" }, { "type": "null" }], "description": "数量×单价可为负，表达来源数量更正/冲减" }, "unit": { "$ref": "#/$defs/signedText" }, "unitPrice": { "anyOf": [{ "$ref": "#/$defs/price6" }, { "type": "null" }] }, "rawAmount": { "$ref": "#/$defs/raw10", "description": "quantity_price=ROUND(quantity×price,10) 可负；direct=两位金额扩10位，可负" }, "amount": { "$ref": "#/$defs/signedMoney2" }, "note": { "type": "string", "maxLength": 300 } },
+      "allOf": [
+        { "if": { "properties": { "mode": { "const": "quantity_price" } } }, "then": { "properties": { "quantity": { "$ref": "#/$defs/signedTonnes4" }, "unit": { "type": "string", "minLength": 1, "maxLength": 24 }, "unitPrice": { "$ref": "#/$defs/price6" } } } },
+        { "if": { "properties": { "mode": { "const": "direct_amount" } } }, "then": { "properties": { "quantity": { "type": "null" }, "unit": { "type": "null" }, "unitPrice": { "type": "null" } } } }
+      ]
+    },
+    "surcharge": { "type": "object", "additionalProperties": false, "required": ["rows", "rawSubtotal", "subtotal"], "properties": { "rows": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/surchargeRow" } }, "rawSubtotal": { "$ref": "#/$defs/raw10" }, "subtotal": { "$ref": "#/$defs/signedMoney2" } } },
+    "containerFeeRow": {
+      "type": "object", "additionalProperties": false, "required": ["normalizedContainerNo", "containerType", "businessDate", "quantity", "unitPrice", "amount", "chargeWarehouseName", "participatingWarehouseNames"],
+      "properties": { "normalizedContainerNo": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{2,31}$" }, "containerType": { "enum": ["large", "small"] }, "businessDate": { "$ref": "#/$defs/date" }, "quantity": { "$ref": "#/$defs/tonnes4" }, "unitPrice": { "$ref": "#/$defs/price6" }, "amount": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" }, "chargeWarehouseName": { "type": "string", "minLength": 1, "maxLength": 120 }, "participatingWarehouseNames": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 120 } }, "note": { "type": "string", "maxLength": 300 } }
+    },
+    "containerFee": { "type": "object", "additionalProperties": false, "required": ["rows", "subtotal"], "properties": { "rows": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/containerFeeRow" } }, "subtotal": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.[0-9]{2}$" } } },
+    "invoiceTotals": {
+      "type": "object", "additionalProperties": false,
+      "required": ["storageSubtotal", "storagePackageSubtotal", "handlingSubtotal", "surchargeSubtotal", "containerFeeSubtotal", "preRoundingTotal", "finalReceivable", "roundingDifference", "rawTotal"],
+      "properties": { "storageSubtotal": { "$ref": "#/$defs/signedMoney2" }, "storagePackageSubtotal": { "$ref": "#/$defs/signedMoney2" }, "handlingSubtotal": { "$ref": "#/$defs/signedMoney2" }, "surchargeSubtotal": { "$ref": "#/$defs/signedMoney2" }, "containerFeeSubtotal": { "$ref": "#/$defs/signedMoney2" }, "preRoundingTotal": { "$ref": "#/$defs/signedMoney2" }, "finalReceivable": { "$ref": "#/$defs/signedMoney2" }, "roundingDifference": { "$ref": "#/$defs/signedMoney2" }, "rawTotal": { "$ref": "#/$defs/raw10", "description": "整张未舍入高精度原始合计，最终应收据其按货主精度一次 HALF_UP" } }
+    }
+  }
+}

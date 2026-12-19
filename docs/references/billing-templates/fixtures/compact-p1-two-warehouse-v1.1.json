@@ -1,0 +1,347 @@
+{
+  "schemaVersion": "billing-check-frozen-invoice@1.1.0",
+  "meta": {
+    "invoiceNo": "DEMO-BILL-2027-03-0209",
+    "versionLabel": "V1",
+    "versionKind": "original",
+    "originalInvoiceNo": null,
+    "correctionReason": null,
+    "ownerName": "示例货主丙（合成）",
+    "currency": "CNY",
+    "periodFrom": "2027-03",
+    "periodTo": "2027-03",
+    "issuedDate": "2027-04-09",
+    "roundingDigits": 1,
+    "storageAlgorithm": "model_day",
+    "templateKey": "billing-check-standard-monthly",
+    "templateVersion": "1.1.0"
+  },
+  "groups": [
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓东（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [],
+        "rawSubtotal": "0.0000000000",
+        "subtotal": "0.00"
+      },
+      "modelStorage": {
+        "rows": [
+          {
+            "modelName": "合成型号甲",
+            "date": "2027-03-01",
+            "tonnes": "2.6222",
+            "unitPrice": "1.250000",
+            "amount": "3.28",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号乙",
+            "date": "2027-03-01",
+            "tonnes": "2.9555",
+            "unitPrice": "1.350000",
+            "amount": "3.99",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号丙",
+            "date": "2027-03-01",
+            "tonnes": "2.4000",
+            "unitPrice": "1.150000",
+            "amount": "2.76",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号甲",
+            "date": "2027-03-02",
+            "tonnes": "2.7333",
+            "unitPrice": "1.250000",
+            "amount": "3.42",
+            "note": "合成型号版逐日分摊、逐行取分2位（第2日）"
+          },
+          {
+            "modelName": "合成型号乙",
+            "date": "2027-03-02",
+            "tonnes": "3.0666",
+            "unitPrice": "1.350000",
+            "amount": "4.14",
+            "note": "合成型号版逐日分摊、逐行取分2位（第2日）"
+          },
+          {
+            "modelName": "合成型号丙",
+            "date": "2027-03-02",
+            "tonnes": "2.5111",
+            "unitPrice": "1.150000",
+            "amount": "2.89",
+            "note": "合成型号版逐日分摊、逐行取分2位（第2日）"
+          }
+        ],
+        "subtotal": "20.48"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": "合成型号乙",
+            "productName": "合成品类C",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-A-H11-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.4567",
+            "unitPrice": "12.900000",
+            "rawAmount": "18.7900000000",
+            "amount": "18.79",
+            "note": "型号版逐行取分"
+          },
+          {
+            "modelName": "合成型号丙",
+            "productName": "合成品类C",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-A-H11-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.2852",
+            "unitPrice": "8.300000",
+            "rawAmount": "10.6700000000",
+            "amount": "10.67",
+            "note": "型号版逐行取分"
+          },
+          {
+            "modelName": "合成型号甲",
+            "productName": "合成品类C",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-A-H11-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.5581",
+            "unitPrice": "12.900000",
+            "rawAmount": "20.1000000000",
+            "amount": "20.10",
+            "note": "型号版逐行取分"
+          }
+        ],
+        "rawSubtotal": "49.5600000000",
+        "subtotal": "49.56"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q11",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.7500",
+            "unit": "次",
+            "unitPrice": "2.750000",
+            "rawAmount": "4.8125000000",
+            "amount": "4.81",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D11",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "21.0000000000",
+            "amount": "21.00",
+            "note": "直接应收固定项冻结2位"
+          }
+        ],
+        "rawSubtotal": "25.8125000000",
+        "subtotal": "25.81"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0101",
+            "containerType": "large",
+            "businessDate": "2027-03-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）",
+              "示例仓西（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          },
+          {
+            "normalizedContainerNo": "DEMO-CN-0102",
+            "containerType": "small",
+            "businessDate": "2027-03-11",
+            "quantity": "1.0000",
+            "unitPrice": "260.000000",
+            "amount": "260.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）"
+            ],
+            "note": "合成单仓收费"
+          }
+        ],
+        "subtotal": "640.00"
+      }
+    },
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓西（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [],
+        "rawSubtotal": "0.0000000000",
+        "subtotal": "0.00"
+      },
+      "modelStorage": {
+        "rows": [
+          {
+            "modelName": "合成型号甲",
+            "date": "2027-03-01",
+            "tonnes": "2.7333",
+            "unitPrice": "1.350000",
+            "amount": "3.69",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号乙",
+            "date": "2027-03-01",
+            "tonnes": "3.0666",
+            "unitPrice": "1.150000",
+            "amount": "3.53",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号丙",
+            "date": "2027-03-01",
+            "tonnes": "2.5111",
+            "unitPrice": "1.250000",
+            "amount": "3.14",
+            "note": "合成型号版逐日分摊、逐行取分2位（第1日）"
+          },
+          {
+            "modelName": "合成型号甲",
+            "date": "2027-03-02",
+            "tonnes": "2.8444",
+            "unitPrice": "1.350000",
+            "amount": "3.84",
+            "note": "合成型号版逐日分摊、逐行取分2位（第2日）"
+          },
+          {
+            "modelName": "合成型号乙",
+            "date": "2027-03-02",
+            "tonnes": "3.1777",
+            "unitPrice": "1.150000",
+            "amount": "3.65",
+            "note": "合成型号版逐日分摊、逐行取分2位（第2日）"
+          }
+        ],
+        "subtotal": "17.85"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": "合成型号丙",
+            "productName": "合成品类D",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-B-H12-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5678",
+            "unitPrice": "9.000000",
+            "rawAmount": "14.1100000000",
+            "amount": "14.11",
+            "note": "型号版逐行取分"
+          },
+          {
+            "modelName": "合成型号甲",
+            "productName": "合成品类D",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-B-H12-02",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3963",
+            "unitPrice": "13.300000",
+            "rawAmount": "18.5700000000",
+            "amount": "18.57",
+            "note": "型号版逐行取分"
+          }
+        ],
+        "rawSubtotal": "32.6800000000",
+        "subtotal": "32.68"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q12",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "2.0000",
+            "unit": "次",
+            "unitPrice": "4.100000",
+            "rawAmount": "8.2000000000",
+            "amount": "8.20",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D12",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "17.8000000000",
+            "amount": "17.80",
+            "note": "直接应收固定项冻结2位"
+          }
+        ],
+        "rawSubtotal": "26.0000000000",
+        "subtotal": "26.00"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0111",
+            "containerType": "large",
+            "businessDate": "2027-03-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓西（合成）",
+            "participatingWarehouseNames": [
+              "示例仓西（合成）",
+              "示例仓东（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          }
+        ],
+        "subtotal": "380.00"
+      }
+    }
+  ],
+  "invoiceTotals": {
+    "storageSubtotal": "38.33",
+    "storagePackageSubtotal": "0.00",
+    "handlingSubtotal": "82.24",
+    "surchargeSubtotal": "51.81",
+    "containerFeeSubtotal": "1020.00",
+    "preRoundingTotal": "1192.38",
+    "finalReceivable": "1192.40",
+    "roundingDifference": "0.02",
+    "rawTotal": "1192.3825000000"
+  },
+  "snapshotSha256": "35a36d8ea216e83407b785a9766e0026ae6aea9e46f0ffd6cfb76300c92415ec"
+}

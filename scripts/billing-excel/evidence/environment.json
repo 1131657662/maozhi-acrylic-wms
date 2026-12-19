@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-12-19T11:10:16.495Z",
+  "node": "v26.15.1",
+  "platform": "win32",
+  "osRelease": "10.0.26300",
+  "exceljs": "4.4.0",
+  "templateKey": "billing-check-standard-monthly",
+  "templateVersion": "1.1.0",
+  "realRecalc": {
+    "engine": "LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b",
+    "strictProfile": {
+      "OOXMLRecalcMode": 0,
+      "ODFRecalcMode": 0
+    },
+    "isolation": "dedicated profile passed via -env:UserInstallation; not global user profile"
+  },
+  "microsoftExcel": "Not installed/verified in this environment. User accepted LibreOffice 26.8.3.1 strict profile for this batch; Excel may be supplemented later and is not claimed here.",
+  "scope": "ExcelJS direct output is the deliverable; LO roundtrip copies are test-only and may rewrite metadata/width representation. Not API/DB/UI/B9/product acceptance."
+}
