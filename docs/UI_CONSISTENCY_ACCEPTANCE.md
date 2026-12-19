@@ -8,11 +8,13 @@
 
 > **用户视觉验收（2026-12-19）**：用户查看 UI 证据后确认“界面视觉看看还行 同意通过”。仅界面视觉验收；未授权 L3、合并/推送、整体验收或生产验收。正式 L3/合并仍需用户明确批准。
 
+> **2026-12-19 用户增补（视觉验收后；同一 UI-CONSISTENCY 批次，不单独开批；`DECISION_LOG` UIC-3）**：用户要求把入/出库顶部合并搜索拆成独立「入库单号 / 出库单号」与「柜号」，并明确「把这个加入到这一组，后续一起跑 L3，不用单独开一批」。**requirements 已回写（t11，docs-only；本提交）；UIC-3 实现、独立验证/视觉审计、独立评审未开始；L3 仍未执行，将并入本批最终候选一次执行，另行用户批准；未合并/推送。** 本增补仅允许实现阶段触碰 `apps/api` 与 `packages/contracts` 的查询参数/契约/OpenAPI 描述与相关测试（无迁移、无新路由/侧栏/权限点/角色、无业务写链/库存/导出格式变化）。**requirements 提交前分支 HEAD `c42e1ca2`（本提交仅追加 docs）**：`tests/e2e/stock-details.spec.ts:669/:741` 测试漂移已由该提交修复（该 spec 13/13、`retries=0`、`workers=1`），**非 L3、不是完整 E2E、不关闭任何 FL**；历史 t3/t7 冻结记录保留，详见 §11-1。
+
 ## 1. 范围、不做项与不变量
 
-- **范围**：① 共享 6px/token 细滚动条（侧栏真实滚动容器、页面主体、表格内部、Modal/Drawer 内容区、有独立滚动的浮层与已知页内滚动容器；保留刻意隐藏例外）；② Tooltip 规则（纯文本仅真实截断才提示；修正 `DefaultViewBar` 名称/提示条的始终提示与旧 `title` 口径；补齐纯图标按钮提示；保留状态、业务说明、禁用原因提示；核对自定义/保留纯文本列）；③ 本批 requirements 规范回写、实现、独立验证/视觉审计、独立评审、收口。
-- **不做项**：打印 B9（`/print-config`、`PRINT_SPEC`、打印面板/别名/任务）与计费任何产品代码、迁移、文档改动；表格列重排/列宽算法调整/业务改造；整页重做；新增全局搜索/菜单/权限/角色/路由；PDA/小程序；改刻意隐藏滚动条区域；改 `OverflowText` 既有可聚焦策略；完整 `npm run test`/完整 `npm run test:e2e`；L3、合并、推送、预览重建、应用迁移。
-- **不变量**：见 §2.5 I 矩阵（计数 40/15/23/7、迁移 062、无 API/契约/迁移/路由/权限/写链/依赖变化、只改 UI 一致性直接相关文件）。
+- **范围**：① 共享 6px/token 细滚动条（侧栏真实滚动容器、页面主体、表格内部、Modal/Drawer 内容区、有独立滚动的浮层与已知页内滚动容器；保留刻意隐藏例外）；② Tooltip 规则（纯文本仅真实截断才提示；修正 `DefaultViewBar` 名称/提示条的始终提示与旧 `title` 口径；补齐纯图标按钮提示；保留状态、业务说明、禁用原因提示；核对自定义/保留纯文本列）；③ 本批 requirements 规范回写、实现、独立验证/视觉审计、独立评审、收口；④ **UIC-3 用户增补（同批）**：入/出库单号与柜号拆分搜索（字段/API 查询参数/URL/视图/测试/双宽布局），见 §2.7 D 矩阵。
+- **不做项**：打印 B9（`/print-config`、`PRINT_SPEC`、打印面板/别名/任务）与计费任何产品代码、迁移、文档改动；表格列重排/列宽算法调整/业务改造；整页重做；新增全局搜索/菜单/权限/角色/路由；PDA/小程序；改刻意隐藏滚动条区域；改 `OverflowText` 既有可聚焦策略；完整 `npm run test`/完整 `npm run test:e2e`；L3、合并、推送、预览重建、应用迁移。**UIC-3 增补仍不做**：迁移、路由/侧栏/权限/角色、业务写链/库存/导出格式/报表口径、打印/计费/PDA/小程序；只允许查询参数/契约/OpenAPI 与顶部搜索字段/测试。
+- **不变量**：见 §2.5 I 矩阵（计数 40/15/23/7、迁移 062、原 UI 部分无 API/契约/迁移/路由/权限/写链/依赖变化、只改 UI 一致性直接相关文件）；**UIC-3 例外**仅限 `documentNo` 查询参数/契约/OpenAPI 与入/出库顶部搜索字段（见 §2.7 D-03/D-15），其余不变量保持。
 
 ## 2. 验收矩阵（按实际证据回填）
 
@@ -82,6 +84,8 @@
 | I-05 | 业务与端侧边界 | 打印 B9（`/print-config`、打印面板/别名/任务/`PRINT_SPEC`）与计费零改动；PDA/小程序零改动；不改表单校验、库存确认、状态机、业务写链与文案映射 | **已验证**。`apps/pda`、`apps/miniapp`、`docs/PRINT_SPEC.md`、`docs/PRINT_DESIGN_PROPOSAL.md` 零 diff；无 B9 `/print-config`/打印面板/别名/任务/计费改动；未改表单校验/库存确认/状态机/写链/文案映射。 |
 | I-06 | 文件边界 | 最终 diff 仅含 UI 一致性直接相关文件（共享滚动条样式、`OverflowText`、`DefaultViewBar`、纯图标按钮、必要的纯文本列）与本批 docs；逐文件说明；无越界改动 | **已验证**。`64d27f45..fb77cf94` 共 34 文件：21 个 `apps/web/src`（样式入口 2 + Tooltip/列/按钮/容器 19）、6 个测试（1 Web 单测 + 5 E2E spec）、7 个 docs（requirements）；本收口提交仅 docs（`UI_CONSISTENCY_ACCEPTANCE`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC`、`WEB_UX_SPEC`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`）；逐文件见 §7；无越界。 |
 
+> **UIC-3 增补例外（2026-12-19 用户增补，同批）**：§2.5 I 矩阵为原 UI 一致性部分（`64d27f45..fb77cf94`）的收口结论；UIC-3 仅允许 `apps/api`/`packages/contracts` 的查询参数/契约/OpenAPI 与相关测试（见 §2.7 D-03/D-15 与 §5），无迁移/路由/权限/写链/业务口径变化；其余 I 项对 UIC-3 继续生效。历史结论不绑定 UIC-3 未来实现字节。
+
 ### 2.6 G — 方案差异追踪（UI_CONSISTENCY_PROPOSAL §4）
 
 | 差异 | 方案处理 | 对应验收 | 结果 |
@@ -92,6 +96,43 @@
 | G-4 库存概览刷新、搜索按钮等仅 `aria-label` | 补齐 Tooltip 且可访问名一致 | T-05、K-01 | 已处理（t10 运行时复核；既有 outbound/plan-fields 见 §11-2） |
 | G-5 自定义/保留列可能绕过 `OverflowText` | 逐列核对纯文本截断 | T-02 | 已处理（列清单见 T-02） |
 | G-6 工作台车辆 chips 刻意隐藏滚动条 | 列入例外并保留 | S-08、V-03 | 已处理（t7/t10 实测 hbar=0） |
+
+### 2.7 D — 入/出库单号与柜号拆分搜索（UIC-3，2026-12-19 用户增补；同批；待实现/待验证）
+
+> 来源：用户 2026-12-19 视觉验收后增补（`DECISION_LOG` UIC-3）——同一 UI-CONSISTENCY 批次内增补，不单独开批；后续与本批实现一起复验并进入本批最终候选 L3。初始状态全部 `[ ] 待实现 · 待验证`，按实现/验证/评审证据回填。规范：[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §6.1/§14.19/§14.20/§11-42、[VISUAL_SPEC.md](VISUAL_SPEC.md) §9/§12-13、[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md) §13、[UI_CONSISTENCY_PROPOSAL.md](UI_CONSISTENCY_PROPOSAL.md) §7。
+
+| ID | 验收项 | 判据/方法 | 状态 |
+|---|---|---|---|
+| D-01 | 顶部字段/标签/顺序/取消合并框 | 入库顶部为「登记时间、入库单号、柜号、货主、车号」；出库顶部为「建单时间、出库单号、柜号、客户、货主」；无「单号 / 柜号」「关键字」合并框与「支持部分单号或柜号」提示；车号仍只在入库顶部/出库高级筛选；标签为业务中文、不裁切；旧合并输入无隐藏字段参与新查询 | [ ] 待实现 · 待验证 |
+| D-02 | 高级筛选抽屉去重 | 入/出库高级筛选抽屉均不再渲染 `containerNo`（柜号）字段；`documentNo` 也不进抽屉；`containerNo` 仅顶部一个入口，同一 form name 不两处渲染/同步；抽屉其余字段、宽度 480、关闭回焦、「筛选 N」徽标与 chips 计数规则不变 | [ ] 待实现 · 待验证 |
+| D-03 | API 契约：`documentNo`/`containerNo`/`keyword` | `webInboundQuerySchema`/`webOutboundQuerySchema` 增 `documentNo`（trim、max 200、默认 `''`、可选）；入库只匹配 `receipt_no` 包含、出库只匹配 `order_no` 包含；`containerNo` 复用既有口径（入库表头柜号；出库计划柜号或任意趟次柜号含已取消、`p61Ready=false` 只匹配计划）；`keyword` 原合并口径保留；`documentNo`+`containerNo`+其它条件全部 AND；未知参数仍 422；空/纯空白忽略 | [ ] 待实现 · 待验证 |
+| D-04 | 去重/旧库/读模型一致 | 出库多趟/取消趟命中同一单只出现 1 次，`total`/`summary`/`statusCounts`/分页不重复；`EXISTS` 不 JOIN；`matchedTotals` 仍仅在商品反查组合返回；`p61Ready=false` 旧库只拼计划柜号不报错；`documentNo` 不影响行内容/趟次/摘要；导出复用同一 predicate/参数 | [ ] 待实现 · 待验证 |
+| D-05 | 旧 `keyword` 兼容与 UI 不生成 | 旧 URL `?keyword=...`、旧保存视图、旧默认视图仍被接受/查询（合并口径），显示旧条件 chip `单号 / 柜号：{值}`（两页统一、可移除）；新查询/筛选提交不生成 `keyword`（`filterValues` 不回填无输入框的 keyword、提交不携带）；旧 URL 不 422；旧视图不自动改写；旧 keyword 条件下保存视图可按当前条件捕获（仍被 `KIND_KEYS` 接受） | [ ] 待实现 · 待验证 |
+| D-06 | URL/回填/单次请求 | 提交写入 `documentNo`/`containerNo`（trim 后非空；空值不写），`page=1`、保留 `pageSize`/排序；刷新/返回/详情返回/打开抽屉/应用视图后输入与 chips 回填；`filterValues` 含 `documentNo`/`containerNo`，`conditions` 含 `documentNo`/`containerNo`；每次查询只发一次请求，无先查全部再过滤 | [ ] 待实现 · 待验证 |
+| D-07 | 重置 | 顶部「重置」清 `documentNo`、`containerNo`、旧 `keyword` 与其它条件；单号/柜号输入清空、chips 清零、URL 回默认；不整页刷新；`pageSize`/排序沿用既有重置规则；重置后无残留旧值 | [ ] 待实现 · 待验证 |
+| D-08 | 保存/默认视图与兼容 | `KIND_KEYS.inbound/outbound` 增 `documentNo`，保留 `keyword`/`containerNo`；含 `documentNo`/`containerNo` 的保存/默认视图可用且默认视图进入首查询即生效（一次请求、不改写 URL）、回填输入/chips；旧视图不含 `documentNo` 仍有效；key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION` 不变；`×`/「查看全部」清除含新字段在内的业务筛选 | [ ] 待实现 · 待验证 |
+| D-09 | 可访问名称/键盘 | 可访问名称：`搜索入库单号`、`搜索出库单号`、`搜索柜号`；单号 `searchbox` + 搜索图标、柜号 `textbox`（不新增第二个 searchbox）；标签/aria 一致；Tab 顺序合理可达；单号/柜号 Enter 触发查询；抽屉关闭回焦、chips 键盘移除保持；不新增原生 `title` | [ ] 待实现 · 待验证 |
+| D-10 | 1440×960 顶部布局 | 5 个快捷条件与 4 个操作按钮全部可见/可操作；允许单行或优雅换行；标签完整不裁切、输入可见宽度 ≥120px、控件无重叠；不挤压状态 tabs/结果区；页面 `documentElement.scrollWidth <= innerWidth`、工具栏内部无横向滚动 | [ ] 待实现 · 待验证 |
+| D-11 | 1280×800 顶部布局 | 同 D-10；允许字段行与操作行分行；无整页横向滚动、无工具栏横向滚动；字段/按钮不裁切、不重叠、可操作 | [ ] 待实现 · 待验证 |
+| D-12 | 结果/汇总/导出/分页一致 | 入库/出库分别验证：单号字段输入柜号值不命中；柜号字段输入单号值不命中；柜号独立命中（含出库计划/任意趟/取消趟）；单号+柜号同时 AND；结果行、`total`、`summary`、`statusCounts`、分页与导出集合一致；不写库存/流水/审计（读操作零变化） | [ ] 待实现 · 待验证 |
+| D-13 | API 单测 | `apps/api/tests/p21-list-search.test.ts` 扩展（或本批定向文件）覆盖：入库/出库 `documentNo` 只匹配单号不命中柜号；`containerNo` 独立；`documentNo+containerNo` AND；`keyword` 兼容；空/trim/max 200/未知 422；出库多趟/取消趟去重与旧库分支；既有 keyword/containerNo 断言保留并通过 | [ ] 待实现 · 待验证 |
+| D-14 | E2E 更新与新增断言 | 更新受旧合并框/旧标签/旧 chips/抽屉柜号影响的 spec 并新增拆分搜索断言：`web-lists.spec.ts`、`web-list-preferences.spec.ts`、`p21-container-w2.spec.ts`、`inbound-list.spec.ts`、`inbound-list-b.spec.ts`、`inbound-list-toolbar.spec.ts`、`document-list-filters.spec.ts`、`owner-filter.spec.ts`、`outbound.spec.ts`、`list-default-view.spec.ts`；新增断言覆盖：单号不命中柜号、柜号独立、AND、旧 keyword URL 兼容、chips、重置、抽屉无重复柜号、双宽无整页横滚；不删/不放宽既有业务断言 | [ ] 待实现 · 待验证 |
+| D-15 | 契约/OpenAPI/边界 | `packages/contracts` 查询 schema、`apps/api` 谓词与 `openapi.ts` 描述更新；`npm run openapi` 生成物（`docs/api/openapi.json`/`ENDPOINTS.md`）仅预期参数/描述变化；无迁移（仍 062/124 文件/62 组）、无新路由/侧栏/权限/角色/写链/库存/导出格式/业务口径；计数保持 40/15/23/7；只改允许文件 | [ ] 待实现 · 待验证 |
+| D-16 | 证据与残余 | 1440×960/1280×800 截图（入库/出库顶部、抽屉、chips/旧 keyword、拆分搜索/AND）与量测落 `.local/evidence/ui-consistency-split-search/`（不进 Git）；`README.md` 记录 SHA/浏览器/DPR/命令/退出码/结果；失败/既有 flaky 按纪律登记；`stock-details` 漂移已由 `c42e1ca2` 修复（13/13、`retries=0`、`workers=1`），非 L3、不作为本次或全量通过依据 | [ ] 待实现 · 待验证 |
+
+**D-14 更新要点（按现有实现定位，实施以 diff 为准；不删/不放宽业务断言）**：
+
+- `web-lists.spec.ts`：入/出库搜索框改为 `搜索入库单号`/`搜索出库单号`（`searchbox`）；更新 `pages` 配置；新增拆分搜索断言（单号输入柜号值不命中、柜号输入单号值不命中、柜号独立命中、单号+柜号 AND）。
+- `web-list-preferences.spec.ts`：`搜索出库单或柜号` → `搜索出库单号`（按出库单号检索）。
+- `p21-container-w2.spec.ts`：出库/入库的柜号检索改用顶部 `搜索柜号`（URL 断言 `containerNo`，chip 断言 `柜号：…`）；高级筛选段改为断言抽屉无「柜号」并验证顶部入口；旧 `keyword` 可保留为直接 URL 的兼容回归。
+- `inbound-list.spec.ts`：通过搜索框检索后的 URL 断言由 `keyword=` 改为 `documentNo=`；其余直接 `?keyword=` 导航保留为旧 URL 兼容回归。
+- `inbound-list-b.spec.ts`：顶部标签列表改为 `登记时间、入库单号、柜号、货主、车号`；抽屉标签列表移除 `柜号`；需要搜索框回填/回显的初始 URL 改用 `documentNo`（旧 keyword 仅保留 chip/URL 兼容断言）。
+- `inbound-list-toolbar.spec.ts`：保存视图参数与搜索框回显使用 `documentNo`（不再期望无输入框的 `keyword` 回填到搜索框）；布局断言改为新口径（全部字段/按钮可见、无重叠、无整页横滚），不得删无横滚/可操作断言。
+- `document-list-filters.spec.ts`：通用 `searchbox`（单号字段仍为唯一 searchbox）与条件计数/保存视图回归；如 `matchObject` 需要可补 `documentNo`。
+- `owner-filter.spec.ts`：出库顶部标签列表改为 `建单时间、出库单号、柜号、客户、货主`；车号仍只出现在高级筛选；可补抽屉无「柜号」断言。
+- `outbound.spec.ts`：按出库单号检索的请求断言由 `keyword` 改为 `documentNo`；搜索框名称可按新 aria 更新（`搜索出库单号`）。
+- `list-default-view.spec.ts`：保留旧 `keyword` 保存/默认视图兼容回归；新增（或在本 spec 扩展）含 `documentNo`/`containerNo` 的保存/默认视图首请求、回填与重置断言。
+- 不新增/改名 spec；若必须新增，先同步 `tests/e2e/impact-map.json` 并按定向清单执行，禁止展开全量。
 
 ## 3. 验证命令与层级
 
@@ -108,12 +149,16 @@
 | E-07 | L1 定向 E2E（主套件） | `npx playwright test tests/e2e/hover-tooltip.spec.ts tests/e2e/list-default-view.spec.ts tests/e2e/shell-p12.spec.ts tests/e2e/sidebar-ia.spec.ts tests/e2e/period-close.spec.ts tests/e2e/stock-three-pages.spec.ts tests/e2e/stock-details.spec.ts tests/e2e/workbench-density.spec.ts tests/e2e/inbound-list.spec.ts tests/e2e/outbound-list.spec.ts` | 全部通过、exit 0（`retries=0`、`workers=1`，主套件独立临时库；记录每 spec 数字）；不得以「全量 E2E」替换 |
 | E-08 | 视觉证据 | 真实浏览器 + `.local/evidence/ui-scroll-tooltip/` 脚本/人工 probe（1440×960、1280×800） | V-01…V-06 齐备；记录环境/量测/URL；截图不进 Git |
 | E-09 | 失败处置 | 记录日志/截图/JSON 到 `.local/evidence/ui-scroll-tooltip/`；`E2E_FLAKE_LEDGER` 仅在触发既有/新增 flaky 时登记 | 失败不得用重试/放宽断言/sleep/fixme 掩盖；不得为碰绿重复同 SHA 全量；不关闭既有 FL |
+| E-10 | UIC-3 API 定向单测 | `npx tsx --test apps/api/tests/p21-list-search.test.ts`（扩展后；如另拆定向文件则列明）；旧行为回归 `npx tsx --test apps/api/tests/web-lists.test.ts` | 全部通过、exit 0；覆盖单号不命中柜号、柜号独立、AND、`keyword` 兼容、空/trim/max 200/未知 422、出库多趟/取消趟去重与旧库分支；**不跑 `npm run test`** |
+| E-11 | UIC-3 OpenAPI 生成与核对 | `npm run openapi`；`git diff -- docs/api` 人工核对 | 生成物仅预期 `documentNo` 参数/描述变化；无 API 路由/响应结构/权限变化；生成物随实现提交 |
+| E-12 | UIC-3 定向 E2E（主套件） | `npx playwright test tests/e2e/web-lists.spec.ts tests/e2e/web-list-preferences.spec.ts tests/e2e/p21-container-w2.spec.ts tests/e2e/inbound-list.spec.ts tests/e2e/inbound-list-b.spec.ts tests/e2e/inbound-list-toolbar.spec.ts tests/e2e/document-list-filters.spec.ts tests/e2e/owner-filter.spec.ts tests/e2e/outbound.spec.ts tests/e2e/list-default-view.spec.ts` | 全部通过、exit 0（`retries=0`、`workers=1`，主套件独立临时库；记录每 spec 数字）；含拆分搜索/AND/旧 keyword/chips/重置/抽屉无重复/双宽无横滚断言；不得以「全量 E2E」替换；历史 E-07 证据不绑定新 SHA |
+| E-13 | UIC-3 视觉证据 | 真实浏览器 + `.local/evidence/ui-consistency-split-search/`（1440×960、1280×800） | 入库/出库顶部工具栏、标签/输入不重叠、抽屉无柜号字段、chips（入库单号/出库单号/柜号/旧 keyword）、拆分搜索与 AND、旧 keyword URL 场景；记录 URL/视口/量测；截图不进 Git |
 
 **禁止项（硬约束）**：
 
 - 不跑完整 `npm run test`；不跑完整 `npm run test:e2e`；不直接执行会把 `apps/web/src/styles/`/`components/` 展开为 `all` 的 `test:e2e:impact` 运行（`--dry-run` 除外）。
 - 不执行 L3、不预写 L2/L3 通过；不合并/不推送/不重建预览/不应用迁移。
-- 不改 `apps/api`、`packages/contracts`、迁移、路由、权限、写链、打印 B9 与计费文档/代码、PDA/小程序、设计 token 全局主题。
+- 原 UI 一致性部分不改 `apps/api`、`packages/contracts`、迁移、路由、权限、写链、打印 B9 与计费文档/代码、PDA/小程序、设计 token 全局主题；**UIC-3 增补例外仅允许 `apps/api`/`packages/contracts` 的查询参数/契约/OpenAPI 描述与相关测试（E-10/E-11/E-12），仍禁止迁移/路由/权限/写链/打印/计费/PDA/小程序/业务口径**。
 - 不新增 UI 库/字体/依赖；不新增/放宽测试断言、不加 retries/sleep/fixme；不写开发样本库/预览库/生产库；不把截图/日志写进 Git。
 - 发现必须扩大范围（如需改列宽/布局/业务/接口）时停下报告，不自行扩围。
 
@@ -132,6 +177,10 @@
 | 默认视图条 | 名称未截断：无 Tooltip；名称截断：hover/focus 有 Tooltip 全名；提示条仅在截断时提示；`×` Tooltip 与 `aria-label` 一致；条高 32px、无布局位移 |
 | 纯文本列（自定义渲染/保留列） | 逐列核对纯文本：截断才提示，未截断不弹；状态/业务说明列不被误改为纯文本截断提示 |
 | 链接/单号 | 截断时 Tooltip 全文，focus 与点击导航保留；无双重 Tooltip |
+| 入库/出库顶部工具栏（UIC-3） | 入库 5 项「登记时间、入库单号、柜号、货主、车号」、出库 5 项「建单时间、出库单号、柜号、客户、货主」标签与输入完整可见/可操作、不重叠、标签不裁切；输入可见宽度 ≥120px；允许单行或优雅换行；无「单号 / 柜号」「关键字」合并框；页面与工具栏均无横向滚动；截图 1440×960/1280×800 |
+| 高级筛选抽屉（UIC-3） | 抽屉不再出现「柜号」字段（`containerNo` 仅顶部一个入口）；`documentNo` 不在抽屉；其余分组/字段/宽度/关闭回焦/「筛选 N」徽标与 chips 一致 |
+| 拆分搜索/AND（UIC-3） | 入库/出库分别验证：单号输入柜号值不命中；柜号输入单号值不命中；柜号独立命中（出库含计划/任意趟/取消趟）；单号+柜号同时使用 AND；URL 参数为 `documentNo`/`containerNo`；chips 为入库单号/出库单号/柜号 |
+| 旧 `keyword` 兼容（UIC-3） | 旧 URL `?keyword=...` 正常查询并显示旧 chip「单号 / 柜号：{值}」；移除/重置/新查询清除；新查询 URL 不含 `keyword`；旧保存/默认视图含 keyword 仍有效 |
 
 ### 4.2 键盘与 Tooltip 检查步骤
 
@@ -143,6 +192,7 @@
 6. 状态/业务说明：Tooltip 解释含义而非重复完整标签；不依赖截断。
 7. 页面 DOM 不出现原生 `title` 作为提示（`check:hover-tooltip` + 实际 DOM 核验）；不出现双重 Tooltip。
 8. 打开弹窗/Drawer 后 `Tab` 顺序与焦点没有被滚动条样式或 Tooltip 改变；`Esc` 关闭 Tooltip 时不误关弹窗（按组件既有 Esc 语义）。
+9. **UIC-3**：`Tab` 顺序为日期 → 单号 → 柜号 → 货主/客户 → 车号（如有）→ 筛选/视图/重置/查询；单号/柜号输入 `Enter` 触发一次查询；可访问名称为 `搜索入库单号`/`搜索出库单号`/`搜索柜号`；抽屉内无「柜号」字段且关闭回焦正常；chips 可键盘移除；旧 `keyword` URL 的 chip 可移除/重置清除。
 
 ### 4.3 无页面横向滚动检查
 
@@ -150,6 +200,7 @@
 - 表格内部横向滚动允许；页面级横向滚动必须为 0；侧栏与内容区合并后不得溢出；打开 Modal/Drawer 后页面级仍无横滚。
 - `tests/e2e/period-close.spec.ts` 等既有断言只作辅助，不能替代 1440/1280 视觉与量测证据。
 - 1280 下表格横向滚动必须可发现、可操作（不能只依赖长表底部不可达的滚动条）；若确为既有问题，登记 residual 并说明，不得以「有滚动条」结案。
+- **UIC-3**：入库/出库 `/inbound`、`/outbound` 在 1440×960 与 1280×800 下同样检查 `documentElement.scrollWidth <= clientWidth`，并额外确认 `.document-query-toolbar`/`[data-testid="list-filters"]` 内部 `scrollWidth <= clientWidth`（工具栏无横向滚动）；允许换行增加高度，不允许横向溢出或控件重叠；抽屉打开时页面级仍无横滚。
 
 ### 4.4 环境
 
@@ -185,7 +236,17 @@
 - 测试：`apps/web/tests/ui-consistency.test.ts`（新增）；`tests/e2e/{hover-tooltip,list-default-view,period-close,sidebar-ia,workbench-density}.spec.ts`。
 - docs：requirements（`c2cf894e`）改 `VISUAL_SPEC`、`WEB_UX_SPEC`、`LIST_DEFAULT_VIEW_SPEC`、`PAGE_REDESIGN_SPEC`、`UI_CONSISTENCY_ACCEPTANCE`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`；收口（本提交）改 `UI_CONSISTENCY_ACCEPTANCE`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC`、`WEB_UX_SPEC`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`。不改打印/计费文档。
 
-**明确不改**：`apps/api/**`、`packages/contracts/**`、`apps/api/migrations/**`、`docs/api/**`、`apps/web/config/routes.ts`、侧栏菜单数据、`apps/pda/**`、`apps/miniapp/**`、`apps/web/package.json`、`PRINT_SPEC.md`、`PRINT_DESIGN_PROPOSAL.md`、计费提案与任何 B9/计费产品代码；不改布局、列宽算法、查询/导出、权限、写链与业务口径。
+**原 UI 部分明确不改（UIC-3 例外见下）**：`apps/api/**`、`packages/contracts/**`、`apps/api/migrations/**`、`docs/api/**`、`apps/web/config/routes.ts`、侧栏菜单数据、`apps/pda/**`、`apps/miniapp/**`、`apps/web/package.json`、`PRINT_SPEC.md`、`PRINT_DESIGN_PROPOSAL.md`、计费提案与任何 B9/计费产品代码；不改布局、列宽算法、查询/导出、权限、写链与业务口径。
+
+**UIC-3 用户增补（同一批次，不单独开批；requirements 已回写，实现未开始）**：
+
+- **规范/验收 docs（t11 本提交）**：`UI_CONSISTENCY_PROPOSAL` §7、`WEB_UX_SPEC` §6.1/§14.19/§14.20/§11-42/修订记录、`VISUAL_SPEC` §9/§12-13、`LIST_DEFAULT_VIEW_SPEC` §13、`UI_CONSISTENCY_ACCEPTANCE`（本文件 §2.7/§3/§4/§5/§6/§11/§12）、`DECISION_LOG` UIC-3、`IMPLEMENTATION_PLAN` UI-CONSISTENCY、`PRODUCT_MASTER`；不改 `P21_SPEC`/`PAGE_REDESIGN_SPEC` 等历史规格文件（冲突处以 `WEB_UX_SPEC` §14.20 为准）。
+- **允许的实现文件（预计，以 diff 为准）**：
+  - 契约/API：`packages/contracts/src/web-list-query.ts`（入/出库查询 schema 增 `documentNo`）；`apps/api/src/features/web-lists/inbound.ts`（`documentNo` 只匹配 `r.receipt_no`）、`outbound.ts`（只匹配 `o.order_no`）、`openapi.ts`（描述）；`docs/api/openapi.json`/`ENDPOINTS.md`（`npm run openapi` 生成）；API 测试 `apps/api/tests/p21-list-search.test.ts`（扩展；如另拆定向文件须列明）。
+  - Web：`apps/web/src/features/inbound/list-filters.tsx`、`list-copy.ts`；`apps/web/src/features/outbound/list-filters.tsx`、`list-copy.ts`；`apps/web/src/components/BusinessList/{filters.tsx,document-conditions.tsx,filter-text.ts,view-entry.ts,document-toolbar.css}`（回填/chips/视图键/顶部布局）；`apps/web/src/features/web-lists/keys.ts` 如需类型调整；仅当保存/视图参数处理需要时才触及 `document-view-menu.tsx`/`list-view-toolbar.tsx`（`viewParams` 通用时应无需）。
+  - 测试：`tests/e2e/{web-lists,web-list-preferences,p21-container-w2,inbound-list,inbound-list-b,inbound-list-toolbar,document-list-filters,owner-filter,outbound,list-default-view}.spec.ts`（更新并新增断言）；`apps/web/tests/ui-consistency.test.ts`/`list-column-autoadd.test.ts` 等如涉及；不新增/改名 spec（如新增须先同步 `tests/e2e/impact-map.json`）。
+- **UIC-3 仍禁止**：迁移（保持 062/124 文件/62 组）、新路由/侧栏/权限点/角色、业务写链/库存/导出格式/报表明细/既有业务口径、打印/计费/PDA/小程序、UI 库/字体/依赖、全局主题；原 UI 范围的文件边界（除上列查询参数/契约/OpenAPI 与筛选链外）不变。
+- **实现顺序（UIC-3）**：requirements（t11，完成）→ 实现（UI-DEV）→ 独立验证/视觉审计（UI-VERIFY）→ 独立评审（UI-REVIEW，verdict=pass）→ 收口（UI-CLOSEOUT）；L3 并入本批最终候选一次执行，另行用户批准；`stock-details` 漂移已由 `c42e1ca2` 修复（13/13、`retries=0`、`workers=1`），非 L3，记录见 §11-1。
 
 **实现顺序**：requirements（t1，完成）→ 实现（t2 `92a8315a`，完成）→ 独立验证/视觉审计（t3 未通过 G-01/G-02 → t6 修复 `c43ab544` → t7 通过（历史）→ t8 修复 F-01…F-05 `9f1b721d`/`fb77cf94` → t10 对 `fb77cf94` 定向复验通过）→ 独立评审（t4 needs_revision → t9 pass）→ 收口（t5，本提交）。实现者未给自己签视觉/评审通过；发现超范围即停下报告。
 
@@ -202,9 +263,17 @@
 | 独立评审（第 2 轮） | UI-REVIEW（非实现者） | **pass（t9 @`fb77cf94`）** | `.local/ui-consistency-review-r2.md`：F-01…F-05 全部关闭，无新增 blocker/high/medium；仅评审结论，非 L3/验收 |
 | 收口 | UI-CLOSEOUT | **已完成（t5，本提交，docs-only）** | 本文件 §2/§6–§11、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC` §6、`WEB_UX_SPEC` §1.1/§9.2、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`；残余见 §11 |
 | 用户视觉验收 | 用户 | **通过（2026-12-19）** | 仅界面视觉；用户确认“界面视觉看看还行 同意通过”；不代表 L3、合并/推送、整体验收或生产验收 |
-| L3 / 合并 / 推送 / 生产验收 | — | **未执行 / 未授权 / 未进行** | 需用户明确批准；本批未跑完整 `npm run test`/完整 `npm run test:e2e`；未 merge/push/重建预览/应用迁移 |
+| `stock-details` 测试漂移修复 | UI-DEV（测试侧） | **已修复（2026-12-19，`c42e1ca2`；测试侧）** | `tests/e2e/stock-details.spec.ts:669/:741` 漂移；仅改该 spec 断言（范围标题精确等于 API 名称文案，保留不追加内部编码检查）；修复后 **13/13 通过（`retries=0`、`workers=1`）**；非 L3、非完整 E2E、不关闭 FL；详见 §11-1 |
+| UIC-3 requirements（用户增补，同批） | UI-SPEC | **已完成（2026-12-19，docs-only；t11，本提交）** | 本文件 §2.7/§3/§4/§5/§6/§11/§12、`WEB_UX_SPEC` §6.1/§14.19/§14.20/§11-42、`VISUAL_SPEC` §9/§12-13、`LIST_DEFAULT_VIEW_SPEC` §13、`UI_CONSISTENCY_PROPOSAL` §7、`DECISION_LOG` UIC-3、`IMPLEMENTATION_PLAN` UI-CONSISTENCY、`PRODUCT_MASTER` |
+| UIC-3 实现 | UI-DEV | 未开始 | — |
+| UIC-3 独立验证与视觉审计 | UI-VERIFY（非实现者） | 未开始 | — |
+| UIC-3 独立评审 | UI-REVIEW（非实现者） | 未开始（须 verdict=pass） | — |
+| UIC-3 收口 | UI-CLOSEOUT | 未开始 | — |
+| L3 / 合并 / 推送 / 生产验收 | — | **未执行 / 未授权 / 未进行** | 需用户明确批准；本批未跑完整 `npm run test`/完整 `npm run test:e2e`；未 merge/push/重建预览/应用迁移；**用户要求 UIC-3 增补并入本批最终候选一起跑 L3（一次完整 L3，另行用户批准）** |
 
 **收口结论（t5）**：S/T/K/V/I 矩阵已按 t7/t9/t10 及实现/评审证据逐项回填；最终字节 `fb77cf94` 有独立验证（t10）与独立评审（t9）绑定；无未关闭 blocker/high/medium；§11 为不阻断残余/未覆盖项。**本结论仅代表本批 L2 证据与收口文档完成，不构成 L3、不构成合并/推送授权、不构成整体验收或生产验收通过；用户 2026-12-19 的视觉验收仅针对界面视觉，另记于文首。**
+
+**UIC-3 增补说明（t11，docs-only）**：`stock-details` 测试漂移已由 `c42e1ca2` 修复（13/13、`retries=0`、`workers=1`），不再列为未修复残余，但该结果不是 L3、不关闭任何 FL、不替代最终候选完整 L3。UIC-3（入/出库单号与柜号拆分搜索）已回写规范与 D 矩阵（§2.7），实现/独立验证/评审未开始；历史 t9/t10/t5 结论仅绑定当时字节（`fb77cf94`），不绑定 `c42e1ca2` 或 UIC-3 未来实现；最终候选需在包含本批全部实现/测试 + UIC-3 + closeout docs 的 SHA 上执行一次完整 L3（另行用户批准），L3 未执行。
 
 ## 7. 实现、提交与文件范围
 
@@ -216,9 +285,11 @@
   - `9f1b721d` fix(web)：评审修复 F-01…F-05（t8）；
   - `fb77cf94` test(e2e)：sidebar-ia P22 测试时序修正（t8；实现/测试 HEAD）。
   - 收口提交：本提交（t5，仅 docs；产品/测试字节与 `fb77cf94` 相同）。
-- **最终实现 diff（`64d27f45..fb77cf94`，34 文件 / +1089 / −130）**：21 个 `apps/web/src`、6 个测试、7 个 requirements docs；无 API/契约/迁移/路由/权限/打印/计费/PDA/小程序/依赖改动。逐类清单见 §5；`git diff` 为权威。
+- `c42e1ca2` test(e2e)：修复 `stock-details.spec.ts:669/:741` 测试漂移（仅该 spec；13/13、`retries=0`、`workers=1`；非 L3；t11 基线 HEAD）。
+- **UIC-3 requirements 提交（t11，docs-only）**：本增补仅改本批 docs（`UI_CONSISTENCY_PROPOSAL`/`UI_CONSISTENCY_ACCEPTANCE`/`WEB_UX_SPEC`/`VISUAL_SPEC`/`LIST_DEFAULT_VIEW_SPEC`/`DECISION_LOG`/`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`）；UIC-3 实现/测试/契约/API 未开始。
+- **最终实现 diff（`64d27f45..fb77cf94`，34 文件 / +1089 / −130；历史收口字节）**：21 个 `apps/web/src`、6 个测试、7 个 requirements docs；无 API/契约/迁移/路由/权限/打印/计费/PDA/小程序/依赖改动。逐类清单见 §5；`git diff` 为权威。**UIC-3 增补实现不在该 diff 内（未开始）。**
 - **收口提交范围**：仅 `docs/UI_CONSISTENCY_ACCEPTANCE.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/VISUAL_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/PRODUCT_MASTER.md`、`docs/UI_CONSISTENCY_PROPOSAL.md`（其中 `WEB_UX_SPEC` 由队长在 t10 完成后明确要求一并同步侧栏表述）。
-- **状态**：收口前工作区干净；未合并/未推送/未重建预览/未应用迁移；L3 未执行。
+- **状态**：历史收口前工作区干净；t11 基线 HEAD `c42e1ca2`（测试修复），t11 仅追加 docs；未合并/未推送/未重建预览/未应用迁移；L3 未执行。
 
 ## 8. 验证命令、退出码与原始数字
 
@@ -235,7 +306,7 @@
 | 运行时探针 | `npx tsx .local/ui-consistency-round3-probe.mts`（headed Chrome，1440/1280） | 0 | **31 checks / 31 pass / 0 fail / 0 error**（F-01/F-02/F-04/T-05/K-01/G-01/G-02/chips） | `round3/logs/probe.log`、`round3/measurements.json` |
 | 截图补充 | `.local/probe-r3-shots.mts` | 0 | 4 张 Tooltip 可见态截图 | `round3/logs/probe-shots.log`、`round3/1440/*-tooltip-visible.png` |
 
-- **未执行**：完整 `npm run test`、完整 `npm run test:e2e`、L3、重试/放宽断言/sleep/fixme、merge/push、迁移；**未重跑 `stock-details.spec.ts`**（既有失败保留 t3/t7 冻结分类，本轮无新增失败需冻结）。验证后 `git status` 干净（HEAD `fb77cf94`）。
+- **未执行**：完整 `npm run test`、完整 `npm run test:e2e`、L3、重试/放宽断言/sleep/fixme、merge/push、迁移；**未重跑 `stock-details.spec.ts`**（既有失败保留 t3/t7 冻结分类，本轮无新增失败需冻结）。验证后 `git status` 干净（HEAD `fb77cf94`）。**该历史轮次未重跑；后续 `c42e1ca2` 已修复该测试漂移，单 spec 13/13 通过（`retries=0`、`workers=1`），见 §11-1/§12；不构成 L3。**
 - 探针首轮 6 条失败均为脚本假阳性（重复点击收起侧栏组、保存默认视图后名称期望、selection-bar 选择器/未溢出、客户图未溢出、搜索按钮 `.ant-input-search-button` 未命中），修正后 31/31；非产品缺陷。
 
 ### 8.2 评审复核（t9 @`fb77cf94`，只读/定向，不替代独立验证）
@@ -282,11 +353,12 @@
 | 第 3 轮（t10 @`fb77cf94`，收口门禁） | `round3/` | **12 张**：`inbound-default-view-sidebar`、`report-view-f01`、`owner-capability-disabled-tooltip`、`owner-capability-disabled-move-tooltip-visible`、`stock-customer-image`、`warehouse-detail-refresh`、`warehouse-refresh-tooltip-visible`、`warehouse-detail-search-tooltip`、`warehouse-search-tooltip-visible`、`product-detail-refresh`、`product-refresh-tooltip-visible`、`workbench-chips-hidden-scrollbar` | **3 张**：`inbound-default-view-sidebar`、`report-view-f01`、`workbench-chips-hidden-scrollbar` | F-01/F-02/F-04/T-05/K-01 运行时复核 + `measurements.json`、`logs/` |
 
 - 关键量测（round2/round3 `measurements.json`）：见 §8.1 与 §3 各矩阵行；README 见 `round2/README.md`、`round3/README.md`。
-- 失败证据：`round2/failure-stock-details/artifacts/`（trace/error-context/截图）、`round1/failure-stock-details/artifacts/`（历史）；未重试、未修改测试、未关闭任何 FL。
+- 失败证据：`round2/failure-stock-details/artifacts/`（trace/error-context/截图）、`round1/failure-stock-details/artifacts/`（历史）；未重试、未修改测试、未关闭任何 FL。**该 `stock-details` 漂移后续由 `c42e1ca2` 修复（13/13、`retries=0`、`workers=1`），证据保留为历史；非 L3。**
+- **UIC-3 增补（待实现）**：证据目录拟为 `.local/evidence/ui-consistency-split-search/`（1440×960/1280×800 顶部工具栏、抽屉、chips/旧 keyword、拆分搜索/AND、量测、命令日志；不进 Git）；当前尚未产出，不预写通过。
 
 ## 11. 残余与未覆盖项（不阻断；不写成已解决）
 
-1. **既有 `tests/e2e/stock-details.spec.ts:669/:741` 测试/夹具漂移**：`scripts/report-fixtures.ts` 仓库名 `报表合成仓 ${code}` 含编码（引入 `573317a8`）与断言（引入 `4fec31ac`）早于本批；t3/t7 冻结分类，t10 未重跑/未修改；非本批引入，不关任何 FL，不写全绿。建议单列后续修复。
+1. **`tests/e2e/stock-details.spec.ts:669/:741` 测试/夹具漂移 — 已修复（2026-12-19，`c42e1ca2`，测试侧；不再列为未修复残余）**：`scripts/report-fixtures.ts` 的仓库名 `报表合成仓 ${code}` 含编码（引入 `573317a8`）与旧断言 `not.toContainText(scopedWarehouseCode)`（引入 `4fec31ac`）冲突，早于本批；t3/t7 冻结分类、t10 未重跑的历史记录保留。`c42e1ca2` 仅改 `tests/e2e/stock-details.spec.ts`（断言范围标题精确等于 API 名称文案 `当前只看：仓库：… · 货主 1 个（KPI 与列表均按此范围统计）`，保留“不追加内部编码”的检查；不删断言、不放宽），修复后该 spec **13/13 通过（`retries=0`、`workers=1`）**。**这是测试侧定向修复结果，不是 L3、不是完整 E2E、不代表其它 spec 或全量通过，不关闭任何 FL；最终候选仍需一次完整 L3。**
 2. **第三方/既有提示残留**：ProForm 字段标签、antd Pagination/Select/Segmented 生成的既有原生 `title`；`features/outbound/plan-fields.tsx:295` 组件 `title` 与 `:322` hover-only Tooltip 图标按钮为既有、非本批 diff；`identity/account-menu.tsx:108` 账号名称始终提示为既有；均未在本批改动，建议后续一致性清理。
 3. **Firefox 未实跑**：`@supports not selector(::-webkit-scrollbar)` 降级块（含 picker 与 5 个内联容器）仅静态核对；可选项，未作为通过依据。
 4. **1280 表格横滚条位于表体底部**：480px 表体底部、首屏需约 90px 页面下滚可见（既有布局可发现性残余）；可达可操作，本批未改表体高度/位置，不宣称已优化。
@@ -296,10 +368,11 @@
 8. **截图未单独覆盖的场景**：出库长表未单独截图（`outbound-list` 4/4 通过，规则同一共享入口）；V-03 滚动条 hover 态未截图（见第 5 条）；Firefox 未截图（见第 3 条）。
 9. **未逐一重测的既有提示**：T-07 仅抽测入库原始状态 2 种与关账阻断禁用原因；T-08「+N」未单列运行时（本批未改相关组件，代码核对保留）；其余既有状态/禁用/业务说明提示组件本批未触及、未逐一重测。
 10. **测试时序修正（`fb77cf94`，sidebar-ia P22）**：旧写法在展开动画中滚到底导致 3/3 稳定失败，修正为等待 `scrollHeight` 稳定（`expect.poll`）后 3/3 通过；断言全部保留、无 sleep/retry/放宽，t8 ledger 与 t9 评审接受。已按团队规则说明（旧写法稳定失败、改动前后复现、调用方仅 sidebar-ia、未降覆盖）。
-11. **历史门禁绑定**：t7 的验证结论仅绑定 `c43ab544`，不得作为 `fb77cf94` 的验证证据；最终字节的验证门禁为 t10 @`fb77cf94`。`stock-details` 既有失败不在本批范围，未纳入本批通过/失败判定。
+11. **历史门禁绑定**：t7 的验证结论仅绑定 `c43ab544`，不得作为 `fb77cf94` 的验证证据；历史收口字节的验证门禁为 t10 @`fb77cf94`。该历史结论不绑定 `c42e1ca2` 或 UIC-3 未来实现；`stock-details` 的旧失败已由 `c42e1ca2` 修复并单 spec 13/13 通过（非 L3），本批最终候选（含 UIC-3 增补）上的完整 L3 仍未执行，需另行用户批准。
 
 ## 12. 修订记录
 
 - 2026-12-19（用户视觉验收）：用户查看 UI 证据后确认“界面视觉看看还行 同意通过”。仅界面视觉验收；未授权 L3、合并/推送、整体验收或生产验收；L3/合并/推送仍需用户明确批准。
 - 2026-12-19：创建本文件（UI-CONSISTENCY requirements 门禁，docs-only）。建立 S/T/K/V/I/G 验收矩阵、L0/构建/定向单测/定向 E2E/视觉证据命令、1440×960 与 1280×800 证据要求、键盘/Tooltip 检查、无页面横滚检查、禁止项与门禁回填区。未改产品代码/测试/迁移、未跑测试/构建/E2E、未合并/未推送。
 - 2026-12-19（t5 收口，docs-only）：按 t2/t6/t8 实现、t3（未通过）/t7（历史通过）/t10（`fb77cf94` 定向复验通过，L2 + aligned）、t4（needs_revision）/t9（`fb77cf94` pass）证据回填 §2 S/T/K/V/I/G 矩阵、§6 门禁状态、§7 提交与文件范围、§8 命令/退出码/原始数字、§9 设计审计与评审结论、§10 1440/1280 截图索引、§11 残余/未覆盖项；同步 `VISUAL_SPEC` §6 与 `WEB_UX_SPEC` §1.1/§9.2 侧栏表述为"侧栏真实滚动容器由共享入口直接应用同一套 6px/token 规则"，更新 `IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL` 状态与指针。**未执行 L3、未合并/推送/重建预览/应用迁移、未用户验收/生产验收；未改产品代码/测试/迁移/契约/路由/权限/打印与计费。**
+- 2026-12-19（t11，UIC-3 用户增补 requirements，docs-only）：新增 §2.7 D-01…D-16 接纳矩阵与 E-10…E-13 定向验证/证据命令；§1/§3/§4/§5/§6 增补 UIC-3 范围/边界例外（允许仅 `apps/api`/`packages/contracts` 查询参数/契约/OpenAPI 与相关测试；无迁移/路由/权限/写链）；§6 增补 `stock-details` 测试漂移已由 `c42e1ca2` 修复（13/13、`retries=0`、`workers=1`，非 L3）；§7/§8.1/§10/§11 据实更新该状态（不再列为未修复残余）并明确历史门禁仅绑定 `fb77cf94`、L3 仍待最终候选执行；同步 `UI_CONSISTENCY_PROPOSAL` §7、`WEB_UX_SPEC` §6.1/§14.19/§14.20/§11-42、`VISUAL_SPEC` §9/§12-13、`LIST_DEFAULT_VIEW_SPEC` §13、`DECISION_LOG` UIC-3、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`。**未改产品代码/测试/迁移，未跑测试/构建/E2E，未执行 L3、未合并/推送。**
