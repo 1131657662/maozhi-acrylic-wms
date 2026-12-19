@@ -13,7 +13,7 @@
 - `make-synthetic-fixtures.mjs`：生成 3 个仅合成的 v1.1.0 高精度夹具（不改旧 v1.0.0 文件）。
 - `validate-template-asset.mjs`、`validate-manifest.mjs`、`test-input-guards.mjs`、`validate-billing-workbook.mjs`、`lib/verify-workbook.mjs`。
 - `strict-recalc.mjs`：Windows 本地 LibreOffice 严格重算包装器；拒绝非 26.8.3.1 或 profile 未显式 `OOXMLRecalcMode=0`/`ODFRecalcMode=0`，记录版本、命令、退出码、输入/输出 hash；不修改原输入。
-- `run-reference-evidence.mjs`：生成/生成审计/严格重算/重算审计/负控/输入守卫一条龙，写 `evidence/`（小的脱敏 JSON 摘要）。
+- `run-reference-evidence.mjs`：生成/生成审计/严格重算/重算审计/负控/输入守卫一条龙，默认把小的脱敏 JSON 摘要写到 gitignored `.local/evidence/billing-excel-r2/evidence/`；验证证据不进 Git。
 - `tools/download-libreoffice.py`、`tools/configure-lo-profile.py`：固定 26.8.3.1 MSI SHA-256 下载到 `.local` 与隔离 profile 配置，供重跑；二进制不入 Git。
 
 ## 2. 最短运行
@@ -54,9 +54,9 @@ node scripts/billing-excel/run-reference-evidence.mjs `
   --workdir .local/evidence/billing-excel-r2/final --input-guards
 ```
 
-成功时 exit 0。产物：工作目录内 generated/recalculated/audits/strict-logs；仓库 `evidence/` 内 `verification-summary.json`、`negative-control.json`、`template-audit.json`、`manifest-audit.json`、`input-guards.json`、`strict-recalc-log.json`、`command-log.json`、`environment.json`。**only ExcelJS 直出 generated 是交付物；recalculated 是 LO 往返测试副本，不交付。**
+成功时 exit 0。产物均位于 gitignored `.local/evidence/billing-excel-r2/`：工作目录 `final/` 内 generated/recalculated/audits/strict-logs；证据摘要默认写 `evidence/` 内 `verification-summary.json`、`negative-control.json`、`template-audit.json`、`manifest-audit.json`、`input-guards.json`、`strict-recalc-log.json`、`command-log.json`、`environment.json`。**只保留 ExcelJS 直出的 generated 作为可交付合成输出；recalculated 是 LO 往返测试副本，不交付；验证 JSON 只留 `.local`。**
 
-当前最终证据摘要（实际见 JSON）：v1.1.0 三夹具 × export/stale 共 6 次生成审计、6 次 LO 严格重算；每夹具公式数 250/72/79（每模式合计 401，6 文件公式实例 802）；生成缓存不符 0、页面错误 0、格式错误 0；重算后与冻结期望不符 0、缺失/非数值缓存 0、残留哨兵 0；陈旧模式 401 个哨兵全部清除；故意将末条 `storage.raw_amount` 加 0.01 的负控在生成缓存仍正确时真实重算检出 11 个传播差异（含 raw 行、显示行、raw 小计、可见小计、汇总、最终应收/差额）。LO 往返副本的列宽/打印元数据改名等仅记录为 informational，不用于交付。
+当前最终证据摘要（实际见 `.local/evidence/billing-excel-r2/evidence/verification-summary.json`）：v1.1.0 三夹具 × export/stale 共 6 次生成审计、6 次 LO 严格重算；每夹具公式数 250/72/79（每模式合计 401，6 文件公式实例 802）；生成缓存不符 0、页面错误 0、格式错误 0；重算后与冻结期望不符 0、缺失/非数值缓存 0、残留哨兵 0；陈旧模式 401 个哨兵全部清除；故意将末条 `storage.raw_amount` 加 0.01 的负控在生成缓存仍正确时真实重算检出 11 个传播差异（含 raw 行、显示行、raw 小计、可见小计、汇总、最终应收/差额）。LO 往返副本的列宽/打印元数据改名等仅记录为 informational，不用于交付。仓库 `scripts/billing-excel/` 不含验证证据目录或 JSON 证据文件；历史 manifest 中的冻结 `evidenceDirectory` 字段是版本发布时元数据，不随本卫生修复改写，当前证据位置以本文和 `.local/evidence/billing-excel-r2/evidence/` 为准。
 
 ## 4. 产品接入边界
 

@@ -66,5 +66,5 @@ node scripts/billing-excel/generate-billing-workbook.mjs `
 
 ## 5. 验证状态与边界
 
-- 参考证据在 `scripts/billing-excel/evidence/`：v1.1.0 的 8 Sheet 模板审计、manifest/fixture hash、输入守卫、3 个合成夹具 × export/stale 的生成审计与 **LibreOffice 26.8.3.1 隔离严格 profile（`OOXMLRecalcMode=0`）**重算逐格比对、故意错误公式负控制。**v1.0.0 旧证据不替代 v1.1.0。**
+- 参考证据只在 gitignored `.local/evidence/billing-excel-r2/evidence/`（默认输出），不进 Git：v1.1.0 的 8 Sheet 模板审计、manifest/fixture hash、输入守卫、3 个合成夹具 × export/stale 的生成审计与 **LibreOffice 26.8.3.1 隔离严格 profile（`OOXMLRecalcMode=0`）**重算逐格比对、故意错误公式负控制。历史 manifest 内冻结的 `evidenceDirectory` 字段保留原发布元数据，不随证据迁移改写；本文件/脚本说明为当前证据位置。**v1.0.0 旧证据不替代 v1.1.0。**
 - **未完成/不宣称**：正版 Microsoft Excel 桌面未安装/未验证（用户接受 LO 严格 profile 为本批验收，后续可补）；未做产品 API/DB/UI/B9 或完整 L2/L3；未做 PDF 渲染/实体打印；模板为通用受控基础版本，货主绑定/发布审批/独立评审未签。任何“已通过/可交付”须独立验证评审与产品定向测试结论，本文仅参考实现证据。

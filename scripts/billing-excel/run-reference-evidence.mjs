@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
-const EVIDENCE = path.join(HERE, 'evidence');
+const EVIDENCE_REL = '.local/evidence/billing-excel-r2/evidence';
+const EVIDENCE = path.resolve(ROOT, EVIDENCE_REL);
 const args = {};
 for (let i = 2; i < process.argv.length; i += 1) {
   const key = process.argv[i].slice(2);
@@ -92,7 +93,7 @@ async function main() {
     scope: 'ExcelJS direct output is the deliverable; LO roundtrip copies are test-only and may rewrite metadata/width representation. Not API/DB/UI/B9/product acceptance.',
   };
   await fs.writeFile(path.join(EVIDENCE, 'environment.json'), JSON.stringify(environment, null, 2) + '\n', 'utf8');
-  process.stdout.write(JSON.stringify({ workdir: path.relative(ROOT, WORK).replace(/\\/g, '/'), aggregate: summary.aggregate, negativeControl: summary.negativeControl, evidence: 'scripts/billing-excel/evidence' }, null, 2) + '\n');
+  process.stdout.write(JSON.stringify({ workdir: path.relative(ROOT, WORK).replace(/\\/g, '/'), aggregate: summary.aggregate, negativeControl: summary.negativeControl, evidence: EVIDENCE_REL }, null, 2) + '\n');
 }
 
 main().catch((error) => { process.stderr.write(`${error.stack || error.message}\n`); process.exitCode = 1; });
