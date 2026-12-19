@@ -130,6 +130,30 @@ export default [
     component: './configuration/index',
   },
   {
+    path: '/billing/settlement',
+    name: '费用结算',
+    icon: 'calculator',
+    component: './billing/settlement',
+  },
+  {
+    path: '/billing/fees',
+    name: '附加费用',
+    icon: 'accountBook',
+    component: './billing/fees',
+  },
+  {
+    path: '/billing/invoices',
+    name: '费用单据',
+    icon: 'fileText',
+    component: './billing/invoices',
+  },
+  {
+    path: '/billing/settings',
+    name: '计费设置',
+    icon: 'setting',
+    component: './billing/settings',
+  },
+  {
     path: '/*',
     component: './404',
     layout: false,

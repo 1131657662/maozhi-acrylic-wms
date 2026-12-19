@@ -160,14 +160,14 @@ async function createOwner(page: Page, name: string): Promise<{ code: string; na
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
   test.setTimeout(90_000);
   const routes = readFileSync('apps/web/config/routes.ts', 'utf8');
-  // P12 后 40 path / 15 hideInMenu / 23 侧栏 / 报表 7 项；B9 新增 /print-config 后 41/15/24/7。
-  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(41);
+  // P12 后 40/15/23/7；B9 新增 /print-config 后 41/15/24/7；计费新增费用管理 4 项后 45/15/28/7。
+  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(45);
   expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(15);
 
   await page.goto('/inbound');
   const side = page.locator('aside.ant-layout-sider');
   await expect(side).toBeVisible({ timeout: 60_000 });
-  // P12-6：默认只展开当前组；打开报表分析后验证 7 个报表入口（总计 23 项由 routes 断言覆盖）。
+  // P12-6：默认只展开当前组；打开报表分析后验证 7 个报表入口（总计 28 项由 routes 断言与 sidebar-ia 覆盖）。
   await expect(side.locator('.ant-menu a:visible')).toHaveCount(2);
   const reports = side.getByText('报表分析', { exact: true });
   await expect(reports).toBeVisible();

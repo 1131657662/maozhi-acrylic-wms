@@ -8,7 +8,7 @@ const side = (page: Page) => page.locator('aside.ant-layout-sider');
 const menu = (page: Page) => side(page).locator('.ant-menu');
 const toggle = (page: Page) => side(page).locator('.sidebar-collapse-control');
 const groupTitle = (page: Page, name: string) => side(page).getByRole('menuitem', { name, exact: true });
-const groupTitles = ['总览', '出入库作业', '库存', '报表分析', '资料与配置', '系统管理'];
+const groupTitles = ['总览', '出入库作业', '库存', '费用管理', '报表分析', '资料与配置', '系统管理'];
 const itemHrefs = [
   '/',
   '/dashboard',
@@ -20,6 +20,10 @@ const itemHrefs = [
   '/stocktakes',
   '/cycle-counts',
   '/exceptions',
+  '/billing/settlement',
+  '/billing/fees',
+  '/billing/invoices',
+  '/billing/settings',
   '/reports/details',
   '/reports/stock-summary',
   '/reports/stock-ledger',
@@ -46,6 +50,10 @@ const itemIconClasses = [
   'anticon-audit',
   'anticon-schedule',
   'anticon-warning',
+  'anticon-calculator',
+  'anticon-account-book',
+  'anticon-file-done',
+  'anticon-setting',
   'anticon-profile',
   'anticon-bar-chart',
   'anticon-swap',
@@ -76,7 +84,7 @@ async function ensureGroupOpen(page: Page, name: string) {
   if (!(await openGroups(page)).includes(name)) await groupTitle(page, name).click();
 }
 
-test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标题不可跳转', async ({ page }) => {
+test('侧栏七组顺序、组内项顺序、默认只展开当前组且组标题不可跳转', async ({ page }) => {
   await page.goto('/inbound');
   await expect(side(page).locator('.sidebar-group-title')).toHaveText(groupTitles);
   await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(1);
@@ -97,7 +105,7 @@ test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标�
       .locator('a')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
   ).toEqual(itemHrefs);
-  // P22/B9：24 项各有语义图标（装饰性 aria-hidden），分组标题保持纯文字，文字不被图标挤压截断。
+  // P22/B9/计费：28 项各有语义图标（装饰性 aria-hidden），分组标题保持纯文字，文字不被图标挤压截断。
   const links = menu(page).locator('a');
   for (const [index, iconClass] of itemIconClasses.entries()) {
     const link = links.nth(index);
@@ -135,7 +143,7 @@ test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标�
   // 用户手动展开的组按登录身份持久化。
   await page.reload();
   await expect.poll(() => openGroups(page)).toEqual(groupTitles);
-  await expect(menu(page).locator('a:visible')).toHaveCount(24);
+  await expect(menu(page).locator('a:visible')).toHaveCount(28);
 });
 
 test('路由切换自动展开当前组，保留手动展开组', async ({ page }) => {
@@ -148,13 +156,13 @@ test('路由切换自动展开当前组，保留手动展开组', async ({ page 
   await expect(menu(page).getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
 });
 
-test('64px 折叠只显示六组图标，hover 浮层保留选项', async ({ page }) => {
+test('64px 折叠只显示七组图标，hover 浮层保留选项', async ({ page }) => {
   await page.goto('/inbound');
   await ensureGroupOpen(page, '库存');
   await toggle(page).click();
   await expect(side(page)).toHaveCSS('width', '64px');
-  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
-  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(7);
+  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(7);
   await expect(menu(page).locator('a:visible')).toHaveCount(0);
   await groupTitle(page, '库存').hover();
   const popup = page
@@ -270,9 +278,9 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
   // 仅当前组展开时菜单不溢出，不显示滚动提示。
   await expect(hint).toHaveCount(0);
   await expandRemainingGroups(page);
-  await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
-  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
-  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(24);
+  await expect(side(page).locator('.sidebar-group-title')).toHaveCount(7);
+  await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(7);
+  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(28);
   await expect(hint).toBeVisible();
   for (const [width, height] of [
     [1440, 960],
@@ -289,14 +297,14 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       expect(box.x).toBeGreaterThanOrEqual(sider.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(sider.x + sider.width + 1);
     }
-    // 24 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
+    // 28 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
     // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
     const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');
     await expect
       .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
       .toBe(true);
-    // 真实滚动容器（.ant-pro-sider-menu 的父 div）使用共享 6px/token 细滚动条；六组展开时 1440/1280 均溢出。
+    // 真实滚动容器（.ant-pro-sider-menu 的父 div）使用共享 6px/token 细滚动条；七组展开时 1440/1280 均溢出。
     // 先把指针移出侧栏（点击分组后指针停留在侧栏上会命中 thumb:hover），测量静置滑块 token 色。
     await page.mouse.move(0, 0);
     const sidebarScrollbar = await scrollRegion.evaluate((element) => {
@@ -358,14 +366,14 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
           };
         });
     });
-    expect(groups).toHaveLength(6);
+    expect(groups).toHaveLength(7);
     for (const [index, group] of groups.entries()) {
       expect(group.firstTop - group.titleBottom).toBeCloseTo(4, 0);
       if (index > 0) expect(group.titleTop - groups[index - 1].lastBottom).toBeCloseTo(8, 0);
     }
     // 折叠控制固定在 footer，不随菜单滚动，也不与最后一项重叠。
     const footerTop = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!.y;
-    expect(groups[5].lastBottom).toBeLessThanOrEqual(footerTop + 1);
+    expect(groups[6].lastBottom).toBeLessThanOrEqual(footerTop + 1);
     await expect(toggle(page)).toBeVisible();
     await scroller.evaluate((element) => {
       const parent = element.parentElement!;

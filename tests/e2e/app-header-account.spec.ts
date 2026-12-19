@@ -11,7 +11,7 @@ test('账号菜单键盘、退出确认与同页锚点焦点', async ({ page, id
   await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
   await collapse.click();
   await expect(side).toHaveCSS('width', '64px');
-  await expect(side.locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(side.locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(7);
   await expect(side.locator('.ant-menu a:visible')).toHaveCount(0);
   await collapse.click();
   await expect(side).toHaveCSS('width', '208px');

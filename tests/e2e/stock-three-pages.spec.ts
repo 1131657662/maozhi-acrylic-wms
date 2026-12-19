@@ -98,12 +98,12 @@ test.afterAll(async () => {
   }
 });
 
-test('P61 路由计数：41 path / 15 hideInMenu / 24 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
+test('P61 路由计数：45 path / 15 hideInMenu / 28 侧栏 / 报表 7 项，库存组 6 项且顺序固定', async ({ page }) => {
   const routes = await readFile('apps/web/config/routes.ts', 'utf8');
   const paths = [...routes.matchAll(/path: '([^']+)'/g)].map((match) => match[1]!);
   const hidden = [...routes.matchAll(/hideInMenu: true/g)].length;
   const reportPaths = paths.filter((path) => path.startsWith('/reports/'));
-  expect(paths).toHaveLength(41);
+  expect(paths).toHaveLength(45);
   expect(new Set(paths).size).toBe(paths.length);
   expect(hidden).toBe(15);
   expect(reportPaths).toEqual(
@@ -120,7 +120,7 @@ test('P61 路由计数：41 path / 15 hideInMenu / 24 侧栏 / 报表 7 项，�
   expect(reportPaths).toHaveLength(7);
   expect(paths).not.toContain('/stock/journal');
   expect(paths).toContain('/statements');
-  expect(paths.length - hidden - 2).toBe(24);
+  expect(paths.length - hidden - 2).toBe(28);
   for (const path of [
     '/stock',
     '/stock/query',
@@ -139,7 +139,7 @@ test('P61 路由计数：41 path / 15 hideInMenu / 24 侧栏 / 报表 7 项，�
   expect(start).toBeGreaterThanOrEqual(0);
   expect(hrefs.slice(start, start + INVENTORY_ITEMS.length)).toEqual(INVENTORY_ITEMS);
   await expect(page.locator('aside.ant-layout-sider a[href="/stock/journal"]')).toHaveCount(0);
-  // P12-6：默认只展开当前组，库存组 6 项；22/23 项计数由 routes 断言与 sidebar-ia 覆盖。
+  // P12-6：默认只展开当前组，库存组 6 项；28 项计数由 routes 断言与 sidebar-ia 覆盖。
   expect(hrefs).toHaveLength(INVENTORY_ITEMS.length);
   await expect(page.getByRole('heading', { name: '库存概览', exact: true })).toBeVisible();
 });
