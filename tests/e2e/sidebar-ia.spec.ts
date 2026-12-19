@@ -416,15 +416,17 @@ test('P22 滚动提示只在菜单实际溢出时出现', async ({ page }) => {
     element.scrollTop = 0;
   });
   await expect(hint).toBeVisible();
-  // 收起 7 项的「报表分析」后菜单不再溢出，提示随高度变化隐藏；折叠按钮仍固定在 footer。
+  // 计费新增「费用管理」后共 28 项：同时收起「报表分析」（7 项）与「费用管理」（4 项），菜单不再溢出，提示随高度变化隐藏；折叠按钮仍固定在 footer。
   await groupTitle(page, '报表分析').click();
+  await groupTitle(page, '费用管理').click();
   await expect
     .poll(() => scrollRegion.evaluate((element) => element.scrollHeight <= element.clientHeight + 1))
     .toBe(true);
   await expect(hint).toHaveCount(0);
   await expect(toggle(page)).toBeVisible();
-  // 再次展开后重新出现，且不造成页面横向滚动。
+  // 再次展开两组后重新出现，且不造成页面横向滚动。
   await groupTitle(page, '报表分析').click();
+  await groupTitle(page, '费用管理').click();
   await expect(hint).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

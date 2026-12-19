@@ -1,7 +1,7 @@
 {
   "schemaVersion": "billing-statement-print-template-1",
   "generatedAt": "2026-12-19",
-  "status": "计费账单 B9 扩展受控模板/数据合同（integration-ready；独立验证与本地隔离 Jimu 实导出待验证；不代表 B9-0/生产/实体套打通过）",
+  "status": "计费账单 B9 扩展受控模板/数据合同（本机隔离 Jimu 2.3.0 真 PDF/补打已验证；独立验证与 B9-0/生产/实体套打仍待门禁，不写通过）",
   "buttonKey": "billing.statement.print",
   "jobType": "billing_statement",
   "outputFormat": "pdf",
@@ -12,8 +12,8 @@
   "ownerBinding": "generic-controlled-template（货主专用版本可由受控发布流程另建；不在此清单伪造）",
   "template": {
     "file": "billing-statement.adapted.json",
-    "sha256": "d5302ceb02dc412a6380a967ac9854ca8319ef3cad76c08af1fea68f44378897",
-    "bytes": 23269,
+    "sha256": "5fee677249398f9c2368eec931f02fecb177f379824fcd02106d7f8a7acc4dcb",
+    "bytes": 24361,
     "schemaVersion": "b9-5-billing-template-1"
   },
   "readonlyViews": {
@@ -129,13 +129,31 @@
       "模板 JSON 可解析且 buttonKey/outputFormat=pdf",
       "SQL 仅SELECT受限视图且带 snapshot_key 过滤",
       "字段合同与 packages/contracts/src/print.ts 计费目录/快照投影一致",
-      "公开快照禁止内部备注/内部UUID/内部价格版本"
+      "公开快照禁止内部备注/内部UUID/内部价格版本",
+      "jimuReport 绑定 6 个数据集字段（含 EXTRA 5 字段与 WAREHOUSES 2 字段）"
     ],
-    "localJimu": "pending; B9-0 remains unpassed"
+    "localJimu": {
+      "status": "passed-in-isolated-local-jimu-2.3.0",
+      "evidence": [
+        ".local/evidence/billing-print/billing-print-results.json",
+        ".local/evidence/billing-print/billing-statement-real-jimu.pdf",
+        ".local/evidence/billing-print/billing-statement-reprint.pdf"
+      ],
+      "observed": {
+        "fieldsPassed": "41/41",
+        "templateValidation": "passed",
+        "publish": "200 OK (version v1, data contract billing_statement.v1 persisted)",
+        "taskType": "billing_statement",
+        "firstRealPdf": "58,766 bytes / 2 pages / %PDF- / invoiceNo+397.00+计费账单 title present / forbidden internal note 0",
+        "reprint": "202, succeeded, parent_job_id original, reprint_no 1, same template version; 58,930 bytes / 2 pages / forbidden 0",
+        "datasetsFrozen": 6
+      },
+      "note": "t9 旧验证脚本的 B6/B13/B16 断言按旧发布响应结构/旧数据集数/旧文件 sha 字段，实际 200/成功/6 数据集已观察；B21-24 旧脚本假设 Jimu 停机时仍 202 建任务，而当前产品按指纹检查返回 502 不建任务，未改产品语义。正式门禁由验证组独立重跑。"
+    }
   },
   "remainingBoundaries": [
-    "Jimu外部只读库视图由部署方执行，本仓库不自动建视图",
-    "真实本地隔离 Jimu PDF 实导出与独立验证待完成",
-    "生产与实体套打不在本批通过范围"
+    "Jimu 外部只读库视图由部署方执行，本仓库不自动建视图",
+    "真实生产部署/登录/模板录入与实体套打不在本批通过范围",
+    "B9-0 仍未通过"
   ]
 }

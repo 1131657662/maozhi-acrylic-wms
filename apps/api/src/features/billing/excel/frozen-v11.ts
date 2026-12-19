@@ -137,16 +137,20 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
     const surcharge = { rows: surchargeRows, rawSubtotal: formatD(groupSurchargeRaw, 10), subtotal: fixed(sum(surchargeRows, 'amount'), 2) };
     const containerRows: Array<Record<string, unknown>> = [];
     for (const row of containerAll.filter((r) => r.warehouseName === warehouseName && r.month === month)) {
-      const normalized = String(row.normalizedContainerNo ?? '');
-      if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(normalized)) gap(`装柜费柜号“${normalized}”含受控模板不允许的字符`);
+      const billedKey = String(row.normalizedContainerNo ?? '');
+      // 计费规范化键保留业务内部空格语义；公式核对模板按 ISO 字母数字/连字符核对键输出，去掉空白并在 note 保留原始业务柜号。
+      const normalized = billedKey.replace(/\s+/g, '');
+      if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(normalized)) gap(`装柜费柜号“${billedKey}”无法规范化为受控核对键`);
       const q = tonnes4(row.quantity, '装柜数量'); const p = price6(row.unitPrice, '装柜单价');
       const amount = money2(row.amount, '装柜金额', false);
       if (fixed(mulD(parseDec(q), parseDec(p)), 2) !== amount) gap('装柜费公式与冻结金额不一致');
       const participants = (Array.isArray(row.participatingWarehouseNames) ? row.participatingWarehouseNames : []).map((x: unknown) => safeText(x, 120));
       if (!participants.length || new Set(participants).size !== participants.length || !participants.includes(warehouseName)) gap('装柜费参与仓清单不合法');
+      const businessNo = row.businessContainerNo == null ? billedKey : String(row.businessContainerNo);
+      const noteText = `${safeText(row.note ?? '', 200, '')}${businessNo !== normalized ? `${row.note ? '；' : ''}业务柜号：${safeText(businessNo, 80)}` : ''}`;
       containerRows.push({ normalizedContainerNo: normalized, containerType: row.containerType === 'small' ? 'small' : 'large',
         businessDate: String(row.businessDate), quantity: q, unitPrice: p, amount, chargeWarehouseName: warehouseName,
-        participatingWarehouseNames: participants, note: safeText(row.note ?? '', 300, '') });
+        participatingWarehouseNames: participants, note: safeText(noteText, 300, '') });
     }
     const containerFee = { rows: containerRows, subtotal: fixed(sum(containerRows, 'amount'), 2) };
     const storageMode = packageRows.length ? 'package' : 'ton_day';

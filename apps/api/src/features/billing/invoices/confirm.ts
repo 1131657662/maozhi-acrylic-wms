@@ -7,7 +7,7 @@ import { hash } from '../../../shared/hash.ts';
 import { requireAdmin } from '../guards.ts';
 import { billingCurrentMonth, utcNowSql } from '../clock.ts';
 import { assertCompleteMonths, monthRange } from '../calendar.ts';
-import { nextSequence, idempotentTx } from '../command.ts';
+import { nextSequence, idempotent } from '../command.ts';
 import { formatD, parseDec } from '../decimal.ts';
 import { calculateBilling } from '../calc/engine.ts';
 import { collectContainerUnits } from '../containers/collect.ts';
@@ -25,7 +25,7 @@ export function sanitizeDetails(details: {
     storageDetails: pick(details.storageDetails, ['date', 'month', 'warehouseName', 'productName', 'productModel', 'openingTonnes', 'inboundTonnes', 'outboundTonnes', 'closingTonnes', 'billableTonDays', 'storedDays', 'unitPrice', 'amount']),
     handlingDetails: pick(details.handlingDetails, ['date', 'month', 'warehouseName', 'productName', 'productModel', 'documentNo', 'itemName', 'direction', 'tonnes', 'unitPrice', 'amount', 'note']),
     surchargeDetails: pick(details.surchargeDetails, ['month', 'warehouseName', 'occurredOn', 'name', 'mode', 'basis', 'quantity', 'unit', 'unitPrice', 'amount', 'note']),
-    containerDetails: pick(details.containerDetails ?? [], ['month', 'warehouseName', 'normalizedContainerNo', 'containerType', 'businessDate', 'quantity', 'unitPrice', 'amount', 'participatingWarehouseNames', 'note']),
+    containerDetails: pick(details.containerDetails ?? [], ['month', 'warehouseName', 'normalizedContainerNo', 'businessContainerNo', 'containerType', 'businessDate', 'quantity', 'unitPrice', 'amount', 'participatingWarehouseNames', 'note']),
   };
 }
 function sourceKeyForWarehouseMonth(ownerCode: string, warehouseCode: string, month: string) {
@@ -42,7 +42,7 @@ interface PersistContext {
 async function ensureSourceFree(tx: Database, type: string, key: string, ownInvoiceId: string, ownAllowed = false) {
   const existing = await tx.get(
     `SELECT l.invoice_id AS invoiceId,i.invoice_no AS invoiceNo FROM billing_invoice_source_links l
-     JOIN billing_invoices i ON i.id=l.invoice_id WHERE l.source_type=? AND l.source_key=? AND l.active=1 LIMIT 1`,
+     JOIN billing_invoices i ON i.id=l.invoice_id WHERE l.source_type=? AND l.source_key=? AND l.active=1 LIMIT 1 FOR UPDATE`,
     [type, key]);
   if (existing && !(ownAllowed && String(existing.invoiceId) === ownInvoiceId))
     throw new AppError('BILLING_SOURCE_OCCUPIED', `来源已被费用单 ${String(existing.invoiceNo)} 占用，不能重复出账；请查看原单或走更正`, 409,
@@ -95,9 +95,24 @@ export async function insertConfirmedInvoice(ctx: PersistContext) {
      VALUES(?,?,?,?,?)`, [invoiceId, JSON.stringify(internalSnapshot), JSON.stringify(publicSnapshot), snapshotHash, now]);
   const link = async (type: string, key: string, lineNo?: number) => {
     await ensureSourceFree(tx, type, key, invoiceId);
-    await tx.run(
-      `INSERT INTO billing_invoice_source_links(id,invoice_id,invoice_line_id,source_type,source_key,active,created_at)
-       VALUES(?,?,?,?,?,1,?)`, [randomUUID(), invoiceId, lineNo == null ? null : lineIds.get(lineNo) ?? null, type, key, now]);
+    try {
+      await tx.run(
+        `INSERT INTO billing_invoice_source_links(id,invoice_id,invoice_line_id,source_type,source_key,active,created_at)
+         VALUES(?,?,?,?,?,1,?)`, [randomUUID(), invoiceId, lineNo == null ? null : lineIds.get(lineNo) ?? null, type, key, now]);
+    } catch (error) {
+      const code = (error as { code?: string; errno?: number }).code;
+      const errno = (error as { errno?: number }).errno;
+      if (code === 'ER_DUP_ENTRY' || errno === 1062) {
+        const existing = await tx.get(
+          `SELECT l.invoice_id AS invoiceId,i.invoice_no AS invoiceNo FROM billing_invoice_source_links l
+           JOIN billing_invoices i ON i.id=l.invoice_id WHERE l.source_type=? AND l.source_key=? AND l.active=1 LIMIT 1 FOR UPDATE`,
+          [type, key]);
+        throw new AppError('BILLING_SOURCE_OCCUPIED',
+          existing ? `来源已被费用单 ${String(existing.invoiceNo)} 占用，不能重复出账；请查看原单或走更正` : '来源已被其他费用单占用，不能重复出账；请刷新后重试', 409,
+          existing ? { invoiceId: String(existing.invoiceId), invoiceNo: String(existing.invoiceNo) } : null);
+      }
+      throw error;
+    }
   };
   for (const warehouseCode of warehouseCodes)
     for (const month of monthRange(ctx.fromMonth, ctx.toMonth))
@@ -120,17 +135,26 @@ export async function confirmInvoices(db: Database, raw: unknown, key: string, a
   requireAdmin(actor);
   const input = billingInvoiceConfirmSchema.parse(raw);
   assertCompleteMonths(input.fromMonth, input.toMonth, billingCurrentMonth());
-  return idempotentTx(db, 'billing.invoice.confirm', key, input, actor, async (tx) => {
+  return db.transaction(async (tx) => {
     const locked = await tx.acquireNamedLock(`billing:owner:${input.ownerCode}`, 5);
     if (!locked) throw new AppError('BILLING_OWNER_BUSY', '该货主正在执行出账/更正，请稍后重试', 409);
+    // 先取得货主串行锁，再做任何一致性读：保证等待者的 REPEATABLE READ 快照晚于前一笔提交。
+    return idempotent(tx, 'billing.invoice.confirm', key, input, actor, async () => {
     const calc = await calculateBilling(tx, { ...input, allowedInvoiceId: null });
     const selected = calc.selected;
+    const occupiedBeforeDigest = selected.anomalies.find((a) => a.severity === 'blocking' && a.invoiceId && a.invoiceNo);
+    if (occupiedBeforeDigest)
+      throw new AppError(occupiedBeforeDigest.code, occupiedBeforeDigest.message, 409,
+        { invoiceId: occupiedBeforeDigest.invoiceId, invoiceNo: occupiedBeforeDigest.invoiceNo,
+          anomalies: selected.anomalies.filter((a) => a.severity === 'blocking').slice(0, 50) });
     if (selected.digest !== input.previewDigest)
       throw new AppError('BILLING_PREVIEW_STALE', '计费依据已变化，请重新试算后再确认', 409);
     if (!selected.canConfirm) {
       const blocking = selected.anomalies.filter((a) => a.severity === 'blocking');
+      const occupied = blocking.find((a) => a.invoiceId && a.invoiceNo);
       throw new AppError(blocking[0]?.code ?? 'BILLING_CONFIRM_BLOCKED', blocking[0]?.message ?? '存在阻断异常，不能确认出账', 409,
-        { anomalies: blocking.slice(0, 50) });
+        occupied ? { invoiceId: occupied.invoiceId, invoiceNo: occupied.invoiceNo, anomalies: blocking.slice(0, 50) }
+          : { anomalies: blocking.slice(0, 50) });
     }
     const now = utcNowSql();
     const units = await collectContainerUnits(tx, { ownerCode: input.ownerCode });
@@ -163,5 +187,6 @@ export async function confirmInvoices(db: Database, raw: unknown, key: string, a
       });
     }
     return { invoices: results, totalReceivable: selected.totals.finalReceivable, confirmedAt: isoOf(now), previewDigest: input.previewDigest };
+    });
   });
 }

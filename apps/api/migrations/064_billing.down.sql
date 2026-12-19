@@ -20,3 +20,6 @@ DROP TABLE billing_number_sequences;
 ALTER TABLE outbound_trips
   DROP CHECK outbound_trips_container_type_chk,
   DROP COLUMN container_type;
+ALTER TABLE print_job_items
+  DROP CHECK print_job_item_type_chk,
+  ADD CONSTRAINT print_job_item_type_chk CHECK(item_type IN ('inbound','outbound','outbound_trip','outbound_task','report','statement'));

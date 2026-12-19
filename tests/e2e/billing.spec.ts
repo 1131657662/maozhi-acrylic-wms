@@ -32,7 +32,7 @@ test('BILL-WEB 四入口：独立「费用管理」侧栏组 4 项、标题/面�
   for (const item of ['费用结算', '附加费用', '费用单据', '计费设置']) {
     await expect(side(page).getByRole('link', { name: item, exact: true })).toBeVisible();
   }
-  await expect(page.locator('.ant-breadcrumb')).toContainText('费用管理');
+  await expect(page.getByRole('navigation', { name: '面包屑' })).toContainText('费用管理');
   await expect(side(page).getByRole('link', { name: '费用结算', exact: true }).locator('.sidebar-item-icon')).toHaveCount(1);
   for (const item of BILLING_PAGES) {
     await page.goto(item.path);
@@ -71,13 +71,14 @@ test('BILL-WEB 附加费用登记抽屉与费用单据无额外主操作', async
   await expect(create).toBeEnabled();
   await create.click();
   await expect(page.locator('.ant-drawer-title')).toContainText('记一笔费用');
-  const drawer = page.locator('.ant-drawer-content').filter({ hasText: '记一笔费用' });
+  const drawer = page.getByRole('dialog').filter({ hasText: '记一笔费用' });
   await expect(drawer.getByText('归属与发生')).toBeVisible();
   await expect(drawer.getByText('事项', { exact: true })).toBeVisible();
   await expect(drawer.getByText('金额', { exact: true })).toBeVisible();
   await expect(drawer.getByText('说明', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.local/evidence/billing-visual/billing-fees-drawer-1440.png', animations: 'disabled' });
-  await drawer.getByRole('button', { name: '取消', exact: true }).click();
+  // Ant Design 会在两个中文字符按钮文案间插入空格，按可见可访问名称匹配「取 消」。
+  await drawer.getByRole('button', { name: /^取\s*消$/ }).click();
   await expect(page.locator('.ant-drawer-open')).toHaveCount(0);
 
   await page.goto('/billing/invoices');
@@ -92,15 +93,16 @@ test('BILL-WEB 计费设置：未选货主不可保存、选货主后七区块�
   await expect(page.getByTestId('billing-settings-page')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('settings-save')).toBeDisabled();
   await pickFirstActiveOwner(page);
+  const settingsNav = page.getByRole('navigation', { name: '设置项' });
   for (const section of ['仓库计费', '总览', '装卸费', '装柜费', '附加费用', '开账基线', '变更记录']) {
-    await expect(page.getByRole('menuitem', { name: section, exact: true })).toBeVisible();
+    await expect(settingsNav.getByRole('menuitem', { name: section, exact: true })).toBeVisible();
   }
-  await page.getByRole('menuitem', { name: '开账基线', exact: true }).click();
+  await settingsNav.getByRole('menuitem', { name: '开账基线', exact: true }).click();
   await expect(page.getByTestId('baseline-status-strip')).toBeVisible();
   await expect(page.getByText('开账基准日为 2027-01-01').first()).toBeVisible();
   await expect(page.getByTestId('settings-save')).toBeDisabled();
   await page.screenshot({ path: '.local/evidence/billing-visual/billing-settings-baseline-1440.png', animations: 'disabled' });
-  await page.getByRole('menuitem', { name: '总览', exact: true }).click();
+  await settingsNav.getByRole('menuitem', { name: '总览', exact: true }).click();
   await expect(page.getByTestId('settings-overview')).toBeVisible();
   await expect(page.getByTestId('settings-save')).toBeDisabled();
 });

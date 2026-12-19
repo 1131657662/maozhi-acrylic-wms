@@ -5,6 +5,11 @@ ALTER TABLE outbound_trips
   ADD COLUMN container_type VARCHAR(16) NULL AFTER container_no,
   ADD CONSTRAINT outbound_trips_container_type_chk CHECK(container_type IS NULL OR container_type IN ('large','small'));
 
+-- B9 打印任务子项类型扩展：只扩展现有 CHECK 值域以承载计费账单独立任务类型，不改打印表其它结构/数据。
+ALTER TABLE print_job_items
+  DROP CHECK print_job_item_type_chk,
+  ADD CONSTRAINT print_job_item_type_chk CHECK(item_type IN ('inbound','outbound','outbound_trip','outbound_task','report','statement','billing_statement'));
+
 CREATE TABLE billing_number_sequences (
   kind VARCHAR(24) PRIMARY KEY,
   last_no INT UNSIGNED NOT NULL DEFAULT 0

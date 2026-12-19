@@ -27,6 +27,8 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await billingReady(c.db), true);
     for (const table of BILLING_TABLES) assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 必须存在`);
     assert.ok(await c.db.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
+    const checkUp = await c.db.get("SELECT CHECK_CLAUSE AS clause FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME='print_job_item_type_chk'");
+    assert.match(String(checkUp?.clause ?? ''), /billing_statement/);
     assert.equal((await c.db.get("SELECT state FROM schema_migrations WHERE id='064_billing'"))?.state, 'applied');
     assert.equal(await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id LIKE '065_%'").then((r) => Number(r?.n)), 0);
     assert.deepEqual(await fingerprint(c.db), before);
@@ -35,6 +37,8 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await billingReady(c.db), false);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"), undefined);
     assert.equal(await c.db.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"), undefined);
+    const checkDown = await c.db.get("SELECT CHECK_CLAUSE AS clause FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME='print_job_item_type_chk'");
+    assert.ok(checkDown && !String(checkDown.clause).includes('billing_statement'));
     assert.deepEqual(await fingerprint(c.db), before);
     await migrateUp(c.db);
     assert.equal(await billingReady(c.db), true);

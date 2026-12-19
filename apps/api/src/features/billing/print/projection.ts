@@ -46,11 +46,22 @@ export async function buildBillingStatementSnapshot(db: Database, invoiceId: str
     项目: '包库月租', 单据编号: '—', 数量: String(row.quantity ?? ''), 单位: String(row.unit ?? '月'),
     单价: row.unitPrice == null ? '—' : String(row.unitPrice), 金额: String(row.amount ?? '0.00'), 说明: '随单收租',
   });
-  for (const row of Array.isArray(pub.summary) ? pub.summary.filter((x: any) => String(x.feeItem) === 'container_fee') : []) details.push({
-    仓库名称: String(row.warehouseName ?? ''), 月份: String(row.month ?? ''), 业务日期: '—', 明细类型: '装柜费',
-    项目: '装柜费', 单据编号: '—', 数量: String(row.quantity ?? ''), 单位: String(row.unit ?? '柜'),
-    单价: row.unitPrice == null ? '—' : String(row.unitPrice), 金额: String(row.amount ?? '0.00'), 说明: '按柜型单次计费',
-  });
+  const containerDetails = Array.isArray(pub.details?.containerDetails) ? pub.details.containerDetails : [];
+  if (containerDetails.length) {
+    for (const row of containerDetails) details.push({
+      仓库名称: String(row.warehouseName ?? ''), 月份: String(row.month ?? ''), 业务日期: String(row.businessDate ?? '—'),
+      明细类型: row.containerType === 'small' ? '装柜费（小柜）' : '装柜费（大柜）',
+      项目: `柜号 ${String(row.businessContainerNo ?? row.normalizedContainerNo ?? '')}`, 单据编号: String(row.normalizedContainerNo ?? '—'),
+      数量: String(row.quantity ?? '1.0000'), 单位: '柜', 单价: row.unitPrice == null ? '—' : String(row.unitPrice),
+      金额: String(row.amount ?? '0.00'), 说明: `收费仓 ${String(row.warehouseName ?? '')}；参与仓 ${(Array.isArray(row.participatingWarehouseNames) ? row.participatingWarehouseNames : []).join('、')}`,
+    });
+  } else {
+    for (const row of Array.isArray(pub.summary) ? pub.summary.filter((x: any) => String(x.feeItem) === 'container_fee') : []) details.push({
+      仓库名称: String(row.warehouseName ?? ''), 月份: String(row.month ?? ''), 业务日期: '—', 明细类型: '装柜费',
+      项目: '装柜费', 单据编号: '—', 数量: String(row.quantity ?? ''), 单位: String(row.unit ?? '柜'),
+      单价: row.unitPrice == null ? '—' : String(row.unitPrice), 金额: String(row.amount ?? '0.00'), 说明: '按柜型单次计费',
+    });
+  }
   for (const row of (Array.isArray(pub.details?.surchargeDetails) ? pub.details.surchargeDetails : [])) details.push({
     仓库名称: String(row.warehouseName ?? ''), 月份: String(row.month ?? ''), 业务日期: String(row.occurredOn ?? '—'),
     明细类型: row.mode === 'quantity_price' ? '数量×单价附加费' : '直接金额附加费', 项目: String(row.name ?? ''),

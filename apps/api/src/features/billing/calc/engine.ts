@@ -134,6 +134,8 @@ export async function calculateBilling(tx: Database, params: CalcParams) {
     if (String(link.invoiceId) === params.allowedInvoiceId) continue;
     const parts = String(link.sourceKey).split('|');
     const wh = parts[1] ?? '', month = parts[2] ?? '';
+    // 更正只重算本单链的仓库范围；同货主同月其他分仓账单是兄弟单，不是本单范围冲突。
+    if (params.allowedInvoiceId && params.warehouseCodes?.length && !params.warehouseCodes.includes(wh)) continue;
     if (month >= params.fromMonth && month <= params.toMonth) {
       addDedupe(anomalies, seen, { code: 'BILLING_RANGE_ALREADY_BILLED', severity: 'blocking',
         message: `仓库 ${meta.warehouses.get(wh)?.name ?? wh} ${month} 已出账（${String(link.invoiceNo)}），不能重复确认；请查看原单或发起更正`,
@@ -334,6 +336,7 @@ async function computeVariant(
       sourceRef: { containerChargeId: unit.id, normalizedContainerNo: unit.normalizedContainerNo, businessDate: unit.businessDate, tripIds: unit.trips.map((t) => t.tripId) } });
     containerDetails.push({ warehouseCode: unit.chargedWarehouseCode, warehouseName: whName ?? unit.chargedWarehouseCode,
       month, normalizedContainerNo: unit.normalizedContainerNo, containerType: unit.containerType,
+      businessContainerNo: unit.containerNos[0] ?? unit.normalizedContainerNo,
       businessDate: unit.businessDate, quantity: '1.0000', unitPrice: price.unitPrice,
       amount: formatD(amount, 2), participatingWarehouseNames: unit.warehouses.map((w) => w.warehouseName).sort(),
       note: '' });

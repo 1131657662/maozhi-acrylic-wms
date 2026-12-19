@@ -48,6 +48,8 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     const before = await fingerprint();
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空表、旧库无 P24 字段）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
@@ -65,6 +67,8 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     assert.deepEqual(await fingerprint(), before);
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    assert.ok(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"));
     assert.deepEqual(await fingerprint(), before);
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));
     console.log('P52_CHAIN down_up=ok previous_migrations=kept stock_journal_docs_unchanged=ok');

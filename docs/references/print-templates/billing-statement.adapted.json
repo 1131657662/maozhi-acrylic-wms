@@ -663,6 +663,53 @@
           }
         }
       },
+      "18": {
+        "cells": {
+          "1": {
+            "text": "附加费用/调整公开明细"
+          }
+        },
+        "height": 22
+      },
+      "19": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_BILLING_EXTRA.原发生日}"
+          },
+          "2": {
+            "text": "#{WMS_PRINT_BILLING_EXTRA.归属月}"
+          },
+          "3": {
+            "text": "#{WMS_PRINT_BILLING_EXTRA.名称}"
+          },
+          "4": {
+            "text": "#{WMS_PRINT_BILLING_EXTRA.对外说明}"
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_EXTRA.金额}"
+          }
+        },
+        "height": 22
+      },
+      "20": {
+        "cells": {
+          "1": {
+            "text": "合并账单仓库小计"
+          }
+        },
+        "height": 22
+      },
+      "21": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_BILLING_WAREHOUSES.仓库名称}"
+          },
+          "2": {
+            "text": "#{WMS_PRINT_BILLING_WAREHOUSES.小计金额}"
+          }
+        },
+        "height": 22
+      },
       "len": 160
     },
     "merges": [

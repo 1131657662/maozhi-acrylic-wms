@@ -51,4 +51,6 @@ export async function guardBillingDown(connection: Database): Promise<void> {
   }
   if (await connection.get('SELECT 1 AS hit FROM outbound_trips WHERE container_type IS NOT NULL LIMIT 1'))
     throw new Error('拒绝回退：出库趟次已填写实际柜型，禁止删除柜型列');
+  if (await connection.get("SELECT 1 AS hit FROM print_job_items WHERE item_type='billing_statement' LIMIT 1"))
+    throw new Error('拒绝回退：已有计费账单打印任务记录，禁止收窄打印子项类型值域');
 }
