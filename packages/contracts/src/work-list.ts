@@ -290,6 +290,10 @@ export type WorkListSession = z.infer<typeof workListSessionSchema>;
  * - 客户端入页先读 work-list 冻结 sessionId + 当前趟 tripId + 该趟车号，写入时带回；
  * - 服务端写事务内要求「当前活动趟存在且 id/车号与 expected 一致」，否则 409 WORK_TRIP_CHANGED，
  *   不创建/不修改任何作业项；
+ * - P13-WX R4（§10.1）：写事务内先按原 actor+scope+Idempotency-Key 重放/核对——同键同正文命中
+ *   直接返回原结果（不再校验 guard）；同键不同正文 409 IDEMPOTENCY_CONFLICT（data=null）；
+ *   仅当查无原命令记录时才校验 guard，拒绝时 409 WORK_TRIP_CHANGED 的 data 带
+ *   idempotencyChecked:true（已核对原 key 无记录、原请求未执行）；
  * - 旧调用两端都不带 → 保持原兼容规则（不校验 guard，按原活动趟/会话规则处理，PDA/旧 Web 测试不受影响）；
  * - 只带其中一个 → 422 校验失败（schema 拒绝，提示须成对提供）。
  */

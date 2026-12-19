@@ -56,16 +56,47 @@ interface Context {
  * P13-WX R3（§9.3）：原趟 guard（成对提供）。
  * 两端都未提供 = 旧调用兼容（不校验，保持原活动趟/会话规则）；
  * 两端都提供 = 写事务内要求当前活动趟 id 与车号均与 expected 一致，否则 409 WORK_TRIP_CHANGED 且不写任何作业项。
+ * P13-WX R4（§10.1）：guard 在 replayCommand 之后执行；原请求已执行（同键同正文）时直接重放原结果，
+ * 不再用当前趟覆盖原结果；只有已按原 key 查过且无既有命令记录时，WORK_TRIP_CHANGED 才带
+ * data.idempotencyChecked:true 作为“服务端明确拒绝且原请求未执行”的凭据。
  */
 export interface WorkTripGuard {
   expectedTripId?: string;
   expectedTripVehicleNo?: string;
 }
+
+/**
+ * “已在同一写事务内按原 actor+scope+idempotencyKey 查过 idempotent_commands 且无既有记录”的证明。
+ * 只能由 replayOrProve() 在 replayCommand 未命中后产生；assertWorkTripGuard 要求显式传入，
+ * 避免未来调用点在未完成 replay/lookup 前误返回 idempotencyChecked:true。
+ */
+export interface WorkTripGuardProof {
+  readonly idempotencyChecked: true;
+}
+
+/**
+ * replay-first（§10.1）：同键同正文命中返回原结果；同键不同正文由 replayCommand 抛 IDEMPOTENCY_CONFLICT
+ * （不得被 guard 覆盖）；仅未命中时返回证明，供随后的原趟 guard 在拒绝时附带未执行证据。
+ */
+async function replayOrProve<T>(
+  db: Database,
+  scope: string,
+  key: string,
+  payload: unknown,
+  actor: Actor,
+  schema: z.ZodType<T>,
+): Promise<{ hit: true; result: T } | { hit: false; proof: WorkTripGuardProof }> {
+  const previous = await replayCommand(db, scope, key, payload, actor, schema);
+  if (previous !== undefined) return { hit: true, result: previous };
+  return { hit: false, proof: { idempotencyChecked: true } };
+}
+
 export async function assertWorkTripGuard(
   db: Database,
   orderId: string,
   guard: WorkTripGuard,
   sessionId: string | null,
+  proof: WorkTripGuardProof,
 ): Promise<void> {
   if (guard.expectedTripId === undefined || guard.expectedTripVehicleNo === undefined) return;
   const active = (await p51Ready(db)) ? await activeTrip(db, orderId) : null;
@@ -77,6 +108,7 @@ export async function assertWorkTripGuard(
     activeTrip: context.activeTrip,
     latestSession: context.latestSession,
     sessionId,
+    idempotencyChecked: proof.idempotencyChecked,
   });
 }
 
@@ -769,9 +801,10 @@ export async function createWorkSession(
   const input = workListSessionInputSchema.parse(rawInput ?? {});
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    await assertWorkTripGuard(tx, orderId, input, null);
-    const previous = await replayCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, workListWriteResultSchema);
-    if (previous) return previous;
+    const payload = { orderId, ...input };
+    const replay = await replayOrProve(tx, 'work-list.session', key, payload, actor, workListWriteResultSchema);
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, input, null, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     const p51 = await p51Ready(tx);
     const activeTrip = p51 ? await ensureActiveTripForOrder(tx, orderId, actor) : null;
@@ -831,7 +864,7 @@ export async function createWorkSession(
       );
     }
     const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, result);
+    await saveCommand(tx, 'work-list.session', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -847,16 +880,17 @@ export async function addWorkItem(
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    await assertWorkTripGuard(tx, orderId, guard, sessionId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, item: input, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.add',
       key,
-      { orderId, sessionId, item: input, ...guard },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -874,7 +908,7 @@ export async function addWorkItem(
       outcome: applied.outcome,
       list: await readWorkList(tx, orderId, sessionId),
     };
-    await saveCommand(tx, 'work-list.add', key, { orderId, sessionId, item: input, ...guard }, actor, result);
+    await saveCommand(tx, 'work-list.add', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -891,16 +925,17 @@ export async function removeWorkItem(
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    await assertWorkTripGuard(tx, orderId, guard, sessionId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, itemId, reason, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.remove',
       key,
-      { orderId, sessionId, itemId, reason, ...guard },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -914,7 +949,7 @@ export async function removeWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason, ...guard }, actor, result);
+    await saveCommand(tx, 'work-list.remove', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -932,16 +967,17 @@ export async function replaceWorkItem(
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    await assertWorkTripGuard(tx, orderId, guard, sessionId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, itemId, reason, item: input, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.replace',
       key,
-      { orderId, sessionId, itemId, reason, item: input, ...guard },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -957,7 +993,7 @@ export async function replaceWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.replace', key, { orderId, sessionId, itemId, reason, item: input, ...guard }, actor, result);
+    await saveCommand(tx, 'work-list.replace', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -977,16 +1013,17 @@ export async function saveWorkList(
   const input: WorkListSaveInput = workListSaveInputSchema.parse(rawInput);
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    await assertWorkTripGuard(tx, orderId, input, sessionId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, ...input };
+    const replay = await replayOrProve(
       tx,
       'work-list.save',
       key,
-      { orderId, sessionId, ...input },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, input, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     const session = await lockSession(tx, orderId, sessionId);
     await bindSessionTrip(tx, orderId, session, actor);
@@ -1020,7 +1057,7 @@ export async function saveWorkList(
       await writeAudit(tx, ctx, 'work-list.save', { version: input.version }, { version: input.version + 1 });
     }
     const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.save', key, { orderId, sessionId, ...input }, actor, result);
+    await saveCommand(tx, 'work-list.save', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }

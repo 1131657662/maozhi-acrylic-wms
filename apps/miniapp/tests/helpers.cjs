@@ -2,6 +2,10 @@ function installWx(options = {}) {
   const store = new Map(Object.entries(options.storage || {}));
   const calls = [];
   const codeQueue = Array.isArray(options.codes) ? options.codes.slice() : [];
+  // 受控测试环境：旧用例默认在 develop 下运行（与本地开发/模拟器一致）；
+  // 可用 envVersion 指定 develop/trial/release/未知值，或用 omitAccountInfoSync 模拟 API 缺失，
+  // 或用 accountInfoSync 函数模拟异常。生产代码自身不提供任何默认环境（缺失即 fail-closed release）。
+  const envVersion = options.envVersion === undefined ? 'develop' : options.envVersion;
   const wx = {
     getStorageSync(key) {
       return store.has(key) ? store.get(key) : '';
@@ -40,6 +44,14 @@ function installWx(options = {}) {
       return undefined;
     },
   };
+  if (!options.omitAccountInfoSync) {
+    wx.getAccountInfoSync = () => {
+      calls.push({ kind: 'getAccountInfoSync' });
+      if (typeof options.accountInfoSync === 'function') return options.accountInfoSync();
+      if (options.accountInfoSync !== undefined) return options.accountInfoSync;
+      return { miniProgram: { envVersion } };
+    };
+  }
   global.wx = wx;
   return { wx, store, calls };
 }

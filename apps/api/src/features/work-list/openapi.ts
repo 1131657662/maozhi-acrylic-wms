@@ -31,7 +31,7 @@ export const workListOperations: Operation[] = [
     method: 'post',
     path: '/outbound/{id}/work-sessions',
     summary:
-      '新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次；可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对）不匹配 409 WORK_TRIP_CHANGED，不带则旧调用兼容',
+      '新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次；写前先按原 actor+scope+Idempotency-Key 重放（同键同正文返回原结果，同键不同正文 409 IDEMPOTENCY_CONFLICT 且 data=null）；无原记录才校验可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且 data.idempotencyChecked=true（零写入），不带则旧调用兼容',
     body: workListSessionInputSchema,
     response: workListWriteResultSchema,
     channel: 'any',
@@ -41,7 +41,7 @@ export const workListOperations: Operation[] = [
     method: 'post',
     path: '/outbound/{id}/work-sessions/{sessionId}/items',
     summary:
-      '登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且不写作业项',
+      '登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活；写前先按原幂等键重放/核对（同键同正文返回原结果，同键不同正文 409 IDEMPOTENCY_CONFLICT），无原记录才校验请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且 data.idempotencyChecked=true、不写作业项',
     body: workListAddItemInputSchema,
     response: workListWriteResultSchema,
     channel: 'any',
@@ -51,7 +51,7 @@ export const workListOperations: Operation[] = [
     method: 'delete',
     path: '/outbound/{id}/work-sessions/{sessionId}/items/{itemId}',
     summary:
-      '撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间；查询参数可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED',
+      '撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间；查询参数可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对）；写前先按原幂等键重放/核对（同键同正文返回原结果，同键不同正文 409 IDEMPOTENCY_CONFLICT），无原记录才校验 guard，不匹配 409 WORK_TRIP_CHANGED 且 data.idempotencyChecked=true',
     query: workListRemoveQuerySchema,
     response: workListWriteResultSchema,
     channel: 'any',
@@ -61,7 +61,7 @@ export const workListOperations: Operation[] = [
     method: 'post',
     path: '/outbound/{id}/work-sessions/{sessionId}/items/{itemId}/replace',
     summary:
-      '换包：同一事务撤回原项并加入新项，保留替换关系；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED',
+      '换包：同一事务撤回原项并加入新项，保留替换关系；写前先按原幂等键重放/核对（同键同正文返回原结果，同键不同正文 409 IDEMPOTENCY_CONFLICT），无原记录才校验请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且 data.idempotencyChecked=true',
     body: workListReplaceInputSchema,
     response: workListWriteResultSchema,
     channel: 'any',
@@ -71,7 +71,7 @@ export const workListOperations: Operation[] = [
     method: 'post',
     path: '/outbound/{id}/work-sessions/{sessionId}/save',
     summary:
-      '整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED',
+      '整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本；写前先按原幂等键重放/核对（同键同正文返回原结果，同键不同正文 409 IDEMPOTENCY_CONFLICT），无原记录才校验请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且 data.idempotencyChecked=true',
     body: workListSaveInputSchema,
     response: workListWriteResultSchema,
     channel: 'any',

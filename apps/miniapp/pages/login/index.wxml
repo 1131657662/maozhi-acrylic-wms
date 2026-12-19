@@ -21,7 +21,7 @@
   <view wx:if="{{phase === 'error'}}" class="card">
     <view class="card-title">微信登录暂不可用</view>
     <view wx:if="{{error}}" class="banner banner-danger">{{error}}</view>
-    <view class="description">当前使用本地开发环境；若提示微信登录未配置或服务不可用，请确认服务端已配置正式小程序与微信登录能力。临时调试可使用下方明确标注的本地开发兼容登录。</view>
+    <view class="description">请稍后重试；若仍无法登录，请联系管理员确认账号绑定与小程序微信登录配置。</view>
     <view class="btn-row">
       <van-button type="primary" block loading="{{false}}" bind:click="retry">重试微信登录</van-button>
     </view>
@@ -45,7 +45,7 @@
     </view>
   </view>
 
-  <view wx:if="{{showDev}}" class="card dev-card">
+  <view wx:if="{{devAvailable && showDev}}" class="card dev-card">
     <view class="card-title">本地开发兼容登录</view>
     <view class="banner banner-warning">仅用于本地开发与模拟器调试：调用账号密码兼容登录，不验证微信绑定，不代表 P12-4 微信绑定登录已完成或验证通过。正式环境请使用微信登录。</view>
     <van-cell-group>
@@ -58,8 +58,9 @@
     </view>
   </view>
 
-  <view class="dev-toggle">
+  <view wx:if="{{devAvailable}}" class="dev-toggle">
     <text class="text-small text-muted" bindtap="toggleDev">{{showDev ? '收起本地开发兼容登录' : '本地开发兼容登录（非微信绑定）'}}</text>
   </view>
-  <view class="notice">当前小程序未配置正式 AppID 时仅可用于本地模拟器开发；真机登录与真机验收需正式环境，不在此处宣称已验证。</view>
+  <view wx:if="{{devAvailable}}" class="notice">当前为本地开发环境；本地开发兼容登录仅在显式开启开发验证能力时显示，真机登录与真机验收需正式环境。</view>
+  <view wx:else class="notice">正式环境请使用微信登录；如登录不可用，请联系管理员确认账号绑定与小程序配置。</view>
 </view>

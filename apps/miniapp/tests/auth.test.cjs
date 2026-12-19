@@ -6,6 +6,7 @@ const api = require('../utils/api');
 const { request, setUnauthorizedHandler } = require('../utils/request');
 const { STORAGE_KEYS } = require('../utils/constants');
 const { errorText } = require('../utils/errors');
+const { DEV_ACCESS_STORAGE_KEY } = require('../utils/dev-access');
 
 afterEach(() => {
   setUnauthorizedHandler(null);
@@ -295,7 +296,12 @@ test('API 契约：筛选/分页编码、只读查询路径、写接口幂等头
       response: okResponse({}),
     })),
   );
-  const env = installWx({ storage: { [STORAGE_KEYS.token]: 'tok' }, onRequest: queue.responder });
+  // 本地开发兼容登录仅在 develop + 显式开启开发验证能力时受控可用（此用例验证既有 API 契约）。
+  const env = installWx({
+    storage: { [STORAGE_KEYS.token]: 'tok', [DEV_ACCESS_STORAGE_KEY]: true },
+    envVersion: 'develop',
+    onRequest: queue.responder,
+  });
   await api.listOrders({
     page: 2,
     pageSize: 10,

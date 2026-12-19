@@ -448,6 +448,9 @@ function createHarness({
     stopPullDownRefresh() {
       calls.push({ kind: 'stopPullDownRefresh' });
     },
+    getAccountInfoSync() {
+      return { miniProgram: { envVersion: 'develop' } };
+    },
     login(opts) {
       calls.push({ kind: 'login' });
       opts.success({ code: 'wx-code' });

@@ -1,4 +1,4 @@
-const { apiBase } = require('../config');
+const { getConfiguredApiBase } = require('../config');
 const { REQUEST } = require('./constants');
 const { createAppError, isOutcomeUnknown } = require('./errors');
 const { getToken, clearSession } = require('./session');
@@ -63,6 +63,27 @@ function request(path, options = {}) {
 
     if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
       finish(reject, createAppError('REQUEST_BLOCKED', '当前环境无法发起请求，请稍后重试', { requestId }));
+      return;
+    }
+
+    // 环境配置在发起前解析：正式/体验环境缺地址或地址非法时明确失败，绝不回落到本机地址。
+    let apiBase = '';
+    try {
+      apiBase = getConfiguredApiBase();
+    } catch (configError) {
+      finish(
+        reject,
+        createAppError(
+          (configError && configError.code) || 'API_BASE_NOT_CONFIGURED',
+          (configError && configError.message) || '当前环境尚未配置服务地址，请联系管理员',
+          {
+            configError: true,
+            envVersion: configError && configError.envVersion,
+            requestId,
+            outcomeUnknown: false,
+          },
+        ),
+      );
       return;
     }
 

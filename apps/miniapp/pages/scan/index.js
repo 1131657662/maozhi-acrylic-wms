@@ -5,17 +5,18 @@ const workClient = require('../../utils/work-client');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
 const { describePendingAction } = require('../../utils/work-recovery');
+const pendingRelease = require('../../utils/pending-release');
 const {
   validateBarcodeInput,
   presentLineContext,
   pendingView,
-  sessionConfirmedMessage,
 } = require('../../utils/barcode-entry');
 const {
   overlayFrozenSession,
   presentSiteContext,
   presentFrozenSiteContext,
   describeContextChange,
+  frozenIdentitiesDiffer,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
 
@@ -95,6 +96,11 @@ Page({
       this.setData(
         Object.assign({ context, loading: false, error: '', contextChanged, latestSite }, pendingView()),
       );
+      if (binding && binding.recoveryResult) {
+        const message = describeRecoveryResult(binding.recoveryResult);
+        this.setData(Object.assign({ result: message, unknown: Boolean(getPendingAction()) }, pendingView()));
+        wx.showToast({ title: message.title, icon: 'none' });
+      }
     } catch (error) {
       if (isCancelled(error)) return;
       const message = errorText(error);
@@ -250,20 +256,29 @@ Page({
     if (this.data.submitting || this.data.loading) return;
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
-      const clearance = await contextSync.clearPendingForReconfirm();
+      const beforeFrozen = this._frozen || null;
+      const clearance = await pendingRelease.reconcilePendingForReconfirm();
       if (!clearance.cleared) {
         this.setData(
           Object.assign(
             {
               submitting: false,
               actionError: clearance.message || '无法解除原请求，待确认记录已保留',
-              actionErrorCode: 'PENDING_RELEASE_BLOCKED',
+              actionErrorCode: clearance.cancelled
+                ? 'PENDING_RELEASE_CANCELLED'
+                : clearance.conflict
+                  ? 'CLIENT_KEY_CONFLICT_OR_TARGET'
+                  : 'PENDING_RELEASE_BLOCKED',
             },
             pendingView(),
           ),
         );
+        if (!clearance.cancelled) {
+          wx.showToast({ title: clearance.message || '无法解除原请求，已保留', icon: 'none' });
+        }
         return;
       }
+      const recovery = clearance.recoveryResult || null;
       this._frozen = null;
       this._draft = null;
       this.setData({
@@ -281,10 +296,18 @@ Page({
       } finally {
         this._reconfirmMode = false;
       }
-      if (clearance.releaseResult) {
+      if (frozenIdentitiesDiffer(beforeFrozen, this._frozen)) {
+        // 切到不同趟/车号或旧作业次失效：旧条码与旧草稿不得带入新趟，必须重新扫码/输入。
+        this._draft = null;
+        this.setData({ barcode: '', actionError: '', actionErrorCode: '', result: null, unknown: false });
+      }
+      if (recovery) {
+        this.applyRecoveryResult(recovery);
+      } else if (clearance.releaseResult && clearance.releaseResult.released) {
+        this.setData({ submitting: false, unknown: false });
         wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
-      } else if (clearance.recoveryResult) {
-        wx.showToast({ title: describeRecoveryResult(clearance.recoveryResult).title, icon: 'none' });
+      } else {
+        this.setData(Object.assign({ submitting: false }, pendingView()));
       }
     } catch (error) {
       if (isCancelled(error)) {
@@ -301,44 +324,51 @@ Page({
     }
   },
 
-  releasePending() {
+  async releasePending() {
     if (this.data.submitting || this.data.loading) return;
     if (!getPendingAction()) {
       this.setData(pendingView());
       return;
     }
-    wx.showModal({
-      title: '解除未提交的原请求',
-      content:
-        '仅当服务端原会话清单未登记该请求、且原作业趟已不可用时才会解除本机唯一待确认记录；不会删除服务端记录、不会确认实发或扣减库存。解除后需重新确认当前现场。',
-      confirmText: '核对并解除',
-      cancelText: '继续保留',
-      success: async (res) => {
-        if (!res.confirm) return;
-        this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
-        try {
-          const result = await workClient.resolveTripChangedPending();
-          await this.applyPendingReleaseResult(result);
-        } catch (error) {
-          if (isCancelled(error)) {
-            this.setData({ submitting: false });
-            return;
-          }
-          this.setData(
-            Object.assign(
-              { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
-              pendingView(),
-            ),
-          );
-          wx.showToast({ title: errorText(error), icon: 'none' });
-        }
-      },
-    });
+    this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
+    try {
+      const result = await pendingRelease.releasePendingConfirmed();
+      await this.applyPendingReleaseResult(result);
+    } catch (error) {
+      if (isCancelled(error)) {
+        this.setData({ submitting: false });
+        return;
+      }
+      this.setData(
+        Object.assign(
+          { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
+          pendingView(),
+        ),
+      );
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
   },
 
   async applyPendingReleaseResult(result) {
     if (!result || result.state === 'none') {
       this.setData(Object.assign({ submitting: false, unknown: false }, pendingView()));
+      return;
+    }
+    if (result.cancelled || result.state === 'cancelled') {
+      this.setData(Object.assign({ submitting: false, actionError: '', actionErrorCode: '' }, pendingView()));
+      return;
+    }
+    if (result.blocked || result.state === 'blocked') {
+      this.setData(
+        Object.assign(
+          {
+            submitting: false,
+            actionError: result.message || '无法解除原请求，待确认记录已保留',
+            actionErrorCode: result.code || 'PENDING_RELEASE_BLOCKED',
+          },
+          pendingView(),
+        ),
+      );
       return;
     }
     if (result.released) {
@@ -351,7 +381,7 @@ Page({
             result: {
               tone: 'success',
               title: '原请求已核对未提交并解除',
-              message: '服务端原会话未登记该请求且原作业趟已不可用；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+              message: '服务端已核对确认原趟已变化且原请求未执行；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
             },
             actionError: '',
             actionErrorCode: '',
@@ -392,14 +422,21 @@ Page({
       return;
     }
     const pendingAfter = getPendingAction();
-    const message = result.type === 'session' ? sessionConfirmedMessage() : describeRecoveryResult(result);
+    const message = describeRecoveryResult(result);
     const resolved = ['received', 'history', 'applied', 'resolved'].includes(result.state);
+    const rejected = result.state === 'rejected';
+    const cleared = resolved || rejected;
     const update = Object.assign(
       {
         result: message,
         unknown: Boolean(pendingAfter),
-        actionError: result.state === 'conflict' ? message.message : resolved ? '' : this.data.actionError,
-        actionErrorCode: result.state === 'conflict' ? 'CLIENT_KEY_CONFLICT_OR_TARGET' : this.data.actionErrorCode,
+        actionError: result.state === 'conflict' ? message.message : cleared ? '' : this.data.actionError,
+        actionErrorCode:
+          result.state === 'conflict'
+            ? result.code || 'CLIENT_KEY_CONFLICT_OR_TARGET'
+            : cleared
+              ? ''
+              : this.data.actionErrorCode,
         submitting: false,
       },
       pendingView(),
@@ -409,7 +446,24 @@ Page({
       update.barcode = '';
     }
     this.setData(update);
-    if (resolved) wx.showToast({ title: message.title, icon: 'none' });
+    if (cleared) wx.showToast({ title: message.title, icon: 'none' });
+  },
+
+  async refreshAfterSessionRecovery(result) {
+    const beforeFrozen = this._frozen || null;
+    this._frozen = null;
+    this._draft = null;
+    this._reconfirmMode = true;
+    try {
+      await this.loadContext();
+    } finally {
+      this._reconfirmMode = false;
+    }
+    if (frozenIdentitiesDiffer(beforeFrozen, this._frozen)) {
+      this._draft = null;
+      this.setData({ barcode: '' });
+    }
+    this.applyRecoveryResult(result);
   },
 
   async verifyPending() {
@@ -421,7 +475,11 @@ Page({
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
       const result = await workClient.recoverPendingAction();
-      this.applyRecoveryResult(result);
+      if (result && result.type === 'session' && result.latestList) {
+        await this.refreshAfterSessionRecovery(result);
+      } else {
+        this.applyRecoveryResult(result);
+      }
     } catch (error) {
       if (isCancelled(error)) return;
       this.setData({ submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' });
@@ -437,7 +495,11 @@ Page({
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
       const result = await workClient.retryPendingAction();
-      this.applyRecoveryResult(result);
+      if (result && result.type === 'session' && result.latestList) {
+        await this.refreshAfterSessionRecovery(result);
+      } else {
+        this.applyRecoveryResult(result);
+      }
     } catch (error) {
       if (isCancelled(error)) return;
       if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {

@@ -1,4 +1,6 @@
 const { request } = require('./request');
+const { createAppError } = require('./errors');
+const { isDevAvailable } = require('./dev-access');
 
 function toQuery(params) {
   const entries = [];
@@ -152,6 +154,15 @@ function listWorkHistory(params, options) {
 }
 
 function compatLogin(username, password) {
+  // 本地开发密码兼容登录只允许在 develop 且显式开启开发验证能力时使用；
+  // 其他环境即使直接调用此 API 也必须拒绝且不发出任何请求。
+  if (!isDevAvailable()) {
+    return Promise.reject(
+      createAppError('DEV_LOGIN_UNAVAILABLE', '当前环境不支持该登录方式，请使用微信登录', {
+        devAvailable: false,
+      }),
+    );
+  }
   return request('/auth/login', {
     method: 'POST',
     data: { username, password, channel: 'miniapp' },
@@ -165,7 +176,7 @@ module.exports = {
   toQuery,
   // 身份（P12-4）
   compatLogin,
-  // 兼容既有小程序 API 调用方/回归测试；本地开发密码兼容登录不代表 P12-4 微信绑定。
+  // 仅本地开发验证受控可用；不代表 P12-4 微信绑定，也不得在正式/体验环境调用。
   login: compatLogin,
   logout: () =>
     request('/auth/logout', { method: 'POST', skipRelogin: true, skipAuthRedirect: true }),

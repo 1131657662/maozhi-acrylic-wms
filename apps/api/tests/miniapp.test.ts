@@ -15,7 +15,10 @@ test('真实小程序请求模块与后端登录、列表、详情契约一致',
   let token = '';
   Object.assign(globalThis, {
     wx: {
-      getStorageSync: () => token,
+      // R4 §10.4 环境与能力双门禁：测试显式声明本地 develop 并开启开发验证能力，
+      // 让 api.login/compatLogin 仍走真实 /auth/login 契约（生产代码不 fail-open）。
+      getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
+      getStorageSync: (key: string) => (key === 'maozhi_dev_verification_enabled' ? true : token),
       request: (options: {
         url: string;
         method: string;

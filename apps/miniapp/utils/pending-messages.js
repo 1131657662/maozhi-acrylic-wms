@@ -1,6 +1,14 @@
 function describeRecoveryResult(result) {
   const state = result && result.state;
   if (state === 'received') {
+    if (result.type === 'session') {
+      return {
+        tone: 'success',
+        title: '原创建请求已执行（回执恢复）',
+        message:
+          '服务端按原请求编号与原文核对，返回原创建作业次结果；已清除本机待确认记录并刷新最新作业次与活动趟状态。继续作业前请核对当前现场。',
+      };
+    }
     return {
       tone: result.pendingReview ? 'warning' : 'success',
       title: result.pendingReview ? '服务端已收到，当前待核对' : '服务端已收到登记',
@@ -63,6 +71,28 @@ function describeRecoveryResult(result) {
       tone: 'warning',
       title: '清单暂未体现操作结果',
       message: '服务端已有响应但清单尚未显示目标状态，请稍后再次核对；系统保留原请求编号。',
+    };
+  }
+  if (state === 'needs_confirmation') {
+    return {
+      tone: 'warning',
+      title: '服务端已确认原请求未执行',
+      message:
+        '服务端已按原请求编号核对：原趟已变化且原请求未执行。待确认记录仍保留，需由原账号在二次确认弹窗中明确确认后才能解除；取消不会改变待确认记录、原趟身份或当前输入。',
+    };
+  }
+  if (state === 'blocked') {
+    return {
+      tone: 'warning',
+      title: '暂不能解除原请求',
+      message: result.message || '尚无服务端明确未执行凭据，已保留原待确认记录与原现场，请核对清单或重试原请求。',
+    };
+  }
+  if (state === 'rejected') {
+    return {
+      tone: 'danger',
+      title: '原请求被服务端明确拒绝',
+      message: result.message || '服务端已明确拒绝该原请求，未写入有效作业项；请核对原因后重新操作。',
     };
   }
   return {

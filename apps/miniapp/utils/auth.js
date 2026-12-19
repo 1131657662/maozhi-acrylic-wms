@@ -1,6 +1,7 @@
 const api = require('./api');
 const { createAppError, isUnauthorized } = require('./errors');
 const { clearSession, setSession } = require('./session');
+const { getDevAccess } = require('./dev-access');
 
 let reloginPromise = null;
 let lastRedirectAt = 0;
@@ -21,7 +22,7 @@ function getWechatCode() {
       reject(
         createAppError(
           'WECHAT_LOGIN_UNAVAILABLE',
-          '当前环境不支持微信登录，请在微信小程序中使用，或选择本地开发兼容登录',
+          '当前环境不支持微信登录，请在微信小程序中使用',
         ),
       );
       return;
@@ -86,8 +87,18 @@ async function bindWithWechat(username, password) {
   throw lastError || createAppError('WECHAT_CODE_INVALID', '微信登录凭证无效或已过期，请重试');
 }
 
-/** 明确标注的本地开发兼容登录；调用 /auth/login，不代表 P12-4 微信绑定完成。 */
+/**
+ * 本地开发兼容登录：仅 develop 且显式开启开发验证能力时可受控调用；
+ * 非 develop 一律拒绝且不发出请求；不代表 P12-4 微信绑定完成。
+ */
 async function compatLogin(username, password) {
+  const access = getDevAccess();
+  if (!access.available) {
+    throw createAppError('DEV_LOGIN_UNAVAILABLE', '当前环境不支持该登录方式，请使用微信登录', {
+      devAvailable: false,
+      reason: access.reason,
+    });
+  }
   return ensureToken(await api.compatLogin(username, password));
 }
 

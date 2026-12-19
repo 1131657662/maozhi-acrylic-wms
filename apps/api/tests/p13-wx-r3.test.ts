@@ -510,6 +510,7 @@ test('R3-C 原趟 guard：匹配放行、换车/换趟/确认后 409 且零写�
       miniapp,
     ).expect(200);
     assert.equal(freshItemRes.body.data.outcome, 'applied');
+    const freshItemData = freshItemRes.body.data;
     const freshItem = workListSchema.parse(freshItemRes.body.data.list).items.find((item) => item.clientKey === keyOk)!;
     assert.equal(await activeItemCount(), 1);
 
@@ -681,7 +682,9 @@ test('R3-C 原趟 guard：匹配放行、换车/换趟/确认后 409 且零写�
     assert.equal((await list(session2.id)).session!.version, versionBefore, '版本不变');
     assert.equal(await sessionCount(), sessionsBefore, '不创建作业会话');
     assert.equal(await tripCount(), tripsBefore, '不自动新开趟');
-    // 已成功请求的幂等重试：上下文已变 → 409（不返回旧成功冒充）。
+    // P13-WX R4（§10.1）：已成功请求的同 key+同正文重试先重放——上下文已变仍返回原结果，零写入。
+    const retryBeforeCount = await activeItemCount();
+    const retryBeforeVersion = (await list(session2.id)).session!.version;
     const staleRetry = await bearer(
       c.api
         .post(`/api/v1/outbound/${order.id}/work-sessions/${session2.id}/items`)
@@ -689,8 +692,11 @@ test('R3-C 原趟 guard：匹配放行、换车/换趟/确认后 409 且零写�
         .send({ ...itemBody(keyOk), ...guard2 }),
       miniapp,
     );
-    assert.equal(staleRetry.status, 409);
-    assert.equal(staleRetry.body.code, 'WORK_TRIP_CHANGED');
+    assert.equal(staleRetry.status, 200, JSON.stringify(staleRetry.body));
+    assert.deepEqual(staleRetry.body.data, freshItemData);
+    assert.equal(await activeItemCount(), retryBeforeCount, '重放不改任何作业项');
+    assert.equal((await list(session2.id)).session!.version, retryBeforeVersion, '重放不改版本');
+    assert.equal(staleAfterConfirm.body.data.idempotencyChecked, true, '未执行的过期 guard 带未执行证据');
     console.log('R3_C_GUARD stale=WORK_TRIP_CHANGED writes=0 legacy=ok');
   } finally {
     await c.dispose();

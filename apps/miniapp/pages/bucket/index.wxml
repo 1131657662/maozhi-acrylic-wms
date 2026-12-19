@@ -49,7 +49,7 @@
     </view>
     <view class="btn-row">
       <van-button wx:if="{{!replaceMode}}" size="small" plain block bind:click="reconfirmContext">重新读取并按当前现场确认</van-button>
-      <van-button wx:else size="small" plain block bind:click="reconfirmContext">返回本趟复核重新操作</van-button>
+      <van-button wx:else size="small" plain block bind:click="reconfirmContext">退出旧换包并重新确认当前现场</van-button>
     </view>
   </view>
 

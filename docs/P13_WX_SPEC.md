@@ -303,3 +303,37 @@
 - 微信开发者工具 **320×568、390×844** 模拟器页面与异常状态（加载/空/错/断网/超时/刷新/搜索竞态/会话过期/相机取消/键盘/重复点击/未知结果/待确认/撤回等），有截图与环境记录；不等于真机验收。使用隔离合成 API/受控服务级测试会话，不加产品登录绕过；如工具受限提供具体错误与受影响步骤。
 - 受影响 Web 页面（更正、Work list/发货记录、出库计划等实际改动页）1440/1280 视觉截图与**独立设计审查**（非实现者）；保存证据于 `.local/evidence/p13-wx/`。
 - D6 真实登录/真机、B9 文件保持单列阻塞；不静默删除范围、不模拟正式文件。未授权 merge/push/预览重建/业务迁移。
+
+## 10. 2026-12-20 R4 专项整改（复开 WX8-C/D 恢复路径 + 发布环境）
+
+依据 `.local/evidence/p13-wx-advice/r3-review-f3a5273d.md`；只做专项整改，不进入最终 L3。
+
+### 10.1 创建作业次超时与同键重放核对
+
+- 服务端 work-list 所有写命令（createSession/items/remove/replace/save）在事务内**先**按原 actor+scope+idempotencyKey 查 `idempotent_commands` 并核验 payload hash，再执行 expected trip guard；命中且同正文返回原结果；同 key 不同正文抛 `IDEMPOTENCY_CONFLICT`，不得当成功、不得写新内容。**不削弱原趟写入校验**：无原记录时仍按当前活动趟/车号 guard，变化即 409 `WORK_TRIP_CHANGED`。
+- `WORK_TRIP_CHANGED` 的 data 必须带可核验的 `idempotencyChecked:true`（仅当已按原 key 查过且无既有命令记录；实现可加等价明确字段但须同步契约/测试/文档）。它表示服务端明确拒绝且原请求未执行，是解除依据；**timeout/网络失败/500/结果未知/仍在处理/两次 GET 快照变化都不能替代此凭据**。同 key 不同正文不是未执行凭据，必须保留并报冲突。
+- miniapp `verify` 对 `createSession` 使用**原 key+原正文**同键 `POST /work-sessions` 重放核对（不得新造 key、清缓存、丢弃、改挂新趟）；命中返回原结果并清 pending，UI 呈现原结果且刷新/展示最新作业次/活动趟状态；未命中收到带 `idempotencyChecked:true` 的 409 后把证据持久记录在 pending，允许原账号显式二次确认解除；成功后原账号可继续当前活动趟与其他订单。原趟不得重复建作业次；不自动重放旧请求到新趟。PDA/旧调用如不带 guard 的兼容规则保持不变。
+- 恢复核对/重试必须保持原 `orderId/sessionId/tripId/expectedTripVehicleNo/clientKey/Idempotency-Key/正文`；身份变化时其他账号不能核对/重试/解除；重启后原账号仍能恢复。
+
+### 10.2 统一解除入口、二次确认与旧输入隔离
+
+- 唯一 pending 记录新增持久 `tripGuardEvidence`（含 409 证据与时间）；`pendingReleasable` 只能由该证据（或等价的明确服务端未执行终态）决定，**不能**由 expectedTripId 存在、原 session 查无项、activeTrip 变化、读取原会话非活动等推断。无证据时 timeout 等只能重试/核对，不得显示可用解除。
+- **所有**解除入口（各页“解除原请求”、直接“重新确认现场”、恢复面板等）必须执行同一安全校验（原账号、原动作/原 key、明确未执行证据、当前 pending 未变）和同一二次确认弹窗；取消不得改变 pending/_frozen/输入；不得在直接 reconfirm 时绕过确认自动清除。若核对发现原请求已成功/已有历史，走恢复状态机呈现，不当解除。
+- 直接 reconfirm 流程：先核对原请求（createSession 同键重放；item 原会话核对/必要时同键重放）；若仍 pending 且有合法 409 证据 → 弹同一确认；确认后才解除；无证据/仍匹配/冲突/读失败 → 停止并保留原现场。确认完成后按当前 `context.activeTrip` 重新绑定当前活动趟（见 §9.3 R3-V-F02）；无活动趟禁止提交。
+- 切换新趟/新车号（reconfirm 绑定到不同的 frozen trip/vehicle 或旧 session 已失效）后：旧扫码条码输入、旧手输字段、旧选桶/件重选择、旧暂存 draft、旧换包草稿必须清空；不得直接点击旧条码就提交到新趟；必须重新扫码、重新输入或重新选择/明确确认该包在新趟的归属。仍同一趟时可按既定状态保留已输入内容，但不得跨趟自动继承。
+- `review.openReplace` 在导航空/打开换包前必须校验当前 `_frozen`/活动趟存在、且 item 属于该 `_frozen.sessionId` 与当前趟；无活动趟、旧作业次/旧趟 item 显示可读原因并拒绝导航/写。bucket replaceMode 的 reconfirm、无活动趟、旧作业次需单独页面测试：不得把旧换包挂到新趟，不得遗留旧 replaceItemId/sessionId/输入；必须显式重新确认后按当前趟重新选择；无活动趟不 POST sessions、不冻结旧趟、禁提交。
+
+### 10.3 状态分类与用户文案
+
+- 明确区分：①网络超时/断网（outcome unknown，可原 key 核对/重试，不得仅凭页面/GET 快照解除）；②结果未知（服务端可能执行，核对/同键重放以服务端终态为准）；③服务端明确拒绝（4xx；其中仅 `WORK_TRIP_CHANGED`+`idempotencyChecked:true` 是未执行证据；冲突/其他拒绝保留或按原状态机处理，不伪装成功）；④已成功执行（返回/重放原结果，清 pending，展示原结果与最新状态）。原始错误码/中文文案/toast/结果面板按此分类，不得把 timeout/409/未知显示为成功或“未执行已解除”。
+
+### 10.4 发布环境与开发验证能力分离
+
+- 引入独立 runtime 环境解析（以 `wx.getAccountInfoSync().miniProgram.envVersion` 为准，允许 develop/trial/release；无法确认时 fail-closed 按 release/非开发处理，不展示开发能力）。环境配置（各环境 API base/环境标记）与开发验证能力（本地兼容登录、开发说明、调试入口）分开管理：仅 **develop 且显式开启开发验证能力** 时允许本地开发兼容登录/开发提示；trial/release 一律不渲染开发卡片、开发说明、开发切换入口，`reason=dev` 深链也不得显示；`auth.compatLogin`/兼容登录入口在非 develop 必须拒绝（不得仅靠隐藏 UI）。
+- `utils/auth.loginWithWechat` 错误/说明文案在 release 不得提“本地开发环境/本地开发兼容登录”或游客 appid 说明，只保留正式微信登录引导。正式环境 API base 不得回落到 `127.0.0.1`/localhost；未配置正式环境则明确配置错误（D6 仍阻塞），开发 base 仅 develop 使用。检查 `project.config.json` 等开发元数据不进入正式运行界面/文案；任何“本地开发/调试/tourist/兼容登录”提示在 release 路径不可见、不可用。
+- 验证：release/trial 环境解析下页面数据 `devAvailable=false/showDev=false`、无开发文案分支/入口；直接调用 compatLogin/auth 拒绝且无 request；`reason=dev` 无效；develop 显式开启时仍可用于受控开发验证；正式环境缺 base 不发往 localhost。环境与能力分别有单测/结构测试；不以本项代替真实 AppID/真机验收。
+
+### 10.5 R4 验证要求
+
+- 修复前先保存三个复核用例的原始输出与静态复现（`r4/*.before.log`）；修复后落新 SHA，重跑原 3 用例并新增：同键同正文重放命中原始 createSession、同键不同正文冲突、未执行+换趟+无关历史会话→带证据 409→原账号弹二次确认解除→同单新趟/其他订单继续、重启/账号变化、直接 reconfirm 取消/正常解除/已成功/无证据超时、旧条码清除后需重扫、review.openReplace 无活动趟/旧作业次、bucket replaceMode 三类、release/trial 环境门禁、develop 显式能力。
+- 受影响 API/小程序单测/页面行为、`npm run check:preflight`、`npm run build`、必要定向 E2E（outbound-work-list、outbound-bucket-ui、line-batch-grade 等与本批相关即可；不跑完整 E2E/test）；独立复审；不跑无关重负载、不碰四组 L3/工作区。模拟器/真实微信登录/真机各单列；本轮仅整理模拟器准备材料。迁移 065 保留，待四组 L3/合并后的正式基线再整合并重验迁移链、共享接口、Web 确认及整合 L2。

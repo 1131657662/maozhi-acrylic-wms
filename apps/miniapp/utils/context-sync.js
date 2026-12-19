@@ -1,5 +1,6 @@
 const api = require('./api');
 const workClient = require('./work-client');
+const pendingRelease = require('./pending-release');
 const { createAppError, isOutcomeUnknown } = require('./errors');
 const { getPendingAction } = require('./pending-action');
 const {
@@ -23,17 +24,29 @@ async function fetchCurrentWorkList(orderId, options = {}) {
 }
 
 async function ensureForActiveTrip(orderId, activeTrip) {
-  const ensured = await workClient.ensureSession(orderId, {
+  const guard = {
     tripId: activeTrip.id,
     tripVehicleNo: activeTrip.vehicleNo == null ? '' : String(activeTrip.vehicleNo),
     tripNo: activeTrip.tripNo,
-  });
-  const newList = ensured && ensured.list ? ensured.list : null;
-  const frozen = freezeWorkContext(newList);
+  };
+  let ensured = await workClient.ensureSession(orderId, guard);
+  let recoveryResult = ensured && ensured.replayed && ensured.type === 'session' ? ensured : null;
+  let newList = ensured && ensured.list ? ensured.list : null;
+  let frozen = freezeWorkContext(newList);
+  if (!frozen || frozen.tripId !== activeTrip.id) {
+    // 原挂起 createSession 的同键重放命中服务端原记录后可能返回原趟原结果（只读回执恢复，不新建）；
+    // 若此时 pending 已清且返回的仍不是当前活动趟，则为当前活动趟受控建/取一次新会话（新 key + 当前 guard）。
+    if (getPendingAction()) {
+      throw createAppError('WORK_CONTEXT_MISMATCH', '服务端未返回当前活动趟的作业次，请重新确认现场后再试');
+    }
+    ensured = await workClient.ensureSession(orderId, guard);
+    newList = ensured && ensured.list ? ensured.list : null;
+    frozen = freezeWorkContext(newList);
+  }
   if (!frozen || frozen.tripId !== activeTrip.id) {
     throw createAppError('WORK_CONTEXT_MISMATCH', '服务端未返回当前活动趟的作业次，请重新确认现场后再试');
   }
-  return { list: newList, frozen, createdSession: true, reused: false };
+  return { list: newList, frozen, createdSession: true, reused: false, recoveryResult };
 }
 
 /**
@@ -61,13 +74,40 @@ async function bindContextFromList(orderId, list, options = {}) {
         pendingBlocked: false,
       };
     }
-    const ensured = await ensureForActiveTrip(orderId, activeTrip);
+    let ensured;
+    try {
+      ensured = await ensureForActiveTrip(orderId, activeTrip);
+    } catch (error) {
+      if (
+        getPendingAction() &&
+        error &&
+        (error.code === 'PENDING_ACTION_EXISTS' ||
+          error.code === 'PENDING_ACTOR_MISMATCH' ||
+          error.code === 'WORK_TRIP_CHANGED' ||
+          error.code === 'IDEMPOTENCY_CONFLICT' ||
+          isOutcomeUnknown(error))
+      ) {
+        // 有待确认请求时入页只读提示，不自动解除/不继续绑定；交由页面核对/重试/显式确认流程。
+        return {
+          list,
+          activeTrip,
+          frozen: null,
+          createdSession: false,
+          reused: false,
+          noActiveTrip: false,
+          contextMissing: false,
+          pendingBlocked: true,
+        };
+      }
+      throw error;
+    }
     return {
       list: ensured.list,
       activeTrip,
       frozen: ensured.frozen,
       createdSession: ensured.createdSession,
       reused: ensured.reused,
+      recoveryResult: ensured.recoveryResult || null,
       noActiveTrip: false,
       contextMissing: false,
       pendingBlocked: false,
@@ -187,27 +227,13 @@ async function readAndBindCurrent(orderId, options = {}) {
 }
 
 /**
- * 显式重新确认/解除前的安全闸门：
+ * 显式重新确认/解除前的统一安全闸门（委托 pending-release）：
  * - 无 pending：直接继续；
- * - 有 pending：调用 resolveTripChangedPending（核对原会话+当前上下文；已成功走恢复状态机，冲突/不安全/读失败均保留并停止）；
- * - 只有确定 cleared（released 或 verifiedResolved）才允许继续重新绑定当前趟。
+ * - 有 pending：先核对原请求；已成功走恢复状态机；仍待确认且带合法 409 证据时经统一二次确认后才解除；
+ * - 无证据/仍匹配/冲突/读失败/取消均保留并停止，只有确定 cleared 才允许继续重新绑定当前趟。
  */
 async function clearPendingForReconfirm() {
-  if (!getPendingAction()) return { cleared: true };
-  const result = await workClient.resolveTripChangedPending();
-  if (!result || result.state === 'none') return { cleared: true };
-  if (result.released) return { cleared: true, releaseResult: result };
-  if (['received', 'history', 'applied', 'resolved'].includes(result.state)) {
-    return { cleared: true, recoveryResult: result };
-  }
-  if (result.state === 'conflict') {
-    return {
-      cleared: false,
-      result,
-      message: result.message || '原请求对应的记录内容或目标状态冲突，未解除；请先核对清单。',
-    };
-  }
-  return { cleared: false, result, message: '无法确认原请求未执行，已保留待确认记录，请先核对清单。' };
+  return pendingRelease.reconcilePendingForReconfirm();
 }
 
 module.exports = {

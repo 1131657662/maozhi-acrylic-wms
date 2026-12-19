@@ -9,6 +9,7 @@ const { getPendingAction } = require('../../utils/pending-action');
 const { pendingView } = require('../../utils/barcode-entry');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
 const workClient = require('../../utils/work-client');
+const pendingRelease = require('../../utils/pending-release');
 
 Page({
   data: {
@@ -74,34 +75,30 @@ Page({
     this.refreshPending();
   },
 
-  releasePending() {
+  async releasePending() {
     if (!getPendingAction()) {
       this.refreshPending();
       return;
     }
-    wx.showModal({
-      title: '解除未提交的原请求',
-      content:
-        '仅当服务端原会话清单未登记该请求、且原作业趟已不可用时才会解除本机唯一待确认记录；不会删除服务端记录、不会确认实发或扣减库存。解除后需重新确认当前现场。',
-      confirmText: '核对并解除',
-      cancelText: '继续保留',
-      success: async (res) => {
-        if (!res.confirm) return;
-        try {
-          const result = await workClient.resolveTripChangedPending();
-          if (result && result.released) {
-            wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
-          } else if (result && result.state === 'conflict') {
-            wx.showToast({ title: result.message || '记录内容或目标状态冲突，未解除', icon: 'none' });
-          } else if (result && ['received', 'history', 'applied', 'resolved'].includes(result.state)) {
-            wx.showToast({ title: describeRecoveryResult(result).title, icon: 'none' });
-          }
-        } catch (error) {
-          wx.showToast({ title: errorText(error), icon: 'none' });
-        }
+    try {
+      const result = await pendingRelease.releasePendingConfirmed();
+      if (result && result.cancelled) {
         this.refreshPending();
-      },
-    });
+        return;
+      }
+      if (result && result.blocked) {
+        wx.showToast({ title: result.message || '无法解除原请求，待确认记录已保留', icon: 'none' });
+      } else if (result && result.released) {
+        wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      } else if (result && result.state === 'conflict') {
+        wx.showToast({ title: result.message || '记录内容或目标状态冲突，未解除', icon: 'none' });
+      } else if (result && ['received', 'history', 'applied', 'resolved', 'rejected'].includes(result.state)) {
+        wx.showToast({ title: describeRecoveryResult(result).title, icon: 'none' });
+      }
+    } catch (error) {
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+    this.refreshPending();
   },
 
   goReviewFromPending() {

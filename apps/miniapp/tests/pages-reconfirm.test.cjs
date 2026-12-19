@@ -209,6 +209,7 @@ function createServer({ reviewMode = false } = {}) {
     writes: [],
     requests: [],
     failNextRead: false,
+    commands: new Map(),
   };
   const initialList = () => makeList({ session: OLD_OPEN, context: INITIAL_CONTEXT, items: state.phase === 'initial' ? state.inputItems : [] });
   const changedList = () =>
@@ -226,6 +227,19 @@ function createServer({ reviewMode = false } = {}) {
     state.requests.push({ method, url, data: opts.data, header: opts.header });
     const reply = (data) => opts.success(okResponse(data));
     const replyError = (status, code, message, extra) => opts.success(errorResponse(status, code, message, extra));
+    const idempotencyKey = opts.header && opts.header['Idempotency-Key'];
+    const commandKey = `${method} ${url.split('?')[0]} ${idempotencyKey || ''}`;
+    const payload = JSON.stringify(opts.data === undefined ? null : opts.data);
+    const replayExisting = () => {
+      const existing = state.commands.get(commandKey);
+      if (!existing) return null;
+      if (existing.payload !== payload) {
+        replyError(409, 'IDEMPOTENCY_CONFLICT', '该请求编号已用于不同内容');
+        return { abort() {} };
+      }
+      opts.success(existing.response);
+      return { abort() {} };
+    };
     const workListResult = () => {
       if (state.failNextRead) {
         state.failNextRead = false;
@@ -254,11 +268,15 @@ function createServer({ reviewMode = false } = {}) {
       return { abort() {} };
     }
     if (/\/outbound\/order-1\/work-sessions$/.test(url) && method === 'POST') {
+      const replayed = replayExisting();
+      if (replayed) return replayed;
       saveWrite(opts);
       const body = opts.data || {};
       if (state.phase === 'changed' && body.expectedTripId === 'trip-2' && body.expectedTripVehicleNo === '沪B22222') {
         state.phase = 'newSession';
-        reply({ outcome: 'applied', list: newList() });
+        const response = okResponse({ outcome: 'applied', list: newList() });
+        state.commands.set(commandKey, { payload, response });
+        opts.success(response);
       } else {
         replyError(409, 'WORK_TRIP_CHANGED', '原作业趟次已变化（可能已换车、换趟或已确认/取消），请刷新核对后重新确认', {
           data: {
@@ -267,12 +285,15 @@ function createServer({ reviewMode = false } = {}) {
             activeTrip: contextNow().activeTrip,
             latestSession: contextNow().latestSession,
             sessionId: null,
+            idempotencyChecked: true,
           },
         });
       }
       return { abort() {} };
     }
     if (/\/outbound\/order-1\/work-sessions\/s1\/items(?:\/|$)/.test(url) && ['POST', 'DELETE'].includes(method)) {
+      const replayed = replayExisting();
+      if (replayed) return replayed;
       saveWrite(opts);
       replyError(409, 'WORK_TRIP_CHANGED', '原作业趟次已变化（可能已换车、换趟或已确认/取消），请刷新核对后重新确认', {
         data: {
@@ -281,11 +302,14 @@ function createServer({ reviewMode = false } = {}) {
           activeTrip: contextNow().activeTrip,
           latestSession: contextNow().latestSession,
           sessionId: 's1',
+          idempotencyChecked: true,
         },
       });
       return { abort() {} };
     }
     if (/\/outbound\/order-1\/work-sessions\/s2\/items$/.test(url) && method === 'POST') {
+      const replayed = replayExisting();
+      if (replayed) return replayed;
       saveWrite(opts);
       const body = opts.data || {};
       const unit = Number(body.unitWeightGrams) || 25000;
@@ -312,7 +336,9 @@ function createServer({ reviewMode = false } = {}) {
         clientKey: body.clientKey,
       };
       state.newItems = state.newItems.concat([item]);
-      reply({ outcome: 'applied', list: newList() });
+      const response = okResponse({ outcome: 'applied', list: newList() });
+      state.commands.set(commandKey, { payload, response });
+      opts.success(response);
       return { abort() {} };
     }
     if (/\/outbound\/order-1\/work-sessions\/s2\/items\/item-new\?/.test(url) && method === 'DELETE') {
@@ -631,7 +657,7 @@ test('F02 无 activeTrip：四页 reconfirm 不 POST sessions、不冻结旧趟�
   }
 });
 
-test('F01 UI：解除时读失败/其他账号不解除，不自动清除；隐藏仍保留并可重新打开', async () => {
+test('R4 UI：统一解除弹窗取消保留 pending/原冻结/输入；隐藏不自动清除；其他账号不可解除', async () => {
   const server = createServer();
   const { env, page } = setupPage('pages/scan/index', server, { orderId: 'order-1', lineId: 'line-1' });
   await flush(60);
@@ -641,25 +667,35 @@ test('F01 UI：解除时读失败/其他账号不解除，不自动清除；隐�
   await flush(60);
   const held = JSON.stringify(getPendingAction());
   assert.ok(held);
+  assert.equal(page.data.pendingReleasable, true);
+  assert.equal(getPendingAction().tripGuardEvidence.idempotencyChecked, true);
 
-  // 解除核对读失败 → pending 保留，不重新确认/不冻结新趟
-  server.state.failNextRead = true;
-  page.releasePending();
-  await confirmLastModal(env);
-  assert.ok(getPendingAction(), '读失败不得解除 pending');
-  assert.equal(JSON.stringify(getPendingAction()), held);
-  assert.match(page.data.actionError, /网络|未确认/);
+  // 取消统一二次确认：pending、原 _frozen、当前输入全部保留，不发额外请求。
+  const requestsBeforeCancel = server.requests.length;
+  const pendingReleasePending = page.releasePending();
+  const modal = env.calls.filter((call) => call.kind === 'modal').pop();
+  assert.ok(modal, '应弹出统一二次确认');
+  assert.equal(modal.opts.title, '解除未提交的原请求');
+  await modal.opts.success({ confirm: false });
+  await pendingReleasePending;
+  await flush(20);
+  assert.equal(JSON.stringify(getPendingAction()), held, '取消不得改变 pending');
   assert.equal(page._frozen.sessionId, 's1');
+  assert.equal(page._frozen.tripId, 'trip-1');
+  assert.equal(page.data.barcode, '0012aB');
+  assert.equal(server.requests.length, requestsBeforeCancel, '取消不得发请求');
 
-  // 隐藏只设 hidden，仍保留原记录；重新打开后可再核对解除
+  // 隐藏只设 hidden，仍保留原记录与原 key；重新打开后仍需确认才可解除。
   page.dismissPending();
   await confirmLastModal(env);
   assert.equal(page.data.pendingHidden, true);
   assert.equal(getPendingAction().hidden, true);
+  assert.equal(page.data.pendingReleasable, false);
   assert.equal(getPendingAction().idempotencyKey, JSON.parse(held).idempotencyKey);
   page.reopenPending();
   assert.equal(page.data.pendingHidden, false);
   assert.equal(getPendingAction().hidden, undefined);
+  assert.equal(page.data.pendingReleasable, true);
 
   // 其他账号：不显示可操作解除，直接调用被账号校验拒绝且记录保持。
   env.store.set(STORAGE_KEYS.sessionMeta, { username: 'operator2', role: 'operator' });

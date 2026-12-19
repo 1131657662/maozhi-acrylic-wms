@@ -56,6 +56,40 @@ function sessionMatchesActiveTrip(session, activeTrip) {
   return true;
 }
 
+/** 冻结身份是否与当前活动趟（id/车号/趟号）一致；缺失任一项都不算一致。 */
+function frozenMatchesActiveTrip(frozen, activeTrip) {
+  if (!frozen || !frozen.sessionId || !activeTrip || !activeTrip.id) return false;
+  if (frozen.tripId !== activeTrip.id) return false;
+  if (String(frozen.tripVehicleNo == null ? '' : frozen.tripVehicleNo) !== String(activeTrip.vehicleNo == null ? '' : activeTrip.vehicleNo)) {
+    return false;
+  }
+  if (Number(frozen.tripNo) !== Number(activeTrip.tripNo)) return false;
+  return true;
+}
+
+/** 冻结身份键（session/trip/车号/趟号）；用于判断重新确认后是否已跨趟/跨车号。 */
+function frozenIdentityKey(frozen) {
+  if (!frozen || !frozen.sessionId) return '';
+  return [
+    frozen.sessionId,
+    frozen.tripId || '',
+    frozen.tripVehicleNo == null ? '' : String(frozen.tripVehicleNo),
+    frozen.tripNo == null ? '' : String(frozen.tripNo),
+  ].join('|');
+}
+
+/**
+ * 新旧冻结身份是否不同（含由有到无/由无到有）。
+ * 不同则旧条码、旧手输、旧选桶/件重、旧换包草稿一律不得带入新趟。
+ */
+function frozenIdentitiesDiffer(before, after) {
+  const left = before && before.sessionId ? before : null;
+  const right = after && after.sessionId ? after : null;
+  if (!left && !right) return false;
+  if (!left || !right) return true;
+  return frozenIdentityKey(left) !== frozenIdentityKey(right);
+}
+
 function siteIdentity(order, workList) {
   const wlOrder = (workList && workList.order) || {};
   const rawOrder = order || {};
@@ -165,6 +199,9 @@ module.exports = {
   overlayFrozenSession,
   activeTripFromWorkList,
   sessionMatchesActiveTrip,
+  frozenMatchesActiveTrip,
+  frozenIdentityKey,
+  frozenIdentitiesDiffer,
   presentSiteContext,
   presentFrozenSiteContext,
   describeContextChange,

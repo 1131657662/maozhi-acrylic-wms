@@ -96,6 +96,7 @@ function tripChangedResponse(extra = {}) {
           activeTrip: { id: 'trip-2', tripNo: 3, vehicleNo: '沪B22222', status: 'loading' },
           latestSession: { id: 's2', attemptNo: 2, status: 'open', tripId: 'trip-2', tripNo: 3, tripVehicleNo: '沪B22222' },
           sessionId: 's1',
+          idempotencyChecked: true,
         },
         extra,
       ),
@@ -160,7 +161,11 @@ test('C guard 409 上下文已变：保留原 pending 的 session/body/key/guard
     expectedTripVehicleNo: '沪A11111',
   }));
   assert.equal(held.actorUsername, 'operator1');
-  const before = JSON.stringify(held);
+  assert.equal(held.tripGuardEvidence.idempotencyChecked, true);
+  assert.equal(held.tripGuardEvidence.actionType, 'addItem');
+  assert.equal(held.tripGuardEvidence.idempotencyKey, held.idempotencyKey);
+  const beforeKey = held.idempotencyKey;
+  const beforeBody = JSON.stringify(held.body);
 
   // 重试：先 GET 原 session 的 work-list 核对，未见记录后原 sessionId / 原 body（含 guard）/ 原 key POST。
   await assert.rejects(workClient.retryPendingAction(), (error) => {
@@ -169,7 +174,11 @@ test('C guard 409 上下文已变：保留原 pending 的 session/body/key/guard
     assert.equal(error.keepPending, true);
     return true;
   });
-  assert.equal(JSON.stringify(pending.getPendingAction()), before);
+  const after = pending.getPendingAction();
+  assert.equal(after.idempotencyKey, beforeKey);
+  assert.equal(JSON.stringify(after.body), beforeBody);
+  assert.equal(after.tripGuardEvidence.idempotencyChecked, true);
+  assert.equal(after.tripGuardEvidence.expectedTripId, 'trip-1');
   const reqs = requests(env.calls);
   assert.equal(reqs.length, 3);
   assert.match(reqs[1].opts.url, /\/work-list\?sessionId=s1$/);
@@ -272,9 +281,15 @@ test('C replace 把 guard 并入顶层正文并随 pending 保留；409 后重�
     expectedTripId: 'trip-1',
     expectedTripVehicleNo: '沪A11111',
   });
-  const before = JSON.stringify(held);
+  assert.equal(held.tripGuardEvidence.idempotencyChecked, true);
+  assert.equal(held.tripGuardEvidence.actionType, 'replace');
+  const beforeKey = held.idempotencyKey;
+  const beforeBody = JSON.stringify(held.body);
   await assert.rejects(workClient.retryPendingAction(), (error) => error.code === 'WORK_TRIP_CHANGED');
-  assert.equal(JSON.stringify(pending.getPendingAction()), before);
+  const heldAfterRetry = pending.getPendingAction();
+  assert.equal(heldAfterRetry.idempotencyKey, beforeKey);
+  assert.equal(JSON.stringify(heldAfterRetry.body), beforeBody);
+  assert.equal(heldAfterRetry.tripGuardEvidence.idempotencyChecked, true);
   const reqs = requests(env.calls);
   assert.equal(reqs.length, 3);
   assert.match(reqs[0].opts.url, /\/work-sessions\/s1\/items\/old-1\/replace$/);
@@ -300,4 +315,18 @@ test('C 无 tripId 的旧会话不发送半套 guard；normalizeGuard 只对成�
   assert.equal(workClient.isTripChangedError({ code: 'WORK_TRIP_CHANGED', status: 409 }), true);
   assert.equal(workClient.isTripChangedError({ code: 'CLIENT_KEY_CONFLICT', status: 409 }), false);
   assert.equal(workClient.isTripChangedError({ code: 'X', status: 409, details: { activeTrip: null } }), true);
+  // R4：isTripChangedError 仍保留 evidence 信息（通过 tripGuardEvidenceFromError 提取，仅 409+WORK_TRIP_CHANGED+idempotencyChecked:true）。
+  const info = workClient.tripGuardEvidenceFromError({
+    code: 'WORK_TRIP_CHANGED',
+    status: 409,
+    details: { expectedTripId: 'trip-1', expectedTripVehicleNo: '沪A11111', idempotencyChecked: true, activeTrip: { id: 'trip-2' } },
+  });
+  assert.equal(info.errorCode, 'WORK_TRIP_CHANGED');
+  assert.equal(info.status, 409);
+  assert.equal(info.idempotencyChecked, true);
+  assert.equal(info.expectedTripId, 'trip-1');
+  assert.equal(info.activeTrip.id, 'trip-2');
+  assert.equal(workClient.tripGuardEvidenceFromError({ code: 'WORK_TRIP_CHANGED', status: 409, details: {} }), null);
+  assert.equal(workClient.tripGuardEvidenceFromError({ code: 'WORK_TRIP_CHANGED', status: 500, details: { idempotencyChecked: true } }), null);
+  assert.equal(workClient.tripGuardEvidenceFromError({ code: 'IDEMPOTENCY_CONFLICT', status: 409, details: { idempotencyChecked: true } }), null);
 });

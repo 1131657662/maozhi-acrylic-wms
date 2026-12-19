@@ -4,6 +4,7 @@ const { getPendingAction } = require('./pending-action');
 const { describePendingAction } = require('./work-recovery');
 const { getSessionMeta } = require('./session');
 const { presentSiteContext } = require('./work-context');
+const { hasValidTripGuardEvidence } = require('./work-client');
 
 /** 完整条码校验：只拒绝空/纯空白/超长；不 trim、不转大小写、不截断、不推断前缀。 */
 function validateBarcodeInput(barcode) {
@@ -109,7 +110,8 @@ function pendingView() {
     pendingCanRecover: false,
     pendingOtherAccount: false,
     pendingText: describePendingAction(pending),
-    pendingReleasable: Boolean(pending.expectedTripId),
+    // 仅服务端明确 409 未执行证据（tripGuardEvidence）可解除；超时/断网/500/快照变化不可。
+    pendingReleasable: hasValidTripGuardEvidence(pending),
   };
 }
 

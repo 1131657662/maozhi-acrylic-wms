@@ -290,6 +290,7 @@ test('创建作业次结果未知时保留原 key/正文，再次进入同单用
       assert.deepEqual(options.data, {});
       options.success(okResponse({ outcome: 'applied', list: makeWorkList([], 'sess-2') }));
     },
+    { response: okResponse(makeWorkList([], 'sess-2')) },
   ]);
   const env = installWx({ storage: { session: 'fixture-token' }, onRequest: queue.responder });
   await assert.rejects(workClient.ensureSession('order-1'), (error) => {
@@ -305,9 +306,13 @@ test('创建作业次结果未知时保留原 key/正文，再次进入同单用
   const retried = await workClient.ensureSession('order-1');
   assert.equal(retried.sessionId, 'sess-2');
   const reqs = requests(env.calls);
-  assert.equal(reqs.length, 2);
+  assert.equal(reqs.length, 3);
   assert.equal(reqs[1].opts.method, 'POST');
   assert.equal(reqs[1].opts.header['Idempotency-Key'], firstKey);
+  assert.equal(reqs[2].opts.method, 'GET');
+  assert.match(reqs[2].opts.url, /\/outbound\/order-1\/work-list$/);
+  assert.equal(retried.replayed, true);
+  assert.ok(retried.latestList);
   assert.equal(pending.getPendingAction(), null);
 });
 

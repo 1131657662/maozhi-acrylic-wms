@@ -5,6 +5,7 @@ const pendingStore = require('./pending-action');
 const { getPendingAction, savePendingAction } = pendingStore;
 const { getSessionMeta } = require('./session');
 const recovery = require('./work-recovery');
+const { presentSiteContext } = require('./work-context');
 
 const PENDING_MESSAGE = '有一笔结果未确认的作业，请先到本趟复核核对或重试原请求';
 
@@ -83,15 +84,152 @@ function isTripChangedError(error) {
 }
 
 /**
+ * 从错误对象提取“服务端明确拒绝且原请求未执行”的核对证据：
+ * 仅 409 + WORK_TRIP_CHANGED + details(响应 data).idempotencyChecked === true。
+ * timeout/网络/500/409 无该字段/两次 GET 快照一律不产生证据。
+ */
+function tripGuardEvidenceFromError(error) {
+  if (!error) return null;
+  if (error.code !== 'WORK_TRIP_CHANGED') return null;
+  if (Number(error.status) !== 409) return null;
+  const details = error.details && typeof error.details === 'object' ? error.details : null;
+  if (!details || details.idempotencyChecked !== true) return null;
+  return {
+    errorCode: 'WORK_TRIP_CHANGED',
+    status: 409,
+    idempotencyChecked: true,
+    idempotencyKey: null,
+    actionType: null,
+    orderId: details.orderId || null,
+    expectedTripId: details.expectedTripId || null,
+    expectedTripVehicleNo:
+      details.expectedTripVehicleNo === null || details.expectedTripVehicleNo === undefined
+        ? ''
+        : String(details.expectedTripVehicleNo),
+    activeTrip: details.activeTrip || null,
+    latestSession: details.latestSession || null,
+  };
+}
+
+/** 待确认记录是否带有合法的 409 明确未执行证据（解除的唯一依据）。 */
+function hasValidTripGuardEvidence(action) {
+  const evidence = action && action.tripGuardEvidence;
+  if (!evidence || typeof evidence !== 'object') return false;
+  if (evidence.errorCode !== 'WORK_TRIP_CHANGED') return false;
+  if (Number(evidence.status) !== 409) return false;
+  if (evidence.idempotencyChecked !== true) return false;
+  if (!action.idempotencyKey || evidence.idempotencyKey !== action.idempotencyKey) return false;
+  if (!action.type || evidence.actionType !== action.type) return false;
+  if (action.expectedTripId && evidence.expectedTripId && evidence.expectedTripId !== action.expectedTripId) {
+    return false;
+  }
+  return typeof evidence.recordedAt === 'string' && evidence.recordedAt.length > 0;
+}
+
+/**
+ * 把 409 明确未执行证据持久写入当前 pending（仅原账号、同 key/同动作、当前 pending 未变时）。
+ * 不清除 pending，不改原 key/正文/原趟身份。
+ */
+function recordTripGuardEvidence(action, error) {
+  const fromError = tripGuardEvidenceFromError(error);
+  if (!fromError || !action) return null;
+  const current = getPendingAction();
+  if (!current) return null;
+  if (current.idempotencyKey !== action.idempotencyKey || current.type !== action.type) return null;
+  if (actorMismatch(current)) return null;
+  if (action.expectedTripId && current.expectedTripId && current.expectedTripId !== action.expectedTripId) return null;
+  // 同一 pending 已持有同 key/同动作/同原趟的合法证据时保持原证据（含时间）稳定：
+  // 重复核对/取消确认不改变原记录，仍满足“待确认记录未变”。
+  if (
+    hasValidTripGuardEvidence(current) &&
+    (!current.expectedTripId || current.tripGuardEvidence.expectedTripId === current.expectedTripId)
+  ) {
+    Object.assign(action, { tripGuardEvidence: current.tripGuardEvidence });
+    return current.tripGuardEvidence;
+  }
+  const evidence = Object.assign({}, fromError, {
+    idempotencyKey: current.idempotencyKey,
+    actionType: current.type,
+    orderId: current.orderId || fromError.orderId || null,
+    expectedTripId: current.expectedTripId || fromError.expectedTripId || null,
+    expectedTripVehicleNo:
+      current.expectedTripVehicleNo !== null && current.expectedTripVehicleNo !== undefined
+        ? String(current.expectedTripVehicleNo)
+        : fromError.expectedTripVehicleNo,
+    recordedAt: new Date().toISOString(),
+  });
+  const updated = Object.assign({}, current, { tripGuardEvidence: evidence });
+  savePendingAction(updated);
+  Object.assign(action, { tripGuardEvidence: evidence });
+  return evidence;
+}
+
+/**
+ * 解除前的统一安全校验（核心，页面不得绕过）：
+ * 原账号、原动作/原 key、合法 409 证据、当前 pending 未变。
+ */
+function inspectPendingRelease(action) {
+  const current = getPendingAction();
+  if (!current) {
+    return { ok: false, code: 'NO_PENDING_ACTION', message: '当前没有待确认的作业请求' };
+  }
+  if (action && (current.idempotencyKey !== action.idempotencyKey || current.type !== action.type)) {
+    return {
+      ok: false,
+      code: 'PENDING_CHANGED_CONCURRENT',
+      message: '待确认请求已发生变化，未解除，请刷新后重新核对',
+      action: current,
+    };
+  }
+  if (actorMismatch(current)) {
+    return {
+      ok: false,
+      code: 'PENDING_ACTOR_MISMATCH',
+      message: '有一笔待确认作业属于其他账号，请使用原账号登录核对；当前账号不会重试或清除该请求',
+      action: current,
+    };
+  }
+  if (!hasValidTripGuardEvidence(current)) {
+    return {
+      ok: false,
+      code: 'TRIP_CHANGE_RELEASE_UNSAFE',
+      message:
+        '尚无服务端“原趟已变化且原请求未执行”的明确核对凭据；仅超时、断网、服务异常、结果未知或清单快照变化不能作为解除依据。已保留待确认记录，请先核对清单或重试原请求。',
+      action: current,
+    };
+  }
+  return { ok: true, evidence: current.tripGuardEvidence, action: current };
+}
+
+/**
  * 写请求失败统一处理：
- * - 409 WORK_TRIP_CHANGED：保留原 pending（原 session/body/key/guard），标记 tripChanged，交页面刷新上下文提示重新确认；
+ * - 409 WORK_TRIP_CHANGED：保留原 pending（原 session/body/key/guard）；仅当服务端带
+ *   idempotencyChecked:true 时持久记录 tripGuardEvidence，交页面刷新上下文提示重新确认；
  * - 结果未知：保留原 pending 并原样抛出；
+ * - 409 IDEMPOTENCY_CONFLICT（同 key 不同正文）：保留 pending，不解除、不当成功；
  * - 其他明确 4xx：原账号才可清理本次 pending。
  */
 function rethrowWriteError(error, action) {
   if (error && error.keepPending) throw Object.assign(error, { pendingAction: action, keepPending: true });
   if (isTripChangedError(error)) {
-    throw Object.assign(error, { keepPending: true, tripChanged: true, pendingAction: action });
+    const info = tripGuardEvidenceFromError(error);
+    const recorded = info ? recordTripGuardEvidence(action, error) : null;
+    throw Object.assign(error, {
+      keepPending: true,
+      tripChanged: true,
+      pendingAction: action,
+      idempotencyChecked: Boolean(info && info.idempotencyChecked),
+      tripGuardEvidence: recorded || info || null,
+      evidenceRecorded: Boolean(recorded),
+    });
+  }
+  if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
+    throw Object.assign(error, {
+      keepPending: true,
+      pendingConflict: true,
+      pendingAction: action,
+      tripGuardEvidence: null,
+    });
   }
   if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
   keepOrThrowUnknown(error, action);
@@ -226,21 +364,63 @@ async function ensureSession(orderId, frozen) {
   }
 }
 
-async function retryCreateSession(action) {
-  assertPendingActor(action);
+function originalBody(action) {
+  return action && action.body && typeof action.body === 'object' ? action.body : {};
+}
+
+async function refreshLatestWorkList(orderId, fallbackList) {
   try {
-    const result = await api.createWorkSession(
-      action.orderId,
-      action.idempotencyKey,
-      action.body && typeof action.body === 'object' ? action.body : {},
-    );
-    const sessionId = result && result.list && result.list.session && result.list.session.id;
-    if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', { outcomeUnknown: true });
-    resolvePending(action);
-    return { state: 'received', type: 'session', sessionId, list: result.list };
+    const list = await api.getWorkList(orderId);
+    if (list && Array.isArray(list.items)) return { list, refreshFailed: false };
+  } catch (error) {
+    // 原创建结果已由服务端同键重放确认；最新清单刷新失败不改变已收到的事实。
+  }
+  if (fallbackList && Array.isArray(fallbackList.items)) return { list: fallbackList, refreshFailed: true };
+  return { list: null, refreshFailed: true };
+}
+
+/**
+ * 用原 key + 原正文同键重放创建作业次（verify/retry/ensureSession 挂起项共用）：
+ * - 命中服务端原幂等记录：返回原结果（sessionId/原 list），清 pending（仅原账号/同 key），
+ *   并再取最新 work-list 状态（latestList/latestSite）供页面刷新展示；
+ * - 未命中且 409 带 idempotencyChecked:true：持久写入 tripGuardEvidence，不自动清除，抛出交上层处理；
+ * - 同键不同正文冲突：保留 pending；超时/断网/500：仅 outcome unknown，保留原请求且不产生证据。
+ */
+async function replayCreateSession(action) {
+  assertPendingActor(action);
+  let result;
+  try {
+    result = await api.createWorkSession(action.orderId, action.idempotencyKey, originalBody(action));
   } catch (error) {
     return rethrowWriteError(error, action);
   }
+  const sessionId = result && result.list && result.list.session && result.list.session.id;
+  if (!sessionId) {
+    throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', {
+      outcomeUnknown: true,
+      keepPending: true,
+      pendingAction: action,
+    });
+  }
+  resolvePending(action);
+  const refreshed = await refreshLatestWorkList(action.orderId, result.list);
+  const latestList = refreshed.list;
+  return {
+    state: 'received',
+    type: 'session',
+    sessionId,
+    list: latestList || result.list,
+    originalList: result.list,
+    latestList,
+    latestSite: latestList ? presentSiteContext(null, latestList) : null,
+    replayed: true,
+    refreshFailed: refreshed.refreshFailed,
+    outcome: result.outcome,
+  };
+}
+
+async function retryCreateSession(action) {
+  return replayCreateSession(action);
 }
 
 function makeBarcodeInput(lineId, barcode, entryMethod, clientKey) {
@@ -364,194 +544,279 @@ function pendingSameAs(action) {
   return Boolean(current && action && current.idempotencyKey === action.idempotencyKey);
 }
 
-function originalSessionInactive(originalList) {
-  const session = originalList && originalList.session;
-  if (!session) return false;
-  if (session.status === 'closed') return true;
-  return session.tripStatus === 'confirmed' || session.tripStatus === 'cancelled';
-}
-
-function tripGuardMismatch(action, currentList) {
-  const context = currentList && currentList.context;
-  if (!context || typeof context !== 'object') return { confirmed: false, reason: 'context_missing', activeTrip: null };
-  const active = context.activeTrip || null;
-  const expectedId = action && action.expectedTripId ? action.expectedTripId : null;
-  const expectedVehicle = action && action.expectedTripVehicleNo != null ? String(action.expectedTripVehicleNo) : '';
-  if (!expectedId) return { confirmed: false, reason: 'guard_missing', activeTrip: active };
-  if (!active) return { confirmed: true, reason: 'no_active_trip', activeTrip: null };
-  const activeVehicle = active.vehicleNo == null ? '' : String(active.vehicleNo);
-  if (active.id !== expectedId) return { confirmed: true, reason: 'trip_changed', activeTrip: active };
-  if (activeVehicle !== expectedVehicle) return { confirmed: true, reason: 'vehicle_changed', activeTrip: active };
-  return { confirmed: false, reason: 'still_matches', activeTrip: active };
+async function replayPendingWrite(action) {
+  if (action.type === 'addItem') {
+    const result = await api.addWorkItem(action.orderId, action.sessionId, action.body, action.idempotencyKey);
+    return await finalizeAdd(action, result);
+  }
+  if (action.type === 'revoke') {
+    const guard = normalizeGuard(action);
+    const result = await api.removeWorkItem(
+      action.orderId,
+      action.sessionId,
+      action.itemId,
+      action.reason,
+      action.idempotencyKey,
+      guard,
+    );
+    return Object.assign(await finalizeRevoke(action, result), { action });
+  }
+  if (action.type === 'replace') {
+    const result = await api.replaceWorkItem(
+      action.orderId,
+      action.sessionId,
+      action.itemId,
+      action.body,
+      action.idempotencyKey,
+    );
+    return Object.assign(await finalizeReplace(action, result), { action });
+  }
+  throw createAppError('PENDING_CHANGE_UNKNOWN', '不支持的待确认动作类型');
 }
 
 /**
- * 仅原账号、显式二次确认后的「原趟已明确变化且核对未执行」解除路径（F01）：
- * - 先读原 session work-list：若已成功/已有历史或目标已解决 → 走既有 resolve 状态机；
- *   若正文/目标冲突 → 保留 pending 并返回 conflict；仅 not_found/not_applied 才继续。
- * - 再读当前 work-list 的服务端上下文：原 expectedTripId/车号已不可能匹配当前活动趟，
- *   或原 session 已关闭/已确认/已取消，才可清理唯一 pending；读失败/仍匹配/缺上下文/不确定一律保留并报错。
- * - createSession 无 guard 或仍存在任何作业会话记录时无法证明“未创建”，一律保留并给出具体原因；
- *   仅 guard 存在、当前活动趟已不匹配且服务端完全没有作业会话记录时才可解除。
- * 不改变 hide/reopen/未知结果/其他账号隔离语义。
+ * R4：只有 pending 上持久化的 409 明确未执行证据（WORK_TRIP_CHANGED + idempotencyChecked:true）
+ * 才是解除依据。不再读取原会话/当前上下文快照推断；timeout/网络/500/409 无证据/两次 GET 变化一律保留。
+ * 解除前重新校验原账号、原动作/原 key、合法证据、当前 pending 未变（含证据时间）。
  */
-async function resolveTripChangedPending() {
+async function resolveTripChangedPending(expectedAction) {
   const action = getPendingAction();
   if (!action) return { state: 'none' };
   assertPendingActor(action);
-
-  if (action.type === 'createSession') {
-    const guard = action.expectedTripId ? normalizeGuard(action) : null;
-    if (!guard) {
-      throw createAppError(
-        'TRIP_CHANGE_RELEASE_UNSAFE',
-        '创建作业次请求未携带原趟校验信息，无法确认未创建或未执行；已保留待确认记录，请先在复核页核对当前作业会话，不要清除本机存储。',
-        { pendingAction: action },
-      );
-    }
-    const latestList = await api.getWorkList(action.orderId);
-    if (!pendingSameAs(action)) {
-      throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
-    }
-    const mismatch = tripGuardMismatch(action, latestList);
-    if (!mismatch.confirmed) {
-      if (mismatch.reason === 'still_matches') {
-        throw createAppError(
-          'WORK_TRIP_STILL_MATCHES',
-          '原作业趟次仍为当前活动趟，不能按“未执行”解除；请核对清单或重试原请求。',
-          { pendingAction: action },
-        );
-      }
-      throw createAppError(
-        'TRIP_CHANGE_RELEASE_UNSAFE',
-        '无法读取服务端当前趟上下文，已保留待确认记录；请稍后重试核对，不要清除本机存储。',
-        { pendingAction: action },
-      );
-    }
-    const session = latestList && latestList.session;
-    const latestSession = latestList && latestList.context && latestList.context.latestSession;
-    if (session || latestSession) {
-      throw createAppError(
-        'TRIP_CHANGE_RELEASE_UNSAFE',
-        '服务端仍存在作业会话记录，无法确认原创建作业次请求未执行；已保留待确认记录，请先在复核页核对当前作业会话，不要清除本机存储。',
-        { pendingAction: action },
-      );
-    }
-    if (!resolvePending(action)) {
-      throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
-    }
-    return {
-      state: 'released',
-      released: true,
-      action,
-      list: latestList,
-      originalList: latestList,
-      activeTrip: mismatch.activeTrip || null,
-    };
+  const safety = inspectPendingRelease(action);
+  if (!safety.ok) {
+    throw createAppError(safety.code, safety.message, { pendingAction: action });
   }
-
-  if (!['addItem', 'revoke', 'replace'].includes(action.type)) return { state: 'none' };
-  const guard = action.expectedTripId ? normalizeGuard(action) : null;
-  if (!guard) {
-    throw createAppError(
-      'TRIP_CHANGE_RELEASE_UNSAFE',
-      '该待确认请求未携带原趟校验信息，无法核对原趟已失效；已保留待确认记录，请先核对清单或联系管理员，不要清除本机存储。',
-      { pendingAction: action },
-    );
-  }
-  if (!action.sessionId) {
-    throw createAppError(
-      'TRIP_CHANGE_RELEASE_UNSAFE',
-      '待确认请求缺少原作业次引用，无法核对原会话清单；已保留待确认记录，请先到本趟复核核对。',
-      { pendingAction: action },
-    );
-  }
-  const originalList = await api.getWorkList(action.orderId, action.sessionId);
-  if (!pendingSameAs(action)) {
+  // 让出一次微任务，并在清理前再次核对当前 pending 未变（含确认弹窗期间被替换的并发保护）。
+  await Promise.resolve();
+  const current = getPendingAction();
+  const originalEvidence = action.tripGuardEvidence;
+  const currentEvidence = current && current.tripGuardEvidence;
+  const expectedEvidence = expectedAction && expectedAction.tripGuardEvidence;
+  if (
+    !current ||
+    current.idempotencyKey !== action.idempotencyKey ||
+    current.type !== action.type ||
+    !hasValidTripGuardEvidence(current) ||
+    !originalEvidence ||
+    !currentEvidence ||
+    currentEvidence.recordedAt !== originalEvidence.recordedAt ||
+    (expectedAction &&
+      (!expectedEvidence ||
+        current.idempotencyKey !== expectedAction.idempotencyKey ||
+        current.type !== expectedAction.type ||
+        currentEvidence.recordedAt !== expectedEvidence.recordedAt))
+  ) {
     throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
   }
-  if (!originalList || !Array.isArray(originalList.items)) {
-    throw createAppError(
-      'TRIP_CHANGE_RELEASE_UNSAFE',
-      '原作业次清单响应异常，无法确认原请求未执行；已保留待确认记录，请稍后重试核对。',
-      { pendingAction: action },
-    );
-  }
-  const check =
-    action.type === 'addItem'
-      ? recovery.classifyRecoveredItem(action, originalList)
-      : recovery.verifyActionFromList(action, originalList);
-  if (['received', 'history', 'applied', 'resolved'].includes(check.state)) {
-    resolvePending(action);
-    return Object.assign({}, check, {
-      released: false,
-      verifiedResolved: true,
-      action,
-      list: originalList,
-    });
-  }
-  if (check.state === 'conflict') {
-    return Object.assign({}, check, {
-      released: false,
-      conflict: true,
-      message: check.message || '原请求对应的记录内容或目标状态冲突，未解除，请核对清单。',
-      action,
-      list: originalList,
-    });
-  }
-  const latestList = await api.getWorkList(action.orderId);
-  if (!pendingSameAs(action)) {
-    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
-  }
-  const mismatch = tripGuardMismatch(action, latestList);
-  const originalInactive = originalSessionInactive(originalList);
-  if (!mismatch.confirmed && !originalInactive) {
-    if (mismatch.reason === 'still_matches') {
-      throw createAppError(
-        'WORK_TRIP_STILL_MATCHES',
-        '原作业趟次仍为当前可用趟次，不能按“未执行”解除；请核对清单或重试原请求。',
-        { pendingAction: action },
-      );
-    }
-    throw createAppError(
-      'TRIP_CHANGE_RELEASE_UNSAFE',
-      '无法确认原作业趟已失效（服务端上下文缺失或不确定），已保留待确认记录；请稍后重试核对，不要清除本机存储。',
-      { pendingAction: action },
-    );
-  }
-  if (!resolvePending(action)) {
+  if (!resolvePending(current)) {
     throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
   }
   return {
     state: 'released',
     released: true,
-    action,
-    list: latestList,
-    originalList,
-    activeTrip: mismatch.activeTrip || null,
+    action: current,
+    evidence: currentEvidence,
+    activeTrip: currentEvidence.activeTrip || null,
+    latestSession: currentEvidence.latestSession || null,
+    releasedAt: new Date().toISOString(),
   };
 }
 
+async function verifyCreateSession(action) {
+  try {
+    return await replayCreateSession(action);
+  } catch (error) {
+    if (isTripChangedError(error)) {
+      if (tripGuardEvidenceFromError(error)) recordTripGuardEvidence(action, error);
+      const pendingNow = getPendingAction();
+      if (pendingNow && pendingNow.idempotencyKey === action.idempotencyKey && hasValidTripGuardEvidence(pendingNow)) {
+        return {
+          state: 'needs_confirmation',
+          type: 'session',
+          action: pendingNow,
+          keepPending: true,
+          evidence: pendingNow.tripGuardEvidence,
+          message: '服务端按原请求编号核对后确认原趟已变化且原创建请求未执行；待确认记录仍保留，需二次确认后才能解除。',
+        };
+      }
+      return {
+        state: 'blocked',
+        type: 'session',
+        action: pendingNow || action,
+        keepPending: true,
+        code: error.code,
+        message: '原趟已变化，但服务端未提供明确未执行凭据，已保留待确认记录；请核对清单后重试原请求。',
+      };
+    }
+    if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
+      return {
+        state: 'conflict',
+        type: 'session',
+        code: 'IDEMPOTENCY_CONFLICT',
+        action: getPendingAction() || action,
+        keepPending: true,
+        message: '该请求编号已用于不同的创建内容，未解除；请核对原请求内容与清单。',
+      };
+    }
+    if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
+      return {
+        state: 'unconfirmed',
+        type: 'session',
+        action: getPendingAction() || action,
+        keepPending: true,
+        outcomeUnknown: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    if (error && error.keepPending) {
+      return {
+        state: 'unconfirmed',
+        type: 'session',
+        action: getPendingAction() || action,
+        keepPending: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    if (!getPendingAction()) {
+      return {
+        state: 'rejected',
+        type: 'session',
+        action,
+        code: error && error.code,
+        status: error && error.status,
+        message: errorText(error),
+      };
+    }
+    throw error;
+  }
+}
+
+/**
+ * R4 核对原请求（不解除、不清缓存、不换 key）：
+ * - createSession：原 key + 原正文同键重放 POST work-sessions；
+ * - addItem/revoke/replace：先读原作业次清单；已成功/已历史/冲突按状态机呈现；
+ *   尚未体现时用原 key + 原正文重放，服务端 replay-first 决定返回原结果还是带证据 409。
+ * 返回状态：received/history/resolved/applied（已清 pending）、needs_confirmation（证据已写 pending）、
+ * conflict（保留）、unconfirmed/blocked（保留）、rejected（明确 4xx 拒绝后按原状态机清理）。
+ */
 async function verifyPendingAction() {
   const action = getPendingAction();
   if (!action) return { state: 'none' };
   assertPendingActor(action);
-  if (action.type === 'createSession') {
-    let list = null;
-    try {
-      list = await api.getWorkList(action.orderId);
-    } catch (error) {
-      list = null;
-    }
-    return { state: 'needs_retry', action, list };
+  if (action.type === 'createSession') return verifyCreateSession(action);
+  if (!['addItem', 'revoke', 'replace'].includes(action.type)) return { state: 'none' };
+
+  let list = null;
+  try {
+    list = await api.getWorkList(action.orderId, action.sessionId || undefined);
+  } catch (error) {
+    // 读失败：保留原 pending 与原现场，由页面/协调器提示稍后重试核对。
+    throw error;
   }
-  const list = await api.getWorkList(action.orderId, action.sessionId || undefined);
+  if (!pendingSameAs(action)) {
+    return { state: 'blocked', action, keepPending: true, message: '待确认请求已发生变化，未解除，请刷新后重新核对。' };
+  }
   const check = recovery.verifyActionFromList(action, list);
-  if (check.state === 'received' || check.state === 'history' || check.state === 'resolved' || check.state === 'applied') {
+  if (['received', 'history', 'resolved', 'applied'].includes(check.state)) {
     resolvePending(action);
-    return Object.assign({}, check, { action, list, state: check.state === 'received' || check.state === 'history' ? check.state : check.state === 'resolved' ? 'resolved' : 'applied' });
+    return Object.assign({}, check, { action, list });
   }
-  return Object.assign({}, check, { action, list });
+  if (check.state === 'conflict') {
+    return Object.assign({}, check, {
+      action,
+      list,
+      keepPending: true,
+      message: check.message || '原请求对应的记录内容或目标状态冲突，未解除，请核对清单。',
+    });
+  }
+  try {
+    const outcome = await replayPendingWrite(action);
+    if (outcome && outcome.state === 'conflict') {
+      return Object.assign({}, outcome, {
+        action,
+        keepPending: true,
+        message: outcome.message || '原请求内容或目标状态冲突，未解除，请核对清单。',
+      });
+    }
+    if (outcome && ['received', 'history', 'resolved', 'applied'].includes(outcome.state)) {
+      return Object.assign({}, outcome, { action });
+    }
+    return Object.assign({}, outcome || {}, {
+      state: (outcome && outcome.state) || 'unconfirmed',
+      action: getPendingAction() || action,
+      keepPending: true,
+    });
+  } catch (error) {
+    if (isTripChangedError(error)) {
+      if (tripGuardEvidenceFromError(error)) recordTripGuardEvidence(action, error);
+      const pendingNow = getPendingAction();
+      if (pendingNow && pendingNow.idempotencyKey === action.idempotencyKey && hasValidTripGuardEvidence(pendingNow)) {
+        return {
+          state: 'needs_confirmation',
+          action: pendingNow,
+          keepPending: true,
+          evidence: pendingNow.tripGuardEvidence,
+          message: '服务端按原请求编号核对后确认原趟已变化且原请求未执行；待确认记录仍保留，需二次确认后才能解除。',
+        };
+      }
+      return {
+        state: 'blocked',
+        action: pendingNow || action,
+        keepPending: true,
+        code: error.code,
+        message: '原趟已变化，但服务端未提供明确未执行凭据，已保留待确认记录；请核对清单后重试原请求。',
+      };
+    }
+    if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
+      return {
+        state: 'conflict',
+        code: 'IDEMPOTENCY_CONFLICT',
+        action: getPendingAction() || action,
+        keepPending: true,
+        message: '该请求编号已用于不同的内容，未解除；请核对原请求内容与清单。',
+      };
+    }
+    if (error && (error.code === 'CLIENT_KEY_CONFLICT' || error.pendingConflict)) {
+      return {
+        state: 'conflict',
+        code: error.code,
+        action: getPendingAction() || action,
+        keepPending: true,
+        message: error.message || '原请求内容冲突，未解除，请核对清单。',
+      };
+    }
+    if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
+      return {
+        state: 'unconfirmed',
+        action: getPendingAction() || action,
+        keepPending: true,
+        outcomeUnknown: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    if (error && error.keepPending) {
+      return {
+        state: 'unconfirmed',
+        action: getPendingAction() || action,
+        keepPending: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    // 其他明确 4xx：服务端已明确拒绝该原请求（非解除），按原账号/原 key 清理本次 pending。
+    resolvePending(action);
+    return {
+      state: 'rejected',
+      action,
+      code: error && error.code,
+      status: error && error.status,
+      message: errorText(error),
+    };
+  }
 }
 
 async function retryPendingAction() {
@@ -570,8 +835,7 @@ async function retryPendingAction() {
       return { state: 'conflict', item: check.item, action, list, message: '该记录标识已用于不同的作业内容，请刷新核对后再提交' };
     }
     try {
-      const result = await api.addWorkItem(action.orderId, action.sessionId, action.body, action.idempotencyKey);
-      return await finalizeAdd(action, result);
+      return await replayPendingWrite(action);
     } catch (error) {
       return rethrowWriteError(error, action);
     }
@@ -587,16 +851,7 @@ async function retryPendingAction() {
       return { state: 'conflict', item: checked.item, action, list: before, message: checked.message };
     }
     try {
-      const guard = normalizeGuard(action);
-      const result = await api.removeWorkItem(
-        action.orderId,
-        action.sessionId,
-        action.itemId,
-        action.reason,
-        action.idempotencyKey,
-        guard,
-      );
-      return Object.assign(await finalizeRevoke(action, result), { action });
+      return await replayPendingWrite(action);
     } catch (error) {
       return rethrowWriteError(error, action);
     }
@@ -612,21 +867,13 @@ async function retryPendingAction() {
       return { state: 'conflict', item: checked.item, oldItem: checked.oldItem, action, list: before, message: checked.message };
     }
     try {
-      const result = await api.replaceWorkItem(
-        action.orderId,
-        action.sessionId,
-        action.itemId,
-        action.body,
-        action.idempotencyKey,
-      );
-      return Object.assign(await finalizeReplace(action, result), { action });
+      return await replayPendingWrite(action);
     } catch (error) {
       return rethrowWriteError(error, action);
     }
   }
   return { state: 'none' };
 }
-
 function recoverPendingAction() {
   return verifyPendingAction();
 }
@@ -652,6 +899,9 @@ module.exports = {
   hidePendingAction,
   reopenPendingAction,
   resolveTripChangedPending,
+  inspectPendingRelease,
+  hasValidTripGuardEvidence,
+  tripGuardEvidenceFromError,
   normalizeGuard,
   isTripChangedError,
   describeOutcomeUnknown,

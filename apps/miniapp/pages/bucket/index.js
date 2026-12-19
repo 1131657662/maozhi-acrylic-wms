@@ -6,10 +6,14 @@ const workClient = require('../../utils/work-client');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
 const { describePendingAction } = require('../../utils/work-recovery');
+const pendingRelease = require('../../utils/pending-release');
 const { presentDetail, presentBucketOptions } = require('../../utils/present');
-const { pendingView, sessionConfirmedMessage } = require('../../utils/barcode-entry');
+const { pendingView } = require('../../utils/barcode-entry');
 const {
+  activeTripFromWorkList,
   freezeWorkContext,
+  frozenMatchesActiveTrip,
+  frozenIdentitiesDiffer,
   overlayFrozenSession,
   presentSiteContext,
   presentFrozenSiteContext,
@@ -111,6 +115,8 @@ Page({
       this._order = order;
       let workList = initialList;
       let binding = null;
+      let contextChanged = '';
+      let latestSite = null;
       if (!this._frozen && !this.data.replaceMode) {
         binding = await contextSync.bindContextFromList(this.data.orderId, initialList, {
           mode: this._reconfirmMode ? 'reconfirm' : 'entry',
@@ -118,15 +124,39 @@ Page({
         });
         workList = binding.list || initialList;
         if (binding.frozen) this._frozen = binding.frozen;
+        if (!this._frozen && (binding.noActiveTrip || binding.contextMissing)) {
+          contextChanged = contextSync.noActiveTripMessage();
+          latestSite = presentSiteContext(order, workList);
+        }
       } else if (!this._frozen && this.data.replaceMode) {
-        const frozen = freezeWorkContext(workList);
-        if (frozen) this._frozen = frozen;
-      }
-      let contextChanged = '';
-      let latestSite = null;
-      if (!this._frozen && binding && (binding.noActiveTrip || binding.contextMissing)) {
-        contextChanged = contextSync.noActiveTripMessage();
-        latestSite = presentSiteContext(order, workList);
+        // 旧换包入口：只有旧作业次仍是当前活动趟的 open 会话时才允许继续换包；
+        // 绝不把旧 replaceItemId/sessionId 直接挂到新活动趟或新作业次。
+        const activeTrip = activeTripFromWorkList(initialList);
+        const oldSession = initialList && initialList.session;
+        const oldFrozen = oldSession ? freezeWorkContext(initialList) : null;
+        const oldUsable =
+          Boolean(oldFrozen) &&
+          Boolean(activeTrip) &&
+          oldFrozen.sessionId === this.data.replaceSessionId &&
+          oldSession &&
+          oldSession.status === 'open' &&
+          oldSession.tripStatus !== 'confirmed' &&
+          oldSession.tripStatus !== 'cancelled' &&
+          frozenMatchesActiveTrip(oldFrozen, activeTrip);
+        if (oldUsable) {
+          this._frozen = oldFrozen;
+        } else {
+          this._frozen = null;
+          if (!activeTrip) {
+            contextChanged = contextSync.noActiveTripMessage();
+          } else if (oldFrozen && !frozenMatchesActiveTrip(oldFrozen, activeTrip)) {
+            contextChanged = describeContextChange(oldFrozen, initialList).message;
+          } else {
+            contextChanged =
+              '原换包作业次已关闭或失效，不能继续把旧换包挂到新作业次；请退出旧换包并重新确认当前现场后重新选择实际桶。';
+          }
+          latestSite = presentSiteContext(order, initialList);
+        }
       } else if (this._frozen && workList) {
         const info = describeContextChange(this._frozen, workList);
         if (info.changed) {
@@ -182,6 +212,11 @@ Page({
         contextChanged,
         latestSite,
       });
+      if (binding && binding.recoveryResult) {
+        const message = describeRecoveryResult(binding.recoveryResult);
+        this.setData(Object.assign({ result: message, unknown: Boolean(getPendingAction()) }, pendingView()));
+        wx.showToast({ title: message.title, icon: 'none' });
+      }
     } catch (error) {
       if (isCancelled(error)) return;
       const message = errorText(error);
@@ -259,6 +294,14 @@ Page({
     if (this.data.submitting || this.data.completed) return;
     if (!this.data.context) {
       this.setData({ actionError: '原行信息尚未加载成功，请重试' });
+      return;
+    }
+    if (!this._frozen || !this._frozen.sessionId) {
+      this.setData({
+        actionError:
+          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+        actionErrorCode: 'WORK_CONTEXT_MISSING',
+      });
       return;
     }
     const bucket = (this.data.buckets || []).find((item) => item.key === this.data.selectedKey);
@@ -387,20 +430,29 @@ Page({
     if (this.data.submitting || this.data.loading) return;
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
-      const clearance = await contextSync.clearPendingForReconfirm();
+      const beforeFrozen = this._frozen || null;
+      const clearance = await pendingRelease.reconcilePendingForReconfirm();
       if (!clearance.cleared) {
         this.setData(
           Object.assign(
             {
               submitting: false,
               actionError: clearance.message || '无法解除原请求，待确认记录已保留',
-              actionErrorCode: 'PENDING_RELEASE_BLOCKED',
+              actionErrorCode: clearance.cancelled
+                ? 'PENDING_RELEASE_CANCELLED'
+                : clearance.conflict
+                  ? 'CLIENT_KEY_CONFLICT_OR_TARGET'
+                  : 'PENDING_RELEASE_BLOCKED',
             },
             pendingView(),
           ),
         );
+        if (!clearance.cancelled) {
+          wx.showToast({ title: clearance.message || '无法解除原请求，已保留', icon: 'none' });
+        }
         return;
       }
+      const recovery = clearance.recoveryResult || null;
       const wasReplace = this.data.replaceMode;
       this._frozen = null;
       this._draft = null;
@@ -423,10 +475,29 @@ Page({
       } finally {
         this._reconfirmMode = false;
       }
-      if (clearance.releaseResult || clearance.recoveryResult) {
+      if (frozenIdentitiesDiffer(beforeFrozen, this._frozen) || wasReplace) {
+        // 跨趟/换车号或退出旧换包：旧选桶、件重、草稿与旧 replace 引用一律不遗留。
+        this._draft = null;
+        this.setData({
+          selectedKey: '',
+          selectedBucket: null,
+          selectedSummary: null,
+          actionError: '',
+          actionErrorCode: '',
+          result: null,
+          unknown: false,
+        });
+      }
+      if (recovery) {
+        await this.applyRecoveryResult(recovery, Boolean(this.data.replaceMode));
+      } else if (clearance.releaseResult && clearance.releaseResult.released) {
+        this.setData({ submitting: false, unknown: false });
         wx.showToast({ title: '已核对原请求并重新确认当前现场', icon: 'none' });
       } else if (wasReplace) {
+        this.setData({ submitting: false, unknown: false });
         wx.showToast({ title: '已退出旧趟换包并重新确认当前现场', icon: 'none' });
+      } else {
+        this.setData(Object.assign({ submitting: false }, pendingView()));
       }
     } catch (error) {
       if (isCancelled(error)) {
@@ -443,44 +514,51 @@ Page({
     }
   },
 
-  releasePending() {
+  async releasePending() {
     if (this.data.submitting || this.data.loading) return;
     if (!getPendingAction()) {
       this.setData(pendingView());
       return;
     }
-    wx.showModal({
-      title: '解除未提交的原请求',
-      content:
-        '仅当服务端原会话清单未登记该请求、且原作业趟已不可用时才会解除本机唯一待确认记录；不会删除服务端记录、不会确认实发或扣减库存。解除后需重新确认当前现场。',
-      confirmText: '核对并解除',
-      cancelText: '继续保留',
-      success: async (res) => {
-        if (!res.confirm) return;
-        this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
-        try {
-          const result = await workClient.resolveTripChangedPending();
-          await this.applyPendingReleaseResult(result);
-        } catch (error) {
-          if (isCancelled(error)) {
-            this.setData({ submitting: false });
-            return;
-          }
-          this.setData(
-            Object.assign(
-              { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
-              pendingView(),
-            ),
-          );
-          wx.showToast({ title: errorText(error), icon: 'none' });
-        }
-      },
-    });
+    this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
+    try {
+      const result = await pendingRelease.releasePendingConfirmed();
+      await this.applyPendingReleaseResult(result);
+    } catch (error) {
+      if (isCancelled(error)) {
+        this.setData({ submitting: false });
+        return;
+      }
+      this.setData(
+        Object.assign(
+          { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
+          pendingView(),
+        ),
+      );
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
   },
 
   async applyPendingReleaseResult(result) {
     if (!result || result.state === 'none') {
       this.setData(Object.assign({ submitting: false, unknown: false }, pendingView()));
+      return;
+    }
+    if (result.cancelled || result.state === 'cancelled') {
+      this.setData(Object.assign({ submitting: false, actionError: '', actionErrorCode: '' }, pendingView()));
+      return;
+    }
+    if (result.blocked || result.state === 'blocked') {
+      this.setData(
+        Object.assign(
+          {
+            submitting: false,
+            actionError: result.message || '无法解除原请求，待确认记录已保留',
+            actionErrorCode: result.code || 'PENDING_RELEASE_BLOCKED',
+          },
+          pendingView(),
+        ),
+      );
       return;
     }
     if (result.released) {
@@ -493,7 +571,7 @@ Page({
             result: {
               tone: 'success',
               title: '原请求已核对未提交并解除',
-              message: '服务端原会话未登记该请求且原作业趟已不可用；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+              message: '服务端已核对确认原趟已变化且原请求未执行；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
             },
             actionError: '',
             actionErrorCode: '',
@@ -534,14 +612,21 @@ Page({
       return;
     }
     const pendingAfter = getPendingAction();
-    const message = result.type === 'session' ? sessionConfirmedMessage() : describeRecoveryResult(result);
+    const message = describeRecoveryResult(result);
     const resolved = ['received', 'history', 'applied', 'resolved'].includes(result.state);
+    const rejected = result.state === 'rejected';
+    const cleared = resolved || rejected;
     const update = Object.assign(
       {
         result: message,
         unknown: Boolean(pendingAfter),
-        actionError: result.state === 'conflict' ? message.message : resolved ? '' : this.data.actionError,
-        actionErrorCode: result.state === 'conflict' ? 'CLIENT_KEY_CONFLICT_OR_TARGET' : this.data.actionErrorCode,
+        actionError: result.state === 'conflict' ? message.message : cleared ? '' : this.data.actionError,
+        actionErrorCode:
+          result.state === 'conflict'
+            ? result.code || 'CLIENT_KEY_CONFLICT_OR_TARGET'
+            : cleared
+              ? ''
+              : this.data.actionErrorCode,
         submitting: false,
       },
       pendingView(),
@@ -567,6 +652,24 @@ Page({
       return;
     }
     this.setData(update);
+    if (rejected) wx.showToast({ title: message.title, icon: 'none' });
+  },
+
+  async refreshAfterSessionRecovery(result) {
+    const beforeFrozen = this._frozen || null;
+    this._frozen = null;
+    this._draft = null;
+    this._reconfirmMode = true;
+    try {
+      await this.load(false);
+    } finally {
+      this._reconfirmMode = false;
+    }
+    if (frozenIdentitiesDiffer(beforeFrozen, this._frozen)) {
+      this._draft = null;
+      this.setData({ selectedKey: '', selectedBucket: null, selectedSummary: null });
+    }
+    await this.applyRecoveryResult(result, Boolean(this.data.replaceMode));
   },
 
   async verifyPending() {
@@ -578,7 +681,11 @@ Page({
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
       const result = await workClient.recoverPendingAction();
-      await this.applyRecoveryResult(result, this.data.replaceMode);
+      if (result && result.type === 'session' && result.latestList) {
+        await this.refreshAfterSessionRecovery(result);
+      } else {
+        await this.applyRecoveryResult(result, this.data.replaceMode);
+      }
     } catch (error) {
       if (isCancelled(error)) return;
       this.setData({ submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' });
@@ -594,6 +701,10 @@ Page({
     this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
     try {
       const result = await workClient.retryPendingAction();
+      if (result && result.type === 'session' && result.latestList) {
+        await this.refreshAfterSessionRecovery(result);
+        return;
+      }
       const isReplace =
         this.data.replaceMode ||
         Boolean(result && result.action && result.action.type === 'replace');

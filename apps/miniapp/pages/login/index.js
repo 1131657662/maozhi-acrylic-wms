@@ -3,6 +3,7 @@ const { getToken } = require('../../utils/session');
 const { errorText, isCancelled } = require('../../utils/errors');
 const { eventValue } = require('../../utils/events');
 const { showPasswordNotice } = require('../../utils/auth-notice');
+const devAccess = require('../../utils/dev-access');
 
 Page({
   data: {
@@ -14,6 +15,7 @@ Page({
     devUsername: '',
     devPassword: '',
     devLoading: false,
+    devAvailable: false,
     showDev: false,
   },
 
@@ -24,15 +26,25 @@ Page({
     }
     if (options && options.reason === 'logout') {
       // 主动退出后不得自动 wx.login，否则已绑定的微信会立即静默登回原账号。
-      this.setData({ phase: 'loggedOut', error: '', showDev: false });
+      this.setData({ phase: 'loggedOut', error: '', devAvailable: devAccess.isDevAvailable(), showDev: false });
       return;
     }
-    this.setData({ showDev: Boolean(options && options.reason === 'dev') });
+    // 仅 develop 且显式开启开发验证能力时，reason=dev 深链才显示开发兼容登录；
+    // trial/release/环境异常或未显式开启时完全忽略该深链参数。
+    const devAvailable = devAccess.isDevAvailable();
+    this.setData({
+      devAvailable,
+      showDev: Boolean(devAvailable && options && options.reason === 'dev'),
+    });
     this.startWechatLogin();
   },
 
   onShow() {
     if (getToken()) wx.reLaunch({ url: '/pages/outbound/index' });
+    const devAvailable = devAccess.isDevAvailable();
+    if (devAvailable !== this.data.devAvailable || (!devAvailable && this.data.showDev)) {
+      this.setData({ devAvailable, showDev: devAvailable ? this.data.showDev : false });
+    }
   },
 
   async startWechatLogin() {
@@ -86,6 +98,10 @@ Page({
   },
 
   toggleDev() {
+    if (!devAccess.isDevAvailable()) {
+      this.setData({ devAvailable: false, showDev: false });
+      return;
+    }
     this.setData({ showDev: !this.data.showDev });
   },
 
@@ -99,10 +115,19 @@ Page({
 
   async submitDevLogin() {
     if (this.data.devLoading) return;
+    if (!devAccess.isDevAvailable()) {
+      this.setData({
+        devAvailable: false,
+        showDev: false,
+        devLoading: false,
+        error: '当前环境不支持该登录方式，请使用微信登录',
+      });
+      return;
+    }
     const username = String(this.data.devUsername || '').trim();
     const password = String(this.data.devPassword || '');
     if (!username || !password) {
-      this.setData({ error: '请输入本地开发账号和密码' });
+      this.setData({ error: '请输入账号和密码' });
       return;
     }
     this.setData({ devLoading: true, error: '' });
