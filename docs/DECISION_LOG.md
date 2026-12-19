@@ -1,6 +1,6 @@
 # 决策台账（DECISION_LOG）
 
-## 微信小程序 P13-WX（2026-12-19 用户确认 D1–D7 并复核补充；**WX-0 已确认；首轮实现/R2 定向复审 pass；R3 复核整改完成；现按 R4 复核意见进行 C/D 恢复路径与环境专项整改；完整 L3/模拟器/真机/验收未完成**；见 P13WX-1…P13WX-14）
+## 微信小程序 P13-WX（2026-12-19 用户确认 D1–D7 并复核补充；**WX-0 已确认；首轮实现/R2 定向复审 pass；R3 复核整改完成；R4 专项整改完成（905c52f8，定向复审 PASS，captain 接管卡住的 verifier 非实现者）；模拟器 390×844 13/13 路由 aligned、320×568 待用户手加自定义设备；完整 L3/真机/验收未完成**；见 P13WX-1…P13WX-14）
 
 > 2026-12-19 用户确认 D1–D7，并授权在独立 worktree `.local/p13-wx-work` / 分支 `codex/P13-WX`（基线 `master` = `origin/master` = `4873d5b3`）只推进 WX-0。P13-WX 与 UI 一致性、B9 打印、计费四组分开并行；**不进入四组统一 L3 候选，不修改或复用其候选分支、工作区、未提交文件与证据，不碰 B9 工作区**。WX-0 只改 docs；后续实现阶段已改共享契约/API/Web 确认/小程序与迁移 **065**（原 063 经 P13WX-13 改名；见 P13WX-11/13；提交见 `codex/P13-WX` git 历史），未推送/未应用迁移。**当前独立分支 `apps/api/migrations` 126 文件/63 组/最新 065**（WX-0 时为 124/62/062，见 P13WX-8；063/064 预留给四组，当前分支尚未合入两者，故有编号缺口；065 为 D3 仅指定等级真实支持，见 P13WX-11/13）。施工合同 [P13_WX_SPEC.md](P13_WX_SPEC.md)，验收矩阵 [P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)，批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P13-WX，治理 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。**正式 appid/开发体验环境/平台材料未提供 → 真实 `wx.login` 联调与 iOS/Android 真机验收阻塞；不以模拟登录冒充完成；AppSecret 只在受控服务端配置。**
 

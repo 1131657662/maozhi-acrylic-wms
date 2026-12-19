@@ -1019,7 +1019,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [x] WX-1…WX-6 实现完成（提交见 `codex/P13-WX` git 历史；未推送）；独立第二轮 verifier 定向复审 **pass**（F-01…F-09/F-11 关闭；F-10/L-R2 残余 low；`.local/evidence/p13-wx/verify-report-r2.md`）
 - [x] D3 仅指定等级真实计划行：迁移 065（原 063 改名，063/064 预留给四组）只放宽 outbound_lines + 出库契约/API/Web 表单；inbound 仍受限；无 DROP CHECK 绕过；126 文件/63 组/最新 065
 - [x] 无四组候选/工作区/B9 合并或推送；无完整 test/E2E；未应用迁移
-- [ ] 微信开发者工具 320×568/390×844 模拟器验证（未执行）
+- [ ] 微信开发者工具 320×568/390×844 模拟器验证（**R4 2026-12-20：390×844 13/13 路由与独立 UI 审查 aligned；320×568 未执行，内置 30 机型无此尺寸，需用户手加自定义 320×568 后补**）
 - [ ] 正式 appid/环境/平台材料 + 真机验收（阻塞）
 - [ ] B9 文件接口稳定后另立文件对接合同并验收（阻塞）
 - [ ] 最终候选、独立 L3、合并/推送/迁移应用/预览/生产（后置，另行授权）
@@ -1032,3 +1032,11 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **独立 UI/设计审查 t4（4cca078d）**：真实 Chromium Playwright 1.65.0 + 隔离 API/最终 dist，12/12 步、20 张 1440×900/1280×800 截图、0 pageerror/0 console error/0 failed request/20 无页面级横溢；发现 R3-UI-GAP-01（Work-list 长文案叠压），t8 修复后复截重叠对=0、td scrollWidth==clientWidth、gap 关闭；其余 aligned/acceptable deviation，报告 `r3-visual-audit.md`、`r3-ui-report.md`。
 - **微信 DevTools 模拟器：外部工具阻塞未执行（0 截图，不写通过）**：DevTools 2.02.2609240 `islogin false`（main-ticket empty/already-logged-out）；touristappid `open` code10 `formatProject reject tourist/empty appid`；证据副本 appid `open` code10 需重新登录/`auto` APPID_ERROR；CUA getApp `APP_ACCESS_TIMED_OUT` 审批未授权、不重试。320×568/390×844 及指定页面/异常态待登录/appid 工具可用后补验。D6 真实登录/真机、B9 正式文件仍单列阻塞。
 - **最终 L3 准备**：独立分支与证据已形成，但当前仍在 `4873d5b3` 基线（063/064 预留缺口）；最终候选须 rebase/整合到含四组 `063_print`+`064_billing` 的基线，使用唯一迁移 065，重跑迁移/整合 L2，再按用户安排独立 P13-WX 最终候选与 L3。**合并/推送/预览/业务迁移未授权。**
+
+### 31.7 P13-WX R4 专项整改验证（2026-12-20）
+
+- **对象/提交**：`905c52f8`（R4 专项；base `f3a5273d`；42 文件；无 apps/web/迁移/四组改动；迁移仍唯一 065）。用户范围：五项专项整改 + 定向验证/独立复审/模拟器 320×568+390×844 逐页与独立 UI/UX，不进入最终 L3、不合并/推送/预览重建/业务库迁移/生产。先存修复前 3 用例 `.local/evidence/p13-wx/r4/case*.before.log`。
+- **验证范围与数字（captain，非 R4 代码实现者）**：captain 接管卡住的 verifier t3（原 verifier 在 00:30 后无新证据/无回复；已如实记录），完成独立复核。`npm run check:preflight`/`npm run build` **exit 0**（runner 对 905c52f8 相同 tree，captain 日志 `r4-captain-preflight.log`/`r4-captain-build.log`）；captain 定向 `npx tsx --test …` **150/150 pass、0 fail**（含 R4 API 5/5、miniapp 133/133、miniapp.test 1/1、R3/backend/bucket 等；`r4-captain-targeted.log`）；R4 原 3 before/after 用例 after 3 个 exit 0（`r4/captain-case*.after.log`）；`outbound-work-list` E2E **5/5 passed (2.1m, exit 0, retries=0, workers=1, 独立 4313/4314/5176，临时库已 drop)**（`r4-captain-e2e-outbound-work-list.log`）。**未跑完整 test/E2E/L3**；未合并/推送/预览重建/应用业务库迁移/生产。
+- **报告/结论**：`.local/evidence/p13-wx/r4-verify-report.md` **PASS，无 finding**；`.local/evidence/p13-wx/r4-simulator-report.md` 与 `r4-simulator-ui-audit.md`。captain 复核代码：后端 replay-first+proof、客户端证据仅 409/`idempotencyChecked:true`、统一 modal/直接 reconfirm 顺序、旧输入隔离、openReplace/bucket replaceMode、release/trial fail-closed 均与 R4 口径一致。
+- **模拟器（用户已登录/批准 CUA 后）**：390×844 逻辑视口 **13/13 路由 aligned，无 principle gap/high/medium**（523×1131 栅格自动适应 134%；13 路由 document scrollWidth=390，无页面级横溢；登录开发态/扫码/手输/选件重/复核/库存/目录/我的/历史/空错态截图存 `.local/evidence/p13-wx/simulator-r4/390x844/`）；375×667 替代参考 11 页 aligned。**320×568 未执行**：DevTools `simulator_get_device` 内置 30 机型无此尺寸，自定义设备添加未成功；需用户在模拟器底部机型菜单手加自定义 320×568（建议 Dpr2）后补，未伪造/未写通过。**模拟器 ≠ 真实 wx.login/真机/D6/L3**；D6 真实登录/真机、B9 文件仍阻塞。
+- **范围/发布顺序**：R4 报告/验收 WX-9 关闭表；`docs/P13_WX_SIMULATOR_PREP.md` 记录模拟器最少操作/材料（登录、可用非 tourist AppID、允许窗口访问、开发环境要求；隔离合成 API/副本由我方备）。最终整合须等四组统一 L3/合并后，P13-WX 独立 rebase/整合并保留唯一 065；`063_print`/`064_billing` 不改不重编号；B9 仍待另签合同。未合并/推送/预览重建/生产。

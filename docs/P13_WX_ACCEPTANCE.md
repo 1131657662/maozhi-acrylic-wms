@@ -134,7 +134,7 @@
 | 只选未分批/未分级显式选项 | **未实现（本批不新增）** | 当前模型无显式字段；留空不得当 only-none；需要时另立字段/契约/Web/迁移 |
 | 独立货主名录候选 | **残余 low（L-R2-01/F-10）** | 页面已从真实 `/stock/buckets`、`/outbound` 加载更多真实货主；从未出现在库存/出库记录中的货主仍无法自动发现，不伪造名录 |
 | 更正可访问名同重同等级不同 batchId | **残余 low（L-R2-02）** | 表单键/rowKey/提交用完整 JSON 桶键不串值；摘要契约无 batchNo，可访问名可能相同；实际批号文本仅在发货记录可见 |
-| 模拟器 320×568/390×844、完整 L3 | **未执行** | 不得以定向复审/实现完成代替；captain 已在最终态运行 `npm run build` exit 0（`.local/evidence/p13-wx/captain-build.log`，worktree `.local`），L3 未执行 |
+| 模拟器 320×568/390×844、完整 L3 | **部分执行（R4）** | 2026-12-20 R4：用户登录并允许访问后，**390×844 逻辑视口 13/13 路由、独立 UI/UX 审查 aligned**（523×1131 栅格，无页面级横溢；13 路由 document scrollWidth=390）；**320×568 未执行**（DevTools 内置 30 机型无此尺寸，需用户手动添加自定义 320×568 后补）；375×667 仅替代小屏参考 11 页。**完整 L3 仍未执行**；不得以定向复审/模拟器代替。详见 `.local/evidence/p13-wx/r4-simulator-report.md`、`r4-simulator-ui-audit.md`。 |
 | 真机/现场/生产验收 | **未执行/阻塞** | appid/环境/平台材料未提供；不能以模拟器/开发完成代替 |
 
 ## 9. WX-8 R3 复核整改关闭表（2026-12-19，按用户复核意见）
@@ -158,3 +158,20 @@
 - 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 P13WX-10；更新 WX2-A03/WX3-A01/WX3-A04/WX4-A05/WX4-A06/§8：扫码/手输预填不伪造批号/等级、Web 确认实际桶限制、clientKey 正文冲突、数量标签来源与估算不推算。
 - 2026-12-19 实施/复验：WX-1…WX-6 实现；首轮 verifier needs_revision findings F-01…F-11 修复；第二轮独立复审 **pass**；迁移 065（原 063 改名）支持仅指定等级出库计划行（P13WX-11/13）；未跑完整 test/E2E、模拟器、真机、L3；验收未完成，不写通过。
 - 2026-12-19 R3 复核整改：新增 P13WX-12/13；完成 A–G 整改与迁移 065 改号；独立 t3 needs_revision（F01/F02 high、L01 low）→ t5/t6 修复 → t7 **pass**（API 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、受影响 E2E 35/35、preflight/build、OpenAPI）；Web 1440/1280 视觉/独立设计审查完成并关闭 R3-UI-GAP-01（4cca078d）；微信模拟器受外部工具登录/审批阻塞未执行（0 截图），真机/D6/B9 继续阻塞；未跑完整 test/E2E/L3，未合并/推送/应用迁移。
+- 2026-12-20 R4 专项整改：新增 P13WX-14 / §10；代码 **905c52f8**：服务端五个 work-list 写命令 replay-first、guard 409 `idempotencyChecked:true` 凭据、创建作业次 verify 原 key/正文同键重放、统一解除/二次确认、旧输入隔离、review.openReplace/bucket replaceMode 保护、develop+显式能力/发布环境门禁。captain 独立定向 **150/150 pass**（含 R4 API 5/5、miniapp 133/133、miniapp.test 1/1）、preflight/build exit 0、原 3 用例 after exit 0、outbound-work-list E2E **5/5 passed (2.1m)**；报告 `r4-verify-report.md`（captain 接管卡住的 verifier t3，非 R4 实现者）。模拟器：用户登录/允许后 **390×844 13/13 路由 + 独立 UI/UX 审查 aligned**；**320×568 未执行**（内置 30 机型无此尺寸，需用户手加自定义设备），375×667 仅替代参考；详见 `r4-simulator-report.md`/`r4-simulator-ui-audit.md`。D6 真实登录/真机、B9、063/064 整合树、迁移 065 整合应用、完整 L3、合并/推送/预览重建/生产仍未做/未授权；四组统一 L3/合并后 P13-WX 再独立整合，保留唯一 065。
+
+## 11. WX-9 R4 专项关闭表（2026-12-20）
+
+> 对象 SHA **905c52f8**；用户 R4 范围仅五项小范围专项整改与定向验证/独立复审/模拟器页面审查，不进入最终 L3、不合并/推送/预览重建/业务库迁移/生产。复核前证据为 `.local/evidence/p13-wx/r4/case*.before.log`；复验报告 `.local/evidence/p13-wx/r4-verify-report.md`；模拟器报告 `.local/evidence/p13-wx/r4-simulator-report.md`、`r4-simulator-ui-audit.md`。
+
+| ID | R4 复核项 | 处置与证据 | 状态 |
+|---|---|---|---|
+| WX9-1 | 创建作业次超时后换车/换趟；复用服务端幂等记录核实原结果，不清缓存/不新造 key；其他订单不被旧 pending 锁死 | `commands.ts` `replayOrProve` L81 + 五个写命令先 replay 后 guard；同键同正文返回原结果不重复 attempt/不新建，异正文 409 `IDEMPOTENCY_CONFLICT` data=null；仅未命中且 guard 不匹配才带 `idempotencyChecked:true`。`work-client.js` verify createSession L626 原 key+原正文重放成功清 pending 并给出原结果+最新状态；原 3 用例 after exit 0（3 次 order1 同一 originalKey，release 后他单可 received）；R4 API 5/5、miniapp 定向通过。 | **关闭（定向）** |
+| WX9-2 | 统一所有解除入口安全校验与二次确认；直接 reconfirm 同样；取消保留；切新趟旧条码/手输/选桶/草稿不可提交新趟 | `pending-release.js` L44/L81 统一安全校验+同一 modal，所有页（scan/manual/bucket/review/mine + context-sync）委托；`pendingReleasable` 仅持久 409 证据；case2 after：直接 reconfirm 取消→1 dialog/pending true/s1/barcode 保留，确认→2 dialogs/pending false/绑定 s2/trip-2/barcode 清空，不重扫提交新写 0、`VALIDATION_ERROR`；case3 after：超时无证据 dialogs 0/new writes 0/pending true；旧选择清除与页面隔离测试通过。 | **关闭（定向）** |
+| WX9-3 | 严格区分网络超时/结果未知/服务端明确拒绝/已成功；不能仅凭 activeTrip 变化判原请求未执行 | 客户端 `tripGuardEvidenceFromError` 仅接受 409+`WORK_TRIP_CHANGED`+`idempotencyChecked===true`；timeout/网络/500/无证据 409/GET 快照不产生 evidence；`resolveTripChangedPending` 不再读 GET 推断解除；冲突/超时/未知保留；已成功返回/重放原结果清 pending；错误/文案区分。R4 无证据矩阵测试通过；三份 before/after 对照已存。 | **关闭（定向）** |
+| WX9-4 | 补 review.openReplace 原趟保护；bucket replaceMode reconfirm/无活动趟/旧作业次页面测试 | `review/index.js` `openReplace` 先 pending/valid item/replaceGuard；无 `_frozen`/活动趟、旧作业次/旧 item 拒绝导航并给中文原因；submitReplace 同步校验；`bucket` reconfirm 经统一核对/证据/确认，清除旧 replaceItemId/replaceSessionId/选择，仅作为当前活动趟新增加；新增 `r4-bucket-replace.test.cjs` 与 R4 页面测试在 133/133 中通过。 | **关闭（定向）** |
+| WX9-5 | 正式发布环境不得暴露本地开发兼容登录/说明/调试入口；环境配置与开发能力分离 | `runtime-env.js`（缺失/异常 fail-closed release）、`dev-access.js`（仅 develop+显式 storage true）、`config.js`（trial/release 缺 base 明确报错且不落 loopback/HTTP；缺 HTTPS 拒绝）、`request.js` 运行时选 base；`auth/api.compatLogin` 非 develop/未显式开启拒绝且 0 请求；WXML 开发块 `wx:if`；release 登录错误无本地开发/兼容登录文案；`r4-runtime-env.test.cjs` 通过。D6 正式 base/AppID 仍缺（有意 fail-closed）。 | **关闭（开发门禁定向）；D6 正式发布配置仍阻塞** |
+| WX9-6 | 新 SHA 后受影响 API/小程序单测/页面测试/L0/构建/必要定向 E2E/独立复审 | 905c52f8：preflight/build exit 0；captain 定向 **150/150 pass**（R4 API 5/5、miniapp 133/133、miniapp.test 1/1、R3/backend/bucket 等）；原 3 用例 after 3 个 exit 0；outbound-work-list E2E **5/5 passed (2.1m, exit 0, temp DB dropped)**。原 verifier 卡住，captain（非 R4 实现者）接管并 PASS，无 finding；未跑完整 test/E2E/L3。 | **关闭（R4 定向；完整 L3 未做）** |
+| WX9-7 | 模拟器 320×568、390×844 逐页验证 + 独立 UI/UX 审查 | 用户登录/允许访问后：**390×844 逻辑视口 13/13 路由 aligned、无 principle gap、无 high/medium**（523×1131 栅格；13 路由 doc scrollWidth=390）；登录开发态/扫码/手输/选件重/复核/库存/目录/我的/历史/错误空态均截图；375×667 替代小屏 11 页 aligned 仅参考。**320×568 未执行**：内置 30 机型无此尺寸，需用户在模拟器菜单手加自定义 320×568 Dpr2 后补；模拟器不证明真实登录/真机/异常恢复流程。 | **部分通过：390 已审；320 待用户加设备；不写双尺寸通过** |
+| WX9-8 | 报告模拟器最少准备材料/操作；模拟器/真实登录/真机分别记录 | `docs/P13_WX_SIMULATOR_PREP.md` 列出最少操作（登录 DevTools、可用非 tourist AppID、允许 CUA/保持窗口、开发环境要求；隔离合成 API/副本由我方备）；本次会话已获得登录/AppID/窗口授权的操作事实记入模拟器报告；D6 真实登录/真机仍单列。 | **已记录** |
+| WX9-9 | 范围/发布顺序/迁移 | R4 未改 apps/web、迁移、四组；迁移仍唯一 065（063_print/064_billing 留空缺口）；未合并/推送/预览重建/业务库迁移/生产。四组统一 L3/合并后 P13-WX 再独立整合并重验；B9 仍保留待另立合同。 | **约束保持；最终整合/L3 未做** |
