@@ -106,7 +106,7 @@
 | `document_print` | 有 | 1–2 张单据 PDF 同步返回文件（响应头带任务编号）；3 张及以上 `202 { jobId }`；仍先落任务/子项/快照/审计 | 同单据类型、同货主、状态可打印、模板启用/已发布、纸张一致、单据最多 50 张、出库仅纸单；本次送货必须带明确已确认趟次；幂等键 |
 | `report_template_export` | 有 | 一律异步 `202` | 报表入口/模板匹配、当前筛选/选中范围快照、原字段权限、排序、行数上限；跨货主多值 scope 快照；输出单份带模板样式 XLSX，不拆 ZIP、不改数据导出 |
 | `statement_reprint` | 有 | 一律异步 `202` | 指定月单版本/版本状态、原因；读已存版本快照，不重算；保留 `statement.print` 审计；按 P5-2 权限与原因规则 |
-| `billing_statement` | **预留，不实现** | — | 按钮注册表/任务类型/记录允许后续增加；B9 不返回可配置入口、不建模板/页面/任务；计费另行批 |
+| `billing_statement` | **预留，不实现（B9 首期）** | —（计费批实现后一律异步 `202`） | B9 不返回可配置入口、不建模板/页面/任务；计费批按 `PRINT_SPEC` §16 新增独立合同（按钮 `billing.statement.print`、仅 PDF、payload 仅 `{invoiceId}` 已确认费用单版本、只读计费公开快照、复用 B9 任务/快照/模板发布版本/重试/补打/受限只读视图）；**计费批未实现，见本文 §13 与 `BILLING_SPEC` §11** |
 
 ### 3.4 API 合同（按 `PRINT_SPEC` §11）
 
@@ -269,7 +269,7 @@
 | 报表分析 | 7 | **7 已实测**（不新增报表） | 路由/菜单实测（t10/t13） |
 | 迁移 | 062（124 文件/62 组） | **063 已实测**：`063_print.up.sql`/`063_print.down.sql`，目录 126 个 SQL 文件/63 组；仅 9 张打印表/索引 | `apps/api/migrations` 目录（t11 只读核对最新 063、126 文件）；t3 隔离临时库 up→down→再 up；t13 确认迁移未变 |
 | 角色 | admin/operator | **不变**；不新增权限点/角色 | 权限/路由/菜单 diff 核对 |
-| 计费预留 | — | B9 首期不实现；按钮注册表可增 `billing.statement.print`、任务可增 `billing_statement`；后续计费目标 45/15/28/7 | 注册表/任务类型契约与后续批次重核 |
+| 计费预留/扩展 | — | **B9 首期不实现（历史/生效保持）**；计费批（BILL-R requirements，docs-only，未实现）新增 `billing.statement.print`/`billing_statement` 扩展合同：第 14 入口、仅 PDF、一律异步、payload 仅已确认 `{invoiceId}`、复用 B9 任务/快照/模板发布版本/重试/补打/只读视图；原 13 入口不变；计费目标 45/15/28/7 | B9 原 13 入口/已实现计数以 t10/t13/t11 实测为准；计费扩展见 `PRINT_SPEC` §16、本文 §13、`BILLING_SPEC` §11；**未实现不计入当前实测** |
 | 依赖/UI 库 | 既有 | 不新增 UI 库/字体/设计 token；`package.json`/lockfile 无 diff | 依赖 diff；`check:design-tokens` |
 
 ## 11. 未决项与「未通过」声明
@@ -322,3 +322,12 @@
 - **B9-0**：未通过（E1/E2 生产、E9、真实生产模板录入、实体套打为用户接受残余 T9-03/T9-04）；不写通过。
 - **未做**：统一 L3（四组 L2 完成后另行用户批准）、合并/推送、预览重建、迁移应用到预览/生产库、生产/实体套打/用户验收；计费不在 B9 首期。以上均需另行明确批准。
 - **证据索引**：`.local/b9-final-verification-r2.md`（t13）、`.local/b9-visual-audit-r2.md`（t13）、`.local/evidence/b9-final-r2/`、`.local/b9-5-r2.md` / `.local/evidence/b9-5-r2/`（t12）、`.local/b9-final-verification.md` / `.local/b9-visual-audit.md` / `.local/evidence/b9-final/` / `.local/evidence/b9-visual/`（t9）、`.local/b9-0-verification.md` / `.local/evidence/b9-0/`（B9-0 授权验证记录）、`.local/t10-output.md`（t10 评审结论摘录，由团队任务结果落盘）；以上均不进 Git。
+
+## 13. 计费批扩展记录：`billing_statement`（2026-12-19 BILL-R requirements，docs-only；**未实现**）
+
+> 本节只登记计费批对 B9 的**扩展合同**，不重新打开/不覆盖 B9 的 L2 收口结论、B9-0 状态或已确认决定（B9-D*/B9C-1/B9R-1…B9R-13、§12 结论全部保留）。B9 首期不计费是历史/生效事实；`billing_statement` 在计费批实现前不存在任务/模板/只读视图/入口，本文件所有 B9 L2 数字与结论不因本节改变。依据：`DECISION_LOG` BILLR-6、`BILLING_SPEC` §11、`PRINT_SPEC` §16、`BILLING_ACCEPTANCE` B-H09…B-H13。
+
+- **B9 首期保持**：13 个入口/模板/任务类型（`document_print`/`report_template_export`/`statement_reprint`）、`billing_statement` 仅预留不注册、41 path/15 hideInMenu/24 侧栏/7 报表、迁移 063（126 SQL 文件/63 组）、角色仅 admin/operator、B9-0 未通过、生产/实体套打为 T9-03/T9-04 接受残余、统一 L3 未执行——均不改。
+- **计费批新增（待实现）**：按钮 `billing.statement.print`（「计费账单」，计费实现后第 14 入口，B9 原 13 入口不变）；任务类型 `billing_statement`（仅 PDF；`POST /print/jobs` payload 仅 `{ invoiceId }` 指已确认费用单版本；一律异步 `202 { jobId }`；幂等键；服务端校验版本已确认/角色可见范围/模板启用已发布/货主匹配/输出 PDF/数据合同 `billing_statement.v1`；未确认/草稿/错类型拒绝）；数据只读该版本 `public_snapshot_json`（由受限只读视图按 `snapshot_key` 提供中文字段，不读内部备注/内部 ID/内部审计/业务表）；任务/子项/尝试/快照/模板发布版本/回执/24h 文件/持久业务副本/重试/补打/取消/文件校验/审计沿用 B9（重试复用原任务/快照/模板版本只重失败子项；补打新建关联任务+必填原因并复用原快照/模板发布版本）；模板管理沿用 `/print-config`，不新增打印页/路由/引擎/表。
+- **验收指针（待实现批回填，不预写通过）**：`BILLING_ACCEPTANCE` B-H09…B-H13（注册表/模板仅 PDF/payload/权限/幂等/异步/版本/重试/补打/取消/公开数据无内部备注/别名与改价后重印不变/B9 原 13 入口回归）；B9 回归仍需定向验证且不得跑全量替代；真实本地隔离 Jimu/PDF 证据若环境具备则补并解析（记录 Jimu 版本/模板版本/PDF 文本无内部备注），不具备则写 blocked；B9-0/生产/实体套打不写通过。证据 `.local/evidence/billing-print/` 等（不进 Git）。
+- **当前状态**：仅规格回写（`PRINT_SPEC` §16/§4/§11/§12/§14、本文件 §3.3/§10/§13、`BILLING_SPEC` §11、`BILLING_ACCEPTANCE`）；未改代码/测试/迁移/契约，未跑完整 test/E2E/L3，未实现/未验证/未合并/未推送；统一 L3 仍待四组 L2 后另行用户批准。

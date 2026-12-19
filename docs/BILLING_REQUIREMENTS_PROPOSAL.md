@@ -2,6 +2,8 @@
 
 2026-12-19 · 用户已确认（作为需求基线）
 
+> **2026-12-19 BILL-R requirements 回写状态（docs-only；仅追加，不改变已确认业务规则）**：本稿已收敛为生效规格 [BILLING_SPEC.md](BILLING_SPEC.md) 与验收合同 [BILLING_ACCEPTANCE.md](BILLING_ACCEPTANCE.md)，并同步 `DECISION_LOG` BILLR-1…BILLR-9、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`WEB_UX_SPEC` §14.21、`VISUAL_SPEC` §20、`PAGE_REDESIGN_SPEC` §十二、`PRINT_SPEC` §16 与 `PRINT_B9_ACCEPTANCE` §13。编写基线 `codex/billing@4cae85d2`：实测 41 path / 15 hideInMenu / 24 侧栏（2/2/6/7/4/3）/ 7 报表、迁移 126 SQL 文件/63 组/最新 `063_print`，计费唯一迁移核为 **064**；目标 **45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 7 报表**（实现后实测回填）。**开账基线核查结论：当前系统没有可审计的计费开账基线（基础资料导入只建档案不写库存；040 仅月结；`/statements` 仅参考库存；`stock`/历史导入行非受控 T0；B10 未实施）；推荐在计费批内新增受控计费开账基线（admin 草稿→确认→不可变，入口在 `/billing/settings`，不新增路由），无基线/未覆盖不得正式计费；需用户确认的 BL-Q1…Q7 见 `BILLING_SPEC` §6.4 与 `DECISION_LOG` BILLR-7，未确认前不假定开账日期/不迁入老 ERP 数据。** 本稿第 3–4 节的“建议”已按用户确认收敛为生效规格；第 5 节业务例由 `BILLING_ACCEPTANCE` §4 承接；第 8.5 条“开账基线从何处接入”的核查结论与建议见 `BILLING_SPEC` §6。**BILL-R 只写 docs：实现未开始、B9-0 仍未通过、公式 Excel PoC 由 `bill-excel` 并行未完成、L2/L3 未执行、未写实现/通过、未合并/推送。**
+
 > 本文件把 `计费模块-R3-内部开发交接` 的业务方案、导出评估和 R4 开发影响面收敛为项目内可评审、可拆批的需求方案。**不修改产品代码、数据库、契约或当前生效规格，不授权开工。**
 >
 > 原始材料：`C:/Users/qq113/.codex/visualizations/2026/12/16/01a27e97-ec87-7921-a24a-7593fea7ecea/output/计费模块-R3-内部开发交接/` 下的 `02-业务与界面设计-R3.md`、`03-Excel与积木报表导出评估-R3.md`、`04-开发影响面与字段清单-R4.md`、`01-计费模块-仓库计费原型-R3.html` 与 13 页 PDF 图册。R3/R4 仍为详细依据；本文件只收敛项目口径、决定点和开发边界。
@@ -183,3 +185,12 @@
 4. 公式 Excel 模板由项目交付/受控版本维护，不开放用户直接改模板。
 5. 开账基线从何处接入、以何为本系统的计费起点，须在计费 requirements/T2 中明确；没有基线不得正式计费。
 6. 本方案回写正式规格/台账、B9 完成情况、B9-0 与公式 Excel PoC 仍是开工前置；未写回前不开发。
+
+## 9. 生效回写与开账基线核查结论（2026-12-19 BILL-R requirements，docs-only）
+
+- **生效规格**：[BILLING_SPEC.md](BILLING_SPEC.md)（四入口/45-15-28-7 与侧栏 2/2/6/4/7/4/3、角色矩阵、设置/费率/包库/柜费/附加费、吨天/包库/型号与吨位两版/精度/分合仓/取价/更正补收、唯一迁移 064 与数据模型/唯一占用/幂等/并发/冻结快照、API 职责、公式核对 Excel 合同、B9 `billing_statement` 扩展、开账基线）。**验收**：[BILLING_ACCEPTANCE.md](BILLING_ACCEPTANCE.md)（B-A…B-L 矩阵、EX-01…EX-25 必测业务例、迁移 up/down/再 up、旧库 409、无数据/待定价/无基线/权限、真实 Excel 重算与 B9 PDF 路径、L0/L1/L2 与统一 L3 边界）。
+- **决策台账**：`DECISION_LOG` 追加 BILLR-1…BILLR-9（BILLC-1/SEQ-1/B9C-1/B9R-* 保留不删）；SQL/接口/表名以 `BILLING_SPEC` 为准，实现批 DDL 定稿仍须按开工 HEAD 重核唯一迁移编号（当前 064）。
+- **开账基线核查结论**：当前系统**没有**可审计的计费开账基线——`master_import_kinds` 只导商品/批次/分类/仓库/客户/货主/车辆，不写库存；`accounting_periods` 040 只是月结关账与关账快照；`/statements` 期初/期末是参考库存、不可验证不填 0；`stock`/`stock_legacy`/历史导入来源行不是经确认的 T0 锚点；B10 切换专项（只导主数据与期初库存）尚未实施、无表/API/页面/迁移。**不得假定期初为 0、不得把现有余额/关账快照/老 ERP 单据或余额直接当基线或迁入。**
+- **推荐（待用户确认 BL-Q1…Q7，详见 `BILLING_SPEC` §6.4）**：在计费批内新增受控计费开账基线：`/billing/settings` 的「开账基线」区块（不新增路由），admin 按货主+仓库+生效日（推荐自然月首日）录入商品级吨/参考包草稿→差异说明→确认→不可变；显式零期初须已确认零行；未覆盖/缺基线时试算标不完整、`canConfirm=false`、确认接口拒绝。若用户选择等待 B10，则正式确认出账保持阻塞，只能先做配置/事件/门禁/只读试算。未确认前实现不得硬编码开账月或自动把系统库存确认成基线。
+- **文档同步**：`IMPLEMENTATION_PLAN` 计费段、`PRODUCT_MASTER`、`PAGE_INVENTORY`、`WEB_UX_SPEC` §14.21、`VISUAL_SPEC` §20、`PAGE_REDESIGN_SPEC` §十二、`PRINT_SPEC` §16（B9 原 13 入口/首期不计费决定保留，新增 `billing.statement.print`/`billing_statement` 合同；只 PDF；不覆盖 B9-0 未通过/残余）、`PRINT_B9_ACCEPTANCE` §13。
+- **边界**：本回写只改 docs；未改代码/契约/迁移/测试、未跑完整 test/E2E/L3、未写实现/通过、未合并/推送；公式 Excel PoC 由 `bill-excel` 并行，未完成前不写可交付；B9-0 仍未通过。
