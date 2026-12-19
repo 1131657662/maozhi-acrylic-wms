@@ -14,6 +14,7 @@ const {
   presentBucketOptions,
   presentWorkHistory,
   presentStockList,
+  presentStockLayers,
   presentInboundRow,
   presentInboundDetail,
   presentCatalogResult,
@@ -234,32 +235,67 @@ test('四类数量标签来源分离：已登记只取 summary，Web 实发只�
   assert.equal(fromSummary.registered.displayText.includes('99'), false);
 });
 
-test('Web 确认实发：未确认显示待确认，已确认显示实际值，差额按 max(已登记−实发,0)', () => {
+test('Web 确认实发：只取 confirmed.matched 的有效值，未匹配显示待确认，匹配时差额按 max(已登记−实发,0)', () => {
   const workList = makeWorkList();
   const open = computeOrderMetrics(makeOrder({ status: 'open' }), workList);
   assert.equal(open.actual.displayText, '待确认');
   assert.equal(open.unconfirmed.displayText, '待确认');
+  assert.equal(open.source.confirmedMatched, false);
 
+  const matchedList = (confirmed) => Object.assign({}, workList, { confirmed });
+  const withRawActual = makeOrder({
+    status: 'confirmed',
+    actualPackages: 99,
+    actualWeightGrams: 999999,
+  });
   const confirmed = computeOrderMetrics(
-    makeOrder({ status: 'confirmed', actualPackages: 1, actualWeightGrams: 25000 }),
-    workList,
+    withRawActual,
+    matchedList({
+      matched: true,
+      packages: 1,
+      weightGrams: 25000,
+      lines: [{ lineId: 'line-1', packages: 1, weightGrams: 25000 }],
+    }),
   );
   assert.equal(confirmed.actual.displayText, '1 包 / 0.0250 吨');
   assert.equal(confirmed.unconfirmed.displayText, '1 件 / 0.0250 吨');
+  assert.equal(confirmed.source.confirmedMatched, true);
+  assert.deepEqual(confirmed.source.confirmedActual, { packages: 1, weightGrams: 25000 });
 
   const over = computeOrderMetrics(
-    makeOrder({ status: 'partially_shipped', actualPackages: 4, actualWeightGrams: 100000 }),
-    workList,
+    withRawActual,
+    matchedList({
+      matched: true,
+      packages: 4,
+      weightGrams: 100000,
+      lines: [{ lineId: 'line-1', packages: 4, weightGrams: 100000 }],
+    }),
   );
   assert.equal(over.actual.displayText, '4 包 / 0.1000 吨');
   assert.equal(over.unconfirmed.displayText, '0 件 / 0.0000 吨');
 
   const confirmedZero = computeOrderMetrics(
-    makeOrder({ status: 'confirmed', actualPackages: 0, actualWeightGrams: 0 }),
-    workList,
+    withRawActual,
+    matchedList({
+      matched: true,
+      packages: 0,
+      weightGrams: 0,
+      lines: [{ lineId: 'line-1', packages: 0, weightGrams: 0 }],
+    }),
   );
   assert.equal(confirmedZero.actual.available, true);
   assert.equal(confirmedZero.actual.displayText, '0 包 / 0.0000 吨');
+  assert.equal(confirmedZero.unconfirmed.displayText, '2 件 / 0.0500 吨');
+
+  // matched=false 或缺失：即使携带 raw actual/0 也一律显示待确认，绝不 clamp 成 0。
+  const unmatched = computeOrderMetrics(
+    withRawActual,
+    matchedList({ matched: false, packages: 0, weightGrams: 0, lines: [] }),
+  );
+  assert.equal(unmatched.actual.displayText, '待确认');
+  assert.equal(unmatched.unconfirmed.displayText, '待确认');
+  assert.equal(unmatched.source.confirmedActual, null);
+  assert.equal(unmatched.source.pendingDiff, null);
 });
 
 test('已登记作业量排除待核对/撤回/替换，不把 scanPackages/facts 当工作量', () => {
@@ -275,9 +311,20 @@ test('已登记作业量排除待核对/撤回/替换，不把 scanPackages/fact
   assert.equal(zeroSummary.registered.displayText.includes('99'), false);
 });
 
-test('行级口径：按行汇总有效项并应用相同单位、待核对排除与确认实发差', () => {
-  const order = makeOrder({ status: 'confirmed', actualPackages: 1, actualWeightGrams: 25000 });
-  const workList = makeWorkList();
+test('行级口径：按行汇总有效项并应用相同单位、待核对排除与 confirmed 行级有效实发差', () => {
+  const order = makeOrder({ status: 'confirmed', actualPackages: 99, actualWeightGrams: 999999 });
+  const baseList = makeWorkList();
+  const workList = Object.assign({}, baseList, {
+    confirmed: {
+      matched: true,
+      packages: 1,
+      weightGrams: 25000,
+      lines: [
+        { lineId: 'line-1', packages: 1, weightGrams: 25000 },
+        { lineId: 'line-2', packages: null, weightGrams: null },
+      ],
+    },
+  });
   workList.items.push(
     makeValidSelectItem({
       id: 'item-4',
@@ -329,6 +376,15 @@ test('行级口径：按行汇总有效项并应用相同单位、待核对排�
   assert.equal(packageMetrics.plan.displayText, '5 包 / 0.1000 吨');
   assert.equal(packageMetrics.registered.displayText, '2 包 / 0.0500 吨');
   assert.equal(packageMetrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(metrics.source.confirmedMatched, true);
+  assert.equal(metrics.source.confirmedActual.packages, 1);
+
+  // 行未匹配到 effective 值：即使订单 confirmed.matched=true 也显示待确认，不借用订单级或 raw actual。
+  const unmatchedLine = { ...pieceLine, id: 'line-unknown', actualPackages: 5, actualWeightGrams: 125000 };
+  const unmatchedMetrics = computeLineMetrics(order, unmatchedLine, workList);
+  assert.equal(unmatchedMetrics.actual.displayText, '待确认');
+  assert.equal(unmatchedMetrics.unconfirmed.displayText, '待确认');
+  assert.equal(unmatchedMetrics.source.confirmedMatched, false);
 });
 
 test('发货详情与列表不显示内部 UUID/货主编码/仓库编码，计划与实发标签分离', () => {
@@ -770,6 +826,85 @@ test('库存只读视图包含双计量与 asOf，不泄露内部编码；入库
   assert.equal(inboundJson.includes(WAREHOUSE_CODE), false);
   assert.equal(inboundJson.includes(PRODUCT_UUID), false);
   assert.equal(inboundJson.includes('batch-1'), false);
+});
+
+test('B 双层库存视图：包吨聚合层与件重实桶层分列、汇总与总数取服务端、不泄露内部编码', () => {
+  const layers = presentStockLayers({
+    asOf: '2026-12-19T10:30:00.000Z',
+    aggregate: {
+      items: [
+        {
+          layer: 'aggregate',
+          key: 'agg-key-1',
+          warehouseCode: WAREHOUSE_CODE,
+          warehouseName: '上海一号仓',
+          ownerCode: OWNER_CODE,
+          ownerName: '来货方甲',
+          productCode: PRODUCT_UUID,
+          productName: '腈纶短纤',
+          productModel: '3D',
+          packages: 20,
+          weightGrams: 500000,
+        },
+      ],
+      total: 7,
+      page: 1,
+      pageSize: 20,
+      summary: { packages: 123, weightGrams: 3075000, productCount: 4 },
+    },
+    buckets: {
+      items: [
+        {
+          layer: 'bucket',
+          key: 'bucket-key-1',
+          warehouseCode: WAREHOUSE_CODE,
+          warehouseName: '上海一号仓',
+          ownerCode: OWNER_CODE,
+          ownerName: '来货方甲',
+          productCode: PRODUCT_UUID,
+          productName: '腈纶短纤',
+          productModel: '3D',
+          batchNo: null,
+          grade: 'A',
+          pieceWeightGrams: 25000,
+          pieces: 3,
+          weightGrams: 75000,
+        },
+      ],
+      total: 9,
+      page: 1,
+      pageSize: 20,
+      summary: { pieces: 45, weightGrams: 1125000, productCount: 2 },
+    },
+  });
+  assert.equal(layers.aggregate.items.length, 1);
+  assert.equal(layers.aggregate.items[0].layerLabel, '包吨聚合层');
+  assert.equal(layers.aggregate.items[0].productLabel, '腈纶短纤 · 3D');
+  assert.equal(layers.aggregate.items[0].packagesText, '20 包');
+  assert.equal(layers.aggregate.items[0].weightText, '0.5000 吨');
+  assert.equal(layers.aggregate.total, 7);
+  assert.equal(layers.aggregate.summaryPackagesText, '123 包');
+  assert.equal(layers.aggregate.summaryWeightText, '3.0750 吨');
+  assert.equal(layers.aggregate.summaryProductCountText, '4 个商品');
+
+  assert.equal(layers.buckets.items.length, 1);
+  assert.equal(layers.buckets.items[0].layerLabel, '件重实桶层');
+  assert.equal(layers.buckets.items[0].batchNoText, '未分批');
+  assert.equal(layers.buckets.items[0].gradeText, 'A');
+  assert.equal(layers.buckets.items[0].pieceWeightText, '25 kg');
+  assert.equal(layers.buckets.items[0].piecesText, '3 件');
+  assert.equal(layers.buckets.items[0].weightText, '0.0750 吨');
+  assert.equal(layers.buckets.total, 9);
+  assert.equal(layers.buckets.summaryPiecesText, '45 件');
+  assert.equal(layers.buckets.summaryWeightText, '1.1250 吨');
+  assert.equal(layers.buckets.summaryProductCountText, '2 个商品');
+  assert.equal(layers.asOfText === '—', false);
+  const json = JSON.stringify(layers);
+  assert.equal(json.includes(OWNER_CODE), false);
+  assert.equal(json.includes(WAREHOUSE_CODE), false);
+  assert.equal(json.includes(PRODUCT_UUID), false);
+  // 两层合计不混加：聚合汇总包数/桶汇总件数分别独立保留。
+  assert.equal(json.includes('168 包'), false);
 });
 
 test('F-02 入库列表投影保留 id：多条入库单可按各自 id 区分并跳转详情', () => {

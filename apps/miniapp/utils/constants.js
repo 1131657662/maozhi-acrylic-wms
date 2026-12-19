@@ -10,6 +10,7 @@ const REQUEST = {
   timeoutMs: 15000,
   outboundPageSize: 10,
   stockPageSize: 20,
+  ownerPageSize: 50,
   inboundPageSize: 10,
   historyPageSize: 20,
   recentLimit: 6,

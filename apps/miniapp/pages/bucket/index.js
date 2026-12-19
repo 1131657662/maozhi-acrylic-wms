@@ -8,6 +8,12 @@ const { describeRecoveryResult } = require('../../utils/pending-messages');
 const { describePendingAction } = require('../../utils/work-recovery');
 const { presentDetail, presentBucketOptions } = require('../../utils/present');
 const { pendingView, sessionConfirmedMessage } = require('../../utils/barcode-entry');
+const {
+  freezeWorkContext,
+  overlayFrozenSession,
+  presentSiteContext,
+  describeContextChange,
+} = require('../../utils/work-context');
 
 function sameBucketDraft(draft, lineId, bucket, quantity) {
   if (!draft || !draft.body || draft.body.entryMethod !== 'select') return false;
@@ -46,6 +52,8 @@ Page({
     unknown: false,
     result: null,
     pendingNotice: null,
+    contextChanged: '',
+    latestSite: null,
   },
 
   onLoad(options) {
@@ -83,10 +91,13 @@ Page({
     if (this.data.loading) return;
     if (!silent) this.setData({ loading: true, error: '' });
     try {
-      const [order, options, workList] = await Promise.all([
+      const workRequest = this.data.replaceMode
+        ? api.getWorkList(this.data.orderId, this.data.replaceSessionId, { taskKey: 'bucket-work-list' })
+        : api.getWorkList(this.data.orderId, undefined, { taskKey: 'bucket-work-list' });
+      const [order, options, initialList] = await Promise.all([
         api.getOrder(this.data.orderId, { taskKey: 'bucket-order' }),
         api.listBucketOptions(this.data.orderId, { taskKey: 'bucket-options' }),
-        api.getWorkList(this.data.orderId).catch(() => null),
+        workRequest,
       ]);
       if (!order || !Array.isArray(order.lines)) {
         throw createAppError('INVALID_RESPONSE', '出库单详情响应格式异常，请重试');
@@ -95,15 +106,48 @@ Page({
       if (!orderLine) {
         throw createAppError('LINE_NOT_IN_ORDER', '所选原行不在当前出库单中，请返回发货详情重新选择');
       }
+      this._order = order;
+      let workList = initialList;
+      if (!this.data.replaceMode && (!workList || !workList.session)) {
+        try {
+          const created = await workClient.ensureSession(this.data.orderId);
+          if (created && created.list) workList = created.list;
+        } catch (error) {
+          if (
+            !error ||
+            !(
+              isOutcomeUnknown(error) ||
+              error.code === 'PENDING_ACTION_EXISTS' ||
+              error.code === 'PENDING_ACTOR_MISMATCH'
+            )
+          ) {
+            throw error;
+          }
+        }
+      }
+      let contextChanged = '';
+      let latestSite = null;
+      if (!this._frozen) {
+        const frozen = freezeWorkContext(workList);
+        if (frozen) this._frozen = frozen;
+      } else if (workList) {
+        const info = describeContextChange(this._frozen, workList);
+        if (info.changed) {
+          contextChanged = info.message;
+          latestSite = presentSiteContext(order, workList);
+        }
+      }
+      const shownList = overlayFrozenSession(workList, this._frozen);
       const view = presentDetail(order, null);
       const lineView = view.lines.find((line) => line.id === this.data.lineId);
       const bucketLine = presentBucketOptions(
         options,
         this.data.lineId,
         orderLine,
-        workList,
+        shownList,
         this.data.replaceMode ? this.data.replaceItemId : '',
       );
+      const site = presentSiteContext(order, shownList);
       const buckets = bucketLine
         ? bucketLine.buckets.map((bucket) => Object.assign({}, bucket, { quantity: 1 }))
         : [];
@@ -118,6 +162,11 @@ Page({
           orderNo: view.orderNo,
           statusLabel: view.statusLabel,
           statusTone: view.statusTone,
+          customerName: site.customerName,
+          vehicleNo: site.vehicleNo,
+          ownerName: site.ownerName,
+          warehouseName: site.warehouseName,
+          tripLabel: site.tripLabel,
           lineLabel: lineView ? `第 ${lineView.lineNo} 行` : '原行',
           productLabel: lineView ? lineView.productLabel : bucketLine ? bucketLine.productLabel : '商品名称待确认',
           measureModeLabel: bucketLine ? bucketLine.measureModeLabel : lineView ? lineView.measureModeLabel : '计量方式待确认',
@@ -131,6 +180,8 @@ Page({
         selectedSummary: null,
         loading: false,
         error: '',
+        contextChanged,
+        latestSite,
       });
     } catch (error) {
       if (isCancelled(error)) return;
@@ -240,28 +291,41 @@ Page({
         this._draft = workClient.buildSelectDraft(this.data.lineId, bucket, quantity);
       }
       if (this.data.replaceMode) {
+        const frozen = this._frozen;
+        const replaceSessionId = (frozen && frozen.sessionId) || this.data.replaceSessionId;
+        if (!replaceSessionId) {
+          throw createAppError('WORK_CONTEXT_MISSING', '缺少原作业次引用，请返回本趟复核重新操作');
+        }
         const outcome = await workClient.replaceItem(
           this.data.orderId,
-          this.data.replaceSessionId,
+          replaceSessionId,
           this.data.replaceItemId,
           this._draft.body,
           '换包',
+          frozen,
         );
         this.applyRecoveryResult(outcome, true);
       } else {
-        const session = await workClient.ensureSession(this.data.orderId);
-        const outcome = await workClient.addItem(this.data.orderId, session.sessionId, this._draft.body);
+        const frozen = this._frozen;
+        if (!frozen || !frozen.sessionId) {
+          throw createAppError('WORK_CONTEXT_MISSING', '尚未取得本页作业身份，请刷新现场信息后重试');
+        }
+        const outcome = await workClient.addItem(this.data.orderId, frozen.sessionId, this._draft.body, frozen);
         await this.applyRecoveryResult(outcome, false);
       }
     } catch (error) {
       if (isCancelled(error)) return;
-      this.handleActionError(error);
+      await this.handleActionError(error);
     } finally {
       this.setData({ submitting: false });
     }
   },
 
-  handleActionError(error) {
+  async handleActionError(error) {
+    if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+      await this.refreshChangedContext(error);
+      return;
+    }
     const pending = getPendingAction();
     if (isOutcomeUnknown(error) || (pending && error.code !== 'PENDING_ACTION_EXISTS')) {
       this.setData(
@@ -291,6 +355,45 @@ Page({
       submitting: false,
     });
     wx.showToast({ title: errorText(error), icon: 'none' });
+  },
+
+  async refreshChangedContext(error) {
+    let latestList = null;
+    try {
+      latestList = await api.getWorkList(this.data.orderId, undefined, { taskKey: 'bucket-latest-context' });
+    } catch (refreshError) {
+      latestList = null;
+    }
+    const info = describeContextChange(this._frozen, latestList);
+    const message = latestList ? info.message : (error && error.message) || info.message;
+    const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
+    this.setData(
+      Object.assign(
+        {
+          actionError: message,
+          actionErrorCode: (error && error.code) || 'WORK_TRIP_CHANGED',
+          unknown: Boolean(getPendingAction()),
+          result: null,
+          submitting: false,
+          contextChanged: message,
+          latestSite,
+        },
+        pendingView(),
+      ),
+    );
+    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+  },
+
+  reconfirmContext() {
+    if (this.data.submitting) return;
+    if (this.data.replaceMode) {
+      this.goReview();
+      return;
+    }
+    this._frozen = null;
+    this._draft = null;
+    this.setData({ contextChanged: '', latestSite: null, actionError: '', actionErrorCode: '' });
+    this.load(false);
   },
 
   async applyRecoveryResult(result, replaceMode) {
@@ -365,6 +468,10 @@ Page({
       await this.applyRecoveryResult(result, isReplace);
     } catch (error) {
       if (isCancelled(error)) return;
+      if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+        await this.refreshChangedContext(error);
+        return;
+      }
       if (isOutcomeUnknown(error)) {
         this.setData(
           Object.assign(
@@ -401,16 +508,28 @@ Page({
   dismissPending() {
     if (!getPendingAction()) return;
     wx.showModal({
-      title: '关闭未确认提示',
-      content: '关闭前请先在清单中核对。关闭只清除本机待确认提示，不会删除服务端记录，也不会把未确认当作成功。',
-      confirmText: '已核对并关闭',
+      title: '隐藏未确认提示',
+      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {
         if (!res.confirm) return;
-        workClient.clearPendingAction();
-        this._draft = null;
+        try {
+          workClient.hidePendingAction();
+        } catch (error) {
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
         this.setData(Object.assign({ unknown: false }, pendingView()));
       },
     });
+  },
+
+  reopenPending() {
+    try {
+      workClient.reopenPendingAction();
+    } catch (error) {
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+    this.setData(Object.assign({ unknown: Boolean(getPendingAction()) }, pendingView()));
   },
 });

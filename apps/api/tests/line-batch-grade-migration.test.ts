@@ -84,7 +84,7 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
       'inbound_line_measure_mode_chk',
       'outbound_line_measure_mode_chk',
     ]);
-    // 063（P13-WX D3）只移除 outbound_lines 的“等级依附批次”约束；入库约束仍在。
+    // 065（P13-WX D3/R3）只移除 outbound_lines 的“等级依附批次”约束；入库约束仍在。
     assert.equal(
       (await context.db.get(
         `SELECT constraint_name AS name FROM information_schema.table_constraints
@@ -120,7 +120,7 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     const structureUp = await lineStructure(context.db);
     // down：无批次/等级/件重数据时允许回退并恢复结构，再 up 后表定义完全一致。
     // 047（桶层盘点）、046（桶更正证据）、045/044（桶层/行身份）与 043（作业清单）在 042 之上，先逐个回退再验证 042。
-    await migrateDown(context.db); // 063 出库计划行仅指定等级（无仅等级数据，恢复 042 约束）
+    await migrateDown(context.db); // 065 出库计划行仅指定等级（无仅等级数据，恢复 042 约束；063/064 为四组预留编号缺口）
     await migrateDown(context.db); // 062 P24 目录（空结构回退）
     await migrateDown(context.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(context.db); // 060 P19 通用显示方案（空表、无重量来源）
@@ -185,7 +185,7 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
     );
     const before = await structuralCounts(context.db);
     // 047/046/045/044/043 在 042 之上，先回退空表迁移，再验证 042 的 down 守卫。
-    await migrateDown(context.db); // 063 出库计划行仅指定等级（无仅等级数据，恢复 042 约束）
+    await migrateDown(context.db); // 065 出库计划行仅指定等级（无仅等级数据，恢复 042 约束；063/064 为四组预留编号缺口）
     await migrateDown(context.db); // 062 P24 目录（空结构回退）
     await migrateDown(context.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(context.db); // 060 P19 通用显示方案（空表、无重量来源）
@@ -231,7 +231,7 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
   }
 });
 
-test('042/063 库层约束：非法计量模式与悬空批次被拒绝；入库仍等级依附批次，出库计划行允许仅指定等级', async () => {
+test('042/065 库层约束：非法计量模式与悬空批次被拒绝；入库仍等级依附批次，出库计划行允许仅指定等级', async () => {
   const context = await createTestDatabase();
   try {
     await seedDemo(context.db, 'test-only-password');
@@ -278,7 +278,7 @@ test('042/063 库层约束：非法计量模式与悬空批次被拒绝；入库
       `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,warehouse_code,vehicle_no,created_at)
       VALUES('CONSTRAINT-OUT','CONSTRAINT-OUT','合成客户 1','DEMO-CUST-1','DEMO-SUPPLIER','DEMO-WH','约束车辆',UTC_TIMESTAMP(3))`,
     );
-    // 063 仅放宽 outbound_lines：仅指定等级（无批次）的出库计划行可真实落库。
+    // 065 仅放宽 outbound_lines：仅指定等级（无批次）的出库计划行可真实落库。
     await context.db.run(
       `INSERT INTO outbound_lines
         (id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,grade)
@@ -317,7 +317,7 @@ test('042/063 库层约束：非法计量模式与悬空批次被拒绝；入库
   }
 });
 
-test('063 仅放宽 outbound_lines：up 移除出库等级依附批次约束、入库仍拒绝；down 有仅等级行拒绝回退，清空后恢复约束', async () => {
+test('065 仅放宽 outbound_lines：up 移除出库等级依附批次约束、入库仍拒绝；down 有仅等级行拒绝回退，清空后恢复约束', async () => {
   const context = await createTestDatabase('062_p24_barcode_catalog');
   try {
     await seedDemo(context.db, 'test-only-password');
@@ -334,7 +334,7 @@ test('063 仅放宽 outbound_lines：up 移除出库等级依附批次约束、�
     assert.deepEqual(await checkNames(), ['inbound_line_grade_batch_chk', 'outbound_line_grade_batch_chk']);
     await migrateUp(context.db);
     assert.equal(
-      (await context.db.get("SELECT state FROM schema_migrations WHERE id='063_outbound_line_grade_only'"))?.state,
+      (await context.db.get("SELECT state FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.state,
       'applied',
     );
     // 只移除 outbound 约束；入库约束保持不变。
@@ -373,14 +373,14 @@ test('063 仅放宽 outbound_lines：up 移除出库等级依附批次约束、�
     );
     assert.deepEqual(await checkNames(), ['inbound_line_grade_batch_chk']);
     assert.equal(
-      (await context.db.get("SELECT state FROM schema_migrations WHERE id='063_outbound_line_grade_only'"))?.state,
+      (await context.db.get("SELECT state FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.state,
       'applied',
     );
     // 清空仅等级业务证据后允许 down：恢复 042 出库约束，入库约束不动；再 up 仍只移除出库约束。
     await context.db.run("UPDATE outbound_lines SET grade=NULL WHERE id='063-GRADE-ONLY'");
     await migrateDown(context.db);
     assert.equal(
-      await context.db.get("SELECT id FROM schema_migrations WHERE id='063_outbound_line_grade_only'"),
+      await context.db.get("SELECT id FROM schema_migrations WHERE id='065_outbound_line_grade_only'"),
       undefined,
     );
     assert.deepEqual(await checkNames(), ['inbound_line_grade_batch_chk', 'outbound_line_grade_batch_chk']);
@@ -391,10 +391,10 @@ test('063 仅放宽 outbound_lines：up 移除出库等级依附批次约束、�
     await migrateUp(context.db);
     assert.deepEqual(await checkNames(), ['inbound_line_grade_batch_chk']);
     assert.equal(
-      (await context.db.get("SELECT state FROM schema_migrations WHERE id='063_outbound_line_grade_only'"))?.state,
+      (await context.db.get("SELECT state FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.state,
       'applied',
     );
-    console.log('P13_063 up=outbound_only_down_guard=ok down=restore_up=remove');
+    console.log('P13_065 up=outbound_only_down_guard=ok down=restore_up=remove');
   } finally {
     await context.dispose();
   }

@@ -4,7 +4,12 @@ const { installWx } = require('./helpers.cjs');
 const { REQUEST, STORAGE_KEYS } = require('../utils/constants');
 const { readRecent, recordRecent, removeRecent } = require('../utils/recent');
 const { savePendingAction, getPendingAction, clearPendingAction } = require('../utils/pending-action');
-const { mergeOwnerOptions, ownerNames } = require('../utils/owner-directory');
+const {
+  mergeOwnerOptions,
+  ownerNames,
+  catalogOwnerOptions,
+  mergeCatalogOwnerOptions,
+} = require('../utils/owner-directory');
 const { scanBarcode } = require('../utils/scanner');
 const { validateBarcodeInput } = require('../utils/barcode-entry');
 
@@ -71,6 +76,48 @@ test('货主候选来自真实返回数据，按名去重、排序，展示数�
   assert.deepEqual(ownerNames(owners), ['丙货主', '甲货主', '乙货主']);
   assert.equal(owners[1].code, 'S0001');
   assert.equal(JSON.stringify(ownerNames(owners)).includes('S0001'), false);
+});
+
+test('已发布目录货主候选：只取候选接口返回、按内部引用去重、total 以服务端为准，展示只有名称', () => {
+  const parsed = catalogOwnerOptions({
+    items: [
+      { ownerCode: 'S9001', ownerName: ' 仅目录货主 ' },
+      { ownerCode: 'S9001', ownerName: '仅目录货主' },
+      { ownerCode: 'S9002', ownerName: '无库存货主' },
+      { ownerCode: '', ownerName: '缺引用不应显示' },
+      { ownerCode: 'S9003', ownerName: '   ' },
+      { ownerCode: 'S9004' },
+    ],
+    total: 5,
+  });
+  assert.equal(parsed.total, 5);
+  assert.deepEqual(parsed.options, [
+    { code: 'S9001', name: '仅目录货主' },
+    { code: 'S9002', name: '无库存货主' },
+  ]);
+  assert.deepEqual(ownerNames(parsed.options), ['仅目录货主', '无库存货主']);
+  assert.equal(JSON.stringify(ownerNames(parsed.options)).includes('S9001'), false);
+  assert.deepEqual(catalogOwnerOptions(null), { options: [], total: 0 });
+  assert.deepEqual(catalogOwnerOptions({ items: [] }), { options: [], total: 0 });
+
+  const page1 = mergeCatalogOwnerOptions([], {
+    items: [{ ownerCode: 'S9001', ownerName: '仅目录货主' }],
+    total: 2,
+  });
+  assert.equal(page1.options.length, 1);
+  assert.equal(page1.total, 2);
+  const page2 = mergeCatalogOwnerOptions(page1.options, {
+    items: [
+      { ownerCode: 'S9001', ownerName: '仅目录货主' },
+      { ownerCode: 'S9002', ownerName: '无库存货主' },
+    ],
+    total: 2,
+  });
+  assert.deepEqual(page2.options, [
+    { code: 'S9001', name: '仅目录货主' },
+    { code: 'S9002', name: '无库存货主' },
+  ]);
+  assert.equal(page2.total, 2);
 });
 
 test('相机扫码封装保留条码原文，取消/拒绝/失败/空结果给出可读原因', async () => {

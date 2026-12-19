@@ -8,6 +8,7 @@ const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView, sessionConfirmedMessage } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
+const { freezeWorkContext, presentSiteContext, describeContextChange } = require('../../utils/work-context');
 
 Page({
   data: {
@@ -22,6 +23,8 @@ Page({
     pendingNotice: null,
     recoveryResult: null,
     actionError: '',
+    contextChanged: '',
+    latestSite: null,
     busyItemId: '',
     replaceDialog: {
       show: false,
@@ -84,10 +87,23 @@ Page({
       if (!workList || !Array.isArray(workList.items) || !Array.isArray(workList.events)) {
         throw createAppError('INVALID_RESPONSE', '作业清单响应格式异常，请重试');
       }
-      const view = presentReview(order, workList);
+      this._order = order;
+      let contextChanged = '';
+      let latestSite = null;
+      if (!this._frozen) {
+        const frozen = freezeWorkContext(workList);
+        if (frozen) this._frozen = frozen;
+      } else {
+        const info = describeContextChange(this._frozen, workList);
+        if (info.changed) {
+          contextChanged = info.message;
+          latestSite = presentSiteContext(order, workList);
+        }
+      }
+      const view = presentReview(order, workList, this.data.lineId);
       this.setData(
         Object.assign(
-          { view, loading: false, refreshing: false, error: '', busyItemId: '' },
+          { view, loading: false, refreshing: false, error: '', busyItemId: '', contextChanged, latestSite },
           pendingView(),
         ),
       );
@@ -154,6 +170,10 @@ Page({
       await this.applyRecoveryOutcome(result);
     } catch (error) {
       if (isCancelled(error)) return;
+      if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+        await this.refreshChangedContext(error);
+        return;
+      }
       if (isOutcomeUnknown(error)) {
         this.setData(
           Object.assign(
@@ -182,16 +202,70 @@ Page({
   dismissPending() {
     if (!getPendingAction()) return;
     wx.showModal({
-      title: '关闭未确认提示',
-      content: '关闭前请先在清单中核对。关闭只清除本机待确认提示，不会删除服务端记录，也不会把未确认当作成功。',
-      confirmText: '已核对并关闭',
+      title: '隐藏未确认提示',
+      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {
         if (!res.confirm) return;
-        workClient.clearPendingAction();
+        try {
+          workClient.hidePendingAction();
+        } catch (error) {
+          this.setData({ actionError: errorText(error) });
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
         this.setData(pendingView());
       },
     });
+  },
+
+  reopenPending() {
+    try {
+      workClient.reopenPendingAction();
+    } catch (error) {
+      this.setData({ actionError: errorText(error) });
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+    this.setData(pendingView());
+  },
+
+  async refreshChangedContext(error) {
+    let latestList = null;
+    try {
+      latestList = await api.getWorkList(this.data.orderId, undefined, { taskKey: 'review-latest-context' });
+    } catch (refreshError) {
+      latestList = null;
+    }
+    const info = describeContextChange(this._frozen, latestList);
+    const message = latestList ? info.message : (error && error.message) || info.message;
+    const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
+    this.setData(
+      Object.assign(
+        {
+          actionError: message,
+          contextChanged: message,
+          latestSite,
+          busyItemId: '',
+        },
+        pendingView(),
+      ),
+    );
+    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+  },
+
+  reconfirmContext() {
+    if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
+    this._frozen = null;
+    this._replaceDraft = null;
+    this.setData({
+      contextChanged: '',
+      latestSite: null,
+      actionError: '',
+      recoveryResult: null,
+      sessionId: '',
+      busyItemId: '',
+    });
+    this.load(false);
   },
 
   findValidItem(itemId) {
@@ -216,10 +290,15 @@ Page({
         if (!res.confirm) return;
         this.setData({ busyItemId: item.id, actionError: '', recoveryResult: null });
         try {
-          const outcome = await workClient.revokeItem(this.data.orderId, item.sessionId, item.id);
+          const outcome = await workClient.revokeItem(this.data.orderId, item.sessionId, item.id, this._frozen);
           await this.applyRecoveryOutcome(outcome);
         } catch (error) {
           if (isCancelled(error)) return;
+          if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+            this.setData({ busyItemId: '' });
+            await this.refreshChangedContext(error);
+            return;
+          }
           if (isOutcomeUnknown(error)) {
             this.setData(
               Object.assign(
@@ -327,6 +406,7 @@ Page({
         dialog.itemId,
         this._replaceDraft.body,
         reason,
+        this._frozen,
       );
       const message = describeRecoveryResult(outcome);
       if (outcome.state === 'applied') {
@@ -339,6 +419,11 @@ Page({
       this.setData(Object.assign({ recoveryResult: message }, pendingView()));
     } catch (error) {
       if (isCancelled(error)) return;
+      if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+        this.updateReplaceDialog({ show: false, submitting: false, error: '' });
+        await this.refreshChangedContext(error);
+        return;
+      }
       if (isOutcomeUnknown(error)) {
         this.updateReplaceDialog({ show: false, submitting: false, error: '' });
         this.setData(

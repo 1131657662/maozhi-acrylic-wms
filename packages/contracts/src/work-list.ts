@@ -96,6 +96,9 @@ export const workListCopy = {
   bucketWeightMismatch: '单件净重必须与实际库存桶件重一致',
   bucketGradeRequiresBatch: '无批次的实际库存桶不能填写等级',
   clientKeyConflict: '该记录标识已用于不同的作业内容，请刷新核对后再提交',
+  /** P13-WX R3（§9.3）：原作业趟身份已变化（换车/换趟/已确认/已取消）时拒绝写入。 */
+  tripChanged: '原作业趟次已变化（可能已换车、换趟或已确认/取消），请刷新核对后重新确认',
+  tripGuardIncomplete: '作业上下文校验参数不完整（expectedTripId 与 expectedTripVehicleNo 必须同时提供），请刷新后重试',
 } as const;
 
 /** 服务端在读取清单时附带的单据行快照（行号、商品、批次/等级、计量模式）。 */
@@ -122,10 +125,17 @@ export const workListOrderSchema = z.object({
   ownerCode: z.string(),
   ownerName: z.string().nullable(),
   warehouseCode: z.string(),
+  /** P13-WX R3（§9.3）：现场辨单显示：仓库名称（缺失时回退仓库编码）。 */
+  warehouseName: z.string(),
   customerName: z.string(),
+  /** P13-WX R3（§9.3）：单据当前车号（表头默认车号；当前趟车号见 session.tripVehicleNo）。 */
+  vehicleNo: z.string(),
 });
 export type WorkListLine = z.infer<typeof workListLineSchema>;
 export type WorkListOrder = z.infer<typeof workListOrderSchema>;
+
+export const workListTripStatusSchema = z.enum(['loading', 'weight_pending', 'confirmed', 'cancelled']);
+export type WorkListTripStatus = z.infer<typeof workListTripStatusSchema>;
 
 export const workListSessionSchema = z.object({
   id: z.uuid(),
@@ -133,6 +143,10 @@ export const workListSessionSchema = z.object({
   /** P5-1：作业会话归属一趟；历史会话可为空。 */
   tripId: z.uuid().nullable().default(null),
   tripNo: z.number().int().positive().nullable().default(null),
+  /** P13-WX R3（§9.3）：该作业次所属趟的当前车号（旧无 trip 数据为 null）。 */
+  tripVehicleNo: z.string().nullable().default(null),
+  /** P13-WX R3（§9.3）：该作业次所属趟的状态（旧无 trip 数据为 null）。 */
+  tripStatus: workListTripStatusSchema.nullable().default(null),
   attemptNo: z.number().int().positive(),
   version: z.number().int().nonnegative(),
   status: z.enum(['open', 'closed']),
@@ -211,6 +225,52 @@ export const workListSummarySchema = z.object({
     .default({ itemCount: 0, packages: 0, weightGrams: 0 }),
 });
 
+/**
+ * P13-WX R3（§9.1）：服务端按「同趟 + 同原行 + 唯一作业版本」计算的有效确认实发。
+ * - 仅当 session.tripId 非空、该趟已确认且有该趟确认发货、session.status='closed'、
+ *   且该趟只有一个工作会话（作业版本可唯一归因）时 matched=true；
+ * - 数量只取有效更正后的值（原发货 + 有效更正差额；offset 更正不计），不读原始 actual 整单累计；
+ * - matched=false 时订单级与行级数量全部为 null（不是 0），前端显示「待确认」；
+ * - lines 始终按订单原行列齐（lineId = 原行 id），matched=false 时各行数量为 null。
+ */
+export const workListConfirmedLineSchema = z.object({
+  lineId: z.string(),
+  packages: z.number().int().nonnegative().nullable(),
+  weightGrams: z.number().int().nonnegative().nullable(),
+});
+export type WorkListConfirmedLine = z.infer<typeof workListConfirmedLineSchema>;
+
+export const workListConfirmedSchema = z.object({
+  matched: z.boolean(),
+  packages: z.number().int().nonnegative().nullable(),
+  weightGrams: z.number().int().nonnegative().nullable(),
+  lines: z.array(workListConfirmedLineSchema),
+});
+export type WorkListConfirmed = z.infer<typeof workListConfirmedSchema>;
+
+/** 当前活动趟/最新作业次：供客户端发现上下文变化后刷新提示（不参与写校验，写校验用 expectedTripId/expectedTripVehicleNo）。 */
+export const workListContextTripSchema = z.object({
+  id: z.uuid(),
+  tripNo: z.number().int().positive(),
+  vehicleNo: z.string(),
+  status: workListTripStatusSchema,
+});
+export const workListContextSessionSchema = z.object({
+  id: z.uuid(),
+  attemptNo: z.number().int().positive(),
+  status: z.enum(['open', 'closed']),
+  tripId: z.uuid().nullable(),
+  tripNo: z.number().int().positive().nullable(),
+  tripVehicleNo: z.string().nullable(),
+});
+export const workListContextSchema = z.object({
+  /** 当前活动趟（loading/weight_pending）；已确认、已取消或未开趟时为 null。 */
+  activeTrip: workListContextTripSchema.nullable(),
+  /** 本单最新作业次（按 attemptNo 最大）；尚无作业次时为 null。 */
+  latestSession: workListContextSessionSchema.nullable(),
+});
+export type WorkListContext = z.infer<typeof workListContextSchema>;
+
 export const workListSchema = z.object({
   session: workListSessionSchema.nullable(),
   order: workListOrderSchema,
@@ -218,15 +278,41 @@ export const workListSchema = z.object({
   items: z.array(workListItemSchema),
   events: z.array(workListEventSchema),
   summary: workListSummarySchema,
+  confirmed: workListConfirmedSchema,
+  context: workListContextSchema,
 });
 export type WorkList = z.infer<typeof workListSchema>;
 export type WorkListItem = z.infer<typeof workListItemSchema>;
 export type WorkListSession = z.infer<typeof workListSessionSchema>;
 
-export const workListSessionInputSchema = z.strictObject({
-  /** true = 结束当前作业次并开下一作业次（一次出库计划可分次作业）；缺省返回当前作业次。 */
-  newAttempt: z.boolean().default(false),
-});
+/**
+ * P13-WX R3（§9.3）：原趟 guard（加性，成对提供）：
+ * - 客户端入页先读 work-list 冻结 sessionId + 当前趟 tripId + 该趟车号，写入时带回；
+ * - 服务端写事务内要求「当前活动趟存在且 id/车号与 expected 一致」，否则 409 WORK_TRIP_CHANGED，
+ *   不创建/不修改任何作业项；
+ * - 旧调用两端都不带 → 保持原兼容规则（不校验 guard，按原活动趟/会话规则处理，PDA/旧 Web 测试不受影响）；
+ * - 只带其中一个 → 422 校验失败（schema 拒绝，提示须成对提供）。
+ */
+const workListTripGuardShape = {
+  expectedTripId: z.uuid().optional(),
+  expectedTripVehicleNo: z.string().max(80).optional(),
+};
+function refineWorkListTripGuard(
+  value: { expectedTripId?: string; expectedTripVehicleNo?: string },
+  ctx: z.RefinementCtx,
+) {
+  if ((value.expectedTripId === undefined) !== (value.expectedTripVehicleNo === undefined))
+    ctx.addIssue({ code: 'custom', path: ['expectedTripId'], message: workListCopy.tripGuardIncomplete });
+}
+
+export const workListSessionInputSchema = z
+  .strictObject({
+    /** true = 结束当前作业次并开下一作业次（一次出库计划可分次作业）；缺省返回当前作业次。 */
+    newAttempt: z.boolean().default(false),
+    ...workListTripGuardShape,
+  })
+  .superRefine(refineWorkListTripGuard);
+export type WorkListSessionInput = z.infer<typeof workListSessionInputSchema>;
 
 const barcodeSchema = z
   .string()
@@ -294,6 +380,12 @@ export const workListItemInputSchema = z
   });
 export type WorkListItemInput = z.infer<typeof workListItemInputSchema>;
 
+/** POST items 请求体 = 作业项输入 + 可选原趟 guard（成对）。 */
+export const workListAddItemInputSchema = workListItemInputSchema
+  .extend(workListTripGuardShape)
+  .superRefine(refineWorkListTripGuard);
+export type WorkListAddItemInput = z.infer<typeof workListAddItemInputSchema>;
+
 const removeOperationSchema = z.strictObject({
   type: z.literal('remove'),
   itemId: z.uuid(),
@@ -317,20 +409,29 @@ export const workListOperationSchema = z.discriminatedUnion('type', [
 export type WorkListOperation = z.infer<typeof workListOperationSchema>;
 
 /** 整单保存：一次事务，版本不符 409；任一条失败整次回滚，原清单保留。 */
-export const workListSaveInputSchema = z.strictObject({
-  version: z.number().int().nonnegative(),
-  operations: z.array(workListOperationSchema).min(1).max(WORK_LIST_LIMITS.maxSaveOperations),
-});
+export const workListSaveInputSchema = z
+  .strictObject({
+    version: z.number().int().nonnegative(),
+    operations: z.array(workListOperationSchema).min(1).max(WORK_LIST_LIMITS.maxSaveOperations),
+    ...workListTripGuardShape,
+  })
+  .superRefine(refineWorkListTripGuard);
 export type WorkListSaveInput = z.infer<typeof workListSaveInputSchema>;
 
 export const workListReadQuerySchema = z.strictObject({ sessionId: z.uuid().optional() });
-export const workListRemoveQuerySchema = z.strictObject({
-  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).optional(),
-});
-export const workListReplaceInputSchema = z.strictObject({
-  reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).nullable().default(null),
-  item: workListItemInputSchema,
-});
+export const workListRemoveQuerySchema = z
+  .strictObject({
+    reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).optional(),
+    ...workListTripGuardShape,
+  })
+  .superRefine(refineWorkListTripGuard);
+export const workListReplaceInputSchema = z
+  .strictObject({
+    reason: z.string().max(WORK_LIST_LIMITS.reasonMaxLength).nullable().default(null),
+    item: workListItemInputSchema,
+    ...workListTripGuardShape,
+  })
+  .superRefine(refineWorkListTripGuard);
 
 export const workListWriteResultSchema = z.object({
   /** duplicate = 幂等重放或同键记录已存在；not_active = 原扫码 UUID 对应的项已撤回/替换。 */

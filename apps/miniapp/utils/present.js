@@ -25,6 +25,7 @@ const {
   computeLineMetrics,
   validWorkItems,
 } = require('./metrics');
+const { presentSiteContext } = require('./work-context');
 
 function cleanText(value, fallback) {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -220,7 +221,7 @@ function findReplacedTarget(rawItems, replacedByItemId) {
   );
 }
 
-function presentReview(order, workList) {
+function presentReview(order, workList, selectedLineId) {
   if (!workList) return null;
   const rawItems = Array.isArray(workList.items) ? workList.items : [];
   const views = rawItems.map((item) => {
@@ -246,13 +247,28 @@ function presentReview(order, workList) {
     plannedWeightGrams: (workList.lines || []).reduce((sum, line) => sum + (Number(line.plannedWeightGrams) || 0), 0),
     status: '',
   };
+  const site = presentSiteContext(order, workList);
+  const workLines = Array.isArray(workList.lines) ? workList.lines : [];
+  const orderLines = order && Array.isArray(order.lines) ? order.lines : [];
+  const selectedWorkLine = selectedLineId ? workLines.find((line) => line && line.id === selectedLineId) || null : null;
+  const selectedOrderLine = selectedLineId ? orderLines.find((line) => line && line.id === selectedLineId) || null : null;
+  let originalLineLabel = '';
+  if (selectedWorkLine || selectedOrderLine) {
+    const lineNo = (selectedOrderLine && selectedOrderLine.lineNo) || (selectedWorkLine && selectedWorkLine.lineNo) || '?';
+    const lineName = (selectedOrderLine && productLabel(selectedOrderLine.productName, selectedOrderLine.productModel)) ||
+      (selectedWorkLine && productLabel(selectedWorkLine.productName, selectedWorkLine.productModel)) || '商品待确认';
+    originalLineLabel = `第 ${lineNo} 行 · ${lineName}`;
+  }
   return {
     orderNo: cleanText(workList.order && workList.order.orderNo, '单号待确认'),
     statusLabel: orderStatusLabel(workList.order && workList.order.status),
     statusTone: orderStatusTone(workList.order && workList.order.status),
-    customerName: cleanText(workList.order && workList.order.customerName, '收货方待确认'),
-    ownerName: cleanText(workList.order && workList.order.ownerName, '货主待确认'),
-    warehouseName: order && order.warehouseName ? cleanText(order.warehouseName, '仓库待确认') : '仓库信息见单据详情',
+    customerName: site.customerName,
+    ownerName: site.ownerName,
+    warehouseName: site.warehouseName,
+    vehicleNo: site.vehicleNo,
+    tripLabel: site.tripLabel,
+    originalLineLabel,
     metrics: computeOrderMetrics(orderLike, workList),
     summary: {
       itemCountText: `${Number(summary.itemCount) || 0} 项`,
@@ -267,7 +283,8 @@ function presentReview(order, workList) {
           statusLabel: sessionStatusLabel(session.status),
           statusTone: session.status === 'open' ? 'primary' : 'info',
           attemptText: `第 ${session.attemptNo || 1} 次作业`,
-          tripText: session.tripNo ? `第 ${session.tripNo} 趟` : '未关联趟次',
+          tripText: site.tripLabel,
+          vehicleText: site.vehicleNo,
           createdAtText: formatDateTime(session.createdAt),
           updatedAtText: formatDateTime(session.updatedAt),
         }
@@ -453,6 +470,58 @@ function presentStockList(result) {
   };
 }
 
+function presentStockLayers(result) {
+  const data = result || {};
+  const aggregate = data.aggregate || {};
+  const buckets = data.buckets || {};
+  const aggregateSummary = aggregate.summary || {};
+  const bucketSummary = buckets.summary || {};
+  return {
+    asOfText: formatDateTime(data.asOf),
+    aggregate: {
+      items: (Array.isArray(aggregate.items) ? aggregate.items : []).map((row, index) => ({
+        key: `aggregate-${row.key || index}`,
+        layer: 'aggregate',
+        layerLabel: '包吨聚合层',
+        sourceLabel: '包吨聚合库存（按包/吨）',
+        warehouseName: cleanText(row.warehouseName, '仓库待确认'),
+        ownerName: cleanText(row.ownerName, '货主待确认'),
+        productLabel: productLabel(row.productName, row.productModel),
+        packagesText: `${Number(row.packages) || 0} 包`,
+        weightText: formatTonnesText(row.weightGrams),
+      })),
+      total: Number(aggregate.total) || 0,
+      page: Number(aggregate.page) || 1,
+      pageSize: Number(aggregate.pageSize) || 20,
+      summaryPackagesText: `${Number(aggregateSummary.packages) || 0} 包`,
+      summaryWeightText: formatTonnesText(aggregateSummary.weightGrams),
+      summaryProductCountText: `${Number(aggregateSummary.productCount) || 0} 个商品`,
+    },
+    buckets: {
+      items: (Array.isArray(buckets.items) ? buckets.items : []).map((row, index) => ({
+        key: `bucket-${row.key || index}`,
+        layer: 'bucket',
+        layerLabel: '件重实桶层',
+        sourceLabel: '件重实桶库存（按件重，非影子桶）',
+        warehouseName: cleanText(row.warehouseName, '仓库待确认'),
+        ownerName: cleanText(row.ownerName, '货主待确认'),
+        productLabel: productLabel(row.productName, row.productModel),
+        batchNoText: row.batchNo || '未分批',
+        gradeText: row.grade || '未分级',
+        pieceWeightText: formatKg(row.pieceWeightGrams),
+        piecesText: `${Number(row.pieces) || 0} 件`,
+        weightText: formatTonnesText(row.weightGrams),
+      })),
+      total: Number(buckets.total) || 0,
+      page: Number(buckets.page) || 1,
+      pageSize: Number(buckets.pageSize) || 20,
+      summaryPiecesText: `${Number(bucketSummary.pieces) || 0} 件`,
+      summaryWeightText: formatTonnesText(bucketSummary.weightGrams),
+      summaryProductCountText: `${Number(bucketSummary.productCount) || 0} 个商品`,
+    },
+  };
+}
+
 function presentInboundRow(receipt) {
   return {
     // 列表按 id 去重并用于跳转入库详情；该技术引用不在界面文本中展示。
@@ -550,6 +619,7 @@ module.exports = {
   presentBucketOptions,
   presentWorkHistory,
   presentStockList,
+  presentStockLayers,
   presentInboundRow,
   presentInboundDetail,
   presentCatalogResult,

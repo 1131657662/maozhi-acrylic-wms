@@ -23,7 +23,7 @@ function deltaText(delta: number) {
   return `${delta >= 0 ? '+' : ''}${delta}`;
 }
 
-/** F-03：件重桶展示同时带该桶自身的批次状态/等级（不显示内部 UUID；无 batchNo 字段时以已分批/未分批区分）。 */
+/** P13-WX R3（§9.5）：件重桶展示实际业务批号 + 等级（无批显示「未分批」，缺批号旧数据显示「批号缺失」；绝不显示 UUID）。 */
 function bucketTag(bucket: Parameters<typeof correctionBucketBatchText>[0] & Parameters<typeof correctionBucketGradeText>[0]) {
   return `（${correctionBucketBatchText(bucket)} · ${correctionBucketGradeText(bucket)}）`;
 }

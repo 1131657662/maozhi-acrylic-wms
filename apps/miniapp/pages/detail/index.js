@@ -4,6 +4,7 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { presentDetail } = require('../../utils/present');
 const { recordRecent } = require('../../utils/recent');
 const { sessionStatusLabel } = require('../../utils/labels');
+const { presentSiteContext } = require('../../utils/work-context');
 
 Page({
   data: {
@@ -63,9 +64,10 @@ Page({
       const view = presentDetail(order, workList);
       const selectedLine = view.lines.find((line) => line.id === this.data.selectedLineId) || null;
       const session = workList && workList.session;
+      const site = presentSiteContext(order, workList);
       const sessionText = session
-        ? `本趟作业：第 ${session.attemptNo || 1} 次作业 · ${sessionStatusLabel(session.status)}`
-        : '本趟作业：尚未开始登记';
+        ? `本趟作业：第 ${session.attemptNo || 1} 次作业 · ${site.tripLabel} · 车号 ${site.vehicleNo} · ${sessionStatusLabel(session.status)}`
+        : `本趟作业：${site.tripLabel} · 车号 ${site.vehicleNo} · 尚未开始登记`;
       recordRecent(this.data.id);
       this.setData({
         order: view,

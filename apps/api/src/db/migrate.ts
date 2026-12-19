@@ -234,9 +234,9 @@ const migrations = [
   { id: '061_outbound_trip_container_no', guardedTables: [] },
   // P24 多货主条码目录：10 张新表 + 既有表可空列/默认列扩展；down 守卫由 p24-migration 负责。
   { id: '062_p24_barcode_catalog', guardedTables: [] },
-  // P13-WX D3 063：仅放宽出库计划行“仅指定等级（批次不限）”，移除 outbound_lines 等级依附批次 CHECK；
+  // P13-WX D3 065（R3 P13WX-13：由未应用的 063 改名，集成时须在四组 063_print/064_billing 之后 rebase）：仅放宽出库计划行“仅指定等级（批次不限）”，移除 outbound_lines 等级依附批次 CHECK；
   // 入库约束不变。up preflight / down 守卫由 line-grade-only-migration 负责。
-  { id: '063_outbound_line_grade_only', guardedTables: [] },
+  { id: '065_outbound_line_grade_only', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -319,7 +319,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '059_account_wechat_binding') await preflightWechatBindingUp(connection);
       if (migration.id === '061_outbound_trip_container_no') await preflightP21Up(connection);
       if (migration.id === '062_p24_barcode_catalog') await preflightP24Up(connection);
-      if (migration.id === '063_outbound_line_grade_only') await preflightOutboundLineGradeOnlyUp(connection);
+      if (migration.id === '065_outbound_line_grade_only') await preflightOutboundLineGradeOnlyUp(connection);
       await connection.run('INSERT INTO schema_migrations(id,checksum,state) VALUES(?,?,?)', [
         migration.id,
         checksum,
@@ -383,7 +383,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '060_display_scheme') await guardDisplaySchemeDown(connection);
         if (migration.id === '061_outbound_trip_container_no') await guardP21Down(connection);
         if (migration.id === '062_p24_barcode_catalog') await guardP24CatalogDown(connection);
-        if (migration.id === '063_outbound_line_grade_only') await guardOutboundLineGradeOnlyDown(connection);
+        if (migration.id === '065_outbound_line_grade_only') await guardOutboundLineGradeOnlyDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

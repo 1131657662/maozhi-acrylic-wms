@@ -12,6 +12,12 @@ const {
   pendingView,
   sessionConfirmedMessage,
 } = require('../../utils/barcode-entry');
+const {
+  freezeWorkContext,
+  overlayFrozenSession,
+  presentSiteContext,
+  describeContextChange,
+} = require('../../utils/work-context');
 
 Page({
   data: {
@@ -28,6 +34,8 @@ Page({
     unknown: false,
     result: null,
     pendingNotice: null,
+    contextChanged: '',
+    latestSite: null,
   },
 
   onLoad(options) {
@@ -55,12 +63,41 @@ Page({
     if (this.data.loading) return;
     this.setData({ loading: true, error: '' });
     try {
-      const order = await api.getOrder(this.data.orderId, { taskKey: 'manual-context' });
-      const context = presentLineContext(order, this.data.lineId);
+      const [order, initialList] = await Promise.all([
+        api.getOrder(this.data.orderId, { taskKey: 'manual-context' }),
+        api.getWorkList(this.data.orderId, undefined, { taskKey: 'manual-work-list' }),
+      ]);
+      this._order = order;
+      let workList = initialList;
+      if (!workList || !workList.session) {
+        try {
+          const created = await workClient.ensureSession(this.data.orderId);
+          if (created && created.list) workList = created.list;
+        } catch (error) {
+          if (
+            !error ||
+            !(
+              isOutcomeUnknown(error) ||
+              error.code === 'PENDING_ACTION_EXISTS' ||
+              error.code === 'PENDING_ACTOR_MISMATCH'
+            )
+          ) {
+            throw error;
+          }
+        }
+      }
+      if (!this._frozen) {
+        const frozen = freezeWorkContext(workList);
+        if (frozen) this._frozen = frozen;
+      }
+      const shownList = overlayFrozenSession(workList, this._frozen);
+      const context = presentLineContext(order, this.data.lineId, shownList);
       if (!context) {
         throw createAppError('LINE_NOT_IN_ORDER', '所选原行不在当前出库单中，请返回发货详情重新选择');
       }
-      this.setData({ context, loading: false, error: '' });
+      this.setData(
+        Object.assign({ context, loading: false, error: '', contextChanged: '', latestSite: null }, pendingView()),
+      );
     } catch (error) {
       if (isCancelled(error)) return;
       const message = errorText(error);
@@ -75,8 +112,10 @@ Page({
   },
 
   goReview() {
+    const sessionId =
+      this._frozen && this._frozen.sessionId ? `&sessionId=${encodeURIComponent(this._frozen.sessionId)}` : '';
     wx.navigateTo({
-      url: `/pages/review/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}`,
+      url: `/pages/review/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}${sessionId}`,
     });
   },
 
@@ -112,6 +151,10 @@ Page({
     }
     this.setData({ submitting: true, actionError: '', actionErrorCode: '', result: null, unknown: false });
     try {
+      const frozen = this._frozen;
+      if (!frozen || !frozen.sessionId) {
+        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得本页作业身份，请刷新现场信息后重试');
+      }
       if (
         !this._draft ||
         !this._draft.body ||
@@ -121,18 +164,21 @@ Page({
       ) {
         this._draft = workClient.buildBarcodeDraft(this.data.lineId, barcode, 'manual');
       }
-      const session = await workClient.ensureSession(this.data.orderId);
-      const outcome = await workClient.addItem(this.data.orderId, session.sessionId, this._draft.body);
+      const outcome = await workClient.addItem(this.data.orderId, frozen.sessionId, this._draft.body, frozen);
       this.applyRecoveryResult(outcome);
     } catch (error) {
       if (isCancelled(error)) return;
-      this.handleActionError(error);
+      await this.handleActionError(error);
     } finally {
       this.setData({ submitting: false });
     }
   },
 
-  handleActionError(error) {
+  async handleActionError(error) {
+    if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+      await this.refreshChangedContext(error);
+      return;
+    }
     const pending = getPendingAction();
     if (isOutcomeUnknown(error) || (pending && error.code !== 'PENDING_ACTION_EXISTS')) {
       this.setData(
@@ -162,6 +208,41 @@ Page({
       submitting: false,
     });
     wx.showToast({ title: errorText(error), icon: 'none' });
+  },
+
+  async refreshChangedContext(error) {
+    let latestList = null;
+    try {
+      latestList = await api.getWorkList(this.data.orderId, undefined, { taskKey: 'manual-latest-context' });
+    } catch (refreshError) {
+      latestList = null;
+    }
+    const info = describeContextChange(this._frozen, latestList);
+    const message = latestList ? info.message : (error && error.message) || info.message;
+    const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
+    this.setData(
+      Object.assign(
+        {
+          actionError: message,
+          actionErrorCode: (error && error.code) || 'WORK_TRIP_CHANGED',
+          unknown: Boolean(getPendingAction()),
+          result: null,
+          submitting: false,
+          contextChanged: message,
+          latestSite,
+        },
+        pendingView(),
+      ),
+    );
+    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+  },
+
+  reconfirmContext() {
+    if (this.data.submitting) return;
+    this._frozen = null;
+    this._draft = null;
+    this.setData({ contextChanged: '', latestSite: null, actionError: '', actionErrorCode: '' });
+    this.loadContext();
   },
 
   applyRecoveryResult(result) {
@@ -218,6 +299,10 @@ Page({
       this.applyRecoveryResult(result);
     } catch (error) {
       if (isCancelled(error)) return;
+      if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
+        await this.refreshChangedContext(error);
+        return;
+      }
       if (isOutcomeUnknown(error)) {
         this.setData(
           Object.assign(
@@ -254,16 +339,28 @@ Page({
   dismissPending() {
     if (!getPendingAction()) return;
     wx.showModal({
-      title: '关闭未确认提示',
-      content: '关闭前请先在清单中核对。关闭只清除本机待确认提示，不会删除服务端记录，也不会把未确认当作成功。',
-      confirmText: '已核对并关闭',
+      title: '隐藏未确认提示',
+      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {
         if (!res.confirm) return;
-        workClient.clearPendingAction();
-        this._draft = null;
+        try {
+          workClient.hidePendingAction();
+        } catch (error) {
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
         this.setData(Object.assign({ unknown: false }, pendingView()));
       },
     });
+  },
+
+  reopenPending() {
+    try {
+      workClient.reopenPendingAction();
+    } catch (error) {
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+    this.setData(Object.assign({ unknown: Boolean(getPendingAction()) }, pendingView()));
   },
 });

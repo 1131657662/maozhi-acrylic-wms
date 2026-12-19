@@ -80,7 +80,7 @@ test('P24 独立演练 M-01/M-02/M-03/M-05/M-06：061 旧库未迁移 409；062 
     assert.equal(await p24CatalogReady(c.db), true);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '063_outbound_line_grade_only',
+      '065_outbound_line_grade_only',
     );
     for (const table of TABLES) assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 必须存在`);
     // 旧行新列 NULL/0，旧目录/原文件哈希/扫码事实/库存流水指纹不变。
@@ -177,7 +177,7 @@ test('P24 独立演练 M-01/M-02/M-03/M-05/M-06：061 旧库未迁移 409；062 
     );
 
     // 旧库可安全 down（无 P24 数据）→ 结构回退、旧数据不变 → 再 up 成功。
-    await migrateDown(c.db); // 063 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束；063/064 为四组预留编号缺口）
     await migrateDown(c.db);
     assert.equal(await p24CatalogReady(c.db), false);
     assert.equal(await p53CatalogReady(c.db), true);
@@ -199,8 +199,8 @@ test('P24 独立演练 M-04：down 守卫含 scan_fact_context 5 个快照列；
   try {
     await migrateUp(c.db);
     const before = await oldFingerprint(c.db);
-    // 完整迁移链已应用 063；先退回 063 才能验证 062 的 down 守卫。
-    await migrateDown(c.db); // 063 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
+    // 完整迁移链已应用 065（063/064 为四组预留缺口）；先退回 065 才能验证 062 的 down 守卫。
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束；063/064 为四组预留编号缺口）
     const factEntry = (await c.db.get(
       'SELECT version_id,barcode,weight_tonnes FROM catalog_entries ORDER BY version_id,barcode LIMIT 1',
     ))!;

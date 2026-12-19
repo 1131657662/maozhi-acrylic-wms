@@ -42,7 +42,7 @@
         </view>
       </view>
       <view class="description mt-8">估算数量：{{order.metrics.estimateText}}</view>
-      <view class="description">已登记作业量只取当前有效作业清单汇总；尚未确认量是“已登记作业量 − Web 确认实发”的页面展示差（不小于 0），不落库、不参与库存或确认。Web 确认实发未确认时显示“待确认”。</view>
+      <view class="description">已登记作业量只取当前有效作业清单汇总。Web 确认实发只取服务端同趟、同原行、同作业版本匹配的有效确认值（已应用实发更正），不读原始实发或整单累计。尚未确认量仅在上述匹配且登记与确认实发均可用时，为“已登记作业量 − Web 确认实发”的页面展示差（不小于 0），不落库、不参与库存或确认；不匹配或未确认时显示“待确认”。</view>
       <view class="btn-row">
         <van-button size="small" plain type="primary" bind:click="goReview">本趟复核（只读清单）</van-button>
       </view>

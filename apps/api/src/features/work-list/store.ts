@@ -12,6 +12,7 @@ import { decimalToGrams } from '../../db/weight.ts';
 import { AppError } from '../../shared/errors.ts';
 import { p51Ready } from '../../db/schema-support.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import { readWorkListConfirmed, readWorkListContext, unmatchedConfirmed } from './confirmed.ts';
 
 export const workOrderRowSchema = z.object({
   id: z.string(),
@@ -20,7 +21,9 @@ export const workOrderRowSchema = z.object({
   ownerCode: z.string(),
   ownerName: z.string().nullable(),
   warehouseCode: z.string(),
+  warehouseName: z.string(),
   customerName: z.string(),
+  vehicleNo: z.string(),
   sourceId: z.string().nullable(),
 });
 
@@ -47,6 +50,8 @@ export const sessionRowSchema = z.object({
   orderId: z.string(),
   tripId: z.uuid().nullable().default(null),
   tripNo: z.coerce.number().int().positive().nullable().default(null),
+  tripVehicleNo: z.string().nullable().default(null),
+  tripStatus: z.enum(['loading', 'weight_pending', 'confirmed', 'cancelled']).nullable().default(null),
   attemptNo: z.coerce.number().int().positive(),
   version: z.coerce.number().int().nonnegative(),
   status: z.enum(['open', 'closed']),
@@ -110,7 +115,8 @@ export const eventRowSchema = z.object({
 });
 
 const orderSql = `SELECT id,order_no AS orderNo,status,owner_code AS ownerCode,owner_name_snapshot AS ownerName,
-  warehouse_code AS warehouseCode,customer_name AS customerName,source_id AS sourceId FROM outbound_orders`;
+  warehouse_code AS warehouseCode,COALESCE(NULLIF(warehouse_name_snapshot,''),warehouse_code) AS warehouseName,
+  customer_name AS customerName,COALESCE(vehicle_no,'') AS vehicleNo,source_id AS sourceId FROM outbound_orders`;
 const lineSql = `SELECT id,product_id AS productId,product_code AS productCode,product_name AS productName,
   product_model_snapshot AS productModel,contract_no AS contractNo,memo,batch_id AS batchId,batch_no_snapshot AS batchNo,
   NULLIF(grade,'') AS grade,measure_mode AS measureMode,planned_packages AS plannedPackages,
@@ -153,7 +159,8 @@ export async function loadSession(
   const session = sessionRowSchema.parse(row);
   if (!(await p51Ready(db))) return session;
   const trip = await db.get(
-    `SELECT t.id AS tripId,t.trip_no AS tripNo FROM outbound_work_sessions ws
+    `SELECT t.id AS tripId,t.trip_no AS tripNo,t.vehicle_no AS tripVehicleNo,t.status AS tripStatus
+     FROM outbound_work_sessions ws
      LEFT JOIN outbound_trips t ON t.id=ws.trip_id WHERE ws.id=?`,
     [session.id],
   );
@@ -161,6 +168,8 @@ export async function loadSession(
     ...session,
     tripId: trip?.tripId ?? null,
     tripNo: trip?.tripNo ?? null,
+    tripVehicleNo: trip?.tripVehicleNo == null ? null : String(trip.tripVehicleNo),
+    tripStatus: trip?.tripStatus == null ? null : String(trip.tripStatus),
   });
 }
 export function lineNoOf(line: z.infer<typeof workLineRowSchema>): number {
@@ -193,6 +202,7 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
   const order = await loadOrder(db, orderId);
   const lines = await loadLines(db, orderId);
   const session = await loadSession(db, orderId, sessionId);
+  const context = await readWorkListContext(db, orderId);
   if (!session) {
     return workListSchema.parse({
       session: null,
@@ -201,6 +211,8 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
       items: [],
       events: [],
       summary: { itemCount: 0, packages: 0, weightGrams: 0, pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 } },
+      confirmed: unmatchedConfirmed(lines),
+      context,
     });
   }
   const rawItems = z.array(itemRowSchema).parse(await db.all(`${itemSql} WHERE session_id=? ORDER BY recorded_at,id`, [session.id]));
@@ -225,6 +237,7 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
     .parse(await db.all(`${eventSql} WHERE session_id=? ORDER BY created_at,id`, [session.id]));
   const active = items.filter((item) => item.status === 'active' && item.reviewStatus !== 'pending');
   const pending = items.filter((item) => item.status === 'active' && item.reviewStatus === 'pending');
+  const confirmed = await readWorkListConfirmed(db, orderId, lines, session);
   return workListSchema.parse({
     session: toWorkListSession(session),
     order: toWorkListOrder(order),
@@ -241,6 +254,8 @@ export async function readWorkList(db: Database, orderId: string, sessionId?: st
         weightGrams: pending.reduce((sum, item) => sum + item.weightGrams, 0),
       },
     },
+    confirmed,
+    context,
   });
 }
 
@@ -252,7 +267,9 @@ export function toWorkListOrder(order: z.infer<typeof workOrderRowSchema>): Work
     ownerCode: order.ownerCode,
     ownerName: order.ownerName,
     warehouseCode: order.warehouseCode,
+    warehouseName: order.warehouseName,
     customerName: order.customerName,
+    vehicleNo: order.vehicleNo,
   };
 }
 export function toWorkListSession(session: z.infer<typeof sessionRowSchema>): WorkListSession {

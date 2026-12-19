@@ -8,6 +8,7 @@ import {
 } from '../src/features/work-list/format';
 import {
   bucketPiecesOf,
+  correctionBucketBatchText,
   correctionBucketInputLabel,
   correctionBucketKey,
   correctionTotals,
@@ -24,9 +25,11 @@ function bucket(
   batchId: string | null,
   grade: string | null,
   pieces: number,
+  batchNo: string | null = null,
 ): CorrectionBucket {
   return {
     batchId,
+    batchNo,
     grade,
     pieceWeightGrams: 305000,
     original: quantity(pieces),
@@ -35,9 +38,9 @@ function bucket(
 }
 
 test('F-03 更正桶键含 batchId/grade/件重：同重不同批/级不串值，提交/汇总/初始化一致', () => {
-  const excellent = bucket(BATCH_A, '优等品', 2);
-  const qualified = bucket(BATCH_A, '合格品', 1);
-  const otherBatch = bucket(BATCH_B, '优等品', 1);
+  const excellent = bucket(BATCH_A, '优等品', 2, 'A-实际批号');
+  const qualified = bucket(BATCH_A, '合格品', 1, 'A-实际批号');
+  const otherBatch = bucket(BATCH_B, '优等品', 1, 'B-实际批号');
   const unbatched = bucket(null, null, 1);
   const keys = [excellent, qualified, otherBatch, unbatched].map(correctionBucketKey);
   assert.equal(new Set(keys).size, 4, '四个同重桶必须得到不同表单键');
@@ -97,20 +100,33 @@ test('F-03 更正桶键含 batchId/grade/件重：同重不同批/级不串值�
 });
 
 test('F-03 更正可访问名称按实际桶批/级区分；发货记录桶 rowKey 用完整桶键', () => {
-  const excellent = bucket(BATCH_A, '优等品', 2);
-  const qualified = bucket(BATCH_A, '合格品', 1);
-  const otherBatch = bucket(BATCH_B, '优等品', 1);
+  const excellent = bucket(BATCH_A, '优等品', 2, 'A-实际批号');
+  const qualified = bucket(BATCH_A, '合格品', 1, 'A-实际批号');
+  const otherBatch = bucket(BATCH_B, '优等品', 1, 'B-实际批号');
   const unbatched = bucket(null, null, 1);
   const labels = [excellent, qualified, otherBatch, unbatched].map(correctionBucketInputLabel);
   // 保留既有 E2E 的子串匹配前缀。
   for (const label of labels) assert.ok(label.startsWith('305 千克 更正后件数'));
-  assert.ok(labels[0]!.includes('已分批') && labels[0]!.includes('优等品'));
+  assert.ok(labels[0]!.includes('A-实际批号') && labels[0]!.includes('优等品'));
   assert.ok(labels[1]!.includes('合格品'));
+  assert.ok(labels[2]!.includes('B-实际批号'));
   assert.ok(labels[3]!.includes('未分批') && labels[3]!.includes('未分级'));
   assert.notEqual(labels[0], labels[1], '同重不同等级的可访问名称不同');
+  assert.notEqual(labels[0], labels[2], '同重同等级不同实际批号的可访问名称不同（可辨）');
   assert.notEqual(labels[0], labels[3], '已分批与未分批的可访问名称不同');
-  // 注：更正摘要契约只含 batchId/grade（无 batchNo），界面不显示内部 UUID；
-  // 同重同等级不同批的桶在可访问名称上仍显示“已分批 · 优等品”，但表单键/行键/提交已用完整桶键区分。
+  // P13-WX R3：界面/可访问名称显示实际批号，绝不回显内部 batchId UUID。
+  for (const label of [...labels, correctionBucketInputLabel(otherBatch)])
+    assert.ok(!label.includes(BATCH_A) && !label.includes(BATCH_B), `可访问名称不得包含内部 UUID：${label}`);
+  // 缺批号旧数据：有 batchId 但无 batchNo → 明确显示不可辨状态，不伪造批号。
+  const missing = bucket(BATCH_B, '优等品', 1, null);
+  assert.equal(correctionBucketBatchText(missing), '批号缺失');
+  assert.ok(correctionBucketInputLabel(missing).includes('批号缺失'));
+  assert.ok(!correctionBucketInputLabel(missing).includes(BATCH_B));
+  assert.equal(correctionBucketBatchText(unbatched), '未分批');
+  assert.equal(correctionBucketBatchText(excellent), 'A-实际批号');
+  assert.equal(correctionBucketBatchText(otherBatch), 'B-实际批号');
+  // 旧调用未提供 batchNo 字段时保持「已分批」兼容文案（不伪造批号）。
+  assert.equal(correctionBucketBatchText({ batchId: BATCH_A }), '已分批');
 
   type ShipmentBucket = ShipmentList['items'][number]['lines'][number]['buckets'][number];
   const shipmentBuckets = [

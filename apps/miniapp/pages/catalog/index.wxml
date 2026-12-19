@@ -10,20 +10,41 @@
 
   <view class="card">
     <view class="card-title">选择货主</view>
-    <view wx:if="{{ownersLoading}}" class="loading-row"><van-loading size="32rpx" /><text>正在获取真实货主候选...</text></view>
+    <view class="description">候选来自已发布目录货主（含暂无库存或出库记录的货主）；仅显示货主名称，不显示内部编码；未发布目录或无目录货主不在此列。</view>
+    <view class="row gap-8 mt-12 owner-search-row">
+      <view class="grow">
+        <van-field
+          label="货主名称"
+          value="{{ownerKeyword}}"
+          maxlength="80"
+          placeholder="输入货主名称关键词"
+          clearable
+          bind:change="ownerKeywordChanged"
+        />
+      </view>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" bind:click="searchOwners" loading="{{ownersLoading}}" disabled="{{ownersLoading}}">查询货主候选</van-button>
+      <van-button size="small" plain bind:click="resetOwnerSearch" disabled="{{ownersLoading}}">清空关键词</van-button>
+    </view>
+    <view wx:if="{{ownersLoading}}" class="loading-row"><van-loading size="32rpx" /><text>正在获取已发布目录货主候选...</text></view>
     <view wx:elif="{{ownersError}}" class="banner banner-danger">
       {{ownersError}}
       <text class="text-primary text-bold" bindtap="retryOwners"> 重试</text>
     </view>
-    <picker mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
-      <view class="picker-row">
-        <text class="text-small text-muted">货主</text>
-        <text class="field-value ellipsis grow">{{ownerDisplayName}}</text>
-        <text class="picker-arrow">选择</text>
+    <block wx:else>
+      <picker wx:if="{{owners.length}}" mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
+        <view class="picker-row">
+          <text class="text-small text-muted">货主</text>
+          <text class="field-value ellipsis grow">{{ownerDisplayName}}</text>
+          <text class="picker-arrow">选择</text>
+        </view>
+      </picker>
+      <view wx:elif="{{!ownersLoading && !ownersError}}" class="card state-card">
+        <view class="description">没有符合条件的已发布目录货主；可清空关键词后重试，或确认该货主目录已在网页端发布。</view>
       </view>
-    </picker>
-    <view class="description mt-8">货主候选来自当前库存桶与出库单的真实分页数据，内部编码仅用于查询参数，不在界面显示。</view>
-    <view class="description">小程序暂无独立货主名录接口：可继续加载下一页补充候选；未出现在库存或出库单据记录中的货主仍无法自动发现。</view>
+      <view wx:if="{{ownersTotal !== 0 || owners.length}}" class="description mt-8">共 {{ownersTotal}} 个已发布目录货主，已显示 {{owners.length}} 个。</view>
+    </block>
     <view class="btn-row">
       <van-button size="small" plain bind:click="retryOwners" loading="{{ownersLoading}}" disabled="{{ownersLoading}}">刷新货主候选</van-button>
       <van-button
@@ -34,9 +55,9 @@
         loading="{{ownersLoadingMore}}"
         disabled="{{ownersLoading || ownersLoadingMore}}"
         bind:click="loadMoreOwners"
-      >加载更多货主候选</van-button>
+      >加载更多货主</van-button>
     </view>
-    <view wx:if="{{!ownersHasMore && owners.length}}" class="description">当前库存与出库单据分页中的货主候选已加载完。</view>
+    <view wx:if="{{!ownersHasMore && owners.length}}" class="description">已显示全部 {{owners.length}} 个候选货主。</view>
   </view>
 
   <view class="card">

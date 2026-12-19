@@ -95,7 +95,7 @@ Page({
     }
   },
 
-  /** F-10：暂无小程序货主名录接口，显式继续加载出库单分页并补充真实货主候选。 */
+  /** 发货筛选的货主候选沿用出库单分页补充；条码查码页已改用 /miniapp/catalog-owners 已发布目录候选。 */
   async loadMoreOwners() {
     if (this.data.ownerLoadingMore || !this.data.ownerHasMore) return;
     const nextPage = this._ownerPage + 1;

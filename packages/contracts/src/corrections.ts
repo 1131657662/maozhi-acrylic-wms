@@ -22,6 +22,8 @@ export const correctionBucketSchema = z.strictObject({
 });
 const bucketQuantity = z.object({
   batchId: z.string().nullable(),
+  /** P13-WX R3（§9.5）：实际业务批号（product_batches.batch_no）；无批为 null，绝不回显 UUID。 */
+  batchNo: z.string().nullable().default(null),
   grade: z.string().nullable(),
   pieceWeightGrams: z.number().int().positive(),
   before: quantity,
@@ -111,6 +113,8 @@ export const correctionSummarySchema = z.object({
               .array(
                 z.object({
                   batchId: z.string().nullable(),
+                  /** P13-WX R3（§9.5）：实际业务批号（product_batches.batch_no）；缺批号旧数据为 null，前端显示不可辨。 */
+                  batchNo: z.string().nullable().default(null),
                   grade: z.string().nullable(),
                   pieceWeightGrams: z.number().int().positive(),
                   original: quantity,
@@ -129,6 +133,8 @@ export const correctionSummarySchema = z.object({
         .array(
           z.object({
             batchId: z.string().nullable(),
+            /** P13-WX R3（§9.5）：实际业务批号（product_batches.batch_no）；缺批号旧数据为 null，前端显示不可辨。 */
+            batchNo: z.string().nullable().default(null),
             grade: z.string().nullable(),
             pieceWeightGrams: z.number().int().positive(),
             original: quantity,

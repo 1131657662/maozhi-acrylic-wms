@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import {
+  miniappCatalogOwnersQuerySchema,
   miniappCatalogLookupQuerySchema,
   miniappCatalogLookupSchema,
   miniappMeSchema,
+  miniappStockQuerySchema,
   miniappWorkHistoryItemSchema,
   miniappWorkHistoryQuerySchema,
   miniappWorkHistorySchema,
@@ -13,6 +15,8 @@ import { p51Ready, wechatBindingReady } from '../../db/schema-support.ts';
 import { ok, requireAuth, requireChannel } from '../../middleware/http.ts';
 import { lookupCatalogBarcode } from '../catalog/query.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import { listPublishedCatalogOwners } from './catalog-owners.ts';
+import { readMiniappStock } from './stock.ts';
 
 /**
  * P13-WX（D1/D5）：小程序专属只读接口。
@@ -162,6 +166,18 @@ export function miniappReadRouter(db: Database): Router {
         productExternalCode: entry.productExternalCode ?? result.product?.externalCode ?? null,
       }),
     );
+  });
+
+  // R3 §9.2：只读双层库存（聚合层按包/吨 + 件重实桶层）；两层分列，不相加；仅 miniapp 会话。
+  router.get('/stock', ...miniappOnly, async (req, res) => {
+    const query = miniappStockQuerySchema.parse(req.query);
+    ok(res, await readMiniappStock(db, query));
+  });
+
+  // R3 §9.6：已发布目录的货主候选（只读，含无库存无出库的已发布目录货主）；仅 miniapp 会话。
+  router.get('/catalog-owners', ...miniappOnly, async (req, res) => {
+    const query = miniappCatalogOwnersQuerySchema.parse(req.query);
+    ok(res, await listPublishedCatalogOwners(db, query));
   });
 
   return router;

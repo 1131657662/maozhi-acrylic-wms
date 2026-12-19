@@ -1,8 +1,23 @@
 <view class="page">
-  <view wx:if="{{pendingNotice}}" class="banner banner-warning">
+  <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="banner banner-warning">
     <view class="banner-title">有一笔结果未确认的作业</view>
     <view>{{pendingNotice.text}}。请先到本趟复核核对或重试原请求，再退出登录或解绑当前微信。</view>
-    <view class="mt-8"><text class="text-primary text-bold" bindtap="clearPendingNotice">已核对并清除本机待确认提示</text></view>
+    <view class="btn-row">
+      <van-button size="small" plain class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
+      <van-button size="small" plain class="btn-grow" bind:click="clearPendingNotice">仅隐藏提示</van-button>
+    </view>
+  </view>
+  <view wx:if="{{pendingNotice && pendingNotice.otherAccount}}" class="banner banner-warning">
+    <view class="banner-title">有其他账号的未确认作业</view>
+    <view>{{pendingNotice.text}}。当前账号不能核对、重试、隐藏或清除；请使用原账号登录后恢复处理。</view>
+  </view>
+  <view wx:if="{{pendingHidden && pendingCanRecover}}" class="banner banner-warning">
+    <view class="banner-title">有一笔已隐藏的未确认作业</view>
+    <view>{{pendingText}}。提示已隐藏，但原请求编号、正文与原账号记录仍保留；可随时重新打开核对。</view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" class="btn-grow" bind:click="reopenPending">重新打开未确认提示</van-button>
+      <van-button size="small" class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
+    </view>
   </view>
 
   <view class="card account-card">

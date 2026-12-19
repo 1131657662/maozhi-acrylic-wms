@@ -48,10 +48,10 @@ function getWorkSession(orderId, sessionId, options) {
   );
 }
 
-function createWorkSession(orderId, idempotencyKey) {
+function createWorkSession(orderId, idempotencyKey, body) {
   return request(`/outbound/${pathId(orderId)}/work-sessions`, {
     method: 'POST',
-    data: {},
+    data: body && typeof body === 'object' ? body : {},
     idempotencyKey,
   });
 }
@@ -63,8 +63,12 @@ function addWorkItem(orderId, sessionId, item, idempotencyKey) {
   );
 }
 
-function removeWorkItem(orderId, sessionId, itemId, reason, idempotencyKey) {
-  const query = toQuery({ reason });
+function removeWorkItem(orderId, sessionId, itemId, reason, idempotencyKey, guard) {
+  const query = toQuery({
+    reason,
+    expectedTripId: guard && guard.expectedTripId,
+    expectedTripVehicleNo: guard && guard.expectedTripVehicleNo,
+  });
   return request(
     `/outbound/${pathId(orderId)}/work-sessions/${pathId(sessionId)}/items/${pathId(itemId)}${query}`,
     { method: 'DELETE', idempotencyKey },
@@ -98,6 +102,19 @@ function listStockBuckets(params, options) {
   return request(`/stock/buckets${query}`, options);
 }
 
+/** R3 双层库存只读查询：聚合层（包吨）+ 件重实桶层分列，服务端给两层 total/分页/汇总。 */
+function listMiniappStock(params, options) {
+  const query = toQuery({
+    page: params && params.page,
+    pageSize: params && params.pageSize,
+    owner: params && params.owner,
+    warehouse: params && params.warehouse,
+    product: params && params.product,
+    keyword: params && params.keyword,
+  });
+  return request(`/miniapp/stock${query}`, options);
+}
+
 function listInbound(params, options) {
   const query = toQuery({
     page: params && params.page,
@@ -114,6 +131,16 @@ function getInbound(id, options) {
 function catalogLookup(ownerCode, barcode, options) {
   const query = toQuery({ ownerCode, barcode });
   return request(`/miniapp/catalog-lookup${query}`, options);
+}
+
+/** R3 已发布目录货主候选（只读）：包含无库存/无出库的已发布目录货主；UI 只显示 ownerName。 */
+function listCatalogOwners(params, options) {
+  const query = toQuery({
+    keyword: params && params.keyword,
+    page: params && params.page,
+    pageSize: params && params.pageSize,
+  });
+  return request(`/miniapp/catalog-owners${query}`, options);
 }
 
 function listWorkHistory(params, options) {
@@ -173,6 +200,8 @@ module.exports = {
   listBucketOptions,
   // 只读查询
   listStockBuckets,
+  listMiniappStock,
+  listCatalogOwners,
   listInbound,
   getInbound,
   catalogLookup,

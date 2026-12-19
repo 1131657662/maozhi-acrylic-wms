@@ -1,12 +1,14 @@
 const { formatTonnes, toFiniteNumber } = require('./format');
 
 /**
- * 数量口径（P13WX-10）：
+ * 数量口径（P13WX-12 / §9.1）：
  * - 计划量：只取单据/行的计划字段。
  * - 已登记作业量：只取当前有效 work-list summary（active 且非待核对/撤回/替换），
- *   行级取同一有效集合在该行的合计；不读 scanPackages、facts、scanPackages。
- * - Web 确认实发：只取服务端已确认状态的 actual 字段；未确认返回 null，由页面显示“待确认”。
- * - 尚未确认量：同口径 max(已登记 - Web 确认实发, 0)，只做展示，不落库。
+ *   行级取同一有效集合在该行的合计；不读 scanPackages、facts。
+ * - Web 确认实发：只取服务端 work-list 的 confirmed 块（同趟、同原行、唯一作业版本、有效更正后的 effective 值）。
+ *   confirmed.matched !== true 或数量缺失时返回 null，由页面显示“待确认”；绝不读 order.actual* / 原始实发/整单累计。
+ * - 尚未确认量：仅在 confirmed.matched === true 且已登记与确认实发均可用时取 max(已登记 - 确认实发, 0)；
+ *   否则返回 null（页面显示“待确认”）。clamp 到 0 只在同范围核对成立时使用，仅作展示、不落库。
  * - 估算数量：当前无可验证服务端来源，不推算、不显示数字。
  */
 const CONFIRMED_ORDER_STATUSES = ['confirmed', 'partially_shipped', 'short_closed'];
@@ -27,20 +29,33 @@ function isLineConfirmed(order, line) {
   return isOrderConfirmed(order);
 }
 
-function confirmedActual(order) {
-  if (!order || !isOrderConfirmed(order)) return null;
-  const packages = numeric(order.actualPackages);
-  const weightGrams = numeric(order.actualWeightGrams);
+function confirmedBlock(workList) {
+  const block = workList && workList.confirmed;
+  if (!block || typeof block !== 'object' || block.matched !== true) return null;
+  return block;
+}
+
+function quantityPair(packagesValue, weightValue) {
+  const packages = numeric(packagesValue);
+  const weightGrams = numeric(weightValue);
   if (packages === null || weightGrams === null) return null;
   return { packages, weightGrams };
 }
 
-function lineConfirmedActual(order, line) {
-  if (!line || !isLineConfirmed(order, line)) return null;
-  const packages = numeric(line.actualPackages);
-  const weightGrams = numeric(line.actualWeightGrams);
-  if (packages === null || weightGrams === null) return null;
-  return { packages, weightGrams };
+/** 订单级 Web 确认实发：只取服务端同趟匹配 confirmed 块的有效值。 */
+function confirmedActual(workList) {
+  const block = confirmedBlock(workList);
+  if (!block) return null;
+  return quantityPair(block.packages, block.weightGrams);
+}
+
+/** 行级 Web 确认实发：必须 confirmed.matched 且 confirmed.lines 中同 lineId 的 effective 值齐全。 */
+function lineConfirmedActual(workList, lineId) {
+  const block = confirmedBlock(workList);
+  if (!block || !lineId || !Array.isArray(block.lines)) return null;
+  const line = block.lines.find((item) => item && item.lineId === lineId);
+  if (!line) return null;
+  return quantityPair(line.packages, line.weightGrams);
 }
 
 function isEffectiveWorkItem(item) {
@@ -76,11 +91,28 @@ function registeredForLine(workList, lineId) {
   };
 }
 
-function pendingConfirmation(registered, actual) {
+/**
+ * 尚未确认量：只有 confirmed 同范围匹配且 registered/effective actual 都可用时才计算；
+ * 其他情况返回 null（显示“待确认”），不得把 clamp 后的 0 当成已核对。
+ */
+function pendingConfirmation(registered, actual, matched) {
+  if (matched !== true) return null;
   if (!registered || !actual) return null;
+  const registeredPackages = numeric(registered.packages);
+  const registeredWeight = numeric(registered.weightGrams);
+  const actualPackages = numeric(actual.packages);
+  const actualWeight = numeric(actual.weightGrams);
+  if (
+    registeredPackages === null ||
+    registeredWeight === null ||
+    actualPackages === null ||
+    actualWeight === null
+  ) {
+    return null;
+  }
   return {
-    packages: Math.max(registered.packages - actual.packages, 0),
-    weightGrams: Math.max(registered.weightGrams - actual.weightGrams, 0),
+    packages: Math.max(registeredPackages - actualPackages, 0),
+    weightGrams: Math.max(registeredWeight - actualWeight, 0),
   };
 }
 
@@ -93,10 +125,6 @@ function metric(available, packages, weightGrams, unit) {
   return { available: true, packagesText, weightText, displayText: `${packagesText} / ${weightText}` };
 }
 
-function unavailableMetric() {
-  return metric(false);
-}
-
 function computeOrderMetrics(order, workList) {
   const source = order || {};
   const plan = metric(
@@ -106,8 +134,9 @@ function computeOrderMetrics(order, workList) {
     '包',
   );
   const registered = registeredSummary(workList);
-  const actual = confirmedActual(source);
-  const diff = pendingConfirmation(registered, actual);
+  const matched = Boolean(confirmedBlock(workList));
+  const actual = confirmedActual(workList);
+  const diff = pendingConfirmation(registered, actual, matched);
   return {
     plan,
     registered: metric(Boolean(registered), registered && registered.packages, registered && registered.weightGrams, '件'),
@@ -118,8 +147,11 @@ function computeOrderMetrics(order, workList) {
       plannedPackages: numeric(source.plannedPackages),
       plannedWeightGrams: numeric(source.plannedWeightGrams),
       registered: registered || null,
+      confirmedMatched: matched,
+      confirmed: matched ? workList.confirmed : null,
       confirmedActual: actual,
       pendingDiff: diff,
+      pendingBasis: diff ? 'matched_effective' : null,
     },
   };
 }
@@ -133,8 +165,9 @@ function computeLineMetrics(order, line, workList) {
     unit,
   );
   const registered = line ? registeredForLine(workList, line.id) : null;
-  const actual = lineConfirmedActual(order, line);
-  const diff = pendingConfirmation(registered, actual);
+  const actual = line ? lineConfirmedActual(workList, line.id) : null;
+  const matched = Boolean(actual);
+  const diff = pendingConfirmation(registered, actual, matched);
   return {
     plan,
     registered: metric(Boolean(registered), registered && registered.packages, registered && registered.weightGrams, unit),
@@ -143,8 +176,11 @@ function computeLineMetrics(order, line, workList) {
     estimateText: ESTIMATE_TEXT,
     source: {
       registered: registered || null,
+      confirmedMatched: matched,
+      confirmedLine: actual && line ? workList.confirmed.lines.find((item) => item && item.lineId === line.id) || null : null,
       confirmedActual: actual,
       pendingDiff: diff,
+      pendingBasis: diff ? 'matched_effective' : null,
     },
   };
 }

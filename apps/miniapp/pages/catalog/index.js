@@ -6,7 +6,7 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const { validateBarcodeInput } = require('../../utils/barcode-entry');
 const { presentCatalogResult } = require('../../utils/present');
-const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
+const { mergeCatalogOwnerOptions, ownerNames } = require('../../utils/owner-directory');
 
 Page({
   data: {
@@ -14,6 +14,8 @@ Page({
     ownerNames: ['请选择货主'],
     ownerIndex: 0,
     ownerDisplayName: '请选择货主',
+    ownerKeyword: '',
+    ownersTotal: 0,
     ownersLoading: false,
     ownersLoadingMore: false,
     ownersHasMore: false,
@@ -27,6 +29,9 @@ Page({
 
   onLoad() {
     this.gate = createRequestGate();
+    this._ownerPage = 1;
+    this._ownerTotal = 0;
+    this._selectedOwnerCode = '';
     if (!getToken()) {
       wx.reLaunch({ url: '/pages/login/index' });
       return;
@@ -42,154 +47,109 @@ Page({
     this.loadOwners();
   },
 
+  ownerKeywordChanged(event) {
+    this.setData({ ownerKeyword: String(eventValue(event) || '') });
+  },
+
+  searchOwners() {
+    if (this.data.ownersLoading) return;
+    this._selectedOwnerCode = '';
+    this.loadOwners();
+  },
+
+  resetOwnerSearch() {
+    if (this.data.ownersLoading) return;
+    this._selectedOwnerCode = '';
+    this.setData({ ownerKeyword: '' });
+    this.loadOwners();
+  },
+
+  /** 已发布目录货主候选：只读 /miniapp/catalog-owners（关键词 + 服务端分页），不扫描库存/出库记录。 */
   async loadOwners() {
     if (this.data.ownersLoading) return;
-    this.setData({ ownersLoading: true, ownersError: '' });
+    this.setData({ ownersLoading: true, ownersLoadingMore: false, ownersError: '' });
     try {
-      const errors = [];
-      let loadedStock = 0;
-      let loadedOrders = 0;
-      const [stock, orders] = await Promise.all([
-        api
-          .listStockBuckets({ page: 1, pageSize: 200 }, { taskKey: 'catalog-owner-stock' })
-          .catch((error) => {
-            errors.push(error);
-            return null;
-          }),
-        api
-          .listOrders({ page: 1, pageSize: 50 }, { taskKey: 'catalog-owner-orders' })
-          .catch((error) => {
-            errors.push(error);
-            return null;
-          }),
-      ]);
-      this._ownerStockPage = 1;
-      this._ownerOrderPage = 1;
-      loadedStock = stock && Array.isArray(stock.items) ? stock.items.length : 0;
-      loadedOrders = orders && Array.isArray(orders.items) ? orders.items.length : 0;
-      this._ownerStockLoaded = loadedStock;
-      this._ownerOrderLoaded = loadedOrders;
-      this._ownerStockHasMore = Boolean(
-        loadedStock > 0 && loadedStock < Number((stock && stock.total) || 0),
+      const keyword = String(this.data.ownerKeyword || '').trim();
+      const result = await api.listCatalogOwners(
+        { keyword, page: 1, pageSize: REQUEST.ownerPageSize },
+        { taskKey: 'catalog-owners' },
       );
-      this._ownerOrderHasMore = Boolean(
-        loadedOrders > 0 && loadedOrders < Number((orders && orders.total) || 0),
-      );
-      const rows = [];
-      if (stock && Array.isArray(stock.items)) rows.push(...stock.items);
-      if (orders && Array.isArray(orders.items)) rows.push(...orders.items);
-      const owners = mergeOwnerOptions([], rows);
-      if (!owners.length) {
-        this.setData({
-          owners: [],
-          ownerNames: ['请选择货主'],
-          ownerIndex: 0,
-          ownerDisplayName: '请选择货主',
-          ownersLoading: false,
-          ownersLoadingMore: false,
-          ownersHasMore: false,
-          ownersError: errors.length
-            ? errorText(errors[0])
-            : '暂未获取到可选货主，请确认服务已启动或稍后重试',
-        });
-        return;
+      if (!result || !Array.isArray(result.items)) {
+        throw createAppError('INVALID_RESPONSE', '货主候选响应格式异常，请重试');
       }
-      const previousCode =
-        this.data.ownerIndex > 0 && this.data.owners[this.data.ownerIndex - 1]
-          ? this.data.owners[this.data.ownerIndex - 1].code
-          : '';
-      const foundIndex = owners.findIndex((owner) => owner.code === previousCode);
-      const ownerIndex = foundIndex >= 0 ? foundIndex + 1 : 0;
-      this.setData({
-        owners,
-        ownerNames: ['请选择货主'].concat(ownerNames(owners)),
-        ownerIndex,
-        ownerDisplayName: ownerIndex > 0 ? owners[ownerIndex - 1].name : '请选择货主',
-        ownersLoading: false,
-        ownersLoadingMore: false,
-        ownersHasMore: this._ownerStockHasMore || this._ownerOrderHasMore,
-        ownersError: '',
-      });
+      const parsed = mergeCatalogOwnerOptions([], result);
+      const total = typeof result.total === 'number' ? result.total : parsed.total;
+      this.applyOwnerList(
+        parsed.options,
+        total,
+        1,
+        parsed.options.length > 0 && parsed.options.length < total,
+      );
     } catch (error) {
       if (isCancelled(error)) return;
       this.setData({
         ownersLoading: false,
+        ownersLoadingMore: false,
         ownersError: errorText(error),
       });
     }
   },
 
-  /**
-   * F-10 最小修正：后端暂无小程序货主名录接口，候选来自现有库存桶/出库单分页读取。
-   * 允许显式继续加载下一页并合并真实货主；不一次性拉全量，也不伪造货主。
-   */
+  applyOwnerList(owners, total, page, hasMore) {
+    let ownerIndex = 0;
+    let ownerDisplayName = '请选择货主';
+    if (this._selectedOwnerCode) {
+      const index = owners.findIndex((owner) => owner.code === this._selectedOwnerCode);
+      if (index >= 0) {
+        ownerIndex = index + 1;
+        ownerDisplayName = owners[index].name;
+      } else {
+        this._selectedOwnerCode = '';
+      }
+    }
+    this._ownerPage = page;
+    this._ownerTotal = total;
+    this.setData({
+      owners,
+      ownerNames: ['请选择货主'].concat(ownerNames(owners)),
+      ownerIndex,
+      ownerDisplayName,
+      ownersTotal: total,
+      ownersLoading: false,
+      ownersLoadingMore: false,
+      ownersHasMore: hasMore,
+      ownersError: '',
+    });
+  },
+
   async loadMoreOwners() {
-    if (this.data.ownersLoading || this.data.ownersLoadingMore) return;
-    if (!this._ownerStockHasMore && !this._ownerOrderHasMore) return;
-    const previousCode =
-      this.data.ownerIndex > 0 && this.data.owners[this.data.ownerIndex - 1]
-        ? this.data.owners[this.data.ownerIndex - 1].code
-        : '';
+    if (this.data.ownersLoading || this.data.ownersLoadingMore || !this.data.ownersHasMore) return;
+    const nextPage = (this._ownerPage || 1) + 1;
     this.setData({ ownersLoadingMore: true, ownersError: '' });
     try {
-      const errors = [];
-      const nextStockPage = this._ownerStockHasMore ? this._ownerStockPage + 1 : null;
-      const nextOrderPage = this._ownerOrderHasMore ? this._ownerOrderPage + 1 : null;
-      const [stock, orders] = await Promise.all([
-        nextStockPage
-          ? api
-              .listStockBuckets(
-                { page: nextStockPage, pageSize: 200 },
-                { taskKey: 'catalog-owner-stock-more' },
-              )
-              .catch((error) => {
-                errors.push(error);
-                return null;
-              })
-          : Promise.resolve(null),
-        nextOrderPage
-          ? api
-              .listOrders(
-                { page: nextOrderPage, pageSize: 50 },
-                { taskKey: 'catalog-owner-orders-more' },
-              )
-              .catch((error) => {
-                errors.push(error);
-                return null;
-              })
-          : Promise.resolve(null),
-      ]);
-      const rows = [];
-      if (stock && Array.isArray(stock.items)) {
-        rows.push(...stock.items);
-        this._ownerStockPage = nextStockPage;
-        this._ownerStockLoaded += stock.items.length;
-        this._ownerStockHasMore = Boolean(
-          stock.items.length > 0 && this._ownerStockLoaded < Number(stock.total || 0),
-        );
+      const keyword = String(this.data.ownerKeyword || '').trim();
+      const result = await api.listCatalogOwners(
+        { keyword, page: nextPage, pageSize: REQUEST.ownerPageSize },
+        { taskKey: 'catalog-owners-more' },
+      );
+      if (!result || !Array.isArray(result.items)) {
+        throw createAppError('INVALID_RESPONSE', '货主候选响应格式异常，请重试');
       }
-      if (orders && Array.isArray(orders.items)) {
-        rows.push(...orders.items);
-        this._ownerOrderPage = nextOrderPage;
-        this._ownerOrderLoaded += orders.items.length;
-        this._ownerOrderHasMore = Boolean(
-          orders.items.length > 0 && this._ownerOrderLoaded < Number(orders.total || 0),
-        );
-      }
-      const owners = mergeOwnerOptions(this.data.owners, rows);
-      const foundIndex = owners.findIndex((owner) => owner.code === previousCode);
-      const ownerIndex = foundIndex >= 0 ? foundIndex + 1 : 0;
-      this.setData({
-        owners,
-        ownerNames: ['请选择货主'].concat(ownerNames(owners)),
-        ownerIndex,
-        ownerDisplayName: ownerIndex > 0 ? owners[ownerIndex - 1].name : '请选择货主',
-        ownersLoadingMore: false,
-        ownersHasMore: this._ownerStockHasMore || this._ownerOrderHasMore,
-        ownersError: errors.length ? errorText(errors[0]) : '',
-      });
+      const previous = this.data.owners || [];
+      const merged = mergeCatalogOwnerOptions(previous, result);
+      const total = typeof result.total === 'number' ? result.total : merged.total;
+      const added = merged.options.length - previous.length;
+      this.applyOwnerList(
+        merged.options,
+        total,
+        nextPage,
+        added > 0 && merged.options.length < total,
+      );
     } catch (error) {
-      if (isCancelled(error)) return;
+      if (isCancelled(error)) {
+        this.setData({ ownersLoadingMore: false });
+        return;
+      }
       this.setData({ ownersLoadingMore: false, ownersError: errorText(error) });
     }
   },
@@ -197,6 +157,7 @@ Page({
   ownerChange(event) {
     const index = Number(eventValue(event)) || 0;
     const owner = index > 0 ? this.data.owners[index - 1] : null;
+    this._selectedOwnerCode = owner ? owner.code : '';
     this.setData({
       ownerIndex: index,
       ownerDisplayName: owner ? owner.name : '请选择货主',

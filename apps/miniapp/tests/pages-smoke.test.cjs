@@ -1,8 +1,8 @@
 const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { STORAGE_KEYS } = require('../utils/constants');
-const { clearPendingAction } = require('../utils/pending-action');
+const { REQUEST, STORAGE_KEYS } = require('../utils/constants');
+const { clearPendingAction, getPendingAction, savePendingAction } = require('../utils/pending-action');
 
 afterEach(() => {
   clearPendingAction();
@@ -120,7 +120,10 @@ const workList = {
   session: {
     id: 'sess-1',
     attemptNo: 1,
+    tripId: 'trip-1',
     tripNo: 2,
+    tripVehicleNo: '沪A12345',
+    tripStatus: 'loading',
     status: 'open',
     createdAt: '2026-12-19T09:00:00.000Z',
     updatedAt: '2026-12-19T10:02:00.000Z',
@@ -129,9 +132,12 @@ const workList = {
     id: 'order-1',
     orderNo: 'OUT-001',
     status: 'open',
+    ownerCode: 'S0001',
     ownerName: '来货方甲',
     warehouseCode: 'WH1',
+    warehouseName: '上海一号仓',
     customerName: '收货方甲',
+    vehicleNo: '沪A12345',
   },
   lines: [
     { id: 'line-1', lineNo: 1, productName: '腈纶短纤', plannedPackages: 5, plannedWeightGrams: 100000 },
@@ -161,6 +167,26 @@ const workList = {
     packages: 2,
     weightGrams: 50000,
     pendingReview: { itemCount: 1, packages: 1, weightGrams: 25300 },
+  },
+  confirmed: {
+    matched: false,
+    packages: null,
+    weightGrams: null,
+    lines: [
+      { lineId: 'line-1', packages: null, weightGrams: null },
+      { lineId: 'line-2', packages: null, weightGrams: null },
+    ],
+  },
+  context: {
+    activeTrip: { id: 'trip-1', tripNo: 2, vehicleNo: '沪A12345', status: 'loading' },
+    latestSession: {
+      id: 'sess-1',
+      attemptNo: 1,
+      status: 'open',
+      tripId: 'trip-1',
+      tripNo: 2,
+      tripVehicleNo: '沪A12345',
+    },
   },
 };
 const bucketOptions = {
@@ -223,6 +249,58 @@ const stockResult = {
   pageSize: 20,
   summary: { pieces: 3, weightGrams: 75000 },
   asOf: '2026-12-19T10:30:00.000Z',
+};
+const stockLayersResult = {
+  asOf: '2026-12-19T10:30:00.000Z',
+  aggregate: {
+    items: [
+      {
+        layer: 'aggregate',
+        key: 'agg-1',
+        warehouseCode: 'WH1',
+        warehouseName: '上海一号仓',
+        ownerCode: 'S0001',
+        ownerName: '来货方甲',
+        productCode: 'P1',
+        productName: '腈纶短纤',
+        productModel: '3D',
+        packages: 20,
+        weightGrams: 500000,
+      },
+    ],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+    summary: { packages: 20, weightGrams: 500000, productCount: 1 },
+  },
+  buckets: {
+    items: [
+      {
+        layer: 'bucket',
+        key: 'bucket-1',
+        warehouseCode: 'WH1',
+        warehouseName: '上海一号仓',
+        ownerCode: 'S0001',
+        ownerName: '来货方甲',
+        productCode: 'P1',
+        productName: '腈纶短纤',
+        productModel: '3D',
+        batchNo: 'B1',
+        grade: 'A',
+        pieceWeightGrams: 25000,
+        pieces: 3,
+        weightGrams: 75000,
+      },
+    ],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+    summary: { pieces: 3, weightGrams: 75000, productCount: 1 },
+  },
+};
+const catalogOwnersResult = {
+  items: [{ ownerCode: 'S0001', ownerName: '来货方甲' }],
+  total: 1,
 };
 const receipt = {
   id: 'in-1',
@@ -319,6 +397,8 @@ function createHarness({
   workListData = workList,
   bucketOptionsData = bucketOptions,
   inboundItems = [receipt, receipt2],
+  miniappStockData = stockLayersResult,
+  catalogOwnersData = catalogOwnersResult,
 } = {}) {
   const store = new Map();
   if (token) store.set(STORAGE_KEYS.token, token);
@@ -454,8 +534,39 @@ function createHarness({
         reply({ items: orders, total: orders.length, page: 1, pageSize: 10 });
         return { abort() {} };
       }
+      if (/\/miniapp\/stock(\?|$)/.test(url)) {
+        const spec =
+          typeof miniappStockData === 'function' ? miniappStockData(url, opts) : miniappStockData;
+        if (spec && spec.error) {
+          opts.success({
+            statusCode: spec.error.status || 500,
+            data: {
+              code: spec.error.code || 'INTERNAL_ERROR',
+              message: spec.error.message || '库存查询失败',
+            },
+          });
+        } else {
+          reply(spec);
+        }
+        return { abort() {} };
+      }
       if (/\/stock\/buckets/.test(url)) {
         reply(stockResult);
+        return { abort() {} };
+      }
+      if (/\/miniapp\/catalog-owners(\?|$)/.test(url)) {
+        const spec = typeof catalogOwnersData === 'function' ? catalogOwnersData(url, opts) : catalogOwnersData;
+        if (spec && spec.error) {
+          opts.success({
+            statusCode: spec.error.status || 500,
+            data: {
+              code: spec.error.code || 'INTERNAL_ERROR',
+              message: spec.error.message || '货主候选读取失败',
+            },
+          });
+        } else {
+          reply(spec);
+        }
         return { abort() {} };
       }
       if (/\/inbound\/in-1$/.test(url)) {
@@ -560,16 +671,31 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
       assert.equal(data.error, '');
       assert.equal(data.context.lineLabel, '第 1 行');
       assert.equal(data.context.planGradeText, 'A');
+      assert.equal(data.context.customerName, '收货方甲');
+      assert.equal(data.context.vehicleNo, '沪A12345');
+      assert.equal(data.context.ownerName, '来货方甲');
+      assert.equal(data.context.warehouseName, '上海一号仓');
+      assert.equal(data.context.tripLabel, '第 2 趟');
     } },
     { pagePath: 'pages/manual/index', options: { orderId: 'order-1', lineId: 'line-1' }, check: (data) => {
       assert.equal(data.error, '');
       assert.equal(data.context.lineLabel, '第 1 行');
+      assert.equal(data.context.customerName, '收货方甲');
+      assert.equal(data.context.vehicleNo, '沪A12345');
+      assert.equal(data.context.ownerName, '来货方甲');
+      assert.equal(data.context.warehouseName, '上海一号仓');
+      assert.equal(data.context.tripLabel, '第 2 趟');
     } },
     { pagePath: 'pages/bucket/index', options: { orderId: 'order-1', lineId: 'line-1' }, check: (data) => {
       assert.equal(data.error, '');
       assert.equal(data.buckets.length, 2);
       assert.equal(data.buckets[0].availablePieces, 3);
       assert.equal(data.buckets[0].pieceWeightText, '25 kg');
+      assert.equal(data.context.customerName, '收货方甲');
+      assert.equal(data.context.vehicleNo, '沪A12345');
+      assert.equal(data.context.ownerName, '来货方甲');
+      assert.equal(data.context.warehouseName, '上海一号仓');
+      assert.equal(data.context.tripLabel, '第 2 趟');
     } },
     { pagePath: 'pages/review/index', options: { orderId: 'order-1' }, check: (data) => {
       assert.equal(data.error, '');
@@ -577,11 +703,28 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
       assert.equal(data.view.pendingItems.length, 1);
       assert.equal(data.view.historyItems.length, 1);
       assert.equal(data.view.events.length, 2);
+      assert.equal(data.view.customerName, '收货方甲');
+      assert.equal(data.view.vehicleNo, '沪A12345');
+      assert.equal(data.view.ownerName, '来货方甲');
+      assert.equal(data.view.warehouseName, '上海一号仓');
+      assert.equal(data.view.tripLabel, '第 2 趟');
     } },
     { pagePath: 'pages/stock/index', options: {}, check: (data) => {
       assert.equal(data.error, '');
-      assert.equal(data.itemCount, 1);
-      assert.equal(data.items[0].batchNoText, 'B1');
+      assert.equal(data.aggregateCount, 1);
+      assert.equal(data.bucketCount, 1);
+      assert.equal(data.aggregateTotal, 1);
+      assert.equal(data.bucketTotal, 1);
+      assert.equal(data.aggregateItems[0].layer, 'aggregate');
+      assert.equal(data.aggregateItems[0].packagesText, '20 包');
+      assert.equal(data.aggregateItems[0].weightText, '0.5000 吨');
+      assert.equal(data.bucketItems[0].layer, 'bucket');
+      assert.equal(data.bucketItems[0].batchNoText, 'B1');
+      assert.equal(data.bucketItems[0].piecesText, '3 件');
+      assert.equal(data.aggregateSummaryPackagesText, '20 包');
+      assert.equal(data.bucketSummaryPiecesText, '3 件');
+      assert.equal(data.aggregateSummaryWeightText, '0.5000 吨');
+      assert.equal(data.bucketSummaryWeightText, '0.0750 吨');
       assert.notEqual(data.asOfText, '—');
     } },
     { pagePath: 'pages/docs/index', options: {}, check: (data) => {
@@ -944,56 +1087,46 @@ test('F-05 换包页排除原项占用：库存=原已选仍可选，上限=候�
 });
 
 test('F-10 货主候选可显式继续加载真实分页并合并，保持已选货主且不伪造候选', async () => {
-  // 目录查询页：库存桶下一页补充新货主，已选货主仍保持。
-  let env = createHarness();
+  // 目录查询页（R3 E）：改为已发布目录货主候选 + 关键词 + 界面分片加载，不扫描库存/出库。
+  let env = createHarness({
+    catalogOwnersData: (url) => {
+      if (/[?&]keyword=/.test(url)) {
+        return { items: [{ ownerCode: 'S0006', ownerName: '关键词货主' }], total: 1 };
+      }
+      return {
+        items: [
+          { ownerCode: 'S0001', ownerName: '来货方甲' },
+          { ownerCode: 'S0002', ownerName: '乙货主' },
+        ],
+        total: 2,
+      };
+    },
+  });
   const catalog = instantiate('pages/catalog/index');
   catalog.onLoad({});
   await flush(20);
-  assert.equal(catalog.data.owners.length, 1);
-  catalog._ownerStockHasMore = true;
-  catalog._ownerOrderHasMore = false;
-  catalog._ownerStockPage = 1;
-  catalog._ownerStockLoaded = 1;
-  catalog.setData({ ownersHasMore: true });
+  assert.equal(catalog.data.owners.length, 2);
+  assert.deepEqual(catalog.data.ownerNames, ['请选择货主', '来货方甲', '乙货主']);
+  const catalogUrls = env.calls.filter((call) => call.kind === 'request').map((call) => call.url);
+  assert.equal(catalogUrls.some((url) => /\/miniapp\/catalog-owners\?/.test(url)), true);
+  assert.equal(catalogUrls.some((url) => /\/stock\/buckets/.test(url)), false);
+  assert.equal(catalogUrls.some((url) => /\/outbound(\?|$)/.test(url)), false);
   catalog.ownerChange({ detail: { value: 1 } });
   assert.equal(catalog.data.ownerDisplayName, '来货方甲');
-  let requestedUrl = '';
-  let baseRequest = global.wx.request;
-  global.wx.request = (opts) => {
-    requestedUrl = opts.url;
-    opts.success({
-      statusCode: 200,
-      data: {
-        code: 'OK',
-        data: {
-          items: [
-            Object.assign({}, stockResult.items[0], {
-              ownerCode: 'S0002',
-              ownerName: '乙货主',
-            }),
-          ],
-          total: 2,
-          page: 2,
-          pageSize: 200,
-          summary: { pieces: 1, weightGrams: 25000 },
-          asOf: '2026-12-19T10:31:00.000Z',
-        },
-      },
-    });
-    return { abort() {} };
-  };
-  await catalog.loadMoreOwners();
-  global.wx.request = baseRequest;
-  assert.match(requestedUrl, /\/stock\/buckets\?page=2&pageSize=200$/);
-  assert.equal(catalog.data.owners.length, 2);
-  assert.ok(catalog.data.ownerNames.includes('乙货主'));
-  const stillSelected = catalog.data.owners[catalog.data.ownerIndex - 1];
-  assert.equal(stillSelected.code, 'S0001');
-  assert.equal(catalog.data.ownerDisplayName, '来货方甲');
-  assert.equal(catalog.data.ownersHasMore, false);
-  assert.equal(catalog.data.ownersLoadingMore, false);
+  catalog.ownerKeywordChanged({ detail: '关键词' });
+  catalog.searchOwners();
+  await flush(20);
+  const keywordCall = env.calls.filter((call) => call.kind === 'request').pop();
+  assert.match(keywordCall.url, /\/miniapp\/catalog-owners\?keyword=/);
+  assert.equal(catalog.data.owners.length, 1);
+  assert.equal(catalog.data.ownerNames[1], '关键词货主');
+  assert.equal(catalog.data.ownerDisplayName, '请选择货主');
+  catalog.ownerChange({ detail: { value: 1 } });
+  assert.equal(catalog.data.ownerDisplayName, '关键词货主');
 
   // 发货列表：第 2 页出库单补充新货主。
+  let requestedUrl = '';
+  let baseRequest = global.wx.request;
   env = createHarness();
   const outbound = instantiate('pages/outbound/index');
   outbound.onLoad({});
@@ -1082,4 +1215,618 @@ test('F-10 货主候选可显式继续加载真实分页并合并，保持已选
   assert.equal(stock.data.ownerDisplayName, '来货方甲');
   assert.equal(stock.data.ownerHasMore, false);
   assert.equal(stock.data.ownerLoadingMore, false);
+});
+
+test('A 页面数量口径：详情/复核展示 confirmed 同趟 effective 与同范围差额，不匹配时显示待确认', async () => {
+  const confirmedList = JSON.parse(JSON.stringify(workList));
+  confirmedList.summary = {
+    itemCount: 1,
+    packages: 3,
+    weightGrams: 75000,
+    pendingReview: { itemCount: 1, packages: 1, weightGrams: 25300 },
+  };
+  confirmedList.confirmed = {
+    matched: true,
+    packages: 1,
+    weightGrams: 25000,
+    lines: [
+      { lineId: 'line-1', packages: 1, weightGrams: 25000 },
+      { lineId: 'line-2', packages: 0, weightGrams: 0 },
+    ],
+  };
+  let env = createHarness({ workListData: confirmedList });
+  const detail = instantiate('pages/detail/index');
+  detail.onLoad({ id: 'order-1' });
+  await flush(30);
+  assert.equal(detail.data.error, '');
+  assert.equal(detail.data.order.metrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(detail.data.order.metrics.unconfirmed.displayText, '1 件 / 0.0250 吨');
+  assert.equal(detail.data.order.metrics.source.confirmedMatched, true);
+  const line1 = detail.data.lines.find((line) => line.id === 'line-1');
+  const line2 = detail.data.lines.find((line) => line.id === 'line-2');
+  assert.equal(line1.metrics.actual.displayText, '1 件 / 0.0250 吨');
+  assert.equal(line1.metrics.unconfirmed.displayText, '1 件 / 0.0250 吨');
+  assert.equal(line1.metrics.source.confirmedMatched, true);
+  assert.equal(line2.metrics.actual.displayText, '0 包 / 0.0000 吨');
+  assert.equal(line2.metrics.unconfirmed.displayText, '0 包 / 0.0000 吨');
+
+  const review = instantiate('pages/review/index');
+  review.onLoad({ orderId: 'order-1' });
+  await flush(30);
+  assert.equal(review.data.error, '');
+  assert.equal(review.data.view.metrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(review.data.view.metrics.unconfirmed.displayText, '1 件 / 0.0250 吨');
+  assert.equal(review.data.view.metrics.source.confirmedActual.packages, 1);
+
+  // 同一单据在 confirmed 未匹配（上一趟/未确认/多版本）时，页面显示待确认而不是 0 或原始实际。
+  env = createHarness();
+  const unmatchedDetail = instantiate('pages/detail/index');
+  unmatchedDetail.onLoad({ id: 'order-1' });
+  await flush(30);
+  assert.equal(unmatchedDetail.data.order.metrics.actual.displayText, '待确认');
+  assert.equal(unmatchedDetail.data.order.metrics.unconfirmed.displayText, '待确认');
+  assert.equal(unmatchedDetail.data.order.metrics.source.confirmedMatched, false);
+});
+
+test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端汇总与总数、筛选分页、加载/空/错/重试', async () => {
+  const mixed = JSON.parse(JSON.stringify(stockLayersResult));
+  mixed.aggregate.total = 3;
+  mixed.aggregate.summary = { packages: 21, weightGrams: 525000, productCount: 2 };
+  mixed.buckets.total = 2;
+  mixed.buckets.summary = { pieces: 5, weightGrams: 125000, productCount: 2 };
+  let env = createHarness({ miniappStockData: mixed });
+  let page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.bucketCount, 1);
+  assert.equal(page.data.aggregateTotal, 3);
+  assert.equal(page.data.bucketTotal, 2);
+  assert.equal(page.data.aggregateSummaryPackagesText, '21 包');
+  assert.equal(page.data.aggregateSummaryWeightText, '0.5250 吨');
+  assert.equal(page.data.aggregateSummaryProductCountText, '2 个商品');
+  assert.equal(page.data.bucketSummaryPiecesText, '5 件');
+  assert.equal(page.data.bucketSummaryWeightText, '0.1250 吨');
+  assert.equal(page.data.bucketSummaryProductCountText, '2 个商品');
+  assert.equal(page.data.hasMore, true);
+  assert.equal(page.data.aggregateItems[0].productLabel, '腈纶短纤 · 3D');
+  assert.equal(page.data.bucketItems[0].productLabel, '腈纶短纤 · 3D');
+  assert.equal(page.data.aggregateItems[0].layerLabel, '包吨聚合层');
+  assert.equal(page.data.bucketItems[0].layerLabel, '件重实桶层');
+  const rowsJson = JSON.stringify(page.data.aggregateItems.concat(page.data.bucketItems));
+  assert.equal(rowsJson.includes('WH1'), false);
+  assert.equal(rowsJson.includes('S0001'), false);
+
+  // 仅包吨
+  const onlyAggregate = {
+    ...stockLayersResult,
+    buckets: { items: [], total: 0, page: 1, pageSize: 20, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
+  };
+  env = createHarness({ miniappStockData: onlyAggregate });
+  page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.bucketCount, 0);
+  assert.equal(page.data.bucketTotal, 0);
+  assert.equal(page.data.hasMore, false);
+
+  // 仅件重
+  const onlyBuckets = {
+    ...stockLayersResult,
+    aggregate: { items: [], total: 0, page: 1, pageSize: 20, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
+  };
+  env = createHarness({ miniappStockData: onlyBuckets });
+  page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.aggregateCount, 0);
+  assert.equal(page.data.aggregateTotal, 0);
+  assert.equal(page.data.bucketCount, 1);
+  assert.equal(page.data.bucketTotal, 1);
+
+  // 空
+  const empty = {
+    asOf: '2026-12-19T10:30:00.000Z',
+    aggregate: { items: [], total: 0, page: 1, pageSize: 20, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
+    buckets: { items: [], total: 0, page: 1, pageSize: 20, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
+  };
+  env = createHarness({ miniappStockData: empty });
+  page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.aggregateCount, 0);
+  assert.equal(page.data.bucketCount, 0);
+  assert.equal(page.data.hasMore, false);
+
+  // 加载/错/重试
+  let fail = true;
+  env = createHarness({
+    miniappStockData: () =>
+      fail ? { error: { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' } } : stockLayersResult,
+  });
+  page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  assert.equal(page.data.loading, true);
+  await flush(30);
+  assert.equal(page.data.error, '库存读取失败');
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.aggregateCount, 0);
+  fail = false;
+  page.retry();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.bucketCount, 1);
+
+  // 筛选与分页：单请求同时取两层下一页，总数/汇总以服务端为准，不前端加总。
+  const seenUrls = [];
+  const pageData = (pageNo) => ({
+    asOf: `2026-12-19T10:3${pageNo}:00.000Z`,
+    aggregate: {
+      items: [
+        {
+          ...stockLayersResult.aggregate.items[0],
+          key: `agg-p${pageNo}`,
+          packages: pageNo === 1 ? 10 : 11,
+          weightGrams: pageNo === 1 ? 250000 : 275000,
+        },
+      ],
+      total: 2,
+      page: pageNo,
+      pageSize: 20,
+      summary: {
+        packages: pageNo === 1 ? 10 : 21,
+        weightGrams: pageNo === 1 ? 250000 : 525000,
+        productCount: 2,
+      },
+    },
+    buckets: {
+      items: [
+        {
+          ...stockLayersResult.buckets.items[0],
+          key: `bucket-p${pageNo}`,
+          pieces: pageNo === 1 ? 1 : 2,
+          weightGrams: pageNo === 1 ? 25000 : 50000,
+        },
+      ],
+      total: 2,
+      page: pageNo,
+      pageSize: 20,
+      summary: {
+        pieces: pageNo === 1 ? 1 : 3,
+        weightGrams: pageNo === 1 ? 25000 : 75000,
+        productCount: 2,
+      },
+    },
+  });
+  env = createHarness({
+    miniappStockData: (url) => {
+      seenUrls.push(url);
+      const match = /[?&]page=(\d+)/.exec(url);
+      return pageData(Number(match ? match[1] : 1));
+    },
+  });
+  page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(30);
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.bucketCount, 1);
+  assert.equal(page.data.hasMore, true);
+  assert.match(seenUrls[0], /\/miniapp\/stock\?page=1&pageSize=20$/);
+
+  page.warehouseChanged({ detail: '上海' });
+  page.productChanged({ detail: '腈纶' });
+  page.keywordChanged({ detail: 'B1' });
+  page.ownerChange({ detail: { value: 1 } });
+  await flush(30);
+  const ownerUrl = seenUrls[seenUrls.length - 1];
+  assert.match(ownerUrl, /\/miniapp\/stock\?page=1&pageSize=20&owner=S0001&warehouse=/);
+  assert.match(ownerUrl, /product=/);
+  assert.match(ownerUrl, /keyword=B1/);
+  assert.equal(ownerUrl.includes('batchNo'), false);
+  assert.equal(ownerUrl.includes('grade'), false);
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.hasMore, true);
+
+  await page.loadMore();
+  await flush(30);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.aggregateCount, 2);
+  assert.equal(page.data.bucketCount, 2);
+  assert.equal(page.data.aggregateTotal, 2);
+  assert.equal(page.data.bucketTotal, 2);
+  assert.equal(page.data.aggregateSummaryPackagesText, '21 包');
+  assert.equal(page.data.aggregateSummaryWeightText, '0.5250 吨');
+  assert.equal(page.data.bucketSummaryPiecesText, '3 件');
+  assert.equal(page.data.bucketSummaryWeightText, '0.0750 吨');
+  assert.equal(page.data.hasMore, false);
+  assert.equal(seenUrls[seenUrls.length - 1].includes('page=2'), true);
+});
+
+test('E 货主候选：仅用已发布目录接口（含无库存/无出库货主）、仅显示名称、关键词、空/错/重试、分片加载与查询', async () => {
+  // 1) 仅有已发布目录、无库存无出库的货主也可选并查到目录单码；页面不扫描库存/出库。
+  let env = createHarness({
+    catalogOwnersData: { items: [{ ownerCode: 'S9001', ownerName: '仅目录货主' }], total: 1 },
+  });
+  let page = instantiate('pages/catalog/index');
+  page.onLoad({});
+  await flush(30);
+  assert.equal(page.data.ownersLoading, false);
+  assert.equal(page.data.ownersError, '');
+  assert.equal(page.data.ownersTotal, 1);
+  assert.deepEqual(page.data.ownerNames, ['请选择货主', '仅目录货主']);
+  const urls = env.calls.filter((call) => call.kind === 'request').map((call) => call.url);
+  assert.equal(urls.some((url) => /\/miniapp\/catalog-owners\?/.test(url)), true);
+  assert.equal(urls.some((url) => /\/stock\/buckets/.test(url)), false);
+  assert.equal(urls.some((url) => /\/outbound(\?|$)/.test(url)), false);
+  assert.equal(JSON.stringify(page.data.ownerNames).includes('S9001'), false);
+  page.ownerChange({ detail: { value: 1 } });
+  assert.equal(page.data.ownerDisplayName, '仅目录货主');
+  page.barcodeChanged({ detail: '0012aB' });
+  await page.lookup();
+  await flush(30);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.result.ownerName, '仅目录货主');
+  const lookupUrl = env.calls.filter((call) => call.kind === 'request').pop().url;
+  assert.match(lookupUrl, /\/miniapp\/catalog-lookup\?ownerCode=S9001&barcode=0012aB$/);
+
+  // 2) 服务端分页：75 个先显示第 1 页 50 个，加载第 2 页后 75 个；加载更多保持已选货主。
+  const many = Array.from({ length: 75 }, (_, index) => ({
+    ownerCode: `S${String(100 + index)}`,
+    ownerName: `货主${String(index + 1).padStart(3, '0')}`,
+  }));
+  const pageUrls = [];
+  env = createHarness({
+    catalogOwnersData: (url) => {
+      pageUrls.push(url);
+      const pageMatch = /[?&]page=(\d+)/.exec(url);
+      const sizeMatch = /[?&]pageSize=(\d+)/.exec(url);
+      const pageNo = Number(pageMatch ? pageMatch[1] : 1);
+      const size = Number(sizeMatch ? sizeMatch[1] : REQUEST.ownerPageSize);
+      return {
+        items: many.slice((pageNo - 1) * size, pageNo * size),
+        total: many.length,
+        page: pageNo,
+        pageSize: size,
+      };
+    },
+  });
+  page = instantiate('pages/catalog/index');
+  page.onLoad({});
+  await flush(30);
+  assert.equal(page.data.owners.length, REQUEST.ownerPageSize);
+  assert.equal(page.data.ownersHasMore, true);
+  assert.equal(page.data.ownersTotal, 75);
+  assert.match(pageUrls[0], /\/miniapp\/catalog-owners\?page=1&pageSize=50$/);
+  page.ownerChange({ detail: { value: 3 } });
+  assert.equal(page.data.ownerDisplayName, '货主003');
+  await page.loadMoreOwners();
+  await flush(30);
+  assert.match(pageUrls[pageUrls.length - 1], /page=2&pageSize=50/);
+  assert.equal(page.data.owners.length, 75);
+  assert.equal(page.data.ownersHasMore, false);
+  assert.equal(page.data.ownersLoadingMore, false);
+  assert.equal(page.data.ownerDisplayName, '货主003');
+  assert.equal(page.data.owners[page.data.ownerIndex - 1].code, 'S102');
+
+  // 3) 关键词查询（空结果）/错误/重试恢复。
+  let fail = false;
+  let lastUrl = '';
+  env = createHarness({
+    catalogOwnersData: (url) => {
+      lastUrl = url;
+      if (fail) return { error: { status: 500, code: 'INTERNAL_ERROR', message: '货主候选读取失败' } };
+      if (/[?&]keyword=/.test(url)) return { items: [], total: 0 };
+      return { items: [{ ownerCode: 'S1000', ownerName: '货主甲' }], total: 1 };
+    },
+  });
+  page = instantiate('pages/catalog/index');
+  page.onLoad({});
+  await flush(30);
+  assert.equal(page.data.owners.length, 1);
+  page.ownerKeywordChanged({ detail: '不存在' });
+  page.searchOwners();
+  await flush(30);
+  assert.match(lastUrl, /\/miniapp\/catalog-owners\?keyword=/);
+  assert.equal(page.data.ownersTotal, 0);
+  assert.equal(page.data.owners.length, 0);
+  assert.equal(page.data.ownersError, '');
+  assert.deepEqual(page.data.ownerNames, ['请选择货主']);
+  fail = true;
+  page.searchOwners();
+  await flush(30);
+  assert.equal(page.data.ownersError, '货主候选读取失败');
+  assert.equal(page.data.ownersLoading, false);
+  fail = false;
+  page.ownerKeywordChanged({ detail: '' });
+  page.searchOwners();
+  await flush(30);
+  assert.equal(page.data.ownersError, '');
+  assert.equal(page.data.owners.length, 1);
+});
+
+test('D 未知结果恢复入口：隐藏只设 hidden 且正文/key 保留，重启页面仍可重新打开（断网不依赖网络）', async () => {
+  const env = createHarness();
+  const action = {
+    type: 'addItem',
+    orderId: 'order-1',
+    sessionId: 'sess-1',
+    lineId: 'line-1',
+    clientKey: 'client-ui-hidden',
+    idempotencyKey: 'client-ui-hidden',
+    body: {
+      lineId: 'line-1',
+      barcode: '0012aB',
+      entryMethod: 'manual',
+      pieceCount: 1,
+      scanFactId: null,
+      clientKey: 'client-ui-hidden',
+    },
+    createdAt: '2026-12-19T10:00:00.000Z',
+  };
+  savePendingAction(action);
+  let page = instantiate('pages/manual/index');
+  page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+  await flush(20);
+  assert.ok(page.data.pendingNotice);
+  assert.equal(page.data.pendingHidden, false);
+  const requestsBefore = env.calls.filter((call) => call.kind === 'request').length;
+
+  page.dismissPending();
+  const modal = env.calls.filter((call) => call.kind === 'modal').pop();
+  assert.ok(modal);
+  modal.opts.success({ confirm: true });
+  assert.equal(page.data.pendingNotice, null);
+  assert.equal(page.data.pendingHidden, true);
+  assert.equal(page.data.pendingCanRecover, true);
+  assert.ok(getPendingAction());
+  assert.equal(getPendingAction().hidden, true);
+  assert.equal(getPendingAction().idempotencyKey, action.idempotencyKey);
+  assert.deepEqual(getPendingAction().body, action.body);
+  assert.equal(getPendingAction().createdAt, action.createdAt);
+
+  // 重新进入页面（模拟重启/跨页面）：隐藏提示仍可恢复，且期间没有发出任何网络请求。
+  page = instantiate('pages/manual/index');
+  page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+  await flush(20);
+  assert.equal(page.data.pendingNotice, null);
+  assert.equal(page.data.pendingHidden, true);
+  page.reopenPending();
+  assert.equal(page.data.pendingHidden, false);
+  assert.ok(page.data.pendingNotice);
+  assert.equal(getPendingAction().hidden, undefined);
+  assert.equal(getPendingAction().idempotencyKey, action.idempotencyKey);
+  assert.deepEqual(getPendingAction().body, action.body);
+
+  // 复核页同样提供隐藏记录恢复入口。
+  savePendingAction(Object.assign({}, action, { hidden: true, hiddenAt: '2026-12-19T10:01:00.000Z' }));
+  const review = instantiate('pages/review/index');
+  review.onLoad({ orderId: 'order-1' });
+  await flush(20);
+  assert.equal(review.data.pendingNotice, null);
+  assert.equal(review.data.pendingHidden, true);
+  review.reopenPending();
+  assert.equal(review.data.pendingHidden, false);
+  assert.ok(review.data.pendingNotice);
+  assert.equal(getPendingAction().hidden, undefined);
+  assert.equal(
+    env.calls.filter((call) => call.kind === 'request').length,
+    requestsBefore + 4,
+  );
+});
+
+test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、刷新提示、原请求按原 session/guard/key 重试', async () => {
+  function makeChangedList({ activeTrip, latestSession, orderVehicle }) {
+    const base = JSON.parse(JSON.stringify(workList));
+    return Object.assign({}, base, {
+      session: Object.assign({}, base.session, {
+        id: latestSession.id,
+        attemptNo: latestSession.attemptNo,
+        status: latestSession.status,
+        tripId: latestSession.tripId,
+        tripNo: latestSession.tripNo,
+        tripVehicleNo: latestSession.tripVehicleNo,
+        tripStatus: activeTrip ? activeTrip.status : 'confirmed',
+      }),
+      order: Object.assign({}, base.order, { vehicleNo: orderVehicle }),
+      context: { activeTrip: activeTrip || null, latestSession },
+    });
+  }
+  const variants = [
+    {
+      name: '换车',
+      pagePath: 'pages/scan/index',
+      writeMethod: 'POST',
+      writePattern: /\/outbound\/order-1\/work-sessions\/sess-1\/items$/,
+      prepare: async (page) => {
+        page.setData({ barcode: '0012aB' });
+        await page.submit();
+      },
+      changed: makeChangedList({
+        activeTrip: { id: 'trip-1', tripNo: 2, vehicleNo: '沪B22222', status: 'loading' },
+        latestSession: { id: 'sess-1', attemptNo: 1, status: 'open', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪B22222' },
+        orderVehicle: '沪B22222',
+      }),
+      expectedLatestVehicle: '沪B22222',
+      expectedLatestTrip: '第 2 趟',
+      expectedMessagePart: '第 2 趟 · 车号 沪B22222',
+    },
+    {
+      name: '换趟',
+      pagePath: 'pages/manual/index',
+      writeMethod: 'POST',
+      writePattern: /\/outbound\/order-1\/work-sessions\/sess-1\/items$/,
+      prepare: async (page) => {
+        page.barcodeChanged({ detail: '0012aB' });
+        await page.submit();
+      },
+      changed: makeChangedList({
+        activeTrip: { id: 'trip-2', tripNo: 3, vehicleNo: '沪B22222', status: 'loading' },
+        latestSession: { id: 'sess-2', attemptNo: 2, status: 'open', tripId: 'trip-2', tripNo: 3, tripVehicleNo: '沪B22222' },
+        orderVehicle: '沪B22222',
+      }),
+      expectedLatestVehicle: '沪B22222',
+      expectedLatestTrip: '第 3 趟',
+      expectedMessagePart: '第 3 趟 · 车号 沪B22222',
+    },
+    {
+      name: '确认上一趟（选件重）',
+      pagePath: 'pages/bucket/index',
+      writeMethod: 'POST',
+      writePattern: /\/outbound\/order-1\/work-sessions\/sess-1\/items$/,
+      prepare: async (page) => {
+        const bucket = page.data.buckets[0];
+        page.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
+        await page.submit();
+      },
+      changed: makeChangedList({
+        activeTrip: null,
+        latestSession: { id: 'sess-1', attemptNo: 1, status: 'closed', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪A12345' },
+        orderVehicle: '沪A12345',
+      }),
+      expectedLatestVehicle: '沪A12345',
+      expectedLatestTrip: '第 2 趟',
+      expectedMessagePart: '当前没有活动趟',
+    },
+    {
+      name: '确认上一趟（复核撤回）',
+      pagePath: 'pages/review/index',
+      writeMethod: 'DELETE',
+      writePattern: /\/outbound\/order-1\/work-sessions\/sess-1\/items\/item-1\?/,
+      prepare: async (page, env) => {
+        page.revokeItem({ currentTarget: { dataset: { id: 'item-1' } } });
+        const modal = env.calls.filter((call) => call.kind === 'modal').pop();
+        await modal.opts.success({ confirm: true });
+      },
+      changed: makeChangedList({
+        activeTrip: null,
+        latestSession: { id: 'sess-1', attemptNo: 1, status: 'closed', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪A12345' },
+        orderVehicle: '沪A12345',
+      }),
+      expectedLatestVehicle: '沪A12345',
+      expectedLatestTrip: '第 2 趟',
+      expectedMessagePart: '当前没有活动趟',
+    },
+  ];
+
+  for (const variant of variants) {
+    clearPendingAction();
+    const env = createHarness();
+    const page = instantiate(variant.pagePath);
+    if (variant.pagePath === 'pages/review/index') page.onLoad({ orderId: 'order-1' });
+    else page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+    await flush(30);
+    assert.equal(page.data.error, '', variant.name);
+    const baseRequest = global.wx.request;
+    const writes = [];
+    const allRequests = [];
+    global.wx.request = (opts) => {
+      const url = opts.url;
+      const method = (opts.method || 'GET').toUpperCase();
+      env.calls.push({ kind: 'request', method, url, data: opts.data, header: opts.header });
+      allRequests.push({ method, url, data: opts.data, header: opts.header });
+      if (variant.writePattern.test(url) && method === variant.writeMethod) {
+        writes.push({ method, url, data: opts.data, header: opts.header });
+        opts.success({
+          statusCode: 409,
+          data: {
+            code: 'WORK_TRIP_CHANGED',
+            message: '原作业趟次已变化（可能已换车、换趟或已确认/取消），请刷新核对后重新确认',
+            data: {
+              expectedTripId: 'trip-1',
+              expectedTripVehicleNo: '沪A12345',
+              activeTrip: variant.changed.context.activeTrip,
+              latestSession: variant.changed.context.latestSession,
+              sessionId: 'sess-1',
+            },
+          },
+        });
+        return { abort() {} };
+      }
+      if (/\/outbound\/order-1\/work-list/.test(url) && method === 'GET') {
+        const isOriginal = /sessionId=sess-1/.test(url);
+        const data = isOriginal ? JSON.parse(JSON.stringify(workList)) : variant.changed;
+        opts.success({ statusCode: 200, data: { code: 'OK', data } });
+        return { abort() {} };
+      }
+      return baseRequest(opts);
+    };
+
+    await variant.prepare(page, env);
+    await flush(40);
+    assert.equal(writes.length, 1, `${variant.name}: 应只发出一次原写请求`);
+    const firstWrite = writes[0];
+    assert.match(firstWrite.url, /sess-1/, `${variant.name}: 必须写原会话`);
+    assert.equal(/\/sess-2\//.test(firstWrite.url), false, `${variant.name}: 不得写新趟会话`);
+    if (variant.writeMethod === 'POST') {
+      assert.equal(firstWrite.data.expectedTripId, 'trip-1');
+      assert.equal(firstWrite.data.expectedTripVehicleNo, '沪A12345');
+      assert.equal(firstWrite.data.clientKey, firstWrite.header['Idempotency-Key']);
+    } else {
+      assert.match(firstWrite.url, /expectedTripId=trip-1/);
+      assert.match(firstWrite.url, /expectedTripVehicleNo=%E6%B2%AAA12345/);
+    }
+
+    assert.match(page.data.contextChanged, /原作业趟次已变化/, variant.name);
+    assert.match(page.data.contextChanged, /重新确认/, variant.name);
+    assert.match(page.data.contextChanged, new RegExp(variant.expectedMessagePart), variant.name);
+    assert.equal(page.data.latestSite.vehicleNo, variant.expectedLatestVehicle, variant.name);
+    assert.equal(page.data.latestSite.tripLabel, variant.expectedLatestTrip, variant.name);
+    assert.ok(page.data.pendingNotice, `${variant.name}: 409 后保留待确认提示`);
+    const siteData = variant.pagePath === 'pages/review/index' ? page.data.view : page.data.context;
+    assert.equal(siteData.customerName, '收货方甲', variant.name);
+    assert.equal(siteData.vehicleNo, '沪A12345', variant.name);
+    assert.equal(siteData.ownerName, '来货方甲', variant.name);
+    assert.equal(siteData.warehouseName, '上海一号仓', variant.name);
+    assert.equal(siteData.tripLabel, '第 2 趟', variant.name);
+
+    const held = getPendingAction();
+    assert.ok(held, variant.name);
+    assert.equal(held.sessionId, 'sess-1', variant.name);
+    assert.equal(held.expectedTripId, 'trip-1', variant.name);
+    assert.equal(held.expectedTripVehicleNo, '沪A12345', variant.name);
+    assert.equal(held.idempotencyKey, firstWrite.header['Idempotency-Key'], variant.name);
+    if (variant.writeMethod === 'POST') {
+      assert.deepEqual(held.body, firstWrite.data, variant.name);
+    }
+    const heldBefore = JSON.stringify(held);
+
+    await page.retryPending();
+    await flush(40);
+    assert.equal(writes.length, 2, `${variant.name}: 重试只重发原请求`);
+    assert.equal(writes[1].method, firstWrite.method, variant.name);
+    assert.equal(writes[1].url, firstWrite.url, variant.name);
+    assert.equal(writes[1].header['Idempotency-Key'], firstWrite.header['Idempotency-Key'], variant.name);
+    if (variant.writeMethod === 'POST') {
+      assert.deepEqual(writes[1].data, firstWrite.data, variant.name);
+    }
+    assert.equal(JSON.stringify(getPendingAction()), heldBefore, variant.name);
+    assert.match(page.data.contextChanged, /原作业趟次已变化/, variant.name);
+    assert.equal(
+      allRequests.some((r) => /\/work-sessions$/.test(r.url)),
+      false,
+      `${variant.name}: 不得重新 ensureSession 创建/挂新趟`,
+    );
+    assert.equal(
+      allRequests.some((r) => /\/sess-2\//.test(r.url)),
+      false,
+      `${variant.name}: 不得向新趟写入`,
+    );
+    assert.equal(
+      allRequests.some((r) => /\/work-sessions\/sess-2$/.test(r.url)),
+      false,
+      `${variant.name}: 不得读取/转换到新趟会话冒充原请求成功`,
+    );
+  }
 });

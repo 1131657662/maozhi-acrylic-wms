@@ -21,7 +21,7 @@ import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { barcodeEntry } from '../scan-workbench/catalog.ts';
 import { p51Ready, p53CatalogReady } from '../../db/schema-support.ts';
-import { assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
+import { activeTrip, assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
 import { loadDeclaredFactCatalog } from '../scan/context.ts';
 import { lookupOwnerBarcode, requireScannableOwnerBarcode } from '../scan/catalog-gate.ts';
 import { pendingReviewMap } from '../scan/review.ts';
@@ -38,6 +38,7 @@ import {
   type workLineRowSchema,
   type workOrderRowSchema,
 } from './store.ts';
+import { readWorkListContext } from './confirmed.ts';
 
 type Line = z.infer<typeof workLineRowSchema>;
 type Order = z.infer<typeof workOrderRowSchema>;
@@ -49,6 +50,34 @@ interface Context {
   lines: Line[];
   actor: Actor;
   channel: Channel;
+}
+
+/**
+ * P13-WX R3（§9.3）：原趟 guard（成对提供）。
+ * 两端都未提供 = 旧调用兼容（不校验，保持原活动趟/会话规则）；
+ * 两端都提供 = 写事务内要求当前活动趟 id 与车号均与 expected 一致，否则 409 WORK_TRIP_CHANGED 且不写任何作业项。
+ */
+export interface WorkTripGuard {
+  expectedTripId?: string;
+  expectedTripVehicleNo?: string;
+}
+export async function assertWorkTripGuard(
+  db: Database,
+  orderId: string,
+  guard: WorkTripGuard,
+  sessionId: string | null,
+): Promise<void> {
+  if (guard.expectedTripId === undefined || guard.expectedTripVehicleNo === undefined) return;
+  const active = (await p51Ready(db)) ? await activeTrip(db, orderId) : null;
+  if (active && active.id === guard.expectedTripId && active.vehicleNo === guard.expectedTripVehicleNo) return;
+  const context = await readWorkListContext(db, orderId);
+  throw new AppError('WORK_TRIP_CHANGED', workListCopy.tripChanged, 409, {
+    expectedTripId: guard.expectedTripId,
+    expectedTripVehicleNo: guard.expectedTripVehicleNo,
+    activeTrip: context.activeTrip,
+    latestSession: context.latestSession,
+    sessionId,
+  });
 }
 
 /**
@@ -740,6 +769,7 @@ export async function createWorkSession(
   const input = workListSessionInputSchema.parse(rawInput ?? {});
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
+    await assertWorkTripGuard(tx, orderId, input, null);
     const previous = await replayCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, workListWriteResultSchema);
     if (previous) return previous;
     const order = await writableWorkOrder(tx, orderId);
@@ -813,14 +843,16 @@ export async function addWorkItem(
   input: WorkListItemInput,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
+    await assertWorkTripGuard(tx, orderId, guard, sessionId);
     const previous = await replayCommand(
       tx,
       'work-list.add',
       key,
-      { orderId, sessionId, item: input },
+      { orderId, sessionId, item: input, ...guard },
       actor,
       workListWriteResultSchema,
     );
@@ -842,7 +874,7 @@ export async function addWorkItem(
       outcome: applied.outcome,
       list: await readWorkList(tx, orderId, sessionId),
     };
-    await saveCommand(tx, 'work-list.add', key, { orderId, sessionId, item: input }, actor, result);
+    await saveCommand(tx, 'work-list.add', key, { orderId, sessionId, item: input, ...guard }, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -855,14 +887,16 @@ export async function removeWorkItem(
   reason: string | null,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
+    await assertWorkTripGuard(tx, orderId, guard, sessionId);
     const previous = await replayCommand(
       tx,
       'work-list.remove',
       key,
-      { orderId, sessionId, itemId, reason },
+      { orderId, sessionId, itemId, reason, ...guard },
       actor,
       workListWriteResultSchema,
     );
@@ -880,7 +914,7 @@ export async function removeWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason }, actor, result);
+    await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason, ...guard }, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -894,14 +928,16 @@ export async function replaceWorkItem(
   input: WorkListItemInput,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
+    await assertWorkTripGuard(tx, orderId, guard, sessionId);
     const previous = await replayCommand(
       tx,
       'work-list.replace',
       key,
-      { orderId, sessionId, itemId, reason, item: input },
+      { orderId, sessionId, itemId, reason, item: input, ...guard },
       actor,
       workListWriteResultSchema,
     );
@@ -921,7 +957,7 @@ export async function replaceWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.replace', key, { orderId, sessionId, itemId, reason, item: input }, actor, result);
+    await saveCommand(tx, 'work-list.replace', key, { orderId, sessionId, itemId, reason, item: input, ...guard }, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -941,6 +977,7 @@ export async function saveWorkList(
   const input: WorkListSaveInput = workListSaveInputSchema.parse(rawInput);
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
+    await assertWorkTripGuard(tx, orderId, input, sessionId);
     const previous = await replayCommand(
       tx,
       'work-list.save',

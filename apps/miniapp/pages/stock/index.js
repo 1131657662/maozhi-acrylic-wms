@@ -4,7 +4,7 @@ const { createAppError, errorText, isCancelled } = require('../../utils/errors')
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
-const { presentStockList } = require('../../utils/present');
+const { presentStockLayers } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
 
 Page({
@@ -12,24 +12,30 @@ Page({
     filtersOpen: false,
     warehouse: '',
     product: '',
-    batchNo: '',
-    grade: '',
+    keyword: '',
     ownerOptions: [],
     ownerNames: ['全部货主'],
     ownerIndex: 0,
     ownerDisplayName: '全部货主',
     ownerCode: '',
     filterLabel: '更多筛选',
-    items: [],
-    total: 0,
+    aggregateItems: [],
+    bucketItems: [],
+    aggregateTotal: 0,
+    bucketTotal: 0,
+    aggregateCount: 0,
+    bucketCount: 0,
     page: 1,
-    itemCount: 0,
     loading: false,
     loadingMore: false,
     error: '',
     hasMore: false,
-    summaryPiecesText: '0 件',
-    summaryWeightText: '0.0000 吨',
+    aggregateSummaryPackagesText: '0 包',
+    aggregateSummaryWeightText: '0.0000 吨',
+    aggregateSummaryProductCountText: '0 个商品',
+    bucketSummaryPiecesText: '0 件',
+    bucketSummaryWeightText: '0.0000 吨',
+    bucketSummaryProductCountText: '0 个商品',
     asOfText: '—',
     ownerHasMore: false,
     ownerLoadingMore: false,
@@ -88,7 +94,7 @@ Page({
     }
   },
 
-  /** F-10：暂无小程序货主名录接口，显式继续加载库存桶分页并补充真实货主候选。 */
+  /** 库存筛选的货主候选沿用既有库存读取分页补充；不把双层库存列表当作货主名录。 */
   async loadMoreOwners() {
     if (this.data.ownerLoadingMore || !this.data.ownerHasMore) return;
     const nextPage = this._ownerPage + 1;
@@ -149,16 +155,12 @@ Page({
     this.setData({ product: String(eventValue(event) || '') });
   },
 
-  batchNoChanged(event) {
-    this.setData({ batchNo: String(eventValue(event) || '') });
-  },
-
-  gradeChanged(event) {
-    this.setData({ grade: String(eventValue(event) || '') });
+  keywordChanged(event) {
+    this.setData({ keyword: String(eventValue(event) || '') });
   },
 
   filterLabelWith(values) {
-    const count = [values.ownerCode, values.warehouse, values.product, values.batchNo, values.grade].filter(
+    const count = [values.ownerCode, values.warehouse, values.product, values.keyword].filter(
       (value) => String(value || '').trim() !== '',
     ).length;
     return count > 0 ? `更多筛选（${count}）` : '更多筛选';
@@ -175,8 +177,7 @@ Page({
         ownerCode: option ? option.code : '',
         warehouse: this.data.warehouse,
         product: this.data.product,
-        batchNo: this.data.batchNo,
-        grade: this.data.grade,
+        keyword: this.data.keyword,
       }),
     });
     this.load(true);
@@ -189,8 +190,7 @@ Page({
         ownerCode: this.data.ownerCode,
         warehouse: this.data.warehouse,
         product: this.data.product,
-        batchNo: this.data.batchNo,
-        grade: this.data.grade,
+        keyword: this.data.keyword,
       }),
     });
     this.load(true);
@@ -200,8 +200,7 @@ Page({
     this.setData({
       warehouse: '',
       product: '',
-      batchNo: '',
-      grade: '',
+      keyword: '',
       ownerIndex: 0,
       ownerCode: '',
       ownerDisplayName: '全部货主',
@@ -221,8 +220,7 @@ Page({
       owner: this.data.ownerCode,
       warehouse: String(this.data.warehouse || '').trim(),
       product: String(this.data.product || '').trim(),
-      batchNo: String(this.data.batchNo || '').trim(),
-      grade: String(this.data.grade || '').trim(),
+      keyword: String(this.data.keyword || '').trim(),
     };
   },
 
@@ -234,28 +232,52 @@ Page({
     if (reset) this.setData({ loading: true, loadingMore: false, error: '' });
     else this.setData({ loadingMore: true, error: '' });
     try {
-      const result = await api.listStockBuckets(this.buildQuery(page), { taskKey: 'stock-list' });
+      const result = await api.listMiniappStock(this.buildQuery(page), { taskKey: 'stock-list' });
       if (!this.gate.isCurrent(ticket)) return;
-      if (!result || !Array.isArray(result.items) || typeof result.total !== 'number') {
-        throw createAppError('INVALID_RESPONSE', '库存列表响应格式异常，请重试');
+      if (
+        !result ||
+        !result.aggregate ||
+        !result.buckets ||
+        !Array.isArray(result.aggregate.items) ||
+        !Array.isArray(result.buckets.items) ||
+        typeof result.aggregate.total !== 'number' ||
+        typeof result.buckets.total !== 'number'
+      ) {
+        throw createAppError('INVALID_RESPONSE', '双层库存响应格式异常，请重试');
       }
-      const view = presentStockList(result);
-      const source = reset ? [] : this.data.items || [];
-      const seen = new Set();
-      const merged = source.concat(view.items).filter((item) => {
-        if (!item || seen.has(item.key)) return false;
-        seen.add(item.key);
-        return true;
-      });
-      this.applyOwnerOptions(result.items);
+      const view = presentStockLayers(result);
+      const mergeLayer = (source, incoming) => {
+        const seen = new Set();
+        return source.concat(incoming).filter((item) => {
+          if (!item || seen.has(item.key)) return false;
+          seen.add(item.key);
+          return true;
+        });
+      };
+      const prevAggregate = reset ? [] : this.data.aggregateItems || [];
+      const prevBuckets = reset ? [] : this.data.bucketItems || [];
+      const aggregateItems = mergeLayer(prevAggregate, view.aggregate.items);
+      const bucketItems = mergeLayer(prevBuckets, view.buckets.items);
+      const added = aggregateItems.length - prevAggregate.length + (bucketItems.length - prevBuckets.length);
+      const hasMore =
+        added > 0 &&
+        (aggregateItems.length < view.aggregate.total || bucketItems.length < view.buckets.total);
+      this.applyOwnerOptions(result.aggregate.items.concat(result.buckets.items));
       this.setData({
-        items: merged,
-        total: view.total,
+        aggregateItems,
+        bucketItems,
+        aggregateTotal: view.aggregate.total,
+        bucketTotal: view.buckets.total,
+        aggregateCount: aggregateItems.length,
+        bucketCount: bucketItems.length,
         page: page + 1,
-        itemCount: merged.length,
-        hasMore: merged.length < view.total,
-        summaryPiecesText: view.summaryPiecesText,
-        summaryWeightText: view.summaryWeightText,
+        hasMore,
+        aggregateSummaryPackagesText: view.aggregate.summaryPackagesText,
+        aggregateSummaryWeightText: view.aggregate.summaryWeightText,
+        aggregateSummaryProductCountText: view.aggregate.summaryProductCountText,
+        bucketSummaryPiecesText: view.buckets.summaryPiecesText,
+        bucketSummaryWeightText: view.buckets.summaryWeightText,
+        bucketSummaryProductCountText: view.buckets.summaryProductCountText,
         asOfText: view.asOfText,
         loading: false,
         loadingMore: false,

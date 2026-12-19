@@ -1,7 +1,8 @@
 const api = require('./api');
 const { createAppError, errorText, isOutcomeUnknown } = require('./errors');
 const { newUuid } = require('./uuid');
-const { clearPendingAction, getPendingAction, savePendingAction } = require('./pending-action');
+const pendingStore = require('./pending-action');
+const { getPendingAction, savePendingAction } = pendingStore;
 const { getSessionMeta } = require('./session');
 const recovery = require('./work-recovery');
 
@@ -14,7 +15,8 @@ function currentActor() {
 
 function actorMismatch(action) {
   const actor = currentActor();
-  return Boolean(action && action.actorUsername && actor && action.actorUsername !== actor);
+  if (!action || !action.actorUsername) return false;
+  return action.actorUsername !== actor;
 }
 
 function assertPendingActor(action) {
@@ -32,6 +34,13 @@ function assertNoPending() {
   if (pending) throw createAppError('PENDING_ACTION_EXISTS', PENDING_MESSAGE, { pendingAction: pending });
 }
 
+function resolvePending(action) {
+  const current = getPendingAction();
+  if (!current || !action || current.idempotencyKey !== action.idempotencyKey) return false;
+  if (actorMismatch(action)) return false;
+  return pendingStore.clearPendingAction(currentActor());
+}
+
 function keepOrThrowUnknown(error, action) {
   if (isOutcomeUnknown(error)) {
     const marked = createAppError(
@@ -46,8 +55,60 @@ function keepOrThrowUnknown(error, action) {
     );
     throw marked;
   }
-  clearPendingAction();
+  if (error && error.keepPending) throw Object.assign(error, { pendingAction: action });
+  resolvePending(action);
   throw error;
+}
+
+function normalizeGuard(source) {
+  if (!source) return null;
+  const tripId = source.expectedTripId || source.tripId || null;
+  if (!tripId) return null;
+  const rawVehicle =
+    source.expectedTripVehicleNo !== undefined ? source.expectedTripVehicleNo : source.tripVehicleNo;
+  return {
+    expectedTripId: tripId,
+    expectedTripVehicleNo: rawVehicle === null || rawVehicle === undefined ? '' : String(rawVehicle),
+  };
+}
+
+function isTripChangedError(error) {
+  if (!error) return false;
+  if (error.code === 'WORK_TRIP_CHANGED') return true;
+  if (error.status !== 409 || !error.details || typeof error.details !== 'object') return false;
+  return (
+    Object.prototype.hasOwnProperty.call(error.details, 'activeTrip') ||
+    Object.prototype.hasOwnProperty.call(error.details, 'latestSession')
+  );
+}
+
+/**
+ * 写请求失败统一处理：
+ * - 409 WORK_TRIP_CHANGED：保留原 pending（原 session/body/key/guard），标记 tripChanged，交页面刷新上下文提示重新确认；
+ * - 结果未知：保留原 pending 并原样抛出；
+ * - 其他明确 4xx：原账号才可清理本次 pending。
+ */
+function rethrowWriteError(error, action) {
+  if (error && error.keepPending) throw Object.assign(error, { pendingAction: action, keepPending: true });
+  if (isTripChangedError(error)) {
+    throw Object.assign(error, { keepPending: true, tripChanged: true, pendingAction: action });
+  }
+  if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
+  keepOrThrowUnknown(error, action);
+}
+
+function hidePendingAction() {
+  const action = getPendingAction();
+  if (!action) return null;
+  assertPendingActor(action);
+  return pendingStore.hidePendingAction(currentActor());
+}
+
+function reopenPendingAction() {
+  const action = getPendingAction();
+  if (!action) return null;
+  assertPendingActor(action);
+  return pendingStore.reopenPendingAction(currentActor());
 }
 
 async function refreshList(orderId, sessionId, fallbackList) {
@@ -84,7 +145,7 @@ async function finalizeAdd(action, result) {
   if (!list) throw makeUnknownResultError(action);
   const check = recovery.classifyRecoveredItem(action, list);
   if (check.state === 'received' || check.state === 'history') {
-    clearPendingAction();
+    resolvePending(action);
     return {
       state: check.state,
       item: check.item,
@@ -104,7 +165,7 @@ async function finalizeRevoke(action, result) {
   const list = refreshed.list;
   const check = recovery.verifyActionFromList(action, list);
   if (check.state === 'resolved') {
-    clearPendingAction();
+    resolvePending(action);
     return { state: 'resolved', item: check.item, list, refreshFailed: refreshed.refreshFailed };
   }
   if (check.state === 'conflict') {
@@ -119,7 +180,7 @@ async function finalizeReplace(action, result) {
   const list = refreshed.list;
   const check = recovery.verifyActionFromList(action, list);
   if (check.state === 'applied') {
-    clearPendingAction();
+    resolvePending(action);
     return {
       state: 'applied',
       item: check.item,
@@ -134,7 +195,7 @@ async function finalizeReplace(action, result) {
   return { state: 'unconfirmed', list, keepPending: true };
 }
 
-async function ensureSession(orderId) {
+async function ensureSession(orderId, frozen) {
   const existing = getPendingAction();
   if (existing) {
     assertPendingActor(existing);
@@ -142,39 +203,43 @@ async function ensureSession(orderId) {
     throw createAppError('PENDING_ACTION_EXISTS', PENDING_MESSAGE, { pendingAction: existing });
   }
   const key = newUuid();
+  const guard = normalizeGuard(frozen);
   const action = {
     type: 'createSession',
     orderId,
     sessionId: null,
-    body: {},
+    body: guard || {},
+    ...(guard || {}),
     idempotencyKey: key,
     actorUsername: currentActor(),
     createdAt: new Date().toISOString(),
   };
   savePendingAction(action);
   try {
-    const result = await api.createWorkSession(orderId, key);
+    const result = await api.createWorkSession(orderId, key, guard || {});
     const sessionId = result && result.list && result.list.session && result.list.session.id;
     if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', { outcomeUnknown: true });
-    clearPendingAction();
+    resolvePending(action);
     return { state: 'received', type: 'session', sessionId, list: result.list };
   } catch (error) {
-    if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-    return keepOrThrowUnknown(error, action);
+    return rethrowWriteError(error, action);
   }
 }
 
 async function retryCreateSession(action) {
   assertPendingActor(action);
   try {
-    const result = await api.createWorkSession(action.orderId, action.idempotencyKey);
+    const result = await api.createWorkSession(
+      action.orderId,
+      action.idempotencyKey,
+      action.body && typeof action.body === 'object' ? action.body : {},
+    );
     const sessionId = result && result.list && result.list.session && result.list.session.id;
     if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', { outcomeUnknown: true });
-    clearPendingAction();
+    resolvePending(action);
     return { state: 'received', type: 'session', sessionId, list: result.list };
   } catch (error) {
-    if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-    return keepOrThrowUnknown(error, action);
+    return rethrowWriteError(error, action);
   }
 }
 
@@ -217,10 +282,11 @@ function buildSelectDraft(lineId, bucket, pieceCount) {
   return { clientKey: key, idempotencyKey: key, body: makeSelectInput(lineId, bucket, pieceCount, key) };
 }
 
-async function addItem(orderId, sessionId, itemInput) {
+async function addItem(orderId, sessionId, itemInput, frozen) {
   assertNoPending();
   if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '缺少稳定的记录标识，请重新填写');
-  const body = Object.assign({}, itemInput);
+  const guard = normalizeGuard(frozen);
+  const body = Object.assign({}, itemInput, guard || {});
   const action = {
     type: 'addItem',
     orderId,
@@ -228,6 +294,7 @@ async function addItem(orderId, sessionId, itemInput) {
     lineId: body.lineId,
     clientKey: body.clientKey,
     idempotencyKey: body.clientKey,
+    ...(guard || {}),
     actorUsername: currentActor(),
     body,
     createdAt: new Date().toISOString(),
@@ -237,15 +304,14 @@ async function addItem(orderId, sessionId, itemInput) {
     const result = await api.addWorkItem(orderId, sessionId, body, action.idempotencyKey);
     return await finalizeAdd(action, result);
   } catch (error) {
-    if (error && error.keepPending) throw error;
-    if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-    return keepOrThrowUnknown(error, action);
+    return rethrowWriteError(error, action);
   }
 }
 
-async function revokeItem(orderId, sessionId, itemId) {
+async function revokeItem(orderId, sessionId, itemId, frozen) {
   assertNoPending();
   const key = newUuid();
+  const guard = normalizeGuard(frozen);
   const action = {
     type: 'revoke',
     orderId,
@@ -253,24 +319,25 @@ async function revokeItem(orderId, sessionId, itemId) {
     itemId,
     reason: null,
     body: null,
+    ...(guard || {}),
     idempotencyKey: key,
     actorUsername: currentActor(),
     createdAt: new Date().toISOString(),
   };
   savePendingAction(action);
   try {
-    const result = await api.removeWorkItem(orderId, sessionId, itemId, null, key);
+    const result = await api.removeWorkItem(orderId, sessionId, itemId, null, key, guard);
     return await finalizeRevoke(action, result);
   } catch (error) {
-    if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-    return keepOrThrowUnknown(error, action);
+    return rethrowWriteError(error, action);
   }
 }
 
-async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason) {
+async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason, frozen) {
   assertNoPending();
   if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '缺少稳定的记录标识，请重新填写');
   const key = itemInput.clientKey;
+  const guard = normalizeGuard(frozen);
   const action = {
     type: 'replace',
     orderId,
@@ -278,8 +345,9 @@ async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason) {
     itemId: oldItemId,
     clientKey: key,
     idempotencyKey: key,
+    ...(guard || {}),
     actorUsername: currentActor(),
-    body: { reason: reason || null, item: itemInput },
+    body: Object.assign({ reason: reason || null, item: itemInput }, guard || {}),
     createdAt: new Date().toISOString(),
   };
   savePendingAction(action);
@@ -287,8 +355,7 @@ async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason) {
     const result = await api.replaceWorkItem(orderId, sessionId, oldItemId, action.body, key);
     return await finalizeReplace(action, result);
   } catch (error) {
-    if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-    return keepOrThrowUnknown(error, action);
+    return rethrowWriteError(error, action);
   }
 }
 
@@ -308,7 +375,7 @@ async function verifyPendingAction() {
   const list = await api.getWorkList(action.orderId, action.sessionId || undefined);
   const check = recovery.verifyActionFromList(action, list);
   if (check.state === 'received' || check.state === 'history' || check.state === 'resolved' || check.state === 'applied') {
-    clearPendingAction();
+    resolvePending(action);
     return Object.assign({}, check, { action, list, state: check.state === 'received' || check.state === 'history' ? check.state : check.state === 'resolved' ? 'resolved' : 'applied' });
   }
   return Object.assign({}, check, { action, list });
@@ -323,7 +390,7 @@ async function retryPendingAction() {
     const list = await api.getWorkList(action.orderId, action.sessionId);
     const check = recovery.classifyRecoveredItem(action, list);
     if (check.state === 'received' || check.state === 'history') {
-      clearPendingAction();
+      resolvePending(action);
       return Object.assign({}, check, { action, list });
     }
     if (check.state === 'conflict') {
@@ -333,40 +400,39 @@ async function retryPendingAction() {
       const result = await api.addWorkItem(action.orderId, action.sessionId, action.body, action.idempotencyKey);
       return await finalizeAdd(action, result);
     } catch (error) {
-      if (error && error.keepPending) throw error;
-      if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-      return keepOrThrowUnknown(error, action);
+      return rethrowWriteError(error, action);
     }
   }
   if (action.type === 'revoke') {
     const before = await api.getWorkList(action.orderId, action.sessionId);
     const checked = recovery.verifyActionFromList(action, before);
     if (checked.state === 'resolved') {
-      clearPendingAction();
+      resolvePending(action);
       return { state: 'resolved', item: checked.item, action, list: before };
     }
     if (checked.state === 'conflict') {
       return { state: 'conflict', item: checked.item, action, list: before, message: checked.message };
     }
     try {
+      const guard = normalizeGuard(action);
       const result = await api.removeWorkItem(
         action.orderId,
         action.sessionId,
         action.itemId,
         action.reason,
         action.idempotencyKey,
+        guard,
       );
       return Object.assign(await finalizeRevoke(action, result), { action });
     } catch (error) {
-      if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-      return keepOrThrowUnknown(error, action);
+      return rethrowWriteError(error, action);
     }
   }
   if (action.type === 'replace') {
     const before = await api.getWorkList(action.orderId, action.sessionId);
     const checked = recovery.verifyActionFromList(action, before);
     if (checked.state === 'applied') {
-      clearPendingAction();
+      resolvePending(action);
       return { state: 'applied', item: checked.item, oldItem: checked.oldItem, action, list: before };
     }
     if (checked.state === 'conflict') {
@@ -382,8 +448,7 @@ async function retryPendingAction() {
       );
       return Object.assign(await finalizeReplace(action, result), { action });
     } catch (error) {
-      if (error && error.outcomeUnknown) throw Object.assign(error, { pendingAction: action });
-      return keepOrThrowUnknown(error, action);
+      return rethrowWriteError(error, action);
     }
   }
   return { state: 'none' };
@@ -411,6 +476,9 @@ module.exports = {
   verifyPendingAction,
   retryPendingAction,
   recoverPendingAction,
-  clearPendingAction,
+  hidePendingAction,
+  reopenPendingAction,
+  normalizeGuard,
+  isTripChangedError,
   describeOutcomeUnknown,
 };

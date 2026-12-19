@@ -2,10 +2,8 @@
  * 货主候选只保存供页面使用的 { name, code }；code 仅在请求参数中使用，绝不渲染到界面。
  * 候选来自真实返回的库存/出库数据，不使用模拟名单。
  *
- * F-10 残余边界：后端目前没有面向 miniapp 的货主名录/候选项接口；候选只能从
- * GET /stock/buckets（pageSize≤200）与 GET /outbound（pageSize≤50）的真实分页结果归并。
- * 页面已提供“加载更多货主候选”显式翻页，避免一次拉全量；但从未出现在这两类记录中的货主
- * （例如既无当前库存又无出库单的货主）仍无法自动发现，需后续后端最小只读名录接口补齐。
+ * 发货/库存筛选仍从 GET /outbound 与 GET /stock/buckets 的真实分页结果归并（显式加载更多）；
+ * 独立条码查码页改用 catalogOwnerOptions：只读取 /miniapp/catalog-owners（已发布目录货主）。
  */
 function mergeOwnerOptions(existing, rows) {
   const byCode = new Map();
@@ -24,4 +22,36 @@ function ownerNames(options) {
   return (options || []).map((item) => item.name);
 }
 
-module.exports = { mergeOwnerOptions, ownerNames };
+/**
+ * 已发布目录货主候选（R3 §9.6）：只取 /miniapp/catalog-owners 的真实返回，不扫描库存/出库；
+ * 仅保留有名称与内部引用（仅用于查询参数）的条目，界面只显示货主名；total 以服务端为准。
+ */
+function catalogOwnerOptions(result) {
+  const items = result && Array.isArray(result.items) ? result.items : [];
+  const seen = new Set();
+  const options = [];
+  items.forEach((item) => {
+    if (!item) return;
+    const code = typeof item.ownerCode === 'string' ? item.ownerCode.trim() : '';
+    const name = typeof item.ownerName === 'string' ? item.ownerName.trim() : '';
+    if (!code || !name || seen.has(code)) return;
+    seen.add(code);
+    options.push({ code, name });
+  });
+  const total = result && typeof result.total === 'number' && Number.isFinite(result.total) ? result.total : options.length;
+  return { options, total };
+}
+
+function mergeCatalogOwnerOptions(existing, result) {
+  const parsed = catalogOwnerOptions(result);
+  const merged = [];
+  const seen = new Set();
+  (existing || []).concat(parsed.options).forEach((owner) => {
+    if (!owner || !owner.code || !owner.name || seen.has(owner.code)) return;
+    seen.add(owner.code);
+    merged.push({ code: owner.code, name: owner.name });
+  });
+  return { options: merged, total: parsed.total };
+}
+
+module.exports = { mergeOwnerOptions, ownerNames, catalogOwnerOptions, mergeCatalogOwnerOptions };

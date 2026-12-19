@@ -30,6 +30,7 @@ const text = {
   grade: '等级',
   bucketBatched: '已分批',
   bucketUnbatched: '未分批',
+  bucketBatchMissing: '批号缺失',
   bucketUngraded: '未分级',
   originalPieces: '原单件数',
   effectivePieces: '当前有效件数',
@@ -52,9 +53,20 @@ export function correctionBucketKey(
   return JSON.stringify([bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams]);
 }
 
-/** 更正接口的桶摘要只带 batchId/grade（无 batchNo）；界面不显示 UUID，以已分批/未分批与等级区分桶。 */
-export function correctionBucketBatchText(bucket: Pick<CorrectionBucket, 'batchId'>): string {
-  return bucket.batchId ? text.bucketBatched : text.bucketUnbatched;
+/**
+ * P13-WX R3（§9.5）：桶展示用实际业务批号（batchNo，来自 product_batches），绝不显示内部 UUID。
+ * - 无批次（batchId 为空）→「未分批」；
+ * - 有批次且带实际批号 → 显示批号（同重同等级不同批可辨）；
+ * - 有批次但缺批号（旧数据/批次档案缺号）→「批号缺失」（不伪造批号，也不以「已分批」冒充可辨）；
+ * - 调用方未提供 batchNo 字段（旧调用兼容）→ 沿用「已分批」。
+ */
+export function correctionBucketBatchText(
+  bucket: Pick<CorrectionBucket, 'batchId'> & { batchNo?: string | null },
+): string {
+  if (!bucket.batchId) return text.bucketUnbatched;
+  if (bucket.batchNo === undefined) return text.bucketBatched;
+  const batchNo = String(bucket.batchNo ?? '').trim();
+  return batchNo ? batchNo : text.bucketBatchMissing;
 }
 
 export function correctionBucketGradeText(bucket: Pick<CorrectionBucket, 'grade'>): string {
@@ -63,7 +75,7 @@ export function correctionBucketGradeText(bucket: Pick<CorrectionBucket, 'grade'
 
 /** 可访问名称保留原有「具体件重 + 更正后件数」前缀，并补充桶自身批次/等级以区分同重桶。 */
 export function correctionBucketInputLabel(
-  bucket: Pick<CorrectionBucket, 'batchId' | 'grade' | 'pieceWeightGrams'>,
+  bucket: Pick<CorrectionBucket, 'batchId' | 'grade' | 'pieceWeightGrams'> & { batchNo?: string | null },
 ): string {
   return `${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces} ${correctionBucketBatchText(bucket)} ${correctionBucketGradeText(bucket)}`;
 }

@@ -79,16 +79,18 @@
 | GET | /api/v1/outbound/{id}/review-marks | web | P24 待核对列表（按单据，默认 pending）：返回 markId/subjectKind/subjectId/barcode/reasonCode/reasonText/note/status/subjectActive/actions；只读 |
 | POST | /api/v1/outbound/{id}/review-marks/{markId}/close | web | P24 手动处理待核对标记（Web operator/admin）：status=resolved|dismissed + note；subject 仍 active 时 409 拒绝；状态与 catalog.review 审计同事务 |
 | GET | /api/v1/catalog/review-marks | web | P24 待核对列表（按货主/状态，默认 pending）：供 Web 待核对队列；只读 |
-| GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；三端共用，不扣库存 |
+| GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；加性 confirmed（同趟+同原行+唯一作业版本的有效确认实发，不匹配为 null）与 context（当前活动趟/最新作业次）；订单/会话辨识字段含仓库名称、车号、趟车号；三端共用，不扣库存 |
 | GET | /api/v1/outbound/{id}/work-sessions/{sessionId} | any | 按作业次读取清单快照（重开核对） |
-| POST | /api/v1/outbound/{id}/work-sessions | any | 新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次 |
-| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items | any | 登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活 |
-| DELETE | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId} | any | 撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间 |
-| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId}/replace | any | 换包：同一事务撤回原项并加入新项，保留替换关系 |
-| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/save | any | 整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本 |
+| POST | /api/v1/outbound/{id}/work-sessions | any | 新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次；可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对）不匹配 409 WORK_TRIP_CHANGED，不带则旧调用兼容 |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items | any | 登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED 且不写作业项 |
+| DELETE | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId} | any | 撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间；查询参数可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId}/replace | any | 换包：同一事务撤回原项并加入新项，保留替换关系；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/save | any | 整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本；请求体顶层可选原趟 guard（expectedTripId+expectedTripVehicleNo 成对），不匹配 409 WORK_TRIP_CHANGED |
 | GET | /api/v1/miniapp/me | miniapp | 小程序账号读取：用户名/显示名/角色/绑定状态与最近登录；不返回 OpenID、appid 或令牌 |
 | GET | /api/v1/miniapp/work-history | miniapp | 我的作业/回执：当前账号 recorded_by 的作业项，服务端状态/时间/待核对原因，分页只读；不新建表 |
 | GET | /api/v1/miniapp/catalog-lookup | miniapp | 独立条码资料查询：必填货主，当前货主当前发布目录单码；最小字段，无内部 UUID/来源组键 |
+| GET | /api/v1/miniapp/stock | miniapp | 小程序只读双层库存：聚合层 aggregate（按包/吨）+ 件重实桶层 buckets（is_shadow=0）；可按货主/仓库/商品/关键词筛选分页，两层各给 total 与 summary，不混层相加 |
+| GET | /api/v1/miniapp/catalog-owners | miniapp | 已发布目录的货主候选（只读）：含无库存/无出库单的已发布目录货主；不含未发布/无目录货主；只返回 ownerCode/ownerName |
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |

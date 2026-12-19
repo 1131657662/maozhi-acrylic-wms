@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { catalogEntryMappingStatusSchema } from './catalog-p24-common.ts';
 import { accountRoleSchema } from './identity.ts';
+import { ownerCodesSchema } from './owner-filter.ts';
 import { workEntryMethodSchema, workItemStatusSchema, workSourceSchema } from './work-list.ts';
 
 /**
@@ -102,3 +103,132 @@ export const miniappCatalogLookupSchema = z.strictObject({
   productExternalCode: z.string().nullable(),
 });
 export type MiniappCatalogLookup = z.infer<typeof miniappCatalogLookupSchema>;
+
+/**
+ * P13-WX R3（§9.2）：小程序只读双层库存查询 `GET /api/v1/miniapp/stock`（仅 miniapp 会话）。
+ * - `aggregate` 层来自聚合库存（按包/吨，Web 库存口径：`stock_aggregate`，旧库回退 `stock`）；
+ * - `buckets` 层来自件重实桶 `stock_buckets`（`is_shadow=0`；零库存行保留，影子桶不计）；
+ * - 两层各自独立分页/计数/汇总（`total` 为该层筛选后的总行数，`summary` 为该层全筛选集合计），
+ *   不混层相加、不重复计算；同商品可同时出现在两层；
+ * - 筛选 `owner`（逗号分隔货主编码，与既有列表 `owner` 参数同口径）、`warehouse`（仓库编码/名称包含）、
+ *   `product`（商品编码/名称包含）、`keyword`（货主名称/仓库名称/商品编码/名称/型号，实桶层另含批号）。
+ */
+const miniappText = (max: number) => z.string().trim().max(max).default('');
+const nonnegativeInteger = z.number().int().nonnegative();
+export const MINIAPP_STOCK_LIMITS = {
+  defaultPageSize: 20,
+  maxPageSize: 100,
+  maxPage: 10_000,
+} as const;
+
+export const miniappStockQuerySchema = z.strictObject({
+  page: z.coerce.number().int().min(1).max(MINIAPP_STOCK_LIMITS.maxPage).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MINIAPP_STOCK_LIMITS.maxPageSize)
+    .default(MINIAPP_STOCK_LIMITS.defaultPageSize),
+  owner: ownerCodesSchema,
+  warehouse: miniappText(200),
+  product: miniappText(200),
+  keyword: miniappText(200),
+});
+export type MiniappStockQuery = z.infer<typeof miniappStockQuerySchema>;
+
+/** 聚合层行（按包/吨）：字段与 Web 库存列表同名同口径；`layer='aggregate'` 标明来源层。 */
+export const miniappStockAggregateRowSchema = z.strictObject({
+  layer: z.literal('aggregate'),
+  key: z.string(),
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+  ownerCode: z.string(),
+  ownerName: z.string(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  packages: z.number().int().safe(),
+  weightGrams: z.number().int().safe(),
+});
+export type MiniappStockAggregateRow = z.infer<typeof miniappStockAggregateRowSchema>;
+
+/** 件重实桶层行（is_shadow=0）：`pieces` 为件数（1 件 = 1 包），`weightGrams = pieces × pieceWeightGrams`。 */
+export const miniappStockBucketRowSchema = z.strictObject({
+  layer: z.literal('bucket'),
+  key: z.string(),
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+  ownerCode: z.string(),
+  ownerName: z.string(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  pieceWeightGrams: z.number().int().positive(),
+  pieces: z.number().int().safe(),
+  weightGrams: z.number().int().safe(),
+});
+export type MiniappStockBucketRow = z.infer<typeof miniappStockBucketRowSchema>;
+
+export const miniappStockAggregateSchema = z.strictObject({
+  items: z.array(miniappStockAggregateRowSchema),
+  total: nonnegativeInteger,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  summary: z.strictObject({
+    packages: z.number().int().safe(),
+    weightGrams: z.number().int().safe(),
+    productCount: nonnegativeInteger,
+  }),
+});
+export const miniappStockBucketSchema = z.strictObject({
+  items: z.array(miniappStockBucketRowSchema),
+  total: nonnegativeInteger,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  summary: z.strictObject({
+    pieces: z.number().int().safe(),
+    weightGrams: z.number().int().safe(),
+    productCount: nonnegativeInteger,
+  }),
+});
+export const miniappStockSchema = z.strictObject({
+  asOf: z.iso.datetime(),
+  aggregate: miniappStockAggregateSchema,
+  buckets: miniappStockBucketSchema,
+});
+export type MiniappStock = z.infer<typeof miniappStockSchema>;
+
+/**
+ * P13-WX R3（§9.6）：已发布目录的货主候选 `GET /api/v1/miniapp/catalog-owners`（仅 miniapp 会话）。
+ * 来源 = 目录货主当前发布指针（catalog_owner_heads → 已发布 catalog_versions）；
+ * 只含已发布目录的货主（可无库存/无出库单），不返回未发布目录或无目录货主；UI 只显示 ownerName，不显示编码/UUID。
+ */
+export const MINIAPP_CATALOG_OWNERS_LIMITS = {
+  defaultPageSize: 50,
+  maxPageSize: 200,
+  maxPage: 10_000,
+} as const;
+export const miniappCatalogOwnersQuerySchema = z.strictObject({
+  keyword: miniappText(80),
+  page: z.coerce.number().int().min(1).max(MINIAPP_CATALOG_OWNERS_LIMITS.maxPage).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MINIAPP_CATALOG_OWNERS_LIMITS.maxPageSize)
+    .default(MINIAPP_CATALOG_OWNERS_LIMITS.defaultPageSize),
+});
+export type MiniappCatalogOwnersQuery = z.infer<typeof miniappCatalogOwnersQuerySchema>;
+export const miniappCatalogOwnerSchema = z.strictObject({
+  ownerCode: z.string(),
+  ownerName: z.string(),
+});
+export const miniappCatalogOwnersSchema = z.strictObject({
+  items: z.array(miniappCatalogOwnerSchema),
+  total: nonnegativeInteger,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type MiniappCatalogOwners = z.infer<typeof miniappCatalogOwnersSchema>;

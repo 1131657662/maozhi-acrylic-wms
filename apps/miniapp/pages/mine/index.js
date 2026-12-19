@@ -6,7 +6,7 @@ const { getToken } = require('../../utils/session');
 const { presentMe, presentOrderSummary } = require('../../utils/present');
 const { readRecent, removeRecent } = require('../../utils/recent');
 const { getPendingAction } = require('../../utils/pending-action');
-const { describePendingAction } = require('../../utils/work-recovery');
+const { pendingView } = require('../../utils/barcode-entry');
 const workClient = require('../../utils/work-client');
 
 Page({
@@ -19,6 +19,10 @@ Page({
     recentError: '',
     recentNotice: '',
     pendingNotice: null,
+    pendingHidden: false,
+    pendingCanRecover: false,
+    pendingOtherAccount: false,
+    pendingText: '',
     loggingOut: false,
     unbinding: false,
   },
@@ -38,24 +42,44 @@ Page({
   },
 
   refreshPending() {
-    const pending = getPendingAction();
-    this.setData({
-      pendingNotice: pending ? { text: describePendingAction(pending) } : null,
-    });
+    this.setData(pendingView());
   },
 
   clearPendingNotice() {
     if (!getPendingAction()) return;
     wx.showModal({
-      title: '清除本机待确认提示',
-      content: '请先在服务端作业清单核对。清除只移除本机待确认提示，不会删除服务端记录或修改库存；若该请求可能属于其他账号，请让原账号核对。',
-      confirmText: '已核对并清除',
+      title: '隐藏未确认提示',
+      content: '隐藏只收起本机提示，不会清除待确认请求、原请求编号、正文或服务端记录；请到本趟复核或重新打开提示核对。',
+      confirmText: '仅隐藏提示',
       cancelText: '取消',
       success: (res) => {
         if (!res.confirm) return;
-        workClient.clearPendingAction();
+        try {
+          workClient.hidePendingAction();
+        } catch (error) {
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
         this.refreshPending();
       },
+    });
+  },
+
+  reopenPending() {
+    try {
+      workClient.reopenPendingAction();
+    } catch (error) {
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+    this.refreshPending();
+  },
+
+  goReviewFromPending() {
+    const pending = getPendingAction();
+    if (!pending || !pending.orderId) return;
+    wx.navigateTo({
+      url:
+        `/pages/review/index?orderId=${encodeURIComponent(pending.orderId)}` +
+        (pending.sessionId ? `&sessionId=${encodeURIComponent(pending.sessionId)}` : ''),
     });
   },
 
@@ -153,7 +177,7 @@ Page({
   blockIfPending() {
     const pending = getPendingAction();
     if (!pending) return false;
-    this.setData({ pendingNotice: { text: describePendingAction(pending) } });
+    this.setData(pendingView());
     wx.showModal({
       title: '尚有未确认的作业',
       content: '本机有一笔结果未确认的作业请求，请先到本趟复核核对或重试原请求后，再退出或解绑。',
