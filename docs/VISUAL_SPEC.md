@@ -190,7 +190,7 @@ Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其�
 
 | 区域 | 规则 |
 |---|---|
-| 展开/折叠侧栏 | 保持 ProComponents 的细滚动条、底部折叠固定与「滚动查看」提示；不重复加第二套样式 |
+| 展开/折叠侧栏 | 侧栏真实滚动容器（`.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)`）由共享入口直接应用同一套 6px/token 规则；ProComponents 既有滚动行为、底部折叠固定与「滚动查看」提示保持不变（仅溢出且未滚到底时出现，`aria-hidden`、不抢焦点、不位移折叠按钮）；只应用一套规则，不叠加第二套滚动条/样式 |
 | 页面主体 | 与侧栏同一套 6px/token 规则；页面仍只纵向滚动；不许新增整页横向滚动 |
 | 表格内部 | 横向、纵向表格滚动区统一；保留表头/固定列行为；1280 下横向可滚时滚动条不得被隐藏；横向滚动条位于长表底部导致首屏不可见属于可发现性检查，不靠细样式掩盖 |
 | Modal / Drawer | 只作用于内容滚动区（如 `.ant-modal-body`、`.ant-drawer-body` 及已知的页内滚动容器），不作用于遮罩和外层 wrap；保持标题与吸底操作区固定 |
@@ -214,6 +214,8 @@ Ant Design Typography 的次级文本使用别名 `colorTextDescription`，其�
 - 侧栏的固定 footer 提示继续保留：仅溢出且未滚到底时出现，`aria-hidden`、不抢焦点、不位移折叠按钮。
 - 表格在 1280/1440 有横向溢出时，必须能在实际页面找到并操作横向滚动；若滚动条在长表底部不可达，属于独立交互问题，不能以「有滚动条」结案。
 - 弹窗 body 纵向滚动时按 P22 已记录的残余重新实测：内容、底部操作按钮均在视口内可达，滚动条可见；overlay 滚动条环境下的可发现性要单独说明。
+
+**实现与验证记录（2026-12-19，UI-CONSISTENCY）**：共享入口为 `apps/web/src/styles/scrollbar.css`（由 `styles.css` 引入）；Chromium 下对 antd 可继承的 `.ant-table` 标准滚动条属性与时间面板列做复位，使其走 6px/token webkit 规则，Firefox 走文件末尾的 `scrollbar-width: thin` + token `scrollbar-color` 降级。最终验证为 t10 对 `fb77cf94` 的定向复验（L2 + 设计审计 aligned，headed Windows Chrome 1440×960/1280×800；t7 仅覆盖 `c43ab544`，为历史）；未执行 L3、未合并/推送。逐项验收、残余与证据索引见 [UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md) §2/§6–§11。
 
 工作台专用页面底色、指标字号、低密度卡面以及趋势线宽、平滑度和全零坐标的局部规则见 WORKBENCH_SPEC「工作台信息密度与图表统一」。其余页面继续使用全局规则。
 

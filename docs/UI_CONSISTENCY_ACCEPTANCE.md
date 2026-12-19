@@ -1,99 +1,99 @@
 # UI 一致性（UI-CONSISTENCY）· 验收方案与记录
 
-> **状态（2026-12-19 requirements 门禁；docs-only）**：用户 2026-12-19 已确认推荐方案与实施顺序（**UI 一致性 → 打印 B9 → 计费**）并授权组建团队开工；**requirements 已完成（T1：本文件与生效规范回写，docs-only）；实现未开始；独立验证/视觉审计未开始；独立评审未开始；收口未开始**；未跑测试/构建/E2E；未合并/推送。后续状态只按实际证据回填，**本文件不预写任何通过结论**。
+> **状态（2026-12-19 收口，t5 docs-only）**：用户 2026-12-19 已确认推荐方案与实施顺序（**UI 一致性 → 打印 B9 → 计费**）并授权组建团队开工。**requirements 完成（t1，`c2cf894e`，docs-only）；实现完成（`92a8315a` + 修复 `c43ab544` + 评审修复 `9f1b721d` + 测试时序 `fb77cf94`）；独立验证/设计审计：第 1 轮 t3 @`92a8315a` 未通过（G-01/G-02 principle gap）→ 第 2 轮 t7 @`c43ab544` L2 通过 / aligned（历史）→ 第 3 轮 t10 @`fb77cf94` 定向复验通过 / aligned（绑定当前产品/测试字节）；独立评审：第 1 轮 t4 @`c43ab544` needs_revision（F-01…F-05）→ 第 2 轮 t9 @`fb77cf94` pass；收口 t5（本提交，仅 docs）**。**未执行 L3、未合并/推送、未重建预览、未用户验收/生产验收；L2/设计审计/评审 pass ≠ L3 ≠ 合并/推送授权 ≠ 验收通过。**
 > 批次：**UI-CONSISTENCY 发布单元**——统一滚动条、Tooltip 展示规则与已列出的少数展示缺口；**不含打印 B9、计费、PDA/小程序、业务写链或页面结构改版**。
-> 基线：`master` HEAD `4873d5b3`；方案确认提交 `64d27f45`；分支 `codex/ui-consistency`；迁移保持 **062（124 文件 / 62 组）**；计数保持 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3） / 7 报表**；角色仅 `admin`/`operator`。
+> 基线：`master` HEAD `4873d5b3`；方案确认提交 `64d27f45`；分支 `codex/ui-consistency`；实现/测试 HEAD `fb77cf94`（本收口提交仅追加 docs，产品/测试字节不变）；迁移保持 **062（124 文件 / 62 组）**；计数保持 **40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3） / 7 报表**；角色仅 `admin`/`operator`。
 > 依据：[UI_CONSISTENCY_PROPOSAL.md](UI_CONSISTENCY_PROPOSAL.md)；`DECISION_LOG` 2026-12-19 UIC-1/UIC-2/SEQ-1；[VISUAL_SPEC.md](VISUAL_SPEC.md) §6「悬浮提示」「滚动条」；[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §1.1/§9.2/§14.15；[LIST_DEFAULT_VIEW_SPEC.md](LIST_DEFAULT_VIEW_SPEC.md) §5.2/§5.3；[PAGE_REDESIGN_SPEC.md](PAGE_REDESIGN_SPEC.md)「列表默认视图（P10）」；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)「UI 一致性」。
-> 证据边界：本文件只登记验收口径、矩阵与结论指针。截图、量测、命令退出码/数字、失败记录与测试台账落 `.local/evidence/ui-scroll-tooltip/`、`.local/ui-consistency-test-ledger.md`（不进 Git）；仓库只登记结论与指针。**本批不执行 L3、不合并、不推送、不重建预览。**
+> 证据边界：本文件只登记验收口径、矩阵与结论指针。截图、量测、命令退出码/数字、失败记录与测试台账落 `.local/evidence/ui-scroll-tooltip/`、`.local/ui-consistency-visual-audit-r2.md`、`.local/ui-consistency-visual-audit-r3.md`、`.local/ui-consistency-review.md`、`.local/ui-consistency-review-r2.md`、`.local/ui-consistency-test-ledger.md`（不进 Git）；仓库只登记结论与指针。**本批不执行 L3、不合并、不推送、不重建预览、不应用迁移。**
 
 ## 1. 范围、不做项与不变量
 
-- **范围**：① 共享 6px/token 细滚动条（侧栏既有规则、页面主体、表格内部、Modal/Drawer 内容区、有独立滚动的浮层；保留刻意隐藏例外）；② Tooltip 规则（纯文本仅真实截断才提示；修正 `DefaultViewBar` 名称/提示条的始终提示与旧 `title` 口径；补齐纯图标按钮提示；保留状态、业务说明、禁用原因提示；核对自定义/保留纯文本列）；③ 本批 requirements 规范回写、实现、独立验证/视觉审计、独立评审、收口。
+- **范围**：① 共享 6px/token 细滚动条（侧栏真实滚动容器、页面主体、表格内部、Modal/Drawer 内容区、有独立滚动的浮层与已知页内滚动容器；保留刻意隐藏例外）；② Tooltip 规则（纯文本仅真实截断才提示；修正 `DefaultViewBar` 名称/提示条的始终提示与旧 `title` 口径；补齐纯图标按钮提示；保留状态、业务说明、禁用原因提示；核对自定义/保留纯文本列）；③ 本批 requirements 规范回写、实现、独立验证/视觉审计、独立评审、收口。
 - **不做项**：打印 B9（`/print-config`、`PRINT_SPEC`、打印面板/别名/任务）与计费任何产品代码、迁移、文档改动；表格列重排/列宽算法调整/业务改造；整页重做；新增全局搜索/菜单/权限/角色/路由；PDA/小程序；改刻意隐藏滚动条区域；改 `OverflowText` 既有可聚焦策略；完整 `npm run test`/完整 `npm run test:e2e`；L3、合并、推送、预览重建、应用迁移。
 - **不变量**：见 §2.5 I 矩阵（计数 40/15/23/7、迁移 062、无 API/契约/迁移/路由/权限/写链/依赖变化、只改 UI 一致性直接相关文件）。
 
-## 2. 验收矩阵（初始全部未勾选；逐项回填）
+## 2. 验收矩阵（按实际证据回填）
 
-> 回填口径：实现完成填「已实现」；独立验证/视觉审计按证据填 `[x]` 或 `[ ]` + 原因；`[ ]` 未勾选不得进入评审/收口。每个 `[x]` 必须能指向 `.local/evidence/ui-scroll-tooltip/` 或 `.local/ui-consistency-test-ledger.md` 的具体证据。状态列初始为 `[ ] 待实现 · 待验证`。
+> 回填口径：`已验证` 表示有独立验证/视觉审计证据；`已验证（含残余）` 表示主判据通过、非阻断残余登记在 §11；`抽测通过` 表示按抽样场景核对通过且未逐一重测；`已实现（静态核对）` 表示代码/静态断言通过但当前应用无运行时页面实例；`[ ]` 表示未覆盖并须在 §11 说明。本轮无未关闭的 blocker/high/medium 评审 finding。
 
 ### 2.1 S — 滚动条
 
-| ID | 验收项 | 判据/方法 | 状态 |
+| ID | 验收项 | 判据/方法 | 状态与证据 |
 |---|---|---|---|
-| S-01 | 单一共享入口与 token | 6px/token 细滚动条集中在共享样式入口（容器选择器或共享 class）；禁止 `*` 全站覆盖；无新增颜色/圆角裸值（`npm run check:design-tokens` 新增 0）；不改全局主题 token；不引入新 UI 库/字体/依赖 | [ ] 待实现 · 待验证 |
-| S-02 | 侧栏保持 | 展开/折叠侧栏保持 ProComponents 细滚动条、底部折叠固定与「滚动查看」提示（仅溢出且未滚到底；`aria-hidden`、不抢焦点、不位移折叠按钮）；不叠加第二套样式/第二滚动条；`overscroll-behavior: contain` 仅侧栏滚动容器；1440 无需滚动、1280 菜单内部滚动 | [ ] 待实现 · 待验证 |
-| S-03 | 页面主体 | 页面纵向滚动使用同一套 6px/token 规则；不改变 `overflow`/容器宽高；1280×800 与 1440×960 均无整页横向滚动 | [ ] 待实现 · 待验证 |
-| S-04 | 表格内部 | 横向、纵向表格滚动区统一；表头吸顶/固定列/操作列行为不变；1280/1440 有横向溢出时滚动条可见且可操作；长表横向滚动可发现（不能只在底部不可达） | [ ] 待实现 · 待验证 |
-| S-05 | Modal 内容区 | 关账弹窗等 Modal body 纵向滚动使用同一规则；不作用于遮罩/外层 wrap；标题与吸底操作区固定；内容与底部按钮均在视口内可达；滚动条可见（P22 残余重测） | [ ] 待实现 · 待验证 |
-| S-06 | Drawer 内容区 | 新建/编辑/读数/调整等 Drawer 内容滚动使用同一规则；不作用于外层 wrap；标题/吸底操作固定；宽高与既有行为不变 | [ ] 待实现 · 待验证 |
-| S-07 | 下拉/Popover/选择器 | 有独立滚动时沿用同一视觉；无滚动浮层不加样式；不改变浮层定位/宽度/自动翻转；不覆盖第三方浮层布局 | [ ] 待实现 · 待验证 |
-| S-08 | 刻意隐藏例外 | 工作台车辆 chips（`.wb-vehicle-chips`）横向滚动条保持隐藏（`scrollbar-width: none` + webkit `display: none`），未被全局规则重新显示；其他已明确隐藏滚动条的装饰区域清点并登记保留 | [ ] 待实现 · 待验证 |
-| S-09 | 可见性与浏览器 | 滑块静置可见（不隐藏可滚动区域滑块）、hover 变深、轨道透明；Chromium 系 `::-webkit-scrollbar` 6px；Firefox `scrollbar-width: thin`/`scrollbar-color` 观察（可选，记录即可） | [ ] 待实现 · 待验证 |
-| S-10 | 布局与滚动语义不变量 | 不新增第二滚动条；不把可滚动改不可滚动；不全局 `overscroll-behavior`；overlay→占位（如发生）按 1280/1440 实测无遮挡/无布局破坏；`scrollbar-gutter` 如使用仅局部并记录 | [ ] 待实现 · 待验证 |
+| S-01 | 单一共享入口与 token | 6px/token 细滚动条集中在共享样式入口（容器选择器或共享 class）；禁止 `*` 全站覆盖；无新增颜色/圆角裸值（`npm run check:design-tokens` 新增 0）；不改全局主题 token；不引入新 UI 库/字体/依赖 | **已验证**（t10 @`fb77cf94`）。`apps/web/src/styles/scrollbar.css`（由 `styles.css` 引入）为唯一入口，`--wms-scrollbar-size: 6px` / `--wms-scrollbar-thumb: var(--wms-color-border)` / hover `--wms-color-text-secondary` / 透明轨道；无 `*`；`check:design-tokens` 900 文件/现有 18/新增 0/待清理 0；`ui-consistency.test.ts` 2/2 静态断言；`package.json`/lockfile 零 diff。 |
+| S-02 | 侧栏保持 | 展开/折叠侧栏保持细滚动条、底部折叠固定与「滚动查看」提示（仅溢出且未滚到底；`aria-hidden`、不抢焦点、不位移折叠按钮）；不叠加第二套样式/第二滚动条；`overscroll-behavior: contain` 仅侧栏滚动容器；默认态 1440/1280 无需滚动、六组全展开时菜单内部滚动 | **已验证**（t10 @`fb77cf94`）。侧栏真实滚动容器（`html .ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)`）由共享入口直接应用同一套 6px/token 规则；六组全展开 headed 实测 1440 `sh=970/ch=860`、1280 `sh=970/ch=700`，`vbar=6`、thumb `rgb(216,224,229)`、track `rgba(0,0,0,0)`；默认只展开当前组时 1440/1280 无溢出、无滚动提示（t3 实测）；折叠 64、折叠控制固定、提示 `aria-hidden=true`/`pointer-events:none`/滚到底消失、`overscroll-behavior: contain` 保持；无第二滚动条。 |
+| S-03 | 页面主体 | 页面纵向滚动使用同一套 6px/token 规则；不改变 `overflow`/容器宽高；1280×800 与 1440×960 均无整页横向滚动 | **已验证**（t7/t10）。`html` 6px；1440 `doc.sw=cw=1434`、1280 `doc.sw=cw=1274`、`pageVBar=6`；未改 `overflow`/宽高；无整页横滚。 |
+| S-04 | 表格内部 | 横向、纵向表格滚动区统一；表头吸顶/固定列/操作列行为不变；1280/1440 有横向溢出时滚动条可见且可操作；长表横向滚动可发现（不能只在底部不可达） | **已验证（含残余）**（t7/t10）。`.ant-table-body`（/inbound）：1440 `sw=2216 cw=1172`、1280 `cw=1012`，均 `vbar=6 hbar=6`；`scrollbar-color=auto`、thumb/track token、radius 8px；`scrollLeft=scrollWidth` 后固定列/操作列保持；`inbound-list` 8/8、`outbound-list` 4/4。残余：1280 横滚条位于 480px 表体底部（既有布局，首屏需约 90px 页面下滚可见，可达可操作，本批未改布局）→ §11-4。 |
+| S-05 | Modal 内容区 | 关账弹窗等 Modal body 纵向滚动使用同一规则；不作用于遮罩/外层 wrap；标题与吸底操作区固定；内容与底部按钮均在视口内可达；滚动条可见 | **已验证**（t7/t10）。关账阻断 `.ant-modal-body`：1440 `sh=1156/ch=720`、1280 `ch=560`，`vbar=6`；wrap `vbar=0`、`scrollbarColor=auto`；footer bottom 878（1440）/718（1280）在视口内，滚到底后仍可达；`确认关账` disabled 且有可读原因；弹窗内 `.ant-table-content` 3 张横向溢出表 `hbar=6`；`period-close` 5/5。 |
+| S-06 | Drawer 内容区 | 新建/编辑/读数/调整等 Drawer 内容滚动使用同一规则；不作用于外层 wrap；标题/吸底操作固定；宽高与既有行为不变 | **已验证**（t7）。审计详情 `.ant-drawer-body`：1440 `sh=1411/ch=903`、1280 `ch=743`，`vbar=6`；伪元素 6px/6px、track `rgba(0,0,0,0)`、radius 8px；wrapper 宽 720；标题 y=0 滚动前后不变；基础 thumb `rgb(216,224,229)`（探针复核）。 |
+| S-07 | 下拉/Popover/选择器 | 有独立滚动时沿用同一视觉；无滚动浮层不加样式；不改变浮层定位/宽度/自动翻转；不覆盖第三方浮层布局 | **已实现（静态核对）；运行时无页面实例**。共享入口含 `.ant-select-dropdown .rc-virtual-list-holder`、`html .ant-picker-dropdown .ant-picker-time-panel-column`、`.ant-dropdown-menu`；Chromium 复位块含 picker 选择器（(0,2,1) 压过 antd `:where(...)` (0,2,0)），Firefox 降级块同步；`ui-consistency.test.ts` 断言。当前应用无 TimePicker/`showTime`、选择器数据量无滚动，无运行时页面证据 → §11-7。 |
+| S-08 | 刻意隐藏例外 | 工作台车辆 chips（`.wb-vehicle-chips`）横向滚动条保持隐藏（`scrollbar-width: none` + webkit `display: none`），未被全局规则重新显示；其他已明确隐藏滚动条的装饰区域清点并登记保留 | **已验证**（t7/t10）。chips：1440 `sw=1479/cw=285`、1280 `sw=1413/cw=231`，`scrollbar-width:none`、`::-webkit-scrollbar display:none`、`hbar=0`；按 `scrollbar-width: none` / `::-webkit-scrollbar { display: none }` 扫描 `apps/web/src/**/*.css` 仅命中 `features/workbench/layout.css` 的 `.wb-vehicle-chips`，未发现其他显式隐藏滚动条样式。 |
+| S-09 | 可见性与浏览器 | 滑块静置可见（不隐藏可滚动区域滑块）、hover 变深、轨道透明；Chromium 系 `::-webkit-scrollbar` 6px；Firefox `scrollbar-width: thin`/`scrollbar-color` 观察（可选，记录即可） | **已验证（Chromium）；Firefox 未实跑**。Chromium：滑块静置 `rgb(216,224,229)`（`--wms-color-border`）、hover 规则 `rgb(82,97,109)`（`--wms-color-text-secondary`）、track `rgba(0,0,0,0)`、radius 8px；Firefox 走 `@supports not selector(::-webkit-scrollbar)` 的 `scrollbar-width: thin` + token `scrollbar-color`，静态核对，未实跑 → §11-3。 |
+| S-10 | 布局与滚动语义不变量 | 不新增第二滚动条；不把可滚动改不可滚动；不全局 `overscroll-behavior`；overlay→占位（如发生）按 1280/1440 实测无遮挡/无布局破坏；`scrollbar-gutter` 如使用仅局部并记录 | **已验证**（t7/t10）。无第二滚动条；无全局 `overscroll-behavior`；headed Windows 非 overlay 实测 15px→6px 后表格 `cw 1163→1172`、`ch 465→474`，页面无横滚、无遮挡/布局破坏；未使用 `scrollbar-gutter`；Tooltip 前后列表几何不变。 |
 
 ### 2.2 T — Tooltip
 
-| ID | 验收项 | 判据/方法 | 状态 |
+| ID | 验收项 | 判据/方法 | 状态与证据 |
 |---|---|---|---|
-| T-01 | 共享表格纯文本列 | 仅 `scrollWidth > clientWidth` 时 antd Tooltip 展示全文；未截断不弹；`ellipsis: { showTitle: false }`；`OverflowText` 缓存、hover/focus、ResizeObserver、列宽恢复复核保持；单号链接保留焦点与导航 | [ ] 待实现 · 待验证 |
-| T-02 | 自定义/保留纯文本列 | 逐列核对自定义 render/保留列的纯文本截断（含入/出库、库存、报表等）；仅对纯文本截断复用 `OverflowText` 或等价测量式；不改列定义、列宽、排序、固定列或业务渲染；不把状态/业务说明列误改为纯文本截断提示 | [ ] 待实现 · 待验证 |
-| T-03 | 默认视图名称 | `DefaultViewBar` 名称改为测量式，仅真实截断才 Tooltip；未截断不弹；不使用原生 `title`；`×` 按钮保留 Tooltip 且与 `aria-label` 一致；条高/布局/清除与「查看全部」行为不变；`data-testid="default-view-name"` 保留 | [ ] 待实现 · 待验证 |
-| T-04 | 默认视图提示条 | `DefaultViewNotice` 仅真实截断才 Tooltip（不再始终提示）；常显 `role="status"`、文案与布局不变；无布局位移；`data-testid="default-view-notice"` 保留 | [ ] 待实现 · 待验证 |
-| T-05 | 纯图标按钮 | 已知缺口补齐：库存概览刷新、商品详情刷新、仓库详情刷新、仓库详情商品搜索按钮；Tooltip 文案 = 可访问名称；hover/focus 显示、Tab 可达；同类纯图标按钮逐项核对（列设置/刷新/返回/清除/更多等）不得只有 `aria-label` | [ ] 待实现 · 待验证 |
-| T-06 | 禁用控件 | 保持控件禁用；由可聚焦外层 Tooltip + `aria-disabled`/可读文案说明原因；不依赖截断；不因完整标签已显示而删除；不得改成原生 `disabled` 导致无法聚焦说明 | [ ] 待实现 · 待验证 |
-| T-07 | 状态/计量/业务说明 | 解释「是什么/为什么」的短提示按场景保留（如入库原始状态、入账状态、缺货说明、库龄原因等）；不得只重复完整标签；逐条核对，仅删除纯重复全文提示，不按关键词批量删除 | [ ] 待实现 · 待验证 |
-| T-08 | 多选省略「+N」 | 「+N」仅显示溢出数量，Tooltip 给出被省略名称；筛选/选择逻辑不变 | [ ] 待实现 · 待验证 |
-| T-09 | 链接/单号 | 截断时提示全文同时保留焦点与点击导航；`OverflowText` link 模式；键盘 Enter/点击可用 | [ ] 待实现 · 待验证 |
-| T-10 | 原生 `title` | `npm run check:hover-tooltip` 通过且裸 DOM `title` 为 0；应用 TSX 无新增原生 `title`；唯一例外 `iframe` 的 `title` | [ ] 待实现 · 待验证 |
-| T-11 | 键盘与关闭 | hover 与键盘 focus 均触发；`Esc` 关闭；移出/blur 关闭；不拦截原有焦点/点击；`OverflowText` 可聚焦策略不变（不批量新增/取消 Tab 停靠点） | [ ] 待实现 · 待验证 |
-| T-12 | 无重复/无遗漏 | 完整显示内容不再弹纯重复全文；不出现原生 `title` + antd Tooltip 双重提示；已声明场景逐一在 DOM/截图验证无遗漏；`Tooltip` 不遮挡操作按钮导致点击失败 | [ ] 待实现 · 待验证 |
+| T-01 | 共享表格纯文本列 | 仅 `scrollWidth > clientWidth` 时 antd Tooltip 展示全文；未截断不弹；`ellipsis: { showTitle: false }`；`OverflowText` 缓存、hover/focus、ResizeObserver、列宽恢复复核保持；单号链接保留焦点与导航 | **已验证**（t7/t10）。`OverflowText.tsx` 仅新增 testId/style/className 透传，测量/缓存/ResizeObserver/hover/focus/Esc 策略不变；实测截断 `714/204` vs 未截断 `204/204`：截断 hover/focus 显示全文（唯一 1 个 Tooltip）、Esc/移出关闭；拉宽至 `714/714` 后不弹；link 模式保留；无原生 title；`ui-consistency.test.ts` 2/2。 |
+| T-02 | 自定义/保留纯文本列 | 逐列核对自定义 render/保留列的纯文本截断（含入/出库、库存、报表等）；仅对纯文本截断复用 `OverflowText` 或等价测量式；不改列定义、列宽、排序、固定列或业务渲染；不把状态/业务说明列误改为纯文本截断提示 | **已验证**（t7 代码核对 + 单测）。`inbound/list-columns.tsx`（createdAt）、`outbound/list-columns.tsx`（createdAt、matchedSummary）、`reports/columns.tsx`（盘点差异 countDate/countKindLabel；库存流水 createdAt）已补 `OverflowText`；`displayColumn` 自动包 `OverflowText`；preserved 纯文本列已补；报表自定义 render 均为 `OverflowText` 或 `stacked()`（`ellipsis:false` 完整换行）；状态/业务说明组件未替换；列宽/排序/固定列/业务渲染未改；Web 单测 175/175。 |
+| T-03 | 默认视图名称 | `DefaultViewBar` 名称改为测量式，仅真实截断才 Tooltip；未截断不弹；不使用原生 `title`；`×` 按钮保留 Tooltip 且与 `aria-label` 一致；条高/布局/清除与「查看全部」行为不变；`data-testid="default-view-name"` 保留 | **已验证**（t8/t9/t10）。名称：真实流程保存 `W01 常用` 并设默认，未截断 `63/63` 不弹、强制 32px 截断弹 `W01 常用`、无 title、条高 32px；报表 `report-view-current`/`report-view-default`：`当前：全部` `60/60`、`默认：报表常用` `84/84` 未截断不弹，强制 40px 截断 hover/focus 显示全文、Esc 关闭、恢复后不弹、无 title；× Tooltip=`清除默认视图筛选`=aria-label，hover/focus 显示、blur/Esc 关闭；`data-testid` 保留；Tooltip 前后列表几何不变（1440 `{x:232,y:371,w:1178,h:656}`、1280 `{x:232,y:411,w:1018,h:656}`）；`list-default-view` 16/16。 |
+| T-04 | 默认视图提示条 | `DefaultViewNotice` 仅真实截断才 Tooltip（不再始终提示）；常显 `role="status"`、文案与布局不变；无布局位移；`data-testid="default-view-notice"` 保留 | **已验证**（t8/t9/t10）。提示条名称改 `OverflowText` 测量式；未截断不弹、截断显示全文；`role="status"`、文案/布局、`data-testid` 保留；t8 `list-default-view`+`hover-tooltip` 22/22、t10 `list-default-view` 16/16；第 1 轮（历史）截图 `1440/default-view-notice-truncated-tooltip.png` / `default-view-notice-untruncated.png`。 |
+| T-05 | 纯图标按钮 | 已知缺口补齐：库存概览刷新、商品详情刷新、仓库详情刷新、仓库详情商品搜索按钮；Tooltip 文案 = 可访问名称；hover/focus 显示、Tab 可达；同类纯图标按钮逐项核对（列设置/刷新/返回/清除/更多等）不得只有 `aria-label` | **已验证（含既有残余）**（t7/t10）。库存概览刷新（t7）；仓库详情刷新、仓库详情商品搜索、商品详情刷新（t10 运行时：aria/hover/focus 文案=`刷新`/`搜索`/`刷新`，Esc 关闭、title=null）；更多操作/保存视图（t7）；owner-capability 上移/下移改 `HintIconButton`（t10）；全仓扫描仅剩既有 `features/outbound/plan-fields.tsx:322` hover-only Tooltip 图标按钮（非本批 diff）→ §11-2。 |
+| T-06 | 禁用控件 | 保持控件禁用；由可聚焦外层 Tooltip + `aria-disabled`/可读文案说明原因；不依赖截断；不因完整标签已显示而删除；不得改成原生 `disabled` 导致无法聚焦说明 | **已验证**（t7/t10）。owner-capability 首行上移 `disabled=true`、末行下移 `disabled=true`，外层 `SPAN tabindex=0`、`aria-label="品名 · 上移"` / `"备注 · 下移"`，hover/focus Tooltip=aria-label、Esc 关闭、无 title；关账阻断 `确认关账` disabled 且弹窗含可读原因；禁用控件不可点击、外层可聚焦。 |
+| T-07 | 状态/计量/业务说明 | 解释「是什么/为什么」的短提示按场景保留（如入库原始状态、入账状态、缺货说明、库龄原因等）；不得只重复完整标签；逐条核对，仅删除纯重复全文提示，不按关键词批量删除 | **抽测通过**（t7/t10）。`待入库确认` → `入库单已登记，等待核对并确认入库。`；`未识别` → `原始状态未记录或无法识别，请核对原始单据。`；均无原生 title、解释性文案保留；关账阻断原因保留；未按关键词批量删除；本批未触及的其余既有提示组件未逐一重测 → §11-9。 |
+| T-08 | 多选省略「+N」 | 「+N」仅显示溢出数量，Tooltip 给出被省略名称；筛选/选择逻辑不变 | **已实现（静态/代码核对）；未单列运行时**。本批未改动多选省略组件；代码核对保留「+N」计数 + Tooltip 省略名称与筛选/选择逻辑；未在验证中单列该场景 → §11-9。 |
+| T-09 | 链接/单号 | 截断时提示全文同时保留焦点与点击导航；`OverflowText` link 模式；键盘 Enter/点击可用 | **已验证**（t7）。链接模式保留；截断文本 hover/focus 显示全文、focus 与点击导航保留；无双重 Tooltip；本批未改单号链接实现。 |
+| T-10 | 原生 `title` | `npm run check:hover-tooltip` 通过且裸 DOM `title` 为 0；应用 TSX 无新增原生 `title`；唯一例外 `iframe` 的 `title` | **已验证**（t7/t9/t10）。`check:hover-tooltip` exit 0（TSX 508；裸 DOM title 0）；范围内元素（表格单元格、默认视图名称/提示条、图标按钮、默认视图条）无 title；实际 DOM 仍有第三方既有 title（ProForm 字段标签、antd Pagination/Select/Segmented），非本批新增 → §11-2。 |
+| T-11 | 键盘与关闭 | hover 与键盘 focus 均触发；`Esc` 关闭；移出/blur 关闭；不拦截原有焦点/点击；`OverflowText` 可聚焦策略不变（不批量新增/取消 Tab 停靠点） | **已验证**（t7/t10）。图标按钮/截断文本 hover 与 focus 均显示 Tooltip；Esc 关闭（0.5s 内消失）；blur/移出关闭；不拦截原有点击（更多操作/保存视图/× 仍打开菜单/Popover/清除）；Esc 不误关弹窗/下拉；`OverflowText` 可聚焦策略未改。 |
+| T-12 | 无重复/无遗漏 | 完整显示内容不再弹纯重复全文；不出现原生 `title` + antd Tooltip 双重提示；已声明场景逐一在 DOM/截图验证无遗漏；`Tooltip` 不遮挡操作按钮导致点击失败 | **已验证（含既有残余）**。完整显示不弹纯重复全文；范围内无原生 title + antd Tooltip 双重提示；Tooltip 打开时按钮点击仍可用；报表工具条/默认视图/owner-capability 修复项已核对；未改的既有第三方 title 与既有 outbound/plan-fields 提示 → §11-2。 |
 
 ### 2.3 K — 键盘与可访问性实测
 
-| ID | 验收项 | 判据/方法 | 状态 |
+| ID | 验收项 | 判据/方法 | 状态与证据 |
 |---|---|---|---|
-| K-01 | Tab 可达 | Tab 可到达库存概览刷新、仓库/商品详情刷新与搜索、列设置、清除等纯图标按钮（按页面）；焦点可见 | [ ] 待实现 · 待验证 |
-| K-02 | Tooltip focus 与 Esc | 键盘 focus 图标按钮/截断文本触发 Tooltip；`Esc` 关闭；鼠标移出与 blur 后关闭；不抢焦点 | [ ] 待实现 · 待验证 |
-| K-03 | 截断文本可读 | 截断文本 focus 可读全文；未截断文本 focus/hover 不弹；列宽恢复后不再弹 | [ ] 待实现 · 待验证 |
-| K-04 | 禁用/危险/状态 | 禁用原因可由可聚焦外层读到；危险动作与状态说明不只靠颜色或 hover；可访问名称/aria 与中文文案一致 | [ ] 待实现 · 待验证 |
-| K-05 | 不回归可聚焦策略 | 与基线相比，`OverflowText` 的 Tab 停靠策略不变（不新增大量停靠点、不取消既有）；不新增专门键盘 E2E，键盘结果由定向 E2E + 人工 probe 记录 | [ ] 待实现 · 待验证 |
+| K-01 | Tab 可达 | Tab 可到达库存概览刷新、仓库/商品详情刷新与搜索、列设置、清除等纯图标按钮（按页面）；焦点可见 | **已验证**（t7/t10）。t7：库存概览刷新、更多操作、保存视图 hover/focus 与 Esc；t10 运行时复核：仓库详情刷新、仓库详情商品搜索、商品详情刷新、owner-capability 上移/下移（禁用外层）focus 均可达并显示 Tooltip。 |
+| K-02 | Tooltip focus 与 Esc | 键盘 focus 图标按钮/截断文本触发 Tooltip；`Esc` 关闭；鼠标移出与 blur 后关闭；不抢焦点 | **已验证**（t7/t10）。focus 触发、Esc 关闭、blur/移出关闭；× 按钮 hover/focus 显示、blur/Esc 归零；不抢焦点。 |
+| K-03 | 截断文本可读 | 截断文本 focus 可读全文；未截断文本 focus/hover 不弹；列宽恢复后不再弹 | **已验证**（t7/t10）。截断文本 focus 显示全文；未截断 focus/hover 不弹；强制 32px/40px 截断后恢复完整宽度不再弹（OverflowText 测量式）；ResizeObserver 策略未改。 |
+| K-04 | 禁用/危险/状态 | 禁用原因可由可聚焦外层读到；危险动作与状态说明不只靠颜色或 hover；可访问名称/aria 与中文文案一致 | **已验证**（t7/t10）。owner-capability 禁用上移/下移外层可聚焦并读到 aria/Tooltip；关账阻断原因可读；图标按钮 aria-label 与 Tooltip 文案一致；状态说明有可读文案。 |
+| K-05 | 不回归可聚焦策略 | 与基线相比，`OverflowText` 的 Tab 停靠策略不变（不新增大量停靠点、不取消既有）；不新增专门键盘 E2E，键盘结果由定向 E2E + 人工 probe 记录 | **已验证**。`OverflowText.tsx` diff 仅 testId/style/className 透传；未改可聚焦策略；未新增专门键盘 E2E；键盘结果由 t7/t10 定向 E2E + probe 记录。 |
 
 ### 2.4 V — 视觉与证据
 
-| ID | 验收项 | 判据/方法 | 状态 |
+| ID | 验收项 | 判据/方法 | 状态与证据 |
 |---|---|---|---|
-| V-01 | 1440×960 场景 | 截图覆盖：侧栏（展开 208/折叠 64 至少各一）、入库/出库长表（横向可滚、固定列/操作列）、库存概览（刷新按钮）、含内滚的关账弹窗、Drawer（含内滚）、工作台车辆 chips 例外、默认视图条（截断与未截断）、纯图标按钮 Tooltip 态；细滚动条一致、页面无整页横滚、固定列/操作列不遮挡 | [ ] 待实现 · 待验证 |
-| V-02 | 1280×800 场景 | 同 V-01 场景在 1280×800 复拍；表格只表内横滚、页面无横滚；菜单内部滚动/底部折叠固定；弹窗 920 宽可用、Drawer 正常 | [ ] 待实现 · 待验证 |
-| V-03 | 关键态 | 另存：Tooltip 出现/未出现、滚动条静置/hover、弹窗 body 内滚、Drawer 内滚、车辆 chips 隐藏滚动条、默认视图名称截断/未截断；截图附 URL/视口/滚动状态 | [ ] 待实现 · 待验证 |
-| V-04 | 环境 | 记录浏览器/版本、OS、DPR、滚动状态、页面 URL；至少覆盖 Chromium（overlay 或非 overlay 需注明）与 Windows 非 overlay 实际浏览器；Firefox `scrollbar-width` 观察可选；**不用 headless 代替 Windows 实机结论** | [ ] 待实现 · 待验证 |
-| V-05 | 量测 | 记录 `scrollWidth`/`clientWidth`（截断判定）、滚动容器 `scrollHeight`/`clientHeight`、页面 `document.documentElement.scrollWidth <= clientWidth`（1440/1280）；关键容器几何前后对比（高度/位置不变或差异有说明） | [ ] 待实现 · 待验证 |
-| V-06 | 证据归档 | 截图/量测/日志落 `.local/evidence/ui-scroll-tooltip/`（不进 Git），按 `1440/`、`1280/`、`logs/` 分目录；`README.md` 记录 SHA、环境、命令、结果与文件名对应；仓库只登记结论与指针 | [ ] 待实现 · 待验证 |
+| V-01 | 1440×960 场景 | 截图覆盖：侧栏（展开 208/折叠 64 至少各一）、入库/出库长表（横向可滚、固定列/操作列）、库存概览（刷新按钮）、含内滚的关账弹窗、Drawer（含内滚）、工作台车辆 chips 例外、默认视图条（截断与未截断）、纯图标按钮 Tooltip 态；细滚动条一致、页面无整页横滚、固定列/操作列不遮挡 | **已验证（主体场景）；出库长表无独立截图**。round2 1440 19 张 + round3 1440 12 张（见 §10）：侧栏展开/折叠、入库长表（含 scrolled-right/down）、库存概览刷新、关账弹窗 top/bottom、审计 Drawer top/bottom、车辆 chips、默认视图截断/未截断/清除 Tooltip、仓库/商品详情刷新与搜索 Tooltip、owner-capability 禁用 Tooltip、报表工具条均已覆盖；细滚动条一致、无整页横滚、固定列不遮挡。出库长表未单独截图（`outbound-list` 4/4 通过、同一共享入口规则）→ §11-8。 |
+| V-02 | 1280×800 场景 | 同 V-01 场景在 1280×800 复拍；表格只表内横滚、页面无横滚；菜单内部滚动/底部折叠固定；弹窗 920 宽可用、Drawer 正常 | **已验证（主体场景）；同 V-01 说明**。round2 1280 16 张 + round3 1280 3 张（inbound、侧栏六组展开 top/bottom、折叠、关账弹窗、审计 Drawer、chips、默认视图、报表工具条等）；`doc.sw=cw=1274`；弹窗/抽屉/侧栏可用；出库长表未单独截图（同 §11-8）。 |
+| V-03 | 关键态 | 另存：Tooltip 出现/未出现、滚动条静置/hover、弹窗 body 内滚、Drawer 内滚、车辆 chips 隐藏滚动条、默认视图名称截断/未截断；截图附 URL/视口/滚动状态 | **已验证（除 hover 像素级）**。Tooltip 出现/未出现（截断/未截断/强制截断/恢复）、滚动条静置、弹窗/ Drawer 内滚、chips 隐藏、默认视图截断/未截断均另存；记录环境/URL/视口/量测于 README 与 measurements.json。滚动条 hover 变深仅规则/token 核对（`rgb(216,224,229)` → `rgb(82,97,109)` 规则），未做像素级 hover 对比 → §11-5。 |
+| V-04 | 环境 | 记录浏览器/版本、OS、DPR、滚动状态、页面 URL；至少覆盖 Chromium（overlay 或非 overlay 需注明）与 Windows 非 overlay 实际浏览器；Firefox `scrollbar-width` 观察可选；**不用 headless 代替 Windows 实机结论** | **已验证**。Windows 11 Pro 10.0.26300；Google Chrome 158.0.8127.108（Playwright `channel=chrome`，**headed，Windows 非 overlay**，DPR=1）；Node v24.14.1；Playwright 1.65.0；隔离 API `127.0.0.1:4316`（一次性临时库 `maozhi_test_8e7e451a96d5366ca7de9c00`，验证后已 drop）/Web `127.0.0.1:5176`（UMI_ENV=test）；未写开发样本/预览/生产库；Firefox 未实跑（可选）→ §11-3。 |
+| V-05 | 量测 | 记录 `scrollWidth`/`clientWidth`（截断判定）、滚动容器 `scrollHeight`/`clientHeight`、页面 `document.documentElement.scrollWidth <= clientWidth`（1440/1280）；关键容器几何前后对比（高度/位置不变或差异有说明） | **已验证**。截断 `714/204` vs `204/204`；表格 `sw=2216/cw=1172`、`cw=1012`；侧栏 `sh=970/ch=860`、`sh=970/ch=700`；Modal `sh=1156/ch=720`、`ch=560`；Drawer `sh=1411/ch=903`、`ch=743`；页面 `sw=cw` 1434/1274；Tooltip 前后列表几何不变；滚动条 15→6 后表格 `cw 1163→1172`、`ch 465→474` 有说明；数据在 round2/round3 `measurements.json`。 |
+| V-06 | 证据归档 | 截图/量测/日志落 `.local/evidence/ui-scroll-tooltip/`（不进 Git），按 `1440/`、`1280/`、`logs/` 分目录；`README.md` 记录 SHA、环境、命令、结果与文件名对应；仓库只登记结论与指针 | **已验证**。round1（历史）、round2（19+16 张）、round3（12+3 张）及 `README.md`、`measurements.json`、`logs/`、`failure-stock-details/` 均在 `.local/evidence/ui-scroll-tooltip/`（不进 Git）；仓库仅本文件与计划/规格登记结论与指针。 |
 
 ### 2.5 I — 范围与不变量
 
-| ID | 验收项 | 判据/方法 | 状态 |
+| ID | 验收项 | 判据/方法 | 状态与证据 |
 |---|---|---|---|
-| I-01 | 计数/迁移/routes | 保持 40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表；迁移保持 062（124 文件/62 组）；`routes.ts`、侧栏菜单数据无 diff；无新迁移 | [ ] 待实现 · 待验证 |
-| I-02 | 后端/契约/权限/写链 | `apps/api`、`packages/contracts`、`docs/api` 零 diff；无 API/OpenAPI/权限/角色/写链/查询/导出/库存与单据口径变化；不改审计、条码目录、盘点、关账、备份恢复 | [ ] 待实现 · 待验证 |
-| I-03 | 路由/侧栏/URL | 不新增/删除路由（含隐藏）、侧栏项/分组/权限点；不改 URL/筛选键/默认视图 key/`WEB_LIST_VIEW_SCHEMA_VERSION`/本地存储结构 | [ ] 待实现 · 待验证 |
-| I-04 | UI 库/字体/主题 | 不新增 UI 库/字体/依赖；只用 antd 6.7 + ProComponents + 既有 token/CSS 变量；不改全局主题/布局断点/字号体系 | [ ] 待实现 · 待验证 |
-| I-05 | 业务与端侧边界 | 打印 B9（`/print-config`、打印面板/别名/任务/`PRINT_SPEC`）与计费零改动；PDA/小程序零改动；不改表单校验、库存确认、状态机、业务写链与文案映射 | [ ] 待实现 · 待验证 |
-| I-06 | 文件边界 | 最终 diff 仅含 UI 一致性直接相关文件（共享滚动条样式、`OverflowText`、`DefaultViewBar`、纯图标按钮、必要的纯文本列）与本批 docs；逐文件说明；无越界改动 | [ ] 待实现 · 待验证 |
+| I-01 | 计数/迁移/routes | 保持 40 path / 15 hideInMenu / 23 侧栏（2/2/6/7/3/3）/ 7 报表；迁移保持 062（124 文件/62 组）；`routes.ts`、侧栏菜单数据无 diff；无新迁移 | **已验证**。`apps/web/config/routes.ts` 实测 `path:` 40、`hideInMenu` 15；侧栏 23（2/2/6/7/3/3）与报表 7 未改（路由/侧栏菜单数据零 diff，见 I-03）；`apps/api/migrations` 124 文件、最新 `062_p24_barcode_catalog.{up,down}.sql`；无新迁移。 |
+| I-02 | 后端/契约/权限/写链 | `apps/api`、`packages/contracts`、`docs/api` 零 diff；无 API/OpenAPI/权限/角色/写链/查询/导出/库存与单据口径变化；不改审计、条码目录、盘点、关账、备份恢复 | **已验证**。`git diff 64d27f45..fb77cf94 -- apps/api packages/contracts docs/api` 为空；无 API/OpenAPI/权限/角色/写链/查询/导出/库存与单据口径变化；未改审计/条码目录/盘点/关账/备份恢复。 |
+| I-03 | 路由/侧栏/URL | 不新增/删除路由（含隐藏）、侧栏项/分组/权限点；不改 URL/筛选键/默认视图 key/`WEB_LIST_VIEW_SCHEMA_VERSION`/本地存储结构 | **已验证**。`apps/web/config/routes.ts`、`apps/web/src/components/sidebar-menu/` 零 diff；无 URL/筛选键/默认视图 key/`WEB_LIST_VIEW_SCHEMA_VERSION`/本地存储结构变化；`list-default-view` 既有行为 16/16 通过。 |
+| I-04 | UI 库/字体/主题 | 不新增 UI 库/字体/依赖；只用 antd 6.7 + ProComponents + 既有 token/CSS 变量；不改全局主题/布局断点/字号体系 | **已验证**。`package.json`/lockfile 零 diff；无新 UI 库/字体/依赖；滚动条只用 `--wms-*` 既有 token/CSS 变量；未改全局 antd 主题/断点/字号。 |
+| I-05 | 业务与端侧边界 | 打印 B9（`/print-config`、打印面板/别名/任务/`PRINT_SPEC`）与计费零改动；PDA/小程序零改动；不改表单校验、库存确认、状态机、业务写链与文案映射 | **已验证**。`apps/pda`、`apps/miniapp`、`docs/PRINT_SPEC.md`、`docs/PRINT_DESIGN_PROPOSAL.md` 零 diff；无 B9 `/print-config`/打印面板/别名/任务/计费改动；未改表单校验/库存确认/状态机/写链/文案映射。 |
+| I-06 | 文件边界 | 最终 diff 仅含 UI 一致性直接相关文件（共享滚动条样式、`OverflowText`、`DefaultViewBar`、纯图标按钮、必要的纯文本列）与本批 docs；逐文件说明；无越界改动 | **已验证**。`64d27f45..fb77cf94` 共 34 文件：21 个 `apps/web/src`（样式入口 2 + Tooltip/列/按钮/容器 19）、6 个测试（1 Web 单测 + 5 E2E spec）、7 个 docs（requirements）；本收口提交仅 docs（`UI_CONSISTENCY_ACCEPTANCE`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC`、`WEB_UX_SPEC`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`）；逐文件见 §7；无越界。 |
 
 ### 2.6 G — 方案差异追踪（UI_CONSISTENCY_PROPOSAL §4）
 
-| 差异 | 方案处理 | 对应验收 |
-|---|---|---|
-| G-1 页面/表格/弹窗/Drawer 无统一滚动条，仅侧栏有 | 共享样式入口统一 6px/token | S-01…S-07 |
-| G-2 关账弹窗 body 滚动无持久可见提示，Windows 非 overlay 未测 | 按 §2.4 重测并纳入本批 | S-05、V-01…V-04、K-02 |
-| G-3 `DefaultViewBar` 始终提示；`WEB_UX_SPEC` §14.15 旧 `title` | 测量式 + 规范回写 | T-03、T-04、T-10 |
-| G-4 库存概览刷新、搜索按钮等仅 `aria-label` | 补齐 Tooltip 且可访问名一致 | T-05、K-01 |
-| G-5 自定义/保留列可能绕过 `OverflowText` | 逐列核对纯文本截断 | T-02 |
-| G-6 工作台车辆 chips 刻意隐藏滚动条 | 列入例外并保留 | S-08、V-03 |
+| 差异 | 方案处理 | 对应验收 | 结果 |
+|---|---|---|---|
+| G-1 页面/表格/弹窗/Drawer 无统一滚动条，仅侧栏有 | 共享样式入口统一 6px/token | S-01…S-07 | 已处理（侧栏真实滚动容器已由共享入口覆盖；S-07 无运行时实例见 §11-7） |
+| G-2 关账弹窗 body 滚动无持久可见提示，Windows 非 overlay 未测 | 按 §2.4 重测并纳入本批 | S-05、V-01…V-04、K-02 | 已处理（headed 非 overlay 实测 vbar=6、footer 可达；1280 表体横滚条位置为既有残余 §11-4） |
+| G-3 `DefaultViewBar` 始终提示；`WEB_UX_SPEC` §14.15 旧 `title` | 测量式 + 规范回写 | T-03、T-04、T-10 | 已处理（t8/t9/t10 验证） |
+| G-4 库存概览刷新、搜索按钮等仅 `aria-label` | 补齐 Tooltip 且可访问名一致 | T-05、K-01 | 已处理（t10 运行时复核；既有 outbound/plan-fields 见 §11-2） |
+| G-5 自定义/保留列可能绕过 `OverflowText` | 逐列核对纯文本截断 | T-02 | 已处理（列清单见 T-02） |
+| G-6 工作台车辆 chips 刻意隐藏滚动条 | 列入例外并保留 | S-08、V-03 | 已处理（t7/t10 实测 hbar=0） |
 
 ## 3. 验证命令与层级
 
-> 所有命令由实现/验证成员在各自任务中执行，记录 SHA、执行人、命令、范围、结果/退出码、用时、证据到 `.local/ui-consistency-test-ledger.md`。验证手段必须与改动类型匹配；不把「为了留证据」扩大改动面。
+> 所有命令由实现/验证成员在各自任务中执行，记录 SHA、执行人、命令、范围、结果/退出码、用时、证据到 `.local/ui-consistency-test-ledger.md`。验证手段必须与改动类型匹配；不把「为了留证据」扩大改动面。实际执行结果见 §8。
 
 | ID | 层级/用途 | 命令 | 通过判据 |
 |---|---|---|---|
@@ -121,7 +121,7 @@
 
 | 场景 | 检查点 |
 |---|---|
-| 侧栏（展开 208；如可行再拍折叠 64） | 1280 菜单内部滚动条为 6px/token；底部折叠控制固定、不与最后一项重叠；「滚动查看」提示仅未到底时出现；1440 无需滚动；折叠 64 保持；无第二滚动条 |
+| 侧栏（展开 208；如可行再拍折叠 64） | 1280 菜单内部滚动条为 6px/token；底部折叠控制固定、不与最后一项重叠；「滚动查看」提示仅未到底时出现；默认态 1440 无需滚动（六组全展开时内部滚动，实测 vbar=6）；折叠 64 保持；无第二滚动条 |
 | 入库/出库长表 | 表内横向/纵向滚动条为 6px/token；1280 仅表内横滚、页面无横滚；左固定（勾选/序号/单号）与右固定（状态/操作）不遮挡；可操作横向滚动；纯文本单元格截断才 Tooltip |
 | 库存概览 | 刷新图标按钮 hover/focus 显示 Tooltip，`aria-label` 一致；页面无整页横滚；滚动条样式一致 |
 | 关账弹窗（含内滚） | `.ant-modal-body` 内滚使用细滚动条；`wrap`/遮罩不出现样式；标题与 footer 操作固定；body 滚到底时底部按钮在视口内可达；页面无横滚 |
@@ -159,42 +159,143 @@
 
 ```
 .local/evidence/ui-scroll-tooltip/
-  README.md                 # SHA、执行人、环境、命令与退出码、结果、截图映射、已知偏差
-  logs/                     # preflight.log / build.log / unit-web.log / e2e-targeted.log / impact-dry-run.log（含 EXIT_CODE）
-  measurements.json         # 截断/滚动/页面宽度量测与 URL、视口
-  1440/                     # 1440×960 截图（关键态另存）
-  1280/                     # 1280×800 截图
+  README.md                 # 各轮 SHA、执行人、环境、命令与退出码、结果、截图映射、已知偏差
+  logs/                     # 第 1 轮（历史）
+  1440/ · 1280/             # 第 1 轮（历史，G-01/G-02 未关闭时）
+  measurements.json
+  round2/                   # t7 @c43ab544：README.md、logs/、1440/ 19 张、1280/ 16 张、measurements.json、failure-stock-details/
+  round3/                   # t10 @fb77cf94：README.md、logs/、1440/ 12 张、1280/ 3 张、measurements.json
 ```
 
 - 证据只落 `.local/`（不进 Git）；仓库内只登记结论与指针。
 - 测试台账 `.local/ui-consistency-test-ledger.md`：每轮记录 SHA、执行人、层级、命令、范围、结果/数字、用时、证据路径、是否 L3（本批均为否）。
 - 失败证据按既有纪律冻结（trace/error-context/截图/JSON/API 日志）；触发 flaky 登记 `E2E_FLAKE_LEDGER`；不关闭既有 FL。
 
-## 5. 实现边界与定向文件（预计；实施以 diff 为准）
+## 5. 实现边界与定向文件（实施以 diff 为准）
 
-**定向实现文件**：
+**实际实现与修复文件（最终 diff，详见 §7）**：
 
-- 共享滚动条入口：新建 `apps/web/src/styles/scrollbar.css` 并由 `apps/web/src/styles.css` 引入（或等价单一入口）；按容器选择器/共享 class 应用；共享 6px 常量/变量集中在入口内；不改 `features/workbench/layout.css` 与 `components/sidebar-menu/style.css` 的既有例外/侧栏规则（只作回归边界）。
-- Tooltip：`apps/web/src/components/OverflowText.tsx`（仅必要修正；保留缓存、hover/focus、ResizeObserver、Esc、link 模式、既有可聚焦策略）；`apps/web/src/components/BusinessList/default-view-bar.tsx`（名称与提示条改测量式；保留 `data-testid`、32px 条高、清除/查看全部、`role="status"`）。
-- 纯图标按钮：`apps/web/src/features/stock/overview-page.tsx`（刷新）、`product-detail-page.tsx`（刷新）、`warehouse-detail-page.tsx`（刷新）、`warehouse-detail-filters.tsx`（搜索）；其余 `aria-label`-only 图标按钮逐项核对；可复用 `apps/web/src/components/HintIconButton.tsx` 或既有 Tooltip 封装；`components/BusinessList/accessible-toolbar.tsx` 等既有封装保持可访问名与提示一致。
-- 自定义/保留纯文本列：`apps/web/src/components/BusinessList/use-list-columns.tsx`、`features/inbound/list-columns.tsx`、`features/outbound/list-columns.tsx`、`features/stock/list-columns.tsx`、`features/reports/columns.tsx` 等；仅补纯文本截断提示；不把状态/业务说明列误改；不改列定义/宽度/排序/固定列。
-- 测试（按需、定向，不新增/改名 spec）：`tests/e2e/hover-tooltip.spec.ts`、`list-default-view.spec.ts`、`shell-p12.spec.ts`、`sidebar-ia.spec.ts`、`period-close.spec.ts`、`stock-three-pages.spec.ts`、`stock-details.spec.ts`、`workbench-density.spec.ts`、`inbound-list.spec.ts`、`outbound-list.spec.ts`；`apps/web/tests/` 定向单测（如新增，不并入 `npm run test`）。若新增/改名 spec 须先同步 `tests/e2e/impact-map.json`（本批不要求）。
-- docs：`VISUAL_SPEC.md`、`WEB_UX_SPEC.md`、`LIST_DEFAULT_VIEW_SPEC.md`、`PAGE_REDESIGN_SPEC.md`（仅默认视图顶部条旧 `title` 口径）、`UI_CONSISTENCY_ACCEPTANCE.md`、`DECISION_LOG.md`（UIC-2）、`IMPLEMENTATION_PLAN.md`；不改打印/计费文档。
+- 共享滚动条：`apps/web/src/styles/scrollbar.css`（唯一入口）与 `apps/web/src/styles.css`（引入）；含侧栏真实滚动容器、表格、Modal/Drawer body、下拉/选择器/时间面板、`.ant-dropdown-menu` 与已知页内滚动容器（`.receipt-table-scroll`、`.p51-table-scroll`、`.statement-table-scroll`、`.period-list-body`、`.piece-weight-groups`、`.outbound-trip-list`、`.an-calendar-wrap`、`.stock-warehouse-facets`、`[data-testid='stock-selection-bar-wrap']`、`.custom-field-options`、`.wms-empty-state`、`[data-testid='stock-customer-image-canvas']`）；Chromium 复位块（表格 + picker）+ Firefox 降级块；无 `*`。
+- Tooltip：`apps/web/src/components/OverflowText.tsx`（仅 testId/style/className 透传）；`apps/web/src/components/BusinessList/default-view-bar.tsx`（名称与提示条改测量式；× Tooltip `trigger=['hover','focus']`；保留 testid/role=status/32px）；`apps/web/src/features/reports/report-view-menu.tsx`（当前/默认名称改 `OverflowText`，移除始终 Tooltip）。
+- 纯图标按钮/禁用：`features/stock/{overview-page,product-detail-page,warehouse-detail-page}.tsx`（刷新→`HintIconButton`）；`features/stock/warehouse-detail-filters.tsx`（搜索按钮受控 Tooltip）；`features/stock/list-columns.tsx`（更多操作）、`features/stock/workspace.tsx`（保存视图）；`features/master-data/owner-capability/sections.tsx`（上移/下移→`HintIconButton`）；`features/document-lines/piece-weights-field.tsx`、`features/master-data/custom-fields/custom-field-editor.tsx`、`features/master-data/select-footer.tsx`、`features/stock/bucket-switch/candidate-editor.tsx`。
+- 纯文本列：`features/inbound/list-columns.tsx`、`features/outbound/list-columns.tsx`、`features/reports/columns.tsx`。
+- 页内滚动容器稳定类/testid：`features/stock/query-warehouse-bar.tsx`、`components/ui/EmptyState.tsx`、`features/master-data/custom-fields/custom-field-editor.tsx`、`features/stock/workspace.tsx`、`features/stock/customer-image.tsx`（后两者以既有 testid 纳入）。
+- 测试：`apps/web/tests/ui-consistency.test.ts`（新增）；`tests/e2e/{hover-tooltip,list-default-view,period-close,sidebar-ia,workbench-density}.spec.ts`。
+- docs：requirements（`c2cf894e`）改 `VISUAL_SPEC`、`WEB_UX_SPEC`、`LIST_DEFAULT_VIEW_SPEC`、`PAGE_REDESIGN_SPEC`、`UI_CONSISTENCY_ACCEPTANCE`、`DECISION_LOG`、`IMPLEMENTATION_PLAN`；收口（本提交）改 `UI_CONSISTENCY_ACCEPTANCE`、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC`、`WEB_UX_SPEC`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`。不改打印/计费文档。
 
 **明确不改**：`apps/api/**`、`packages/contracts/**`、`apps/api/migrations/**`、`docs/api/**`、`apps/web/config/routes.ts`、侧栏菜单数据、`apps/pda/**`、`apps/miniapp/**`、`apps/web/package.json`、`PRINT_SPEC.md`、`PRINT_DESIGN_PROPOSAL.md`、计费提案与任何 B9/计费产品代码；不改布局、列宽算法、查询/导出、权限、写链与业务口径。
 
-**实现顺序**：requirements（本任务，完成）→ 实现（UI-DEV）→ 独立验证/视觉审计（UI-VERIFY）→ 独立评审（UI-REVIEW，verdict=pass）→ 收口（UI-CLOSEOUT）。实现者不得给自己签视觉/评审通过；发现超范围立即停下报告。
+**实现顺序**：requirements（t1，完成）→ 实现（t2 `92a8315a`，完成）→ 独立验证/视觉审计（t3 未通过 G-01/G-02 → t6 修复 `c43ab544` → t7 通过（历史）→ t8 修复 F-01…F-05 `9f1b721d`/`fb77cf94` → t10 对 `fb77cf94` 定向复验通过）→ 独立评审（t4 needs_revision → t9 pass）→ 收口（t5，本提交）。实现者未给自己签视觉/评审通过；发现超范围即停下报告。
 
 ## 6. 门禁状态回填区
 
 | 阶段 | 责任 | 状态 | 证据/结论指针 |
 |---|---|---|---|
-| requirements（规范回写与本验收） | UI-SPEC | **已完成（2026-12-19，docs-only；T1）** | 本文件、`VISUAL_SPEC` §6/§12、`WEB_UX_SPEC` §1.1/§9.2/§11/§14.15/修订记录、`LIST_DEFAULT_VIEW_SPEC` §5.2/§5.3、`PAGE_REDESIGN_SPEC` 列表默认视图、`DECISION_LOG` UIC-2、`IMPLEMENTATION_PLAN` UI 一致性 |
-| 实现 | UI-DEV | 未开始 | — |
-| 独立验证与视觉审计 | UI-VERIFY（非实现者） | 未开始 | — |
-| 独立评审 | UI-REVIEW | 未开始（须 verdict=pass） | — |
-| 收口 | UI-CLOSEOUT | 未开始 | — |
+| requirements（规范回写与本验收） | UI-SPEC | **已完成（2026-12-19，docs-only；t1 `c2cf894e`）** | 本文件、`VISUAL_SPEC` §6/§12、`WEB_UX_SPEC` §1.1/§9.2/§11/§14.15/修订记录、`LIST_DEFAULT_VIEW_SPEC` §5.2/§5.3、`PAGE_REDESIGN_SPEC` 列表默认视图、`DECISION_LOG` UIC-2、`IMPLEMENTATION_PLAN` UI 一致性 |
+| 实现 | UI-DEV | **已完成（t2 `92a8315a`；修复 t6 `c43ab544`、t8 `9f1b721d` + 测试时序 `fb77cf94`）** | 见 §5/§7；分支 `codex/ui-consistency`；工作区干净；未合并/未推送 |
+| 独立验证与视觉审计（第 1 轮） | UI-VERIFY（非实现者） | **未通过（t3 @`92a8315a`；历史）** | `.local/ui-consistency-visual-audit.md`：G-01 表格 15px / 轨道非透明、G-02 侧栏 15px 默认滚动条（principle gap）；已由 `c43ab544` 修复 |
+| 独立验证与视觉审计（第 2 轮） | UI-VERIFY（非实现者） | **L2 通过 + aligned（t7 @`c43ab544`；历史，仅覆盖旧字节）** | `.local/ui-consistency-visual-audit-r2.md`、`.local/evidence/ui-scroll-tooltip/round2/`；G-01/G-02 关闭 |
+| 独立验证与视觉审计（第 3 轮，收口门禁） | UI-VERIFY（非实现者） | **定向复验通过 + aligned（t10 @`fb77cf94`，绑定当前产品/测试字节）** | `.local/ui-consistency-visual-audit-r3.md`、`.local/evidence/ui-scroll-tooltip/round3/`；无 principle gap、无新失败；L2 结论，**不等于 L3** |
+| 独立评审（第 1 轮） | UI-REVIEW | **needs_revision（t4 @`c43ab544`；历史）** | `.local/ui-consistency-review.md`：F-01/F-02 medium、F-03/F-04/F-05 low；由 t8 修复 `9f1b721d` 关闭 |
+| 独立评审（第 2 轮） | UI-REVIEW（非实现者） | **pass（t9 @`fb77cf94`）** | `.local/ui-consistency-review-r2.md`：F-01…F-05 全部关闭，无新增 blocker/high/medium；仅评审结论，非 L3/验收 |
+| 收口 | UI-CLOSEOUT | **已完成（t5，本提交，docs-only）** | 本文件 §2/§6–§11、`IMPLEMENTATION_PLAN`、`VISUAL_SPEC` §6、`WEB_UX_SPEC` §1.1/§9.2、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL`；残余见 §11 |
+| L3 / 合并 / 推送 / 用户验收 / 生产验收 | — | **未执行 / 未授权 / 未进行** | 需用户明确批准；本批未跑完整 `npm run test`/完整 `npm run test:e2e`；未 merge/push/重建预览/应用迁移 |
 
-## 7. 修订记录
+**收口结论（t5）**：S/T/K/V/I 矩阵已按 t7/t9/t10 及实现/评审证据逐项回填；最终字节 `fb77cf94` 有独立验证（t10）与独立评审（t9）绑定；无未关闭 blocker/high/medium；§11 为不阻断残余/未覆盖项。**本结论仅代表本批 L2 证据与收口文档完成，不构成 L3、不构成合并/推送授权、不构成用户验收或生产验收通过。**
+
+## 7. 实现、提交与文件范围
+
+- **分支**：`codex/ui-consistency`（基线 `master` HEAD `4873d5b3`；方案确认提交 `64d27f45`）。
+- **提交序列（`git log 64d27f45..fb77cf94`）**：
+  - `c2cf894e` docs(ui-consistency)：requirements——生效规范与验收合同（t1）；
+  - `92a8315a` feat(web)：共享细滚动条 + 测量式 Tooltip 实现（t2，23 文件）；
+  - `c43ab544` fix(web)：表格/侧栏 6px/token 修复（t6：G-01/G-02）；
+  - `9f1b721d` fix(web)：评审修复 F-01…F-05（t8）；
+  - `fb77cf94` test(e2e)：sidebar-ia P22 测试时序修正（t8；实现/测试 HEAD）。
+  - 收口提交：本提交（t5，仅 docs；产品/测试字节与 `fb77cf94` 相同）。
+- **最终实现 diff（`64d27f45..fb77cf94`，34 文件 / +1089 / −130）**：21 个 `apps/web/src`、6 个测试、7 个 requirements docs；无 API/契约/迁移/路由/权限/打印/计费/PDA/小程序/依赖改动。逐类清单见 §5；`git diff` 为权威。
+- **收口提交范围**：仅 `docs/UI_CONSISTENCY_ACCEPTANCE.md`、`docs/IMPLEMENTATION_PLAN.md`、`docs/VISUAL_SPEC.md`、`docs/WEB_UX_SPEC.md`、`docs/PRODUCT_MASTER.md`、`docs/UI_CONSISTENCY_PROPOSAL.md`（其中 `WEB_UX_SPEC` 由队长在 t10 完成后明确要求一并同步侧栏表述）。
+- **状态**：收口前工作区干净；未合并/未推送/未重建预览/未应用迁移；L3 未执行。
+
+## 8. 验证命令、退出码与原始数字
+
+### 8.1 收口门禁：t10 独立定向复验（@`fb77cf94`，headed Windows Chrome）
+
+| 层级/用途 | 命令 | 退出码 | 原始结果 | 证据 |
+|---|---|---|---|---|
+| L0 | `npm run check:preflight` | 0 | typecheck + copy + design-tokens（900 文件/现有 18/新增 0/待清理 0）+ hover-tooltip（TSX 508/裸 DOM title 0） | `round3/logs/preflight.log` |
+| L0 | `npm run check:hover-tooltip` | 0 | TSX 508；裸 DOM title 0 | `round3/logs/hover-tooltip.log` |
+| 类型 | `npm run typecheck` | 0 | api/web/scripts 通过 | `round3/logs/typecheck.log` |
+| 构建 | `npm run build` | 0 | 严格 typecheck + Web 构建成功（65.3s） | `round3/logs/build.log` |
+| Web 单测 | `npx tsx --test apps/web/tests/*.test.ts` | 0 | 175 tests / 175 pass / 0 fail（7.9s） | `round3/logs/unit-web.log` |
+| 定向 E2E | `npx playwright test tests/e2e/list-default-view.spec.ts tests/e2e/hover-tooltip.spec.ts tests/e2e/sidebar-ia.spec.ts` | 0 | **30 passed / 0 failed**（`retries=0`、`workers=1`；4.0m）；hover-tooltip 6/6、list-default-view 16/16、sidebar-ia 8/8 | `round3/logs/e2e-targeted.log`、`round3/logs/e2e-targeted-report.json` |
+| 运行时探针 | `npx tsx .local/ui-consistency-round3-probe.mts`（headed Chrome，1440/1280） | 0 | **31 checks / 31 pass / 0 fail / 0 error**（F-01/F-02/F-04/T-05/K-01/G-01/G-02/chips） | `round3/logs/probe.log`、`round3/measurements.json` |
+| 截图补充 | `.local/probe-r3-shots.mts` | 0 | 4 张 Tooltip 可见态截图 | `round3/logs/probe-shots.log`、`round3/1440/*-tooltip-visible.png` |
+
+- **未执行**：完整 `npm run test`、完整 `npm run test:e2e`、L3、重试/放宽断言/sleep/fixme、merge/push、迁移；**未重跑 `stock-details.spec.ts`**（既有失败保留 t3/t7 冻结分类，本轮无新增失败需冻结）。验证后 `git status` 干净（HEAD `fb77cf94`）。
+- 探针首轮 6 条失败均为脚本假阳性（重复点击收起侧栏组、保存默认视图后名称期望、selection-bar 选择器/未溢出、客户图未溢出、搜索按钮 `.ant-input-search-button` 未命中），修正后 31/31；非产品缺陷。
+
+### 8.2 评审复核（t9 @`fb77cf94`，只读/定向，不替代独立验证）
+
+| 用途 | 命令 | 结果 |
+|---|---|---|
+| 裸 title 静态检查 | `npm run check:hover-tooltip` | exit 0；TSX 508；裸 DOM title 0 |
+| 新增静态单测 | `npx tsx --test apps/web/tests/ui-consistency.test.ts` | 2 tests / 2 pass，exit 0 |
+| Web 单测 | `npx tsx --test apps/web/tests/*.test.ts` | 175 pass / 0 fail，exit 0（7.0s） |
+| 关键 E2E 复跑 | `npx playwright test tests/e2e/list-default-view.spec.ts -g "P10 设为默认\|P10 报表壳工具条"` | 2 passed（41.2s，exit 0）；临时库已 drop；日志 `.local/ui-consistency-review-round2-focused.log` |
+| 空白/冲突 | `git diff --check c43ab544..fb77cf94` | exit 0 |
+| 测试新增行扫描 | diff 扫描 `waitForTimeout\|sleep(\|retries\|fixme\|.skip\|.only\|force` | 无新增；3 条被替换旧断言为等强/更强 |
+| 图标按钮/Tooltip 扫描 | `.local` 只读脚本 | 仅剩既有 `features/outbound/plan-fields.tsx:322`（非本批）；`default-view-bar`、`sections` 已消除 |
+
+### 8.3 历史轮次（仅作历史，不作为当前字节的验证门禁）
+
+| 轮次/对象 | 命令/用途 | 原始结果 |
+|---|---|---|
+| t3 @`92a8315a` | `check:preflight`、`build`、Web 单测 175/175、10 spec 定向 E2E | E2E **106 passed / 1 failed**（既有 `stock-details.spec.ts:669/:741`，12.0m，exit 1）；设计审计 **principle gap**（G-01 表格 15px/轨道非透明、G-02 侧栏 15px）→ 不放行 |
+| t6 @`c43ab544`（修复 G-01/G-02） | `check:preflight`、`check:hover-tooltip`、`typecheck`、`build`、Web 单测 175/175、headed 三 spec 19/19、指标 2/2 | 均 exit 0；headed 实测表格/弹窗表格/侧栏真实滚动容器 vbar/hbar=6、thumb `rgb(216,224,229)`、track `rgba(0,0,0,0)`；日志 `.local/ui-consistency-repair-e2e-headed*.log` |
+| t7 @`c43ab544` | `check:preflight`、`check:hover-tooltip`、`typecheck`、`build`（63.7s）、Web 单测 175/175、合同 10 spec 定向 E2E、视觉/量测 | 10 spec **107 passed / 1 failed**（共 108；`stock-details` 既有；exit 1，11.6m）；per-spec：hover-tooltip 6/6、inbound-list 8/8、list-default-view 16/16、outbound-list 4/4、period-close 5/5、shell-p12 6/6、sidebar-ia 8/8、stock-three-pages 36/36、workbench-density 6/6、stock-details 12/13；视觉检查 55/52 pass/3 脚本假阳性（补充探针证实并纠正为 55/55 满足）；设计审计 **aligned**（G-01/G-02 关闭）；`.local/ui-consistency-visual-audit-r2.md`、`round2/` |
+| t8 @`9f1b721d`/`fb77cf94`（实现者自测） | `check:preflight`、`check:hover-tooltip`、`typecheck`、`build`、Web 单测 175/175、`list-default-view`+`hover-tooltip` 22/22、其余 9 spec、`sidebar-ia` P22 修后复跑 | `list-default-view`+`hover-tooltip` 22/22；其余 9 spec **99 passed / 2 failed**（既有 stock-details + sidebar-ia P22 时序）；修正 `fb77cf94` 后 `sidebar-ia` 8/8、P22 `--repeat-each=3` 3/3；改后 `preflight`/`hover-tooltip`/`typecheck` exit 0；旧写法 3/3 稳定失败→修正 3/3 通过，无断言删除/放宽；日志 `.local/ui-consistency-t8-*.log` |
+| t4 @`c43ab544`（评审第 1 轮） | 独立只读评审 | **needs_revision**：F-01/F-02 medium、F-03/F-04/F-05 low；`.local/ui-consistency-review.md` |
+
+### 8.4 未运行
+
+- 完整 `npm run test`、完整 `npm run test:e2e`、L3、完整套件任意一次；未合并/推送/重建预览/应用迁移；未跑 Firefox。
+
+## 9. 独立设计审计与独立评审结论
+
+- **独立设计审计（收口门禁，t10 @`fb77cf94`）**：**aligned，无 principle gap，无新失败**。F-01（报表工具条当前/默认名称测量式）、F-02（× Tooltip focus/Esc、owner-capability 禁用可达）、F-04（5 个内联滚动容器）、T-05/K-01（仓库详情刷新、仓库详情商品搜索、商品详情刷新）均运行时核对通过；原 G-01/G-02/chips 例外无回归。报告 `.local/ui-consistency-visual-audit-r3.md`；证据 `.local/evidence/ui-scroll-tooltip/round3/`。
+- **独立评审（t9 @`fb77cf94`）**：**Verdict = pass**。上一轮 F-01（medium）、F-02（medium）、F-03/F-04/F-05（low）全部关闭；无新增 blocker/high/medium。报告 `.local/ui-consistency-review-r2.md`。
+- **历史轮次**：t3 @`92a8315a` 设计审计 principle gap（G-01/G-02）；t7 @`c43ab544` L2 通过/aligned；t4 @`c43ab544` 评审 needs_revision。t7 结论仅绑定 `c43ab544`，已由 t10 对当前字节 `fb77cf94` 的定向复验取代为收口门禁；t9 的评审复跑未被当作独立验证。
+- **边界**：以上均为 L2/设计审计/评审结论，**不等于 L3、不等于合并/推送授权、不等于用户验收或生产验收**。评审建议的"侧栏真实滚动容器由共享入口直接应用同一套规则"已写入 `VISUAL_SPEC` §6 与 `WEB_UX_SPEC` §1.1/§9.2；"VISUAL_SPEC 侧栏行补说明"已完成。
+
+## 10. 1440×960 / 1280×800 截图与证据索引
+
+> 全部位于 `.local/evidence/ui-scroll-tooltip/`（不进 Git）；各轮 `README.md` 记录 SHA、环境、命令、结果与文件名对应。
+
+| 轮次 | 目录 | 1440×960 | 1280×800 | 用途 |
+|---|---|---|---|---|
+| 第 1 轮（历史） | `1440/`、`1280/`、`logs/`、`measurements*.json`、`failure-stock-details/` | 既有截图（G-01/G-02 未关闭时） | 既有截图 | 仅历史对照，不作为收口证据 |
+| 第 2 轮（t7 @`c43ab544`，历史） | `round2/` | **19 张**：`inbound-list-1440`、`inbound-list-1440-table-scrolled-right/down`、`inbound-table-body-1440`、`inbound-table-scrollbar-corner-1440`、`sidebar-1440-all-groups-top/bottom`、`sidebar-collapsed`、`period-close-blocked-top/bottom`、`audit-drawer-top/bottom`、`workbench-chips-hidden-scrollbar`、`default-view-{untruncated,truncated-tooltip,clear-tooltip}`、`stock-overview`、`stock-overview-refresh-tooltip`、`inbound-tooltip-truncated-1440` | **16 张**：`inbound-list-1280`、`inbound-list-1280-table-scrolled-right/down`、`inbound-table-body-1280`、`inbound-table-scrollbar-corner-1280`、`sidebar-1280-all-groups-top/bottom`、`sidebar-collapsed`、`period-close-blocked-top/bottom`、`audit-drawer-top/bottom`、`workbench-chips-hidden-scrollbar`、`default-view-{untruncated,truncated-tooltip,clear-tooltip}` | 滚动条/Tooltip 主体场景 + `measurements.json`、`logs/`、`failure-stock-details/` |
+| 第 3 轮（t10 @`fb77cf94`，收口门禁） | `round3/` | **12 张**：`inbound-default-view-sidebar`、`report-view-f01`、`owner-capability-disabled-tooltip`、`owner-capability-disabled-move-tooltip-visible`、`stock-customer-image`、`warehouse-detail-refresh`、`warehouse-refresh-tooltip-visible`、`warehouse-detail-search-tooltip`、`warehouse-search-tooltip-visible`、`product-detail-refresh`、`product-refresh-tooltip-visible`、`workbench-chips-hidden-scrollbar` | **3 张**：`inbound-default-view-sidebar`、`report-view-f01`、`workbench-chips-hidden-scrollbar` | F-01/F-02/F-04/T-05/K-01 运行时复核 + `measurements.json`、`logs/` |
+
+- 关键量测（round2/round3 `measurements.json`）：见 §8.1 与 §3 各矩阵行；README 见 `round2/README.md`、`round3/README.md`。
+- 失败证据：`round2/failure-stock-details/artifacts/`（trace/error-context/截图）、`round1/failure-stock-details/artifacts/`（历史）；未重试、未修改测试、未关闭任何 FL。
+
+## 11. 残余与未覆盖项（不阻断；不写成已解决）
+
+1. **既有 `tests/e2e/stock-details.spec.ts:669/:741` 测试/夹具漂移**：`scripts/report-fixtures.ts` 仓库名 `报表合成仓 ${code}` 含编码（引入 `573317a8`）与断言（引入 `4fec31ac`）早于本批；t3/t7 冻结分类，t10 未重跑/未修改；非本批引入，不关任何 FL，不写全绿。建议单列后续修复。
+2. **第三方/既有提示残留**：ProForm 字段标签、antd Pagination/Select/Segmented 生成的既有原生 `title`；`features/outbound/plan-fields.tsx:295` 组件 `title` 与 `:322` hover-only Tooltip 图标按钮为既有、非本批 diff；`identity/account-menu.tsx:108` 账号名称始终提示为既有；均未在本批改动，建议后续一致性清理。
+3. **Firefox 未实跑**：`@supports not selector(::-webkit-scrollbar)` 降级块（含 picker 与 5 个内联容器）仅静态核对；可选项，未作为通过依据。
+4. **1280 表格横滚条位于表体底部**：480px 表体底部、首屏需约 90px 页面下滚可见（既有布局可发现性残余）；可达可操作，本批未改表体高度/位置，不宣称已优化。
+5. **滚动条 hover 变深未做像素级对比**：验证基础/悬停两条 CSS 规则与 token 值（`rgb(216,224,229)` / `rgb(82,97,109)`）；未截图对比。
+6. **`.custom-field-options` 无种子自定义字段可打开真实编辑器**：以已连接 DOM harness（真实类名/`max-height:30px`/`overflow-y:auto`）+ 源码核对实测 `vbar=6`；如后续有含多选项的自定义字段，可补真实抽屉截图。`.stock-warehouse-facets`、`stock-selection-bar-wrap`、`stock-customer-image-canvas` 现有数据不自然溢出，以真实容器 DOM 强制溢出（测后移除，未改产品代码/数据）测 6px；正常数据下不出现滚动条。
+7. **picker 复位块无运行时页面实例**：当前应用无 TimePicker/`showTime`，选择器数据量无滚动；F-03 以 antd 实际生成规则的选择器特异性 + 静态断言核对（t9 接受）；如未来启用 TimePicker 或出现有滚动的选择器/浮层，需补运行时验证。
+8. **截图未单独覆盖的场景**：出库长表未单独截图（`outbound-list` 4/4 通过，规则同一共享入口）；V-03 滚动条 hover 态未截图（见第 5 条）；Firefox 未截图（见第 3 条）。
+9. **未逐一重测的既有提示**：T-07 仅抽测入库原始状态 2 种与关账阻断禁用原因；T-08「+N」未单列运行时（本批未改相关组件，代码核对保留）；其余既有状态/禁用/业务说明提示组件本批未触及、未逐一重测。
+10. **测试时序修正（`fb77cf94`，sidebar-ia P22）**：旧写法在展开动画中滚到底导致 3/3 稳定失败，修正为等待 `scrollHeight` 稳定（`expect.poll`）后 3/3 通过；断言全部保留、无 sleep/retry/放宽，t8 ledger 与 t9 评审接受。已按团队规则说明（旧写法稳定失败、改动前后复现、调用方仅 sidebar-ia、未降覆盖）。
+11. **历史门禁绑定**：t7 的验证结论仅绑定 `c43ab544`，不得作为 `fb77cf94` 的验证证据；最终字节的验证门禁为 t10 @`fb77cf94`。`stock-details` 既有失败不在本批范围，未纳入本批通过/失败判定。
+
+## 12. 修订记录
 
 - 2026-12-19：创建本文件（UI-CONSISTENCY requirements 门禁，docs-only）。建立 S/T/K/V/I/G 验收矩阵、L0/构建/定向单测/定向 E2E/视觉证据命令、1440×960 与 1280×800 证据要求、键盘/Tooltip 检查、无页面横滚检查、禁止项与门禁回填区。未改产品代码/测试/迁移、未跑测试/构建/E2E、未合并/未推送。
+- 2026-12-19（t5 收口，docs-only）：按 t2/t6/t8 实现、t3（未通过）/t7（历史通过）/t10（`fb77cf94` 定向复验通过，L2 + aligned）、t4（needs_revision）/t9（`fb77cf94` pass）证据回填 §2 S/T/K/V/I/G 矩阵、§6 门禁状态、§7 提交与文件范围、§8 命令/退出码/原始数字、§9 设计审计与评审结论、§10 1440/1280 截图索引、§11 残余/未覆盖项；同步 `VISUAL_SPEC` §6 与 `WEB_UX_SPEC` §1.1/§9.2 侧栏表述为"侧栏真实滚动容器由共享入口直接应用同一套 6px/token 规则"，更新 `IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`UI_CONSISTENCY_PROPOSAL` 状态与指针。**未执行 L3、未合并/推送/重建预览/应用迁移、未用户验收/生产验收；未改产品代码/测试/迁移/契约/路由/权限/打印与计费。**

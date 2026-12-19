@@ -4,6 +4,8 @@
 
 > 本文件把 2026-12-18 之后形成的滚动条、悬停提示一致性意见收拢成可执行方案。它只定方案与验收口径，不修改产品代码、接口、路由、权限或业务规则。
 >
+> **实施与收口状态（2026-12-19）**：本方案已按用户确认的顺序实施并收口。requirements `c2cf894e`；实现 `92a8315a` + 修复 `c43ab544`/`9f1b721d`/`fb77cf94`（分支 `codex/ui-consistency`）；独立验证/设计审计 t10 @`fb77cf94` 定向复验通过（L2 + aligned）、独立评审 t9 @`fb77cf94` pass；t5 收口 docs（本提交）。逐项验收、命令/退出码/原始数字、1440/1280 截图索引与残余见 [UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md)。**未执行 L3、未合并/推送、未用户验收/生产验收；L2/审计/评审 pass ≠ L3 ≠ 合并授权。**
+>
 > 现状依据：[P22_SPEC.md](P22_SPEC.md) §4.2、[VISUAL_SPEC.md](VISUAL_SPEC.md) §6、[WEB_UX_SPEC.md](WEB_UX_SPEC.md) §1.1/§14.15 及相关固定列判定，以及 `OverflowText`、`BusinessList/column-config`、`sidebar-menu/style.css`、`sidebar-scroll-hint` 当前实现。侧栏由 ProComponents `SiderMenu` 提供 6px/token 细滚动条；共享文本列已有“实际截断才提示”的实现基础。
 
 ## 1. 目标
@@ -96,9 +98,9 @@
 - 环境：至少覆盖 Chromium overlay 与 Windows 非 overlay 实际浏览器；必要时补 Firefox `scrollbar-width` 观察，不用 headless 代替 Windows 实机结论。
 - 证据：截图与量测放 `.local/evidence/ui-scroll-tooltip/`（不进 Git）；记录浏览器、DPR、滚动状态和页面 URL。
 
-## 6. 已确认并待同步的规范点
+## 6. 已确认并已同步的规范点
 
-以下方案用户已于 2026-12-19 确认；实施批先同步正式规范，再写产品代码：
+以下方案用户已于 2026-12-19 确认；实施批已先同步正式规范，再写产品代码（2026-12-19 完成）：
 
 1. 用上述 6px/token 规则统一侧栏、页面、表格、弹窗、Drawer；保留刻意隐藏滚动条的例外。
 2. 表格和普通文本只在真实截断时提示；状态/业务说明、禁用原因和纯图标按钮按场景保留。
