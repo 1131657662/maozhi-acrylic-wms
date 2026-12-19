@@ -239,6 +239,7 @@ test('P5-2 054 up：旧库月单接口 409 且既有出库不 500；五表/索�
       c.db.run("UPDATE outbound_trip_date_corrections SET after_date='2026-12-03' WHERE trip_id=?", [tripId]),
       /immutable/i,
     );
+  await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
   await migrateDown(c.db); // 063 B9 print (empty)
   await migrateDown(c.db); // 062 P24 目录（空结构回退）
   await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
@@ -259,6 +260,7 @@ test('P5-2 054 down：空表可回退并再 up，回退只影响 054', async () 
   const c = await fixture('053_p51_trips_plan_changes');
   try {
     await migrateUp(c.db);
+    await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）

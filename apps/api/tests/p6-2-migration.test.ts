@@ -115,6 +115,7 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
     assert.equal(listed.items[0]?.productModelSnapshot, '057回填规格');
 
     // down：只删列，不删台账行；再 up 重新回填。
+    await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）

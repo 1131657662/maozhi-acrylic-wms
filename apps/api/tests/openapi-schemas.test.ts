@@ -243,13 +243,18 @@ test('P23 Wave 1：OpenAPI 覆盖 K1–K4 可选字段与 trace ISO 时间，不
     'newOptionCount',
     'planFingerprint',
     'expectedFingerprint',
-    'totalItems',
     'duplicateNamesBy',
   ]) {
     const owners = withProps((properties) => key in properties);
     assert.ok(owners.length > 0, `OpenAPI 覆盖 ${key}`);
     for (const owner of owners) assert.ok(!(owner.required ?? []).includes(key), `${key} 必须可选`);
   }
+  // K2/K4：totalItems 是 P23-12 为存量值列表新增的可选增量字段；B9 打印任务 totalItems 是独立的既有必填字段。
+  const legacyListOwners = withProps(
+    (properties) => 'generatedAt' in properties && 'items' in properties && 'totalRows' in properties,
+  );
+  assert.equal(legacyListOwners.length, 1, '存量值列表 schema 唯一');
+  assert.ok(!(legacyListOwners[0]!.required ?? []).includes('totalItems'), 'totalItems 必须可选');
   // T8 F-04：preview 请求只含 actions；expectedFingerprint 仅出现在 apply 请求且可选。
   const requestSchema = (path: string) => {
     const schema = document.paths[path]?.post?.requestBody?.content?.['application/json']?.schema;

@@ -86,7 +86,9 @@ async function postShipment(
   const requestedContainer = input.containerNo === undefined ? undefined : normalizeContainerNo(input.containerNo);
   assertTripContainerWritable(requestedContainer ?? null, containerReady);
   const trip = await resolveConfirmTrip(tx, before, input.tripId, input.vehicleNo, actor);
-  const containerTypeReady = Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
+  // 064 的柜型列建立在 061（outbound_trips/container_no）之上；旧库未到 061 时不得 SHOW COLUMNS 缺表。
+  const containerTypeReady =
+    containerReady && Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
   const effectiveContainer = requestedContainer === undefined ? trip?.containerNo ?? null : requestedContainer;
   if (containerTypeReady && effectiveContainer != null && !input.containerType)
     throw new AppError('TRIP_CONTAINER_TYPE_REQUIRED', '本趟有实际柜号，确认出库前必须选择实际柜型（大柜或小柜）', 422);
