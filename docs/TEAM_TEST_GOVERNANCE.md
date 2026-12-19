@@ -979,3 +979,13 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - P24 W0 requirements（docs-only）完成：`P24_SPEC`、`P24_ACCEPTANCE`、`DECISION_LOG` P24-1…P24-19、批次表 P24、`PRODUCT_MASTER`、相关规格 P24 注记、`.local/requirements/p24-barcode-catalog.md`；**实现/测试/构建/评审/设计审计/L2/L3/验收均未开始；不写通过**。
 - 旧行 `P23-6`（仅管理目录抽屉）、`P23-23`（仅归属机制）、`P53-6/10/15/16`（仅对应范围）已标“已废弃/由 P24-x 取代”，历史保留；`P5_3_SPEC §6.3/§6.5` 未映射人工归行由 `P24-10/P24-11` 取代，引用不误指 §6.6（旧全局迁移沿用）。
 - 不继承 P23 FL 例外；合并/推送/预览重建/应用迁移需用户明确批准。
+
+## UI-CONSISTENCY 本轮临时例外注记（2026-12-19，t15；append-only）
+
+> **依据用户 2026-12-19 新指示（`DECISION_LOG` UIC-4/UIC-5）**：不改变 L0/L1/L2/L3 的定义与覆盖；仅记录统一 L3 的时机与性能例外口径。**四组名单以用户确认/统一 L3 清单为准，本注记不虚构组名。**
+
+- **统一 L3 时机**：不再各组单独执行 L3；**四组 L2 全部完成后**，在包含四组累计实现/测试/closeout docs 的最终候选 SHA 上统一执行一次完整 L3（主套件/目录套件分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库；另行用户批准）。当前仅 UI-CONSISTENCY 组（含 UIC-3；当前实现/测试字节 `22c55bc3`；t13 独立 L2/视觉通过、t14 评审 pass、t15 收口 docs）L2 完成；其余组 L2 未完成；**本批未执行 L3、未合并/推送**。
+- **本轮临时性能例外口径（仅统一 L3）**：仅当失败为**纯耗时边界差异**（如 50/60ms 级别 longtask/性能阈值）或**经判定为本机性能导致的环境负载超时**（如 30s 超时），且**无功能/接口/数据错误**时，可按**用户批准的例外**记录原始数字（不写全绿、不作通过）。**不适用于功能、接口、数据或其他非性能/环境类失败。** 例外不关闭任何 FL、不删除断言、不放宽阈值、不用重试刷绿；失败仍须冻结证据、分类、缩小复现（repeat5 不覆盖首败）并登记；例外接受 ≠ L3 通过 ≠ FL 关闭 ≠ 可合并。
+- **L3 前其余规则不变**：L3 前须完成各组独立 L2/设计审计/评审与 closeout docs；最终候选须含累计代码/测试 + closeout docs；L3 通过后不追加提交（含 docs）；失败冻结/新 SHA 重做/每批默认最多 2 次等按既有纪律与用户批准执行；合并/推送/预览重建/应用迁移仍需用户明确批准。
+- **当前 FL**：FL-05 仍 OPEN（UI-CONSISTENCY t12 首跑复发、隔离 1/1、t12 终跑 74/74、t13 独立首跑 74/74 未复现；不关闭、不写全绿；详见 `docs/E2E_FLAKE_LEDGER.md` UI-CONSISTENCY 段）；`stock-details.spec.ts:669/:741` 测试漂移由 `c42e1ca2` 修复（t14 单 spec 13/13，非 L3、不关任何 FL）。
+- **证据**：`UI_CONSISTENCY_ACCEPTANCE` §2.7/§6/§8.5/§11、`.local/ui-consistency-split-search-verify.md`、`.local/ui-consistency-review-uic3.md`、`.local/evidence/ui-consistency-split-search/verify/`、`.local/ui-consistency-test-ledger.md`（不进 Git）。
