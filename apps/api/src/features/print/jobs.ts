@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   PRINT_BUTTONS,
+  PRINT_BILLING_DATA_CONTRACT_VERSION,
   PRINT_DEFAULT_COPIES,
   PRINT_DEFAULT_TIMEOUT_SECONDS,
   PRINT_FILE_TTL_MS,
@@ -21,6 +22,7 @@ import {
   type PrintJobSummary,
   type PrintOptions,
 } from '@wms/contracts';
+import { buildBillingStatementSnapshot } from '../billing/print/projection.ts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
@@ -404,7 +406,11 @@ function resolveOptions(
   capabilities: { showOwnerName: boolean; showConsigneeName: boolean },
   defaultCopies: number,
 ): PrintOptions {
-  if (button.domain !== 'document') return { showOwnerName: false, showConsigneeName: false, copies: 1 };
+  if (button.domain !== 'document') {
+    const copies = input.jobType === 'billing_statement' ? input.options?.copies ?? defaultCopies : 1;
+    return { showOwnerName: false, showConsigneeName: false, copies };
+  }
+  if (input.jobType !== 'document_print') return { showOwnerName: false, showConsigneeName: false, copies: 1 };
   const requested = 'options' in input ? input.options : undefined;
   if (button.targetType === 'inbound' && requested?.showConsigneeName === true)
     throw new AppError('PRINT_OPTIONS_NOT_SUPPORTED', '入库单只有「显示货主名称」选项', 422);
@@ -473,7 +479,7 @@ async function buildPendingItems(
     scope.query = input.query;
     scope.viewToken = input.viewToken;
     scope.selected = input.selected;
-  } else {
+  } else if (input.jobType === 'statement_reprint') {
     if (button.key !== 'statements.detail.reprint')
       throw new AppError('PRINT_TEMPLATE_MISMATCH', PRINT_TEXT.templateMismatch, 422);
     const snapshot = await buildStatementSnapshot(db, input.statementId);
@@ -485,6 +491,12 @@ async function buildPendingItems(
     scope.statementVersion = version;
     scope.reason = input.reason;
     scope.note = input.note ?? null;
+  } else {
+    if (button.key !== 'billing.statement.print' || button.domain !== 'billing')
+      throw new AppError('PRINT_TEMPLATE_MISMATCH', PRINT_TEXT.templateMismatch, 422);
+    const snapshot = await buildBillingStatementSnapshot(db, input.invoiceId);
+    built.push({ snapshot });
+    scope.invoiceId = input.invoiceId;
   }
   const items: PendingItem[] = [];
   const baseWatermarks: string[] = [];
@@ -531,8 +543,6 @@ export async function createJob(
   const ctx = await createPrintContext(db, runtime);
   // 24h 临时快照/文件清理由 WMS 强制执行（B9-0 E4/F-03：Jimu 不校验有效期；持久业务副本保留）。
   await runPrintMaintenance(ctx).catch(() => undefined);
-  if (raw && typeof raw === 'object' && (raw as { jobType?: unknown }).jobType === 'billing_statement')
-    throw new AppError('PRINT_BILLING_NOT_AVAILABLE', PRINT_TEXT.billingNotAvailable, 422);
   const input = printJobInputSchema.parse(raw) as PrintJobInput;
   if (!idempotencyKey) throw new AppError('PRINT_IDEMPOTENCY_REQUIRED', PRINT_TEXT.idempotencyRequired, 422);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey))
@@ -568,6 +578,8 @@ export async function createJob(
     ctx.jimu,
     settings.timeoutSeconds * 1000,
   );
+  if (input.jobType === 'billing_statement' && published.version.dataContract !== PRINT_BILLING_DATA_CONTRACT_VERSION)
+    throw new AppError('PRINT_BILLING_CONTRACT_MISMATCH', '计费账单模板的数据合同版本不匹配，请发布支持计费账单的模板版本', 422);
   const options = resolveOptions(input, button, published.version.capabilities, settings.defaultCopies);
   const operatorName = await displayNameOf(db, actor.username);
   const now = Date.now();

@@ -322,12 +322,14 @@ export async function finishTrip(
   actor: Actor,
   containerNo?: string | null,
   containerReady = false,
+  containerType?: 'large' | 'small' | null,
+  containerTypeReady = false,
 ): Promise<void> {
   const now = sqlDate(new Date().toISOString());
   const writeContainer = containerReady && containerNo !== undefined;
   await db.run(
     `UPDATE outbound_trips SET status='confirmed',vehicle_no=?,business_date=?,closed_by=?,closed_at=?${
-      writeContainer ? ',container_no=?' : ''
+      writeContainer ? (containerTypeReady ? ',container_no=?,container_type=?' : ',container_no=?') : ''
     }
      WHERE id=? AND status IN ('loading','weight_pending')`,
     [
@@ -335,7 +337,7 @@ export async function finishTrip(
       businessDate,
       actor.username,
       now,
-      ...(writeContainer ? [containerNo ?? null] : []),
+      ...(writeContainer ? (containerTypeReady ? [containerNo ?? null, containerType ?? null] : [containerNo ?? null]) : []),
       trip.id,
     ],
   );

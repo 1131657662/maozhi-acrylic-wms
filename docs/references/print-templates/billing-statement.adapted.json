@@ -1,0 +1,1031 @@
+{
+  "schemaVersion": "b9-5-billing-template-1",
+  "kind": "billing_statement",
+  "name": "计费账单（B9 计费扩展适配版，公开快照冻结）",
+  "buttonKey": "billing.statement.print",
+  "sample": false,
+  "overlay": false,
+  "outputFormat": "pdf",
+  "datasetSource": "docs/references/print-templates/billing-statement.readonly-views.sql",
+  "fieldAliases": {},
+  "source": {
+    "kind": "b9-contract-billing",
+    "note": "仅计费账单 PDF；只读已确认费用单版本的冻结公开快照投影，不读取内部备注、内部 ID、内部价格版本或审计原文，不重算业务金额"
+  },
+  "assets": [],
+  "adaptations": [
+    "基于 B9 既有适配 JSON 结构重制计费账单打印模板；数据集仅绑定 WMS_PRINT_BILLING_* 与 WMS_PRINT_PUBLIC，查询受限只读视图且按 snapshot_key 隔离。",
+    "头信息显示费用单号/版本状态/存货方/仓库范围/月份/算法/精度/分合仓/可见分项合计/最终舍入差额/最终应收/原应收/本次差额/更正原因/确认时间。",
+    "汇总区显示 2 位可见分项；核对明细合并展示仓储吨天、包库月租、装卸、装柜与附加费公开明细，均来自确认冻结公开快照。",
+    "打印信息沿用 B9 公共信息数据集；重试/补打复用原业务快照与发布版本；补打水印由任务层冻结。",
+    "模板只允许 PDF；不提供 XLSX/公式核对 Excel，不承载内部备注或内部 UUID。"
+  ],
+  "datasets": [
+    {
+      "dbCode": "WMS_PRINT_BILLING_HEADER",
+      "dbChName": "计费账单信息",
+      "sql": "SELECT `费用单号`, `版本号`, `版本状态`, `存货方`, `仓库范围`, `计费月份范围`, `算法版本`, `精度`, `分合仓`, `可见分项合计`, `最终舍入差额`, `最终应收`, `原应收`, `本次差额`, `更正原因`, `确认时间` FROM v_print_billing_header WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_BILLING_SUMMARY",
+      "dbChName": "计费账单汇总",
+      "sql": "SELECT `仓库名称`, `月份`, `费用分项`, `数量`, `单位`, `单价`, `金额` FROM v_print_billing_summary WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_BILLING_DETAIL",
+      "dbChName": "计费账单核对明细",
+      "sql": "SELECT `仓库名称`, `月份`, `业务日期`, `明细类型`, `项目`, `单据编号`, `数量`, `单位`, `单价`, `金额`, `说明` FROM v_print_billing_detail WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_BILLING_EXTRA",
+      "dbChName": "计费账单附加费",
+      "sql": "SELECT `原发生日`, `归属月`, `名称`, `对外说明`, `金额` FROM v_print_billing_extra WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_BILLING_WAREHOUSES",
+      "dbChName": "计费账单仓库小计",
+      "sql": "SELECT `仓库名称`, `小计金额` FROM v_print_billing_warehouses WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_PUBLIC",
+      "dbChName": "打印信息",
+      "sql": "SELECT `打印时间`, `打印人显示名`, `补打标记`, `补打次数`, `补打原因`, `水印文案`, `显示货主名称`, `显示收货方名称` FROM v_print_public WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    }
+  ],
+  "jimuReport": {
+    "cols": {
+      "0": {
+        "width": 12
+      },
+      "1": {
+        "width": 24
+      },
+      "2": {
+        "width": 24
+      },
+      "3": {
+        "width": 52
+      },
+      "4": {
+        "width": 78
+      },
+      "5": {
+        "width": 38
+      },
+      "6": {
+        "width": 50
+      },
+      "7": {
+        "width": 62
+      },
+      "8": {
+        "width": 62
+      },
+      "9": {
+        "width": 54
+      },
+      "10": {
+        "width": 52
+      },
+      "11": {
+        "width": 66
+      },
+      "12": {
+        "width": 38
+      },
+      "13": {
+        "width": 26
+      },
+      "14": {
+        "width": 62
+      },
+      "15": {
+        "width": 40
+      },
+      "len": 18
+    },
+    "rows": {
+      "0": {
+        "cells": {
+          "1": {
+            "text": "宁波市茂智物流有限公司",
+            "style": 0,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 32
+          }
+        },
+        "height": 32
+      },
+      "1": {
+        "cells": {
+          "1": {
+            "text": "计费账单",
+            "style": 1,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 30
+          }
+        },
+        "height": 30
+      },
+      "2": {
+        "cells": {
+          "1": {
+            "text": "费用单号：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.费用单号}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "版本：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.版本号}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "3": {
+        "cells": {
+          "1": {
+            "text": "版本状态：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.版本状态}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "存货方：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.存货方}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "4": {
+        "cells": {
+          "1": {
+            "text": "仓库范围：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.仓库范围}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "计费月份范围：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.计费月份范围}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "5": {
+        "cells": {
+          "1": {
+            "text": "算法版本：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.算法版本}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "精度：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.精度}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "6": {
+        "cells": {
+          "1": {
+            "text": "分合仓：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.分合仓}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "可见分项合计：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.可见分项合计}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "7": {
+        "cells": {
+          "1": {
+            "text": "最终舍入差额：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.最终舍入差额}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "最终应收：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.最终应收}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "8": {
+        "cells": {
+          "1": {
+            "text": "原应收：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.原应收}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "本次差额：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.本次差额}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "9": {
+        "cells": {
+          "1": {
+            "text": "更正原因：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.更正原因}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              10
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "确认时间："
+          },
+          "12": {
+            "text": "#{WMS_PRINT_BILLING_HEADER.确认时间}"
+          }
+        },
+        "height": 24
+      },
+      "10": {
+        "cells": {},
+        "height": 8
+      },
+      "11": {
+        "cells": {
+          "1": {
+            "text": "费用汇总（可见分项 2 位）",
+            "style": 15,
+            "fixedHead": 1
+          }
+        },
+        "height": 34
+      },
+      "12": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.仓库名称}",
+            "style": 13
+          },
+          "2": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.月份}",
+            "style": 13
+          },
+          "3": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.费用分项}",
+            "style": 13
+          },
+          "4": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.数量}",
+            "style": 13
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.单位}",
+            "style": 13
+          },
+          "6": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.单价}",
+            "style": 13
+          },
+          "7": {
+            "text": "#{WMS_PRINT_BILLING_SUMMARY.金额}",
+            "style": 13
+          }
+        },
+        "height": 24
+      },
+      "13": {
+        "cells": {},
+        "height": 10
+      },
+      "14": {
+        "cells": {
+          "1": {
+            "text": "核对明细（公开快照冻结）",
+            "style": 10,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "15": {
+        "cells": {
+          "1": {
+            "text": "仓库名称",
+            "style": 15
+          },
+          "2": {
+            "text": "月份",
+            "style": 15
+          },
+          "3": {
+            "text": "业务日期",
+            "style": 15
+          },
+          "4": {
+            "text": "明细类型",
+            "style": 15
+          },
+          "5": {
+            "text": "项目",
+            "style": 15
+          },
+          "6": {
+            "text": "单据编号",
+            "style": 15
+          },
+          "7": {
+            "text": "数量",
+            "style": 15
+          },
+          "8": {
+            "text": "单位",
+            "style": 15
+          },
+          "9": {
+            "text": "单价",
+            "style": 15
+          },
+          "10": {
+            "text": "金额",
+            "style": 15
+          },
+          "11": {
+            "text": "说明",
+            "style": 15
+          }
+        },
+        "height": 34
+      },
+      "16": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.仓库名称}",
+            "style": 13
+          },
+          "2": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.月份}",
+            "style": 13
+          },
+          "3": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.业务日期}",
+            "style": 13
+          },
+          "4": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.明细类型}",
+            "style": 13
+          },
+          "5": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.项目}",
+            "style": 13
+          },
+          "6": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.单据编号}",
+            "style": 13
+          },
+          "7": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.数量}",
+            "style": 13
+          },
+          "8": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.单位}",
+            "style": 13
+          },
+          "9": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.单价}",
+            "style": 13
+          },
+          "10": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.金额}",
+            "style": 13
+          },
+          "11": {
+            "text": "#{WMS_PRINT_BILLING_DETAIL.说明}",
+            "style": 13
+          }
+        },
+        "height": 24
+      },
+      "17": {
+        "cells": {
+          "1": {
+            "text": "打印信息："
+          },
+          "5": {
+            "text": "#{WMS_PRINT_PUBLIC.打印时间}"
+          },
+          "9": {
+            "text": "打印人："
+          },
+          "12": {
+            "text": "#{WMS_PRINT_PUBLIC.打印人显示名}"
+          },
+          "15": {
+            "text": "#{WMS_PRINT_PUBLIC.水印文案}"
+          }
+        }
+      },
+      "len": 160
+    },
+    "merges": [
+      "B1:P1",
+      "B2:P2",
+      "B3:E3",
+      "F3:I3",
+      "J3:L3",
+      "M3:P3",
+      "B4:E4",
+      "F4:I4",
+      "J4:L4",
+      "M4:P4",
+      "B5:E5",
+      "F5:I5",
+      "J5:L5",
+      "M5:P5",
+      "B6:E6",
+      "F6:I6",
+      "J6:L6",
+      "M6:P6",
+      "B7:E7",
+      "F7:I7",
+      "J7:L7",
+      "M7:P7",
+      "B8:E8",
+      "F8:I8",
+      "J8:L8",
+      "M8:P8",
+      "B9:E9",
+      "F9:I9",
+      "J9:L9",
+      "M9:P9",
+      "B10:E10",
+      "F10:P10",
+      "B15:P15"
+    ],
+    "styles": [
+      {
+        "font": {
+          "size": 16,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 20,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11,
+          "bold": true
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 8,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 8,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "left",
+        "valign": "middle",
+        "color": "#555555"
+      },
+      {
+        "font": {
+          "size": 11,
+          "bold": true
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      }
+    ],
+    "printConfig": {
+      "printCallBackUrl": "",
+      "footerLocation": "left",
+      "headerText": "",
+      "footerText": "",
+      "paginationLocation": "middle",
+      "fontsize": 28,
+      "paginationStart": 1,
+      "headerLocation": "left",
+      "watermarkText": "",
+      "marginX": 5,
+      "marginY": 5,
+      "layout": "portrait",
+      "paginationShow": false,
+      "headerFooterShow": false,
+      "paper": "A4",
+      "isBackend": false,
+      "rotationAngle": -45,
+      "width": 210,
+      "definition": 1,
+      "watermarkShow": false,
+      "watermarkColor": "#d5d5d5",
+      "printFootorFixBottom": false,
+      "height": 297
+    },
+    "fixedPrintHeadRows": [
+      {
+        "sri": 0,
+        "sci": 1,
+        "eri": 11,
+        "eci": 15
+      }
+    ],
+    "fixedPrintTailRows": [],
+    "background": false,
+    "querySetting": {
+      "izOpenQueryBar": false,
+      "izDefaultQuery": true
+    },
+    "imgList": []
+  }
+}

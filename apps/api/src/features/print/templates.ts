@@ -3,6 +3,7 @@ import {
   PRINT_BUTTONS,
   PRINT_DATA_CATALOG,
   PRINT_DATA_CONTRACT_VERSION,
+  PRINT_BILLING_DATA_CONTRACT_VERSION,
   PRINT_TEXT,
   catalogRequiredFields,
   jimuFieldAlias,
@@ -189,11 +190,12 @@ function fingerprintOf(input: {
   paper: string;
   info: JimuReportInfo | null;
   fields: string[] | null;
+  dataContract?: string;
 }): string {
   return hash(
     JSON.stringify({
       reportId: input.reportId,
-      dataContract: PRINT_DATA_CONTRACT_VERSION,
+      dataContract: input.dataContract ?? PRINT_DATA_CONTRACT_VERSION,
       outputFormat: input.outputFormat,
       paper: input.paper,
       fields: [...(input.fields ?? [])].sort(),
@@ -218,6 +220,7 @@ export async function validateTemplate(
 ): Promise<ValidationOutcome> {
   const input = printTemplateValidateInputSchema.parse(raw);
   const button = PRINT_BUTTONS[input.buttonKey];
+  const contractVersion = button.domain === 'billing' ? PRINT_BILLING_DATA_CONTRACT_VERSION : PRINT_DATA_CONTRACT_VERSION;
   const checks: PrintTemplateValidation['checks'] = [];
   const check = (key: string, label: string, passed: boolean, message: string) => {
     checks.push({ key, label, passed, message });
@@ -254,7 +257,7 @@ export async function validateTemplate(
       'fields',
       '中文字段',
       true,
-      `目标实例未返回字段元数据或设计引用，按 WMS 数据合同版本 ${PRINT_DATA_CONTRACT_VERSION} 与模板适配清单核对；发布后需以真实导出验证`,
+      `目标实例未返回字段元数据或设计引用，按 WMS 数据合同版本 ${contractVersion} 与模板适配清单核对；发布后需以真实导出验证`,
     );
   } else {
     const aliasToContract = new Map(required.map((field) => [jimuFieldAlias(field), field]));
@@ -295,8 +298,9 @@ export async function validateTemplate(
         paper: input.paper,
         info,
         fields: info?.fields ?? null,
+        dataContract: contractVersion,
       }),
-      dataContract: PRINT_DATA_CONTRACT_VERSION,
+      dataContract: contractVersion,
       imageDependencyHash: info?.imageDependencyHash ?? null,
     },
   };
@@ -493,7 +497,7 @@ export async function publishTemplate(
         id,
         version,
         template.reportId,
-        PRINT_DATA_CONTRACT_VERSION,
+        template.buttonKey === 'billing.statement.print' ? PRINT_BILLING_DATA_CONTRACT_VERSION : PRINT_DATA_CONTRACT_VERSION,
         template.outputFormat,
         template.paper,
         outcome.result.fingerprint,

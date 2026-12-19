@@ -133,6 +133,7 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME",
     );
     await migrateDown(db);
+    await migrateDown(db);
     assert.equal(await printReady(db), false);
     for (const table of PRINT_TABLES) assert.equal(await db.get(`SHOW TABLES LIKE '${table}'`), undefined);
     assert.equal(
@@ -152,6 +153,7 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
 
     // 任一打印表有数据（设置/任务历史/模板/别名）都拒绝回退。
     await db.run("INSERT INTO print_settings(id,updated_at) VALUES(1,UTC_TIMESTAMP(3))");
+    await migrateDown(db); // 064 计费为空时先回退；063 打印守卫仍在下一步拒绝
     await assert.rejects(() => migrateDown(db), /拒绝回退：打印配置、模板、别名或打印任务已有数据/);
     assert.equal(await printReady(db), true);
     await db.run('DELETE FROM print_settings');

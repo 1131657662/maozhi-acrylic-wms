@@ -17,8 +17,12 @@ async function setup(through?: string) {
     .post('/api/v1/auth/login')
     .send({ username: 'owner', password: 'test-only-password', channel: 'web' })
     .expect(200);
-  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) =>
-    web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(input);
+  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) => {
+    // 064：有实际柜号确认必须先选柜型；旧 P21 柜号回归只关注柜号本身，统一显式补大柜。
+    const body = method === 'post' && /\/confirm$/.test(path) && input && !('containerType' in input)
+      ? { ...input, containerType: 'large' } : input;
+    return web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(body);
+  };
   const create = async (planContainerNo?: string, plannedPackages = 20) => {
     const created = await send('/outbound', {
       customerCode: 'DEMO-CUST-1',

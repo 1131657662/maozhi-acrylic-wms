@@ -1,7 +1,10 @@
 import { z } from 'zod';
+import { billingPrintInputSchema } from './billing.ts';
 
 /** B9 打印数据合同版本：进入模板发布版本与任务快照；改字段合同必须升版本。 */
 export const PRINT_DATA_CONTRACT_VERSION = 'b9-1';
+/** 计费账单 PDF 独立数据合同版本；只投影已确认费用单的公开快照。 */
+export const PRINT_BILLING_DATA_CONTRACT_VERSION = 'billing_statement.v1';
 export const PRINT_DEFAULT_TIMEOUT_SECONDS = 30;
 export const PRINT_DEFAULT_COPIES = 1;
 export const PRINT_MAX_DOCUMENTS = 50;
@@ -96,7 +99,7 @@ export const PRINT_TEXT = {
   copyLimit: '份数超出允许范围',
 } as const;
 
-export const printJobTypes = ['document_print', 'report_template_export', 'statement_reprint'] as const;
+export const printJobTypes = ['document_print', 'report_template_export', 'statement_reprint', 'billing_statement'] as const;
 export type PrintJobType = (typeof printJobTypes)[number];
 export const printJobTypeSchema = z.enum([...printJobTypes, 'billing_statement']);
 export const printJobTypeLabels: Record<string, string> = {
@@ -162,10 +165,11 @@ export const PRINT_BUTTON_KEYS = [
   'reports.turnover.template-export',
   'reports.count-variance.template-export',
   'statements.detail.reprint',
+  'billing.statement.print',
 ] as const;
 export type PrintButtonKey = (typeof PRINT_BUTTON_KEYS)[number];
 export const printButtonKeySchema = z.enum(PRINT_BUTTON_KEYS);
-export type PrintTargetType = 'inbound' | 'outbound' | 'outbound_trip' | 'outbound_task' | 'report' | 'statement';
+export type PrintTargetType = 'inbound' | 'outbound' | 'outbound_trip' | 'outbound_task' | 'report' | 'statement' | 'billing';
 export interface PrintButtonDefinition {
   key: PrintButtonKey;
   /** 中文入口名（页面/配置选择器显示，不显示技术 key）。 */
@@ -174,7 +178,7 @@ export interface PrintButtonDefinition {
   purpose: string;
   targetType: PrintTargetType;
   groupKey: string;
-  domain: 'document' | 'report' | 'statement';
+  domain: 'document' | 'report' | 'statement' | 'billing';
   formats: readonly ('pdf' | 'xlsx')[];
   maxDocuments: number;
   reportKind: string | null;
@@ -247,12 +251,25 @@ export const PRINT_BUTTONS: Readonly<Record<PrintButtonKey, PrintButtonDefinitio
     reportKind: null,
     alwaysAsync: true,
   },
+  'billing.statement.print': {
+    key: 'billing.statement.print',
+    label: '计费账单',
+    actionLabel: '打印',
+    purpose: '计费账单 · 打印',
+    targetType: 'billing',
+    groupKey: 'billing.statement.print',
+    domain: 'billing',
+    formats: ['pdf'],
+    maxDocuments: 1,
+    reportKind: null,
+    alwaysAsync: true,
+  },
 };
 export function printButton(key: string): PrintButtonDefinition | undefined {
   return (PRINT_BUTTONS as Record<string, PrintButtonDefinition>)[key];
 }
 export const PRINT_REPORT_BUTTONS = PRINT_BUTTON_KEYS.filter((key) => PRINT_BUTTONS[key].domain === 'report');
-/** 预留（不注册界面、不在 B9 返回）：计费账单打印。 */
+/** 计费账单打印已在本批注册为第 14 入口（保留常量供既有引用）。 */
 export const PRINT_RESERVED_BILLING_BUTTON = { key: 'billing.statement.print', jobType: 'billing_statement' } as const;
 
 /** 中文字段目录（PRINT_SPEC §10.5 / PRINT_DESIGN_PROPOSAL §4；不含内部数据集代号）。 */
@@ -493,6 +510,82 @@ const groups: PrintCatalogGroup[] = [
     ],
   },
   {
+    name: '计费账单',
+    datasets: [
+      {
+        name: '计费账单信息',
+        description: '已确认费用单版本的公开快照头信息（只读；不含内部备注/内部标识）',
+        fields: [
+          f('费用单号', '文本', null, '正式费用单号', 'JFD2027010001'),
+          f('版本号', '整数', null, '版本号', '1'),
+          f('版本状态', '文本', null, '当前有效/已被更正/原版/更正版', '原版'),
+          f('存货方', '文本', null, '货主对外称呼', '示例货主'),
+          f('仓库范围', '文本', null, '仓库别名范围', '一号仓、二号仓'),
+          f('计费月份范围', '文本', null, 'YYYY-MM 至 YYYY-MM', '2027-01 至 2027-01'),
+          f('算法版本', '文本', null, '按吨位/按型号', '按吨位'),
+          f('精度', '文本', null, '最终精度', '2 位小数'),
+          f('分合仓', '文本', null, '分仓/合并', '分仓'),
+          f('可见分项合计', '文本', null, '对外分项 2 位合计', '100.00'),
+          f('最终舍入差额', '文本', null, '最终应收减可见分项合计', '0.00'),
+          f('最终应收', '文本', null, '本版最终应收', '100.00'),
+          f('原应收', '文本', null, '更正版上一版应收；原版—', '—'),
+          f('本次差额', '文本', null, '本版应收减上一版应收', '—'),
+          f('更正原因', '文本', null, '更正版原因；原版—', '—'),
+          f('确认时间', '日期时间', null, '版本确认时间（上海）', '2027-02-01 09:00'),
+        ],
+      },
+      {
+        name: '计费账单汇总',
+        description: '按仓库/月份/费用分项的公开冻结金额（2 位展示）',
+        fields: [
+          f('仓库名称', '文本', null, '仓库别名', '一号仓'),
+          f('月份', '文本', null, 'YYYY-MM', '2027-01'),
+          f('费用分项', '文本', null, '仓储/装卸/装柜/附加费等中文分项', '仓储吨天费'),
+          f('数量', '文本', null, '十进制数量', '31.0000'),
+          f('单位', '文本', null, '业务单位', '吨天'),
+          f('单价', '文本', null, '适用单价；无则—', '1.20'),
+          f('金额', '文本', null, '展示金额 2 位', '37.20'),
+        ],
+      },
+      {
+        name: '计费账单核对明细',
+        description: '按所选算法冻结的仓储/包库/装卸/装柜核对明细',
+        fields: [
+          f('仓库名称', '文本', null, '仓库别名', '一号仓'),
+          f('月份', '文本', null, 'YYYY-MM', '2027-01'),
+          f('业务日期', '文本', null, '业务日；无则—', '2027-01-31'),
+          f('明细类型', '文本', null, '中文明细类型', '仓储吨天费'),
+          f('项目', '文本', null, '商品/型号/柜号等公开名称', '示例商品'),
+          f('单据编号', '文本', null, '公开单据号；无则—', 'RK-20270101-0001'),
+          f('数量', '文本', null, '十进制数量', '10.0000'),
+          f('单位', '文本', null, '单位', '吨'),
+          f('单价', '文本', null, '适用单价；无则—', '1.20'),
+          f('金额', '文本', null, '2 位展示金额', '12.00'),
+          f('说明', '文本', null, '公开说明', '—'),
+        ],
+      },
+      {
+        name: '计费账单附加费',
+        description: '附加费/补收/调整公开明细（对外说明，不含内部备注）',
+        fields: [
+          f('原发生日', '文本', null, '费用事件发生日', '2027-01-15'),
+          f('归属月', '文本', null, '计费归属月', '2027-01'),
+          f('名称', '文本', null, '附加费名称', '过磅费'),
+          f('对外说明', '文本', null, '对外说明；无则—', '—'),
+          f('金额', '文本', null, '2 位金额', '8.20'),
+        ],
+      },
+      {
+        name: '计费账单仓库小计',
+        description: '合并账单各仓可见小计；分仓单张仅本仓',
+        fields: [
+          f('仓库名称', '文本', null, '仓库别名', '一号仓'),
+          f('小计金额', '文本', null, '该仓可见分项 2 位合计', '100.00'),
+        ],
+      },
+    ],
+  },
+  {
     name: '报表模板导出',
     datasets: [
       {
@@ -646,6 +739,8 @@ export function jimuFieldAlias(field: string): string {
 }
 export function catalogDatasetsForButton(buttonKey: PrintButtonKey): readonly PrintCatalogDataset[] {
   const button = PRINT_BUTTONS[buttonKey];
+  if (button.domain === 'billing')
+    return groups.filter((group) => group.name === '计费账单' || group.name === '公共信息').flatMap((group) => group.datasets);
   const groupNames =
     button.domain === 'report'
       ? ['报表模板导出']
@@ -760,6 +855,7 @@ export const printJobInputSchema = z.discriminatedUnion('jobType', [
   documentPrintInputSchema,
   reportTemplateExportInputSchema,
   statementReprintInputSchema,
+  billingPrintInputSchema,
 ]);
 export type PrintJobInput = z.infer<typeof printJobInputSchema>;
 

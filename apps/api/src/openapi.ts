@@ -84,6 +84,7 @@ import { maintenanceOperations } from './features/maintenance/openapi.ts';
 import { identityOperations } from './features/auth/openapi.ts';
 import { messageOperations } from './features/notifications/openapi.ts';
 import { printOperations } from './features/print/openapi.ts';
+import { billingOperations } from './features/billing/openapi.ts';
 export const operations: Operation[] = [
   ...messageOperations,
   ...identityOperations,
@@ -97,6 +98,7 @@ export const operations: Operation[] = [
   ...accountingPeriodOperations,
   ...statementOperations,
   ...printOperations,
+  ...billingOperations,
   ...shipmentOperations,
   ...scanWorkbenchOperations,
   ...workListOperations,

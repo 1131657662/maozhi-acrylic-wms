@@ -43,6 +43,7 @@ import { analysisRouter } from './features/analysis/router.ts';
 import { statementRouter } from './features/statements/router.ts';
 import { printRouter } from './features/print/router.ts';
 import type { PrintRuntime } from './features/print/runtime.ts';
+import { billingRouter } from './features/billing/router.ts';
 
 export function businessRouter(
   db: Database,
@@ -75,6 +76,7 @@ export function businessRouter(
   router.use(accountingPeriodRouter(db, origins));
   router.use(statementRouter(db, origins));
   router.use(printRouter(db, origins, printRuntime));
+  router.use('/billing', billingRouter(db, origins));
   router.use(dateCorrectionRouter(db, origins));
   router.use(outboundChangeRouter(db, origins));
   router.use(tripRouter(db, origins));

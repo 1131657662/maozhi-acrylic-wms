@@ -87,6 +87,40 @@
 | POST | /api/v1/print/aliases/import/preview | web | 管理员全表校验别名导入：返回行号与中文问题，不写生效别名；返回预览指纹与一次性令牌 |
 | POST | /api/v1/print/aliases/import/commit | web | 管理员带预览指纹一次性提交：整批原子写入并审计；指纹失效/过期/已使用返回中文原因，失败整版不生效 |
 | GET | /api/v1/print/aliases/template | web | 下载打印别名导入模板（XLSX） |
+| GET | /api/v1/billing/settings | web | 读取货主计费设置聚合（默认/优先仓/协议/价格/规则/附加费/开线基线摘要） |
+| PUT | /api/v1/billing/settings/owners/{ownerCode} | web | 保存货主默认与收费仓优先顺序（admin，revision CAS，审计） |
+| PUT | /api/v1/billing/settings/owners/{ownerCode}/warehouses/{warehouseCode}/months/{month} | web | 设置货主仓月计费方式 ton_day/package（admin，revision CAS，审计） |
+| GET | /api/v1/billing/price-versions | web | 列出费率版本（只读） |
+| POST | /api/v1/billing/price-versions | web | 新增费率版本（admin，零价须依据，重叠拒绝，幂等） |
+| PUT | /api/v1/billing/price-versions/{id} | web | 启用/停用费率版本；金额/范围/有效期不可原地修改（admin） |
+| GET | /api/v1/billing/package-agreements | web | 列出包库协议（只读） |
+| POST | /api/v1/billing/package-agreements | web | 新增包库协议（admin，同仓生效覆盖月不重叠，幂等） |
+| PUT | /api/v1/billing/package-agreements/{id} | web | 修改或停用包库协议；已被账单引用不得改商业字段（admin） |
+| GET | /api/v1/billing/surcharge-items | web | 列出附加费档案及适用价格（只读） |
+| POST | /api/v1/billing/surcharge-items | web | 新增附加费档案及价格版本（admin，幂等） |
+| PUT | /api/v1/billing/surcharge-items/{id} | web | 修改/停用附加费档案并追加新有效期价格（admin） |
+| GET | /api/v1/billing/change-log | web | 计费设置与档案变更记录（中文动作/摘要，operator 可读） |
+| GET | /api/v1/billing/opening-baselines | web | 列出货主仓开账基线版本、行明细与系统账面参考核对 |
+| GET | /api/v1/billing/opening-baselines/reference | web | 只读读取系统账面库存作为基线草稿参考（不确认、不写库存） |
+| POST | /api/v1/billing/opening-baselines | web | 新建受控开账基线草稿（admin，首日不早于 2027-01-01，幂等） |
+| PUT | /api/v1/billing/opening-baselines/{id} | web | 编辑开账基线草稿（admin，revision CAS） |
+| POST | /api/v1/billing/opening-baselines/{id}/confirm | web | 确认受控开账基线（admin，二次确认，差异须说明，确认后不可变） |
+| POST | /api/v1/billing/opening-baselines/{id}/replace | web | 替换未使用的已确认基线（admin，新版本草稿，原因必填） |
+| GET | /api/v1/billing/fee-events | web | 费用事件分页/状态/日期/归属月筛选（全部/待定价/待入账/已转下期/已入账） |
+| GET | /api/v1/billing/fee-events/{id} | web | 费用事件详情与转期链 |
+| POST | /api/v1/billing/fee-events | web | 登记费用事件（admin/operator；待定价 receivable=null，来源/独立同一 API，幂等） |
+| PATCH | /api/v1/billing/fee-events/{id} | web | 编辑未入账事件；operator 禁改计价/归属/补价/转期（403），admin 可 |
+| POST | /api/v1/billing/fee-events/{id}/price | web | 待定价补价（admin，version CAS，幂等，审计） |
+| POST | /api/v1/billing/fee-events/{id}/transfer | web | 转期到更晚归属月（admin，原因必填，发生日不变，幂等） |
+| GET | /api/v1/billing/container-charges | web | 实时归集柜费计费单元：参与趟次/仓、柜型异常、收费仓、价格、占用 |
+| POST | /api/v1/billing/container-charges/{id}/assign-warehouse | web | 临时指定柜费收费仓（admin，仅未占用且实际参与仓，幂等） |
+| POST | /api/v1/billing/settlement/preview | web | 只读试算（两版对比、舍入/差额、异常定位、基线覆盖、previewDigest；不占源） |
+| POST | /api/v1/billing/invoices/confirm | web | 确认出账（admin，事务重算+digest+唯一占用，分仓/合并，幂等） |
+| GET | /api/v1/billing/invoices | web | 费用单版本列表（当前/历史/原版/更正版筛选，分页） |
+| GET | /api/v1/billing/invoices/{id} | web | 费用单版本详情（内部冻结快照、版本链、来源、审计摘要） |
+| GET | /api/v1/billing/invoices/{id}/preview | web | 公开预览：仅返回冻结 public_snapshot_json 白名单，不含内部备注/内部 ID |
+| POST | /api/v1/billing/invoices/{id}/correct | web | 原期更正生成新版本并迁移占用（admin，expectedCurrentVersionId，幂等） |
+| GET | /api/v1/billing/invoices/{id}/export.xlsx | web | 导出公式核对 Excel（ExcelJS 直出受控模板、冻结缓存不重算、审计、同版本等价；失败中文） |
 | GET | /api/v1/outbound/{id}/bucket-options | any | 按件重行返回只读实桶候选（当前仓库/货主/商品/行批号等级、is_shadow=0、pieces>0），Web 与 pda/miniapp 在线渠道同口径；不写表、不锁库存、不新增离线选桶 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |

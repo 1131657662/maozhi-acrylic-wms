@@ -29,8 +29,11 @@ async function setup() {
     .post('/api/v1/auth/login')
     .send({ username: 'owner', password: 'test-only-password', channel: 'web' })
     .expect(200);
-  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) =>
-    web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(input);
+  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) => {
+    const body = method === 'post' && /\/confirm$/.test(path) && input && !('containerType' in input)
+      ? { ...input, containerType: 'large' } : input;
+    return web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(body);
+  };
   const create = async (options: { planContainerNo?: string; plannedPackages?: number } = {}) => {
     const planned = options.plannedPackages ?? 20;
     const created = await send('/outbound', {

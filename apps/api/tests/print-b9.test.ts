@@ -469,10 +469,10 @@ test('B9 设置、四类连接检查、模板检查/发布/指纹与权限', asy
     assert.equal(manageList.body.data.items.length, 1);
 
     const buttons = await c.admin.get('/api/v1/print/buttons').expect(200);
-    assert.equal(buttons.body.data.items.length, 13);
+    assert.equal(buttons.body.data.items.length, 14);
     assert.equal(
       buttons.body.data.items.some((item: { key: string }) => item.key === 'billing.statement.print'),
-      false,
+      true,
     );
     const catalog = await c.admin.get('/api/v1/print/catalog').expect(200);
     assert.equal(catalog.body.data.contractVersion, 'b9-1');
@@ -489,7 +489,7 @@ test('B9 设置、四类连接检查、模板检查/发布/指纹与权限', asy
     const opManage = await operator.get('/api/v1/print/templates').query({ scope: 'manage' });
     assert.equal(opManage.status, 403);
     const opButtons = await operator.get('/api/v1/print/buttons').expect(200);
-    assert.equal(opButtons.body.data.items.length, 13);
+    assert.equal(opButtons.body.data.items.length, 14);
 
     console.log('PRINT_B9 settings_checks=ok template_publish=ok permission=ok');
   } finally {

@@ -13,6 +13,8 @@ export const shipmentInputSchema = confirmOutboundSchema.extend({
   tripId: z.uuid().optional(),
   /** P21：本趟实际柜号；未传保持当前趟值，null/空清空，非空覆盖。 */
   containerNo: containerNoInputSchema,
+  /** 064：本趟有实际柜号时，确认出库前必须显式选择实际柜型（不默认大柜）。 */
+  containerType: z.enum(['large', 'small']).nullable().optional(),
   ...businessDateFields,
 });
 export const completeShipmentSchema = confirmOutboundSchema.omit({ lines: true });
@@ -45,6 +47,7 @@ export const shipmentSchema = z.object({
   vehicleNo: z.string(),
   /** P21：该趟实际柜号（来自 outbound_trips join；历史/旧库 null）。 */
   containerNo: z.string().nullable().default(null),
+  containerType: z.enum(['large', 'small']).nullable().default(null),
   shippedAt: z.string(),
   businessDate: z.string(),
   operator: z.string(),

@@ -174,7 +174,8 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
   for (const hash of Object.values(manifest.contractSources)) assert.match(String(hash), /^[a-f0-9]{64}$/);
   // 13 个入口均有适配模板或明确的同数据合同复用登记。
   const mappingText = Object.values(manifest.mapping as Record<string, string>).join('\n');
-  const missingButtons = PRINT_BUTTON_KEYS.filter((key) => !mappingText.includes(key));
+  // 计费账单为计费批新增的第 14 入口，使用独立 billing_statement.v1 合同（非 B9 首期 13 入口静态适配模板集）。
+  const missingButtons = PRINT_BUTTON_KEYS.filter((key) => key !== 'billing.statement.print' && !mappingText.includes(key));
   assert.deepEqual(missingButtons, [], `manifest 未覆盖入口：${missingButtons.join('、')}`);
   console.log(`PRINT_B9_5 templates=${checks.length} buttons=13 old_terms=0 package_piece=split fixed_head=set overlay_asset_hash=ok manifest_hashes=ok`);
 });
