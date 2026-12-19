@@ -8,6 +8,7 @@ import { correctionSummary } from '../corrections/summary.ts';
 import { headerSql, lineSql, factSql, headerSchema, rawLineSchema, rawFactSchema } from './rows.ts';
 import { p51Ready } from '../../db/schema-support.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import { resolveOwnerScope } from '../master-data/owner-filter.ts';
 
 async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): Promise<Detail[]> {
   if (!headers.length) return [];
@@ -112,11 +113,31 @@ export async function getWebOrder(db: Database, id: string) {
 }
 export async function listOrders(db: Database, query: ListQuery) {
   return db.transaction(async (tx) => {
+    // F-09：与 Web 列表同口径校验显式货主筛选；未知货主编码 422 OWNER_NOT_FOUND（不静默返回空）。
+    const owners = await resolveOwnerScope(tx, query.owner);
     const predicates = ['source_del_flag=0', "order_no LIKE ? ESCAPE '!'"];
-    const params: (string | number)[] = [query.keyword.replace(/[!%_]/g, '!$&') + '%'];
+    const escapeLike = (value: string) => value.replace(/[!%_]/g, '!$&');
+    const params: (string | number)[] = [escapeLike(query.keyword) + '%'];
     if (query.status) {
       predicates.push('status=?');
       params.push(query.status);
+    }
+    // P13-WX：加性组合筛选，命名/匹配口径沿用 Web 列表（vehicle/customer/warehouse 包含匹配，owner 精确 IN）。
+    if (query.vehicle) {
+      predicates.push("vehicle_no LIKE ? ESCAPE '!'");
+      params.push(`%${escapeLike(query.vehicle)}%`);
+    }
+    if (query.customer) {
+      predicates.push("(customer_code LIKE ? ESCAPE '!' OR customer_name LIKE ? ESCAPE '!')");
+      params.push(`%${escapeLike(query.customer)}%`, `%${escapeLike(query.customer)}%`);
+    }
+    if (query.warehouse) {
+      predicates.push("(warehouse_code LIKE ? ESCAPE '!' OR warehouse_name_snapshot LIKE ? ESCAPE '!')");
+      params.push(`%${escapeLike(query.warehouse)}%`, `%${escapeLike(query.warehouse)}%`);
+    }
+    if (owners?.length) {
+      predicates.push(`owner_code IN (${owners.map(() => '?').join(',')})`);
+      params.push(...owners);
     }
     const where = predicates.join(' AND ');
     const total = Number(

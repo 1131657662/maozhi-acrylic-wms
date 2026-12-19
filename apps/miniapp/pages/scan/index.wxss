@@ -1,0 +1,24 @@
+.pending-card .banner {
+  margin-top: 0;
+}
+
+.scan-result {
+  background: var(--color-info-soft);
+  border-radius: var(--radius-card);
+  padding: 12rpx;
+}
+
+.barcode-text {
+  font-size: var(--font-number);
+  font-weight: 600;
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.line-product {
+  font-size: var(--font-body);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+  word-break: break-all;
+}

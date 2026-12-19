@@ -1,8 +1,8 @@
 # P13-WX 微信小程序规格（WX-0 收敛版）
 
-> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定（含 P13WX-10 复核）收敛、写入正式文档并获确认**；**实现已按独立 worktree/branch 开始**；验证/评审/验收未开始。
+> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定（含 P13WX-10 复核）收敛并获确认；WX-1…WX-6 已在独立 worktree/branch 实现；独立第二轮定向复审 pass（`.local/evidence/p13-wx/verify-report-r2.md`）；模拟器/完整 L3/真机/验收未完成**；D6 appid/平台材料与 B9 文件能力仍阻塞。
 > 基线：`master` / `origin/master` / 本分支 HEAD **`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`**（P24 已合并）；分支 **`codex/P13-WX`**；独立 worktree **`.local/p13-wx-work`**。
-> 依据：用户 2026-12-19 对 D1–D7 的确认及复核补充（《本批理解》确认通过）；`DECISION_LOG.md` 的 P13-WX 段（P13WX-1…P13WX-10）；[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 的 P13-WX 段；[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。
+> 依据：用户 2026-12-19 对 D1–D7 的确认及复核补充（《本批理解》确认通过）；`DECISION_LOG.md` 的 P13-WX 段（P13WX-1…P13WX-11）；[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 的 P13-WX 段；[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。
 > 范围边界：P13-WX 与 UI 一致性、B9 打印、计费四组完全分开并行；**不进入四组统一 L3 候选，不修改或复用其候选分支、工作区、未提交文件和证据**。任何共享 API、契约或 Web 确认逻辑改动，必须先进入本规格与 P13-WX 任务合同，不得混入四组候选。
 
 ## 1. 本批理解（用户已确认）
@@ -25,7 +25,7 @@
 | **D6** | AppID 暂未提供；WX-0、页面结构与接口合同可继续；登录真机联调、iOS/Android 真机验收**阻塞**，待正式开发或体验环境后完成。 | `AppSecret` 只走受控服务端配置，不进小程序包/仓库/日志；当前 `touristappid` 仅本地模拟器开发。 |
 | **D7** | 本期**不新增**计划变更、临时换规格或独立“未装”命令；计划及实发由 Web 维护；小程序依据当前订单/作业清单做本趟核对。 | 不使用 `plan-changes`、`end-pending`、`pending-items`、`newAttempt` 作为页面功能；不新增 `/submit` 或“完成并回传”；`newAttempt` 仅作为现有 work-session 接口参数保留，不作为完成/回传按钮。 |
 
-### 1.3 工作分解（WX-0 已完成；WX-1…WX-7 未开始）
+### 1.3 工作分解（WX-0 已确认；WX-1…WX-6 已实现；WX-7 模拟器/完整 L3/真机验收未完成）
 
 | 工作流 | 范围 | 主要依赖 / 交付 |
 |---|---|---|
@@ -130,6 +130,7 @@
 - 计划行 `grade` 去空白后非空 → 实际桶 `grade` 必须相同（按现有规范化口径）；计划行 `grade` 为空/未填 → **该维度不限**。
 - 两维度独立；批次不限但等级指定时，仅按等级限制；实际桶“无批号→等级必为空”的数据不变量继续，不得构造无批次有等级记录。
 - **只选未分批 / 只选未分级**：必须使用独立的显式约束表示；`null`/留空只表示“不限制”，不能表示“只选空值”。当前计划/契约没有该显式字段；**本批不把该能力算已实现/可用**。若需要，另立字段、计划编辑入口、迁移/契约/Web 确认与验收，不能从空白推断。
+- **仅指定等级的真实计划行（P13WX-11，2026-12-19 实现）**：原 042 仅限制出库明细表“无批不得有等级”；为实现 D3“批次不限、仅等级限制”，迁移 **063_outbound_line_grade_only** 只放宽 `outbound_lines` 约束（inbound_lines 仍保持等级依附批次）。出库计划创建/编辑/plan-changes 以 `allowGradeWithoutBatch` 允许 `batchId=null, grade=非空`，Web 出库计划表单对应允许未选批次时选等级；入库仍禁止。实际库存桶/工作项/Web 确认仍按“实际无批号=无等级”的数据不变量；不得把此变更外推到库存桶、盘点、例外包或入库实际行。
 
 ### 3.5.2 服务端候选（`GET /outbound/:id/bucket-options`）
 

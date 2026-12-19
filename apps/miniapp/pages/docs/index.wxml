@@ -1,0 +1,80 @@
+<view class="page">
+  <view class="card">
+    <view class="row-between">
+      <view class="grow">
+        <view class="card-title">出库单</view>
+        <view class="description">出库单在「发货」入口查看原行、扫码/手输或选件重；实发确认与库存扣减只在网页端完成。</view>
+      </view>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" plain bind:click="goOutbound">前往发货列表</van-button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">入库单（只读）</view>
+    <view class="search-row">
+      <view class="grow">
+        <van-search
+          value="{{keyword}}"
+          placeholder="入库单号前缀"
+          bind:change="keywordChanged"
+          bind:search="searchNow"
+          bind:clear="clearSearch"
+        />
+      </view>
+      <van-button size="small" type="primary" bind:click="searchNow">查询</van-button>
+    </view>
+    <view class="description">仅查询已存在入库单与原行明细；不在小程序创建、修改或确认入库。</view>
+  </view>
+
+  <view wx:if="{{error && itemCount > 0}}" class="banner banner-danger">
+    {{error}}
+    <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+  </view>
+
+  <view wx:if="{{loading && itemCount === 0}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+  </view>
+  <view wx:elif="{{error && itemCount === 0}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+  <van-empty wx:elif="{{!loading && !error && itemCount === 0}}" description="没有符合条件的入库单" />
+
+  <view wx:if="{{itemCount > 0}}" class="description result-line">共 {{total}} 张入库单，已加载 {{itemCount}} 张。</view>
+
+  <view
+    wx:for="{{items}}"
+    wx:key="id"
+    class="card inbound-card"
+    data-id="{{item.id}}"
+    bindtap="openInbound"
+  >
+    <view class="row-between">
+      <text class="sub-title ellipsis grow">{{item.receiptNo}}</text>
+      <text class="chip chip-{{item.statusTone}}">{{item.statusLabel}}</text>
+    </view>
+    <view class="description mt-8">货主：{{item.ownerName}} · 仓库：{{item.warehouseName}}</view>
+    <view class="description">车号：{{item.vehicleNo}} · 送货单号：{{item.deliveryNo}}</view>
+    <view class="kv-row"><text class="kv-label">合计</text><text class="kv-value number">{{item.packagesText}} / {{item.weightText}}</text></view>
+    <view class="row-between">
+      <text class="description">入库时间：{{item.createdAtText}}</text>
+      <text class="text-small text-primary">查看入库详情 →</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="32rpx" /><text>正在加载更多...</text></view>
+  <view wx:elif="{{hasMore && itemCount > 0}}" class="load-more">
+    <van-button size="small" plain type="primary" block bind:click="loadMore">加载更多</van-button>
+  </view>
+  <view wx:elif="{{itemCount > 0}}" class="list-end">已加载全部 {{total}} 张入库单</view>
+
+  <view class="card file-card">
+    <view class="card-title">文件预览 / 转发（暂不可用）</view>
+    <view class="banner banner-warning">
+      正式 PDF / Excel 文件接口尚未接入（等待 B9 文件接口稳定），当前不提供预览、下载、导出或转发按钮，也不在小程序本地生成或模拟正式文件。
+    </view>
+    <view class="description">出库单的旧导出接口仅限网页端，不在小程序调用。文件能力待正式接口合同明确后另行对接与验收。</view>
+  </view>
+</view>

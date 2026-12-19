@@ -1,0 +1,86 @@
+<view class="page">
+  <view wx:if="{{pendingNotice}}" class="banner banner-warning">
+    <view class="banner-title">有一笔结果未确认的作业</view>
+    <view>{{pendingNotice.text}}。请先到本趟复核核对或重试原请求，再退出登录或解绑当前微信。</view>
+    <view class="mt-8"><text class="text-primary text-bold" bindtap="clearPendingNotice">已核对并清除本机待确认提示</text></view>
+  </view>
+
+  <view class="card account-card">
+    <view wx:if="{{meLoading && !me}}" class="loading-row"><van-loading size="32rpx" /><text>正在读取当前账号...</text></view>
+    <view wx:elif="{{meError && !me}}" class="state-card">
+      <view class="error-box">{{meError}}</view>
+      <van-button size="small" type="primary" bind:click="retryMe">重试</van-button>
+    </view>
+    <block wx:elif="{{me}}">
+      <view class="row-between">
+        <view class="grow">
+          <view class="description">当前账号</view>
+          <view class="account-name ellipsis">{{me.displayName}}</view>
+        </view>
+        <text class="chip chip-primary">{{me.roleLabel}}</text>
+      </view>
+      <view wx:if="{{meError}}" class="banner banner-danger mt-12">
+        {{meError}}
+        <text class="text-primary text-bold" bindtap="retryMe"> 重试</text>
+      </view>
+      <view class="divider"></view>
+      <view class="kv-row"><text class="kv-label">账号</text><text class="kv-value">{{me.username}}</text></view>
+      <view class="kv-row"><text class="kv-label">角色</text><text class="kv-value">{{me.roleLabel}}</text></view>
+      <view class="kv-row">
+        <text class="kv-label">微信绑定</text>
+        <text class="kv-value"><text class="chip chip-{{me.boundTone}}">{{me.boundLabel}}</text></text>
+      </view>
+      <view class="kv-row"><text class="kv-label">最近小程序登录</text><text class="kv-value">{{me.lastLoginText}}</text></view>
+      <view class="description mt-8">账号、显示名、角色与绑定状态来自服务端当前账号读取；界面不显示 OpenID、AppID 或会话令牌，也不采集昵称、头像、手机号。</view>
+    </block>
+  </view>
+
+  <view class="card">
+    <view class="card-title">我的工作入口</view>
+    <view class="actions-stack mine-actions">
+      <van-button type="primary" block bind:click="goHistory">我的作业与回执</van-button>
+      <van-button block plain bind:click="goStock">分仓库存（只读，复用库存页）</van-button>
+      <van-button block plain bind:click="goCatalog">条码资料查询（当前货主目录）</van-button>
+    </view>
+    <view class="description mt-8">我的作业只读取当前登录账号本人登记的作业项，不显示他人记录；分仓库存只读，不提供端侧库存调整。</view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <text class="card-title">最近查看</text>
+      <van-button size="small" plain bind:click="retryRecent" loading="{{recentLoading}}" disabled="{{recentLoading}}">刷新</van-button>
+    </view>
+    <view class="description">仅在本机保存最近查看的订单引用与时间，不缓存旧单据内容；展示前会重新读取服务端最新数据，已删除、不可用或无权查看的引用会移除。</view>
+    <view wx:if="{{recentLoading}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新最近查看...</text></view>
+    <view wx:if="{{recentNotice}}" class="banner mt-12">{{recentNotice}}</view>
+    <view wx:if="{{recentError}}" class="banner banner-warning mt-12">{{recentError}}</view>
+    <view wx:if="{{!recentLoading && !recentItems.length && !recentError}}" class="description mt-12">暂无最近查看的出库单。</view>
+    <view
+      wx:for="{{recentItems}}"
+      wx:key="id"
+      wx:for-item="order"
+      class="recent-row"
+      data-id="{{order.id}}"
+      bindtap="openRecent"
+    >
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">{{order.orderNo}}</text>
+        <text class="chip chip-{{order.statusTone}}">{{order.statusLabel}}</text>
+      </view>
+      <view class="description mt-8">{{order.customerName}} · {{order.vehicleNo}} · 货主：{{order.ownerName}}</view>
+      <view class="description">仓库：{{order.warehouseName}} · 查看时间：{{order.viewedAtText}}</view>
+      <view class="description">计划量 {{order.metrics.plan.displayText}} · Web 确认实发 {{order.metrics.actual.displayText}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">账号操作</view>
+    <view class="banner banner-warning">退出登录与解绑微信是不同操作：退出只撤销当前登录会话；解绑会解除微信绑定并撤销本小程序会话，需再次输入账号密码绑定。两者都不影响网页端或手持终端会话。</view>
+    <view class="actions-stack">
+      <van-button block loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
+      <van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信（需二次确认）</van-button>
+    </view>
+  </view>
+
+  <view class="notice">茂智云仓 · 腈纶仓储管理系统 小程序作业端。PDF / Excel 文件能力等待 B9 正式接口稳定后另行对接，当前不提供模拟预览、下载或本地生成。</view>
+</view>

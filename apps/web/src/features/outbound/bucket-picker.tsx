@@ -29,7 +29,7 @@ function pieceValue(value: number | null | undefined): number {
   return Number.isFinite(count) && count > 0 ? count : 0;
 }
 
-/** 汇总本次所选桶件数与折吨（只统计候选桶，忽略脏键；候选为空时返回零）。 */
+/** 汇总本次所选桶件数与折吨（按完整实际桶键 `bucket.id` 取值；忽略脏键，候选为空时返回零）。 */
 export function selectedBucketTotals(
   options: OutboundBucketOptionsLine | undefined,
   values: Record<string, number | null> | undefined,
@@ -37,14 +37,17 @@ export function selectedBucketTotals(
   if (!options) return EMPTY;
   return options.buckets.reduce<BucketTotals>(
     (total, bucket) => {
-      const pieces = pieceValue(values?.[String(bucket.pieceWeightGrams)]);
+      const pieces = pieceValue(values?.[bucket.id]);
       return { pieces: total.pieces + pieces, grams: total.grams + pieces * bucket.pieceWeightGrams };
     },
     { pieces: 0, grams: 0 },
   );
 }
 
-/** 提交用的桶分配：只带本次件数 > 0 的桶；批次/等级取自行范围（服务端复核）。 */
+/**
+ * 提交用的桶分配：只带本次件数 > 0 的桶；批次/等级/件重全部取该候选桶自己的实际来源，
+ * 不得取行级计划限制（服务端仍按当前库存与计划限制复核）。
+ */
 export function selectedBucketAllocations(
   options: OutboundBucketOptionsLine | undefined,
   values: Record<string, number | null> | undefined,
@@ -52,16 +55,29 @@ export function selectedBucketAllocations(
   if (!options) return [];
   return options.buckets
     .map((bucket) => ({
-      batchId: options.batchId,
-      grade: options.grade,
+      batchId: bucket.batchId,
+      grade: bucket.grade,
       pieceWeightGrams: bucket.pieceWeightGrams,
-      pieces: pieceValue(values?.[String(bucket.pieceWeightGrams)]),
+      pieces: pieceValue(values?.[bucket.id]),
     }))
     .filter((bucket) => bucket.pieces > 0);
 }
 
 function bucketLabel(bucket: OutboundBucketOption): string {
   return `${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit}`;
+}
+
+/**
+ * F-11a：可访问名称保留「本次件数 + 行序号 + 具体件重」前缀，并追加该实际桶自身的批号/等级，
+ * 使同重不同批/级的候选桶具有唯一标签；未分批/未分级也显式标注，避免只靠同重文本冲突。
+ */
+export function bucketInputLabel(
+  index: number,
+  bucket: Pick<OutboundBucketOption, 'batchNo' | 'grade' | 'pieceWeightGrams'>,
+): string {
+  const batch = bucket.batchNo || text.bucketUnbatched;
+  const grade = bucket.grade || text.bucketUngraded;
+  return `${text.bucketPieces} ${index + 1} ${gramsToKilograms(bucket.pieceWeightGrams)} ${batch} ${grade}`;
 }
 
 /** 件重行的「本次实发」列：由所选桶汇总，不单独录入包数/吨数，避免与桶件数不一致。 */
@@ -131,8 +147,8 @@ export function BucketLinePicker({
               title: text.bucketModel,
               render: () => info?.productModel || text.empty,
             },
-            { title: text.bucketBatch, render: () => options.batchNo || text.empty },
-            { title: text.bucketGrade, render: () => options.grade || text.empty },
+            { title: text.bucketBatch, render: (_, bucket) => bucket.batchNo || text.empty },
+            { title: text.bucketGrade, render: (_, bucket) => bucket.grade || text.empty },
             { title: text.bucketPieceWeight, align: 'right', render: (_, bucket) => bucketLabel(bucket) },
             {
               title: text.bucketAvailable,
@@ -144,12 +160,12 @@ export function BucketLinePicker({
               width: ui.bucketInputWidth,
               render: (_, bucket) => (
                 <Form.Item
-                  name={['lines', index, 'bucketPieces', String(bucket.pieceWeightGrams)]}
+                  name={['lines', index, 'bucketPieces', bucket.id]}
                   noStyle
                   rules={[{ type: 'number', max: bucket.pieces, message: text.bucketExceeds }]}
                 >
                   <InputNumber
-                    aria-label={`${text.bucketPieces} ${index + 1} ${gramsToKilograms(bucket.pieceWeightGrams)}`}
+                    aria-label={bucketInputLabel(index, bucket)}
                     min={0}
                     max={OUTBOUND_ACTUAL_MAX_PACKAGES}
                     precision={0}

@@ -1,7 +1,110 @@
-<view class="page safe-bottom"><view wx:if="{{loading}}" class="loading"><van-loading size="40rpx"/>加载中...</view>
-<view wx:if="{{error}}" class="card"><view class="error">{{error}}</view><van-button bind:click="load" size="small">重试</van-button></view>
-<block wx:if="{{order}}"><view class="card"><view class="title ellipsis">{{order.orderNo}}</view><van-tag color="{{order.statusColor}}" text-color="#fff">{{order.statusLabel}}</van-tag>
-<view class="summary">计划 {{order.plannedPackages}} 包 / {{order.plannedTonnes}} 吨</view><view class="number">实扫 {{order.actualPackages}} 包 / {{order.actualTonnes}} 吨</view></view>
-<van-cell-group><van-cell title="客户" value="{{order.customerName}}"/><van-cell title="车辆" value="{{order.vehicleNo}}"/><van-cell title="仓库" value="{{order.warehouseCode}}"/><van-cell title="计划版本" value="{{order.planVersion}}"/></van-cell-group>
-<view class="title">商品明细</view><view wx:for="{{order.lines}}" wx:key="id" class="card"><view class="ellipsis">{{item.productLabel}}</view><view class="description">计划 {{item.plannedPackages}} 包 / 实扫 {{item.actualPackages}} 包</view></view>
-<view class="notice">每包重量可不同。总吨数来自实际重量累计。本端不进行扫码作业或库存修改。</view></block><van-empty wx:if="{{!order &amp;&amp; !loading &amp;&amp; !error}}" description="没有可显示的出库详情"/></view>
+<view class="page">
+  <view wx:if="{{loading && !order}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+  </view>
+  <view wx:elif="{{error && !order}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+  <van-empty wx:elif="{{!order}}" description="没有可显示的出库单详情" />
+
+  <block wx:if="{{order}}">
+    <view wx:if="{{refreshing}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新...</text></view>
+    <view wx:if="{{error}}" class="banner banner-danger">
+      {{error}}
+      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+    </view>
+
+    <view class="card">
+      <view class="row-between">
+        <text class="title ellipsis grow">{{order.orderNo}}</text>
+        <text class="chip chip-{{order.statusTone}}">{{order.statusLabel}}</text>
+      </view>
+      <view class="description mt-8">{{order.customerName}} · {{order.vehicleNo}}</view>
+      <view class="description">货主：{{order.ownerName}} · 仓库：{{order.warehouseName}}</view>
+      <view class="description">{{sessionText}}</view>
+      <view class="metric-grid">
+        <view class="metric">
+          <view class="metric-label">计划量</view>
+          <view class="metric-value">{{order.metrics.plan.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">已登记作业量</view>
+          <view class="metric-value">{{order.metrics.registered.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">尚未确认量</view>
+          <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">Web 确认实发</view>
+          <view class="metric-value">{{order.metrics.actual.displayText}}</view>
+        </view>
+      </view>
+      <view class="description mt-8">估算数量：{{order.metrics.estimateText}}</view>
+      <view class="description">已登记作业量只取当前有效作业清单汇总；尚未确认量是“已登记作业量 − Web 确认实发”的页面展示差（不小于 0），不落库、不参与库存或确认。Web 确认实发未确认时显示“待确认”。</view>
+      <view class="btn-row">
+        <van-button size="small" plain type="primary" bind:click="goReview">本趟复核（只读清单）</van-button>
+      </view>
+    </view>
+
+    <view class="section-title">原行明细</view>
+    <view class="description section-tip">请先点选一条原行再作业；同品多行按原行位置分别显示，不会自动换行或合并。</view>
+
+    <view
+      wx:for="{{lines}}"
+      wx:key="id"
+      class="card line-card {{selectedLineId === item.id ? 'line-card-selected' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="selectLine"
+    >
+      <view class="row-between">
+        <view class="row gap-8 grow">
+          <view class="radio-dot {{selectedLineId === item.id ? 'radio-dot-selected' : ''}}">
+            <view wx:if="{{selectedLineId === item.id}}" class="radio-dot-inner"></view>
+          </view>
+          <text class="sub-title">第 {{item.lineNo}} 行</text>
+        </view>
+        <text class="chip chip-primary">{{item.measureModeLabel}}</text>
+      </view>
+      <view class="line-product mt-8">{{item.productLabel}}</view>
+      <view class="description">计划限制：批号 {{item.planBatchText}} · 等级 {{item.planGradeText}}</view>
+      <view wx:if="{{item.contractNoText}}" class="description">合同：{{item.contractNoText}}</view>
+      <view wx:if="{{item.memoText}}" class="description">备注：{{item.memoText}}</view>
+      <view class="metric-grid">
+        <view class="metric">
+          <view class="metric-label">计划量</view>
+          <view class="metric-value">{{item.metrics.plan.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">已登记作业量</view>
+          <view class="metric-value">{{item.metrics.registered.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">尚未确认量</view>
+          <view class="metric-value">{{item.metrics.unconfirmed.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">Web 确认实发</view>
+          <view class="metric-value">{{item.metrics.actual.displayText}}</view>
+        </view>
+      </view>
+      <view class="description mt-8">估算数量：{{item.metrics.estimateText}}</view>
+      <view class="description">计划留空表示该维度不限制，不代表“只选未分批”或“只选未分级”。</view>
+    </view>
+
+    <view wx:if="{{!selectedLine}}" class="banner banner-primary">
+      请先点选上方一条原行，再扫码、手输条码或选择实际件重桶。未选行不会提交任何作业项。
+    </view>
+    <view wx:if="{{selectedLine}}" class="footer-spacer"></view>
+  </block>
+
+  <view wx:if="{{selectedLine}}" class="footer-bar">
+    <view class="description ellipsis">已选第 {{selectedLine.lineNo}} 行 · {{selectedLine.productLabel}}</view>
+    <view class="btn-row footer-actions">
+      <van-button size="small" type="primary" custom-class="tap-btn btn-grow" bind:click="goScan">扫码</van-button>
+      <van-button size="small" custom-class="tap-btn btn-grow" bind:click="goManual">手输</van-button>
+      <van-button wx:if="{{selectedLine.isPieceWeight}}" size="small" custom-class="tap-btn btn-grow" bind:click="goBucket">选件重</van-button>
+    </view>
+  </view>
+</view>

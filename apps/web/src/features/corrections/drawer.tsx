@@ -13,6 +13,7 @@ import {
   CorrectionLineFields,
   bucketPiecesOf,
   correctionBuckets,
+  correctionBucketKey,
   correctionTotals,
   pieceCount,
   selectedCorrectionLine,
@@ -85,7 +86,7 @@ function submitLines(initial: CorrectionSummary, values: CorrectionFormValues) {
             batchId: bucket.batchId,
             grade: bucket.grade,
             pieceWeightGrams: bucket.pieceWeightGrams,
-            pieces: pieceCount(line.bucketPieces?.[String(bucket.pieceWeightGrams)]),
+            pieces: pieceCount(line.bucketPieces?.[correctionBucketKey(bucket)]),
           }))
         : undefined;
     return {

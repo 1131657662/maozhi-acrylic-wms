@@ -120,7 +120,13 @@ function NewPlanMeasure({ index, ownerCode }: { index: number; ownerCode?: strin
   const form = Form.useFormInstance();
   const productCode = Form.useWatch<string | undefined>(['lines', index, 'productCode'], form);
   return (
-    <LineMeasureFields namePrefix={[]} watchPrefix={['lines', index]} ownerCode={ownerCode} productCode={productCode} />
+    <LineMeasureFields
+      namePrefix={[]}
+      watchPrefix={['lines', index]}
+      ownerCode={ownerCode}
+      productCode={productCode}
+      allowGradeWithoutBatch
+    />
   );
 }
 function NewPlanProduct({ index, ownerCode }: { index: number; ownerCode?: string | undefined }) {
@@ -490,6 +496,7 @@ export function PlanLines({
                   productCode={line.productCode}
                   disabled={order.status === 'partially_shipped'}
                   applyCapability={false}
+                  allowGradeWithoutBatch
                 />
               </div>
             ))

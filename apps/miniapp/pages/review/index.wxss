@@ -1,0 +1,40 @@
+.pending-card .banner {
+  margin-top: 0;
+}
+
+.summary-line {
+  font-size: var(--font-desc);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.item-card {
+  padding-bottom: 12rpx;
+}
+
+.pending-item {
+  border-left: 6rpx solid var(--color-warning);
+}
+
+.history-item {
+  border-left: 6rpx solid var(--color-info);
+  opacity: 0.9;
+}
+
+.event-row {
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.event-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.event-text {
+  margin: 4rpx 0;
+  font-size: var(--font-body);
+  color: var(--color-text);
+  line-height: 1.6;
+  word-break: break-all;
+}

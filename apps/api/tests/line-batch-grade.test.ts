@@ -335,23 +335,29 @@ test('等级依附批次：无批号不能填等级；批号可无等级；件�
       actor,
     );
     assert.equal(withGrade.lines[0]!.grade, '优等品');
-    // 出库计划：无批号 + 等级 422；有批号 + 无等级允许。
-    await assert.rejects(
-      createOutboundPlan(
-        db,
-        {
-          orderNo: 'OUT-3A-GRADE-BAD',
-          customerCode: 'DEMO-CUST-1',
-          ownerCode: 'DEMO-SUPPLIER',
-          warehouseCode: 'DEMO-WH',
-          vehicleNo: '测试车辆 3A4',
-          lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000, grade: '协议品' }],
-        },
-        randomUUID(),
-        actor,
-      ),
-      { code: 'LINE_GRADE_REQUIRES_BATCH' },
+    // P13-WX D3：出库计划行允许“仅指定等级”（无批号 + 等级），批次留空=批次不限；
+    // 入库无批号 + 等级仍 422（上方已断言），入库约束不变。
+    const gradeOnly = await createOutboundPlan(
+      db,
+      {
+        orderNo: 'OUT-3A-GRADE-ONLY',
+        customerCode: 'DEMO-CUST-1',
+        ownerCode: 'DEMO-SUPPLIER',
+        warehouseCode: 'DEMO-WH',
+        vehicleNo: '测试车辆 3A4',
+        lines: [{ productCode: 'ACR-032', plannedPackages: 1, plannedWeightGrams: 300000, grade: '协议品' }],
+      },
+      randomUUID(),
+      actor,
     );
+    assert.equal(gradeOnly.lines[0]!.batchId, null);
+    assert.equal(gradeOnly.lines[0]!.batchNo, null);
+    assert.equal(gradeOnly.lines[0]!.grade, '协议品');
+    const gradeOnlyRow = await db.get(
+      'SELECT batch_id AS batchId,batch_no_snapshot AS batchNo,grade FROM outbound_lines WHERE id=?',
+      [gradeOnly.lines[0]!.id],
+    );
+    assert.deepEqual(gradeOnlyRow, { batchId: null, batchNo: null, grade: '协议品' });
     const plan = await createOutboundPlan(
       db,
       {
@@ -366,7 +372,7 @@ test('等级依附批次：无批号不能填等级；批号可无等级；件�
       actor,
     );
     assert.equal(plan.lines[0]!.grade, null);
-    // 编辑：清空批次但保留旧等级 → 422 且零写入；同时清空批次与等级 → 允许。
+    // 编辑：清空批次但保留旧等级 → 允许（D3 仅指定等级，批次不限）；再同时清空批次与等级 → 允许。
     const graded = await createOutboundPlan(
       db,
       {
@@ -383,28 +389,29 @@ test('等级依附批次：无批号不能填等级；批号可无等级；件�
       actor,
     );
     const lineSelect = 'SELECT id,batch_id,grade,measure_mode FROM outbound_lines WHERE order_id=? ORDER BY id';
-    const before = await db.all(lineSelect, [graded.id]);
-    await assert.rejects(
-      editOutboundPlan(
-        db,
-        graded.id,
-        {
-          revision: graded.revision,
-          digest: graded.digest,
-          plan: { vehicleNo: graded.vehicleNo, lines: [{ id: graded.lines[0]!.id, batchId: null }] },
-        },
-        randomUUID(),
-        actor,
-      ),
-      { code: 'LINE_GRADE_REQUIRES_BATCH' },
-    );
-    assert.deepEqual(await db.all(lineSelect, [graded.id]), before);
-    const cleared = await editOutboundPlan(
+    const gradeOnlyEdit = await editOutboundPlan(
       db,
       graded.id,
       {
         revision: graded.revision,
         digest: graded.digest,
+        plan: { vehicleNo: graded.vehicleNo, lines: [{ id: graded.lines[0]!.id, batchId: null }] },
+      },
+      randomUUID(),
+      actor,
+    );
+    assert.equal(gradeOnlyEdit.lines[0]!.batchId, null);
+    assert.equal(gradeOnlyEdit.lines[0]!.batchNo, null);
+    assert.equal(gradeOnlyEdit.lines[0]!.grade, '合格品');
+    assert.deepEqual(await db.all(lineSelect, [graded.id]), [
+      { id: graded.lines[0]!.id, batch_id: null, grade: '合格品', measure_mode: 'package_tonne' },
+    ]);
+    const cleared = await editOutboundPlan(
+      db,
+      graded.id,
+      {
+        revision: gradeOnlyEdit.revision,
+        digest: gradeOnlyEdit.digest,
         plan: { vehicleNo: graded.vehicleNo, lines: [{ id: graded.lines[0]!.id, batchId: null, grade: null }] },
       },
       randomUUID(),
@@ -556,30 +563,36 @@ test('出库计划行接受批次/等级/计量模式；编辑保留未提交字
       },
       { measureMode: 'package_tonne', batchId: second.id, batchNo: 'B-3A-OUT-2', grade: '等外' },
     );
-    // 等级依附批次：清空批次但保留旧等级 → 422 且零写入；同时清空批次与等级才允许。
-    await assert.rejects(
-      editOutboundPlan(
-        db,
-        created.id,
-        {
-          revision: changed.revision,
-          digest: changed.digest,
-          plan: {
-            vehicleNo: plan.vehicleNo,
-            lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null }],
-          },
-        },
-        randomUUID(),
-        actor,
-      ),
-      { code: 'LINE_GRADE_REQUIRES_BATCH' },
-    );
-    const optional = await editOutboundPlan(
+    // P13-WX D3：清空批次但保留旧等级 → 允许（仅指定等级，批次不限）；随后同时清空批次与等级仍允许。
+    const gradeOnlyEdited = await editOutboundPlan(
       db,
       created.id,
       {
         revision: changed.revision,
         digest: changed.digest,
+        plan: {
+          vehicleNo: plan.vehicleNo,
+          lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null }],
+        },
+      },
+      randomUUID(),
+      actor,
+    );
+    assert.deepEqual(
+      {
+        measureMode: gradeOnlyEdited.lines[0]!.measureMode,
+        batchId: gradeOnlyEdited.lines[0]!.batchId,
+        batchNo: gradeOnlyEdited.lines[0]!.batchNo,
+        grade: gradeOnlyEdited.lines[0]!.grade,
+      },
+      { measureMode: 'piece_weight', batchId: null, batchNo: null, grade: '等外' },
+    );
+    const optional = await editOutboundPlan(
+      db,
+      created.id,
+      {
+        revision: gradeOnlyEdited.revision,
+        digest: gradeOnlyEdited.digest,
         plan: {
           vehicleNo: plan.vehicleNo,
           lines: [{ id: created.lines[0]!.id, measureMode: 'piece_weight', batchId: null, grade: null }],

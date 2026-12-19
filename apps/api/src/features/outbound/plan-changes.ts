@@ -193,6 +193,8 @@ async function addLine(db: Database, orderId: string, changeId: string, change: 
       productId: product.id,
       capabilityVersionId: binding?.capability_version_id == null ? null : String(binding.capability_version_id),
       expectPieceWeights: false,
+      // P13-WX D3：出库计划变更新增行同样允许仅指定等级（批次不限）。
+      allowGradeWithoutBatch: true,
     },
   );
   const meta = await db.get('SELECT model,package_type FROM master_products WHERE code=?', [product.code]);

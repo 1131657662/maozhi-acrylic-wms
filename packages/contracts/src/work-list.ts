@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { pieceWeightGramsSchema } from './line-measure.ts';
+import {
+  lineGradeRequiresBatch,
+  lineGradeSchema,
+  pieceWeightGramsSchema,
+} from './line-measure.ts';
 
 /**
  * P4-1 出库作业清单（三端共用）契约（`WEB_UX_SPEC` §7.1「首版 P4-1 作业清单」、
@@ -86,6 +90,12 @@ export const workListCopy = {
   factMismatch: '扫码记录与作业项条码不一致',
   factOrderMismatch: '扫码记录不属于当前出库单',
   sessionClosed: '本次作业已结束，请开新作业次',
+  bucketRequiredForSelect: '按产品信息选择件重必须指定实际库存桶',
+  bucketForbiddenWithBarcode: '有包装条码的扫码或手输记录不能指定实际件重桶',
+  bucketOnlyForSelect: '只有按产品信息选择件重时才能指定实际库存桶',
+  bucketWeightMismatch: '单件净重必须与实际库存桶件重一致',
+  bucketGradeRequiresBatch: '无批次的实际库存桶不能填写等级',
+  clientKeyConflict: '该记录标识已用于不同的作业内容，请刷新核对后再提交',
 } as const;
 
 /** 服务端在读取清单时附带的单据行快照（行号、商品、批次/等级、计量模式）。 */
@@ -224,6 +234,23 @@ const barcodeSchema = z
   .max(WORK_LIST_LIMITS.barcodeMaxLength)
   .refine((value) => value.trim().length > 0, '条码不能为空白');
 
+/**
+ * P13-WX D3：`entryMethod='select'` 且无条码时指向实际库存桶的完整桶键。
+ * 服务端只在写事务中按当前订单仓库/货主/商品与实桶库存重验，不信任客户端自报字段；
+ * 计划行未指定的批号/等级维度不限制（通配），不是“只选未分批/未分级”。
+ */
+export const workListBucketInputSchema = z
+  .strictObject({
+    batchId: z.uuid().nullable().default(null),
+    grade: lineGradeSchema.nullable().default(null),
+    pieceWeightGrams: pieceWeightGramsSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (lineGradeRequiresBatch(value))
+      ctx.addIssue({ code: 'custom', path: ['grade'], message: workListCopy.bucketGradeRequiresBatch });
+  });
+export type WorkListBucketInput = z.infer<typeof workListBucketInputSchema>;
+
 /** 作业项输入：有包装条码时不填单件净重（以目录/扫码记录为准），无条码时必须填。 */
 export const workListItemInputSchema = z
   .strictObject({
@@ -234,6 +261,8 @@ export const workListItemInputSchema = z
     weightSource: workWeightSourceSchema.optional(),
     scanFactId: z.uuid().nullable().default(null),
     entryMethod: workEntryMethodSchema.default('manual'),
+    /** 仅无条码的 `entryMethod='select'` 可带；成功时以实际桶来源写入作业项。 */
+    bucket: workListBucketInputSchema.nullable().optional(),
     clientKey: z.string().min(1).max(WORK_LIST_LIMITS.clientKeyMaxLength).nullable().default(null),
   })
   .superRefine((value, ctx) => {
@@ -251,6 +280,16 @@ export const workListItemInputSchema = z
         ctx.addIssue({ code: 'custom', path: ['weightSource'], message: workListCopy.catalogWeightNeedsBarcode });
       if (value.scanFactId != null)
         ctx.addIssue({ code: 'custom', path: ['scanFactId'], message: workListCopy.scanFactNeedsBarcode });
+    }
+    if (value.bucket != null) {
+      if (value.barcode != null)
+        ctx.addIssue({ code: 'custom', path: ['bucket'], message: workListCopy.bucketForbiddenWithBarcode });
+      if (value.entryMethod !== 'select')
+        ctx.addIssue({ code: 'custom', path: ['bucket'], message: workListCopy.bucketOnlyForSelect });
+      if (value.unitWeightGrams != null && value.unitWeightGrams !== value.bucket.pieceWeightGrams)
+        ctx.addIssue({ code: 'custom', path: ['unitWeightGrams'], message: workListCopy.bucketWeightMismatch });
+    } else if (value.barcode == null && value.entryMethod === 'select') {
+      ctx.addIssue({ code: 'custom', path: ['bucket'], message: workListCopy.bucketRequiredForSelect });
     }
   });
 export type WorkListItemInput = z.infer<typeof workListItemInputSchema>;

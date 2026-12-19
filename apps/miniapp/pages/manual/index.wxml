@@ -1,0 +1,81 @@
+<view class="page safe-bottom">
+  <view wx:if="{{loading && !context}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在加载原行信息...</text></view>
+  </view>
+  <view wx:elif="{{error && !context}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+
+  <block wx:if="{{context}}">
+    <view class="card">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">{{context.orderNo}} · {{context.lineLabel}}</text>
+        <text class="chip chip-{{context.statusTone}}">{{context.statusLabel}}</text>
+      </view>
+      <view class="line-product mt-8">{{context.productLabel}}</view>
+      <view class="description">计量：{{context.measureModeLabel}} · 计划批号：{{context.planBatchText}} · 计划等级：{{context.planGradeText}}</view>
+      <view wx:if="{{context.contractNoText}}" class="description">合同：{{context.contractNoText}}</view>
+    </view>
+
+    <view class="banner banner-primary">
+      手输仅登记本行装车预填记录，<text class="text-bold">不确认实发、不扣减库存</text>，最终以 Web 确认实际件重库存为准。条码原文保留前导零、大小写和全部字符，不自动换行、不复制计划批号/等级为实物信息。
+    </view>
+
+    <view wx:if="{{pendingNotice}}" class="card pending-card">
+      <view class="banner banner-warning mt-0">
+        <view class="banner-title">有一笔结果未确认的作业</view>
+        <view>{{pendingNotice.text}}。请先核对清单或重试原请求，系统不会新造记录编号。</view>
+      </view>
+      <view class="btn-row">
+        <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对清单结果</van-button>
+        <van-button size="small" class="btn-grow" loading="{{submitting}}" bind:click="retryPending">重试原请求</van-button>
+      </view>
+      <view class="btn-row">
+        <van-button size="small" plain block bind:click="goReview">打开本趟复核</van-button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">输入完整条码</view>
+      <view class="description">请输入包装上的完整条码原文，不要省略前导零或改写字母大小写。</view>
+      <view class="mt-12">
+        <van-cell-group>
+          <van-field
+            label="完整条码"
+            value="{{barcode}}"
+            maxlength="{{barcodeMaxLength}}"
+            placeholder="请输入完整条码"
+            clearable
+            cursor-spacing="24"
+            bind:change="barcodeChanged"
+          />
+        </van-cell-group>
+      </view>
+      <view class="description mt-8">当前已输入 {{barcode.length}} 个字符（最多 {{barcodeMaxLength}} 个）。</view>
+      <view class="btn-row">
+        <van-button type="primary" block loading="{{submitting}}" disabled="{{submitting || !!pendingNotice}}" bind:click="submit">记录此包</van-button>
+      </view>
+      <view class="btn-row">
+        <van-button size="small" plain block bind:click="goScan" disabled="{{submitting}}">改用相机扫码</van-button>
+      </view>
+    </view>
+
+    <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
+      <view class="banner-title">{{unknown ? '结果未确认' : '本次未登记'}}</view>
+      <view>{{actionError}}</view>
+    </view>
+
+    <view wx:if="{{result}}" class="banner banner-{{result.tone}}">
+      <view class="banner-title">{{result.title}}</view>
+      <view>{{result.message}}</view>
+    </view>
+
+    <view wx:if="{{unknown}}" class="card">
+      <view class="description">若多次核对仍冲突或无法确认，可在已核对清单后关闭本机提示；关闭不代表服务端记录成功或失败。</view>
+      <view class="btn-row">
+        <van-button size="small" plain block bind:click="dismissPending">已核对并关闭未确认提示</van-button>
+      </view>
+    </view>
+  </block>
+</view>

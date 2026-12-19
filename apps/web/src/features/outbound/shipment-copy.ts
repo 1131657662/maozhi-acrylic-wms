@@ -158,6 +158,8 @@ export const shipmentCopy = {
   bucketPieceWeight: '具体件重',
   bucketAvailable: '可用件数',
   bucketPieces: '本次件数',
+  bucketUnbatched: '未分批',
+  bucketUngraded: '未分级',
   bucketTotal: (pieces: number, grams: number) => `已选 ${pieces} 件 / ${tonnes(grams)} 吨`,
   bucketEmpty: '该行当前没有可用件重桶，请刷新可用量后再核对。',
   bucketLoading: '正在读取可用件重桶…',

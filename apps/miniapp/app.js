@@ -1,5 +1,10 @@
+const request = require('./utils/request');
+const auth = require('./utils/auth');
+
 App({
   onLaunch() {
-    /* 只读客户端：会话由服务端验证，不持久化密码。 */
+    // 401 统一清本地会话并尝试 P12-4 wx.login 重新登录；失败则由 auth 模块引导回登录/绑定页。
+    request.setUnauthorizedHandler(() => auth.handleUnauthorized());
   },
+  globalData: {},
 });

@@ -154,6 +154,8 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
           productId: lineIdentity?.product_id == null ? undefined : String(lineIdentity.product_id),
           capabilityVersionId: boundVersionId,
           expectPieceWeights: false,
+          // P13-WX D3：出库计划行的批次/等级是独立限制，允许仅指定等级（批次不限）。
+          allowGradeWithoutBatch: true,
         },
       );
       await tx.run(
@@ -208,6 +210,8 @@ async function insertLines(
       productId: products[index]!.id,
       capabilityVersionId,
       expectPieceWeights: false,
+      // P13-WX D3：出库计划行允许仅指定等级（批次不限）；入库仍保持等级依附批次。
+      allowGradeWithoutBatch: true,
     });
     const lineId = randomUUID();
     await db.run(

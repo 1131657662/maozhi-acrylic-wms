@@ -1,0 +1,11 @@
+.pending-card .banner {
+  margin-top: 0;
+}
+
+.line-product {
+  font-size: var(--font-body);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+  word-break: break-all;
+}

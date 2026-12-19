@@ -1,3 +1,65 @@
-<view class="page safe-bottom"><view class="title">茂智云仓 · 腈纶仓储管理系统</view><view class="description">Maozhi Acrylic Fiber WMS</view><view class="notice">本地合成环境；登录信息见项目 .local/demo-access.txt。仅提供查询。</view>
-<van-cell-group><van-field label="用户名" value="{{username}}" bind:change="usernameChanged" placeholder="用户名"/><van-field label="密码" type="password" value="{{password}}" bind:change="passwordChanged" placeholder="密码"/></van-cell-group>
-<view wx:if="{{error}}" class="error">{{error}}</view><view class="actions"><van-button type="primary" block loading="{{loading}}" bind:click="submit">登录</van-button></view></view>
+<view class="page safe-bottom">
+  <view class="login-hero">
+    <view class="brand-title">茂智云仓</view>
+    <view class="brand-subtitle">腈纶仓储管理系统 · 小程序作业端</view>
+    <view class="description">在线登记装车作业与查询单据；实发确认与库存扣减只在网页端完成。</view>
+  </view>
+
+  <view wx:if="{{phase === 'loading'}}" class="card state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在通过微信登录...</text></view>
+  </view>
+
+  <view wx:if="{{phase === 'loggedOut'}}" class="card">
+    <view class="card-title">已退出登录</view>
+    <view class="banner banner-primary">当前微信仍保持账号绑定。为避免退出后被自动静默登回，本次不会自动获取微信登录凭证。</view>
+    <view class="description">如需继续使用，请点击下方按钮重新发起微信登录；若该微信未绑定账号，将进入首次绑定流程。</view>
+    <view class="btn-row">
+      <van-button type="primary" block bind:click="retry">重新微信登录 / 绑定</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{phase === 'error'}}" class="card">
+    <view class="card-title">微信登录暂不可用</view>
+    <view wx:if="{{error}}" class="banner banner-danger">{{error}}</view>
+    <view class="description">当前使用本地开发环境；若提示微信登录未配置或服务不可用，请确认服务端已配置正式小程序与微信登录能力。临时调试可使用下方明确标注的本地开发兼容登录。</view>
+    <view class="btn-row">
+      <van-button type="primary" block loading="{{false}}" bind:click="retry">重试微信登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{phase === 'bind'}}" class="card">
+    <view class="card-title">首次绑定账号</view>
+    <view wx:if="{{error}}" class="banner banner-warning">{{error}}</view>
+    <view class="description">该微信尚未绑定系统账号，请输入网页端账号和密码完成一次绑定。绑定成功后下次可直接微信静默登录；密码只用于本次操作，不会保存在本机。</view>
+    <view class="mt-12">
+      <van-cell-group>
+        <van-field label="用户名" value="{{username}}" placeholder="请输入网页端用户名" clearable bind:change="usernameChanged" />
+        <van-field label="密码" type="password" value="{{password}}" placeholder="请输入密码" bind:change="passwordChanged" />
+      </van-cell-group>
+    </view>
+    <view class="btn-row">
+      <van-button type="primary" block loading="{{bindLoading}}" disabled="{{bindLoading}}" bind:click="submitBind">绑定并登录</van-button>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" plain block bind:click="retry">重新尝试微信登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{showDev}}" class="card dev-card">
+    <view class="card-title">本地开发兼容登录</view>
+    <view class="banner banner-warning">仅用于本地开发与模拟器调试：调用账号密码兼容登录，不验证微信绑定，不代表 P12-4 微信绑定登录已完成或验证通过。正式环境请使用微信登录。</view>
+    <van-cell-group>
+      <van-field label="开发账号" value="{{devUsername}}" placeholder="本地开发账号" clearable bind:change="devUsernameChanged" />
+      <van-field label="开发密码" type="password" value="{{devPassword}}" placeholder="本地开发密码" bind:change="devPasswordChanged" />
+    </van-cell-group>
+    <view wx:if="{{error && phase !== 'bind'}}" class="error-box mt-8">{{error}}</view>
+    <view class="btn-row">
+      <van-button block loading="{{devLoading}}" disabled="{{devLoading}}" bind:click="submitDevLogin">本地开发登录（非微信绑定）</van-button>
+    </view>
+  </view>
+
+  <view class="dev-toggle">
+    <text class="text-small text-muted" bindtap="toggleDev">{{showDev ? '收起本地开发兼容登录' : '本地开发兼容登录（非微信绑定）'}}</text>
+  </view>
+  <view class="notice">当前小程序未配置正式 AppID 时仅可用于本地模拟器开发；真机登录与真机验收需正式环境，不在此处宣称已验证。</view>
+</view>

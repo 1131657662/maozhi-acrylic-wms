@@ -48,6 +48,7 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     const before = await fingerprint();
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
+    await migrateDown(c.db); // 063 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     await migrateDown(c.db); // 062 P24 目录（空表、旧库无 P24 字段）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）
@@ -64,9 +65,54 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     assert.deepEqual(await fingerprint(), before);
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"));
+    assert.equal(
+      (await c.db.get("SELECT state FROM schema_migrations WHERE id='063_outbound_line_grade_only'"))?.state,
+      'applied',
+    );
     assert.deepEqual(await fingerprint(), before);
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));
     console.log('P52_CHAIN down_up=ok previous_migrations=kept stock_journal_docs_unchanged=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+const lineGradeUp = readFileSync(
+  new URL('../migrations/063_outbound_line_grade_only.up.sql', import.meta.url),
+  'utf8',
+);
+
+test('P13-WX 063 在完整迁移链中：校验和稳定、重复 up 幂等、只放宽 outbound_lines 约束', async () => {
+  const c = await createTestDatabase();
+  try {
+    const row = await c.db.get(
+      "SELECT checksum,state FROM schema_migrations WHERE id='063_outbound_line_grade_only'",
+    );
+    assert.equal(row?.state, 'applied');
+    assert.equal(row?.checksum, createHash('sha256').update(lineGradeUp.replace(/\r\n/g, '\n')).digest('hex'));
+    await migrateUp(c.db);
+    assert.equal(
+      Number(
+        (await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id='063_outbound_line_grade_only'"))?.n,
+      ),
+      1,
+    );
+    // 只允许动 outbound_lines 的 042 约束：不 ALTER 入库/库存/事实表，不写数据。
+    assert.match(lineGradeUp, /ALTER TABLE outbound_lines DROP CHECK outbound_line_grade_batch_chk;/);
+    const statementsOnly = lineGradeUp.replace(/^--.*$/gm, '');
+    assert.doesNotMatch(statementsOnly, /inbound_lines|stock_|outbound_work|outbound_shipment|product_batches/i);
+    assert.doesNotMatch(statementsOnly, /\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b/i);
+    // 064 不存在时 063 即最新：入库约束仍在、出库约束已移除。
+    const checks = await c.db.all(
+      `SELECT table_name AS tableName,constraint_name AS name FROM information_schema.table_constraints
+       WHERE table_schema=DATABASE() AND constraint_type='CHECK'
+         AND constraint_name IN ('inbound_line_grade_batch_chk','outbound_line_grade_batch_chk')
+       ORDER BY name`,
+    );
+    assert.deepEqual(checks, [
+      { tableName: 'inbound_lines', name: 'inbound_line_grade_batch_chk' },
+    ]);
+    console.log('P13_063_CHAIN checksum=stable up_idempotent=ok outbound_only=ok');
   } finally {
     await c.dispose();
   }

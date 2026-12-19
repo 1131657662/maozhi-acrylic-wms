@@ -1,0 +1,52 @@
+<view class="page safe-bottom">
+  <view wx:if="{{loading && !receipt}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+  </view>
+  <view wx:elif="{{error && !receipt}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+  <van-empty wx:elif="{{!receipt}}" description="没有可显示的入库单详情" />
+
+  <block wx:if="{{receipt}}">
+    <view wx:if="{{error}}" class="banner banner-danger">
+      {{error}}
+      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+    </view>
+    <view class="card">
+      <view class="row-between">
+        <text class="title ellipsis grow">{{receipt.receiptNo}}</text>
+        <text class="chip chip-{{receipt.statusTone}}">{{receipt.statusLabel}}</text>
+      </view>
+      <view class="description mt-8">只读查看入库单与原行明细；不在小程序创建、修改或确认入库。</view>
+      <view class="kv-row"><text class="kv-label">货主</text><text class="kv-value">{{receipt.ownerName}}</text></view>
+      <view class="kv-row"><text class="kv-label">仓库</text><text class="kv-value">{{receipt.warehouseName}}</text></view>
+      <view class="kv-row"><text class="kv-label">车号</text><text class="kv-value">{{receipt.vehicleNo}}</text></view>
+      <view class="kv-row"><text class="kv-label">送货单号</text><text class="kv-value">{{receipt.deliveryNo}}</text></view>
+      <view class="kv-row"><text class="kv-label">单据类型</text><text class="kv-value">{{receipt.billTypeLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">业务日期</text><text class="kv-value">{{receipt.businessDateText}}</text></view>
+      <view class="kv-row"><text class="kv-label">入库时间</text><text class="kv-value">{{receipt.createdAtText}}</text></view>
+      <view class="kv-row"><text class="kv-label">合计</text><text class="kv-value number">{{receipt.packagesText}} / {{receipt.weightText}}</text></view>
+      <view wx:if="{{receipt.containerNo && receipt.containerNo !== '—'}}" class="kv-row"><text class="kv-label">柜号</text><text class="kv-value">{{receipt.containerNo}}</text></view>
+      <view wx:if="{{receipt.memoText}}" class="kv-row"><text class="kv-label">备注</text><text class="kv-value">{{receipt.memoText}}</text></view>
+    </view>
+
+    <view class="section-title">入库明细（{{receipt.lines.length}} 行）</view>
+    <view wx:if="{{!receipt.lines.length}}" class="card state-card">
+      <view class="description">该入库单没有可显示的原行明细。</view>
+    </view>
+    <view wx:for="{{receipt.lines}}" wx:key="key" class="card">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">{{item.productLabel}}</text>
+        <text class="chip chip-primary">{{item.measureModeLabel}}</text>
+      </view>
+      <view class="kv-row"><text class="kv-label">批号 / 等级</text><text class="kv-value">{{item.batchNoText}} · {{item.gradeText}}</text></view>
+      <view class="kv-row"><text class="kv-label">包数 / 重量</text><text class="kv-value number">{{item.packagesText}} / {{item.weightText}}</text></view>
+      <view wx:if="{{item.measureModeLabel === '按件重'}}" class="kv-row">
+        <text class="kv-label">逐件重量</text>
+        <text class="kv-value text-small">{{item.pieceWeightsText}}</text>
+      </view>
+      <view wx:if="{{item.memoText}}" class="description">备注：{{item.memoText}}</view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,56 @@
+.stock-head {
+  align-items: flex-start;
+  gap: 12rpx;
+  margin-bottom: var(--space-card);
+}
+
+.filter-toggle {
+  padding: 4rpx 8rpx 12rpx;
+}
+
+.filter-card {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.filter-tip,
+.filter-actions {
+  padding-left: var(--space-page);
+  padding-right: var(--space-page);
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 16rpx;
+  background: var(--color-surface);
+}
+
+.picker-row .text-small {
+  width: 120rpx;
+  flex-shrink: 0;
+}
+
+.picker-row .field-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-arrow {
+  font-size: var(--font-desc);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.summary-card {
+  padding-bottom: 12rpx;
+}
+
+.result-line {
+  padding: 0 8rpx 12rpx;
+}
+
+.owner-more {
+  padding: 4rpx var(--space-page) 0;
+}

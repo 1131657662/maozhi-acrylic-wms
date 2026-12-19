@@ -1,7 +1,16 @@
 import { Button, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { tonnes, workItemStatusLabels, type WorkListItem, type WorkListLine } from '@wms/contracts';
-import { batchGradeText, itemLabel, itemSourceText, kilograms, modelText, productLine, weightSourceText } from './format';
+import {
+  batchGradeText,
+  itemLabel,
+  itemSourceText,
+  kilograms,
+  modelText,
+  productLine,
+  stagedBatchGradeText,
+  weightSourceText,
+} from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 import type { Staged } from './staging';
 
@@ -95,7 +104,7 @@ export function WorkListItems({ items, lines, staged, writable, onRemove, onRepl
       key: entry.key,
       lineNo: line?.lineNo ?? 0,
       product: productCell(line ? productLine(line) : copy.dash, line?.productModel ?? null),
-      batch: line ? batchGradeText(line) : '—',
+      batch: stagedBatchGradeText(entry.input),
       package: (
         <Flex vertical>
           {packageCell(entry.input.barcode, entry.input.unitWeightGrams ?? grams ?? 0)}

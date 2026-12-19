@@ -38,7 +38,8 @@ export const workListOperations: Operation[] = [
   {
     method: 'post',
     path: '/outbound/{id}/work-sessions/{sessionId}/items',
-    summary: '登记一个作业项（条码或具体件重+件数）；重传原扫码 UUID 不复活',
+    summary:
+      '登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活',
     body: workListItemInputSchema,
     response: workListWriteResultSchema,
     channel: 'any',

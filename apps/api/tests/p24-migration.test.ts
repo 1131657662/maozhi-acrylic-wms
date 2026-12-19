@@ -58,7 +58,7 @@ test('P24 062 up：10 张新表 + 既有表可空/默认扩展存在；旧版本
     assert.equal(await p24CatalogReady(c.db), true);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '062_p24_barcode_catalog',
+      '063_outbound_line_grade_only',
     );
     for (const table of P24_TABLES) assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 必须存在`);
 
@@ -227,6 +227,8 @@ test('P24 062 down 守卫：任一 P24 新表行或 catalog_versions/entries/sca
       [factId, factVersionId, factBarcode, lineId, 'P24-LEGACY', factWeight, sha('b')],
     );
 
+    // 完整迁移链在 062 之后还应用了 063（出库计划行仅指定等级）；先退回 063 才能验证 062 的 down 守卫。
+    await migrateDown(c.db); // 063 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     const expectBlocked = async (pattern: RegExp) => {
       await assert.rejects(migrateDown(c.db), pattern);
       for (const table of P24_TABLES) assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 仍保留`);

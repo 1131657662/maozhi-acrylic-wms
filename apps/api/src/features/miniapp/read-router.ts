@@ -1,0 +1,168 @@
+import { Router } from 'express';
+import {
+  miniappCatalogLookupQuerySchema,
+  miniappCatalogLookupSchema,
+  miniappMeSchema,
+  miniappWorkHistoryItemSchema,
+  miniappWorkHistoryQuerySchema,
+  miniappWorkHistorySchema,
+} from '@wms/contracts';
+import type { Database } from '../../db/mysql.ts';
+import { isoDate } from '../../db/dates.ts';
+import { p51Ready, wechatBindingReady } from '../../db/schema-support.ts';
+import { ok, requireAuth, requireChannel } from '../../middleware/http.ts';
+import { lookupCatalogBarcode } from '../catalog/query.ts';
+import { pendingReviewMap } from '../scan/review.ts';
+
+/**
+ * P13-WX（D1/D5）：小程序专属只读接口。
+ * 仅接受 miniapp 会话；不新建表、不写任何业务数据。
+ * 路径挂载在 `/api/v1/miniapp`，与 auth 的 login/bind/unbind 路由并存（未匹配则 next）。
+ */
+export function miniappReadRouter(db: Database): Router {
+  const router = Router();
+  const miniappOnly = [requireAuth(db), requireChannel('miniapp', [])] as const;
+
+  // G1：账号、显示名、角色、绑定状态；绝不返回 OpenID、appid/token。
+  router.get('/me', ...miniappOnly, async (_req, res) => {
+    const session = res.locals.session as { username: string; role: 'admin' | 'operator' };
+    const row = await db.get('SELECT display_name AS displayName FROM owner WHERE username=?', [session.username]);
+    let miniappBound = false;
+    let miniappLastLoginAt: string | null = null;
+    if (await wechatBindingReady(db)) {
+      const binding = await db.get(
+        `SELECT EXISTS(SELECT 1 FROM account_wechat_binding b
+            WHERE b.owner_id=? AND b.status='active') AS bound,
+          (SELECT MAX(b.last_login_at) FROM account_wechat_binding b
+            WHERE b.owner_id=? AND b.status='active') AS lastLoginAt`,
+        [session.username, session.username],
+      );
+      miniappBound = Number(binding?.bound ?? 0) === 1;
+      miniappLastLoginAt = binding?.lastLoginAt == null ? null : isoDate(binding.lastLoginAt);
+    }
+    ok(
+      res,
+      miniappMeSchema.parse({
+        username: session.username,
+        displayName: row?.displayName == null ? null : String(row.displayName),
+        role: session.role,
+        miniappBound,
+        miniappLastLoginAt,
+      }),
+    );
+  });
+
+  // G2 / WX6-A02：当前账号自己的 recorded_by 作业项回执（只读、分页；不读 scan_submissions）。
+  router.get('/work-history', ...miniappOnly, async (req, res) => {
+    const query = miniappWorkHistoryQuerySchema.parse(req.query);
+    const session = res.locals.session as { username: string };
+    const result = await db.readSnapshot(async (tx) => {
+      const p51 = await p51Ready(tx);
+      const total = Number(
+        (await tx.get('SELECT COUNT(*) AS total FROM outbound_work_items WHERE recorded_by=?', [session.username]))
+          ?.total ?? 0,
+      );
+      const rows = await tx.all(
+        `SELECT i.id,i.order_id AS orderId,o.order_no AS orderNo,o.status AS orderStatus,
+          o.owner_name_snapshot AS ownerName,o.warehouse_code AS warehouseCode,o.customer_name AS customerName,
+          i.session_id AS sessionId,${p51 ? 't.trip_no' : 'NULL'} AS tripNo,s.attempt_no AS attemptNo,
+          s.status AS sessionStatus,i.line_id AS lineId,i.line_no AS lineNo,i.product_name AS productName,
+          i.product_model AS productModel,i.barcode,i.piece_count AS pieceCount,
+          i.unit_weight_grams*i.piece_count AS weightGrams,i.batch_no AS batchNo,NULLIF(i.grade,'') AS grade,
+          i.unit_weight_grams AS pieceWeightGrams,i.source,i.entry_method AS entryMethod,i.status,
+          NULLIF(i.client_key,'') AS clientKey,i.recorded_at AS recordedAt,i.ended_at AS endedAt
+        FROM outbound_work_items i
+        JOIN outbound_orders o ON o.id=i.order_id
+        JOIN outbound_work_sessions s ON s.id=i.session_id
+        ${p51 ? 'LEFT JOIN outbound_trips t ON t.id=s.trip_id' : ''}
+        WHERE i.recorded_by=?
+        ORDER BY i.recorded_at DESC,i.id DESC
+        LIMIT ? OFFSET ?`,
+        [session.username, query.pageSize, (query.page - 1) * query.pageSize],
+      );
+      const reviews = await pendingReviewMap(
+        tx,
+        'job_item',
+        rows.map((row) => String(row.id)),
+      );
+      const items = rows.map((row) => {
+        const review = reviews.get(String(row.id));
+        return miniappWorkHistoryItemSchema.parse({
+          id: String(row.id),
+          orderId: String(row.orderId),
+          orderNo: String(row.orderNo),
+          orderStatus: String(row.orderStatus),
+          ownerName: row.ownerName == null ? null : String(row.ownerName),
+          warehouseCode: String(row.warehouseCode),
+          customerName: String(row.customerName),
+          sessionId: String(row.sessionId),
+          tripNo: row.tripNo == null ? null : Number(row.tripNo),
+          attemptNo: Number(row.attemptNo),
+          sessionStatus: String(row.sessionStatus),
+          lineId: String(row.lineId),
+          lineNo: Number(row.lineNo),
+          productName: String(row.productName),
+          productModel: row.productModel == null ? null : String(row.productModel),
+          barcode: row.barcode == null ? null : String(row.barcode),
+          pieceCount: Number(row.pieceCount),
+          weightGrams: Number(row.weightGrams),
+          batchNo: row.batchNo == null ? null : String(row.batchNo),
+          grade: row.grade == null ? null : String(row.grade),
+          pieceWeightGrams: Number(row.pieceWeightGrams),
+          source: String(row.source),
+          entryMethod: String(row.entryMethod),
+          status: String(row.status),
+          reviewStatus: review ? 'pending' : null,
+          reviewReasons: review ? review.reasons : [],
+          recordedAt: isoDate(row.recordedAt),
+          endedAt: row.endedAt == null ? null : isoDate(row.endedAt),
+          clientKey: row.clientKey == null ? null : String(row.clientKey),
+        });
+      });
+      return miniappWorkHistorySchema.parse({ items, total, page: query.page, pageSize: query.pageSize });
+    });
+    ok(res, result);
+  });
+
+  // G5：当前货主当前发布目录单码只读；最小投影，不含内部 UUID/来源组键/版本/整本目录。
+  router.get('/catalog-lookup', ...miniappOnly, async (req, res) => {
+    const query = miniappCatalogLookupQuerySchema.parse(req.query);
+    const result = await lookupCatalogBarcode(db, query.barcode, query.ownerCode);
+    if (!result.found) {
+      ok(
+        res,
+        miniappCatalogLookupSchema.parse({
+          found: false,
+          barcode: query.barcode,
+          ownerCode: query.ownerCode,
+          sourceSpec: null,
+          weightGrams: null,
+          mappingStatus: null,
+          productName: null,
+          productModel: null,
+          productCode: null,
+          productExternalCode: null,
+        }),
+      );
+      return;
+    }
+    const entry = result.entry;
+    ok(
+      res,
+      miniappCatalogLookupSchema.parse({
+        found: true,
+        barcode: query.barcode,
+        ownerCode: query.ownerCode,
+        sourceSpec: entry.sourceSpec ?? null,
+        weightGrams: entry.weightGrams ?? null,
+        mappingStatus: result.mappingStatus ?? entry.mappingStatus ?? (result.product ? 'mapped' : null),
+        productName: entry.productName ?? result.product?.name ?? null,
+        productModel: entry.productModel ?? result.product?.model ?? null,
+        productCode: entry.productCode ?? result.product?.code ?? null,
+        productExternalCode: entry.productExternalCode ?? result.product?.externalCode ?? null,
+      }),
+    );
+  });
+
+  return router;
+}

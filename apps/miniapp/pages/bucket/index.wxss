@@ -1,0 +1,24 @@
+.pending-card .banner {
+  margin-top: 0;
+}
+
+.section-tip {
+  padding: 0 8rpx 12rpx;
+}
+
+.bucket-card {
+  border: 2rpx solid transparent;
+}
+
+.bucket-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.line-product {
+  font-size: var(--font-body);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+  word-break: break-all;
+}

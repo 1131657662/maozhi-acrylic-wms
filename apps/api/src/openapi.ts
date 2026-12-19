@@ -23,6 +23,7 @@ import { listPreferencesOperations } from './features/list-preferences/openapi.t
 import { auditOperations } from './features/audit/openapi.ts';
 import { scanWorkbenchOperations } from './features/scan-workbench/openapi.ts';
 import { workListOperations } from './features/work-list/openapi.ts';
+import { miniappReadOperations } from './features/miniapp/openapi.ts';
 import { shipmentOperations } from './features/shipments/openapi.ts';
 import { tripOperations } from './features/trips/openapi.ts';
 import { outboundChangeOperations } from './features/outbound/change-openapi.ts';
@@ -72,7 +73,7 @@ export interface Operation {
   body?: z.ZodType;
   query?: z.ZodType;
   rawBody?: boolean;
-  channel?: 'web' | 'pda' | 'miniapp' | 'any' | 'web-pda';
+  channel?: 'web' | 'pda' | 'miniapp' | 'any' | 'web-pda' | 'web-miniapp';
   idempotent?: boolean;
   responseMedia?: string | string[];
   successStatus?: number;
@@ -98,6 +99,7 @@ export const operations: Operation[] = [
   ...shipmentOperations,
   ...scanWorkbenchOperations,
   ...workListOperations,
+  ...miniappReadOperations,
   {
     method: 'post',
     path: '/outbound/{id}/scan-reopen',
@@ -215,7 +217,7 @@ export const operations: Operation[] = [
   {
     method: 'get',
     path: '/outbound',
-    summary: '出库列表；单号前缀筛选、服务端分页',
+    summary: '出库列表；单号前缀/状态与车号、收货方、货主、仓库可选组合筛选，服务端分页',
     query: listQuerySchema,
     response: listSchema,
     channel: 'any',
@@ -254,14 +256,14 @@ export const operations: Operation[] = [
     summary: '入库记录分页查询',
     query: inboundListQuerySchema,
     response: inboundListSchema,
-    channel: 'web',
+    channel: 'web-miniapp',
   },
   {
     method: 'get',
     path: '/inbound/{id}',
     summary: '入库单详情及商品总重量',
     response: inboundReceiptSchema,
-    channel: 'web',
+    channel: 'web-miniapp',
   },
   {
     method: 'post',

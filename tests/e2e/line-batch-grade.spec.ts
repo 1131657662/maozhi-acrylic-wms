@@ -211,16 +211,18 @@ test('新建出库计划：行批次/等级/按件重随建单提交', async ({ 
 
   const group = page.locator('.receipt-line-group').first();
   const batchSelect = group.getByLabel('批次', { exact: true });
-  // 等级依附批次：未选批次时等级禁用。
-  await expect(group.getByLabel('等级', { exact: true })).toBeDisabled();
+  const grade = group.getByLabel('等级', { exact: true });
+  // P13-WX D3：出库计划行批次/等级是独立限制，未选批次（批次不限）时等级也可填；选批次不清空已填等级。
+  await expect(grade).toBeEnabled();
   await expect(batchSelect).toBeEnabled();
+  await grade.fill('协议品');
+  await grade.press('Tab');
   await batchSelect.click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: batch.batchNo })
     .click();
-  await group.getByLabel('等级', { exact: true }).fill('协议品');
-  await group.getByLabel('等级', { exact: true }).press('Tab');
+  await expect(grade).toHaveValue('协议品');
   await group.getByText('按件重', { exact: true }).click();
   await expectNoPageOverflow(page);
 
@@ -250,23 +252,18 @@ test('出库计划行编辑：切换批次/等级/计量模式后保存并在详
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `出库行批次-${suffix}`);
-  const batch = await createBatch(page, product.id, `C-${suffix}`);
   const secondBatch = await createBatch(page, product.id, `C2-${suffix}`);
   const order = await createPlan(page, product.id);
 
   await page.goto(`/outbound/${order.id}/edit`);
   const group = page.locator('.receipt-line-group').first();
   const batchSelect = group.getByLabel('批次', { exact: true });
-  // 新建计划初始无批次：等级禁用；选择批次后才可填。
-  await expect(group.getByLabel('等级', { exact: true })).toBeDisabled();
+  // P13-WX D3：出库计划行无批次（批次不限）时等级可独立填写并保存。
+  const grade = group.getByLabel('等级', { exact: true });
+  await expect(grade).toBeEnabled();
   await expect(batchSelect).toBeEnabled();
-  await batchSelect.click();
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: batch.batchNo })
-    .click();
-  await group.getByLabel('等级', { exact: true }).fill('合格品');
-  await group.getByLabel('等级', { exact: true }).press('Tab');
+  await grade.fill('合格品');
+  await grade.press('Tab');
   await group.getByText('按件重', { exact: true }).click();
   await expectNoPageOverflow(page);
 
@@ -280,28 +277,27 @@ test('出库计划行编辑：切换批次/等级/计量模式后保存并在详
   expect(updated.request().postDataJSON().plan.lines).toEqual([
     expect.objectContaining({
       id: order.lines[0]!.id,
-      batchId: batch.id,
+      batchId: null,
       grade: '合格品',
       measureMode: 'piece_weight',
     }),
   ]);
   await expect(page).toHaveURL(`/outbound/${order.id}`);
-  await expect(page.getByText(`批次 ${batch.batchNo} · 等级 合格品 · 按件重`, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(`等级 合格品 · 按件重`, { exact: true }).first()).toBeVisible();
   await expectNoPageOverflow(page);
 
-  // 既有等级行：编辑页 hydrate 回显 batch+grade；切换批次 → 等级清空 → 保存必须写入 grade=null。
+  // 既有仅等级行：编辑页 hydrate 回显等级；选择批次不清空等级（两维度独立）→ 保存写入实际批次+等级。
   await page.goto(`/outbound/${order.id}/edit`);
   const switchedGroup = page.locator('.receipt-line-group').first();
   const switchedBatch = switchedGroup.getByLabel('批次', { exact: true });
   const switchedGrade = switchedGroup.getByLabel('等级', { exact: true });
-  await expect(switchedGroup.locator('.line-batch-select')).toContainText(batch.batchNo);
   await expect(switchedGrade).toHaveValue('合格品');
   await switchedBatch.click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
     .filter({ hasText: secondBatch.batchNo })
     .click();
-  await expect(switchedGrade).toHaveValue('');
+  await expect(switchedGrade).toHaveValue('合格品');
   const switchedSaved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PATCH' && new URL(response.url()).pathname === `/api/v1/outbound/${order.id}`,
@@ -311,15 +307,15 @@ test('出库计划行编辑：切换批次/等级/计量模式后保存并在详
   expect(switchedResponse.ok()).toBe(true);
   const switchedLine = switchedResponse.request().postDataJSON().plan.lines[0];
   expect(switchedLine).toEqual(
-    expect.objectContaining({ id: order.lines[0]!.id, batchId: secondBatch.id, grade: null }),
+    expect.objectContaining({ id: order.lines[0]!.id, batchId: secondBatch.id, grade: '合格品' }),
   );
-  expect('grade' in switchedLine).toBe(true);
   await expect(page).toHaveURL(`/outbound/${order.id}`);
-  await expect(page.getByText(`批次 ${secondBatch.batchNo} · 按件重`, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(`等级 合格品`, { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText(`批次 ${secondBatch.batchNo} · 等级 合格品 · 按件重`, { exact: true }).first(),
+  ).toBeVisible();
   await expectNoPageOverflow(page);
   console.log(
     'P3_3A_OUTBOUND_UI',
-    JSON.stringify({ batchNo: batch.batchNo, grade: '合格品', switchedGrade: null, widths: [1440, 1280] }),
+    JSON.stringify({ gradeOnly: true, grade: '合格品', selectedBatch: secondBatch.batchNo, widths: [1440, 1280] }),
   );
 });

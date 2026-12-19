@@ -7,11 +7,18 @@ import { objectCopy as object } from './object-copy';
 
 type ShipmentLine = ShipmentList['items'][number]['lines'][number];
 
+/** F-03：发货桶明细行键使用完整实际桶键（batchId + grade + 具体件重），同重不同批/级不串行。 */
+export function shipmentBucketKey(
+  bucket: Pick<ShipmentLine['buckets'][number], 'batchId' | 'grade' | 'pieceWeightGrams'>,
+): string {
+  return JSON.stringify([bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams]);
+}
+
 function BucketDetail({ line }: { line: ShipmentLine }) {
   return (
     <Table
       size="small"
-      rowKey="pieceWeightGrams"
+      rowKey={(bucket) => shipmentBucketKey(bucket)}
       dataSource={line.buckets}
       pagination={false}
       data-testid="shipment-bucket-table"

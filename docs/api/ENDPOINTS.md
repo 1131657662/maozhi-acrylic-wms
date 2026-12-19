@@ -43,7 +43,7 @@
 | GET | /api/v1/stock/as-of/export-preview | web | P19 截止库存导出预览（只读、不生成文件、不写审计）：返回布局/文件名/行数/货主数/仓库数/商品数/货主明细/有效范围/口径/versionToken/上海生成时刻；新增服务端全量分组三工作表预览 previews（对账汇总/商品汇总/分仓明细：每表前 5 行+分组总数+合计行，含第 201 行同款，不依赖前端 200 行）；带 versionToken 也校验 409；>5 货主给 bulkNotice；单家预览仅本次下载；非法 cells 422；P20（N08，P20-24 澄清）：as-of cells 仅 owner+warehouse+product 精确组合（旧三元组兼容），携带扩展维度/未知额外键/未知或不可库存主数据 → 422 STOCK_AS_OF_CELLS_INVALID |
 | GET | /api/v1/stock/as-of/export | web | 导出处库存 XLSX/CSV：同一筛选全部行（忽略分页）+ 合计；layout=reconciliation 默认三工作表（对账汇总/商品汇总/分仓明细，每表注明截止日与有效范围、业务编码文本/包数整数/吨数四位；P19 冻结表头第 8 行、长名称/型号换行与行高、表头/合计加粗+底纹；静态值无公式/无表对象/无仓库块），layout=legacy 保留旧 8 列单表（表头第 1 行冻结）；CSV 固定 8 列明细+合计；单货主先过滤再生成；versionToken 不一致 409 STOCK_AS_OF_STALE；非法 cells 422；超限 422；不含内部编码/UUID；P20（N08，P20-24 澄清）：as-of cells 仅 owner+warehouse+product 精确组合（旧三元组兼容），携带扩展维度/未知额外键/未知或不可库存主数据 → 422 STOCK_AS_OF_CELLS_INVALID |
 | GET | /api/v1/stock/as-of/model-options | web | P19 截止型号候选（只读）：按截止日（默认上海今天，未来 422）/货主/仓库/层/basis 返回实际有记录商品（含仅待确认并标注 pendingOnly）；字段含型号/品名/业务编码（受字段权限）/包/吨/仓库数/货主；与关账快照/按流水重算同源同快照；关键词与综合搜索共用归一化/字段权限；分页 pageSize≤200；选择后按精确 productCodes 查询截止 |
-| GET | /api/v1/stock/buckets | web | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
+| GET | /api/v1/stock/buckets | web-miniapp | 件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示 |
 | POST | /api/v1/stock/bucket-adjustments | web | 桶级手工调整：只调已有实桶件数，货主为桶键必需定位项；不跨货主/不新建桶键/不写聚合层 |
 | GET | /api/v1/stock/bucket-switch/cells | web | 可切 live 聚合库存列表（del=0）：expected 包/克重、可重建提示、切换运行与盘点暂停状态 |
 | POST | /api/v1/stock/bucket-switch/preview | web | 切换只读预检：expected、aggregate 水位、候选桶键、对账差额与阻断原因；不写库 |
@@ -82,10 +82,13 @@
 | GET | /api/v1/outbound/{id}/work-list | any | 读取当前作业清单：有效项、撤回/替换项与变更历史；三端共用，不扣库存 |
 | GET | /api/v1/outbound/{id}/work-sessions/{sessionId} | any | 按作业次读取清单快照（重开核对） |
 | POST | /api/v1/outbound/{id}/work-sessions | any | 新建或继续本次作业清单；newAttempt=true 结束当前次并开下一作业次 |
-| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items | any | 登记一个作业项（条码或具体件重+件数）；重传原扫码 UUID 不复活 |
+| POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items | any | 登记一个作业项（条码或具体件重+件数）；仅无条码 select 可带实际桶 bucket 并由服务端按 D3 重验写入实际来源；同 clientKey 不同正文 409 CLIENT_KEY_CONFLICT；重传原扫码 UUID 不复活 |
 | DELETE | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId} | any | 撤回作业项并保留痕迹；链接的扫码记录同时写撤回人/时间 |
 | POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/items/{itemId}/replace | any | 换包：同一事务撤回原项并加入新项，保留替换关系 |
 | POST | /api/v1/outbound/{id}/work-sessions/{sessionId}/save | any | 整单保存：版本不符 409，任一操作失败整次回滚，返回清单新版本 |
+| GET | /api/v1/miniapp/me | miniapp | 小程序账号读取：用户名/显示名/角色/绑定状态与最近登录；不返回 OpenID、appid 或令牌 |
+| GET | /api/v1/miniapp/work-history | miniapp | 我的作业/回执：当前账号 recorded_by 的作业项，服务端状态/时间/待核对原因，分页只读；不新建表 |
+| GET | /api/v1/miniapp/catalog-lookup | miniapp | 独立条码资料查询：必填货主，当前货主当前发布目录单码；最小字段，无内部 UUID/来源组键 |
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |
@@ -355,13 +358,13 @@
 | POST | /api/v1/auth/login | 公开 | 单用户登录；web 使用 HttpOnly Cookie，其他端返回 Bearer |
 | GET | /api/v1/auth/me | any | 当前会话 |
 | POST | /api/v1/auth/logout | any | 撤销当前会话 |
-| GET | /api/v1/outbound | any | 出库列表；单号前缀筛选、服务端分页 |
+| GET | /api/v1/outbound | any | 出库列表；单号前缀/状态与车号、收货方、货主、仓库可选组合筛选，服务端分页 |
 | POST | /api/v1/outbound | web | 创建待扫码出库计划；不预占库存 |
 | PATCH | /api/v1/outbound/{id} | web | 本地 open 计划仅修改车号/备注；保留明细行 ID，已下发或已扫码同样禁止改明细 |
 | GET | /api/v1/outbound/{id} | any | 出库详情与逐包实重（Web 含建单人与历史标识） |
 | POST | /api/v1/outbound/{id}/confirm | web | shipments 的兼容别名；本次实发扣库，发满自动结单，未发满为部分发货 |
-| GET | /api/v1/inbound | web | 入库记录分页查询 |
-| GET | /api/v1/inbound/{id} | web | 入库单详情及商品总重量 |
+| GET | /api/v1/inbound | web-miniapp | 入库记录分页查询 |
+| GET | /api/v1/inbound/{id} | web-miniapp | 入库单详情及商品总重量 |
 | POST | /api/v1/inbound | web | 创建待确认入库单；包数、总吨数独立记录，不增加库存 |
 | GET | /api/v1/scan/plans | any | PDA 计划列表 |
 | GET | /api/v1/scan/plans/{id} | any | 扫码计划及事实摘要 |

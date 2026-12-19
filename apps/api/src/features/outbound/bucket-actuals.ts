@@ -19,10 +19,6 @@ function normalizeGrade(grade: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-function same(value: string | null, expected: string | null): boolean {
-  return value === expected;
-}
-
 /** 一次确认所需的服务端行身份：计量模式 + 商品 UUID + 行批次/等级（仓库/货主来自单头）。 */
 export async function outboundBucketLineMeta(
   db: Database,
@@ -51,7 +47,8 @@ export async function outboundBucketLineMeta(
 }
 
 /**
- * P3-3b2a 确认校验：件重行必须按行批次/等级选具体桶，合计与行实发一致；
+ * P13-WX D3 确认校验：件重行必须选具体实桶，合计与行实发一致；
+ * 计划行明确指定的批次/等级必须精确相等，未指定（null/空）的维度通配（不是“只选未分批/未分级”）；
  * 包/吨行不得带桶。失败抛中文 422，事务由调用方回滚（零写入）。
  */
 export function validateBucketActuals(
@@ -81,8 +78,13 @@ export function validateBucketActuals(
     for (const bucket of line.buckets) {
       const batchId = bucket.batchId ?? null;
       const grade = normalizeGrade(bucket.grade);
-      if (!same(batchId, row.batchId) || !same(grade, row.grade))
-        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级与该行计划不一致', 422);
+      // 实际桶数据不变量：无批号 → 等级必为空；客户端不得自报“无批号有等级”。
+      if (batchId === null && grade !== null)
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级组合无效', 422);
+      if (row.batchId != null && batchId !== row.batchId)
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次与该行计划限制不一致', 422);
+      if (row.grade != null && grade !== row.grade)
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的等级与该行计划限制不一致', 422);
       const key = `${batchId ?? ''}\u0000${grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
       if (keys.has(key)) throw new AppError('BUCKET_KEY_INVALID', '同一行内不能重复选择同一个件重桶', 422);
       keys.add(key);

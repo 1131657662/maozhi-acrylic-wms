@@ -105,7 +105,10 @@ async function enterShipment(page: Page) {
 }
 
 async function fillBucket(page: Page, index: number, kilograms: string, pieces: number) {
-  await page.getByRole('spinbutton', { name: `本次件数 ${index} ${kilograms}`, exact: true }).fill(String(pieces));
+  // P13-WX F-11a：可访问名称在“本次件数 行序 件重”后追加实际桶自身的批号/等级以区分同重桶；
+  // 仍按前缀定位该行该件重的桶输入，既有填写策略不变。
+  const name = new RegExp(`^本次件数 ${index} ${kilograms.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: |$)`);
+  await page.getByRole('spinbutton', { name }).fill(String(pieces));
 }
 
 async function confirmShipment(page: Page) {
@@ -402,7 +405,7 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
     expect((await response).status()).toBe(409);
     await expect(dialog).toContainText('本次发货未保存：可用件重桶或单据已变化，当前填写已保留');
     // 输入保留：306 的本次件数仍在，未生成发货记录。
-    await expect(page.getByRole('spinbutton', { name: '本次件数 1 306', exact: true })).toHaveValue('1');
+    await expect(page.getByRole('spinbutton', { name: /^本次件数 1 306(?: |$)/ })).toHaveValue('1');
     expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
     const untouched = await db.get(
       `SELECT pieces FROM stock_buckets WHERE product_id=? AND piece_weight_grams=305500 AND is_shadow=0`,

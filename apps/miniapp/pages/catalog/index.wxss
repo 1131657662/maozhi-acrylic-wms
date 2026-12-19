@@ -1,0 +1,24 @@
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 16rpx;
+  background: var(--color-info-soft);
+  border-radius: var(--radius-card);
+}
+
+.picker-row .text-small {
+  width: 100rpx;
+  flex-shrink: 0;
+}
+
+.picker-row .field-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-arrow {
+  font-size: var(--font-desc);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}

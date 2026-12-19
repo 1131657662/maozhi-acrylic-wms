@@ -11,7 +11,7 @@ export interface CorrectionLineFormValues {
   /** 按包/吨行的更正后包数与吨数；按件重行由桶件数汇总，不再单独填写。 */
   packages?: number;
   weightTonnes?: number;
-  /** 按件重行：桶键（具体件重克数）→ 更正后绝对件数。 */
+  /** 按件重行：完整实际桶键（batchId + grade + 具体件重）→ 更正后绝对件数。 */
   bucketPieces?: Record<string, number | null>;
 }
 export interface CorrectionFormValues {
@@ -26,6 +26,11 @@ const text = {
   correctionBuckets: '件重桶更正',
   correctionBucketsHint: '按原桶键填写更正后件数；未列出的原桶键按 0 件处理。不得换桶或改具体件重，要换桶请撤销重录。',
   pieceWeight: '具体件重',
+  batch: '批次',
+  grade: '等级',
+  bucketBatched: '已分批',
+  bucketUnbatched: '未分批',
+  bucketUngraded: '未分级',
   originalPieces: '原单件数',
   effectivePieces: '当前有效件数',
   afterPieces: '更正后件数',
@@ -36,6 +41,32 @@ const text = {
   afterTonnes: '更正后吨数',
   delta: '本次差额',
 };
+
+/**
+ * F-03：件重桶表单/表格键必须包含实际 bucketId、grade 与具体件重（与 D3 完整桶键一致）；
+ * 仅用 pieceWeightGrams 会让同重不同批/级的桶互相串值。用 JSON 数组避免分隔符碰撞。
+ */
+export function correctionBucketKey(
+  bucket: Pick<CorrectionBucket, 'batchId' | 'grade' | 'pieceWeightGrams'>,
+): string {
+  return JSON.stringify([bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams]);
+}
+
+/** 更正接口的桶摘要只带 batchId/grade（无 batchNo）；界面不显示 UUID，以已分批/未分批与等级区分桶。 */
+export function correctionBucketBatchText(bucket: Pick<CorrectionBucket, 'batchId'>): string {
+  return bucket.batchId ? text.bucketBatched : text.bucketUnbatched;
+}
+
+export function correctionBucketGradeText(bucket: Pick<CorrectionBucket, 'grade'>): string {
+  return bucket.grade || text.bucketUngraded;
+}
+
+/** 可访问名称保留原有「具体件重 + 更正后件数」前缀，并补充桶自身批次/等级以区分同重桶。 */
+export function correctionBucketInputLabel(
+  bucket: Pick<CorrectionBucket, 'batchId' | 'grade' | 'pieceWeightGrams'>,
+): string {
+  return `${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces} ${correctionBucketBatchText(bucket)} ${correctionBucketGradeText(bucket)}`;
+}
 
 export function selectedCorrectionLine(line: CorrectionLine, shipmentLineId?: string) {
   const shipment = line.shipments?.find((sh) => sh.shipmentLineId === shipmentLineId);
@@ -68,7 +99,7 @@ export function correctionTotals(
     const values = input.bucketPieces ?? {};
     return correctionBuckets(line, input.shipmentLineId).reduce(
       (total, bucket) => {
-        const pieces = pieceCount(values[String(bucket.pieceWeightGrams)]);
+        const pieces = pieceCount(values[correctionBucketKey(bucket)]);
         return {
           packages: total.packages + pieces,
           weightGrams: total.weightGrams + pieces * bucket.pieceWeightGrams,
@@ -85,7 +116,7 @@ export function correctionTotals(
 
 /** 件重行的初始桶件数：取所选批次当前有效件数，未列出的桶按 0。 */
 export function bucketPiecesOf(buckets: CorrectionBucket[]): Record<string, number> {
-  return Object.fromEntries(buckets.map((bucket) => [String(bucket.pieceWeightGrams), bucket.effective.packages]));
+  return Object.fromEntries(buckets.map((bucket) => [correctionBucketKey(bucket), bucket.effective.packages]));
 }
 
 export function CorrectionLineFields({ line, index }: { line: CorrectionLine; index: number }) {
@@ -146,11 +177,19 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionLine; in
             <Typography.Text type="secondary">{text.correctionBucketsHint}</Typography.Text>
             <Table<CorrectionBucket>
               size="small"
-              rowKey="pieceWeightGrams"
+              rowKey={(bucket) => correctionBucketKey(bucket)}
               dataSource={buckets}
               pagination={false}
               data-testid="correction-buckets"
               columns={[
+                {
+                  title: text.batch,
+                  render: (_, bucket) => correctionBucketBatchText(bucket),
+                },
+                {
+                  title: text.grade,
+                  render: (_, bucket) => correctionBucketGradeText(bucket),
+                },
                 {
                   title: text.pieceWeight,
                   align: 'right',
@@ -163,12 +202,12 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionLine; in
                   width: 150,
                   render: (_, bucket) => (
                     <Form.Item
-                      name={['lines', index, 'bucketPieces', String(bucket.pieceWeightGrams)]}
+                      name={['lines', index, 'bucketPieces', correctionBucketKey(bucket)]}
                       noStyle
                       rules={[{ required: true, message: text.afterPieces }]}
                     >
                       <InputNumber
-                        aria-label={`${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces}`}
+                        aria-label={correctionBucketInputLabel(bucket)}
                         min={0}
                         max={1_000_000}
                         precision={0}

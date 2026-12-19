@@ -92,7 +92,8 @@ export async function itemInput(
     unitWeightGrams: body.unitWeightGrams ?? null,
     pieceCount: body.pieceCount ?? 1,
     scanFactId: null,
-    entryMethod: body.barcode ? 'manual' : 'select',
+    // P13-WX D3：无条码自由手输单件净重不再标成“选实际库存桶”（select 必须带 bucket）。
+    entryMethod: 'manual',
     clientKey: body.clientKey ?? crypto.randomUUID(),
   };
 }

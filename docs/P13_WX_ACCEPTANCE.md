@@ -1,12 +1,12 @@
 # P13-WX 微信小程序验收矩阵（WX-0 建立）
 
-> 状态：**WX-0 文档与合同已建立并获用户确认；实现已开始；测试/构建/模拟器/真机验收未开始**。本文件中的“待实现/待验证/阻塞”不是通过。
+> 状态：**WX-0 文档与合同已获用户确认；WX-1…WX-6 已实现；独立第二轮定向复审 pass（`.local/evidence/p13-wx/verify-report-r2.md`）；完整 L3/模拟器/真机/生产验收未开始**。本文件的“待实现/待验证/阻塞”不是通过。
 > 基线：`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`；分支 `codex/P13-WX`；worktree `.local/p13-wx-work`。
-> 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-10、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
+> 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-11、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
 
 ## 1. 证据与判定边界
 
-- 状态只取：**WX-0 已交付（文档） / 待实现 / 待验证 / 阻塞 / 不通过 / 通过（仅在有证据时）**；本文件当前不写实现/验收/真机通过。
+- 状态只取：**WX-0 已交付（文档） / 待实现 / 待验证 / 阻塞 / 不通过 / 通过（仅在有证据时）**；当前证据只到第二轮定向复审，**不写完整验收/真机/L3 通过**。
 - 四类结论分开：代码完成、构建通过、模拟器验证、实体设备/现场验收；后一者不得由前者代替。
 - 模拟器（微信开发者工具）**仅**证明 320×568、390×844 逻辑视口下的界面/交互/状态；真机（iOS/Android 微信）另需真实 appid、开发/体验环境、HTTPS 域名、平台材料、设备与账号。D6 材料未提供 → 登录真机联调与真机验收**阻塞**。
 - `touristappid` 只支持本地模拟器开发，不证明 `wx.login` code2Session、真实设备相机、安全区、软键盘或文件分享；不得用模拟登录/假 OpenID 声称完成 D1。
@@ -17,11 +17,22 @@
 
 | ID | 判据 | 状态/证据 |
 |---|---|---|
-| WX0-01 | 用户 D1–D7 写入生效 P13-WX 规格、`DECISION_LOG`、验收矩阵、`IMPLEMENTATION_PLAN` | **已交付（docs-only）**：`P13_WX_SPEC.md`、`P13_WX_ACCEPTANCE.md`、`DECISION_LOG` P13WX-1…9、`IMPLEMENTATION_PLAN` P13-WX；待用户确认 |
+| WX0-01 | 用户 D1–D7 写入生效 P13-WX 规格、`DECISION_LOG`、验收矩阵、`IMPLEMENTATION_PLAN` | **已交付并经用户确认**：`P13_WX_SPEC.md`、`P13_WX_ACCEPTANCE.md`、`DECISION_LOG` P13WX-1…11（含 WX-0 复核与 P13WX-11）、`IMPLEMENTATION_PLAN` P13-WX |
 | WX0-02 | 受影响的生效规格与旧文档注明取代/解冻/待补，保留历史不删 | **已交付（docs-only）**：`DEVICE_ENDPOINT_SPEC`/`OUTBOUND_FACT_SPEC`/`P24_SPEC` P13-WX 注记；`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻说明；旧 `WECHAT_MINIAPP_*` 指向新规格 |
-| WX0-03 | WX-0 不改产品代码、测试、迁移、部署配置；独立 worktree/分支；不混入四组候选 | **待复核**：本轮仅修改 docs；`git diff` 范围核对；`codex/P13-WX`、`.local/p13-wx-work`；不合并/不推送 |
-| WX0-04 | API 渠道、请求字段、权限、幂等、错误/超时与未知结果恢复合同已静态核对；缺口逐项列待补 | **已交付（静态核对）**：见 `P13_WX_SPEC` §2–§6；未运行测试 |
+| WX0-03 | WX-0 不改产品代码、测试、迁移、部署配置；独立 worktree/分支；不混入四组候选 | **WX-0 时通过；后续实现阶段按独立合同改动**：`codex/P13-WX` 独立 worktree；无四组候选改动；不合并/不推送 |
+| WX0-04 | API 渠道、请求字段、权限、幂等、错误/超时与未知结果恢复合同已静态核对；缺口逐项列待补 | **已交付（静态核对）→ 实现后复验**：见 `P13_WX_SPEC` §2–§6 与 §2.1 |
 | WX0-05 | D6 阻塞项（真实 appid/环境/平台材料/真机）登记，不用模拟冒充 | **已登记阻塞** |
+
+### 2.1 实施与独立复审状态（2026-12-19，非 L3/验收）
+
+以下 §3–§6 保留 WX-0 建立的判据原文；其“待实现/待验证”状态是 WX-0 建立时值，**当前实施状态以本节和 §8 为准**（未逐行重写每行状态列）。
+
+- **实现**：WX-1…WX-6 已在 `.local/p13-wx-work` 的 `codex/P13-WX` 实现（提交见该分支 git 历史；未推送）：原生四 tab 壳、P12-4 `wx.login`/绑定/解绑/过期/退出流程、发货列表/详情与四类数量标签、work-list 扫码/手输/选件重/恢复、D3 实际桶与 Web 确认一致、库存/入库/查码只读、我的/作业回执；文件能力按 B9 阻塞显示、不模拟。
+- **独立复审**：verifier 第二轮定向复审 **pass**（首轮 F-01…F-09/F-11 关闭；F-10 残余登记）。证据 `.local/evidence/p13-wx/verify-report-r2.md`、`.local/p13-wx-test-ledger.md`。定向数字：p13 API 5/5、line-batch-grade 系列 16/16、miniapp.test.ts 1/1、Web 7/7、miniapp node 73/73、work-list/outbound-buckets/p24-scan-offline 23/23、抽样迁移 5/5；API/Web typecheck 0，OpenAPI 字节一致。
+- **P13WX-11 / 迁移 063**：仅放宽 `outbound_lines` 的等级依附批次约束，出库计划 API/Web 可真实创建“仅指定等级”行；inbound 仍拒绝；迁移 up/down/守卫/登记、迁移链测试通过；无测试 `DROP CHECK` 绕过。迁移现在 **126 文件/63 组/最新 063**。
+- **残余（low，不阻断定向复审）**：R2 L-R2-01 无 miniapp 独立货主名录（F-10 已登记，页面用真实数据加载更多，不足以覆盖从未出现的货主）；L-R2-02 更正可访问名在同重同等级不同 batchId 时相同，但表单键/rowKey/提交用完整 JSON 键不串值（摘要契约无 batchNo）。
+- **构建**：captain 在本 worktree 执行 `npm run build`（`tsc` typecheck + Web build）**exit 0 通过**，日志 `.local/evidence/p13-wx/captain-build.log`（在 worktree 的 `.local`）；这不等于小程序模拟器/真机验证。
+- **未执行/阻塞**：完整 `npm run test`、完整 `npm run test:e2e`/单 spec E2E、微信开发者工具 320×568/390×844 模拟器、iOS/Android 真机/生产、迁移应用、L3、merge/push。D6 appid/平台材料与 B9 文件仍阻塞；不得将定向复审 pass 写成 L3/验收/真机通过。
 
 ## 3. WX-1 账号、P12-4 与原生外壳
 
@@ -58,7 +69,7 @@
 | WX4-A02 | `bucket-options` 返回实际桶 batchId/batchNo/grade/pieceWeightGrams/pieces；`id` 用完整实际桶键；读取只读、不锁不预留；miniapp 用例通过 | 待实现/待验证 |
 | WX4-A03 | work-item 接收并服务端校验 `select` 的实际桶对象（batchId/grade/pieceWeightGrams）→只接受当前仓库/货主/商品/正库存/满足 D3 约束的桶；成功写实际来源到作业项快照；不合省 422/409；无 barcode+select 不走自由 `unitWeightGrams` 自报为有效 | 待实现/待验证；当前契约缺实际桶字段、服务端仅检查 measureMode |
 | WX4-A04 | Web 确认与选择器同规则：逐桶 D3 校验；展示各桶自身批号/等级；表单键不能只用 `pieceWeightGrams`（跨批同重不碰撞）；提交实际桶 batch/grade；Web 确认继续按实际桶扣减；候选读取后库存变化不预留，确认事务重验余额 | 待实现/待 E2E/API 测试 |
-| WX4-A05 | D3 正/负验收：批号/等级空、仅指定批号、仅指定等级、两项都指定；两批多等级、同重不同批/等级；确认前指纹不变；确认后按实际桶扣减；显式只选未分批/未分级不在本批新增、不得由留空推断 | 待实现/待测试 |
+| WX4-A05 | D3 正/负验收：批号/等级空、仅指定批号、仅指定等级、两项都指定；两批多等级、同重不同批/等级；确认前指纹不变；确认后按实际桶扣减；显式只选未分批/未分级不在本批新增、不得由留空推断 | **已实现，R2 定向通过**（含迁移 063 仅指定等级真实出库计划行；inbound 仍受限） |
 | WX4-A06 | 扫码/手输预填不复制计划行 batch/grade 当实物信息，不视为实际桶；Web 确认必须选择实际件重库存并按计划已填批号/等级过滤候选和校验；找不到符合限制的实际库存→拒绝确认、保留记录并提示核对；选件重实际桶与扫码预填口径不混 | 待实现/待测试；当前代码缺口未修 |
 
 ## 6. WX-5 本趟复核与只读页面、WX-6 我的
@@ -113,15 +124,20 @@
 |---|---|---|
 | 正式 appid / 开发体验环境 / 平台材料 | **阻塞** | 影响真实 `wx.login`、真机登录/相机/分享验收；WX-0 继续 |
 | B9 正式 PDF/Excel 文件接口 | **阻塞** | 文件能力保留；等 B9 稳定后另立对接合同；不模拟/不借用 B9 分支 |
-| D3 候选/作业项/Web 确认实现与测试 | **待实现** | 本规格 §3.5 已定；当前代码缺口未修 |
-| `GET /miniapp/me`、`/miniapp/work-history`、`catalog-lookup` | **待补接口** | 需 WX 合同/实现/权限/分页/错误测试 |
-| `/stock/buckets`、`/inbound(GET)` miniapp 渠道 | **待补渠道** | 最小只读扩展；Web 原行为保持 |
-| 列表组合筛选、数量字段/估算 | **待补/待实现** | `GET /outbound` 当前仅单号前缀；数量标签来源见 `P13_WX_SPEC` §1.6；估算无经确认服务端来源不推算、不显示数字、不标实际/计划 |
-| 扫码/手输预填与批号/等级 | **规则已确认，实现待补** | 扫码经服务端核实商品+行可作装车预填；条码无批号/等级不得复制计划行值当实物或视为已选实际桶；Web 确认必须选实际件重库存并按计划过滤/校验，不符合时拒绝确认、保留记录提示核对（`P13_WX_SPEC` §3.5.5/WX4-A06） |
-| 只选未分批/未分级显式选项 | **未实现** | 当前模型无显式字段；留空不得当 only-none；需要时另立字段/契约/Web/迁移 |
-| 真机/现场/生产验收 | **未执行/阻塞** | 不能以模拟器/开发完成代替 |
+| D3 候选/作业项/Web 确认实现与测试 | **已实现，R2 定向通过** | 实际桶候选/保存/替换/Web 确认同规则；WX4-A01…A06；含 063 仅等级计划行（见下） |
+| 仅指定等级出库计划行（P13WX-11） | **已实现，R2 定向通过** | 迁移 063 只放宽 outbound_lines；inbound 仍受限；真实 API 创建仅等级行，已移除 DROP CHECK 绕过；迁移链/up/down/守卫通过 |
+| `GET /miniapp/me`、`/miniapp/work-history`、`catalog-lookup` | **已实现，R2 定向通过** | 需保持权限/分页/最小字段测试；当前已验证 |
+| `/stock/buckets`、`/inbound(GET)` miniapp 渠道 | **已实现，R2 定向通过** | Web 原行为保持，pda 仍 403，写/确认仍 web-only |
+| 列表组合筛选、数量字段/估算 | **已实现，R2 定向通过** | `GET /outbound` 已加 vehicle/customer/owner/warehouse；四类标签来源见 `P13_WX_SPEC` §1.6；估算无来源不推算、不显示数字、不标实际/计划 |
+| 扫码/手输预填与批号/等级 | **已实现，R2 定向通过** | 扫码经服务端核实商品+行可作装车预填；条码无批号/等级不复制计划行值当实物或视为已选实际桶；Web 确认选择实际件重库存并按计划过滤/校验，不符合时拒绝确认、保留记录提示核对（`P13_WX_SPEC` §3.5.5/WX4-A06） |
+| 只选未分批/未分级显式选项 | **未实现（本批不新增）** | 当前模型无显式字段；留空不得当 only-none；需要时另立字段/契约/Web/迁移 |
+| 独立货主名录候选 | **残余 low（L-R2-01/F-10）** | 页面已从真实 `/stock/buckets`、`/outbound` 加载更多真实货主；从未出现在库存/出库记录中的货主仍无法自动发现，不伪造名录 |
+| 更正可访问名同重同等级不同 batchId | **残余 low（L-R2-02）** | 表单键/rowKey/提交用完整 JSON 桶键不串值；摘要契约无 batchNo，可访问名可能相同；实际批号文本仅在发货记录可见 |
+| 模拟器 320×568/390×844、完整 L3 | **未执行** | 不得以定向复审/实现完成代替；captain 已在最终态运行 `npm run build` exit 0（`.local/evidence/p13-wx/captain-build.log`，worktree `.local`），L3 未执行 |
+| 真机/现场/生产验收 | **未执行/阻塞** | appid/环境/平台材料未提供；不能以模拟器/开发完成代替 |
 
 ## 9. 修订记录
 
 - 2026-12-19 WX-0：建立验收矩阵；纳入 D1–D7、接口/渠道/权限/错误恢复合同与待补/阻塞项；未改产品/测试/迁移，未跑测试/构建/模拟器/真机/生产。
 - 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 P13WX-10；更新 WX2-A03/WX3-A01/WX3-A04/WX4-A05/WX4-A06/§8：扫码/手输预填不伪造批号/等级、Web 确认实际桶限制、clientKey 正文冲突、数量标签来源与估算不推算。
+- 2026-12-19 实施/复验：WX-1…WX-6 实现；首轮 verifier needs_revision findings F-01…F-11 修复；第二轮独立复审 **pass**；迁移 063 支持仅指定等级出库计划行（P13WX-11）；未跑完整 test/E2E、模拟器、真机、L3；验收未完成，不写通过。

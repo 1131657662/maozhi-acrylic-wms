@@ -1,0 +1,17 @@
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.result-line {
+  padding: 0 8rpx 12rpx;
+}
+
+.inbound-card {
+  padding-bottom: 12rpx;
+}
+
+.file-card {
+  margin-top: 24rpx;
+}

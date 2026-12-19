@@ -26,6 +26,7 @@ export const workOrderRowSchema = z.object({
 
 export const workLineRowSchema = z.object({
   id: z.string(),
+  productId: z.string(),
   productCode: z.string(),
   productName: z.string(),
   productModel: z.string().nullable(),
@@ -110,7 +111,7 @@ export const eventRowSchema = z.object({
 
 const orderSql = `SELECT id,order_no AS orderNo,status,owner_code AS ownerCode,owner_name_snapshot AS ownerName,
   warehouse_code AS warehouseCode,customer_name AS customerName,source_id AS sourceId FROM outbound_orders`;
-const lineSql = `SELECT id,product_code AS productCode,product_name AS productName,
+const lineSql = `SELECT id,product_id AS productId,product_code AS productCode,product_name AS productName,
   product_model_snapshot AS productModel,contract_no AS contractNo,memo,batch_id AS batchId,batch_no_snapshot AS batchNo,
   NULLIF(grade,'') AS grade,measure_mode AS measureMode,planned_packages AS plannedPackages,
   planned_weight_tonnes AS plannedWeightGrams,line_position AS linePosition FROM outbound_lines`;

@@ -7,7 +7,7 @@ import { masterRouter } from './features/master-data/router.ts';
 import { stockDisplayPlanRouter } from './features/master-data/display-plan-router.ts';
 import { outboundPlanController } from './features/outbound/plan-controller.ts';
 import { stockRows, auditRows } from './features/outbound/read-models.ts';
-import { ok, requireAuth, requireChannel, requireRole } from './middleware/http.ts';
+import { ok, requireAuth, requireChannel, requireRole, requireWebOrMiniapp } from './middleware/http.ts';
 import { journalQuerySchema } from '@wms/contracts';
 import { numberingController } from './features/document-numbering/controller.ts';
 import { journalRows } from './features/stock/journal.ts';
@@ -102,8 +102,9 @@ export function businessRouter(db: Database, origins: string[], catalogPublishEn
   router.post('/outbound', requireChannel('web', origins), outboundPlans.create);
   router.patch('/outbound/:id', requireChannel('web', origins), outboundPlans.edit);
   router.post('/outbound/:id/scan-reopen', requireChannel('web', origins), scan.reopen);
-  router.get('/inbound', requireChannel('web', origins), inbound.list);
-  router.get('/inbound/:id', requireChannel('web', origins), inbound.detail);
+  // P13-WX：入库只读 GET 对 miniapp 开放；pda 仍 403，创建/确认等写入口保持 web-only + 同源。
+  router.get('/inbound', requireWebOrMiniapp(origins), inbound.list);
+  router.get('/inbound/:id', requireWebOrMiniapp(origins), inbound.detail);
   router.post('/inbound', requireChannel('web', origins), inbound.create);
   router.post('/inbound/:id/confirm', requireChannel('web', origins), inbound.confirm);
   router.get('/scan/plans', outbound.list);

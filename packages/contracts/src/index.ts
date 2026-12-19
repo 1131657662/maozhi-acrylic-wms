@@ -6,6 +6,7 @@ import { scanSourceSchema, scanAttributionSchema, scanBarcodeSchema } from './sc
 import { customFieldsValueSchema } from './custom-fields.ts';
 import { accountRoleSchema } from './identity.ts';
 import { lineMeasureResponseShape } from './line-measure.ts';
+import { ownerCodesSchema } from './owner-filter.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './outbound-shipments.ts';
@@ -55,6 +56,7 @@ export * from './outbound-pending-items.ts';
 export * from './outbound-buckets.ts';
 export * from './line-measure.ts';
 export * from './work-list.ts';
+export * from './miniapp.ts';
 
 export const idSchema = z
   .string()
@@ -74,6 +76,11 @@ export const listQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
   status: statusSchema.optional(),
   keyword: z.string().max(50).default(''),
+  /** P13-WX：与 Web 列表同口径的可选组合筛选（全部可选、AND 组合；旧 keyword/status 保持）。 */
+  vehicle: z.string().trim().max(50).default(''),
+  customer: z.string().trim().max(50).default(''),
+  owner: ownerCodesSchema,
+  warehouse: z.string().trim().max(50).default(''),
 });
 export const lineSchema = z.object({
   id: idSchema,

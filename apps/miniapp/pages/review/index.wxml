@@ -1,0 +1,202 @@
+<view class="page safe-bottom">
+  <view wx:if="{{loading && !view}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在读取共享作业清单...</text></view>
+  </view>
+  <view wx:elif="{{error && !view}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+  <van-empty wx:elif="{{!view}}" description="暂无可显示的作业清单" />
+
+  <block wx:if="{{view}}">
+    <view wx:if="{{refreshing}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新清单...</text></view>
+    <view wx:if="{{error}}" class="banner banner-danger">
+      {{error}}
+      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+    </view>
+
+    <view wx:if="{{pendingNotice}}" class="card pending-card">
+      <view class="banner banner-warning mt-0">
+        <view class="banner-title">有一笔结果未确认的作业</view>
+        <view>{{pendingNotice.text}}。先读清单核对，必要时用原请求编号重试原请求；不会新造编号，也不会把未确认显示为成功。</view>
+      </view>
+      <view class="btn-row">
+        <van-button size="small" type="primary" class="btn-grow" loading="{{busyItemId === 'pending'}}" disabled="{{busyItemId === 'pending'}}" bind:click="verifyPending">核对清单结果</van-button>
+        <van-button size="small" class="btn-grow" loading="{{busyItemId === 'pending'}}" disabled="{{busyItemId === 'pending'}}" bind:click="retryPending">重试原请求</van-button>
+      </view>
+      <view class="btn-row">
+        <van-button size="small" plain block bind:click="dismissPending" disabled="{{busyItemId === 'pending'}}">已核对并关闭未确认提示</van-button>
+      </view>
+    </view>
+
+    <view wx:if="{{recoveryResult}}" class="banner banner-{{recoveryResult.tone}}">
+      <view class="banner-title">{{recoveryResult.title}}</view>
+      <view>{{recoveryResult.message}}</view>
+    </view>
+    <view wx:if="{{actionError}}" class="banner banner-danger">{{actionError}}</view>
+
+    <view class="card">
+      <view class="row-between">
+        <text class="title ellipsis grow">{{view.orderNo}}</text>
+        <text class="chip chip-{{view.statusTone}}">{{view.statusLabel}}</text>
+      </view>
+      <view class="description mt-8">{{view.customerName}} · 货主：{{view.ownerName}} · 仓库：{{view.warehouseName}}</view>
+      <view wx:if="{{view.sessionInfo}}" class="description">
+        {{view.sessionInfo.attemptText}} · {{view.sessionInfo.tripText}} · {{view.sessionInfo.statusLabel}} · 更新 {{view.sessionInfo.updatedAtText}}
+      </view>
+      <view wx:else class="description">尚未创建作业次</view>
+
+      <view class="metric-grid">
+        <view class="metric">
+          <view class="metric-label">计划量</view>
+          <view class="metric-value">{{view.metrics.plan.displayText}}</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">已登记作业量</view>
+          <view class="metric-value">{{view.metrics.registered.displayText}}</view>
+          <view class="metric-meta">当前有效作业清单汇总</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">尚未确认量</view>
+          <view class="metric-value">{{view.metrics.unconfirmed.displayText}}</view>
+          <view class="metric-meta">展示差额，不落库</view>
+        </view>
+        <view class="metric">
+          <view class="metric-label">Web 确认实发</view>
+          <view class="metric-value">{{view.metrics.actual.displayText}}</view>
+        </view>
+      </view>
+      <view class="description mt-8">估算数量：{{view.metrics.estimateText}}</view>
+      <view class="summary-line mt-8">
+        有效作业项 {{view.summary.itemCountText}} · {{view.summary.packagesText}} · {{view.summary.weightText}}；
+        待核对 {{view.summary.pendingCountText}} · {{view.summary.pendingPackagesText}}，不计入有效作业量。
+      </view>
+    </view>
+
+    <view class="banner banner-primary">
+      本页只读展示共享作业清单，仅保留逐项“撤回/换包”既有动作；<text class="text-bold">不提供提交、回传、未装或结束作业次动作，也不使用新作业次参数</text>。实发由 Web 确认，本页不确认实发、不扣减库存；服务端已收到不等于 Web 已确认实发。
+    </view>
+
+    <view class="section-title">有效作业项（{{view.validItems.length}}）</view>
+    <view wx:if="{{!view.validItems.length}}" class="card state-card">
+      <view class="description">当前没有有效作业项。待核对、已撤回、已替换项不计入已登记作业量。</view>
+    </view>
+    <view wx:for="{{view.validItems}}" wx:key="id" wx:for-item="item" class="card item-card">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">第 {{item.lineNo}} 行 · {{item.productLabel}}</text>
+        <text class="chip chip-{{item.statusTone}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="kv-row mt-8"><text class="kv-label">条码 / 录入</text><text class="kv-value">{{item.barcodeText}} · {{item.entryMethodLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">数量 / 重量</text><text class="kv-value">{{item.quantityText}} · {{item.weightText}}</text></view>
+      <view class="description">{{item.weightNote}}</view>
+      <view class="kv-row">
+        <text class="kv-label">实际桶资料</text>
+        <text class="kv-value">{{item.bucketText}}</text>
+      </view>
+      <view class="description">{{item.bucketNote}}</view>
+      <view class="description">来源：{{item.sourceLabel}} · 登记时间：{{item.recordedAtText}}</view>
+      <view class="btn-row">
+        <van-button
+          size="small"
+          plain
+          type="danger"
+          custom-class="tap-btn"
+          loading="{{busyItemId === item.id}}"
+          disabled="{{busyItemId || !!pendingNotice}}"
+          data-id="{{item.id}}"
+          bind:click="revokeItem"
+        >撤回</van-button>
+        <van-button
+          size="small"
+          plain
+          type="primary"
+          custom-class="tap-btn"
+          disabled="{{busyItemId || !!pendingNotice}}"
+          data-id="{{item.id}}"
+          bind:click="openReplace"
+        >{{item.isSelect ? '换包（改选件重）' : '换包（新条码）'}}</van-button>
+      </view>
+    </view>
+
+    <view class="section-title">待核对项（{{view.pendingItems.length}}）</view>
+    <view wx:if="{{!view.pendingItems.length}}" class="card state-card">
+      <view class="description">当前没有待核对作业项。</view>
+    </view>
+    <view wx:for="{{view.pendingItems}}" wx:key="id" wx:for-item="item" class="card item-card pending-item">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">第 {{item.lineNo}} 行 · {{item.productLabel}}</text>
+        <text class="chip chip-warning">{{item.statusLabel}}</text>
+      </view>
+      <view class="kv-row mt-8"><text class="kv-label">条码 / 录入</text><text class="kv-value">{{item.barcodeText}} · {{item.entryMethodLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">数量 / 重量</text><text class="kv-value">{{item.quantityText}} · {{item.weightText}}</text></view>
+      <view class="description">待核对原因：</view>
+      <view wx:for="{{item.reviewReasons}}" wx:key="*this" wx:for-item="reason" class="check-line">
+        <text class="bullet">·</text><text class="grow">{{reason}}</text>
+      </view>
+      <view class="description">待核对项不计入已登记作业量，等待 Web 核实处理。</view>
+    </view>
+
+    <view class="section-title">已撤回 / 已被替换（{{view.historyItems.length}}）</view>
+    <view wx:if="{{!view.historyItems.length}}" class="card state-card">
+      <view class="description">暂无已撤回或已被替换记录。</view>
+    </view>
+    <view wx:for="{{view.historyItems}}" wx:key="id" wx:for-item="item" class="card item-card history-item">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">第 {{item.lineNo}} 行 · {{item.productLabel}}</text>
+        <text class="chip chip-{{item.statusTone}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="kv-row mt-8"><text class="kv-label">条码 / 录入</text><text class="kv-value">{{item.barcodeText}} · {{item.entryMethodLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">数量 / 重量</text><text class="kv-value">{{item.quantityText}} · {{item.weightText}}</text></view>
+      <view wx:if="{{item.replacedByText}}" class="description">{{item.replacedByText}}</view>
+      <view wx:if="{{item.revokeReasonText}}" class="description">{{item.revokeReasonText}}</view>
+      <view class="description">历史项不计入已登记作业量{{item.endedLineText ? ' · ' + item.endedLineText : ''}}</view>
+    </view>
+
+    <view class="section-title">事件历史（{{view.events.length}}）</view>
+    <view wx:if="{{!view.events.length}}" class="card state-card">
+      <view class="description">暂无事件记录。</view>
+    </view>
+    <view wx:if="{{view.events.length}}" class="card">
+      <view wx:for="{{view.events}}" wx:key="id" wx:for-item="event" class="event-row">
+        <view class="row-between">
+          <text class="sub-title">{{event.actionLabel}}</text>
+          <text class="description">{{event.timeText}}</text>
+        </view>
+        <view class="event-text">{{event.text}}</view>
+        <view class="description">{{event.channelLabel}}{{event.actorText ? ' · ' + event.actorText : ''}}</view>
+      </view>
+    </view>
+  </block>
+
+  <van-popup show="{{replaceDialog.show}}" position="bottom" round bind:close="closeReplace">
+    <view class="popup-content">
+      <view class="popup-title">换包登记 · 第 {{replaceDialog.lineNo}} 行</view>
+      <view class="banner banner-warning">换包将登记一条新作业项，并把原记录保留为“已被替换”历史；不会复活原记录，也不会确认实发或扣减库存。</view>
+      <van-cell-group>
+        <van-field
+          label="新条码"
+          value="{{replaceDialog.barcode}}"
+          maxlength="{{barcodeMaxLength}}"
+          placeholder="输入完整新条码，保留前导零"
+          clearable
+          cursor-spacing="24"
+          disabled="{{replaceDialog.submitting}}"
+          bind:change="replaceBarcodeChanged"
+        />
+        <van-field
+          label="换包原因"
+          value="{{replaceDialog.reason}}"
+          maxlength="200"
+          placeholder="选填，最多 200 字"
+          disabled="{{replaceDialog.submitting}}"
+          bind:change="replaceReasonChanged"
+        />
+      </van-cell-group>
+      <view wx:if="{{replaceDialog.error}}" class="error-box mt-8">{{replaceDialog.error}}</view>
+      <view class="btn-row">
+        <van-button size="small" plain class="btn-grow" disabled="{{replaceDialog.submitting}}" bind:click="closeReplace">取消</van-button>
+        <van-button size="small" type="primary" class="btn-grow" loading="{{replaceDialog.submitting}}" disabled="{{replaceDialog.submitting}}" bind:click="submitReplace">确认换包</van-button>
+      </view>
+    </view>
+  </van-popup>
+</view>

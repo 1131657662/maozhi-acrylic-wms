@@ -625,7 +625,8 @@ test('P24 A28/A29 件重桶：在线只读候选按当前仓库/货主/商品过
       await c.db.all('SELECT * FROM stock_buckets ORDER BY warehouse_code,owner_code,product_id,piece_weight_grams'),
       stockBefore,
     );
-    // A28：行批次/等级不一致的提交被服务端拒绝（422），零库存写入。
+    // A28（P13-WX D3 取代旧“精确相等”口径）：计划行批次/等级均未指定 → 两维度通配，
+    // 该提交不再因计划限制报 422；但它指向不存在的实际库存桶，由扣桶事务按当前库存拒绝（409），零写入。
     const wrongBatch = await web
       .post(`/api/v1/outbound/${order.id}/shipments`)
       .set('Origin', origin)
@@ -641,8 +642,8 @@ test('P24 A28/A29 件重桶：在线只读候选按当前仓库/货主/商品过
           },
         ],
       })
-      .expect(422);
-    assert.equal(wrongBatch.body.code, 'BUCKET_SCOPE_MISMATCH');
+      .expect(409);
+    assert.equal(wrongBatch.body.code, 'BUCKET_ROW_MISSING');
     // 不存在的具体件重桶：校验后到扣桶事务仍拒绝（409），不写库存/流水。
     const missingBucket = await web
       .post(`/api/v1/outbound/${order.id}/shipments`)
@@ -684,7 +685,7 @@ test('P24 A28/A29 件重桶：在线只读候选按当前仓库/货主/商品过
       [productId],
     );
     assert.equal(Number(afterSecond?.pieces), 0);
-    console.log('P24_A28 A29 bucket_options_scoped=true pda_same=true wrong_batch=422 missing_bucket=409 overdraft=409 pieces=0');
+    console.log('P24_A28 A29 bucket_options_scoped=true pda_same=true wrong_batch=409 missing_bucket=409 overdraft=409 pieces=0');
   } finally {
     await c.dispose();
   }

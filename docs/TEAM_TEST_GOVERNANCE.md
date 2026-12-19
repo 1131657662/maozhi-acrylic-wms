@@ -1010,13 +1010,16 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 真机 iOS/Android：需正式/体验 appid、开发/体验环境、HTTPS 合法域名、隐私/相机/类目材料、账号与机型；验证 `wx.login`、相机权限、连续扫码、手输、软键盘、安全区、前后台、过期与文件（仅 B9 接口稳定后）。**正式 appid/平台材料未提供前，相关真实登录联调与 iOS/Android 真机验收标阻塞，不得写通过**。`touristappid` 仅本地模拟器开发；AppSecret 只在受控服务端配置，不进小程序包/仓库/日志。
 - 文件 PDF/Excel 能力保留在 P13-WX 范围但 **B9 接口稳定可用前阻塞**；不得提供模拟预览/下载/本地生成冒充，不得借用 B9 组分支/工作区。D7 计划变更/临时换规格/独立未装不新增；D4 未知码不新增服务端待核对；D3 only-none 显式选项未实现前不声称。
 
-### 31.5 WX-0 交付检查清单（2026-12-19）
+### 31.5 P13-WX 交付检查清单（2026-12-19）
 
-- [x] 用户 D1–D7 写入 `P13_WX_SPEC.md`、`DECISION_LOG` P13WX-1…9、`P13_WX_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN` P13-WX
-- [x] 相关规格注记：`DEVICE_ENDPOINT_SPEC`、`OUTBOUND_FACT_SPEC`、`P24_SPEC`（D3 部分取代/D4 补充/扫码限制缺口）、`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻、旧 `WECHAT_MINIAPP_*` 指针
+- [x] 用户 D1–D7 写入 `P13_WX_SPEC.md`、`DECISION_LOG` P13WX-1…11、`P13_WX_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN` P13-WX
+- [x] 相关规格注记：`DEVICE_ENDPOINT_SPEC`、`OUTBOUND_FACT_SPEC`、`P24_SPEC`（D3 部分取代/D4 补充/扫码限制说明）、`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻、旧 `WECHAT_MINIAPP_*` 指针
 - [x] 静态核对 API 渠道/权限/幂等/错误与超时/未知结果恢复；缺口与阻塞列 `P13_WX_SPEC` §6、验收 §8
-- [x] WX-0 只改 docs；产品代码/测试/迁移/部署未改；未跑测试/构建/模拟器/真机；未提交/推送
-- [ ] 用户复核更新版《本批理解》与接口矩阵；确认后才进入 WX-1 实现（另派任务/团队）
+- [x] 用户复核更新版《本批理解》与接口矩阵：**确认通过**（D1–D7 + P13WX-10）
+- [x] WX-1…WX-6 实现完成（提交见 `codex/P13-WX` git 历史；未推送）；独立第二轮 verifier 定向复审 **pass**（F-01…F-09/F-11 关闭；F-10/L-R2 残余 low；`.local/evidence/p13-wx/verify-report-r2.md`）
+- [x] D3 仅指定等级真实计划行：迁移 063 只放宽 outbound_lines + 出库契约/API/Web 表单；inbound 仍受限；无 DROP CHECK 绕过；126 文件/63 组/最新 063
+- [x] 无四组候选/工作区/B9 合并或推送；无完整 test/E2E；未应用迁移
+- [ ] 微信开发者工具 320×568/390×844 模拟器验证（未执行）
 - [ ] 正式 appid/环境/平台材料 + 真机验收（阻塞）
 - [ ] B9 文件接口稳定后另立文件对接合同并验收（阻塞）
 - [ ] 最终候选、独立 L3、合并/推送/迁移应用/预览/生产（后置，另行授权）

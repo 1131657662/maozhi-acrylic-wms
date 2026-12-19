@@ -4,6 +4,7 @@ import { formatTime } from '../../lib/format-time';
 import { isInternalProductCode } from '../../lib/product-label';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { reasonText } from '../document-lifecycle/reason-copy';
+import { correctionBucketBatchText, correctionBucketGradeText } from './fields';
 
 const bucketCopy = {
   effectiveTitle: '件重桶有效件数',
@@ -20,6 +21,11 @@ function piecesText(pieces: number) {
 
 function deltaText(delta: number) {
   return `${delta >= 0 ? '+' : ''}${delta}`;
+}
+
+/** F-03：件重桶展示同时带该桶自身的批次状态/等级（不显示内部 UUID；无 batchNo 字段时以已分批/未分批区分）。 */
+function bucketTag(bucket: Parameters<typeof correctionBucketBatchText>[0] & Parameters<typeof correctionBucketGradeText>[0]) {
+  return `（${correctionBucketBatchText(bucket)} · ${correctionBucketGradeText(bucket)}）`;
 }
 
 export function CorrectionSummaryPanel({
@@ -78,7 +84,7 @@ export function CorrectionSummaryPanel({
                 {line.buckets
                   .map(
                     (bucket) =>
-                      `${gramsToKilograms(bucket.pieceWeightGrams)} kg ${piecesText(bucket.effective.packages)}`,
+                      `${gramsToKilograms(bucket.pieceWeightGrams)} kg ${piecesText(bucket.effective.packages)}${bucketTag(bucket)}`,
                   )
                   .join('；')}
               </div>
@@ -123,7 +129,7 @@ export function CorrectionSummaryPanel({
                         {line.buckets
                           .map(
                             (bucket) =>
-                              `${gramsToKilograms(bucket.pieceWeightGrams)} kg：${bucket.before.packages} → ${bucket.after.packages} 件（${deltaText(bucket.delta.packages)}）`,
+                              `${gramsToKilograms(bucket.pieceWeightGrams)} kg：${bucket.before.packages} → ${bucket.after.packages} 件（${deltaText(bucket.delta.packages)}）${bucketTag(bucket)}`,
                           )
                           .join('；')}
                       </div>

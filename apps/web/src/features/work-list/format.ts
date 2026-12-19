@@ -3,6 +3,7 @@ import {
   workSourceLabels,
   workWeightSourceLabels,
   type WorkListItem,
+  type WorkListItemInput,
   type WorkListLine,
 } from '@wms/contracts';
 import { gramsToKilograms } from '../document-lines/measure-format';
@@ -29,8 +30,32 @@ export function modelText(model: string | null): string {
   return model ? text.modelText(model) : text.modelUnknown;
 }
 
-export function batchGradeText(item: Pick<WorkListItem | WorkListLine, 'batchNo' | 'grade'>): string {
+/**
+ * P13-WX D3/F-06：计划行未指定批次/等级表示该维度不限，不得显示成“未分批/未分级”。
+ */
+export function planBatchGradeText(line: Pick<WorkListLine, 'batchNo' | 'grade'>): string {
+  return [line.batchNo ?? text.batchAny, line.grade ?? text.gradeAny].join(' · ');
+}
+
+/**
+ * F-06/P13WX-10：只有 `entryMethod='select'` 的作业项来自服务端核实的实际库存桶，可展示实际批号/等级；
+ * 扫码/手输（含历史项保留的旧计划行快照）没有实物批号/等级来源，明确显示“未确认”，不得写成未分批。
+ */
+export function batchGradeText(
+  item: Pick<WorkListItem, 'entryMethod' | 'batchNo' | 'grade'>,
+): string {
+  if (item.entryMethod !== 'select') return text.batchUnconfirmed;
   return [item.batchNo ?? text.unbatched, item.grade].filter(Boolean).join(' · ');
+}
+
+/** F-06：暂存新增/换包行只展示本次输入的实际桶来源，绝不能用计划行 batch/grade 冒充。 */
+export function stagedBatchGradeText(
+  input: Pick<WorkListItemInput, 'entryMethod' | 'bucket'>,
+): string {
+  if (input.entryMethod !== 'select' || !input.bucket) return text.batchUnconfirmed;
+  const batch = input.bucket.batchId ? text.bucketBatchYes : text.bucketBatchNo;
+  const grade = input.bucket.grade?.trim() ? input.bucket.grade.trim() : text.bucketGradeNone;
+  return text.bucketActualStaged(batch, grade);
 }
 
 export function itemSourceText(item: Pick<WorkListItem, 'source' | 'entryMethod'>): string {

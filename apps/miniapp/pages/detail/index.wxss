@@ -1,0 +1,16 @@
+.section-tip {
+  padding: 0 8rpx 12rpx;
+}
+
+.line-product {
+  font-size: var(--font-body);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.footer-actions {
+  margin-top: 8rpx;
+  flex-wrap: nowrap;
+}

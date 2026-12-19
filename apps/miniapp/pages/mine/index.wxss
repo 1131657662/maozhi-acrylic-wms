@@ -1,0 +1,24 @@
+.account-card {
+  padding-top: 20rpx;
+}
+
+.account-name {
+  font-size: var(--font-kpi);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.mine-actions {
+  gap: 12rpx;
+}
+
+.recent-row {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.recent-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}

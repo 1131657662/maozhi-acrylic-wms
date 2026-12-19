@@ -67,6 +67,28 @@ export function requireChannel(channel: 'web' | 'pda' | 'miniapp', origins: stri
   };
 }
 
+/**
+ * P13-WX 最小只读渠道扩展：仅用于指定 GET（库存桶、入库单读取）。
+ * Web 会话保持 Cookie 同源语义（拒绝 Authorization 头）；miniapp 只接受自身 Bearer 会话；
+ * pda 与其他渠道仍 403，绝不用于任何写/确认/调整接口。
+ */
+export function requireWebOrMiniapp(origins: string[]): RequestHandler {
+  return (req, res, next) => {
+    const session = sessionSchema.parse(res.locals.session);
+    if (session.channel === 'miniapp') {
+      next();
+      return;
+    }
+    if (session.channel !== 'web') throw new AppError('CLIENT_NOT_ALLOWED', '此客户端不允许执行该操作', 403);
+    if (
+      (!['GET', 'HEAD'].includes(req.method) && !origins.includes(req.get('origin') ?? '')) ||
+      req.headers.authorization
+    )
+      throw new AppError('ORIGIN_NOT_ALLOWED', 'Web 写操作需要同源会话', 403);
+    next();
+  };
+}
+
 export function actorFrom(res: Response): Actor {
   return { ...sessionSchema.parse(res.locals.session), traceId: String(res.locals.traceId) };
 }

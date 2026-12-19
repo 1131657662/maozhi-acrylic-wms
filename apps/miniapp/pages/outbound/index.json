@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "出库查询", "enablePullDownRefresh": true }
+{
+  "navigationBarTitleText": "发货",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 120
+}

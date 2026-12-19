@@ -3,8 +3,9 @@ import { z } from 'zod';
 /**
  * P3-3a 单据行批次/等级/计量模式口径（`MULTI_OWNER_SPEC` §5.1/§5.2/§9.3/§10.2）。
  * 计量模式按行选择：`package_tonne`=按包/吨，`piece_weight`=按件重（逐件录单件重量、件数自动统计）。
- * 层级 = 商品/型号 → 批号 → 等级：批次可选（空=未分批），**等级依附批次**——有等级必须有批次，
- * 无批号则等级必须为空；不做等级主数据、不做白名单校验（D10）。件重允许无批次。
+ * 层级 = 商品/型号 → 批号 → 等级：批次可选。P13-WX D3：出库计划行的批次/等级是两个独立限制
+ * （明确指定则精确匹配，未指定=该维度不限，允许“仅指定等级、批次不限”）；入库与库存/事实表
+ * 仍保持“等级依附批次”（无批号则等级必须为空）。不做等级主数据、不做白名单校验（D10）。件重允许无批次。
  * 件重统一 100 克精度：接口用整数克，元素必须是 100 的整数倍（与 `weightGrams` 同一口径）。
  */
 export const LINE_MEASURE_LIMITS = {
@@ -59,16 +60,17 @@ export interface LineMeasureInput {
 /**
  * 计量模式字段组合校验（服务端与 Web 共用口径）：
  * - 等级依附批次：有等级必须有批次（无批号=无等级）；
+ *   出库计划行例外（allowGradeWithoutBatch=true）：批次未指定仅表示“批次不限”，不阻断指定等级。
  * - 按包/吨：不得带件重明细；
  * - 按件重：入库行必须带件重明细，且件数=包数、合计=总重量（出库计划行不存件重明细）；
  * - 批次可空（未分批），件重允许无批次；空串等级归一为「未分级」，不做白名单。
  */
 export function lineMeasureIssues(
   line: LineMeasureInput,
-  options: { expectPieceWeights?: boolean } = {},
+  options: { expectPieceWeights?: boolean; allowGradeWithoutBatch?: boolean } = {},
 ): string[] {
   const issues: string[] = [];
-  if (lineGradeRequiresBatch(line)) issues.push(lineMeasureCopy.gradeRequiresBatch);
+  if (!options.allowGradeWithoutBatch && lineGradeRequiresBatch(line)) issues.push(lineMeasureCopy.gradeRequiresBatch);
   const measureMode = line.measureMode ?? 'package_tonne';
   const pieces = line.pieceWeightsGrams;
   if (measureMode === 'piece_weight') {

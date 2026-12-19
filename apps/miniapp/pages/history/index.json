@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "我的作业与回执",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 120
+}
