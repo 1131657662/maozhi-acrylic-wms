@@ -27,7 +27,7 @@ import {
   sumAmounts,
   zeroPaddedTonnes,
 } from '../src/features/billing/model';
-import { publicSnapshotSchema } from '../src/features/billing/schema';
+import { billingLineSchema, publicSnapshotSchema } from '../src/features/billing/schema';
 import { billingCopy } from '../src/features/billing/copy';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -254,4 +254,15 @@ test('打印/B9 与公式核对 Excel 两条路线：输入与文件名严格区
   assert.notEqual(excelFileName('JS-202701-001', 2).endsWith('.pdf'), true);
   assert.ok(billingCopy.invoices.actions.exportExcelHint.includes('Excel'));
   assert.ok(billingCopy.invoices.print.hint.includes('PDF'));
+});
+
+test('公开试算行契约：billingLineSchema 强校验 lineKind，顶层/selected/variants 公共行均可解析', () => {
+  const publicLine = {
+    lineNo: 1, lineKind: 'storage_ton_day', warehouseCode: 'SYN-W3', warehouseName: '合成收费仓',
+    month: '2027-01', productCode: null, productModel: null, feeItem: 'storage', label: '仓储吨天费',
+    description: '合成公开说明', quantity: '31.0000', unit: '吨·天', unitPrice: '1.000000',
+    rawAmount: '31.00', displayAmount: '31.00',
+  };
+  assert.equal(billingLineSchema.parse(publicLine).lineKind, 'storage_ton_day');
+  assert.equal(billingLineSchema.safeParse({ ...publicLine, lineKind: undefined }).success, false);
 });

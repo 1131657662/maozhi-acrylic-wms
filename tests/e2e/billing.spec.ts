@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect, request as playwrightRequest, type Page } from '@playwright/test';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { createTestDatabase } from '../../scripts/mysql/test-database';
+import { seedDemo } from '../../apps/api/src/db/seed-test';
+import { createApp } from '../../apps/api/src/app';
+import { setBillingClockForTests } from '../../apps/api/src/features/billing/clock';
 import { test } from './list-test';
 import { signInAs } from './session';
 
@@ -130,4 +136,124 @@ test('BILL-WEB 操作员：设置只读禁用说明、仍可进入费用登记',
   await expect(page.getByTestId('billing-fees-page')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('fee-create')).toBeEnabled();
   await expect(page.getByText('仓管员可登记费用')).toBeVisible();
+});
+
+test('BILL-WEB 真实后端：选货主→试算→费用汇总/两版对比/装柜核对/确认弹窗可达并重拍截图', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const dbFixture = await createTestDatabase();
+  await seedDemo(dbFixture.db, 'test-only-password');
+  setBillingClockForTests(() => new Date('2027-02-01T04:00:00.000Z'));
+  const app = createApp(dbFixture.db, [E2E_WEB_ORIGIN]);
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  const apiBase = `http://127.0.0.1:${port}`;
+  let api: Awaited<ReturnType<typeof playwrightRequest.newContext>> | null = null;
+  try {
+    const owner = 'SYN-E2E-W3', warehouse = 'SYN-E2E-WH3', product = 'SYN-E2E-P3';
+    await dbFixture.db.run(`INSERT INTO master_owners(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [owner, '合成结算E2E货主']);
+    await dbFixture.db.run(`INSERT INTO master_warehouses(code,name,active,created_at,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [warehouse, '合成收费仓W3']);
+    await dbFixture.db.run(`INSERT INTO master_products(code,owner_code,name,model,active,created_at,updated_at) VALUES(?,?,?,'E2E-M',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [product, owner, '合成结算E2E商品']);
+    const productId = String((await dbFixture.db.get('SELECT id FROM master_products WHERE code=?', [product]))!.id);
+    const oid = 'syn-e2e-o-1', olid = 'syn-e2e-ol-1', tid = randomUUID(), sid = randomUUID(), opid = randomUUID();
+    await dbFixture.db.run(`INSERT INTO inventory_operations(id,operation_type,target_id,reason,actor,created_at) VALUES(?,'outbound.confirm',?,'合成E2E出库','owner',UTC_TIMESTAMP(3))`, [opid, oid]);
+    await dbFixture.db.run(`INSERT INTO outbound_orders(id,order_no,owner_code,warehouse_code,vehicle_no,status,revision,created_at,source_del_flag,business_date) VALUES(?,?,?,?,'合成E2E车牌','confirmed',0,UTC_TIMESTAMP(3),0,'2027-01-10')`, [oid, 'SYN-E2E-OUT-1', owner, warehouse]);
+    await dbFixture.db.run(`INSERT INTO outbound_lines(id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag,measure_mode,line_position) VALUES(?,?,?,?,?,?,10,1.0000,0,'package_tonne',0)`, [olid, oid, owner, product, productId, '合成结算E2E商品']);
+    await dbFixture.db.run(`INSERT INTO outbound_trips(id,order_id,trip_no,status,vehicle_no,business_date,opened_by,opened_at,closed_by,closed_at,container_no,container_type) VALUES(?,?,1,'confirmed','合成E2E车牌','2027-01-10','owner',UTC_TIMESTAMP(3),'owner',UTC_TIMESTAMP(3),'E2E 123456','large')`, [tid, oid]);
+    await dbFixture.db.run(`INSERT INTO outbound_shipments(id,order_id,trip_id,seq,vehicle_no,shipped_at,business_date,operator,operation_id) VALUES(?,?,?,1,'合成E2E车牌',UTC_TIMESTAMP(3),'2027-01-10','owner',?)`, [sid, oid, tid, opid]);
+    await dbFixture.db.run(`INSERT INTO outbound_shipment_lines(shipment_id,order_line_id,line_disposition,packages,weight_grams) VALUES(?,?,'shipped',10,1000000)`, [sid, olid]);
+
+    api = await playwrightRequest.newContext({ baseURL: apiBase });
+    const login = await api.post('/api/v1/auth/login', { headers: { Origin: E2E_WEB_ORIGIN }, data: { username: 'owner', password: 'test-only-password', channel: 'web' } });
+    expect(login.status()).toBe(200);
+    const call = (method: 'post' | 'put', route: string, body: unknown) => api![method](`/api/v1${route}`, {
+      headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() }, data: body,
+    });
+    const base = await call('post', '/billing/opening-baselines', { ownerCode: owner, warehouseCode: warehouse, effectiveFrom: '2027-01-01',
+      sourceDescription: '合成E2E期初声明', lines: [{ productCode: product, packages: 10, weightTonnes: '1.0000' }] });
+    expect(base.status()).toBe(200);
+    const baseJson = await base.json();
+    expect((await call('post', `/billing/opening-baselines/${baseJson.data.id}/confirm`, { revision: 0, differenceReason: '合成E2E差异已核对' })).status()).toBe(200);
+    for (const [feeType, unitPrice] of [['storage_ton_day', '1.000000'], ['container_large', '100.00']] as const) {
+      expect((await call('post', '/billing/price-versions', { ownerCode: owner, warehouseCode: null, feeType, unit: '元', unitPrice, effectiveFrom: '2027-01-01' })).status()).toBe(200);
+    }
+    expect((await call('put', `/billing/settings/owners/${owner}/warehouses/${warehouse}/months/2027-01`, { revision: 0, mode: 'ton_day' })).status()).toBe(200);
+    expect((await call('put', `/billing/settings/owners/${owner}`, { revision: 0, defaultAlgorithm: 'tonnage', precision: 2, roundingScope: 'split',
+      containerPricingMode: 'uniform', warehousePriorities: [{ warehouseCode: warehouse, priorityNo: 1 }] })).status()).toBe(200);
+
+    const storage = await api.storageState();
+    await context.clearCookies();
+    await context.addCookies(storage.cookies.map((cookie) => ({ ...cookie, domain: '127.0.0.1' })));
+    await page.clock.setFixedTime(new Date('2027-02-01T04:00:00.000Z'));
+    await page.route('**/api/**', async (route) => {
+      const original = route.request().url();
+      const url = new URL(original);
+      try {
+        const response = await route.fetch({ url: `${apiBase}${url.pathname}${url.search}` });
+        await route.fulfill({ response });
+      } catch {
+        await route.abort();
+      }
+    });
+    await page.goto('/billing/settlement');
+    await expect(page.getByTestId('billing-settlement-page')).toBeVisible({ timeout: 60_000 });
+    const criteria = page.getByTestId('settlement-criteria');
+    await criteria.getByRole('combobox', { name: '货主' }).click();
+    const settingsLoaded = page.waitForResponse((res) => res.url().includes('/api/v1/billing/settings') && res.url().includes(owner));
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成结算E2E货主' }).click();
+    await settingsLoaded;
+    await expect(criteria).toContainText('合成结算E2E货主');
+    await page.getByTestId('settlement-trial').click();
+    await expect(page.getByTestId('settlement-stats')).toContainText('131.00', { timeout: 30_000 });
+    await expect(page.getByTestId('settlement-summary-table')).toContainText('仓储吨天费');
+    await expect(page.getByTestId('settlement-summary-table')).toContainText('装柜费');
+    await expect(page.getByTestId('settlement-confirm')).toBeEnabled();
+    const shot = async (name: string, width: number) => {
+      await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
+      await page.screenshot({ path: `.local/evidence/billing-visual/r3-settlement-${name}-${width}.png`, animations: 'disabled' });
+    };
+    await shot('result', 1440);
+    await page.getByTestId('settlement-tabs').getByRole('tab', { name: '两版对比' }).click();
+    await expect(page.getByTestId('settlement-variant-tonnage')).toBeVisible();
+    await expect(page.getByTestId('settlement-variant-model')).toBeVisible();
+    await expect(page.getByTestId('settlement-variant-tonnage')).toContainText('131.00');
+    await shot('compare', 1440);
+    await page.getByTestId('settlement-tabs').getByRole('tab', { name: '装柜核对与逐月明细' }).click();
+    await expect(page.getByTestId('settlement-container-table')).toContainText('E2E 123456');
+    await expect(page.getByTestId('settlement-container-table')).toContainText('100.00');
+    await page.getByTestId('settlement-container-table').locator('.ant-table-row').filter({ hasText: 'E2E 123456' }).scrollIntoViewIfNeeded();
+    await shot('container', 1440);
+    await page.getByTestId('settlement-confirm').click();
+    const confirmModal = page.getByTestId('settlement-confirm-modal');
+    await expect(confirmModal).toBeVisible();
+    await expect(confirmModal).toContainText('131.00');
+    await confirmModal.getByRole('checkbox').click();
+    await expect(confirmModal.getByRole('checkbox')).toBeChecked();
+    await expect(page.getByTestId('settlement-confirm-submit')).toBeEnabled();
+    await shot('confirm', 1440);
+    await page.locator('.ant-modal-close').click();
+    await expect(page.getByTestId('settlement-confirm-modal')).toHaveCount(0);
+    await page.getByTestId('settlement-tabs').getByRole('tab', { name: '费用汇总' }).click();
+    await expect(page.getByTestId('settlement-summary-table')).toBeVisible();
+    await shot('result', 1280);
+    await page.getByTestId('settlement-tabs').getByRole('tab', { name: '两版对比' }).click();
+    await expect(page.getByTestId('settlement-variant-model')).toBeVisible();
+    await shot('compare', 1280);
+    await page.getByTestId('settlement-tabs').getByRole('tab', { name: '装柜核对与逐月明细' }).click();
+    await expect(page.getByTestId('settlement-container-table')).toContainText('E2E 123456');
+    await page.getByTestId('settlement-container-table').locator('.ant-table-row').filter({ hasText: 'E2E 123456' }).scrollIntoViewIfNeeded();
+    await shot('container', 1280);
+    await page.getByTestId('settlement-confirm').click();
+    await expect(confirmModal).toBeVisible();
+    await expect(confirmModal).toContainText('131.00');
+    await confirmModal.getByRole('checkbox').click();
+    await expect(confirmModal.getByRole('checkbox')).toBeChecked();
+    await expect(page.getByTestId('settlement-confirm-submit')).toBeEnabled();
+    await shot('confirm', 1280);
+  } finally {
+    if (api) await api.dispose();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    setBillingClockForTests(null);
+    await dbFixture.dispose();
+  }
 });

@@ -10,6 +10,7 @@ import { setBillingClockForTests } from '../src/features/billing/clock.ts';
 import { exportInvoiceExcel } from '../src/features/billing/excel/export.ts';
 import { createTemplate, publishTemplate } from '../src/features/print/templates.ts';
 import { createJob } from '../src/features/print/jobs.ts';
+import { containerChargeListSchema, settlementPreviewSchema } from '../../web/src/features/billing/schema.ts';
 
 function key() { return randomUUID(); }
 function write(agent: any, method: 'post' | 'put' | 'patch', route: string, body: unknown, idem?: string) {
@@ -71,6 +72,11 @@ test('并发确认同一范围：先到 200、败者稳定 409 并定位原 invo
       name: '合成打印附加费', reason: '打印模板 EXTRA 数据合同验证', method: 'fixed_amount', receivable: '10.00',
       externalNote: '货主可见附加费说明' }, key()).expect(200);
     const pv = await write(c.web, 'post', '/billing/settlement/preview', { ownerCode: owner, fromMonth: '2027-01', toMonth: '2027-01', algorithm: 'tonnage', precision: 2, roundingScope: 'split' }).expect(200);
+    const parsedPreview = settlementPreviewSchema.parse(pv.body.data);
+    assert.ok(parsedPreview.lines.length > 0);
+    assert.ok(parsedPreview.lines.every((line) => typeof line.lineKind === 'string' && line.lineKind.length > 0));
+    assert.ok(parsedPreview.variants.tonnage.lines.every((line) => line.lineKind === 'storage_ton_day' || line.lineKind === 'surcharge'));
+    assert.ok(parsedPreview.selected.lines.every((line) => typeof line.lineKind === 'string' && line.lineKind.length > 0));
     assert.equal(pv.body.data.canConfirm, true, JSON.stringify(pv.body.data.anomalies));
     const body = { ownerCode: owner, fromMonth: '2027-01', toMonth: '2027-01', algorithm: 'tonnage', precision: 2, roundingScope: 'split', previewDigest: pv.body.data.previewDigest };
     const second = await loginWeb(c.app, 'owner', 'test-only-password');
@@ -86,6 +92,71 @@ test('并发确认同一范围：先到 200、败者稳定 409 并定位原 invo
     assert.equal(loser.body.data.invoiceId, winner.body.data.invoices[0].id);
     assert.equal(loser.body.data.invoiceNo, winner.body.data.invoices[0].invoiceNo);
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM billing_invoices WHERE owner_code=?', [owner]))?.n), 1);
+  } finally { setBillingClockForTests(null); await c.dispose(); }
+});
+
+test('跨仓柜费仅参与仓不收费：分仓更正不要求 W6 规则/基线，v2/版本链/列表/导出全部通过', async () => {
+  setBillingClockForTests(() => new Date('2027-03-01T04:00:00.000Z'));
+  const c = await accountFixture();
+  try {
+    const owner = 'SYN-RP5', charged = 'SYN-RW5A', participant = 'SYN-RW5B', product = 'SYN-RG5';
+    const productId = await seedOwner(c, owner, [charged, participant], product);
+    await baseline(c, owner, charged, [{ productCode: product, packages: 100, weightTonnes: '1.0000' }]);
+    await price(c, owner, 'storage_ton_day', '1.000000');
+    await price(c, owner, 'container_large', '100.00');
+    await rule(c, owner, charged);
+    // 故意不为 participant（仅参与不收费）建仓储规则或基线。
+    await write(c.web, 'put', `/billing/settings/owners/${owner}`, { revision: 0, defaultAlgorithm: 'tonnage', precision: 2,
+      roundingScope: 'split', containerPricingMode: 'uniform', warehousePriorities: [{ warehouseCode: charged, priorityNo: 1 }, { warehouseCode: participant, priorityNo: 2 }] }, key()).expect(200);
+    await addOutbound(c, owner, charged, '2027-01-10', { code: product, id: productId, name: `${product}合成商品` }, 1, { no: 'XW 9001', type: 'large' }, 51);
+    await addOutbound(c, owner, participant, '2027-01-10', { code: product, id: productId, name: `${product}合成商品` }, 1, { no: 'XW 9001', type: 'large' }, 52);
+    const pv = await write(c.web, 'post', '/billing/settlement/preview', { ownerCode: owner, fromMonth: '2027-01', toMonth: '2027-01', algorithm: 'tonnage', precision: 2, roundingScope: 'split' }).expect(200);
+    assert.equal(pv.body.data.canConfirm, true, JSON.stringify(pv.body.data.anomalies));
+    assert.equal(pv.body.data.totals.finalReceivable, '131.00');
+    assert.equal(pv.body.data.invoices.length, 1);
+    assert.deepEqual(pv.body.data.invoices[0].warehouseCodes, [charged]);
+    settlementPreviewSchema.parse(pv.body.data);
+    const confirmed = await write(c.web, 'post', '/billing/invoices/confirm', { ownerCode: owner, fromMonth: '2027-01', toMonth: '2027-01',
+      algorithm: 'tonnage', precision: 2, roundingScope: 'split', previewDigest: pv.body.data.previewDigest }, key()).expect(200);
+    const v1 = confirmed.body.data.invoices[0];
+    assert.equal(v1.finalReceivable, '131.00');
+    const units = await c.web.get(`/api/v1/billing/container-charges?ownerCode=${owner}`).expect(200);
+    const parsedUnits = containerChargeListSchema.parse(units.body.data);
+    assert.equal(parsedUnits.items.length, 1);
+    const unit = units.body.data.items.find((item: any) => item.normalizedContainerNo === 'XW 9001');
+    assert.ok(unit);
+    assert.equal(typeof parsedUnits.items[0]!.trips[0]!.tripNo, 'number');
+    assert.equal(unit.chargedWarehouseCode, charged);
+    assert.equal(unit.status, 'billed');
+    assert.deepEqual(new Set(unit.warehouses.map((w: any) => w.warehouseCode)), new Set([charged, participant]));
+    const v2 = await write(c.web, 'post', `/billing/invoices/${v1.id}/correct`,
+      { expectedCurrentVersionId: v1.id, reason: '跨仓柜费分仓单合成更正', addEventIds: [] }, key()).expect(200);
+    assert.equal(v2.body.data.id !== v1.id, true);
+    assert.equal(v2.body.data.versionNo, 2);
+    assert.equal(v2.body.data.status, 'confirmed');
+    assert.deepEqual(v2.body.data.warehouseCodes, [charged]);
+    assert.equal(v2.body.data.finalReceivable, '131.00');
+    assert.equal(v2.body.data.deltaAmount, '0.00');
+    assert.deepEqual(v2.body.data.versionChain.map((row: any) => [row.versionNo, row.status]), [[1, 'superseded'], [2, 'confirmed']]);
+    const old = await c.web.get(`/api/v1/billing/invoices/${v1.id}`).expect(200);
+    assert.equal(old.body.data.status, 'superseded');
+    assert.equal(old.body.data.finalReceivable, '131.00');
+    assert.equal(old.body.data.publicPreview.details.containerDetails[0].businessContainerNo, 'XW 9001');
+    assert.equal(old.body.data.publicPreview.details.containerDetails[0].warehouseName, 'SYN-RW5A合成仓');
+    const list = await c.web.get(`/api/v1/billing/invoices?ownerCode=${owner}`).expect(200);
+    assert.equal(list.body.data.total, 2);
+    assert.deepEqual([...list.body.data.items].sort((x: any, y: any) => x.versionNo - y.versionNo).map((row: any) => [row.versionNo, row.status]), [[1, 'superseded'], [2, 'confirmed']]);
+    const oldExport = await exportInvoiceExcel(c.db, v1.id, { username: 'owner', role: 'admin', channel: 'web', traceId: 'xw-v1' } as any);
+    const newExport = await exportInvoiceExcel(c.db, v2.body.data.id, { username: 'owner', role: 'admin', channel: 'web', traceId: 'xw-v2' } as any);
+    assert.equal(oldExport.buffer.subarray(0, 2).toString(), 'PK');
+    assert.equal(newExport.buffer.subarray(0, 2).toString(), 'PK');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(newExport.buffer.buffer.slice(newExport.buffer.byteOffset, newExport.buffer.byteOffset + newExport.buffer.byteLength) as ArrayBuffer);
+    const sheet = wb.getWorksheet('装柜核对');
+    const cells: string[] = [];
+    sheet!.eachRow((row) => row.eachCell((cell) => { if (cell.value != null) cells.push(String((cell.value as any).result ?? cell.value)); }));
+    assert.ok(cells.includes('XW9001'));
+    assert.ok(cells.some((text) => text.includes('业务柜号：XW 9001')));
   } finally { setBillingClockForTests(null); await c.dispose(); }
 });
 

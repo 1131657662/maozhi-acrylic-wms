@@ -83,7 +83,8 @@ function basePairs(loaded: Awaited<ReturnType<typeof loadOwnerBillingData>>, dai
   for (const event of loaded.events) pairs.add(keyOf(event.warehouseCode, event.allocationMonth));
   for (const pair of daily.activePairs) pairs.add(pair);
   for (const unit of loaded.units) {
-    for (const wh of unit.warehouses) pairs.add(keyOf(wh.warehouseCode, unit.businessDate.slice(0, 7)));
+    // 柜费只归属收费仓；仅参与不收费的跨仓参与仓不因柜费形成计费仓月，不要求仓储规则/基线。
+    if (unit.chargedWarehouseCode) pairs.add(keyOf(unit.chargedWarehouseCode, unit.businessDate.slice(0, 7)));
   }
   return pairs;
 }
@@ -396,7 +397,7 @@ async function computeVariant(
     roundingAdjustment: formatD(sumDec(invoices.map((inv) => parseDec(inv.roundingAdjustment))), 2),
   };
   const publicLines = lines.map(({ raw: _raw, ...line }) => ({
-    lineNo: 0, feeItem: line.feeItem, label: line.label, description: line.description,
+    lineNo: 0, lineKind: line.lineKind, feeItem: line.feeItem, label: line.label, description: line.description,
     warehouseCode: line.warehouseCode, warehouseName: warehouses.get(line.warehouseCode)?.name ?? line.warehouseCode,
     month: line.month, productCode: line.productCode, productModel: line.productModel,
     quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice, rawAmount: rawText(_raw), displayAmount: line.displayAmount,

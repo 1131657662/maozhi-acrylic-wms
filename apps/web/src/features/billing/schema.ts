@@ -302,7 +302,7 @@ export type FeeEventList = z.infer<typeof feeEventListSchema>;
 
 export const containerChargeTripSchema = z.object({
   tripId: z.string(),
-  tripNo: optionalText,
+  tripNo: optionalNumber,
   orderNo: optionalText,
   warehouseCode: z.string(),
   warehouseName: optionalText,
