@@ -1695,8 +1695,8 @@ test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、�
         latestSession: { id: 'sess-1', attemptNo: 1, status: 'closed', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪A12345' },
         orderVehicle: '沪A12345',
       }),
-      expectedLatestVehicle: '沪A12345',
-      expectedLatestTrip: '第 2 趟',
+      expectedLatestVehicle: '车号待确认',
+      expectedLatestTrip: '当前没有活动趟',
       expectedMessagePart: '当前没有活动趟',
     },
     {
@@ -1714,8 +1714,8 @@ test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、�
         latestSession: { id: 'sess-1', attemptNo: 1, status: 'closed', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪A12345' },
         orderVehicle: '沪A12345',
       }),
-      expectedLatestVehicle: '沪A12345',
-      expectedLatestTrip: '第 2 趟',
+      expectedLatestVehicle: '车号待确认',
+      expectedLatestTrip: '当前没有活动趟',
       expectedMessagePart: '当前没有活动趟',
     },
   ];

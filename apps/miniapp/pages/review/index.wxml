@@ -26,6 +26,9 @@
     <view class="btn-row">
       <van-button size="small" plain block bind:click="dismissPending" disabled="{{busyItemId === 'pending'}}">隐藏未确认提示（保留恢复入口）</van-button>
     </view>
+    <view wx:if="{{pendingReleasable}}" class="btn-row">
+      <van-button size="small" plain block loading="{{busyItemId === 'pending'}}" disabled="{{busyItemId === 'pending'}}" bind:click="releasePending">已核对未提交，解除原请求</van-button>
+    </view>
   </view>
   <view wx:if="{{pendingHidden && pendingCanRecover}}" class="card pending-card">
     <view class="banner banner-warning mt-0">

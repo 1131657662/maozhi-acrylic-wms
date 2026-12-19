@@ -37,9 +37,27 @@ function overlayFrozenSession(workList, frozen) {
   return Object.assign({}, workList, { session });
 }
 
-function presentSiteContext(order, workList) {
+function activeTripFromWorkList(workList) {
+  const context = workList && workList.context;
+  if (!context || typeof context !== 'object') return null;
+  const active = context.activeTrip;
+  if (!active || typeof active !== 'object' || !active.id) return null;
+  return active;
+}
+
+/** 最新工作会话是否就是当前活动趟的可用会话（同号、同车号、同趟号且未关闭/取消）。 */
+function sessionMatchesActiveTrip(session, activeTrip) {
+  if (!session || !session.id || !activeTrip || !activeTrip.id) return false;
+  if (session.status !== 'open') return false;
+  if (session.tripStatus === 'confirmed' || session.tripStatus === 'cancelled') return false;
+  if (session.tripId !== activeTrip.id) return false;
+  if (String(session.tripVehicleNo || '') !== String(activeTrip.vehicleNo || '')) return false;
+  if (Number(session.tripNo) !== Number(activeTrip.tripNo)) return false;
+  return true;
+}
+
+function siteIdentity(order, workList) {
   const wlOrder = (workList && workList.order) || {};
-  const session = (workList && workList.session) || null;
   const rawOrder = order || {};
   const customerName = safeText(wlOrder.customerName, rawOrder.customerName, '收货方待确认');
   const ownerName = safeText(wlOrder.ownerName, rawOrder.ownerName, '货主待确认');
@@ -49,12 +67,50 @@ function presentSiteContext(order, workList) {
   );
   // 后端缺名时可能回退仓库编码；端侧界面不展示内部编码，遇到编码等同值时显示“仓库待确认”。
   const warehouseName = rawWarehouse && !warehouseCodes.includes(rawWarehouse) ? rawWarehouse : '仓库待确认';
-  const tripVehicle = session && typeof session.tripVehicleNo === 'string' ? session.tripVehicleNo.trim() : '';
-  const orderVehicle = safeText(wlOrder.vehicleNo, rawOrder.vehicleNo, '');
-  const vehicleNo = tripVehicle || orderVehicle || '车号待确认';
-  const rawTripNo = session && session.tripNo !== null && session.tripNo !== undefined ? Number(session.tripNo) : NaN;
+  return { customerName, ownerName, warehouseName };
+}
+
+/**
+ * 当前服务端现场展示：优先 workList.context.activeTrip 的趟号/车号（与 describeContextChange 同源）。
+ * 有 context 但 activeTrip 为空时明确显示“当前没有活动趟”，不以旧 session.tripVehicleNo 冒充当前车号；
+ * 仅旧服务没有 context 字段时才回退 session.tripVehicleNo/order.vehicleNo。
+ */
+function presentSiteContext(order, workList) {
+  const wlOrder = (workList && workList.order) || {};
+  const session = (workList && workList.session) || null;
+  const rawOrder = order || {};
+  const names = siteIdentity(order, workList);
+  const context = workList && workList.context;
+  let vehicleNo = '车号待确认';
+  let tripLabel = '趟号待确认';
+  if (context && typeof context === 'object') {
+    const active = context.activeTrip;
+    if (active && active.id) {
+      const activeTripNo = active.tripNo !== null && active.tripNo !== undefined ? Number(active.tripNo) : NaN;
+      tripLabel = Number.isFinite(activeTripNo) && activeTripNo > 0 ? `第 ${activeTripNo} 趟` : '趟号待确认';
+      const activeVehicle = typeof active.vehicleNo === 'string' ? active.vehicleNo.trim() : '';
+      vehicleNo = activeVehicle || '车号待确认';
+    } else {
+      tripLabel = '当前没有活动趟';
+      vehicleNo = '车号待确认';
+    }
+  } else {
+    const tripVehicle = session && typeof session.tripVehicleNo === 'string' ? session.tripVehicleNo.trim() : '';
+    const orderVehicle = safeText(wlOrder.vehicleNo, rawOrder.vehicleNo, '');
+    vehicleNo = tripVehicle || orderVehicle || '车号待确认';
+    const rawTripNo = session && session.tripNo !== null && session.tripNo !== undefined ? Number(session.tripNo) : NaN;
+    tripLabel = Number.isFinite(rawTripNo) && rawTripNo > 0 ? `第 ${rawTripNo} 趟` : '趟号待确认';
+  }
+  return Object.assign(names, { vehicleNo, tripLabel });
+}
+
+/** 页面冻结的本次作业身份展示（原趟保护）：只显示冻结的趟/车号，不用服务端新上下文覆盖。 */
+function presentFrozenSiteContext(order, frozen, workList) {
+  const names = siteIdentity(order, workList);
+  const rawTripNo = frozen && frozen.tripNo !== null && frozen.tripNo !== undefined ? Number(frozen.tripNo) : NaN;
   const tripLabel = Number.isFinite(rawTripNo) && rawTripNo > 0 ? `第 ${rawTripNo} 趟` : '趟号待确认';
-  return { customerName, vehicleNo, ownerName, warehouseName, tripLabel };
+  const frozenVehicle = frozen && typeof frozen.tripVehicleNo === 'string' ? frozen.tripVehicleNo.trim() : '';
+  return Object.assign(names, { vehicleNo: frozenVehicle || '车号待确认', tripLabel });
 }
 
 function describeContextChange(frozen, latestWorkList) {
@@ -107,6 +163,9 @@ function describeContextChange(frozen, latestWorkList) {
 module.exports = {
   freezeWorkContext,
   overlayFrozenSession,
+  activeTripFromWorkList,
+  sessionMatchesActiveTrip,
   presentSiteContext,
+  presentFrozenSiteContext,
   describeContextChange,
 };

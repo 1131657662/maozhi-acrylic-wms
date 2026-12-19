@@ -359,6 +359,179 @@ async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason, fro
   }
 }
 
+function pendingSameAs(action) {
+  const current = getPendingAction();
+  return Boolean(current && action && current.idempotencyKey === action.idempotencyKey);
+}
+
+function originalSessionInactive(originalList) {
+  const session = originalList && originalList.session;
+  if (!session) return false;
+  if (session.status === 'closed') return true;
+  return session.tripStatus === 'confirmed' || session.tripStatus === 'cancelled';
+}
+
+function tripGuardMismatch(action, currentList) {
+  const context = currentList && currentList.context;
+  if (!context || typeof context !== 'object') return { confirmed: false, reason: 'context_missing', activeTrip: null };
+  const active = context.activeTrip || null;
+  const expectedId = action && action.expectedTripId ? action.expectedTripId : null;
+  const expectedVehicle = action && action.expectedTripVehicleNo != null ? String(action.expectedTripVehicleNo) : '';
+  if (!expectedId) return { confirmed: false, reason: 'guard_missing', activeTrip: active };
+  if (!active) return { confirmed: true, reason: 'no_active_trip', activeTrip: null };
+  const activeVehicle = active.vehicleNo == null ? '' : String(active.vehicleNo);
+  if (active.id !== expectedId) return { confirmed: true, reason: 'trip_changed', activeTrip: active };
+  if (activeVehicle !== expectedVehicle) return { confirmed: true, reason: 'vehicle_changed', activeTrip: active };
+  return { confirmed: false, reason: 'still_matches', activeTrip: active };
+}
+
+/**
+ * 仅原账号、显式二次确认后的「原趟已明确变化且核对未执行」解除路径（F01）：
+ * - 先读原 session work-list：若已成功/已有历史或目标已解决 → 走既有 resolve 状态机；
+ *   若正文/目标冲突 → 保留 pending 并返回 conflict；仅 not_found/not_applied 才继续。
+ * - 再读当前 work-list 的服务端上下文：原 expectedTripId/车号已不可能匹配当前活动趟，
+ *   或原 session 已关闭/已确认/已取消，才可清理唯一 pending；读失败/仍匹配/缺上下文/不确定一律保留并报错。
+ * - createSession 无 guard 或仍存在任何作业会话记录时无法证明“未创建”，一律保留并给出具体原因；
+ *   仅 guard 存在、当前活动趟已不匹配且服务端完全没有作业会话记录时才可解除。
+ * 不改变 hide/reopen/未知结果/其他账号隔离语义。
+ */
+async function resolveTripChangedPending() {
+  const action = getPendingAction();
+  if (!action) return { state: 'none' };
+  assertPendingActor(action);
+
+  if (action.type === 'createSession') {
+    const guard = action.expectedTripId ? normalizeGuard(action) : null;
+    if (!guard) {
+      throw createAppError(
+        'TRIP_CHANGE_RELEASE_UNSAFE',
+        '创建作业次请求未携带原趟校验信息，无法确认未创建或未执行；已保留待确认记录，请先在复核页核对当前作业会话，不要清除本机存储。',
+        { pendingAction: action },
+      );
+    }
+    const latestList = await api.getWorkList(action.orderId);
+    if (!pendingSameAs(action)) {
+      throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+    }
+    const mismatch = tripGuardMismatch(action, latestList);
+    if (!mismatch.confirmed) {
+      if (mismatch.reason === 'still_matches') {
+        throw createAppError(
+          'WORK_TRIP_STILL_MATCHES',
+          '原作业趟次仍为当前活动趟，不能按“未执行”解除；请核对清单或重试原请求。',
+          { pendingAction: action },
+        );
+      }
+      throw createAppError(
+        'TRIP_CHANGE_RELEASE_UNSAFE',
+        '无法读取服务端当前趟上下文，已保留待确认记录；请稍后重试核对，不要清除本机存储。',
+        { pendingAction: action },
+      );
+    }
+    const session = latestList && latestList.session;
+    const latestSession = latestList && latestList.context && latestList.context.latestSession;
+    if (session || latestSession) {
+      throw createAppError(
+        'TRIP_CHANGE_RELEASE_UNSAFE',
+        '服务端仍存在作业会话记录，无法确认原创建作业次请求未执行；已保留待确认记录，请先在复核页核对当前作业会话，不要清除本机存储。',
+        { pendingAction: action },
+      );
+    }
+    if (!resolvePending(action)) {
+      throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+    }
+    return {
+      state: 'released',
+      released: true,
+      action,
+      list: latestList,
+      originalList: latestList,
+      activeTrip: mismatch.activeTrip || null,
+    };
+  }
+
+  if (!['addItem', 'revoke', 'replace'].includes(action.type)) return { state: 'none' };
+  const guard = action.expectedTripId ? normalizeGuard(action) : null;
+  if (!guard) {
+    throw createAppError(
+      'TRIP_CHANGE_RELEASE_UNSAFE',
+      '该待确认请求未携带原趟校验信息，无法核对原趟已失效；已保留待确认记录，请先核对清单或联系管理员，不要清除本机存储。',
+      { pendingAction: action },
+    );
+  }
+  if (!action.sessionId) {
+    throw createAppError(
+      'TRIP_CHANGE_RELEASE_UNSAFE',
+      '待确认请求缺少原作业次引用，无法核对原会话清单；已保留待确认记录，请先到本趟复核核对。',
+      { pendingAction: action },
+    );
+  }
+  const originalList = await api.getWorkList(action.orderId, action.sessionId);
+  if (!pendingSameAs(action)) {
+    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+  }
+  if (!originalList || !Array.isArray(originalList.items)) {
+    throw createAppError(
+      'TRIP_CHANGE_RELEASE_UNSAFE',
+      '原作业次清单响应异常，无法确认原请求未执行；已保留待确认记录，请稍后重试核对。',
+      { pendingAction: action },
+    );
+  }
+  const check =
+    action.type === 'addItem'
+      ? recovery.classifyRecoveredItem(action, originalList)
+      : recovery.verifyActionFromList(action, originalList);
+  if (['received', 'history', 'applied', 'resolved'].includes(check.state)) {
+    resolvePending(action);
+    return Object.assign({}, check, {
+      released: false,
+      verifiedResolved: true,
+      action,
+      list: originalList,
+    });
+  }
+  if (check.state === 'conflict') {
+    return Object.assign({}, check, {
+      released: false,
+      conflict: true,
+      message: check.message || '原请求对应的记录内容或目标状态冲突，未解除，请核对清单。',
+      action,
+      list: originalList,
+    });
+  }
+  const latestList = await api.getWorkList(action.orderId);
+  if (!pendingSameAs(action)) {
+    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+  }
+  const mismatch = tripGuardMismatch(action, latestList);
+  const originalInactive = originalSessionInactive(originalList);
+  if (!mismatch.confirmed && !originalInactive) {
+    if (mismatch.reason === 'still_matches') {
+      throw createAppError(
+        'WORK_TRIP_STILL_MATCHES',
+        '原作业趟次仍为当前可用趟次，不能按“未执行”解除；请核对清单或重试原请求。',
+        { pendingAction: action },
+      );
+    }
+    throw createAppError(
+      'TRIP_CHANGE_RELEASE_UNSAFE',
+      '无法确认原作业趟已失效（服务端上下文缺失或不确定），已保留待确认记录；请稍后重试核对，不要清除本机存储。',
+      { pendingAction: action },
+    );
+  }
+  if (!resolvePending(action)) {
+    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+  }
+  return {
+    state: 'released',
+    released: true,
+    action,
+    list: latestList,
+    originalList,
+    activeTrip: mismatch.activeTrip || null,
+  };
+}
+
 async function verifyPendingAction() {
   const action = getPendingAction();
   if (!action) return { state: 'none' };
@@ -478,6 +651,7 @@ module.exports = {
   recoverPendingAction,
   hidePendingAction,
   reopenPendingAction,
+  resolveTripChangedPending,
   normalizeGuard,
   isTripChangedError,
   describeOutcomeUnknown,

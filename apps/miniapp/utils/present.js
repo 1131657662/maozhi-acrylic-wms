@@ -221,7 +221,7 @@ function findReplacedTarget(rawItems, replacedByItemId) {
   );
 }
 
-function presentReview(order, workList, selectedLineId) {
+function presentReview(order, workList, selectedLineId, siteOverride) {
   if (!workList) return null;
   const rawItems = Array.isArray(workList.items) ? workList.items : [];
   const views = rawItems.map((item) => {
@@ -247,7 +247,7 @@ function presentReview(order, workList, selectedLineId) {
     plannedWeightGrams: (workList.lines || []).reduce((sum, line) => sum + (Number(line.plannedWeightGrams) || 0), 0),
     status: '',
   };
-  const site = presentSiteContext(order, workList);
+  const site = siteOverride || presentSiteContext(order, workList);
   const workLines = Array.isArray(workList.lines) ? workList.lines : [];
   const orderLines = order && Array.isArray(order.lines) ? order.lines : [];
   const selectedWorkLine = selectedLineId ? workLines.find((line) => line && line.id === selectedLineId) || null : null;

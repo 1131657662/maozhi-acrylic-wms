@@ -8,7 +8,13 @@ const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView, sessionConfirmedMessage } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
-const { freezeWorkContext, presentSiteContext, describeContextChange } = require('../../utils/work-context');
+const {
+  freezeWorkContext,
+  presentSiteContext,
+  presentFrozenSiteContext,
+  describeContextChange,
+} = require('../../utils/work-context');
+const contextSync = require('../../utils/context-sync');
 
 Page({
   data: {
@@ -88,22 +94,53 @@ Page({
         throw createAppError('INVALID_RESPONSE', '作业清单响应格式异常，请重试');
       }
       this._order = order;
+      let workingList = workList;
       let contextChanged = '';
       let latestSite = null;
-      if (!this._frozen) {
-        const frozen = freezeWorkContext(workList);
-        if (frozen) this._frozen = frozen;
+      let binding = null;
+      if (this._reconfirmMode || (!this._frozen && !this.data.sessionId)) {
+        binding = await contextSync.bindContextFromList(this.data.orderId, workList, {
+          mode: this._reconfirmMode ? 'reconfirm' : 'entry',
+          taskKey: 'review-context-bind',
+        });
+        if (!this.gate.isCurrent(ticket)) return;
+        workingList = binding.list || workList;
+        if (!workingList || !Array.isArray(workingList.items) || !Array.isArray(workingList.events)) {
+          throw createAppError('INVALID_RESPONSE', '作业清单响应格式异常，请重试');
+        }
+        this._frozen = binding.frozen || null;
+        if (!this._frozen && (binding.noActiveTrip || binding.contextMissing)) {
+          contextChanged = contextSync.noActiveTripMessage();
+          latestSite = presentSiteContext(order, workingList);
+        }
       } else {
+        if (!this._frozen) {
+          const frozen = freezeWorkContext(workList);
+          if (frozen) this._frozen = frozen;
+        }
         const info = describeContextChange(this._frozen, workList);
         if (info.changed) {
           contextChanged = info.message;
           latestSite = presentSiteContext(order, workList);
         }
       }
-      const view = presentReview(order, workList, this.data.lineId);
+      const site = this._frozen
+        ? presentFrozenSiteContext(order, this._frozen, workingList)
+        : presentSiteContext(order, workingList);
+      const view = presentReview(order, workingList, this.data.lineId, site);
+      const nextSessionId = this._frozen && this._frozen.sessionId ? this._frozen.sessionId : '';
       this.setData(
         Object.assign(
-          { view, loading: false, refreshing: false, error: '', busyItemId: '', contextChanged, latestSite },
+          {
+            view,
+            sessionId: nextSessionId,
+            loading: false,
+            refreshing: false,
+            error: '',
+            busyItemId: '',
+            contextChanged,
+            latestSite,
+          },
           pendingView(),
         ),
       );
@@ -253,19 +290,125 @@ Page({
     wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
   },
 
-  reconfirmContext() {
-    if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
-    this._frozen = null;
-    this._replaceDraft = null;
-    this.setData({
-      contextChanged: '',
-      latestSite: null,
-      actionError: '',
-      recoveryResult: null,
-      sessionId: '',
-      busyItemId: '',
+  async reconfirmContext() {
+    if (this.data.busyItemId || this.data.replaceDialog.submitting || this.data.loading) return;
+    this.setData({ busyItemId: 'pending', actionError: '' });
+    try {
+      const clearance = await contextSync.clearPendingForReconfirm();
+      if (!clearance.cleared) {
+        this.setData(
+          Object.assign(
+            {
+              busyItemId: '',
+              actionError: clearance.message || '无法解除原请求，待确认记录已保留',
+            },
+            pendingView(),
+          ),
+        );
+        return;
+      }
+      this._frozen = null;
+      this._replaceDraft = null;
+      this.updateReplaceDialog({ show: false, submitting: false, error: '' });
+      this.setData({
+        contextChanged: '',
+        latestSite: null,
+        actionError: '',
+        recoveryResult: null,
+        sessionId: '',
+        busyItemId: '',
+      });
+      this._reconfirmMode = true;
+      try {
+        await this.load(false);
+      } finally {
+        this._reconfirmMode = false;
+      }
+      if (clearance.releaseResult || clearance.recoveryResult) {
+        wx.showToast({ title: '已核对原请求并重新确认当前现场', icon: 'none' });
+      }
+    } catch (error) {
+      if (isCancelled(error)) {
+        this.setData({ busyItemId: '' });
+        return;
+      }
+      this.setData(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+  },
+
+  releasePending() {
+    if (this.data.busyItemId || this.data.replaceDialog.submitting || this.data.loading) return;
+    if (!getPendingAction()) {
+      this.setData(pendingView());
+      return;
+    }
+    wx.showModal({
+      title: '解除未提交的原请求',
+      content:
+        '仅当服务端原会话清单未登记该请求、且原作业趟已不可用时才会解除本机唯一待确认记录；不会删除服务端记录、不会确认实发或扣减库存。解除后需重新确认当前现场。',
+      confirmText: '核对并解除',
+      cancelText: '继续保留',
+      success: async (res) => {
+        if (!res.confirm) return;
+        this.setData({ busyItemId: 'pending', actionError: '' });
+        try {
+          const result = await workClient.resolveTripChangedPending();
+          if (!result || result.state === 'none') {
+            this.setData(Object.assign({ busyItemId: '' }, pendingView()));
+            return;
+          }
+          if (result.released) {
+            this._replaceDraft = null;
+            this.setData(
+              Object.assign(
+                {
+                  busyItemId: '',
+                  recoveryResult: {
+                    tone: 'success',
+                    title: '原请求已核对未提交并解除',
+                    message:
+                      '服务端原会话未登记该请求且原作业趟已不可用；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+                  },
+                  actionError: '',
+                },
+                pendingView(),
+              ),
+            );
+            wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+            return;
+          }
+          if (['received', 'history', 'applied', 'resolved'].includes(result.state)) {
+            await this.applyRecoveryOutcome(result);
+            return;
+          }
+          if (result.state === 'conflict') {
+            const message = describeRecoveryResult(result);
+            this.setData(
+              Object.assign(
+                {
+                  busyItemId: '',
+                  actionError: message.message,
+                  recoveryResult: message,
+                },
+                pendingView(),
+              ),
+            );
+            return;
+          }
+          this.setData(Object.assign({ busyItemId: '' }, pendingView()));
+        } catch (error) {
+          if (isCancelled(error)) {
+            this.setData({ busyItemId: '' });
+            return;
+          }
+          this.setData(
+            Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()),
+          );
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
+      },
     });
-    this.load(false);
   },
 
   findValidItem(itemId) {
@@ -277,6 +420,13 @@ Page({
     if (getPendingAction()) {
       wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
       this.setData(pendingView());
+      return;
+    }
+    if (!this._frozen || !this._frozen.sessionId) {
+      this.setData({
+        actionError: '当前没有可用的活动趟作业身份，请重新读取并按当前现场确认后再操作',
+      });
+      wx.showToast({ title: '当前没有可用的活动趟，不能提交', icon: 'none' });
       return;
     }
     const item = this.findValidItem(event.currentTarget.dataset.id);
@@ -386,6 +536,13 @@ Page({
     if (getPendingAction()) {
       this.updateReplaceDialog({ error: workClient.PENDING_MESSAGE });
       this.setData(pendingView());
+      return;
+    }
+    if (!this._frozen || !this._frozen.sessionId) {
+      this.updateReplaceDialog({ error: '当前没有可用的活动趟作业身份，请重新确认当前现场后再操作' });
+      this.setData({
+        actionError: '当前没有可用的活动趟作业身份，请重新读取并按当前现场确认后再操作',
+      });
       return;
     }
     this.updateReplaceDialog({ submitting: true, error: '' });

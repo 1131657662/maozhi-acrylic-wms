@@ -12,11 +12,12 @@ const {
   sessionConfirmedMessage,
 } = require('../../utils/barcode-entry');
 const {
-  freezeWorkContext,
   overlayFrozenSession,
   presentSiteContext,
+  presentFrozenSiteContext,
   describeContextChange,
 } = require('../../utils/work-context');
+const contextSync = require('../../utils/context-sync');
 
 Page({
   data: {
@@ -68,34 +69,31 @@ Page({
       ]);
       this._order = order;
       let workList = initialList;
-      if (!workList || !workList.session) {
-        try {
-          const created = await workClient.ensureSession(this.data.orderId);
-          if (created && created.list) workList = created.list;
-        } catch (error) {
-          if (
-            !error ||
-            !(
-              isOutcomeUnknown(error) ||
-              error.code === 'PENDING_ACTION_EXISTS' ||
-              error.code === 'PENDING_ACTOR_MISMATCH'
-            )
-          ) {
-            throw error;
-          }
-        }
-      }
+      let binding = null;
       if (!this._frozen) {
-        const frozen = freezeWorkContext(workList);
-        if (frozen) this._frozen = frozen;
+        binding = await contextSync.bindContextFromList(this.data.orderId, initialList, {
+          mode: this._reconfirmMode ? 'reconfirm' : 'entry',
+          taskKey: 'scan-context-bind',
+        });
+        workList = binding.list || initialList;
+        if (binding.frozen) this._frozen = binding.frozen;
       }
       const shownList = overlayFrozenSession(workList, this._frozen);
       const context = presentLineContext(order, this.data.lineId, shownList);
       if (!context) {
         throw createAppError('LINE_NOT_IN_ORDER', '所选原行不在当前出库单中，请返回发货详情重新选择');
       }
+      if (this._frozen) {
+        Object.assign(context, presentFrozenSiteContext(order, this._frozen, shownList));
+      }
+      let contextChanged = '';
+      let latestSite = null;
+      if (!this._frozen && binding && (binding.noActiveTrip || binding.contextMissing)) {
+        contextChanged = contextSync.noActiveTripMessage();
+        latestSite = presentSiteContext(order, workList);
+      }
       this.setData(
-        Object.assign({ context, loading: false, error: '', contextChanged: '', latestSite: null }, pendingView()),
+        Object.assign({ context, loading: false, error: '', contextChanged, latestSite }, pendingView()),
       );
     } catch (error) {
       if (isCancelled(error)) return;
@@ -248,12 +246,144 @@ Page({
     wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
   },
 
-  reconfirmContext() {
-    if (this.data.submitting) return;
-    this._frozen = null;
-    this._draft = null;
-    this.setData({ contextChanged: '', latestSite: null, actionError: '', actionErrorCode: '' });
-    this.loadContext();
+  async reconfirmContext() {
+    if (this.data.submitting || this.data.loading) return;
+    this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
+    try {
+      const clearance = await contextSync.clearPendingForReconfirm();
+      if (!clearance.cleared) {
+        this.setData(
+          Object.assign(
+            {
+              submitting: false,
+              actionError: clearance.message || '无法解除原请求，待确认记录已保留',
+              actionErrorCode: 'PENDING_RELEASE_BLOCKED',
+            },
+            pendingView(),
+          ),
+        );
+        return;
+      }
+      this._frozen = null;
+      this._draft = null;
+      this.setData({
+        contextChanged: '',
+        latestSite: null,
+        result: null,
+        unknown: false,
+        actionError: '',
+        actionErrorCode: '',
+        submitting: false,
+      });
+      this._reconfirmMode = true;
+      try {
+        await this.loadContext();
+      } finally {
+        this._reconfirmMode = false;
+      }
+      if (clearance.releaseResult) {
+        wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      } else if (clearance.recoveryResult) {
+        wx.showToast({ title: describeRecoveryResult(clearance.recoveryResult).title, icon: 'none' });
+      }
+    } catch (error) {
+      if (isCancelled(error)) {
+        this.setData({ submitting: false });
+        return;
+      }
+      this.setData(
+        Object.assign(
+          { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
+          pendingView(),
+        ),
+      );
+      wx.showToast({ title: errorText(error), icon: 'none' });
+    }
+  },
+
+  releasePending() {
+    if (this.data.submitting || this.data.loading) return;
+    if (!getPendingAction()) {
+      this.setData(pendingView());
+      return;
+    }
+    wx.showModal({
+      title: '解除未提交的原请求',
+      content:
+        '仅当服务端原会话清单未登记该请求、且原作业趟已不可用时才会解除本机唯一待确认记录；不会删除服务端记录、不会确认实发或扣减库存。解除后需重新确认当前现场。',
+      confirmText: '核对并解除',
+      cancelText: '继续保留',
+      success: async (res) => {
+        if (!res.confirm) return;
+        this.setData({ submitting: true, actionError: '', actionErrorCode: '' });
+        try {
+          const result = await workClient.resolveTripChangedPending();
+          await this.applyPendingReleaseResult(result);
+        } catch (error) {
+          if (isCancelled(error)) {
+            this.setData({ submitting: false });
+            return;
+          }
+          this.setData(
+            Object.assign(
+              { submitting: false, actionError: errorText(error), actionErrorCode: error.code || '' },
+              pendingView(),
+            ),
+          );
+          wx.showToast({ title: errorText(error), icon: 'none' });
+        }
+      },
+    });
+  },
+
+  async applyPendingReleaseResult(result) {
+    if (!result || result.state === 'none') {
+      this.setData(Object.assign({ submitting: false, unknown: false }, pendingView()));
+      return;
+    }
+    if (result.released) {
+      this._draft = null;
+      this.setData(
+        Object.assign(
+          {
+            submitting: false,
+            unknown: false,
+            result: {
+              tone: 'success',
+              title: '原请求已核对未提交并解除',
+              message: '服务端原会话未登记该请求且原作业趟已不可用；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+            },
+            actionError: '',
+            actionErrorCode: '',
+          },
+          pendingView(),
+        ),
+      );
+      wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      return;
+    }
+    if (['received', 'history', 'applied', 'resolved'].includes(result.state)) {
+      this.setData({ submitting: false });
+      this.applyRecoveryResult(result);
+      return;
+    }
+    if (result.state === 'conflict') {
+      const message = describeRecoveryResult(result);
+      this.setData(
+        Object.assign(
+          {
+            submitting: false,
+            unknown: true,
+            result: null,
+            actionError: message.message,
+            actionErrorCode: 'CLIENT_KEY_CONFLICT_OR_TARGET',
+          },
+          pendingView(),
+        ),
+      );
+      return;
+    }
+    this.setData(Object.assign({ submitting: false }, pendingView()));
   },
 
   applyRecoveryResult(result) {

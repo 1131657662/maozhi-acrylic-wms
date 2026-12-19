@@ -6,6 +6,9 @@
       <van-button size="small" plain class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
       <van-button size="small" plain class="btn-grow" bind:click="clearPendingNotice">仅隐藏提示</van-button>
     </view>
+    <view wx:if="{{pendingReleasable}}" class="btn-row">
+      <van-button size="small" plain block bind:click="releasePending">已核对未提交，解除原请求</van-button>
+    </view>
   </view>
   <view wx:if="{{pendingNotice && pendingNotice.otherAccount}}" class="banner banner-warning">
     <view class="banner-title">有其他账号的未确认作业</view>

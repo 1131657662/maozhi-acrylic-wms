@@ -698,9 +698,9 @@ test('R3-C 原趟 guard：匹配放行、换车/换趟/确认后 409 且零写�
 });
 
 // ---------------------------------------------------------------------------
-// B. 双层库存：聚合层(按包/吨) + 件重实桶层(is_shadow=0) 分列、独立分页/汇总
+// B. 双层库存：聚合层(按包/吨) + 件重实桶层(is_shadow=0 且 pieces>0，对齐 Web 库存列表) 分列、独立分页/汇总
 // ---------------------------------------------------------------------------
-test('R3-B miniapp 双层库存：仅包吨/仅件重/同商品并存、owner/warehouse/product/keyword 筛选、分页、影子桶/零库存、权限边界', async () => {
+test('R3-B miniapp 双层库存：仅包吨/仅件重/同商品并存、owner/warehouse/product/keyword 筛选、分页、影子桶/零库存排除、权限边界', async () => {
   const c = await fixture();
   try {
     const { miniapp, pda } = await tokens(c);
@@ -905,14 +905,32 @@ test('R3-B miniapp 双层库存：仅包吨/仅件重/同商品并存、owner/wa
     assert.equal(allAfterShadow.buckets.total, 1);
     assert.deepEqual(allAfterShadow.buckets.summary, { pieces: 1, weightGrams: 306_000, productCount: 1 });
 
-    // 零库存行保留（与 Web 库存/桶列表同口径）：is_shadow=0 且 pieces=0 仍返回，汇总为 0 但 total=1。
+    // R3-V-L01：零库存桶排除（对齐 Web 库存列表桶层 b.pieces>0；旧 /stock/buckets 仍含零行，不受影响）。
+    // is_shadow=0 但 pieces=0 → 实桶层不返回该行，total/items/summary 均不受影响（不是返回 pieces=0 的行）。
     await c.db.run('UPDATE stock_buckets SET is_shadow=0,switch_run_id=NULL,pieces=0 WHERE product_id=?', [bktProductId]);
     const zero = await read({ product: 'R3-BKT' });
-    assert.equal(zero.buckets.total, 1);
-    assert.equal(zero.buckets.items.length, 1);
-    assert.equal(zero.buckets.items[0]!.pieces, 0);
-    assert.equal(zero.buckets.items[0]!.weightGrams, 0);
-    assert.deepEqual(zero.buckets.summary, { pieces: 0, weightGrams: 0, productCount: 1 });
+    assert.equal(zero.aggregate.total, 0);
+    assert.equal(zero.buckets.total, 0);
+    assert.equal(zero.buckets.items.length, 0);
+    assert.deepEqual(zero.buckets.summary, { pieces: 0, weightGrams: 0, productCount: 0 });
+    // 零库存桶不进入全量/合计：buckets total 仍为 1（只有 R3-MIX），summary 不变；聚合层零库存口径不动。
+    const allWithZero = await read();
+    assert.equal(allWithZero.aggregate.total, 3, '聚合层按 Web 同口径，零库存桶不影响聚合层行数');
+    assert.equal(allWithZero.buckets.total, 1, '零库存桶被排除，不计入 total/行数');
+    assert.deepEqual(allWithZero.buckets.items.map((row) => row.productCode), ['R3-MIX']);
+    assert.deepEqual(allWithZero.buckets.summary, { pieces: 1, weightGrams: 306_000, productCount: 1 });
+    const zeroPageOne = await read({ pageSize: 1, page: 1 });
+    assert.equal(zeroPageOne.buckets.total, 1);
+    assert.equal(zeroPageOne.buckets.items[0]!.productCode, 'R3-MIX');
+    const zeroPageTwo = await read({ pageSize: 1, page: 2 });
+    assert.equal(zeroPageTwo.buckets.items.length, 0, '被排除的零库存行不占分页槽位');
+    assert.equal(zeroPageTwo.buckets.total, 1);
+    // 零库存桶仍保留在 stock_buckets 表（仅查询投影排除，不改库存数据）；旧 /stock/buckets 仍返回该零行（观测计数口径不变）。
+    const legacyZero = stockBucketListSchema.parse(
+      (await web.get('/api/v1/stock/buckets').query({ page: 1, pageSize: 10, product: 'R3-BKT' }).expect(200)).body.data,
+    );
+    assert.equal(legacyZero.total, 1);
+    assert.equal(legacyZero.items[0]!.pieces, 0);
     // R3-MIX 仍在两层可见（零库存 R3-BKT 不影响其它商品）。
     const mixStill = await read({ product: 'R3-MIX' });
     assert.equal(mixStill.aggregate.total, 1);
@@ -928,7 +946,7 @@ test('R3-B miniapp 双层库存：仅包吨/仅件重/同商品并存、owner/wa
     const legacyWeb = stockBucketListSchema.parse(
       (await web.get('/api/v1/stock/buckets').query({ page: 1, pageSize: 10 }).expect(200)).body.data,
     );
-    assert.ok(legacyWeb.total >= 2, 'Web 原 /stock/buckets 仍只读实桶（两个非影子桶行）');
+    assert.ok(legacyWeb.total >= 2, 'Web 原 /stock/buckets 仍只读实桶（含零库存桶的旧桶列表口径不变）');
     const legacyMini = stockBucketListSchema.parse(
       (await bearer(c.api.get('/api/v1/stock/buckets').query({ page: 1, pageSize: 10 }), miniapp).expect(200)).body.data,
     );

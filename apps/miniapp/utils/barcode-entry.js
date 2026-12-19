@@ -68,6 +68,7 @@ function pendingView() {
       pendingCanRecover: false,
       pendingOtherAccount: false,
       pendingText: '',
+      pendingReleasable: false,
     };
   }
   if (!isOwner(pending)) {
@@ -83,6 +84,7 @@ function pendingView() {
       pendingCanRecover: false,
       pendingOtherAccount: true,
       pendingText: '',
+      pendingReleasable: false,
     };
   }
   if (pending.hidden === true) {
@@ -93,6 +95,7 @@ function pendingView() {
       pendingCanRecover: true,
       pendingOtherAccount: false,
       pendingText: describePendingAction(pending),
+      pendingReleasable: false,
     };
   }
   return {
@@ -106,6 +109,7 @@ function pendingView() {
     pendingCanRecover: false,
     pendingOtherAccount: false,
     pendingText: describePendingAction(pending),
+    pendingReleasable: Boolean(pending.expectedTripId),
   };
 }
 

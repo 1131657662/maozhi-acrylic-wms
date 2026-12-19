@@ -107,7 +107,8 @@ export type MiniappCatalogLookup = z.infer<typeof miniappCatalogLookupSchema>;
 /**
  * P13-WX R3（§9.2）：小程序只读双层库存查询 `GET /api/v1/miniapp/stock`（仅 miniapp 会话）。
  * - `aggregate` 层来自聚合库存（按包/吨，Web 库存口径：`stock_aggregate`，旧库回退 `stock`）；
- * - `buckets` 层来自件重实桶 `stock_buckets`（`is_shadow=0`；零库存行保留，影子桶不计）；
+ * - `buckets` 层来自件重实桶 `stock_buckets`（`is_shadow=0` 且 `pieces>0`；排除影子桶与零库存桶，
+ *   与 Web 库存列表桶层同口径；聚合层按 Web 同口径保留零库存行）；
  * - 两层各自独立分页/计数/汇总（`total` 为该层筛选后的总行数，`summary` 为该层全筛选集合计），
  *   不混层相加、不重复计算；同商品可同时出现在两层；
  * - 筛选 `owner`（逗号分隔货主编码，与既有列表 `owner` 参数同口径）、`warehouse`（仓库编码/名称包含）、

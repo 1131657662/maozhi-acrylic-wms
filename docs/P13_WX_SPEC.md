@@ -273,12 +273,14 @@
 - `work-list` 响应增加辨识字段（加性）：仓库名称、当前趟车号（如 `order.warehouseName`、`session.tripVehicleNo`，最终字段以合同为准）、已有收货方/货主/原行；页面（扫码、手输、选件重、复核）持续显示**收货方、车号、货主、仓库、趟号与原行**；不显示内部货主/仓库编码/UUID。
 - 客户端入页时先取得服务端当前工作会话/趟身份并冻结：后续该页面的新增/撤回/替换/保存必须使用同一 `sessionId` 与原 `tripId`/原趟车号，不因提交而重新 `ensureSession` 挂到新的活动趟。写请求携带服务端可校验的 expected trip/trip车号 guard（加性字段，具体命名以契约为准；旧登录/旧测试兼容规则见实现合同）。服务端在写事务中检查预期趟/车号与当前活动趟一致；若 Web 换车、换趟、确认上一趟或取消，返回 409 可读错误，不创建/修改作业项；客户端刷新上下文并提示操作者重新确认，不静默转换原请求。
 - 结果未知的待确认请求保留原 `sessionId`、`tripId`、期望车号、`clientKey`、正文与 `Idempotency-Key`；重试原样发送，服务端若上下文已变必须拒绝并保留待确认；恢复核对不得用新趟数据冒充原请求已成功。
+- **409 后显式重新确认（R3-V-F02 补）**：原账号只有在完成原 pending 的安全核对/解除后，才可按 `context.activeTrip` 重新读取当前现场；若活动趟存在而最新 session 缺失、closed/cancelled 或不属于该 activeTrip（或车号/趟号不同），客户端必须用当前 activeTrip 的 guard 受控 `POST /work-sessions` 建/取新趟 session，成功后冻结新 session/tripId/tripNo/tripVehicleNo，后续写只使用新 session 与新 guard；不得再次冻结旧 closed/cancelled session。最新现场展示（latestSite）必须优先取 `context.activeTrip` 的趟号/车号，与 `describeContextChange` 文案同源；无 activeTrip 时显示“当前没有活动趟/车号待确认”并禁止提交。原旧 pending 不得被用来写新趟。
 
 ### 9.4 未知结果提示可隐藏，但恢复身份不可丢
 
 - 待确认请求仍是全局唯一一笔（不是离线业务队列）：保留原 UUID/`clientKey`、请求正文、`Idempotency-Key`、账号（`actorUsername`）和原上下文；跨页面、应用重启/存储持久化后仍可恢复。
 - “关闭/隐藏未确认提示”只能设置隐藏标记，不得删除待确认记录；其他账号不得隐藏/清理原账号记录，也不能用其重试/核对；原账号重新登录后必须能看到恢复入口（复核页/全局入口）并重新打开。乱序/异常不得让隐藏标记导致其他逻辑把唯一记录清除。
 - 只有服务端可核对为已解决（成功/已存在/明确冲突终态等原规格状态机）后，才由原账号触发的清理删除；持续断网时隐藏仍保留记录并可重新打开核对。补跨重启、账号切换、持续断网、隐藏后恢复的持久化/单元/页面测试。
+- **409 零写入的安全解除（R3-V-F01 补）**：若写/重试收到服务端明确 409 `WORK_TRIP_CHANGED`（校验在写前，零写入），原账号可经二次确认显式解除原请求，但必须同时满足：①先读原 `sessionId` 的 work-list，确认原请求对应 clientKey/动作未被接受、无 not_active 历史、无冲突；若发现已成功/历史/冲突走既有恢复状态机，不得当未执行；②读当前 `context`，确认旧 `expectedTripId`/`expectedTripVehicleNo` 已不可能匹配当前活动趟（activeTrip 不存在，或 id/车号不同，或原 session 已 closed/confirmed/cancelled）；③当前账号=原 `actorUsername` 且 idempotencyKey 相同；④读失败/超时/500/仍匹配/缺少 guard 或上下文/不确定一律保留 pending 并提示，不解除。解除是显式动作，不是隐藏，不是自动清除；其他账号不能解除/隐藏/重试/核对。`createSession` 若无法证明未创建（如缺 guard 或仍存在 session）不解除，返回可读的保留原因，不假成功。
 
 ### 9.5 更正页面实际批号与更正回原桶
 

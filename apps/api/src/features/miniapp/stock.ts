@@ -17,7 +17,8 @@ const MODEL = "COALESCE(NULLIF(p.model,''),p.source_model)";
  *
  * - 聚合层 `aggregate`：与 Web 库存列表同源（`stockReadTable`：stock_aggregate，旧库回退 stock），
  *   按仓库×货主×商品返回 packages / weightGrams；`inventory_eligible=1`、`source_del_flag=0`。
- * - 实桶层 `buckets`：`stock_buckets` 且 `is_shadow=0`（含零库存行，影子桶不计），
+ * - 实桶层 `buckets`：`stock_buckets` 且 `is_shadow=0 AND pieces>0`（排除影子桶与零库存桶，
+ *   与 Web 库存列表桶层同口径；`/stock/buckets` 桶调整列表的含零行口径不变），
  *   按仓库×货主×商品×批次×等级×件重返回 pieces / weightGrams（pieces×pieceWeightGrams）。
  * - 两层各自独立分页、计数、汇总（同一筛选、同一快照），不混层相加、不重复计算；
  *   同商品可以同时出现在两层（聚合层按包/吨库存 + 件重实桶层库存是两类真实来源）。
@@ -103,7 +104,7 @@ async function bucketLayer(db: Database, query: MiniappStockQuery) {
     LEFT JOIN master_warehouses w ON w.code=b.warehouse_code
     LEFT JOIN master_owners o ON o.code=b.owner_code
     LEFT JOIN product_batches pb ON pb.id=b.batch_id
-    WHERE b.is_shadow=0 AND p.inventory_eligible=1`;
+    WHERE b.is_shadow=0 AND b.pieces>0 AND p.inventory_eligible=1`;
   const parts: Predicate = { sql: '', values: [] };
   ownerPredicate(parts, 'b.owner_code', query.owner);
   textFilter(parts, ['b.warehouse_code', 'w.name'], query.warehouse);
