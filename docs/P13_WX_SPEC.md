@@ -1,6 +1,6 @@
 # P13-WX 微信小程序规格（WX-0 收敛版）
 
-> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定（含 P13WX-10 复核）收敛并获确认；WX-1…WX-6 已在独立 worktree/branch 实现；独立第二轮定向复审 pass（`.local/evidence/p13-wx/verify-report-r2.md`）；模拟器/完整 L3/真机/验收未完成**；D6 appid/平台材料与 B9 文件能力仍阻塞。
+> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定（含 P13WX-10/12/13 复核）收敛并获确认；WX-1…WX-6 已在独立 worktree/branch 实现；R3 复核整改功能/合同独立复验 pass（4ea332ad，`.local/evidence/p13-wx/r3-verify-report-r2.md`）；Web 受影响页 1440/1280 视觉 + 独立设计审查完成、R3-UI-GAP-01 在 4cca078d 复截关闭（`.local/evidence/p13-wx/r3-visual-audit.md`）；微信 DevTools 模拟器受登录/审批工具阻塞未执行（0 截图，证据 `.local/evidence/p13-wx/simulator-r3/`）；完整 L3/真机/验收未完成**；D6 appid/平台材料与 B9 文件能力仍阻塞。
 > 基线：`master` / `origin/master` / 本分支 HEAD **`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`**（P24 已合并）；分支 **`codex/P13-WX`**；独立 worktree **`.local/p13-wx-work`**。
 > 依据：用户 2026-12-19 对 D1–D7 的确认及复核补充（《本批理解》确认通过）；`DECISION_LOG.md` 的 P13-WX 段（P13WX-1…P13WX-13）；[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 的 P13-WX 段；[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。
 > 范围边界：P13-WX 与 UI 一致性、B9 打印、计费四组完全分开并行；**不进入四组统一 L3 候选，不修改或复用其候选分支、工作区、未提交文件和证据**。任何共享 API、契约或 Web 确认逻辑改动，必须先进入本规格与 P13-WX 任务合同，不得混入四组候选。

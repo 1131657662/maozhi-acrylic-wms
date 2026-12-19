@@ -1,6 +1,6 @@
 # P13-WX 微信小程序验收矩阵（WX-0 建立）
 
-> 状态：**WX-0 文档与合同已获用户确认；WX-1…WX-6 已实现；R3 复核整改功能/合同复验 pass（SHA 4ea332ad，`.local/evidence/p13-wx/r3-verify-report-r2.md`）；模拟器/视觉/设计审查进行中（t4）；完整 L3/真机/生产验收未开始**。本文件的“待实现/待验证/阻塞”不是通过。
+> 状态：**WX-0 文档与合同已获用户确认；WX-1…WX-6 已实现；R3 复核整改功能/合同复验 pass（SHA 4ea332ad，`.local/evidence/p13-wx/r3-verify-report-r2.md`）；Web 1440/1280 视觉 + 独立设计审查完成、R3-UI-GAP-01 在 4cca078d 复截关闭（`.local/evidence/p13-wx/r3-visual-audit.md`）；微信 DevTools 模拟器受登录/审批工具阻塞未执行（0 截图，`.local/evidence/p13-wx/simulator-r3/`）；完整 L3/真机/生产验收未开始**。本文件的“待实现/待验证/阻塞”不是通过。
 > 基线：`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`；分支 `codex/P13-WX`；worktree `.local/p13-wx-work`。
 > 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-13、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
 
@@ -33,6 +33,7 @@
 - **残余（low，不阻断定向复审）**：R2 L-R2-01 无 miniapp 独立货主名录（F-10 已登记，页面用真实数据加载更多，不足以覆盖从未出现的货主）；L-R2-02 更正可访问名在同重同等级不同 batchId 时相同，但表单键/rowKey/提交用完整 JSON 键不串值（摘要契约无 batchNo）。
 - **构建**：captain 在本 worktree 执行 `npm run build`（`tsc` typecheck + Web build）**exit 0 通过**，日志 `.local/evidence/p13-wx/captain-build.log`（在 worktree 的 `.local`）；这不等于小程序模拟器/真机验证。
 - **未执行/阻塞**：完整 `npm run test`、完整 `npm run test:e2e`/单 spec E2E、微信开发者工具 320×568/390×844 模拟器、iOS/Android 真机/生产、迁移应用、L3、merge/push。D6 appid/平台材料与 B9 文件仍阻塞；不得将定向复审 pass 写成 L3/验收/真机通过。
+- **R3 复核整改（2026-12-19，用户复核意见）**：提交链 `718cd03f`（A/B/C/E/F/G 整改 + 065 改号）→ `4ea332ad`（F01/F02/L01 修复）→ `4cca078d`（Web 工作清单叠压修复 + 验收回填）；详见 §9 WX-8 关闭表、`.local/evidence/p13-wx/reassessment.md`、`r3-verify-report.md`、`r3-verify-report-r2.md`、`r3-visual-audit.md`、`r3-ui-report.md`。功能/合同独立复验 pass；Web 1440/1280 视觉 + 独立设计审查完成；模拟器因 DevTools 登录/appid/CUA 审批工具阻塞未执行（0 截图，具体错误见 §9/`simulator-r3`）；D6 真实登录/真机、B9 文件仍单列阻塞。本段不改变“完整 L3/最终验收未开始”。
 
 ## 3. WX-1 账号、P12-4 与原生外壳
 
@@ -149,10 +150,11 @@
 | WX8-E | 更正页可见实际批号；只改一桶回原桶 | `CorrectionSummary`/records buckets 加 `batchNo` 来自 product_batches（非 UUID）；Web 更正表格/摘要/aria 显示实际批号，同重同等级不同批可辨；完整桶键 rowKey/提交；E2E 断言只改 A 桶 `A:1->0`、`B:1->1`，流水仅 A +1，余额 A/B 正确；verifier t3/t7 通过 | **关闭（t7 pass）** |
 | WX8-F | 已发布目录货主候选（无库存/无出库） | 新增 `GET /api/v1/miniapp/catalog-owners`（已发布目录 owner heads，keyword/page/pageSize）；miniapp 查码页只用此接口、只显示 ownerName、可分页保已选；API 验证仅已发布目录且无库存/无出库的货主可查单码，未发布不返回；权限负向；t7 通过 | **关闭（t7 pass）** |
 | WX8-G | 迁移编号冲突/发布顺序/集成基线 | P13WX-13 记录；旧未应用 063 改名唯一 065，063_print/064_billing 预留给四组；注册/守卫/迁移链/测试/规格同步；独立库 up/down/再 up、down guard、checksum/幂等通过；当前独立基线 4873d5b3 的 063/064 缺口为集成前状态；最终候选须在含四组 063/064 的整合树重跑 L2/L3；未触碰四组/未应用业务库 | **关闭（t7 pass，仅独立基线；整合树待做）** |
-| WX8-H | R3 验证（L0/构建/定向/受影响 E2E/模拟器/视觉） | 4ea332ad：preflight exit0 38.7s、build exit0 63.8s、API 合同 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、OpenAPI 一致 2,631,143 chars/371 ops、受影响 E2E 8 spec **35/35**、既有受影响 API 49/49、迁移样本 7/7；首跑 E2E 环境失败已保留并登记 `E2E_FLAKE_LEDGER`；模拟器双尺寸/Web 1440/1280/独立设计审查见 t4 报告（进行中，完成后回填） | **部分通过；UI/模拟器待 t4** |
+| WX8-H | R3 验证（L0/构建/定向/受影响 E2E/模拟器/视觉） | 4ea332ad：preflight exit0 38.7s、build exit0 63.8s、API 合同 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、OpenAPI 一致 2,631,143 chars/371 ops、受影响 E2E 8 spec **35/35**、既有受影响 API 49/49、迁移样本 7/7；首跑 E2E 环境失败已保留并登记 `E2E_FLAKE_LEDGER`。**Web 视觉/设计**：4cca078d 上 ui-verifier 真实 Playwright 1.65.0 Chromium + 最终 dist/隔离 API，12/12 步、20 张最终截图（1440×900/1280×800，0 pageerror/0 console error/0 failed request/20 无页面级横溢）；发现 R3-UI-GAP-01 叠压后 t8 修复（batchUnconfirmed 可见文案改「未确认」、aria 保留全句、items/history/lines 列 ellipsis/列内截断；Web 单测 7/7、typecheck/preflight/build、outbound-work-list 5 pass），同状态复截重叠对=0、td scrollWidth==clientWidth、gap 关闭；其余 aligned/acceptable deviation，详见 `r3-visual-audit.md`。**模拟器**：**外部工具阻塞未执行、0 截图、不写通过**——DevTools 2.02.2609240 `islogin false`（main-ticket empty/already-logged-out）；原 touristappid `open` code 10「不存在此 AppID」（`formatProject reject tourist/empty appid`）；证据副本 appid wx539… `open` code 10「需要重新登录」、`auto` `APPID_ERROR`；CUA getApp `APP_ACCESS_TIMED_OUT` 审批未授权后不重试；320×568/390×844 及指定小程序页/状态均未验。D6 真机/真实登录、B9 文件单列阻塞 | **部分通过：功能/合同 pass + Web 视觉 pass + gap 关闭；模拟器外部阻塞未完成；完整 L3/真机未做** |
 
 ## 10. 修订记录
 
 - 2026-12-19 WX-0：建立验收矩阵；纳入 D1–D7、接口/渠道/权限/错误恢复合同与待补/阻塞项；未改产品/测试/迁移，未跑测试/构建/模拟器/真机/生产。
 - 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 P13WX-10；更新 WX2-A03/WX3-A01/WX3-A04/WX4-A05/WX4-A06/§8：扫码/手输预填不伪造批号/等级、Web 确认实际桶限制、clientKey 正文冲突、数量标签来源与估算不推算。
 - 2026-12-19 实施/复验：WX-1…WX-6 实现；首轮 verifier needs_revision findings F-01…F-11 修复；第二轮独立复审 **pass**；迁移 065（原 063 改名）支持仅指定等级出库计划行（P13WX-11/13）；未跑完整 test/E2E、模拟器、真机、L3；验收未完成，不写通过。
+- 2026-12-19 R3 复核整改：新增 P13WX-12/13；完成 A–G 整改与迁移 065 改号；独立 t3 needs_revision（F01/F02 high、L01 low）→ t5/t6 修复 → t7 **pass**（API 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、受影响 E2E 35/35、preflight/build、OpenAPI）；Web 1440/1280 视觉/独立设计审查完成并关闭 R3-UI-GAP-01（4cca078d）；微信模拟器受外部工具登录/审批阻塞未执行（0 截图），真机/D6/B9 继续阻塞；未跑完整 test/E2E/L3，未合并/推送/应用迁移。

@@ -1012,7 +1012,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 
 ### 31.5 P13-WX 交付检查清单（2026-12-19）
 
-- [x] 用户 D1–D7 写入 `P13_WX_SPEC.md`、`DECISION_LOG` P13WX-1…11、`P13_WX_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN` P13-WX
+- [x] 用户 D1–D7 写入 `P13_WX_SPEC.md`、`DECISION_LOG` P13WX-1…13、`P13_WX_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN` P13-WX
 - [x] 相关规格注记：`DEVICE_ENDPOINT_SPEC`、`OUTBOUND_FACT_SPEC`、`P24_SPEC`（D3 部分取代/D4 补充/扫码限制说明）、`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻、旧 `WECHAT_MINIAPP_*` 指针
 - [x] 静态核对 API 渠道/权限/幂等/错误与超时/未知结果恢复；缺口与阻塞列 `P13_WX_SPEC` §6、验收 §8
 - [x] 用户复核更新版《本批理解》与接口矩阵：**确认通过**（D1–D7 + P13WX-10）
@@ -1023,3 +1023,12 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - [ ] 正式 appid/环境/平台材料 + 真机验收（阻塞）
 - [ ] B9 文件接口稳定后另立文件对接合同并验收（阻塞）
 - [ ] 最终候选、独立 L3、合并/推送/迁移应用/预览/生产（后置，另行授权）
+
+### 31.6 P13-WX R3 复核整改验证（2026-12-19）
+
+- **对象/提交**：用户复核意见 `.local/evidence/p13-wx-advice/reassessment.md`；代码链 `718cd03f` → `4ea332ad`（F01/F02/L01）→ `4cca078d`（R3-UI-GAP-01 叠压修复）。未合并/推送/应用迁移；未跑完整 test/E2E/L3。
+- **独立功能复验 t7（4ea332ad，verdict pass）**：F01（409 安全解除）、F02（四页 reconfirm 当前活动趟/最新现场同源）、L01（`/miniapp/stock` 桶层零库存排除）关闭；A–H 无回归。preflight exit0 38.7s、build exit0 63.8s、API 合同 12/12、grade/migration 16/16、miniapp 112/112、Web 7/7、OpenAPI 一致 2,631,143 chars/371 ops、受影响 E2E 8 spec **35/35**、既有受影响 API 49/49、迁移样本 7/7；报告 `r3-verify-report-r2.md`。
+- **E2E 首跑环境失败**：`outbound-work-list` 4 failed/1 passed（playwright 首跑 dev 代理冷启动返回 HTML，非产品断言）；原始证据保留，等价预热手动代理后逐 spec 重跑 8/8 通过 35/35；已在 `docs/E2E_FLAKE_LEDGER.md` 登记，非 FL、不关闭既有 FL；未使用 retries/sleep/放宽断言。
+- **独立 UI/设计审查 t4（4cca078d）**：真实 Chromium Playwright 1.65.0 + 隔离 API/最终 dist，12/12 步、20 张 1440×900/1280×800 截图、0 pageerror/0 console error/0 failed request/20 无页面级横溢；发现 R3-UI-GAP-01（Work-list 长文案叠压），t8 修复后复截重叠对=0、td scrollWidth==clientWidth、gap 关闭；其余 aligned/acceptable deviation，报告 `r3-visual-audit.md`、`r3-ui-report.md`。
+- **微信 DevTools 模拟器：外部工具阻塞未执行（0 截图，不写通过）**：DevTools 2.02.2609240 `islogin false`（main-ticket empty/already-logged-out）；touristappid `open` code10 `formatProject reject tourist/empty appid`；证据副本 appid `open` code10 需重新登录/`auto` APPID_ERROR；CUA getApp `APP_ACCESS_TIMED_OUT` 审批未授权、不重试。320×568/390×844 及指定页面/异常态待登录/appid 工具可用后补验。D6 真实登录/真机、B9 正式文件仍单列阻塞。
+- **最终 L3 准备**：独立分支与证据已形成，但当前仍在 `4873d5b3` 基线（063/064 预留缺口）；最终候选须 rebase/整合到含四组 `063_print`+`064_billing` 的基线，使用唯一迁移 065，重跑迁移/整合 L2，再按用户安排独立 P13-WX 最终候选与 L3。**合并/推送/预览/业务迁移未授权。**
