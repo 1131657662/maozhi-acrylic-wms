@@ -6,7 +6,7 @@
 >
 > **2026-12-19 UI-CONSISTENCY 用户增补（UIC-3，视觉验收后；同一批次，不单独开批；t11 `80d9db3d` requirements、t12 `22c55bc3` 实现、t13 L2/视觉通过、t14 评审 pass、t15 收口）**：用户指出入/出库顶部把单号与柜号合在同一个「单号 / 柜号」搜索框不符合字段语义，要求把单号和柜号像车号一样作为独立字段分别搜索，并明确「把这个加入到这一组，后续一起跑 L3，不用单独开一批」。生效口径见 `DECISION_LOG` UIC-3 与 [WEB_UX_SPEC.md](WEB_UX_SPEC.md) §6.1/§14.19/§14.20：入库顶部「登记时间、入库单号、柜号、货主、车号」，出库顶部「建单时间、出库单号、柜号、客户、货主」，取消合并框；单号只匹配单号（新增 `documentNo`：入库 `receipt_no`、出库 `order_no`，contains）、柜号只匹配柜号（复用 `containerNo` 既有口径）、二者 AND；`keyword` 合并搜索仅保留 API 兼容（旧 URL/旧保存视图/旧默认视图），UI 不再生成；高级筛选抽屉移除重复 `containerNo`；`documentNo` 进 URL/回填/chips/重置/保存与默认视图；1440×960/1280×800 工具栏可单行或优雅换行、无整页横滚。**仅本增补允许触碰 `apps/api`/`packages/contracts` 的查询参数/契约/OpenAPI 与相关测试（无迁移/新路由/权限/写链/业务口径）；t12 实测 diff 28 文件均在允许边界；独立验证（t13 @`22c55bc3`：preflight/typecheck/build exit 0、Web 175/175、API 定向 12/12、E-12 10 spec 74/74、额外 3 spec 11/11、openapi 零 diff、headed 探针 43/43）与独立评审（t14 pass，无 blocker/high/medium；4 条 low 观察见 ACCEPTANCE §11）通过；`stock-details` 漂移已由 `c42e1ca2` 修复（t14 单 spec 13/13、`retries=0`、`workers=1`），非 L3；FL-05 仍 OPEN（t12 首跑复发、t13 未复现，不关闭）；按用户 2026-12-19 指示，L3 不再各组单独执行，待四组 L2 完成后在最终候选统一执行并另行用户批准；当前 L3 未执行；未合并/推送。** 验收见 [UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md) §2.7 D 矩阵、§6、§11。
 >
-> **打印 B9（2026-12-19 用户确认 §16 方案并指示自行实现；B9-1 requirements 生效规格与验收合同已完成（docs-only）；B9-0 已授权独立验证并行（未通过）；B9-1…B9-5 实现未开始）**：用户 2026-12-19 指示按 `PRINT_DESIGN_PROPOSAL` §16 自行实现 B9、计费同类自行实现、四组 L2 后统一 L3（`DECISION_LOG` B9R-1…B9R-5）。生效规格见 [PRINT_SPEC.md](PRINT_SPEC.md)（2026-12-19 回写：13 个入口、360px 面板 hover/focus/click、1–2 张同步与 ≥3 张/报表/月单异步、重试与补打分离、admin/operator 不新增权限点、部署密钥保管 Token/内网导出地址/只读账号并在四类连接检查分开报告、模板发布版本与新 reportId、别名预览+指纹原子提交、B9 首期不计费但预留 `billing_statement`）；验收合同见 [PRINT_B9_ACCEPTANCE.md](PRINT_B9_ACCEPTANCE.md)（B9-0…B9-5、B9-A01…A15、验证层级/证据位置）；批次/任务/不变量见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) B9。**B9 后目标 41 path / 15 hideInMenu / 24 侧栏 / 7 报表**（基线 40/15/23/7）；迁移基线 062（124 文件/62 组），下一号拟 **063** 待 B9-1 重核；B9 只做 L2，不单独执行 L3；未合并/推送/生产验收；不写 B9-0/B9 已通过。
+> **打印 B9（2026-12-19 用户确认 §16 方案并指示自行实现；B9 L2 收口完成——实现 `fa3a4470`+`c226be53`（后端）/`0549f129`（Web）/`259fdf86`（只读视图与模板前置）/`d195f169`（R2 模板，最终代码 HEAD）；t13 @`d195f169` 独立复验 B9 全批 L2 本机代码/模板通过、T9-01/T9-02 关闭；t10 独立评审 pass；视觉审计 aligned、principle gap 0、D1–D6；B9-0 未通过；未合并/未推送；L3 未执行）**：用户 2026-12-19 指示按 `PRINT_DESIGN_PROPOSAL` §16 自行实现 B9、计费同类自行实现、四组 L2 后统一 L3（`DECISION_LOG` B9R-1…B9R-13）。生效规格见 [PRINT_SPEC.md](PRINT_SPEC.md)（13 个入口、360px 面板 hover/focus/click、1–2 张同步与 ≥3 张/报表/月单异步、重试与补打分离、admin/operator 不新增权限点、部署密钥保管 Token/内网导出地址/只读账号并在四类连接检查分开报告、模板发布版本与新 reportId、别名预览+指纹原子提交、B9 首期不计费但预留 `billing_statement`）；验收与收口记录见 [PRINT_B9_ACCEPTANCE.md](PRINT_B9_ACCEPTANCE.md)（B9-0…B9-5、B9-A01…A15、B9-0 E1–E9、残余与证据）；批次/任务/不变量见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) B9。**实测 41 path / 15 hideInMenu / 24 侧栏（2/2/6/7/4/3）/ 7 报表**；迁移 **063（126 文件/63 组；9 张打印表）**。**B9-0 未通过**：生产 HTTPS/登录/部署密钥/真实账号、真实生产模板录入/生产联调、实体套打/纸张测量为用户 2026-12-19 明确接受的残余（T9-03/T9-04），T9-05/T9-06 low 保留；不写生产/B9-0/实体套打通过。B9 只做 L2，统一 L3 待四组 L2 后另行批准；B9 L2 通过 ≠ L3 ≠ 可合并 ≠ 用户验收/生产验收。
 >
 > 这份文件回答：**产品做什么、现在做到哪、哪些已确认、下一步做什么、细节去哪看。**
 >
@@ -62,7 +62,7 @@
 | Web | 所有业务、唯一库存确认 | 保持 |
 | PDA | 扫码记录/离线补传基础；未实现完整作业、件重桶、库存/入库/我的 | M71 小屏：查库存、入/出库单、扫码/选件重桶、离线作业、联网自动上传；功能不因小屏缩水 |
 | 小程序 | 3 页只读查询 | 手机：相机扫码、查库存、入/出库单、选件重桶、商品/包装查询、回传 Web；在线实时 |
-| 打印 | 业务页打印占位；月单已有按版本快照浏览器重印 | B9 目标方案见 [PRINT_DESIGN_PROPOSAL.md](PRINT_DESIGN_PROPOSAL.md) §16 与 [PRINT_SPEC.md](PRINT_SPEC.md)：自助积木工作台、中文打印数据集、13 入口、单据 PDF、六报表模板 XLSX、月单版本重印、任务/重试/补打/别名；**B9 requirements 已完成（生效规格/验收），B9-0 已授权并行未通过，B9-1…B9-5 未开发** |
+| 打印 | 业务页打印占位（历史）；**B9 已实现**：`/print-config` 打印配置、13 入口、单据 PDF、六报表模板 XLSX、月单版本快照重印、任务/重试/补打/别名（脚本/面板/本地模板验证） | 见 [PRINT_DESIGN_PROPOSAL.md](PRINT_DESIGN_PROPOSAL.md) §16 与 [PRINT_SPEC.md](PRINT_SPEC.md)：自助积木工作台、中文打印数据集、13 入口、单据 PDF、六报表模板 XLSX、月单版本重印、任务/重试/补打/别名；**B9 L2 本机代码/模板复验通过（t13 @`d195f169`）、t10 评审 pass、视觉 aligned；B9-0 未通过；生产 HTTPS/真实账号/真实生产模板录入/实体套打为用户接受残余（T9-03/T9-04）；统一 L3 未执行、未合并/推送** |
 
 ## 4. 业务闭环
 
@@ -85,7 +85,7 @@
 | 仓库并库 | 无 | 只并账、不改老单据 | 未做 |
 | 异常包 | 无 | 数量台账：几包/原因/日期 | **P3-0e 规格已出（`P3_0E_SPEC.md` §4，迁移 049 `exception_packages`）；已实现并合并 master `26503937`（FL-09 例外；049 已应用预览、指纹未变）。P6-2 台账重做已实现（2026-12-08，T2 `923cf0b2` 含迁移 057 规格快照、T3 `90cb3710` Web），L2 评审通过、L3 @ `90cb3710` 通过；057 未应用预览；未合并/未 push** |
 | 账号权限 | 管理员/仓管员双角色、账号管理、路由级 403 守卫、页面入口隐藏（041） | 复杂 RBAC/组织权限（明确不做） | 已实现（041 已合并 master，merge `e8061a8`；L3 R13 完整单测 825/825、主套件 398+1（FL-13 开放）、目录 20/20，R14（`d38d780`）主 399/目录 20；验收 `archive/acceptance/MULTI_USER_ACCEPTANCE.md`） |
-| 打印 | 入出库/库存打印占位；货主月单已有按版本快照的浏览器重印 | B9 接积木报表：用户从打印配置打开工作台自助设计，回 WMS 绑定报表 ID/打印按钮名称；中文数据集与字段；单据 PDF、六报表模板 XLSX、月单快照重印；别名/补打/任务记录 | **B9 未开发**（requirements 生效规格/验收已完成，docs-only；B9-0 授权并行未通过；B9-1…B9-5 未开始）。规格/验收见 [PRINT_SPEC.md](PRINT_SPEC.md)、[PRINT_B9_ACCEPTANCE.md](PRINT_B9_ACCEPTANCE.md)；方案/原型见 [PRINT_DESIGN_PROPOSAL.md](PRINT_DESIGN_PROPOSAL.md)、[PRINT_CONFIG_PROTOTYPE.html](PRINT_CONFIG_PROTOTYPE.html)、[PRINT_DOCUMENT_PROTOTYPE.html](PRINT_DOCUMENT_PROTOTYPE.html)、[PRINT_BUSINESS_PANEL_PROTOTYPE.html](PRINT_BUSINESS_PANEL_PROTOTYPE.html)。本地 Jimu 2.3.0 与中新 JSON 只读核查完成；连接、数据合同和模板冻结待 B9-0 隔离技术验证；B9 首期不计费（预留 `billing_statement` 可扩展） |
+| 打印 | 入出库/库存打印占位、货主月单按版本快照浏览器重印（历史）；**B9 已实现**：`/print-config` 三页签（模板/打印别名/打印记录）、连接状态与设置抽屉、数据与字段说明、13 个业务入口与 360px 面板、六报表导出模板 XLSX、月单模板重印、任务/重试/补打/别名 | B9 接积木报表：打印配置打开工作台自助设计，回 WMS 绑定报表 ID/打印按钮名称；中文数据集与字段；单据 PDF、六报表模板 XLSX、月单快照重印；别名/补打/任务记录 | **B9 L2 本机代码/模板复验通过**（t13 @`d195f169`：preflight/build exit 0、定向 API 19/19、Web 7/7、模板 14/13、`print-b9` E2E 4/4；t10 独立评审 pass；视觉审计 aligned、principle gap 0、D1–D6）；**B9-0 仍未通过**（E1/E2 生产部署/HTTPS/登录/部署密钥/真实账号、E9、真实生产模板录入/生产联调、实体套打/纸张测量为用户 2026-12-19 明确接受的残余 T9-03/T9-04；T9-05/T9-06 low 保留；R2-01 low 证据边界保留）；统一 L3 未执行、未合并/未推送、未用户/生产验收。规格/验收见 [PRINT_SPEC.md](PRINT_SPEC.md)、[PRINT_B9_ACCEPTANCE.md](PRINT_B9_ACCEPTANCE.md)；方案/原型见 [PRINT_DESIGN_PROPOSAL.md](PRINT_DESIGN_PROPOSAL.md)、[PRINT_CONFIG_PROTOTYPE.html](PRINT_CONFIG_PROTOTYPE.html)、[PRINT_DOCUMENT_PROTOTYPE.html](PRINT_DOCUMENT_PROTOTYPE.html)、[PRINT_BUSINESS_PANEL_PROTOTYPE.html](PRINT_BUSINESS_PANEL_PROTOTYPE.html)。B9 首期不计费（预留 `billing_statement` 可扩展） |
 | 对账单 | 仓内已有月度报表；**P5-2 规格完成，待实现** | 每月为每个货主生成一份业务月对账单：已确认入库/出库事实、原版/更正版、快照重印；正式格式由积木报表生成 | **P5-2 将交付对账文档/版本/快照重印（`/statements`，报表分析组独立第 7 入口，不并入 P9 六张报表）；B9 正式样张与计费后置** |
 | 计费 | 只有单据类型预留 | 吨位、集装箱/平板车，后置 | 未做 |
 | 测试预检 | L0/L1/L2/L3 已合并 | 保持 | 已实现 |
@@ -109,7 +109,7 @@
 - 扫码 UUID/正文不可变；重试保留原 UUID/正文。
 - 多货主：单据/库存/流水必须有货主；界面零“供应商”。
 - 批次/等级纳入首版；P2 做批次主数据；**P3-3a（042）已把批次/等级/计量模式/具体件重落到入库行/出库行**：层级 = 商品/型号 → 批号 → 等级，批次可选、**等级依附批次（无批号=无等级）**，不参与库存聚合（桶层属 P3-3b）。
-- 打印模板按货主；B9 接积木报表；有打印记录/重试/补打/别名（B9 requirements 生效规格见 `PRINT_SPEC`，实现未开始）。
+- 打印模板按货主；B9 接积木报表；有打印记录/重试/补打/别名（B9 已实现，L2 本机代码/模板复验通过；B9-0 未通过、生产/实体套打为用户接受残余；见 `PRINT_SPEC`、`PRINT_B9_ACCEPTANCE`）。
 - 测试预检 L0/L1/L2/L3；合并前完整 test+E2E 各一次。
 - **设计理念审计（2026-12-09 生效）**：每个 P 组/发布单元在组级 L3 前对照参考图与实现页做设计理念审计；参考图非像素标准；按 `aligned` / `acceptable deviation` / `principle gap` 三类判定；只有 principle gap 阻断 L3/合并；禁止为“像参考图”引入新 UI 库/字体、改设计系统或像素级返工。P7 已合并页面在 P9 L3/Web 全页面验收前补审；P9/P10 及后续组适用。详见 `AGENTS.md`、`TEAM_TEST_GOVERNANCE` §18、`DECISION_LOG` DA-1…DA-10。
 
@@ -218,7 +218,7 @@
 - **后续专项（P3-3a 收口登记，均不在 042）**：①**货主字段贯通 Web/两端**（自定义字段值/字段模板按货主启用，PDA/小程序同一口径）；②**无批号件重桶/旧聚合切换**（P3-3b：无批号件重可建桶、桶键可选批次/等级；旧聚合库存切换策略）；③**两端同单晚到重复复核**（PDA/小程序离线晚到记录与 Web 唯一确认的重复/冲突复核）。
 - **端侧作业（PDA/小程序）**：功能对等，规格 `DEVICE_ENDPOINT_SPEC.md` 已生效；两端都能查库存、看入/出库单、扫码/选件重桶、回传 Web；PDA 可离线，小程序在线；不确认库存。实现前另拆批次。
 - 首版 Web 作业清单与共享 API 为 **P4-1（已合并 master `ee6480f`）**，PDA／小程序共用清单为 **P4-2（下一步）**；两批先于 P3-3b。逐桶实发面板与扣减在启用可信件重库存后验收。P4-2 另需定义历史作业次查看/汇总与跨作业次唯一（P4-1 F4）。见 §6.2 和实施批次表。
-- B9 打印（积木报表）/打印配置：requirements 已完成，B9-0 授权并行未通过、B9-1…B9-5 实现未开始；对账单已有；计费在 B9 之后自行实现（B9 首期不计费，预留 `billing_statement`）。
+- B9 打印（积木报表）/打印配置：**B9 L2 收口完成**——B9-1…B9-5 已实现（`fa3a4470`+`c226be53`/`0549f129`/`259fdf86`/`d195f169`），t13 独立复验 L2 本机代码/模板通过、t10 评审 pass、视觉 aligned；T9-01/T9-02 关闭；**B9-0 未通过**，生产环境/真实账号/真实生产模板录入/实体套打为用户接受的残余（T9-03/T9-04）；T9-05/T9-06 low 保留；统一 L3 未执行、未合并/推送；对账单已有；计费在 B9 之后自行实现（B9 首期不计费，预留 `billing_statement`）。
 - 客户多地址、偏好中心按原设计后置。
 
 ## 8. 明确不做
