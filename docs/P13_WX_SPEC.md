@@ -1,6 +1,6 @@
 # P13-WX 微信小程序规格（WX-0 收敛版）
 
-> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定收敛并写入正式文档**；**实现、产品/测试/迁移改动均未开始**。
+> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定（含 P13WX-10 复核）收敛、写入正式文档并获确认**；**实现已按独立 worktree/branch 开始**；验证/评审/验收未开始。
 > 基线：`master` / `origin/master` / 本分支 HEAD **`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`**（P24 已合并）；分支 **`codex/P13-WX`**；独立 worktree **`.local/p13-wx-work`**。
 > 依据：用户 2026-12-19 对 D1–D7 的确认及复核补充（《本批理解》确认通过）；`DECISION_LOG.md` 的 P13-WX 段（P13WX-1…P13WX-10）；[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 的 P13-WX 段；[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。
 > 范围边界：P13-WX 与 UI 一致性、B9 打印、计费四组完全分开并行；**不进入四组统一 L3 候选，不修改或复用其候选分支、工作区、未提交文件和证据**。任何共享 API、契约或 Web 确认逻辑改动，必须先进入本规格与 P13-WX 任务合同，不得混入四组候选。

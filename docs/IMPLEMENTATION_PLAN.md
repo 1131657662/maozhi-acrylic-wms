@@ -2,7 +2,7 @@
 
 > **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push，master=origin/master；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky）；常驻预览已重建于 master `1c05015c`，库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061（历史 trips 柜号保持 NULL）；FL-05 关闭、FL-09/FL-20 保持 OPEN；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；计费不做。
 >
-## P13-WX 微信小程序（2026-12-19 **用户确认 D1–D7；WX-0 docs-only 已交付；WX-1…WX-7 未开始；真实 `wx.login` 联调与真机验收阻塞**）
+## P13-WX 微信小程序（2026-12-19 **用户确认 D1–D7 及 P13WX-10；WX-0 docs 已交付并确认；WX-1…WX-7 实现进行中/未验收；真实 `wx.login` 联调与真机验收阻塞**）
 
 - **独立推进**：P13-WX 与 UI 一致性、B9 打印、计费分开并行；工作区 `.local/p13-wx-work`，分支 `codex/P13-WX`，基线 `master` = `origin/master` = `4873d5b3`（P24 已合并）。**不进入四组统一 L3 候选，不修改四组工作区/候选分支/未提交文件/证据，不碰 B9 工作区；不自动 merge/push/应用迁移/部署。** 共享 API/契约/Web 确认改动必须先进入 P13-WX 独立规格与任务合同，不混四组；避免与四组重负载测试同时运行。
 - **口径/施工合同**：[P13_WX_SPEC.md](P13_WX_SPEC.md)、[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；`DECISION_LOG` P13WX-1…P13WX-10；治理 `TEAM_TEST_GOVERNANCE` §31。原 `WECHAT_MINIAPP_P13_PLAN.md`/`WECHAT_MINIAPP_DEV_HANDOFF.md`/`WECHAT_MINIAPP_DEEP_REVIEW.md` 为历史参考并已加指针，冲突以本批规格为准。用户 2026-12-19 已确认《本批理解》通过并授权按合同开始实现。

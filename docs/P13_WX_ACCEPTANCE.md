@@ -1,6 +1,6 @@
 # P13-WX 微信小程序验收矩阵（WX-0 建立）
 
-> 状态：**WX-0 文档与合同已建立；实现、测试、构建、模拟器、真机验收均未开始**。本文件中的“待实现/待验证/阻塞”不是通过。
+> 状态：**WX-0 文档与合同已建立并获用户确认；实现已开始；测试/构建/模拟器/真机验收未开始**。本文件中的“待实现/待验证/阻塞”不是通过。
 > 基线：`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`；分支 `codex/P13-WX`；worktree `.local/p13-wx-work`。
 > 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-10、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
 
