@@ -569,6 +569,7 @@ docs/references/print-templates/
 
 - 按钮 key `billing.statement.print`；任务类型 `billing_statement`；中文用途「计费账单」；输出**仅 PDF**（`output_format=pdf`；不接受 xlsx 模板，B9 通用模板 XLSX 不得替代公式核对 Excel 或计费账单 PDF）；模板按货主专用/通用、启用/已发布，按发布版本不可变（不原地改版；指纹/内容变化停新任务、旧发布版本供历史重印）。模板管理仍在 `/print-config` 模板用途中文选择器中出现（计费实现后），不新增打印页/路由/存储表。
 - 计费实现后 `GET /print/buttons` 返回 **14 个入口**：B9 原 13 个不变 + `billing.statement.print`；计费未实现前不返回该可配置项。模板数据合同版本 `billing_statement.v1`（实现批冻结字段目录并回写 `PRINT_B9_ACCEPTANCE`/模板 manifest）；模板只能基于计费公开快照白名单数据集，不直连业务表、不接受任意 SQL/参数/模板变量拼 SQL。
+- **启用边界（`DECISION_LOG` BILLR-12，用户已确认计费范围）**：只有计费实现批完成 064 迁移、已确认费用单/不可变快照、API/契约、公开快照/受限只读视图、B9 模板发布/任务接口与定向测试，并经独立验证/评审确认后，`billing.statement.print`/`billing_statement` 才注册为第 14 入口并在 `/print/buttons`、`/print/templates` 对外可见/可配置；**启用前 `/print/buttons` 仍只 13 项、`/print-config` 不提供「计费账单」模板用途、不创建计费模板/任务/只读视图；任何部分实现不得提前开放。** B9 原 13 入口与 B9-0 未通过/生产/实体套打残余不变。公式核对 Excel 不走 B9（WMS ExcelJS 直出交付、LO 26.8.3.1 严格 profile `OOXMLRecalcMode=0` 强制重算验收、受控模板以 R3/R4 当前月报样式重制脱敏空白模板；见 `BILLING_SPEC` §10/`BILLING_ACCEPTANCE` §6），两者互不替代。
 
 ### 16.2 任务与数据合同
 
@@ -586,3 +587,4 @@ docs/references/print-templates/
 
 - 验收见 `BILLING_ACCEPTANCE` B-H09…B-H13：API/契约/注册表/模板仅 PDF/未确认拒绝/异步/幂等/重试/补打/取消/任务审计/只读公开快照（内部备注哨兵 0）/别名与价格变更后旧任务/重印不变/实际本地隔离 Jimu 导出（若环境可用，记录版本/模板/PDF 解析；不可用写 blocked）；真实生产/实体套打不写通过。
 - 修订记录：2026-12-19 计费 BILL-R requirements（docs-only，未实现）：新增本节 `billing_statement`/`billing.statement.print` 扩展合同；同步 §4 注册表/任务类型/§11 接口/§12 边界/§14 不做说明（原 B9 首期不计费事实保留）；不覆盖 B9 已确认决定、B9 L2 收口结论或 B9-0 状态。**未改代码/测试/迁移、未跑完整 test/E2E/L3、未写实现/通过、未合并/推送。**
+- 修订记录：2026-12-19 计费 BILL-R2 requirements（docs-only；用户决定回写，未实现）：按 `DECISION_LOG` BILLR-12 明确 §16 启用边界——计费实现批完成 064/已确认账单与快照/API/公开只读视图/模板发布与任务接口及定向测试并经独立验证/评审后才注册第 14 入口，启用前 `/print/buttons` 仍 13 项、不提供「计费账单」模板用途/不建计费模板/任务/只读视图、部分实现不提前开放；B9 原 13 入口/已确认决定/B9-0 未通过/残余不变。补充说明公式核对 Excel 不走 B9（ExcelJS 直出、LO 26.8.3.1 严格 profile 验收、R3/R4 源脱敏受控模板见 `BILLING_SPEC` §10）。**未改代码/测试/迁移/原始工作簿、未跑完整 test/E2E/L3、未写实现/通过、未合并/推送。**
