@@ -1,0 +1,346 @@
+/* B9 打印配置页、360px 打印面板与记录抽屉。
+ * 颜色/圆角/间距只用 :root 上的 --wms-* 主题变量；面板宽度由 TS 常量固定为 360px，不随视口缩放。 */
+
+.wms-print-popover .ant-popover-container {
+  padding: 0;
+  border-radius: var(--wms-radius-card);
+  overflow: hidden;
+}
+
+.wms-print-panel {
+  max-width: 100%;
+  color: var(--wms-color-text);
+  background: var(--wms-color-surface);
+}
+
+.wms-print-trigger-disabled {
+  color: var(--wms-color-text-secondary);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.wms-print-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-bottom: 1px solid var(--wms-color-border);
+}
+
+.wms-print-panel-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.wms-print-panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wms-print-panel-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.wms-print-panel-meta-text {
+  font-size: 12px;
+  color: var(--wms-color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wms-print-owner-tag {
+  max-width: 180px;
+  margin-inline-end: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.wms-print-panel-error {
+  margin: var(--wms-space-8) var(--wms-space-16) 0;
+}
+
+.wms-print-panel-desc {
+  margin: 0;
+  padding: var(--wms-space-8) var(--wms-space-16) 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.wms-print-template-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.wms-print-template-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wms-space-8);
+  width: 100%;
+  height: 48px;
+  padding: 0 var(--wms-space-16);
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--wms-color-border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wms-print-template-row:hover {
+  background: var(--wms-color-row-hover);
+}
+
+.wms-print-template-row:focus-visible {
+  outline: 2px solid var(--wms-color-primary);
+  outline-offset: -2px;
+}
+
+.wms-print-template-row:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.wms-print-template-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.wms-print-template-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wms-print-template-sub {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--wms-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wms-print-template-unsupported {
+  color: var(--wms-color-warning);
+}
+
+.wms-print-template-tag {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+  white-space: nowrap;
+}
+
+.wms-print-panel-state {
+  padding: var(--wms-space-16);
+}
+
+.wms-print-panel-hint {
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-top: 1px solid var(--wms-color-border);
+  font-size: 12px;
+  color: var(--wms-color-text-secondary);
+}
+
+.wms-print-options {
+  border-top: 1px solid var(--wms-color-border);
+}
+
+.wms-print-options-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--wms-space-4);
+  width: 100%;
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border: 0;
+  background: none;
+  color: var(--wms-color-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wms-print-options-toggle:hover {
+  color: var(--wms-color-primary);
+}
+
+.wms-print-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  padding: 0 var(--wms-space-16) var(--wms-space-8);
+}
+
+.wms-print-option-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+  font-size: 13px;
+}
+
+.wms-print-option-unsupported,
+.wms-print-option-note {
+  font-size: 12px;
+}
+
+.wms-print-reprint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-bottom: 1px solid var(--wms-color-border);
+}
+
+.wms-print-connection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-8) var(--wms-space-16);
+  margin-bottom: var(--wms-space-16);
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+}
+
+.wms-print-connection-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+}
+
+.wms-print-table-card {
+  min-width: 0;
+  background: var(--wms-color-surface);
+  border: 1px solid var(--wms-color-border);
+  border-radius: var(--wms-radius-card);
+  overflow: hidden;
+}
+
+.wms-print-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+  padding: var(--wms-space-8) var(--wms-space-16);
+  border-bottom: 1px solid var(--wms-color-border);
+}
+
+.wms-print-table-error {
+  padding: var(--wms-space-16);
+}
+
+.wms-print-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wms-print-report-id {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wms-print-note {
+  margin-bottom: var(--wms-space-8);
+  font-size: 12px;
+}
+
+.wms-print-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+}
+
+.wms-print-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-4);
+}
+
+.wms-print-field > label {
+  font-size: 13px;
+  color: var(--wms-color-text);
+}
+
+.wms-print-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+}
+
+.wms-print-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-8);
+}
+
+.wms-print-check-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wms-print-catalog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--wms-space-8);
+  margin-bottom: var(--wms-space-8);
+}
+
+.wms-print-catalog-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wms-space-16);
+}
+
+.wms-print-catalog-dataset {
+  margin-bottom: var(--wms-space-16);
+}
+
+.wms-print-catalog-dataset-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--wms-space-4);
+}
+
+.wms-print-blank-state {
+  padding: var(--wms-space-24);
+}
+
+.wms-print-import-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wms-space-16);
+  font-size: 13px;
+  color: var(--wms-color-text);
+}

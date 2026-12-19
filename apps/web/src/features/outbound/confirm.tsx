@@ -231,7 +231,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           className="outbound-records-anchor"
           data-testid="shipment-records-anchor"
         >
-          {shipments && <ShipmentRecords data={shipments} />}
+          {shipments && <ShipmentRecords data={shipments} order={order} />}
         </div>
         {/* P8 B1 修复：趟次/历史/行余量折叠下移到发货记录之后，不再挤占首屏。 */}
         {!(

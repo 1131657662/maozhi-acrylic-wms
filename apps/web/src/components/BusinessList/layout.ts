@@ -7,6 +7,8 @@ export interface BusinessListLayoutProps {
   icon?: ReactNode;
   description: ReactNode;
   actions?: ReactNode;
+  /** B9：页头选区动作（列表已选单据打印、报表导出模板）。 */
+  headerActions?: ReactNode;
   filters: ReactNode;
   /** P10：默认视图顶部条/失效提示；无默认时不渲染，不占位。 */
   defaultBar?: ReactNode;

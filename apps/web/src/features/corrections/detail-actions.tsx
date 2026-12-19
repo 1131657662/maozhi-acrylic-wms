@@ -1,9 +1,12 @@
-import { businessCopy } from '../../business-copy';
-import { Button, Card, Space, Tooltip } from 'antd';
+import { Button, Card, Space } from 'antd';
 import type { CorrectionKind } from '@wms/contracts';
 import { CorrectionDrawer } from './drawer';
 import { useOpenCorrection } from './use-open-correction';
 
+/**
+ * 详情页单据操作（数量更正）。B9 起打印入口统一在详情页头：
+ * 入库/出库打印按单据入口注册，操作员也可用；此处不再放「打印暂不可用」占位。
+ */
 export function CorrectionDetailActions({
   kind,
   id,
@@ -11,7 +14,6 @@ export function CorrectionDetailActions({
   allowed,
   primary = true,
   hideUnavailable = false,
-  hidePrint = false,
   inline = false,
 }: {
   kind: CorrectionKind;
@@ -20,12 +22,11 @@ export function CorrectionDetailActions({
   allowed: boolean;
   primary?: boolean;
   hideUnavailable?: boolean;
-  hidePrint?: boolean;
   inline?: boolean;
 }) {
   const target = { kind, id },
     correction = useOpenCorrection(target);
-  if (hidePrint && hideUnavailable && !allowed) return null;
+  if (hideUnavailable && !allowed) return null;
   const controls = (
     <>
       <Space>
@@ -38,16 +39,6 @@ export function CorrectionDetailActions({
           >
             数量更正
           </Button>
-        )}
-        {!hidePrint && (
-          <Tooltip
-            trigger={['hover', 'focus']}
-            title={kind === 'inbound' ? businessCopy.inboundPrintUnavailable : businessCopy.correctionsDetailActions1}
-          >
-            <span tabIndex={0}>
-              <Button disabled>打印</Button>
-            </span>
-          </Tooltip>
         )}
       </Space>
       {correction.snapshot && (

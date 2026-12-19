@@ -1,9 +1,12 @@
-import { Button, Descriptions, Table, Tag, Tooltip, Typography } from 'antd';
+import { Descriptions, Table, Tag, Typography } from 'antd';
 import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { objectCopy as object } from './object-copy';
+import type { OutboundDocument } from './object-header';
+import { PrintPanelTrigger } from '../print/print-panel';
+import { printCopy } from '../print/copy';
 
 type ShipmentLine = ShipmentList['items'][number]['lines'][number];
 
@@ -38,16 +41,11 @@ function BucketDetail({ line }: { line: ShipmentLine }) {
   );
 }
 
-export function ShipmentRecords({ data }: { data: ShipmentList }) {
+export function ShipmentRecords({ data, order }: { data: ShipmentList; order: OutboundDocument }) {
   return (
     <section className="outbound-batches">
       <div className="receipt-audit-heading">
         <h2>{text.records}</h2>
-        <Tooltip trigger={['hover', 'focus']} title={text.printUnavailable}>
-          <span tabIndex={0}>
-            <Button disabled>{text.print}</Button>
-          </span>
-        </Tooltip>
       </div>
       <Table
         rowKey="id"
@@ -156,6 +154,36 @@ export function ShipmentRecords({ data }: { data: ShipmentList }) {
             render: (_, row) => text.quantity(row.effectivePackages, row.effectiveWeightGrams),
           },
           { title: text.operator, dataIndex: 'operator' },
+          {
+            title: text.actions,
+            key: 'actions',
+            width: 150,
+            render: (_, row) => {
+              if (!row.tripId)
+                return <Typography.Text type="secondary">{text.empty}</Typography.Text>;
+              const confirmed = row.tripStatus === 'confirmed';
+              return (
+                <PrintPanelTrigger
+                  buttonKey="outbound.trip.delivery-note.print"
+                  label="打印本次送货单"
+                  size="small"
+                  testId={`shipment-print-${row.tripId}`}
+                  placement="bottomLeft"
+                  tripId={row.tripId}
+                  documents={[
+                    {
+                      id: order.id,
+                      targetLabel: `${order.orderNo} 第${row.tripNo ?? 0}趟`,
+                      ownerCode: order.ownerCode ?? '',
+                      ownerName: order.ownerName ?? '',
+                      printable: !order.historyReadOnly && confirmed,
+                      reason: confirmed ? printCopy.panel.documentStatus : printCopy.panel.tripNotConfirmed,
+                    },
+                  ]}
+                />
+              );
+            },
+          },
         ]}
       />
     </section>

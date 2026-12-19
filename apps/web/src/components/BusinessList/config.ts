@@ -1,7 +1,15 @@
 import type { ExportKind } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
-import type { ReactNode } from 'react';
+import type { Key, ReactNode } from 'react';
+import type { ListSelectionRow } from './use-list-selection';
 import type { BusinessListLayout } from './layout';
+
+/** B9：列表已选集合只读视图，供页头打印/导出模板等选区动作使用。 */
+export interface BusinessListSelection {
+  keys: Key[];
+  tokens: Record<string, string>;
+  rows: Record<string, ListSelectionRow>;
+}
 
 export interface BusinessListConfig<Row> {
   name: ExportKind;
@@ -26,6 +34,8 @@ export interface BusinessListConfig<Row> {
   /** 结果区之后的可展开内容（如报表趋势面板）。 */
   afterResults?: ReactNode;
   ownerBar?: ReactNode;
+  /** B9：页头选区动作（如批量打印、报表导出模板）；渲染在页头动作区。 */
+  selectionActions?: (selection: BusinessListSelection) => ReactNode;
 }
 
 export interface ListTableLabels {

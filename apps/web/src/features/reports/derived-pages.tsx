@@ -23,6 +23,7 @@ import { useReportState } from './use-report-state';
 import { detailDirectionParams } from './report-params';
 import { turnoverTrendSummary } from './report-trend-state';
 import { spacing } from '../../theme/design-tokens';
+import { ReportTemplateExportTrigger, reportTemplateExportContext } from '../print/report-export';
 
 export function ReportTurnover() {
   const { state, params, notices } = useReportState(
@@ -133,6 +134,17 @@ export function ReportTurnover() {
         icon: <LineChartOutlined />,
         layout: ReportShell,
         exportInHeader: true,
+        selectionActions: (selection) => (
+          <ReportTemplateExportTrigger
+            context={reportTemplateExportContext({
+              buttonKey: 'reports.turnover.template-export',
+              reportLabel: '周转率',
+              params: state.params,
+              data: query.data,
+              selection,
+            })}
+          />
+        ),
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
         description: reportPageCopy.turnoverBasis,

@@ -55,8 +55,15 @@ for (const [state, label] of Object.entries({
       await expect(page.locator('.ant-popover:visible').getByRole('button', { name: /^短\s*关$/ })).toBeVisible();
       await page.keyboard.press('Escape');
     }
-    await expect(page.getByRole('button', { name: /打\s*印/ })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: '打印送货单' })).toBeDisabled();
+    // B9：详情页头是单据打印入口；历史只读单据不出现纸单入口；原「打印送货单」占位已由按趟入口替代。
+    if (state === 'audited') {
+      await expect(page.getByTestId('outbound-detail-print')).toHaveCount(0);
+    } else {
+      const detailPrint = page.getByTestId('outbound-detail-print');
+      await expect(detailPrint).toHaveCount(1);
+      await expect(detailPrint).toHaveAttribute('aria-disabled', 'true');
+    }
+    await expect(page.getByRole('button', { name: '打印送货单' })).toHaveCount(0);
     if (['cancelled', 'voided', 'audited'].includes(state)) {
       await expect(page.getByText(state === 'audited' ? '历史只读回执' : '只读回执', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /核对撤销误确认|核对并作废|清点工作台/ })).toHaveCount(0);

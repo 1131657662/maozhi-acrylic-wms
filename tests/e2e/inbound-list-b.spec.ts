@@ -116,9 +116,9 @@ async function checkMenu(page: Page, state: (typeof states)[number]) {
     `/inbound/new?from=${receipts.get(state)}`,
   );
   await expect(menu.getByRole('menuitem', { name: '数量更正' })).toHaveCount(state === 'confirmed' ? 1 : 0);
-  await expect(menu.getByRole('button', { name: /打\s*印/ })).toBeDisabled();
-  await menu.getByLabel('打印：待接入积木报表').focus();
-  await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
+  // B9：打印不再放行内占位，统一到页头「打印」（未选单据时为 aria-disabled + 中文原因）。
+  await expect(menu.getByRole('button', { name: /打\s*印/ })).toHaveCount(0);
+  await expect(page.getByTestId('inbound-list-print')).toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('heading', { name: '入库记录' }).click();
   await expect(menu).toBeHidden();
 }

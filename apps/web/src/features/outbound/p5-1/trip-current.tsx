@@ -1,6 +1,9 @@
 import { Button, Descriptions, Flex, Tag, Typography } from 'antd';
 import { tripStatusLabels, type Trip } from '@wms/contracts';
 import { formatTime } from '../../../lib/format-time';
+import type { OutboundDocument } from '../object-header';
+import { PrintPanelTrigger } from '../../print/print-panel';
+import { printCopy } from '../../print/copy';
 import { p51Copy as text } from './copy';
 
 const statusColor: Record<Trip['status'], string> = {
@@ -12,18 +15,38 @@ const statusColor: Record<Trip['status'], string> = {
 
 interface Props {
   trip: Trip;
+  order: OutboundDocument;
   editable: boolean;
   onChangeVehicle: () => void;
   onCancel: () => void;
 }
 
-export function CurrentTripCard({ trip, editable, onChangeVehicle, onCancel }: Props) {
+export function CurrentTripCard({ trip, order, editable, onChangeVehicle, onCancel }: Props) {
   return (
     <div className="p51-current" data-testid="trip-current">
       <Flex align="center" gap="small" wrap>
         <Typography.Text strong>{text.currentTrip}</Typography.Text>
         <Tag>{text.tripNo(trip.tripNo)}</Tag>
         <Tag color={statusColor[trip.status]}>{tripStatusLabels[trip.status]}</Tag>
+        <PrintPanelTrigger
+          buttonKey="outbound.trip.delivery-note.print"
+          label="打印本次送货单"
+          size="small"
+          testId="current-trip-print"
+          placement="bottomLeft"
+          tripId={trip.id}
+          documents={[
+            {
+              id: order.id,
+              targetLabel: `${order.orderNo} 第${trip.tripNo}趟`,
+              ownerCode: order.ownerCode ?? '',
+              ownerName: order.ownerName ?? '',
+              printable: trip.status === 'confirmed' && !order.historyReadOnly,
+              reason:
+                trip.status === 'confirmed' ? printCopy.panel.documentStatus : printCopy.panel.tripNotConfirmed,
+            },
+          ]}
+        />
         {editable && (
           <Flex gap="small" className="p51-current-actions">
             <Button size="small" onClick={onChangeVehicle}>

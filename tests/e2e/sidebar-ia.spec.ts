@@ -30,6 +30,7 @@ const itemHrefs = [
   '/master-data',
   '/configuration',
   '/catalog',
+  '/print-config',
   '/audit',
   '/system/accounts',
   '/maintenance',
@@ -55,6 +56,7 @@ const itemIconClasses = [
   'anticon-appstore',
   'anticon-setting',
   'anticon-barcode',
+  'anticon-printer',
   'anticon-audit',
   'anticon-user',
   'anticon-tool',
@@ -95,7 +97,7 @@ test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标�
       .locator('a')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
   ).toEqual(itemHrefs);
-  // P22：23 项各有语义图标（装饰性 aria-hidden），分组标题保持纯文字，文字不被图标挤压截断。
+  // P22/B9：24 项各有语义图标（装饰性 aria-hidden），分组标题保持纯文字，文字不被图标挤压截断。
   const links = menu(page).locator('a');
   for (const [index, iconClass] of itemIconClasses.entries()) {
     const link = links.nth(index);
@@ -133,7 +135,7 @@ test('侧栏六组顺序、组内项顺序、默认只展开当前组且组标�
   // 用户手动展开的组按登录身份持久化。
   await page.reload();
   await expect.poll(() => openGroups(page)).toEqual(groupTitles);
-  await expect(menu(page).locator('a:visible')).toHaveCount(23);
+  await expect(menu(page).locator('a:visible')).toHaveCount(24);
 });
 
 test('路由切换自动展开当前组，保留手动展开组', async ({ page }) => {
@@ -270,7 +272,7 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
   await expandRemainingGroups(page);
   await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
   await expect(side(page).locator('.ant-menu-submenu-open')).toHaveCount(6);
-  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(24);
   await expect(hint).toBeVisible();
   for (const [width, height] of [
     [1440, 960],
@@ -287,7 +289,7 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
       expect(box.x).toBeGreaterThanOrEqual(sider.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(sider.x + sider.width + 1);
     }
-    // 23 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
+    // 24 项在 1280×800 需要内部滚动；滚到底后最后一组位于折叠控制之上，不互相遮挡。
     const scroller = side(page).locator('.ant-pro-sider-menu');
     // 真实滚动容器是 .ant-pro-sider-menu 的父级 div（ProLayout 未给该包装类名）。
     const scrollRegion = side(page).locator('.ant-pro-sider-menu').locator('..');

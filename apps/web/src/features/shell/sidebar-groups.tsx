@@ -52,7 +52,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     key: 'group-master',
     name: '资料与配置',
     icon: <ProfileOutlined aria-hidden />,
-    paths: ['/master-data', '/configuration', '/catalog'],
+    paths: ['/master-data', '/configuration', '/catalog', '/print-config'],
   },
   {
     key: 'group-system',

@@ -1,7 +1,6 @@
 import { Link } from '@umijs/max';
-import { Button, Dropdown, Space, Tooltip } from 'antd';
+import { Button, Dropdown, Space } from 'antd';
 import type { WebInboundRow } from '@wms/contracts';
-import { businessCopy } from '../../business-copy';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { useIsAdmin } from '../auth/role-gate';
 import { CorrectionDrawer } from '../corrections/drawer';
@@ -10,29 +9,17 @@ import { receiptEditorCopy } from './editor-copy';
 import { confirmationAnchor, inboundListCopy as text } from './list-copy';
 import { templatePath } from './receipt-template';
 
-function PrintPlaceholder() {
-  return (
-    <Tooltip title={businessCopy.inboundPrintUnavailable} trigger={['hover', 'focus']}>
-      <span tabIndex={0} aria-label={`${text.print}：${businessCopy.inboundPrintUnavailable}`}>
-        <Button type="text" size="small" disabled>
-          {text.print}
-        </Button>
-      </span>
-    </Tooltip>
-  );
-}
-
 export function InboundRowActions({ row }: { row: WebInboundRow }) {
   const target = { kind: 'inbound' as const, id: row.id };
   // P15-B：数量更正只给管理员；仓管员不渲染入口（后端权限不变）。
   const admin = useIsAdmin();
   const correction = useOpenCorrection(target);
+  // B9：打印入口统一在列表页头（按已选单据）与详情页头，不再在行内菜单放占位按钮。
   const items = [
     { key: 'copy', label: <Link to={templatePath(row.id)}>{receiptEditorCopy.copyList}</Link> },
     ...(admin && row.postingState === 'confirmed'
       ? [{ key: 'correct', label: text.correct, onClick: correction.open }]
       : []),
-    { key: 'print', disabled: true, label: <PrintPlaceholder /> },
   ];
   return (
     <span

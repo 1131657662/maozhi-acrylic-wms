@@ -14,6 +14,8 @@ import { useReceipt } from './use-receipt';
 import { detailCopy as text } from './detail-copy';
 import { ReceiptBody } from './detail-body';
 import { InboundOriginalStatus, InboundPostingStatus } from './list-status';
+import { PrintPanelTrigger } from '../print/print-panel';
+import { printCopy } from '../print/copy';
 import './object-page.css';
 
 function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
@@ -37,6 +39,23 @@ function DetailHeader({ receipt }: { receipt?: InboundReceipt }) {
             <Link className="object-template" to={templatePath(receipt.id)}>
               {receiptEditorCopy.copyDetail}
             </Link>
+            <PrintPanelTrigger
+              buttonKey="inbound.detail.print"
+              label="打印"
+              size="small"
+              testId="inbound-detail-print"
+              placement="bottomLeft"
+              documents={[
+                {
+                  id: receipt.id,
+                  targetLabel: receipt.receiptNo,
+                  ownerCode: receipt.ownerCode,
+                  ownerName: receipt.ownerName,
+                  printable: receipt.postingState === 'confirmed',
+                  reason: printCopy.panel.documentStatus,
+                },
+              ]}
+            />
           </>
         )}
       </div>

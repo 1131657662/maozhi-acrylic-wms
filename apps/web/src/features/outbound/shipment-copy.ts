@@ -123,6 +123,7 @@ export const shipmentCopy = {
   recordEmpty: '暂无发货记录，确认本次发货后将在这里显示。',
   print: '打印送货单',
   printUnavailable: '待接入积木报表',
+  actions: '操作',
   checkResult: '正在核对上次提交结果，可按原内容重试。',
   stale: '单据已更新，当前输入已保留；请返回核对后重新录入。',
   retry: '重试',

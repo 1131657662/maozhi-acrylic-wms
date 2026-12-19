@@ -73,6 +73,7 @@
       "tests/e2e/p21-container-w2.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/p5-3-owner-capability-catalog.spec.ts",
+      "tests/e2e/print-b9.spec.ts",
       "tests/e2e/web-ux-b-errors.spec.ts",
       "tests/e2e/web-ux-b-submit.spec.ts"
     ],
@@ -112,7 +113,8 @@
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/outbound-shipping-confirm.spec.ts",
       "tests/e2e/shipment-ui.spec.ts",
-      "tests/e2e/p24-scan-offline.spec.ts"
+      "tests/e2e/p24-scan-offline.spec.ts",
+      "tests/e2e/print-b9.spec.ts"
     ],
     "apps/web/src/features/cycle-count/": [
       "tests/e2e/cycle-count-detail.spec.ts",
@@ -121,6 +123,7 @@
     ],
     "apps/web/src/features/exception-packages/": ["tests/e2e/exceptions-ledger.spec.ts"],
     "apps/web/src/features/work-list/": [
+      "tests/e2e/print-b9.spec.ts",
       "tests/e2e/multiple-shipments.spec.ts",
       "tests/e2e/outbound-detail-c.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
@@ -149,7 +152,8 @@
       "tests/e2e/reports-summary.spec.ts",
       "tests/e2e/reports-turnover.spec.ts",
       "tests/e2e/reports-variance.spec.ts",
-      "tests/e2e/reports.spec.ts"
+      "tests/e2e/reports.spec.ts",
+      "tests/e2e/print-b9.spec.ts"
     ],
     "apps/web/src/features/stock/bucket-switch/": ["tests/e2e/bucket-switch.spec.ts"],
     "apps/web/src/features/stock/": [
@@ -215,6 +219,7 @@
     "apps/web/src/features/business-date/": ["tests/e2e/business-date.spec.ts"],
     "apps/web/src/features/corrections/": [
       "tests/e2e/corrections.spec.ts",
+      "tests/e2e/print-b9.spec.ts",
       "tests/e2e/inbound-bucket-lifecycle-ui.spec.ts",
       "tests/e2e/outbound-bucket-ui.spec.ts"
     ],
@@ -365,7 +370,18 @@
       "tests/e2e/sidebar-table-layout.spec.ts",
       "tests/e2e/system-p12.spec.ts"
     ],
-    "apps/web/src/features/statements/": ["tests/e2e/p5-2-owner-statements.spec.ts"],
+    "apps/web/src/features/statements/": ["tests/e2e/p5-2-owner-statements.spec.ts", "tests/e2e/print-b9.spec.ts"],
+    "apps/web/src/features/print/": [
+      "tests/e2e/print-b9.spec.ts",
+      "tests/e2e/corrections.spec.ts",
+      "tests/e2e/inbound-list-b.spec.ts",
+      "tests/e2e/outbound-detail-states.spec.ts",
+      "tests/e2e/p5-2-owner-statements.spec.ts"
+    ],
+    "apps/web/src/features/print-config/": [
+      "tests/e2e/print-b9.spec.ts",
+      "tests/e2e/sidebar-ia.spec.ts"
+    ],
     "apps/web/src/components/StatusTag/": [
       "tests/e2e/document-lifecycle.spec.ts",
       "tests/e2e/list-status-layout.spec.ts",
@@ -535,7 +551,8 @@
       "tests/e2e/shipment-retry.spec.ts",
       "tests/e2e/outbound-shipping-confirm.spec.ts",
       "tests/e2e/shipment-ui.spec.ts",
-      "tests/e2e/p24-scan-offline.spec.ts"
+      "tests/e2e/p24-scan-offline.spec.ts",
+      "tests/e2e/print-b9.spec.ts"
     ],
     "apps/api/src/features/trips/": [
       "tests/e2e/outbound-object.spec.ts",
@@ -559,7 +576,8 @@
       "tests/e2e/reports-summary.spec.ts",
       "tests/e2e/reports-turnover.spec.ts",
       "tests/e2e/reports-variance.spec.ts",
-      "tests/e2e/reports.spec.ts"
+      "tests/e2e/reports.spec.ts",
+      "tests/e2e/print-b9.spec.ts"
     ],
     "apps/api/src/features/scan/": [
       "tests/e2e/scan-paste-retry.spec.ts",

@@ -26,6 +26,7 @@ import { countVarianceDefaults } from './date-presets';
 import { reportDisplayQuery } from './display-query';
 import { varianceDetailHref } from './drilldown';
 import { reportPageCopy } from './report-page-copy';
+import { ReportTemplateExportTrigger, reportTemplateExportContext } from '../print/report-export';
 import { chartCopy } from './chart-copy';
 import { useReportState } from './use-report-state';
 import { reportInteractionCopy as interactionCopy } from './interaction-copy';
@@ -232,6 +233,17 @@ export function ReportCountVariance() {
         icon: <AuditOutlined />,
         layout: ReportShell,
         exportInHeader: true,
+        selectionActions: (selection) => (
+          <ReportTemplateExportTrigger
+            context={reportTemplateExportContext({
+              buttonKey: 'reports.count-variance.template-export',
+              reportLabel: '盘点差异',
+              params: state.params,
+              data: query.data,
+              selection,
+            })}
+          />
+        ),
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row: ReportCountVarianceRow) => varianceDetailHref(row),

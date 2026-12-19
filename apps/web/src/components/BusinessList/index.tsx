@@ -105,6 +105,11 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
       config={config}
       token={token}
       exportAction={exportAction}
+      headerActions={config.selectionActions?.({
+        keys: selection.keys,
+        tokens: selection.tokens,
+        rows: selection.rows,
+      })}
       defaultBar={defaultBar}
       beforeResults={props.beforeResults}
       filters={typeof props.filters === 'function' ? props.filters(views) : (

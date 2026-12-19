@@ -160,8 +160,8 @@ async function createOwner(page: Page, name: string): Promise<{ code: string; na
 test('P5-2 路由/侧栏 IA：只新增货主对账单一个入口，详情隐藏，计数与规格一致', async ({ page }) => {
   test.setTimeout(90_000);
   const routes = readFileSync('apps/web/config/routes.ts', 'utf8');
-  // P12 后 40 path / 15 hideInMenu / 23 侧栏 / 报表 7 项（新增 /system/accounts）。
-  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(40);
+  // P12 后 40 path / 15 hideInMenu / 23 侧栏 / 报表 7 项；B9 新增 /print-config 后 41/15/24/7。
+  expect(routes.match(/\bpath:/g) ?? []).toHaveLength(41);
   expect(routes.match(/hideInMenu: true/g) ?? []).toHaveLength(15);
 
   await page.goto('/inbound');
@@ -304,7 +304,7 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
   });
   await page.emulateMedia({ media: 'screen' });
   await page.getByRole('dialog').getByRole('button', { name: /^关\s*闭$/ }).last().click();
-  await expect(page.getByRole('button', { name: /重\s*印/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^重\s*印$/ })).toBeFocused();
 
   // 改货主名后，v1 重印仍按生成时名称展示。
   const db = e2eDatabase();
@@ -312,7 +312,7 @@ test('P5-2 月单列表/详情/版本链/原版重印：出库多趟合计、停
     await db.run("UPDATE master_owners SET name='对账改名后货主' WHERE code=?", [OWNER]);
     await page.reload();
     await expect(page.getByTestId('statement-header')).toContainText(OWNER_NAME);
-    const reprint = page.getByRole('button', { name: /重\s*印/ });
+    const reprint = page.getByRole('button', { name: /^重\s*印$/ });
     await expect(reprint).toBeEnabled();
     await reprint.click();
     await expect(page.getByTestId('statement-print')).toContainText(OWNER_NAME);

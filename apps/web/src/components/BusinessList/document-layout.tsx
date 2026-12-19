@@ -7,13 +7,24 @@ export function DocumentListLayout({
   icon,
   description,
   actions,
+  headerActions,
   filters,
   defaultBar,
   beforeResults,
   results,
 }: BusinessListLayoutProps) {
   return (
-    <PageShell title={title} icon={icon} description={description} actions={actions}>
+    <PageShell
+      title={title}
+      icon={icon}
+      description={description}
+      actions={
+        <>
+          {headerActions}
+          {actions}
+        </>
+      }
+    >
       <div className="business-list document-list-layout">
         {filters}
         {defaultBar}
