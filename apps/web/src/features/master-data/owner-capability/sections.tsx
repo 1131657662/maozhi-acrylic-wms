@@ -7,6 +7,7 @@ import {
   type LineMeasureMode,
   type ProductBuiltinFieldKey,
 } from '@wms/contracts';
+import { HintIconButton } from '../../../components/HintIconButton';
 import { MasterSelect } from '../select';
 import { MAX_SEARCH_RESULT_FIELDS, measureModeOptions } from './options';
 import { ownerCapabilityCopy as copy } from './copy';
@@ -286,7 +287,7 @@ export function MeasureSection({
             title: '',
             width: 70,
             render: (_, _override, index) => (
-              <Button
+              <HintIconButton
                 type="text"
                 aria-label={copy.removeOverride}
                 icon={<DeleteOutlined />}

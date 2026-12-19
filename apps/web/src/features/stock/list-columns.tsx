@@ -392,14 +392,19 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
             )}
             {moreItems.length > 0 && (
               <Dropdown menu={{ items: moreItems }} trigger={['click']} placement="bottomRight">
-                <Button
-                  type="text"
-                  size="small"
-                  className="stock-row-more"
-                  icon={<EllipsisOutlined />}
-                  aria-label={stockPageCopy.actionMore}
-                  data-testid="stock-row-more"
-                />
+                {/* Dropdown 需要单一触发子元素；Tooltip 只挂在按钮上，文案与可访问名一致。 */}
+                <span style={{ display: 'inline-flex' }}>
+                  <Tooltip title={stockPageCopy.actionMore} trigger={['hover', 'focus']}>
+                    <Button
+                      type="text"
+                      size="small"
+                      className="stock-row-more"
+                      icon={<EllipsisOutlined />}
+                      aria-label={stockPageCopy.actionMore}
+                      data-testid="stock-row-more"
+                    />
+                  </Tooltip>
+                </span>
               </Dropdown>
             )}
           </Space>

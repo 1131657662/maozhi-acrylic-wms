@@ -109,6 +109,23 @@ for (const { kind, key, query } of samples) {
   });
 }
 
+test('库存概览刷新为纯图标按钮：Tooltip 与可访问名称一致，focus 显示、Esc 关闭', async ({ page }) => {
+  await page.goto('/stock');
+  await expect(page.getByTestId('stock-overview')).toBeVisible();
+  const refresh = page.getByRole('button', { name: '刷新', exact: true });
+  await expect(refresh).toBeVisible();
+  expect(await refresh.getAttribute('title')).toBeNull();
+  const tooltip = page.getByRole('tooltip');
+  await refresh.hover();
+  await expect(tooltip).toHaveText('刷新');
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  await refresh.focus();
+  await expect(tooltip).toHaveText('刷新');
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toHaveCount(0);
+});
+
 test('图标操作可用鼠标与键盘读取同一说明', async ({ page }, info) => {
   await page.goto('/inbound/new');
   await expect(page.getByText(/预计单号 RK-/)).toBeVisible();

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Select, Space, Tag } from 'antd';
+import { Button, Input, Select, Space, Tag, Tooltip } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { spacing } from '../../theme/design-tokens';
@@ -18,6 +18,7 @@ export function WarehouseDetailFilters({
 }) {
   const { owners } = useOwnerDirectory();
   const [product, setProduct] = useState(params.product);
+  const [searchHint, setSearchHint] = useState(false);
   useEffect(() => setProduct(params.product), [params.product]);
   const options = owners
     .filter((owner) => owner.active || params.owner.includes(owner.code))
@@ -38,7 +39,32 @@ export function WarehouseDetailFilters({
       />
       <Input.Search
         aria-label={stockDetailCopy.productSearch}
-        enterButton={<Button aria-label={stockDetailCopy.productSearchAction} icon={<SearchOutlined />} />}
+        enterButton={
+          // Input.Search 会直接克隆 antd Button，故把“仅 hover/focus 出现的 Tooltip”挂在按钮图标上，
+          // 文案与 aria-label 一致；Esc/移出/失焦关闭，不改搜索按钮的点击与回车行为。
+          <Button
+            aria-label={stockDetailCopy.productSearchAction}
+            onMouseEnter={() => setSearchHint(true)}
+            onMouseLeave={() => setSearchHint(false)}
+            onFocus={() => setSearchHint(true)}
+            onBlur={() => setSearchHint(false)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setSearchHint(false);
+            }}
+            icon={
+              <Tooltip
+                title={stockDetailCopy.productSearchAction}
+                open={searchHint}
+                trigger={[]}
+                onOpenChange={(next) => setSearchHint(next)}
+              >
+                <span aria-hidden="true">
+                  <SearchOutlined />
+                </span>
+              </Tooltip>
+            }
+          />
+        }
         placeholder={stockDetailCopy.productSearchPlaceholder}
         value={product}
         allowClear

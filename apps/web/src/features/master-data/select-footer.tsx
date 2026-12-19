@@ -1,5 +1,6 @@
 import { Button, Divider } from 'antd';
 import { LeftOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
+import { HintIconButton } from '../../components/HintIconButton';
 import { MASTER_PAGE_SIZE, masterSearchCopy as text } from './copy';
 
 interface Props {
@@ -15,9 +16,9 @@ export function SelectFooter({ page, total, changePage, createLabel, onCreate }:
     {pages > 1 && <>
       <Divider />
       <div className="master-select-pages">
-        <Button type="text" size="small" aria-label={text.previous} icon={<LeftOutlined />} disabled={page <= 1} onClick={() => changePage(page - 1)} />
+        <HintIconButton type="text" size="small" aria-label={text.previous} icon={<LeftOutlined />} disabled={page <= 1} onClick={() => changePage(page - 1)} />
         <span>{page}/{pages}</span>
-        <Button type="text" size="small" aria-label={text.next} icon={<RightOutlined />} disabled={page >= pages} onClick={() => changePage(page + 1)} />
+        <HintIconButton type="text" size="small" aria-label={text.next} icon={<RightOutlined />} disabled={page >= pages} onClick={() => changePage(page + 1)} />
       </div>
     </>}
     {createLabel && <>

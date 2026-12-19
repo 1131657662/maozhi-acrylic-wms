@@ -512,7 +512,8 @@ export function varianceColumns(options: {
       key: 'countDate',
       width: 88,
       // 盘点日期是业务日（YYYY-MM-DD），不按时间戳补 00:00:00，避免 1280 截断。
-      render: (_: unknown, row: ReportCountVarianceRow) => row.countDate,
+      // 保留列自定义 render 仍是纯文本：真实截断时才用 antd Tooltip 展示全文（UI-CONSISTENCY T-02）。
+      render: (_: unknown, row: ReportCountVarianceRow) => <OverflowText text={row.countDate} />,
     },
     {
       ...varianceSortHeader('documentNo', fields.get('documentNo')!.label, params, options.onSort),
@@ -536,7 +537,9 @@ export function varianceColumns(options: {
       dataIndex: 'countKindLabel',
       key: 'countKindLabel',
       width: 80,
-      render: (_: unknown, row: ReportCountVarianceRow) => value('countKindLabel', row),
+      render: (_: unknown, row: ReportCountVarianceRow) => (
+        <OverflowText text={value('countKindLabel', row)} />
+      ),
     },
     {
       ...varianceSortHeader('warehouseCode', fields.get('warehouseName')!.label, params, options.onSort),
@@ -628,7 +631,9 @@ export function ledgerColumns(): ProColumns<StockJournalReportRow>[] {
       key: 'createdAt',
       width: 156,
       sorter: true,
-      render: (_: unknown, row: StockJournalReportRow) => value('createdAt', row),
+      render: (_: unknown, row: StockJournalReportRow) => (
+        <OverflowText text={value('createdAt', row)} />
+      ),
     },
     {
       title: fields.get('typeLabel')!.label,

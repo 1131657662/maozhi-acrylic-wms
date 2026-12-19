@@ -5,6 +5,7 @@ import type { ListState } from '../../components/BusinessList/use-list-state';
 import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { ViewOptionLabel } from '../../components/BusinessList/view-mark';
 import { viewCopy as text } from '../../components/BusinessList/view-copy';
+import { HintIconButton } from '../../components/HintIconButton';
 import { useSession } from '../auth/use-session';
 
 type Dialog = 'save' | 'rename' | 'delete';
@@ -141,7 +142,7 @@ export function ReportViewMenu({ model, state }: { model: ListViewModel; state: 
           <Tooltip title={`默认视图：${defaultName}`} trigger={['hover', 'focus']}>
             <span className="report-view-state-name">{`默认：${defaultName}`}</span>
           </Tooltip>
-          <Button
+          <HintIconButton
             type="text"
             size="small"
             className="report-view-clear"

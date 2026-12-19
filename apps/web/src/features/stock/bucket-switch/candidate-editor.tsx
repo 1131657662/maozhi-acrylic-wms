@@ -1,6 +1,7 @@
 import { AutoComplete, Button, InputNumber, Select, Table, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { batchGradeSuggestions, tonnes } from '@wms/contracts';
+import { HintIconButton } from '../../../components/HintIconButton';
 import { candidateTotals, draftWeightGrams, emptyCandidate, type CandidateDraft } from './candidate-model';
 import { BUCKET_SWITCH_UI, switchCopy as t } from './copy';
 
@@ -120,7 +121,7 @@ export function CandidateEditor({ rows, onChange, batches, batchesLoading, expec
             title: t.candidateColumns.actions,
             width: 70,
             render: (_, row) => (
-              <Button
+              <HintIconButton
                 type="link"
                 size="small"
                 aria-label={t.removeCandidate}

@@ -1,0 +1,113 @@
+/* UI-CONSISTENCY（2026-12-19 生效）：共享 6px/token 细滚动条。
+ * 规则只作用于明确列出的滚动容器，不使用 `*` 通配；滚动仍由原生滚动承担，不改变 overflow/宽高。
+ * 侧栏保持 ProComponents 既有细滚动条规则；工作台 .wb-vehicle-chips 等刻意隐藏滚动条的区域不在范围内。
+ * 6px 与颜色/圆角只在这里通过 CSS 变量维护，颜色/圆角全部复用既有 --wms-* 主题 token。 */
+:root {
+  --wms-scrollbar-size: 6px;
+  --wms-scrollbar-thumb: var(--wms-color-border);
+  --wms-scrollbar-thumb-hover: var(--wms-color-text-secondary);
+  /* 透明轨道：用主题色 0% 混合得到透明值，避免引入裸颜色值。 */
+  --wms-scrollbar-track: color-mix(in srgb, var(--wms-color-border) 0%, var(--wms-color-border) 0%);
+}
+
+/* Chromium 系：6px 细滚动条；轨道透明不铺底色；滑块静置可见、hover 变深、主题圆角。 */
+html::-webkit-scrollbar,
+.ant-table-body::-webkit-scrollbar,
+.ant-table-content::-webkit-scrollbar,
+.receipt-table-scroll::-webkit-scrollbar,
+.p51-table-scroll::-webkit-scrollbar,
+.statement-table-scroll::-webkit-scrollbar,
+.period-list-body::-webkit-scrollbar,
+.piece-weight-groups::-webkit-scrollbar,
+.outbound-trip-list::-webkit-scrollbar,
+.an-calendar-wrap::-webkit-scrollbar,
+.ant-modal-body::-webkit-scrollbar,
+.ant-drawer-body::-webkit-scrollbar,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar,
+.ant-picker-time-panel-column::-webkit-scrollbar,
+.ant-dropdown-menu::-webkit-scrollbar {
+  width: var(--wms-scrollbar-size);
+  height: var(--wms-scrollbar-size);
+}
+
+html::-webkit-scrollbar-track,
+.ant-table-body::-webkit-scrollbar-track,
+.ant-table-content::-webkit-scrollbar-track,
+.receipt-table-scroll::-webkit-scrollbar-track,
+.p51-table-scroll::-webkit-scrollbar-track,
+.statement-table-scroll::-webkit-scrollbar-track,
+.period-list-body::-webkit-scrollbar-track,
+.piece-weight-groups::-webkit-scrollbar-track,
+.outbound-trip-list::-webkit-scrollbar-track,
+.an-calendar-wrap::-webkit-scrollbar-track,
+.ant-modal-body::-webkit-scrollbar-track,
+.ant-drawer-body::-webkit-scrollbar-track,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-track,
+.ant-picker-time-panel-column::-webkit-scrollbar-track,
+.ant-dropdown-menu::-webkit-scrollbar-track,
+html::-webkit-scrollbar-corner,
+.ant-table-body::-webkit-scrollbar-corner,
+.ant-table-content::-webkit-scrollbar-corner,
+.ant-modal-body::-webkit-scrollbar-corner,
+.ant-drawer-body::-webkit-scrollbar-corner {
+  background: none;
+}
+
+html::-webkit-scrollbar-thumb,
+.ant-table-body::-webkit-scrollbar-thumb,
+.ant-table-content::-webkit-scrollbar-thumb,
+.receipt-table-scroll::-webkit-scrollbar-thumb,
+.p51-table-scroll::-webkit-scrollbar-thumb,
+.statement-table-scroll::-webkit-scrollbar-thumb,
+.period-list-body::-webkit-scrollbar-thumb,
+.piece-weight-groups::-webkit-scrollbar-thumb,
+.outbound-trip-list::-webkit-scrollbar-thumb,
+.an-calendar-wrap::-webkit-scrollbar-thumb,
+.ant-modal-body::-webkit-scrollbar-thumb,
+.ant-drawer-body::-webkit-scrollbar-thumb,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb,
+.ant-picker-time-panel-column::-webkit-scrollbar-thumb,
+.ant-dropdown-menu::-webkit-scrollbar-thumb {
+  background-color: var(--wms-scrollbar-thumb);
+  border-radius: var(--wms-radius-control);
+}
+
+html::-webkit-scrollbar-thumb:hover,
+.ant-table-body::-webkit-scrollbar-thumb:hover,
+.ant-table-content::-webkit-scrollbar-thumb:hover,
+.receipt-table-scroll::-webkit-scrollbar-thumb:hover,
+.p51-table-scroll::-webkit-scrollbar-thumb:hover,
+.statement-table-scroll::-webkit-scrollbar-thumb:hover,
+.period-list-body::-webkit-scrollbar-thumb:hover,
+.piece-weight-groups::-webkit-scrollbar-thumb:hover,
+.outbound-trip-list::-webkit-scrollbar-thumb:hover,
+.an-calendar-wrap::-webkit-scrollbar-thumb:hover,
+.ant-modal-body::-webkit-scrollbar-thumb:hover,
+.ant-drawer-body::-webkit-scrollbar-thumb:hover,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover,
+.ant-picker-time-panel-column::-webkit-scrollbar-thumb:hover,
+.ant-dropdown-menu::-webkit-scrollbar-thumb:hover {
+  background-color: var(--wms-scrollbar-thumb-hover);
+}
+
+/* Firefox 等不支持 webkit 伪元素的浏览器：使用标准属性；不覆盖 Chromium 的 6px 规则。 */
+@supports not selector(::-webkit-scrollbar) {
+  html,
+  .ant-table-body,
+  .ant-table-content,
+  .receipt-table-scroll,
+  .p51-table-scroll,
+  .statement-table-scroll,
+  .period-list-body,
+  .piece-weight-groups,
+  .outbound-trip-list,
+  .an-calendar-wrap,
+  .ant-modal-body,
+  .ant-drawer-body,
+  .ant-select-dropdown .rc-virtual-list-holder,
+  .ant-picker-time-panel-column,
+  .ant-dropdown-menu {
+    scrollbar-width: thin;
+    scrollbar-color: var(--wms-scrollbar-thumb) var(--wms-scrollbar-track);
+  }
+}

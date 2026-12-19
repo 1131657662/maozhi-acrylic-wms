@@ -65,6 +65,31 @@ test('P10 设为默认：默认 key 与视图 key 分离，首屏一次请求即
   await page.goto('/inbound');
   await expect(bar(page)).toBeVisible();
   await expect(page.getByTestId('default-view-name')).toHaveText('W01 常用');
+  // UI-CONSISTENCY：名称未截断不弹 Tooltip（无原生 title）；只有真实截断（scrollWidth > clientWidth）才弹。
+  const name = page.getByTestId('default-view-name');
+  const nameTip = page.getByRole('tooltip');
+  expect(await name.getAttribute('title')).toBeNull();
+  await name.hover();
+  await expect(nameTip).toHaveCount(0);
+  await name.evaluate((element) => {
+    (element as HTMLElement).style.width = '32px';
+  });
+  await page.mouse.move(0, 0);
+  await name.hover();
+  await expect(nameTip).toHaveText('W01 常用');
+  await page.mouse.move(0, 0);
+  await name.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await name.hover();
+  await expect(nameTip).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  // 清除按钮 Tooltip 与 aria-label 一致。
+  const clearDefault = bar(page).getByRole('button', { name: '清除默认视图筛选' });
+  await clearDefault.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(10);
   // 首屏首个列表请求就带默认条件：没有「先全部、再默认」的二次请求。
   expect(requests[0]).toContain('keyword=WL-RK-00000');
@@ -197,6 +222,20 @@ test('P10 默认视图引用已不存在的货主：忽略该条件、保留其�
   await expect(bar(page)).toBeVisible();
   await expect(page.getByTestId('default-view-notice')).toContainText('已不存在');
   await expect(page.getByTestId('default-view-notice')).toContainText('货主');
+  // UI-CONSISTENCY：提示条不再始终弹 Tooltip，未截断不弹；真实截断才显示全文。
+  const noticeLine = page.getByTestId('default-view-notice').locator('.ellipsis');
+  await expect(noticeLine).toHaveCount(1);
+  await noticeLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await noticeLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await noticeLine.hover();
+  await expect(page.getByRole('tooltip')).toContainText('已不存在');
+  await expect(page.getByRole('tooltip')).toContainText('货主');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(10);
   // 不改写用户视图，也不取消默认。
   const view = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0], VIEWS);

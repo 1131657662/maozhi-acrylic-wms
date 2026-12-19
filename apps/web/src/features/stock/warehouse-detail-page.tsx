@@ -5,6 +5,7 @@ import { Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from 'antd';
 import { tonnes, type WebStockQueryRow } from '@wms/contracts';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
+import { HintIconButton } from '../../components/HintIconButton';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
 import { spacing } from '../../theme/design-tokens';
@@ -106,7 +107,7 @@ export function WarehouseDetailPage() {
           <Button icon={<DownloadOutlined />} onClick={exportCurrent} disabled={!data || data.items.length === 0}>
             {stockDetailCopy.exportWarehouse}
           </Button>
-          <Button
+          <HintIconButton
             icon={<ReloadOutlined />}
             loading={query.isFetching}
             onClick={() => void query.refetch()}
