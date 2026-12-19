@@ -22,7 +22,7 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   assert.match(scrollbar, /border-radius:\s*var\(--wms-radius-control\);/);
   assert.match(scrollbar, /background-color:\s*var\(--wms-scrollbar-thumb-hover\);/);
 
-  // 作用范围：页面主体、表格内部、侧栏真实滚动容器、Modal/Drawer 内容区、有独立滚动的浮层。
+  // 作用范围：页面主体、表格内部、侧栏真实滚动容器、Modal/Drawer 内容区、有独立滚动的浮层与页内内联滚动容器。
   for (const selector of [
     'html::-webkit-scrollbar',
     '.ant-table-body::-webkit-scrollbar',
@@ -33,22 +33,41 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
     '.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar',
     '.ant-picker-time-panel-column::-webkit-scrollbar',
     '.ant-dropdown-menu::-webkit-scrollbar',
+    '.stock-warehouse-facets::-webkit-scrollbar',
+    "[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar",
+    '.custom-field-options::-webkit-scrollbar',
+    '.wms-empty-state::-webkit-scrollbar',
+    "[data-testid='stock-customer-image-canvas']::-webkit-scrollbar",
   ]) {
     assert.equal(scrollbar.includes(selector), true, selector);
   }
-  // Chromium 121+ 的标准 scrollbar-color 会压过 ::-webkit-scrollbar；共享入口在 Chromium 作用域复位 antd 的继承值。
+  // 内联 overflow 容器使用既有稳定类名/测试标识纳入（无 * 通配）。
+  const inlineContainers = read('../src/features/stock/query-warehouse-bar.tsx');
+  assert.match(inlineContainers, /className="stock-warehouse-facets"/);
+  const customFieldEditor = read('../src/features/master-data/custom-fields/custom-field-editor.tsx');
+  assert.match(customFieldEditor, /className="custom-field-options"/);
+  const emptyState = read('../src/components/ui/EmptyState.tsx');
+  assert.match(emptyState, /className="wms-empty-state"/);
+  const selectionBar = read('../src/features/stock/workspace.tsx');
+  assert.match(selectionBar, /data-testid="stock-selection-bar-wrap"/);
+  const customerImage = read('../src/features/stock/customer-image.tsx');
+  assert.match(customerImage, /data-testid="stock-customer-image-canvas"/);
+
+  // Chromium 121+ 的标准 scrollbar-color 会压过 ::-webkit-scrollbar；共享入口在 Chromium 作用域复位 antd 的继承/直设值。
   assert.match(scrollbar, /@supports selector\(::-webkit-scrollbar\)\s*\{/);
+  // 切片边界使用 stripComments 后仍存在的下一个选择器标记，避免依赖被删除的注释。
+  const resetStart = scrollbar.indexOf('@supports selector(::-webkit-scrollbar)');
+  const resetEnd = scrollbar.indexOf('html::-webkit-scrollbar,', resetStart);
+  assert.equal(resetStart >= 0 && resetEnd > resetStart, true, 'chromium reset block slice');
+  const chromiumReset = scrollbar.slice(resetStart, resetEnd);
   for (const selector of [
     'html .ant-table-wrapper .ant-table',
     'html .ant-table-wrapper .ant-table-body',
     'html .ant-table-wrapper .ant-table-content',
+    'html .ant-picker-dropdown .ant-picker-time-panel-column',
   ]) {
-    assert.equal(scrollbar.includes(selector), true, selector);
+    assert.equal(chromiumReset.includes(selector), true, selector);
   }
-  const chromiumReset = scrollbar.slice(
-    scrollbar.indexOf('@supports selector(::-webkit-scrollbar)'),
-    scrollbar.indexOf('/* Chromium 系'),
-  );
   assert.match(chromiumReset, /scrollbar-color:\s*auto;/);
   assert.match(chromiumReset, /scrollbar-width:\s*auto;/);
   // Firefox 降级使用标准属性，但不覆盖 Chromium 的 6px webkit 规则；侧栏真实滚动容器同样获得细滚动条。
@@ -56,10 +75,17 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   assert.match(scrollbar, /scrollbar-width:\s*thin;/);
   assert.match(scrollbar, /scrollbar-color:\s*var\(--wms-scrollbar-thumb\) var\(--wms-scrollbar-track\);/);
   const firefoxFallback = scrollbar.slice(scrollbar.indexOf('@supports not selector(::-webkit-scrollbar)'));
-  assert.equal(
-    firefoxFallback.includes('.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)'),
-    true,
-  );
+  for (const selector of [
+    '.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)',
+    'html .ant-picker-dropdown .ant-picker-time-panel-column',
+    '.stock-warehouse-facets',
+    "[data-testid='stock-selection-bar-wrap']",
+    '.custom-field-options',
+    '.wms-empty-state',
+    "[data-testid='stock-customer-image-canvas']",
+  ]) {
+    assert.equal(firefoxFallback.includes(selector), true, selector);
+  }
 
   // 不用 * 全站覆盖、不改变 overflow/滚动语义、不全局 overscroll-behavior、不新增全局 scrollbar-gutter。
   assert.equal(/(^|[\s,}])\*(?=[\s,{:]|$)/m.test(scrollbar), false);
@@ -110,10 +136,29 @@ test('UI-CONSISTENCY T：纯文本仅真实截断提示；默认视图与纯图�
   assert.match(bar, /data-testid="default-view-bar"/);
   assert.match(bar, /data-testid="default-view-notice"/);
   assert.match(bar, /role="status"/);
-  // 清除按钮 Tooltip 与 aria-label 一致，保留「查看全部」。
-  assert.match(bar, /<Tooltip title=\{viewCopy\.clearFilter\}>/);
+  // 清除按钮 Tooltip 与 aria-label 一致，保留「查看全部」；hover + focus 触发（F-02）。
+  assert.match(bar, /<Tooltip title=\{viewCopy\.clearFilter\} trigger=\{\['hover', 'focus'\]\}>/);
   assert.match(bar, /aria-label=\{viewCopy\.clearFilter\}/);
   assert.match(bar, /\{viewCopy\.viewAll\}/);
+
+  // F-01：报表工具条「当前：…/默认：…」名称改为测量式 OverflowText，移除始终提示的 Tooltip 包裹。
+  const reportViewMenu = read('../src/features/reports/report-view-menu.tsx');
+  assert.equal(reportViewMenu.includes('Tooltip'), false);
+  assert.equal(reportViewMenu.includes(`当前视图：`), false);
+  assert.equal(reportViewMenu.includes('默认视图：'), false);
+  assert.match(reportViewMenu, /data-testid="report-view-current"/);
+  assert.match(reportViewMenu, /data-testid="report-view-default"/);
+  assert.match(reportViewMenu, /<OverflowText[\s\S]*?text=\{`当前：\$\{currentName \?\? text\.all\}`\}/);
+  assert.match(reportViewMenu, /<OverflowText[\s\S]*?text=\{`默认：\$\{defaultName\}`\}/);
+  assert.match(reportViewMenu, /className="report-view-state-name"/);
+
+  // F-02：owner-capability 上移/下移按钮改 HintIconButton（禁用时可聚焦外层、文案取 aria-label）。
+  const sections = read('../src/features/master-data/owner-capability/sections.tsx');
+  assert.equal(sections.includes('<Tooltip title={copy.moveUp}'), false);
+  assert.equal(sections.includes('<Tooltip title={copy.moveDown}'), false);
+  assert.equal(sections.includes('Tooltip'), false);
+  assert.match(sections, /<HintIconButton[\s\S]*?aria-label=\{`\$\{field\.label\} · \$\{copy\.moveUp\}`\}/);
+  assert.match(sections, /<HintIconButton[\s\S]*?aria-label=\{`\$\{field\.label\} · \$\{copy\.moveDown\}`\}/);
 
   // 已知缺口：库存概览/商品/仓库详情刷新按钮改为 HintIconButton（Tooltip 文案取 aria-label）。
   for (const [file, label] of [

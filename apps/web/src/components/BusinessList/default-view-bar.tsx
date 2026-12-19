@@ -34,7 +34,7 @@ export function DefaultViewBar({ name, viewAll }: { name: string; viewAll: () =>
       <span style={{ color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>{viewCopy.barPrefix}</span>
       <OverflowText text={name} testId="default-view-name" style={nameStyle} />
       <span style={{ flex: '1 1 auto' }} />
-      <Tooltip title={viewCopy.clearFilter}>
+      <Tooltip title={viewCopy.clearFilter} trigger={['hover', 'focus']}>
         <Button
           type="text"
           size="small"

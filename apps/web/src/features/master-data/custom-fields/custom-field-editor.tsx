@@ -222,6 +222,7 @@ export function CustomFieldEditor({
             <Form.Item label={copy.options} required extra={copy.optionsHint}>
               <div style={{ display: 'grid', gap: spacing[8], width: '100%' }}>
                 <div
+                  className="custom-field-options"
                   style={{
                     display: 'grid',
                     gap: spacing[8],

@@ -1,6 +1,8 @@
 /* UI-CONSISTENCY（2026-12-19 生效）：共享 6px/token 细滚动条。
  * 规则只作用于明确列出的滚动容器，不使用 `*` 通配；滚动仍由原生滚动承担，不改变 overflow/宽高。
  * 侧栏真实滚动容器（.ant-pro-sider-menu 的父级 div）使用同一套规则；工作台 .wb-vehicle-chips 等刻意隐藏例外不在范围内。
+ * 内联 overflow 容器通过既有稳定类名/测试标识纳入（.stock-warehouse-facets、.custom-field-options、.wms-empty-state、
+ * [data-testid='stock-selection-bar-wrap']、[data-testid='stock-customer-image-canvas']）。
  * 6px 与颜色/圆角只在这里通过 CSS 变量维护，颜色/圆角全部复用既有 --wms-* 主题 token。 */
 :root {
   --wms-scrollbar-size: 6px;
@@ -12,13 +14,15 @@
 
 /* Chromium 121+ 在元素存在标准 scrollbar-color / scrollbar-width 时会忽略 ::-webkit-scrollbar 规则。
  * antd 在 .ant-table 上声明了可继承的 scrollbar-color（tableScrollThumbBg/tableScrollBg），
- * 会让 .ant-table-body/.ant-table-content 退回 15px 默认滚动条。这里只在支持 webkit 伪元素的浏览器中
- * 把表格滚动容器的标准属性复位为 auto，使共享 6px/token 规则实际生效；
+ * 在 .ant-picker-time-panel-column 上直接声明了 scrollbar-width/scrollbar-color；
+ * 会让表格滚动容器退回 15px 默认滚动条、时间列退回 antd 的 8px 规则。这里只在支持 webkit 伪元素的浏览器中
+ * 把这些容器的标准属性复位为 auto，使共享 6px/token 规则实际生效；
  * Firefox 不匹配本块，继续走文件末尾的 scrollbar-width: thin / scrollbar-color token 降级。 */
 @supports selector(::-webkit-scrollbar) {
   html .ant-table-wrapper .ant-table,
   html .ant-table-wrapper .ant-table-body,
-  html .ant-table-wrapper .ant-table-content {
+  html .ant-table-wrapper .ant-table-content,
+  html .ant-picker-dropdown .ant-picker-time-panel-column {
     scrollbar-color: auto;
     scrollbar-width: auto;
   }
@@ -36,10 +40,15 @@ html::-webkit-scrollbar,
 .piece-weight-groups::-webkit-scrollbar,
 .outbound-trip-list::-webkit-scrollbar,
 .an-calendar-wrap::-webkit-scrollbar,
+.stock-warehouse-facets::-webkit-scrollbar,
+[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar,
+.custom-field-options::-webkit-scrollbar,
+.wms-empty-state::-webkit-scrollbar,
+[data-testid='stock-customer-image-canvas']::-webkit-scrollbar,
 .ant-modal-body::-webkit-scrollbar,
 .ant-drawer-body::-webkit-scrollbar,
 .ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar,
-.ant-picker-time-panel-column::-webkit-scrollbar,
+html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar,
 .ant-dropdown-menu::-webkit-scrollbar {
   width: var(--wms-scrollbar-size);
   height: var(--wms-scrollbar-size);
@@ -56,10 +65,15 @@ html::-webkit-scrollbar-track,
 .piece-weight-groups::-webkit-scrollbar-track,
 .outbound-trip-list::-webkit-scrollbar-track,
 .an-calendar-wrap::-webkit-scrollbar-track,
+.stock-warehouse-facets::-webkit-scrollbar-track,
+[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-track,
+.custom-field-options::-webkit-scrollbar-track,
+.wms-empty-state::-webkit-scrollbar-track,
+[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-track,
 .ant-modal-body::-webkit-scrollbar-track,
 .ant-drawer-body::-webkit-scrollbar-track,
 .ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-track,
-.ant-picker-time-panel-column::-webkit-scrollbar-track,
+html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-track,
 .ant-dropdown-menu::-webkit-scrollbar-track,
 html::-webkit-scrollbar-corner,
 .ant-table-body::-webkit-scrollbar-corner,
@@ -80,10 +94,15 @@ html::-webkit-scrollbar-thumb,
 .piece-weight-groups::-webkit-scrollbar-thumb,
 .outbound-trip-list::-webkit-scrollbar-thumb,
 .an-calendar-wrap::-webkit-scrollbar-thumb,
+.stock-warehouse-facets::-webkit-scrollbar-thumb,
+[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-thumb,
+.custom-field-options::-webkit-scrollbar-thumb,
+.wms-empty-state::-webkit-scrollbar-thumb,
+[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-thumb,
 .ant-modal-body::-webkit-scrollbar-thumb,
 .ant-drawer-body::-webkit-scrollbar-thumb,
 .ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb,
-.ant-picker-time-panel-column::-webkit-scrollbar-thumb,
+html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-thumb,
 .ant-dropdown-menu::-webkit-scrollbar-thumb {
   background-color: var(--wms-scrollbar-thumb);
   border-radius: var(--wms-radius-control);
@@ -100,10 +119,15 @@ html::-webkit-scrollbar-thumb:hover,
 .piece-weight-groups::-webkit-scrollbar-thumb:hover,
 .outbound-trip-list::-webkit-scrollbar-thumb:hover,
 .an-calendar-wrap::-webkit-scrollbar-thumb:hover,
+.stock-warehouse-facets::-webkit-scrollbar-thumb:hover,
+[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-thumb:hover,
+.custom-field-options::-webkit-scrollbar-thumb:hover,
+.wms-empty-state::-webkit-scrollbar-thumb:hover,
+[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-thumb:hover,
 .ant-modal-body::-webkit-scrollbar-thumb:hover,
 .ant-drawer-body::-webkit-scrollbar-thumb:hover,
 .ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover,
-.ant-picker-time-panel-column::-webkit-scrollbar-thumb:hover,
+html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-thumb:hover,
 .ant-dropdown-menu::-webkit-scrollbar-thumb:hover {
   background-color: var(--wms-scrollbar-thumb-hover);
 }
@@ -121,10 +145,15 @@ html::-webkit-scrollbar-thumb:hover,
   .piece-weight-groups,
   .outbound-trip-list,
   .an-calendar-wrap,
+  .stock-warehouse-facets,
+  [data-testid='stock-selection-bar-wrap'],
+  .custom-field-options,
+  .wms-empty-state,
+  [data-testid='stock-customer-image-canvas'],
   .ant-modal-body,
   .ant-drawer-body,
   .ant-select-dropdown .rc-virtual-list-holder,
-  .ant-picker-time-panel-column,
+  html .ant-picker-dropdown .ant-picker-time-panel-column,
   .ant-dropdown-menu {
     scrollbar-width: thin;
     scrollbar-color: var(--wms-scrollbar-thumb) var(--wms-scrollbar-track);

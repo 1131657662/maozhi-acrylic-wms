@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { App, Button, Dropdown, Input, Modal, Tooltip, type MenuProps } from 'antd';
+import { App, Button, Dropdown, Input, Modal, type MenuProps } from 'antd';
 import { CloseOutlined, DownOutlined } from '@ant-design/icons';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import type { ListViewModel } from '../../components/BusinessList/use-list-views';
 import { ViewOptionLabel } from '../../components/BusinessList/view-mark';
 import { viewCopy as text } from '../../components/BusinessList/view-copy';
 import { HintIconButton } from '../../components/HintIconButton';
+import { OverflowText } from '../../components/OverflowText';
 import { useSession } from '../auth/use-session';
 
 type Dialog = 'save' | 'rename' | 'delete';
@@ -132,16 +133,20 @@ export function ReportViewMenu({ model, state }: { model: ListViewModel; state: 
   };
   return (
     <div className="report-view-menu" data-testid="report-view-menu" aria-label="报表视图">
-      <Tooltip title={currentName ? `当前视图：${currentName}` : '当前视图：全部'} trigger={['hover', 'focus']}>
-        <span className="report-view-state" data-testid="report-view-current">
-          <span className="report-view-state-name">{`当前：${currentName ?? text.all}`}</span>
-        </span>
-      </Tooltip>
+      <span className="report-view-state" data-testid="report-view-current">
+        <OverflowText
+          text={`当前：${currentName ?? text.all}`}
+          className="report-view-state-name"
+          style={{ minWidth: 0 }}
+        />
+      </span>
       {defaultName && !defaultIsActive && (
         <span className="report-view-state" data-testid="report-view-default">
-          <Tooltip title={`默认视图：${defaultName}`} trigger={['hover', 'focus']}>
-            <span className="report-view-state-name">{`默认：${defaultName}`}</span>
-          </Tooltip>
+          <OverflowText
+            text={`默认：${defaultName}`}
+            className="report-view-state-name"
+            style={{ minWidth: 0 }}
+          />
           <HintIconButton
             type="text"
             size="small"

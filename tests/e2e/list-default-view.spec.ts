@@ -84,12 +84,23 @@ test('P10 设为默认：默认 key 与视图 key 分离，首屏一次请求即
   await name.hover();
   await expect(nameTip).toHaveCount(0);
   await page.mouse.move(0, 0);
-  // 清除按钮 Tooltip 与 aria-label 一致。
+  // 清除按钮 Tooltip 与 aria-label 一致；focus 显示、blur/Esc 关闭（F-02：trigger 含 focus）。
   const clearDefault = bar(page).getByRole('button', { name: '清除默认视图筛选' });
   await clearDefault.hover();
   await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
   await page.mouse.move(0, 0);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
+  expect(await clearDefault.getAttribute('title')).toBeNull();
+  await clearDefault.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await clearDefault.blur();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await clearDefault.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await clearDefault.blur();
+  await page.mouse.move(0, 0);
   await expect(rows(page)).toHaveCount(10);
   // 首屏首个列表请求就带默认条件：没有「先全部、再默认」的二次请求。
   expect(requests[0]).toContain('keyword=WL-RK-00000');
@@ -296,6 +307,31 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   const trigger = toolbar.getByTestId('report-view-trigger');
   await expect(trigger).toBeVisible();
   await expect(toolbar.getByTestId('report-view-current')).toContainText('当前：全部');
+  // F-01：报表工具条「当前：…」名称改用测量式 OverflowText：未截断不弹、真实截断才显示全文、无原生 title。
+  const currentState = toolbar.getByTestId('report-view-current');
+  const currentLine = currentState.locator('.ellipsis');
+  await expect(currentLine).toHaveText('当前：全部');
+  expect(await currentLine.getAttribute('title')).toBeNull();
+  expect(await currentState.getAttribute('title')).toBeNull();
+  await page.mouse.move(0, 0);
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await currentLine.focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await currentLine.blur();
+  await currentLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('当前：全部');
+  await page.mouse.move(0, 0);
+  await currentLine.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.mouse.move(0, 0);
   // V08 方案 A：保存当前视图（紧凑「视图 ▾」菜单 + 名称弹窗），原整行工具条不再出现。
   await trigger.click();
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
@@ -307,6 +343,31 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   await page.getByRole('menuitem', { name: '设为默认视图' }).click();
   await expect(page.getByText('已将「报表常用」设为默认视图')).toBeVisible();
   await expect(toolbar.getByTestId('report-view-default')).toContainText('默认：报表常用');
+  // F-01：「默认：…」名称同样只在真实截断时显示全文；未截断 hover/focus 不弹、无原生 title。
+  const defaultState = toolbar.getByTestId('report-view-default');
+  const defaultLine = defaultState.locator('.ellipsis');
+  await expect(defaultLine).toHaveText('默认：报表常用');
+  expect(await defaultLine.getAttribute('title')).toBeNull();
+  expect(await defaultState.getAttribute('title')).toBeNull();
+  await page.mouse.move(0, 0);
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await defaultLine.focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await defaultLine.blur();
+  await defaultLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('默认：报表常用');
+  await page.mouse.move(0, 0);
+  await defaultLine.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.mouse.move(0, 0);
 
   requests.length = 0;
   await page.goto('/reports/details');
