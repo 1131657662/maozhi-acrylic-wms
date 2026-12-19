@@ -726,7 +726,7 @@ test('P19 详情 KPI 主副单位统一（吨为主、包为副），商品详�
   await expect(page.getByTestId('product-kpi-available-sub')).toContainText('可发 = 在库 − 待发');
   await page.unroute(pattern);
 
-  // 商品详情按仓+货主筛选：范围文案准确（不展示仓库内部编码），说明 KPI 与列表同范围。
+  // 商品详情按仓+货主筛选：范围标题精确等于 API 名称文案（不追加内部编码），说明 KPI 与列表同范围。
   const detail = stockProductDetailSchema.parse(body.data);
   const scopedWarehouse = detail.warehouses[0];
   const scopedWarehouseCode = scopedWarehouse?.warehouseCode ?? row.warehouseCode;
@@ -738,7 +738,9 @@ test('P19 详情 KPI 主副单位统一（吨为主、包为副），商品详�
   );
   await expect(page.getByTestId('product-detail-scope')).toContainText('货主 1 个');
   await expect(page.getByTestId('product-detail-scope')).toContainText('KPI 与列表均按此范围统计');
-  await expect(page.getByTestId('product-detail-scope')).not.toContainText(scopedWarehouseCode);
+  await expect(page.getByTestId('product-detail-scope').locator('.ant-alert-title')).toHaveText(
+    `当前只看：${scopedWarehouse ? `仓库：${scopedWarehouse.warehouseName}` : '仓库：所选仓库'} · 货主 1 个（KPI 与列表均按此范围统计）`,
+  );
 });
 
 test('P19 详情双击互链携带 listReturn；1280 可发不被固定操作列遮挡、型号完整可读', async ({ page }) => {
