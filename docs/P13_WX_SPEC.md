@@ -1,0 +1,252 @@
+# P13-WX 微信小程序规格（WX-0 收敛版）
+
+> 状态：**WX-0 requirements/contract 已按用户 2026-12-19 决定收敛并写入正式文档**；**实现、产品/测试/迁移改动均未开始**。
+> 基线：`master` / `origin/master` / 本分支 HEAD **`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`**（P24 已合并）；分支 **`codex/P13-WX`**；独立 worktree **`.local/p13-wx-work`**。
+> 依据：用户 2026-12-19 对 D1–D7 的确认及复核补充（《本批理解》确认通过）；`DECISION_LOG.md` 的 P13-WX 段（P13WX-1…P13WX-10）；[P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md)；[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 的 P13-WX 段；[TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §31。
+> 范围边界：P13-WX 与 UI 一致性、B9 打印、计费四组完全分开并行；**不进入四组统一 L3 候选，不修改或复用其候选分支、工作区、未提交文件和证据**。任何共享 API、契约或 Web 确认逻辑改动，必须先进入本规格与 P13-WX 任务合同，不得混入四组候选。
+
+## 1. 本批理解（用户已确认）
+
+### 1.1 总目标与硬边界
+
+在现有 `apps/miniapp` 原生微信小程序工程上迭代，沿用微信原生 `navigationBar` / 原生 `tabBar` 与既有 `@vant/weapp 1.11.7`；不新建第二个工程，不引入新组件库/框架。小程序完成在线出库作业、只读查询和账号/我的功能；**只登记作业结果，不确认库存、不扣库存、不改流水/审计之外的库存写链**。Web 是唯一确认实发并写库存、流水和审计的入口。P12-4 在本批解冻；真实 appid、环境与平台材料未提供前，相关的真实登录联调与真机验收明确标记阻塞，不用模拟登录冒充完成。
+
+本批不新增计划变更、临时换规格或独立“未装”命令。计划及实发由 Web 维护；小程序依据当前订单与共享作业清单做本趟核对。
+
+### 1.2 已确认决定 D1–D7
+
+| 决定 | 生效内容 | 本批落点 / 限制 |
+|---|---|---|
+| **D1** | 解冻 **P12-4**：把小程序端 `wx.login`、OpenID 绑定/解绑、会话过期、退出纳入 P13-WX。 | 复用 P12-1 已有 `/api/v1/miniapp/login`、`/bind`、`/unbind` 与 059；新增账号/绑定状态读取合同。正式 AppID/环境/平台材料未提供 → 真实登录联调与真机验收**阻塞**，不以模拟登录替代。 |
+| **D2** | **共享 work-list 是唯一在线作业记录来源**；不调用 PDA 专用 `facts`/`submit`；不新建独立“结束并回传”动作。 | 每次扫码或手选件重使用稳定 UUID `clientKey` 与 `Idempotency-Key`；重试保留原 key 与原正文；**相同 `clientKey` 对应不同正文必须冲突拒绝**；撤回/换包保留事件历史；结果未知先查 work-list 核对，不报告成功、不静默丢弃。只有逐项服务端登记/复核，没有独立提交回执对象；不确认实发、不扣库存。 |
+| **D3** | 计划行明确指定的批号、等级是实际出库库存的限制；未指定某一项时该项不限制。留空不表示“只选未分批/只选未分级”，显式“只选未分批/未分级”不属于本批新增功能。**扫码/手输条码经服务端核实商品和订单行后可以作为装车预填记录；若条码数据没有批号、等级，不得从计划行复制这些值冒充实物信息，也不得视为已选定真实库存件重。Web 确认发货时必须选择实际件重库存，并按计划行已填写的批号/等级过滤候选和校验；找不到符合限制的实际库存时拒绝确认、保留记录并提示核对。** | 先入生效规格/决策台账；同步服务端候选、作业项保存、Web 确认与验收。WX-4 覆盖：批号/等级空、仅指定批号、仅指定等级、两项都指定、同重量不同批号/等级。当前代码/契约是精确相等且无实际桶字段，必须按本规格改造后才能宣称完成。 |
+| **D4** | 未知、未映射或歧义条码不建立有效作业项，**不新增服务端待核对记录**；保留当前输入和可读失败原因供用户处理。 | 保存/恢复请求结果未知时按 D2 核对原作业记录；不造假重量、不把失败变成功/待上传。已存在事实/纠错待核对规则不变。 |
+| **D5** | **保留** P13-WX 方案确定的出库作业、库存、入库只读、账号与“我的”范围，以及方案明确的文件能力；每项先核实真实接口/权限，缺接口列待补工作，不静默删除、不用模拟数据冒充。 | 入库只读与库存/桶读、独立条码资料查询等按本规格 §3 的待补接口清单补齐；“我的作业/回执”按 §4.2 定义真实来源与读取接口，不新造提交回执；**PDF/Excel 文件能力保留在范围，但 B9 接口稳定可用前阻塞**，不提供假预览/下载。 |
+| **D6** | AppID 暂未提供；WX-0、页面结构与接口合同可继续；登录真机联调、iOS/Android 真机验收**阻塞**，待正式开发或体验环境后完成。 | `AppSecret` 只走受控服务端配置，不进小程序包/仓库/日志；当前 `touristappid` 仅本地模拟器开发。 |
+| **D7** | 本期**不新增**计划变更、临时换规格或独立“未装”命令；计划及实发由 Web 维护；小程序依据当前订单/作业清单做本趟核对。 | 不使用 `plan-changes`、`end-pending`、`pending-items`、`newAttempt` 作为页面功能；不新增 `/submit` 或“完成并回传”；`newAttempt` 仅作为现有 work-session 接口参数保留，不作为完成/回传按钮。 |
+
+### 1.3 工作分解（WX-0 已完成；WX-1…WX-7 未开始）
+
+| 工作流 | 范围 | 主要依赖 / 交付 |
+|---|---|---|
+| **WX-0** 合同与规格 | 本规格、验收矩阵、决策台账、实施计划、接口/渠道/错误恢复合同 | **本轮交付**；docs-only。 |
+| **WX-1** 账号与原生外壳 | P12-4 端侧 `wx.login`/OpenID 绑定/静默登录/解绑/过期回登录/退出；原生导航/tabBar；请求层与安全区 | P12-4 解冻；账号读取/绑定状态待补合同；真实登录联调与真机受 D6 阻塞 |
+| **WX-2** 列表与详情 | 发货列表筛选/分页/同车分卡/搜索竞态；详情行选择、计划/估算/本趟/确认分字段 | 列表/详情字段与筛选扩展（见 §3.3）；估算字段当前缺失，列待补 |
+| **WX-3** 扫码/手输 | 相机/完整码手输、`lineId` 显式、work-list 写入、撤回/换包、错误与未知结果恢复 | work-list 共用接口 + `clientKey`/`Idempotency-Key`；不碰 PDA facts |
+| **WX-4** 选件重与共享桶 | D3 约束语义、候选实际桶、work-list 实际来源保存/校验、Web 确认与选择器同步 | 共享契约/API/Web 确认逻辑先在 P13-WX 任务合同落定；当前代码缺口按 §3.5 |
+| **WX-5** 复核与只读页面 | 本趟复核（读 work-list）、库存只读、入库只读、独立条码资料查询、文件入口 | 库存/入库/查码/文件接口按 §3.4 核验/待补；文件阻塞于 B9 |
+| **WX-6** 个人工作区 | 账号/角色/绑定状态、退出/解绑、我的作业/回执、分仓库存、最近查看 | 账号读取与作业历史接口待补（§4.2）；分仓库存复用库存只读；最近查看为本地状态 |
+| **WX-7** 验证与验收 | 定向测试、preflight/build、模拟器 320×568/390×844、iOS/Android 真机验收 | 模拟器 ≠ 真机；真机 D6 阻塞；L3 在组级流程另行执行 |
+
+### 1.4 必须守住的不变量
+
+1. **work-list 唯一来源**：扫码/手输/选件重只写共享 `outbound_work_sessions/items/events` 及其审计；不写 `scan_facts`、不调用 `/scan/plans/:id/facts` 或 `/submit`、不伪造 `scanFactId` 或 PDA 离线队列。`source=miniapp` 由服务端按会话渠道落库。
+2. **Web 唯一确认**：小程序只做作业结果/预填；不确认库存、不扣库存、不改已确认实发、不写库存流水或库存调整。Web 确认按当前库存事务校验并扣减；小程序动作前后库存/流水/已确认实发不变。
+3. **幂等/恢复**：新动作一个稳定 UUID（建议同一值用作 `clientKey` 与 `Idempotency-Key`）；重试同 key 同正文；**相同 `clientKey` 不同正文必须冲突拒绝，不得返回旧项当成功**。未知结果先读 work-list 核对上下文，不显示已保存，不新造 key，不静默丢弃。撤回/替换保留原项轨迹。
+4. **目录与条码**：完整条码原文（1–80、区分大小写、保留前导零、不截断/不归一/不前缀推断）；按当前单据货主当前发布目录校验；未找到/未映射/歧义/失效/错行/错商品不形成有效项，不自动换行/换品；未知码只保留本页输入和原因，不落服务端待核对记录（D4）。
+5. **D3 桶语义**：实际桶必须来自当前单据仓库、货主、商品实际库存；明确指定的批号/等级精确匹配，未指定维度通配；留空不得当“只选未分批/未分级”；实际桶来源保存到作业项；Web 确认同一规则，最终按当前余额校验；读取候选不锁库存、不预留。**扫码/手输没有批号/等级来源时只按商品/行校验为预填，不得从计划行复制批号/等级当实物信息，也不得视为选定实际库存桶；Web 确认必须选择实际件重桶并按计划限制过滤/校验，不符合时拒绝确认、保留记录提示核对。**
+6. **展示与数据**：**计划量、已登记作业量、尚未确认量、Web 确认实发必须用不同标签、各有来源（§1.6）；工作量只从有效 work-list 记录汇总；无可验证来源的估算不推算、不标成实际**。无值显示“待确认”，不补 0；`actualPackages`/`scanPackages` 不能当已登记作业量；待核对项单列且不计有效；界面不展示内部 UUID/数据库 ID/货主编码/库值/供应商；文案和状态走中文映射。
+7. **账号/密钥**：`wx.login` code 一次性使用；OpenID 只存服务端 HMAC，不返回页面；AppSecret 只在受控服务端；不获取昵称/头像/手机号。
+8. **仓库/验证**：只在 `codex/P13-WX` 独立 worktree 修改；不改四组工作区/候选分支/未提交文件；不自动 merge/push/应用迁移/部署；不继承 P24 FL-09 例外；不把开发完成、构建、模拟器当作真机/现场验收。
+
+### 1.5 明确不做
+
+- 不新建第二小程序、不换原生/Vant 栈、不引入新 UI 组件库/字体、不自绘微信导航/胶囊/custom tabBar。
+- 不做离线目录、离线作业队列、PDA 同步/补传，不复制 PDA `scan_facts` 语义；不做计划变更/临时换规格/待归行/结束行/独立未装/结束作业次/独立“回传”动作（D7）。
+- 不在端侧确认/扣库存、改主数据/盘点/报表/账户管理；不新增角色/权限点/RBAC/多租户/审批。
+- 不实现 B9 打印配置/模板/报告；B9 文件接口稳定前不提供模拟 PDF/Excel；不修改或调用四组 B9/UI/计费分支。
+- 不开放整本目录/manifest/管理/导出给小程序；不用旧全局 `/scan/catalog` 替代当前货主目录；不把未知码做成有效/造假重量。
+- 不迁移历史单据、不重算已确认实发；不写预览/生产库；不自动 merge/push/应用迁移/部署。
+- WX-0 不改产品代码、测试、迁移、部署配置；后续共享 API/契约/Web 确认改动必须按 P13-WX 任务合同单独评审并补测试。
+
+### 1.6 数量字段标签、来源与展示口径（2026-12-19 复核确认）
+
+四个标签必须分别显示，禁止互相借用或把一项标成另一项：
+
+| 标签 | 唯一来源 | 展示规则 |
+|---|---|---|
+| **计划量** | 出库计划行/订单的计划字段（`plannedPackages`、`plannedWeightGrams` 等） | 仅表示原计划；不标成已登记/实际；不据此推算估算。 |
+| **已登记作业量** | 当前 `GET /outbound/:id/work-list` 的 `summary.packages/weightGrams`，即 `status='active'` 且 `reviewStatus≠pending` 的有效 items 汇总 | 工作量只从有效 work-list 记录汇总；不含 revoked/replaced/pendingReview，不含旧 `facts`/`scanPackages`；不得与计划量相加当实发。 |
+| **尚未确认量** | 同单/行、同计量口径下，`max(有效已登记作业量 − Web 确认实发, 0)` 的展示差 | 仅作页面差额提示，不落库、不作为库存/确认依据；没有可靠两边来源或不能同口径对应时显示“待确认”，不推算；不得把计划量−已登记量或计划量−确认实发冒充此标签。 |
+| **Web 确认实发** | 已确认发货/有效更正的服务端确认值（`actualPackages`/`actualWeightGrams` 等）；未确认/无确认记录时显示“待确认” | 只有服务端确认值可标“实发”；不以 0 代替空值，不把计划/work-list/估算当实发；`actual*` 与未确认状态在 API 不能区分时不得伪造确认值。 |
+| **估算数量** | 只有经确认、可验证的服务端估算字段才可显示 | **没有可验证来源时不推算、不显示数字、不标成实际或计划**；不得用库存均重、条码参考重量或计划量自算。当前 API 无 `estimated` 字段，页面显示“暂无可验证估算”/不展示，不把任何数字标成估算或实际。 |
+
+## 2. 现有接口与渠道事实（WX-0 静态核对）
+
+> 本轮核对的是 `4873d5b3` 上代码与契约，不是运行测试结论。统一信封 `{code,message,data,traceId}`；除注明公开外均需登录；`401 UNAUTHORIZED` 含过期/撤销/停用/epoch 不匹配。授权仅 `admin`/`operator`，业务读/工作清单无按人/数据范围。
+
+| 能力 | 现有接口 | 当前允许渠道/权限 | 关键事实 |
+|---|---|---|---|
+| 账号密码登录（兼容） | `POST /auth/login` | 公开 | `channel=miniapp` 可领 Bearer；TTL 8h；限流 20/15min/IP；5 次失败锁定 15min；不构成 P12-4 完成 |
+| 当前会话/退出 | `GET /auth/me`、`POST /auth/logout` | 已登录任意渠道 | `/auth/me` 仅 `username,channel,role`，无显示名/绑定状态/过期时间；logout 撤销当前会话 |
+| OpenID 登录/绑定/解绑 | `POST /miniapp/login`、`POST /miniapp/bind`、`POST /miniapp/unbind` | login/bind 公开；unbind 仅 miniapp 登录态 | P12-1 已提供；code2Session 10s；`MINIAPP_BIND_REQUIRED`/`WECHAT_*`/冲突码已有；**端侧未接**；无 `Idempotency-Key` |
+| 出库列表 | `GET /outbound` | 已登录任意渠道 | 只支持 `page,pageSize,status,keyword`（keyword 仅单号前缀）；列表项无 lines；无估值字段；无车号/客户/仓库/货主筛选 |
+| 出库详情 | `GET /outbound/:id` | 已登录任意渠道 | 含 lines/facts/actual/scan；`actual*` 未确认时投影 0；无 `estimated*`；`facts/scan*` 不是本趟作业 |
+| 共享作业清单 | `GET /outbound/:id/work-list`、`GET /outbound/:id/work-sessions/:sessionId`、`POST /outbound/:id/work-sessions`、`POST/DELETE/.../items`、`POST .../replace`、`POST .../save` | 已登录任意渠道；web 写需同源；pda/miniapp Bearer 可写 | 写入必带 `Idempotency-Key`（UUID）；`source` 由会话渠道落库；`session`/`items`/`events`/`summary`/`pendingReview` 已有；items 缺实际桶字段；`newAttempt=true` 只关闭当前次并开新次 |
+| 件重桶候选 | `GET /outbound/:id/bucket-options` | 已登录任意渠道（OpenAPI `any`；当前无 miniapp 渠道测试） | 当前按计划行 batchId/grade **精确**过滤；返回的 batchNo/grade 取计划行；无写入/锁；见 §3.5 |
+| Web 确认 | `POST /outbound/:id/confirm`、`/shipments` | 仅 web + 同源 | 当前 `validateBucketActuals` 按计划行 batchId/grade 精确相等；Web 选择器键仅件重。小程序禁止调用 |
+| 库存（最小） | `GET /stock` | 已登录任意渠道 | 仅 `warehouseCode,productCode,packages,weightGrams`；无 owner/名称/双计量/时间/分页 |
+| 库存桶（富字段） | `GET /stock/buckets` | **仅 web** | 有名称/owner/batch/grade/件重/件数/重量/asOf/分页；可为 P13-WX 最小开放只读候选 |
+| 入库单 | `GET /inbound`、`GET /inbound/:id` | **仅 web** | 列表过滤仅 page/pageSize/keyword；写入/确认 web-only；若要“入库只读”需最小允许 miniapp GET |
+| 当前货主目录查询 | `GET /catalog/lookup` 等 | **仅 web** | `/scan/catalog/manifest` 等对 miniapp 明确 403；`GET /scan/catalog` 任意渠道但只读旧全局目录，不能替代当前目录 |
+| 已存在临时规格/待归行 | `GET/POST /outbound/:id/trips/:tripId/pending-items` | 在线任意渠道 | P24 已对 pda/miniapp 开放，但 D7 本期不新增/不使用 |
+| PDA 旧扫码 | `POST /scan/plans/:id/facts`、`POST /scan/plans/:id/submit` | 仅 pda | **小程序禁止调用**；不写 `scan_facts`/不伪造 `scanFactId` |
+| Web-only 写/管理 | `/outbound/:id/plan-changes`、`/trips`、`/confirm`、`/short-close`、`/review-marks*`、`/web/*`、`/audit`、`/accounts`、`/me/*` | 仅 web（含 admin 守卫） | 小程序禁止调用；计划/实发/审核由 Web 维护 |
+| 文件 | `/outbound/:id/scan-records.xlsx`、`/web/exports/*` | 仅 web；B9 在 master 未合并 | 无正式 PDF/Excel 文件接口；文件能力按 D5 保留但阻塞至 B9 稳定 |
+
+## 3. 更新版逐页面接口矩阵
+
+状态标记：**可用**=现有接口/渠道可支持（仍需按页验收）；**需补**=当前无接口/字段或渠道不够，列 WX-0 待补；**阻塞**=依赖未满足；**禁止**=Web/PDA-only 或违规路径。
+
+| 页面/能力 | 可用（当前） | 需补合同（实现前须先入 P13-WX 任务合同） | 禁止/阻塞 |
+|---|---|---|---|
+| 登录、绑定、解绑、过期、退出 | `/auth/login` 密码兼容、`/auth/me`、`/auth/logout`；P12-1 `/miniapp/login`、`/bind`、`/unbind` 服务端已存在 | P12-4 端侧流程（D1）；`GET /api/v1/miniapp/me` 账号/角色/显示名/绑定状态读取（无 OpenID/appid）；无 appid 时真实登录联调 | `/me/*` web-only；`touristappid` 不证明真实 `wx.login`；**真机登录阻塞**；不能用模拟登录替代 |
+| 发货列表 | `GET /outbound` page/pageSize/status/keyword | 组合筛选（车号/收货方/货主/仓库，字段名/匹配口径与 Web 列表一致的子集，WX-2 任务合同固定）；搜索竞态/分页；同车分卡用当前返回字段；**估算字段缺失** | 不得用 `/web/lists/outbound`（web-only）；不得本地假筛选声称全量 |
+| 发货详情 | `GET /outbound/:id` + `GET /outbound/:id/work-list` | 详情 rows 的计划/本趟/确认分字段；`actual*` 无值“待确认”；**开单估算字段（当前 API 无，登记 WX-2 待补）**；lineId/原行上下文 | `/shipments`、`/trips`、`/prefill` web-only；`facts/scan*` 不能当本趟 |
+| 扫码/手输（有效项） | `POST /outbound/:id/work-sessions`、`POST .../items`、`GET work-list`、删除/替换/保存 | 服务端核实商品+行后可作装车预填；稳定 `clientKey`/`Idempotency-Key`、恢复状态机、同 clientKey 正文冲突校验（WX-3 合同，见 §5）；相机/键盘页面；**条码无批号/等级时不得复制计划行值当实物信息或视为已选实际桶** | **禁止** facts/submit、`scanFactId`、PDA 离线队列；未映射/歧义不得成功；不用目录 manifest；预填不等于实际库存/实发 |
+| 选件重 | `GET /bucket-options` + work-list；现有只读候选可用但语义不足 | D3 全链：实际桶候选字段、作业项 `bucket` 输入、服务端实际桶校验/保存、`work-list` 展示、Web 确认/选择器同规则（WX-4 合同 §3.5） | 不能用客户端 `unitWeightGrams`/batch/grade 自报当有效桶；不得写库存；Web 确认仍唯一 |
+| 本趟复核/回传口径 | `GET work-list` + `summary.pendingReview` + `events` | 复核页读取；逐项服务端回执即时展示；不新增提交接口；“我的作业/回执”见 §4.2 | 无 `/submit`、无 `newAttempt` 完成动作、无独立未装/结束作业次（D7） |
+| 库存（只读） | `GET /stock` 最小聚合 | 首选最小允许 **`GET /stock/buckets`** 给已登录 miniapp（只读、字段/筛选/分页/asOf 复用；pda 仍 403、所有写/调整仍 web-only）；否则专用只读投影（WX-5 合同） | `/stock/by-source`、`/stock/journal`、`/stock/adjustments`、`/stock/bucket-adjustments` web-only |
+| 库存条码资料/独立查询 | 无当前货主专用 miniapp 接口；`/scan/catalog` 仅旧全局 | 新最小只读候选 `GET /api/v1/miniapp/catalog-lookup?ownerCode=&barcode=`（必填 ownerCode；当前发布目录；仅显示字段；不返回内部 UUID/来源组键；不得列出整本目录；WX-5 合同） | `/catalog/lookup` web-only；`/scan/catalog/manifest` 等 miniapp 403；旧 `/scan/catalog` 禁用替代 |
+| 入库只读 | 无（当前 web-only） | 最小允许 `GET /inbound`、`GET /inbound/:id` 给已登录 miniapp（保持 pda 403、写/确认 web-only/同源；补渠道和权限负向测试；WX-5 合同） | `POST /inbound`、`POST /inbound/:id/confirm` web-only；不提供导出 |
+| 单据/文件 | 旧 xlsx 导出 web-only | 文件能力按 D5 保留，待 B9 接口稳定并与 B9 对接（PDF/Excel 生成/下载/预览/转发合同另补） | **阻塞**：B9 未合并且无正式文件接口；不提供假按钮/模拟预览/下载；不调用 B9 分支 |
+| 我的 | `/auth/me`、`/auth/logout`、`/miniapp/unbind`（解冻后） | `GET /miniapp/me`；`GET /api/v1/miniapp/work-history`（§4.2）；分仓库存复用库存只读；最近查看为本地 `wx` 存储 | 不展示/收集昵称头像手机号；不显示 OpenID；`/me/*`、`/accounts` web-only |
+| 我的作业/回执 | 无现成聚合接口；可用源 `outbound_work_sessions`、`outbound_work_items`、`outbound_work_events` | `GET /api/v1/miniapp/work-history` 只读、当前登录 miniapp 账号、分页、仅自己 `recorded_by` 的作业项；回执=同项服务端状态/时间/待核对原因；详情复用 `GET /outbound/:id/work-sessions/:sessionId` | 不新增“提交回执”表/独立提交动作；不展示他人或伪造记录 |
+| 临时换规格/待归行 | P24 `pending-items` 在线接口已开放 | 无（D7 明确本期不新增/不使用） | 不建页面；不开放 assign/revoke（web-only） |
+| 计划变更/未装/确认实发/审核关闭 | 无 miniapp 权限 | 无 | **禁止**：`plan-changes`、`end-pending`、`newAttempt` 完成语义、`confirm`、`short-close`、`review-marks` 等全在 Web |
+
+### 3.1 已核实渠道守卫要点（实现时不得误放宽）
+
+- `requireChannel('web')` 不仅检查会话渠道，还要求 Web 同源且拒绝 Authorization 头；新增“web 或 miniapp”只读守卫时必须保留 Web 的 Cookie 同源/不得带 Authorization 语义，并只对指定 GET 开放。
+- `/miniapp/login|bind` 是无会话公开接口；`/miniapp/unbind` 仅 `miniapp` 会话。
+- work-list 写入对三端共用，`endpointChannel` 只对 web 做同源校验；`source` 不能由请求体指定。
+- 所有 `/web/*`、`/me/*`、`/accounts`、`/audit`、目录管理、库存调整/确认、计划/审核/任务写接口继续仅 Web/管理员；不得删除整个 `requireChannel` 来“开放给小程序”。
+
+### 3.5 D3 件重桶与 Web 确认合同（待实现，先改契约/规格/测试）
+
+### 3.5.1 约束语义
+
+- 计划行 `batchId` 非空 → 实际桶 `batchId` 必须相同；计划行 `batchId` 为空/未填 → **该维度不限**（候选覆盖当前仓库、货主、商品下满足其他维度限制的全部正库存实桶，不按计划行 null-only 过滤）。
+- 计划行 `grade` 去空白后非空 → 实际桶 `grade` 必须相同（按现有规范化口径）；计划行 `grade` 为空/未填 → **该维度不限**。
+- 两维度独立；批次不限但等级指定时，仅按等级限制；实际桶“无批号→等级必为空”的数据不变量继续，不得构造无批次有等级记录。
+- **只选未分批 / 只选未分级**：必须使用独立的显式约束表示；`null`/留空只表示“不限制”，不能表示“只选空值”。当前计划/契约没有该显式字段；**本批不把该能力算已实现/可用**。若需要，另立字段、计划编辑入口、迁移/契约/Web 确认与验收，不能从空白推断。
+
+### 3.5.2 服务端候选（`GET /outbound/:id/bucket-options`）
+
+- 仅对 `measureMode='piece_weight'` 行返回候选；`package_tonne` 行保持空桶列表。
+- 读当前 `stock_buckets`：`is_shadow=0`、`pieces>0`，`warehouseCode=订单仓库`、`ownerCode=订单货主`、商品匹配（`productId`/商品）；在上述约束后按实际桶返回。
+- 每个 `buckets[]` 必须使用**实际桶**的 `batchId`、`batchNo`（从 `product_batches` 取）、`grade`、`pieceWeightGrams`、`pieces`、`weightGrams`；`id` 唯一标识“lineId + 实际 batchId + 实际 grade + pieceWeightGrams”（不得再使用计划行 batchNo/grade 冒充）；行级 `batchId/batchNo/grade` 保留为计划限制信息，可在界面与约束说明中使用。
+- 纯只读，不锁库存、不预留；读取结果不是库存承诺。
+- 读权限保持已有登录渠道；补 miniapp Bearer 测试。
+
+### 3.5.3 作业项保存（`POST .../work-sessions/:sessionId/items`，及 replace/save 内的 item）
+
+- `workListItemInputSchema` 增加仅用于 `entryMethod='select'`、`barcode=null` 的实际桶输入对象（建议命名 `bucket`）：`batchId(UUID|null)`、`grade(string|null)`、`pieceWeightGrams(正整数且 100g 倍数)`；与现有 `pieceCount` 搭配。`unitWeightGrams` 必须与该实际桶件重一致；有 barcode 的扫码/手输不得带 `bucket`。
+- 服务端在写事务中按当前库存重验：桶属于当前订单仓库/货主/商品；`is_shadow=0` 且仍有可用件数（>0）；实际 `batchId/grade/pieceWeightGrams` 满足 D3 计划约束；计划行存在/开放/属于本单。校验失败不写有效项，返回明确 422/409（具体码由 WX-4 合同固定并补测试）。
+- 成功时把**实际桶来源**写入现有 `outbound_work_items.batch_id/batch_no/grade`（`batchNo` 从批次表取，不信任客户端），`unit_weight_grams`/`piece_count` 与真实桶一致；读取时 `workListLine` 仍表示计划限制，`workListItem` 字段表示实际来源；元素/历史事件保留。若现有列无法完整保留所需语义，再报最小迁移，不在 WX-0 预写迁移。
+- 同一 `clientKey` 同正文幂等；不同正文必须判冲突（§5），不能仅凭 clientKey 返回旧项当成功；撤回/换包保留原项与替换关系。
+- 不验证库存可扣减并扣减；库存仍只由 Web 确认事务扣减，Web 确认按当前余额重验。
+
+### 3.5.4 Web 确认同步
+
+- `validateBucketActuals` 改为按 D3 的“明确维度相等、未指定维度不限”逐桶校验；校验桶与计划行/仓库/货主/商品/实际件重/件数，仍拒绝重复桶、缺桶、超实发/不一致等；`bucketChangesFor` 继续按实际桶键扣减。
+- Web `bucket-picker`/表单：展示每个候选桶自己的批号/等级/件重；`bucketPieces` 表单键不能再仅用 `pieceWeightGrams`（跨批同重会碰撞），必须用稳定完整桶键（如 `bucket.id` 或 `batchId|grade|pieceWeight`）；提交的 `buckets` 分配取实际桶 batchId/grade，不得取行级 `options.batchId/grade`；下方合计/差异/错误全部用新键。
+- Web 确认规则与小程序同源：不能只改服务端候选而让 Web UI 仍按行级标签/件重提交，也不能只改小程序 UI。
+- 验收补齐：计划批号/等级空→全桶、只指定批号→该批全等级、只指定等级→该等级全批、both 指定精确、同重不同批/等级分列、只选空值不得由留空推断、Web 确认正/负向、库存/流水确认前零变化、确认后按实际桶扣减。
+
+### 3.5.5 扫码/手输的预填与批号/等级（2026-12-19 复核确认）
+
+- 扫码/手输经服务端核实商品与选中订单行后，可以作为**装车预填记录**写入有效 work-list（产品/行/目录校验仍必须通过；未知/未映射/歧义按 D4 拒绝）。
+- 当前目录/条码数据没有批号、等级字段；**不得把计划行的 batchId/batchNo/grade 复制到 work item 冒充“实物”批号/等级，也不得把扫码/手输记录视为已选定实际件重库桶**。条码类工作项的实际批次/等级/桶来源无可靠数据时保持空（`null`），不能显示成已确认的实物信息；仍可按目录参考重量作为预填（仅参考/预填，不证明库存桶）。
+- **Web 确认发货时必须选择实际件重库存**：按计划行已填写的批号/等级过滤候选并校验；计划未指定维度不限（同 §3.5.1）；找不到符合限制的实际库存时拒绝确认，保留原记录并提示核对，不得将预填记录直接当实发。
+- 选件重的实际桶路径（§3.5.2–3.5.4）继续按实际库存桶校验并写入实际来源；扫码/手输预填与选件重来源不得混淆。
+- WX-4 合同/验收必须覆盖：批号/等级均为空、仅指定批号、仅指定等级、两项都指定，以及同重量不同批号/等级。显式“只选未分批/只选未分级”不属于本批新增功能，不以留空实现。
+
+## 4. 账号、我的与文件（D1/D5）
+
+### 4.1 P12-4 账号与会话
+
+- 已有服务端接口：`POST /api/v1/miniapp/login`（body `code`）、`POST /api/v1/miniapp/bind`（`code,username,password`）、`POST /api/v1/miniapp/unbind`（miniapp 会话）；TTL 8h；错误码 `MINIAPP_BIND_REQUIRED`、`WECHAT_ALREADY_BOUND`、`ACCOUNT_ALREADY_BOUND`、`WECHAT_CODE_INVALID`、`WECHAT_NOT_CONFIGURED`、`WECHAT_UNAVAILABLE`、`ACCOUNT_DISABLED`、`SCHEMA_NOT_MIGRATED`（409）、`RATE_LIMITED` 等。`code2Session` 10 秒超时，AppSecret 只在服务端环境。
+- 端侧状态机（WX-1 实现）：启动 `wx.login()` 取 code → `POST /miniapp/login`；200 存 token 进应用；409 `MINIAPP_BIND_REQUIRED` 显示用户名/密码首次绑定 → 重新取 code → `POST /miniapp/bind`；`WECHAT_CODE_INVALID` 重新取 code（不重用旧 code）；503 显示不可用，不模拟成功；绑定/停用/重置导致 401 时清会话并重新走登录/提示，不保留失效 token；解绑入口二次确认调 `/miniapp/unbind`，只撤销绑定与 miniapp 会话，不影响 Web/PDA；退出调 `/auth/logout`，不等同解绑。
+- 会话 8h 过期由服务端判定（无 refresh）；401 时端侧尝试用 `wx.login` 重新登录，未绑定则回绑定页；已停用显示中文原因。`/auth/login` 既有密码兼容保留但不计作 P12-4 完成；正常 UI 不再靠密码绕过绑定。
+- **待补只读接口** `GET /api/v1/miniapp/me`（仅 `miniapp` 登录态）：建议返回 `username, displayName, role, miniappBound, miniappLastLoginAt`（不返回 OpenID/appid/token）；来源 `owner` + 当前账号 active `account_wechat_binding`。当前 `GET /auth/me` 只有 `username,channel,role`，不足以满足“绑定状态”展示；若后续选择扩展 `/auth/me`，须保持既有字段兼容并同步 OpenAPI/测试。`displayName` 可空显示用户名。
+
+### 4.2 “我的作业/回执”的真实来源与待补接口
+
+- **实际来源**：只显示当前登录账号自己的 work-list 记录，以现有 `outbound_work_items` 的 `recorded_by=当前账号` 为唯一列表来源（`source`, `status`, `review` 标记关联）；`outbound_work_sessions`/`outbound_work_events` 只用于取得所属作业次、订单上下文与服务端状态/时间，不因 `created_by` 而显示他人登记的项，不增加可查询其他账号的参数。不新增“提交/回执”事实表，不读 `scan_submissions`。
+- **待补只读接口** `GET /api/v1/miniapp/work-history?page=&pageSize=`（仅 miniapp 登录态；当前账号；GET 无幂等要求）：分页返回当前账号 `recorded_by` 的作业项回执视图（可按订单/作业次分组由客户端渲染），字段至少包括 `orderId/orderNo/orderStatus/ownerName/warehouseCode/customerName`、`sessionId/tripNo/attemptNo/sessionStatus`、`lineId/lineNo/productName/productModel/barcode/pieceCount/weightGrams/batchNo/grade/pieceWeightGrams`、`source/entryMethod`、`status(active/revoked/replaced)`、`reviewStatus/reviewReasons`、`recordedAt/endedAt`、`clientKey`（仅用于恢复/关联，不显示）。不回显内部 UUID 文本到界面。具体 schema 在 WX-6 合同固定并补 API/权限/分页测试。
+- **回执语义**：D2 无独立“提交回执”对象；逐项写响应 `WorkListWriteResult` 是即时应答，持久回执=同一 work-item 的服务端状态与时间；`GET /outbound/:id/work-sessions/:sessionId` 可查看完整本趟清单。不显示“已回传/已确认出库”等不实状态，不把服务端已收到写成 Web 已确认实发。
+- “分仓库存”复用 WX-5 的库存只读接口；“最近查看”只存本机 `wx` storage 的订单 ID/时间，取 server 最新数据后再显示，不形成服务端业务记录，也不伪造过期数据。若最近查看引用的单据被删/无权，显示无数据并移除。
+- 账号/角色/绑定/退出/解绑见 §4.1；解绑与退出分开。
+
+### 4.3 文件能力（D5）
+
+- 保留方案中的 PDF/Excel 预览转发目标；**当前 master 无正式 B9 文件接口**，仅 Web-only 的旧 `scan-records.xlsx`/`/web/exports`。因此 P13-WX 文件能力为**阻塞**：不展示可点击的假文件按钮，不用 HTML 模拟、不在小程序本地生成冒充正式 PDF/Excel、不调用或复制 `codex/b9-print` 工作区/分支。
+- B9 接口进入稳定可用状态后，另立 P13-WX 文件对接任务合同：核实生成/下载/权限/渠道/时限/临时文件/`wx.openDocument`/`wx.shareFileMessage` 流程和失败反馈，再补契约/测试/验收；本规格不虚构 B9 端点或字段。
+- 验收记录必须写“未实现/阻塞”，不能算通过；不得删掉该范围而改称已完成。
+
+## 5. 写接口幂等、错误与结果未知恢复合同
+
+### 5.1 请求身份与幂等
+
+- 每个**新动作**（一次新增作业项、一次撤回、一次替换、一次新建作业次等）生成一个稳定 UUID。WX-3/WX-4 客户端建议同一 UUID 用作请求体 `clientKey`（新增项）与请求头 `Idempotency-Key`；所有写接口（`POST work-sessions`、`POST items`、`DELETE item`、`POST replace`、`POST save`）必须带 `Idempotency-Key`（服务器强制 UUID）。重试/恢复必须复用原 key 与原正文（含顺序化 JSON 字段值不变），不得新造 key。
+- 服务端 `Idempotency-Key` 作用域 `scope:actor:key`（用户名隔离，不区分渠道）；同键同正文返回原结果（含当时 list 快照）；**同键不同正文 409 `IDEMPOTENCY_CONFLICT`**；缺/非法 key 422。
+- `clientKey` 用于按订单/会话找回作业项；当前服务端仅按 `order_id+client_key` 查找，存在即 `duplicate`/`not_active`，**不校验正文一致**。P13-WX 合同要求：同 clientKey 对应正文不一致必须返回冲突（不得当作成功），并在小程序恢复路径中先比对 `orderId/sessionId/lineId/barcode/entryMethod/pieceCount/unitWeightGrams`（以及 D3 的 `bucket`）后再判断“已收到”；服务端与客户端校验都需进入 WX-3 任务合同和测试。
+- `scanFactId` 在 miniapp 请求中固定 `null`；不要为了“兼容”生成或引用任何 PDA fact ID。`source` 由服务端会话写入。
+- 同条码在本单已有 active 项→`PACKAGE_ALREADY_COUNTED`（422，带原行号）；跨订单/待归行/旧 fact 的 active 占用 → 409；`PACKAGE_CLAIM_BUSY`→409（命名锁约 5 秒未取到，按临时冲突处理，先核对/稍后重试，不当作已保存）。
+
+### 5.2 结果未知的恢复步骤（必须按序）
+
+1. **结果未知**：网络失败、客户端 15 秒超时（可统一调整常量但记录）、或 HTTP 500 且 code=`TRANSACTION_OUTCOME_UNKNOWN` 时，不报告成功，不删原输入；保存该动作的原 `orderId/sessionId/lineId/body/clientKey/Idempotency-Key`（仅当前待确认动作，不建离线队列）。
+2. **先查**：`GET /outbound/:id/work-list?sessionId=...`（若 sessionId 未知，先查当前 work-list 或按服务端 response 获得）；在 `items`（含 revoked/replaced）中按 `clientKey` 查找并核对上下文。若匹配 active：显示“服务端已收到/已登记”，清除未确认态；若为 revoked/replaced：按历史显示，不复活；若不存在：进入第 3 步。
+3. **原请求重试**：使用原 `Idempotency-Key` + 原正文重试（不再生成新 key/新 clientKey）；服务端按幂等命令或 clientKey 返回原结果/幂等重放。若幂等响应返回旧 `list` 快照，随后重新 GET 当前 work-list 以显示最新状态。
+4. 对撤回/替换/保存：同样先读 work-list 核对目标状态（revoked/replaced、替换关联、version/operations）再决定原 key 重试；不能重复提交新 key。对 work-session 创建：同 key/body 重试；若已提交则服务端返回原结果，如该次会话已关闭，再 GET 当前 work-list 按最新会话处理。
+5. **不**在结果未知时显示“已保存/已上传/成功”；**不**静默丢弃原动作或自动换新 key；**不**把仅本机记录显示为服务端已确认。此恢复仅限当前请求身份，不延伸为离线业务队列。
+
+### 5.3 错误码与端侧处理（当前/目标合同）
+
+| 错误/状态 | 端侧处理 |
+|---|---|
+| 401 `UNAUTHORIZED`（过期/撤销/停用/epoch） | 清本地 token；走 D1 重新登录/绑定；写请求未获授权不显示成功；重新登录后可按原 key 重试（若未获授权则未执行） |
+| 403 `CLIENT_NOT_ALLOWED` / `ROLE_NOT_ALLOWED` / `ORIGIN_NOT_ALLOWED` | 显示无权限/该端不可用；不重试绕道；不调用 web-only 接口 |
+| 409 `IDEMPOTENCY_CONFLICT` | 同 key 不同正文；保留原输入，提示冲突/刷新；不换 key 冒充重试；按 §5.2 核对 |
+| 422 `VALIDATION_ERROR` / `LINE_NOT_IN_ORDER` / `LINE_PRODUCT_MISMATCH` / `PRODUCT_MISMATCH` | 保留当前行/输入与可读中文原因；刷新当前订单/改选正确行；不写成功 |
+| 422 `UNKNOWN_BARCODE` / `CATALOG_SCAN_UNMAPPED` / `CATALOG_SCAN_AMBIGUOUS` / `BARCODE_OTHER_OWNER` / `OWNER_MISMATCH` / `CATALOG_MAPPING_TARGET_INVALID` / `LINE_PRODUCT_MISMATCH` | D4：保留该码与原因供重输/清除；不建有效项、不落服务端待核对；不自动换行/换品 |
+| 422 `BUCKET_NOT_ALLOWED` / 其他桶校验错误 | 选件重不成立；保留页面提示，刷新候选/改选；不写有效项、不假装有效 |
+| 409 `PACKAGE_ALREADY_COUNTED` / `PLAN_CLOSED` / `TRIP_NOT_OPEN` / `LINE_ALREADY_CLOSED` / `WORK_LIST_CONFLICT` / `ITEM_NOT_ACTIVE` | 展示中文原因与原单/原行信息；刷新当前订单/清单后由操作者决定；不自动换行、不新建 key 重复提交 |
+| 409 `PACKAGE_CLAIM_BUSY` | 临时冲突；先核对 work-list，必要时稍后同 key/原正文重试；不直接连续点击 |
+| 429 `RATE_LIMITED` / `ACCOUNT_LOCKED` | 显示等待（`Retry-After`/`retryAfterSeconds`），不自动连续重试；账号锁定按提示等待 |
+| 500 `TRANSACTION_OUTCOME_UNKNOWN` | 按 §5.2 未知结果流程；不能当断定为未执行 |
+| 500 其他 `INTERNAL_ERROR` / 503 `WECHAT_UNAVAILABLE` / `WECHAT_NOT_CONFIGURED` / `SCHEMA_NOT_MIGRATED` | 显示可读原因/稍后重试；写请求不是已成功；微信未配置/旧库不 pretend 已登录/已可用 |
+| 网络中断/超时 | 同 §5.2；静态文案“结果未确认”；不显示离线保存成功 |
+
+- 服务端**无**通用业务 HTTP 超时/取消；微信 `code2Session` 有 10 秒超时；`PACKAGE_CLAIM_BUSY` 约 5 秒命名锁。客户端现有 `utils/request.js` 是 15 秒且无取消/请求序号；WX-1/WX-3 需统一常量、取消/序号与错误映射，但不能把客户端超时解释为服务端未执行。
+- HTTP 4xx 表示请求未被接受（事务不生效）可用明确原因；写入后响应丢失/500 未知必须恢复。错误响应保留 `code` 供逻辑分支、`message` 展示中文；`traceId` 只用于支持排查，不展示内部值。
+
+## 6. 待补接口总表（D5，缺一项不得静默删除）
+
+| # | 接口/字段 | 目的 | 状态/目标 |
+|---|---|---|---|
+| G1 | `GET /api/v1/miniapp/me` | 账号、显示名、角色、绑定状态 | 新增只读；miniapp 登录态；不返回 OpenID/appid/token |
+| G2 | `GET /api/v1/miniapp/work-history?page=&pageSize=` | 我的作业/回执（当前账号 `recorded_by` 的作业项） | 新增只读；分页；源见 §4.2；不新增回执表 |
+| G3 | `GET /stock/buckets` 允许 miniapp 只读 | 库存页面（名称/owner/批次/等级/件重/件数/asOf） | 渠道扩展，只读；Web 原行为保留；pda 仍 403；所有库存写接口仍 web-only |
+| G4 | `GET /inbound`、`GET /inbound/:id` 允许 miniapp 只读 | 入库单只读 | 渠道扩展；pda 仍 403；写/确认仍 web-only；补权限/渠道负向测试 |
+| G5 | `GET /api/v1/miniapp/catalog-lookup?ownerCode=&barcode=` | 独立条码资料查询（当前货主当前目录单码） | 新增只读投影；必填 ownerCode；不返回内部 UUID/来源组键；不开放整本目录/manifest/管理/导出 |
+| G6 | D3 候选/作业项/Web 确认字段与规则 | 实际桶约束/来源/确认一致 | 改共享契约/API/Web 确认与选择器；先入 P13-WX 任务合同，按 §3.5 |
+| G7 | 列表筛选与数量字段 | 车号/收货方/货主/仓库组合；计划量/已登记作业量/尚未确认量/Web 确认实发标签来源 | `GET /outbound` 加性筛选；**估算无经确认服务端来源时不推算、不显示数字、不标成实际**；不把计划量或 work-list 量当估算/实发。若将来提供经确认的估算字段，另标“估算”并给来源（见 §1.6） |
+| G8 | PDF/Excel 预览转发 | 方案中的文件能力 | **阻塞**于 B9 稳定文件接口；不提供模拟；另立合同 |
+| G9 | `newAttempt`/计划变更/临时换规格/未装 | 无 | **D7 不做/不新增**；微信只按当前订单/清单核对 |
+
+## 7. 验收与测试（详见 P13_WX_ACCEPTANCE）
+
+- WX-0 只改 docs；无产品代码、测试、迁移、部署配置改动，未跑小程序/真机/生产验收。
+- 后续 WX-1…WX-7 子批只做 L0/L1/L2 定向前置；全量 `npm run test`/完整 `test:e2e` 只在 P13-WX 最终候选按独立组级治理执行，主/目录分别记录，不能拿 P24 FL-09 例外当免测。
+- 定向 API/契约测试至少覆盖：miniapp Bearer 下的列表/详情/work-list 新增/读取/撤回/替换/保存/桶候选/库存/入库/查码；§5 各错误与未知结果恢复；§3.5 的 D3 正/负向与 Web 确认；库存/流水/确认实发前后指纹不变。现有 miniapp 集成测试仅登录/列表/详情，work-list/bucket 的 miniapp 测试是新增项。
+- 微信开发者工具模拟器：**320×568** 与 **390×844**；状态矩阵（首屏/加载/空/错/刷新/分页/会话过期/相机取消/软键盘/未知结果/重复）截图存 `.local/evidence/p13-wx/simulator/`，记录工具版本/基础库/appid/API 环境。模拟器只证明模拟器证据。
+- 真机（iOS/Android）：真实 appid+体验/开发环境+HTTPS 合法域名+隐私/相机材料+账号+机型；验证相机/连续扫/手输/软键盘/安全区/前后台/会话过期/文件（B9 可用后）。**D6 未提供前阻塞，不写通过。**
+- 证据只落 P13-WX 的 `.local/evidence/p13-wx/**` 与 `.local/p13-wx-test-ledger.md`；不进四组候选/L3 证据。
+
+## 8. 变更记录
+
+- 2026-12-19 WX-0：按用户 D1–D7 新增本规格；同步 `DECISION_LOG` P13WX-1…P13WX-9、`P13_WX_ACCEPTANCE`、`IMPLEMENTATION_PLAN`、`DEVICE_ENDPOINT_SPEC`/`OUTBOUND_FACT_SPEC` 等规格注记、`TEAM_TEST_GOVERNANCE` §31；只改 docs，未改产品/测试/迁移/部署，未合并/推送。
+- 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 **P13WX-10**：扫码/手输预填不复制计划行批号/等级；Web 确认必须选择实际件重库存并按计划限制校验；`clientKey` 正文冲突拒绝；数量字段标签/来源（§1.6）与无可验证估算不推算；WX-4 覆盖空/仅批/仅级/两者/同重不同批级。已同步本规格、`P13_WX_ACCEPTANCE`、`DECISION_LOG`、`DEVICE_ENDPOINT_SPEC`、`OUTBOUND_FACT_SPEC`、`IMPLEMENTATION_PLAN`。

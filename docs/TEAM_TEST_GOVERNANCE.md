@@ -979,3 +979,44 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - P24 W0 requirements（docs-only）完成：`P24_SPEC`、`P24_ACCEPTANCE`、`DECISION_LOG` P24-1…P24-19、批次表 P24、`PRODUCT_MASTER`、相关规格 P24 注记、`.local/requirements/p24-barcode-catalog.md`；**实现/测试/构建/评审/设计审计/L2/L3/验收均未开始；不写通过**。
 - 旧行 `P23-6`（仅管理目录抽屉）、`P23-23`（仅归属机制）、`P53-6/10/15/16`（仅对应范围）已标“已废弃/由 P24-x 取代”，历史保留；`P5_3_SPEC §6.3/§6.5` 未映射人工归行由 `P24-10/P24-11` 取代，引用不误指 §6.6（旧全局迁移沿用）。
 - 不继承 P23 FL 例外；合并/推送/预览重建/应用迁移需用户明确批准。
+
+## 31. P13-WX 微信小程序独立并行批（2026-12-19 用户确认生效）
+
+### 31.1 独立范围与边界
+
+- P13-WX 在现有 `apps/miniapp` 原生微信小程序工程（微信原生 + `@vant/weapp 1.11.7`）迭代，不新建第二工程、不换框架/组件库。只做作业结果登记与只读查询，**不确认库存、不扣库存、不写库存流水/审计之外的库存写链；Web 是唯一确认实发/扣库存/写流水入口**。红线沿用 `AGENTS.md`、`DEVICE_ENDPOINT_SPEC.md`、`OUTBOUND_FACT_SPEC.md`、`P13_WX_SPEC.md` 与 `DECISION_LOG` P13WX-1…9。
+- 独立 worktree `.local/p13-wx-work`、分支 `codex/P13-WX`；基线 `4873d5b3`（P24 已合并）。**不进入 UI 一致性/B9/计费四组统一 L3 候选；不修改四组候选分支、工作区、未提交文件、证据；不碰 B9 工作区。** 共享 API/契约/Web 确认逻辑改动必须先进入 P13-WX 独立规格与任务合同，并同步 OpenAPI/测试；不得混入四组候选。
+- 一个批一个团队（用户确认后才派发具体实现任务/新团队），成员不复用上一批；所有成员开工前只读 `AGENTS.md`、批次表、本台账 P13-WX、`P13_WX_SPEC.md` 与派发合同。项目思考档位按 AGENTS（requirements/后端/Web/评审 high；纯文档 low/medium）；不设 max，除非单个任务用户事先批准。
+
+### 31.2 子批与 L0/L1/L2
+
+- WX 子批：WX-0 合同（本轮 docs-only 已交付）→ WX-1 账号/P12-4/原生外壳 → WX-2 列表详情 → WX-3 扫码/手输 → WX-4 选件重/共享桶/Web 确认一致 → WX-5 复核/库存/入库只读/查码/文件（文件阻塞）→ WX-6 我的/我的作业回执 → WX-7 验证与验收。
+- 子批每次改动后只做 **L0**（`npm run check:preflight` 适用项 + 小程序 `npm run miniapp:prepare`、JSON/`node --check`、定向小程序单测）与定向 API/契约测试；批次收口按合同 **L2**（`npm run build` + 定向 + 受影响 E2E）。**禁止子批跑完整 `npm run test`/完整 `npm run test:e2e`。**
+- `apps/miniapp/` 在 `tests/e2e/impact-map.json` 为 skip（无 Playwright E2E），不得声称受影响 E2E 自动覆盖小程序；每项小程序页面必须另有定向 miniapp/API 测试、模拟器证据。新增/改名 spec 或目录必须先同步 impact-map；`packages/contracts/` 映射 `all` 时按既有组级治理使用合同列明的定向 spec 集并记录清单，不跑全量；无映射 fail closed。
+- 新增/改动测试必须先说明覆盖目的；不得删断言/加固定 sleep/retries/fixme/放宽阈值；测试改动与产品改动同等评审/登记。标准命令以合同为准。
+- 同一时间只允许一个重负载；**避免与 UI 一致性/B9/计费/其他四组重负载测试同时运行**；先清 4313/5176/4312/5175 与 `maozhi_test_*` 临时库；`retries=0`、`workers=1`（L2/L3 合同另有规定除外）；不使用生产/实体设备验收替代自动化。
+
+### 31.3 最终候选、L3 与冻结
+
+- P13-WX 是独立发布/合并候选单元（不并入四组候选）。最终候选 = master 基线 + P13-WX 累计代码/测试 + 全部 P13-WX closeout docs；在同一最终候选 SHA 上执行**完整 `npm run test` + 完整 `npm run test:e2e`（主套件/目录套件分别执行、分别记录、分别判定）**。子批/最终 SHA 的 L3 次数默认同 AGENTS：同 SHA 同条件一次、每批默认最多 2 次、第 3 次须队长/用户批准并登记；用户在本批另有明确预算时从其指示。
+- 失败立即冻结证据到 `.local/evidence/p13-wx/l3/<轮次>/`（trace/error-context/截图/JSON/API 日志），分类产品/测试/环境/共享状态，缩小到单 spec→单用例→repeat5（不得用重跑全量碰绿）；修复落新 SHA 后完整重做；repeat5 不覆盖首败；不关 FL除非关闭标准满足。P24 FL-09 保持 OPEN，不继承任何例外。
+- 最终候选 L3 通过后只允许按批次规则处理 docs（若有任何代码/测试变化落新 SHA 重做 L3）；closeout docs 必须在候选 SHA 内。候选冻结后不追加提交；不自动 merge/push/应用迁移/预览重建。
+- 三个结论分离：L3 是否通过（SHA/命令/数字）、FL 是否关闭、是否可合并（用户明确批准 + 验收 + 证据边界）。合并、推送、迁移应用、预览重建、生产/真机验收各自另行授权。
+- 证据/数字/临时日志只落 `.local/evidence/p13-wx/**` 与 `.local/p13-wx-test-ledger.md`（不进 Git，不写四组证据）。仓库内只写结论与指针；不预写 L3/验收通过。
+
+### 31.4 模拟器、真机与阻塞
+
+- 微信开发者工具模拟器：**320×568、390×844** 两个逻辑视口；覆盖加载/空/错/刷新/分页/搜索竞态/会话过期/相机取消/软键盘/重复点击/未知结果/待核对/撤回等；证据存 `.local/evidence/p13-wx/simulator/`，记录工具版本/基础库/appid/API 环境/HEAD。模拟器结果只叫模拟器验证，**不等于真机/现场验收**。
+- 真机 iOS/Android：需正式/体验 appid、开发/体验环境、HTTPS 合法域名、隐私/相机/类目材料、账号与机型；验证 `wx.login`、相机权限、连续扫码、手输、软键盘、安全区、前后台、过期与文件（仅 B9 接口稳定后）。**正式 appid/平台材料未提供前，相关真实登录联调与 iOS/Android 真机验收标阻塞，不得写通过**。`touristappid` 仅本地模拟器开发；AppSecret 只在受控服务端配置，不进小程序包/仓库/日志。
+- 文件 PDF/Excel 能力保留在 P13-WX 范围但 **B9 接口稳定可用前阻塞**；不得提供模拟预览/下载/本地生成冒充，不得借用 B9 组分支/工作区。D7 计划变更/临时换规格/独立未装不新增；D4 未知码不新增服务端待核对；D3 only-none 显式选项未实现前不声称。
+
+### 31.5 WX-0 交付检查清单（2026-12-19）
+
+- [x] 用户 D1–D7 写入 `P13_WX_SPEC.md`、`DECISION_LOG` P13WX-1…9、`P13_WX_ACCEPTANCE.md`、`IMPLEMENTATION_PLAN` P13-WX
+- [x] 相关规格注记：`DEVICE_ENDPOINT_SPEC`、`OUTBOUND_FACT_SPEC`、`P24_SPEC`（D3 部分取代/D4 补充/扫码限制缺口）、`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻、旧 `WECHAT_MINIAPP_*` 指针
+- [x] 静态核对 API 渠道/权限/幂等/错误与超时/未知结果恢复；缺口与阻塞列 `P13_WX_SPEC` §6、验收 §8
+- [x] WX-0 只改 docs；产品代码/测试/迁移/部署未改；未跑测试/构建/模拟器/真机；未提交/推送
+- [ ] 用户复核更新版《本批理解》与接口矩阵；确认后才进入 WX-1 实现（另派任务/团队）
+- [ ] 正式 appid/环境/平台材料 + 真机验收（阻塞）
+- [ ] B9 文件接口稳定后另立文件对接合同并验收（阻塞）
+- [ ] 最终候选、独立 L3、合并/推送/迁移应用/预览/生产（后置，另行授权）

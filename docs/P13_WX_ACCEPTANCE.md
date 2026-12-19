@@ -1,0 +1,127 @@
+# P13-WX 微信小程序验收矩阵（WX-0 建立）
+
+> 状态：**WX-0 文档与合同已建立；实现、测试、构建、模拟器、真机验收均未开始**。本文件中的“待实现/待验证/阻塞”不是通过。
+> 基线：`4873d5b3e2d4d33e760f6e2b42e670d4fc915452`；分支 `codex/P13-WX`；worktree `.local/p13-wx-work`。
+> 配套：[P13_WX_SPEC.md](P13_WX_SPEC.md)、`DECISION_LOG.md` P13WX-1…P13WX-10、`IMPLEMENTATION_PLAN.md` P13-WX、`TEAM_TEST_GOVERNANCE.md` §31。
+
+## 1. 证据与判定边界
+
+- 状态只取：**WX-0 已交付（文档） / 待实现 / 待验证 / 阻塞 / 不通过 / 通过（仅在有证据时）**；本文件当前不写实现/验收/真机通过。
+- 四类结论分开：代码完成、构建通过、模拟器验证、实体设备/现场验收；后一者不得由前者代替。
+- 模拟器（微信开发者工具）**仅**证明 320×568、390×844 逻辑视口下的界面/交互/状态；真机（iOS/Android 微信）另需真实 appid、开发/体验环境、HTTPS 域名、平台材料、设备与账号。D6 材料未提供 → 登录真机联调与真机验收**阻塞**。
+- `touristappid` 只支持本地模拟器开发，不证明 `wx.login` code2Session、真实设备相机、安全区、软键盘或文件分享；不得用模拟登录/假 OpenID 声称完成 D1。
+- 证据只落 P13-WX 自己的 `.local/evidence/p13-wx/**` 与 `.local/p13-wx-test-ledger.md`；不写四组候选/证据，不继承 P24 FL-09 例外。
+- 子批只 L0/L1/L2 定向；完整 `npm run test`、完整 `npm run test:e2e` 只在 P13-WX 最终候选按独立组级治理执行（主/目录分别记录，`retries=0`、`workers=1`、独立临时库；失败冻结/分类/隔离/新 SHA 重做）；本文件不预写 L3 结论。
+
+## 2. WX-0 交付核对（本轮）
+
+| ID | 判据 | 状态/证据 |
+|---|---|---|
+| WX0-01 | 用户 D1–D7 写入生效 P13-WX 规格、`DECISION_LOG`、验收矩阵、`IMPLEMENTATION_PLAN` | **已交付（docs-only）**：`P13_WX_SPEC.md`、`P13_WX_ACCEPTANCE.md`、`DECISION_LOG` P13WX-1…9、`IMPLEMENTATION_PLAN` P13-WX；待用户确认 |
+| WX0-02 | 受影响的生效规格与旧文档注明取代/解冻/待补，保留历史不删 | **已交付（docs-only）**：`DEVICE_ENDPOINT_SPEC`/`OUTBOUND_FACT_SPEC`/`P24_SPEC` P13-WX 注记；`MINIAPP_ACCOUNT_BINDING_SPEC`/`ACCOUNT_IDENTITY_SPEC` 解冻说明；旧 `WECHAT_MINIAPP_*` 指向新规格 |
+| WX0-03 | WX-0 不改产品代码、测试、迁移、部署配置；独立 worktree/分支；不混入四组候选 | **待复核**：本轮仅修改 docs；`git diff` 范围核对；`codex/P13-WX`、`.local/p13-wx-work`；不合并/不推送 |
+| WX0-04 | API 渠道、请求字段、权限、幂等、错误/超时与未知结果恢复合同已静态核对；缺口逐项列待补 | **已交付（静态核对）**：见 `P13_WX_SPEC` §2–§6；未运行测试 |
+| WX0-05 | D6 阻塞项（真实 appid/环境/平台材料/真机）登记，不用模拟冒充 | **已登记阻塞** |
+
+## 3. WX-1 账号、P12-4 与原生外壳
+
+| ID | 验收判据 | 状态 |
+|---|---|---|
+| WX1-A01 | `wx.login` code→`POST /miniapp/login`；已绑定静默登录；未绑定 `MINIAPP_BIND_REQUIRED` 后转用户名+密码首次绑定→`POST /miniapp/bind`；不存密码；不显示 OpenID；`WECHAT_CODE_INVALID` 用新 code 重试 | 待实现/待验证；真实登录联调**阻塞（D6）** |
+| WX1-A02 | 一个微信只绑一个账号、一个账号只一个有效 OpenID；冲突 409 中文提示不覆盖；解绑（二次确认）/退出分开；退出不误解绑；解绑只撤 miniapp 会话；停用/重置/解绑联动与 8h 过期按 P12-1 服务端规则呈现 | 待实现（服务端已有）；端侧待验证 |
+| WX1-A03 | 会话过期 401 不显示成功；重新 `wx.login` 登录或回绑定页；错误/disabled/微信未配置/未迁移都有可读中文；不把服务端绑定接口写成已可用 | 待实现/待验证 |
+| WX1-A04 | 我的账号/角色/显示名/绑定状态来自 `GET /api/v1/miniapp/me`（待补）而非猜测；不返回/显示 OpenID、appid、token | 待补接口；待实现 |
+| WX1-A05 | AppSecret 仅服务端受控配置；小程序包/仓库/日志无 AppSecret；`project.config.json` 的 appid 可公开但正式 appid 待提供 | 待实现/待静态扫描；正式 appid 阻塞 |
+| WX1-A06 | 原生 navigationBar + 原生 tabBar、四入口；不重做假状态栏/假胶囊/custom tabBar；不引入新组件库 | 待实现/待模拟器验证 |
+
+## 4. WX-2 发货列表与详情
+
+| ID | 验收判据 | 状态 |
+|---|---|---|
+| WX2-A01 | 列表支持按单号、车号、收货方、货主、仓库组合查找和状态/分页；搜索旧响应不覆盖新条件；空/加载/错/重试/翻页/返回保留条件 | 待实现；筛选参数与字段待扩容合同（`GET /outbound` 当前仅单号前缀/status） |
+| WX2-A02 | 同车不同收货方分卡不合并；列表显示货主、发货仓库、车号、收货方、单号；长单按原行序展示，一单一行也先确认行 | 待实现/待验证 |
+| WX2-A03 | 详情/列表用不同标签：**计划量**（仅计划字段）、**已登记作业量**（仅当前有效 work-list `summary`，active 且排除 pendingReview/revoked/replaced）、**尚未确认量**（同单/行同口径 `max(已登记作业量−Web确认实发,0)` 的页面展示差，不落库；无可靠来源显示待确认）、**Web 确认实发**（仅服务端确认/有效更正 actual；未确认不显示 0）。`actual*`/`scan*` 不误作已登记；待核对项单列不计有效；无经确认来源的估算不推算、不显示数字、不标实际/计划 | 待实现/待验证；`estimated` 当前 API 无，不推算 |
+| WX2-A04 | 同品多行需显式 `lineId`；行序号、合同、批次/等级限制按原行上下文；换行/新建同品行不自动迁移 | 待实现/待验证 |
+
+## 5. WX-3 扫码/手输与 WX-4 选件重、Web 确认
+
+| ID | 验收判据 | 状态 |
+|---|---|---|
+| WX3-A01 | 扫码/手输有效项仅通过共享 `POST /outbound/:id/work-sessions/:sessionId/items` 写入：`lineId` 显式、`barcode` 原文、`entryMethod=scan/manual`、`scanFactId=null`、`clientKey` 稳定（UUID）、`Idempotency-Key` 稳定；响应 `source=miniapp` 由服务端落库；不出现 `scan_facts`/PDA 队列/`scanFactId`。**扫码/手输经服务端核实商品+订单行后可作装车预填；当前条码无批号/等级时，work-item 不得复制计划行 batch/grade 当实物信息，也不得视为已选实际库存桶**；仅可按目录参考重量作为预填/参考，不证明库存桶 | 待实现/待 API 测试；D3 复核后须改工作项快照；当前服务端快照仍复制计划行，属待修缺口 |
+| WX3-A02 | 未知/未映射/歧义/跨货主/失效/错商品/错行均拒绝有效项，不自动换行；D4 下页面保留原码与原因，不新增服务端待核对记录；不造重量 | 待实现/待验证 |
+| WX3-A03 | 重复条码同单 422 `PACKAGE_ALREADY_COUNTED`（带原行号）；跨单/待归行/旧 fact 占用 409；不静默改行/换品 | 待验证（服务端已有，miniapp Bearer 用例缺） |
+| WX3-A04 | 同 `Idempotency-Key` 同正文重放→原结果；不同正文 409 `IDEMPOTENCY_CONFLICT`；**同 `clientKey` 同正文幂等、不同正文必须冲突拒绝（不得返回旧项当成功）**；重试/未知结果不新造 key | 规则已确认；服务端 clientKey 正文校验待补；待 API 测试 |
+| WX3-A05 | 超时/网络失败/`TRANSACTION_OUTCOME_UNKNOWN`：显示结果未确认；先 GET work-list 按 `clientKey` 核对上下文；匹配 active→显示已收到；不存在→原 key+原正文重试；revoked/replaced 不复活；不显示已保存/不静默丢弃 | 待实现/待故障注入测试 |
+| WX3-A06 | 撤回/换包保留原项与事件/替换关联；同 key 重放幂等；`newAttempt=true` 不作为普通进入/完成/回传；不调用 `/scan/plans/:id/facts` 或 `/submit` | 待实现/待验证；服务端撤回/替换已有 |
+| WX3-A07 | 每次扫码/手输/选件重/撤回/替换/复核前后，库存、库存流水、Web 已确认实发不变；（若 D3）Web 确认前仍不变 | 待指纹测试（尚未运行） |
+| WX4-A01 | D3：明确批次/等级精确限制；未指定维度通配；两者独立；无批次→无等级数据不变量保留；**留空不解释为只选未分批/未分级**；没有显式选项时不宣称该能力可用 | 待改规格/契约/API/Web/测试；当前代码为精确相等 |
+| WX4-A02 | `bucket-options` 返回实际桶 batchId/batchNo/grade/pieceWeightGrams/pieces；`id` 用完整实际桶键；读取只读、不锁不预留；miniapp 用例通过 | 待实现/待验证 |
+| WX4-A03 | work-item 接收并服务端校验 `select` 的实际桶对象（batchId/grade/pieceWeightGrams）→只接受当前仓库/货主/商品/正库存/满足 D3 约束的桶；成功写实际来源到作业项快照；不合省 422/409；无 barcode+select 不走自由 `unitWeightGrams` 自报为有效 | 待实现/待验证；当前契约缺实际桶字段、服务端仅检查 measureMode |
+| WX4-A04 | Web 确认与选择器同规则：逐桶 D3 校验；展示各桶自身批号/等级；表单键不能只用 `pieceWeightGrams`（跨批同重不碰撞）；提交实际桶 batch/grade；Web 确认继续按实际桶扣减；候选读取后库存变化不预留，确认事务重验余额 | 待实现/待 E2E/API 测试 |
+| WX4-A05 | D3 正/负验收：批号/等级空、仅指定批号、仅指定等级、两项都指定；两批多等级、同重不同批/等级；确认前指纹不变；确认后按实际桶扣减；显式只选未分批/未分级不在本批新增、不得由留空推断 | 待实现/待测试 |
+| WX4-A06 | 扫码/手输预填不复制计划行 batch/grade 当实物信息，不视为实际桶；Web 确认必须选择实际件重库存并按计划已填批号/等级过滤候选和校验；找不到符合限制的实际库存→拒绝确认、保留记录并提示核对；选件重实际桶与扫码预填口径不混 | 待实现/待测试；当前代码缺口未修 |
+
+## 6. WX-5 本趟复核与只读页面、WX-6 我的
+
+| ID | 验收判据 | 状态 |
+|---|---|---|
+| WX5-A01 | 复核只读取 `GET work-list`：有效/待核对/撤回/替换/事件/汇总分列；待核对不计有效；`newAttempt`/独立提交/未装/结束作业次均不新增；不把服务端已收到当 Web 确认 | 待实现 |
+| WX5-A02 | 库存只读：货主/仓库/品名/型号/批次/等级/双计量/件数/重量/asOf；至少通过最小允许 `GET /stock/buckets` 或专用只读投影；pda 仍 403，Web 原行为保持，任何库存写/调整/流水仍 web-only | 待补渠道接口/待实现；当前 `GET /stock` 仅最小聚合，`/stock/buckets` web-only |
+| WX5-A03 | 入库只读：`GET /inbound`、`GET /inbound/:id` 最小允许 miniapp 登录只读；分页/筛选、空/错/加载；pda/匿名 403；写/确认仍 web-only；补渠道/权限测试 | 待补接口/待实现；当前 web-only |
+| WX5-A04 | 独立条码资料查询：只按当前选定的货主当前目录单码；不返回内部 UUID/来源组键；不开放 manifest/整本目录/管理/导出；旧全局 `/scan/catalog` 不替代；无此接口时列待补而非删项 | 待补 `GET /api/v1/miniapp/catalog-lookup`/待实现 |
+| WX5-F01 | 文件能力（PDF/Excel 预览/转发）保留在范围但 B9 稳定接口前**阻塞**；不出现假按钮/模拟预览/下载；不调用别组 B9 分支；B9 后另立合同并验收 | **阻塞（D5/D6）**；不计完成 |
+| WX6-A01 | 我的：账号/显示名/角色/绑定状态（`GET /miniapp/me` 待补）、退出、解绑（二次确认）；不显示 OpenID/密码/内部 ID | 待补接口/待实现 |
+| WX6-A02 | 我的作业/回执：`GET /api/v1/miniapp/work-history` 只读、当前账号 `recorded_by` 作业项、分页；回执=同项服务器状态/时间/待核对原因；详情复用既有 work-session 读取；不新增回执表/不伪造；空/错/分页/过期状态覆盖 | 待补接口/待实现 |
+| WX6-A03 | 分仓库存复用 WX-5 库存只读；“最近查看”仅本地 `wx` 存储的订单引用，刷新服务端后显示，不形成业务事实；无权限/已删显示空 | 待实现 |
+| WX6-A04 | 不新增账号管理入口/RBAC/角色；不把 `/me/*`/`/accounts` 开放 miniapp | 待验证 |
+
+## 7. WX-7 测试与验收计划
+
+### 7.1 定向测试/构建（子批）
+
+- 每次代码改动后：L0 按适用规则执行 `npm run check:preflight`（且对小程序 `apps/miniapp/` 的改动单独 `npm run miniapp:prepare`、JSON 解析、`node --check` 改动 JS）；批次收口按合同执行 `npm run build`；不把 build 当模拟器/真机验证。
+- 定向 API/契约测试：`npx tsx --test apps/api/tests/miniapp.test.ts apps/api/tests/work-list.test.ts apps/api/tests/outbound-buckets.test.ts apps/api/tests/p12-1-identity.test.ts` 及新增 P13-WX 测试。新增至少覆盖：
+  - miniapp token 的 `/outbound` 列表/详情、work-list 创建/读取/新增/撤回/替换/保存、`bucket-options`、`/stock/buckets`（若开放）、`/inbound`（若开放）、`/miniapp/me`、`/miniapp/work-history`、`catalog-lookup`；
+  - §5 幂等/正文冲突/未知结果/条码错误/429/401/403；
+  - §3.5 D3 全矩阵与 Web 确认（正向/负向）；
+  - §7.3 库存/流水/已确认实发指纹不变；
+  - 权限负向：pda/web-only 写接口拒绝 miniapp；miniapp 不能调用 Web 管理/确认/计划变更/审核关闭。
+- 小程序单测：`node --test apps/miniapp/tests/*.test.cjs`；新增请求层、错误映射、幂等/恢复状态机、D3 候选/展示、格式化。
+- 若改共享契约/API/Web：按合同和 `impact-map` 规则选定向 L1 spec（如 `outbound-work-list.spec.ts`、`outbound-bucket-ui.spec.ts`、`multiple-shipments.spec.ts` 及合同增列项）；因 `packages/contracts/` 映射 `all`，按既有组级治理用合同列明定向集合、不跑全量 E2E；无映射 fail closed，不跳过。
+- 测试代码改动同产品同等评审/登记；不得删断言、放宽容忍、加 retries/sleep/fixme。当前 `apps/miniapp/` 在 impact-map 是 skip，需专门测试而非拿它当覆盖。
+
+### 7.2 微信开发者工具模拟器
+
+- 工具：本机 `F:\Install\微信web开发者工具\`（`cli.bat` 存在；本轮未启动）。appid 为 `touristappid`、API 本地地址当前为 `4310`（与 `server.ts` 4311 不一致，WX-1 前须统一/记录）。
+- 视口：**320×568** 与 **390×844**；每页/状态至少首次加载、刷新、空、筛选无结果、错误重试、分页、搜索竞态、会话过期、相机取消/拒绝、键盘遮挡、重复点击/未知结果、待核对/撤回/替换；截屏与量测存 `.local/evidence/p13-wx/simulator/`，记录开发者工具版本、基础库、appid、API 环境、HEAD。
+- 模拟器结果只记“模拟器验证”，不写“真机/现场通过”；`touristappid` 不验证真实微信登录。
+
+### 7.3 真机与现场验收（D6 阻塞）
+
+- 需要用户提供：正式/开发/体验 appid、开发/体验环境与 HTTPS 合法请求域名、隐私保护指引/相机用途/服务类目/审核材料、体验账号、可验收的 iOS/Android 机型与微信版本。
+- 真机验证项：`wx.login`/绑定/静默登录/过期/退出/解绑、相机权限允许/拒绝/取消、连续扫码、完整码手输（前导零/大小写）、软键盘、原生导航/安全区、前后台切换、弱网/未知结果恢复、文件预览转发（仅 B9 正式接口可用后）。
+- 记录设备型号/OS/微信版本/appid/环境/步骤/录屏截图；未执行前均为“阻塞/未验证”。生产/真实业务数据不做；不写真实样本匹配率。
+
+### 7.4 组级 L3（未来，另授权）
+
+- P13-WX 为独立并行批，不在四组统一 L3 候选内；未来最终候选只含 P13-WX 累计代码/测试 + 本批 closeout docs，执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别），按 `TEAM_TEST_GOVERNANCE` §31 和 AGENTS 失败纪律；不继承任何 FL 例外；合并、推送、迁移应用、预览重建需另行明确批准。
+- 本文件当前未执行 L3；不写 L3/验收/合并通过。
+
+## 8. 阻塞、待补与未决（WX-0 登记）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 正式 appid / 开发体验环境 / 平台材料 | **阻塞** | 影响真实 `wx.login`、真机登录/相机/分享验收；WX-0 继续 |
+| B9 正式 PDF/Excel 文件接口 | **阻塞** | 文件能力保留；等 B9 稳定后另立对接合同；不模拟/不借用 B9 分支 |
+| D3 候选/作业项/Web 确认实现与测试 | **待实现** | 本规格 §3.5 已定；当前代码缺口未修 |
+| `GET /miniapp/me`、`/miniapp/work-history`、`catalog-lookup` | **待补接口** | 需 WX 合同/实现/权限/分页/错误测试 |
+| `/stock/buckets`、`/inbound(GET)` miniapp 渠道 | **待补渠道** | 最小只读扩展；Web 原行为保持 |
+| 列表组合筛选、数量字段/估算 | **待补/待实现** | `GET /outbound` 当前仅单号前缀；数量标签来源见 `P13_WX_SPEC` §1.6；估算无经确认服务端来源不推算、不显示数字、不标实际/计划 |
+| 扫码/手输预填与批号/等级 | **规则已确认，实现待补** | 扫码经服务端核实商品+行可作装车预填；条码无批号/等级不得复制计划行值当实物或视为已选实际桶；Web 确认必须选实际件重库存并按计划过滤/校验，不符合时拒绝确认、保留记录提示核对（`P13_WX_SPEC` §3.5.5/WX4-A06） |
+| 只选未分批/未分级显式选项 | **未实现** | 当前模型无显式字段；留空不得当 only-none；需要时另立字段/契约/Web/迁移 |
+| 真机/现场/生产验收 | **未执行/阻塞** | 不能以模拟器/开发完成代替 |
+
+## 9. 修订记录
+
+- 2026-12-19 WX-0：建立验收矩阵；纳入 D1–D7、接口/渠道/权限/错误恢复合同与待补/阻塞项；未改产品/测试/迁移，未跑测试/构建/模拟器/真机/生产。
+- 2026-12-19 WX-0 复核：用户确认《本批理解》并补充 P13WX-10；更新 WX2-A03/WX3-A01/WX3-A04/WX4-A05/WX4-A06/§8：扫码/手输预填不伪造批号/等级、Web 确认实际桶限制、clientKey 正文冲突、数量标签来源与估算不推算。
