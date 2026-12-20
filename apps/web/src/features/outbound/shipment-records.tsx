@@ -5,6 +5,7 @@ import { formatTime } from '../../lib/format-time';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { objectCopy as object } from './object-copy';
+import { bucketBatchLabel, bucketGradeLabel } from './bucket-picker';
 import type { OutboundDocument } from './object-header';
 import { PrintPanelTrigger } from '../print/print-panel';
 import { printCopy } from '../print/copy';
@@ -16,13 +17,14 @@ function BucketDetail({ line }: { line: ShipmentLine }) {
   return (
     <Table
       size="small"
-      rowKey="pieceWeightGrams"
+      rowKey={(bucket) => `${bucket.batchId ?? ''}:${bucket.grade ?? ''}:${bucket.pieceWeightGrams}`}
       dataSource={line.buckets}
       pagination={false}
       data-testid="shipment-bucket-table"
       columns={[
-        { title: text.bucketBatch, render: (_, bucket) => bucket.batchNo || text.empty },
-        { title: text.bucketGrade, render: (_, bucket) => bucket.grade || text.empty },
+        // R1-15：实际桶自己的批号/等级（同一件重不同批号/等级各占一行，不合并）。
+        { title: text.bucketBatch, render: (_, bucket) => bucketBatchLabel(bucket) },
+        { title: text.bucketGrade, render: (_, bucket) => bucketGradeLabel(bucket) },
         {
           title: text.bucketPieceWeight,
           align: 'right',
@@ -116,7 +118,7 @@ export function ShipmentRecords({ data, order }: { data: ShipmentList; order: Ou
                               line.buckets
                                 .map(
                                   (bucket) =>
-                                    `${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit} × ${bucket.pieces} ${text.pieceUnit}`,
+                                    `${bucketBatchLabel(bucket)} · ${bucketGradeLabel(bucket)} · ${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit} × ${bucket.pieces} ${text.pieceUnit}`,
                                 )
                                 .join('、'),
                             )}

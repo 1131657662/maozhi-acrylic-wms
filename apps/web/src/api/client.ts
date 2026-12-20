@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { API_ERROR_CODES, PAYLOAD_TOO_LARGE_MESSAGE } from '@wms/contracts';
 import { ApiError, diagnosticPath } from './errors';
 import { reportRequestError } from './error-events';
+import { precheckJsonBody } from './request-precheck';
 import { WEB_REQUEST_TIMEOUT_MS } from '../text';
 export { ApiError } from './errors';
 const envelope = z.object({
@@ -32,6 +33,8 @@ function isWriteCall(path: string, init: RequestInit): boolean {
 export async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   const isWrite = isWriteCall(path, init);
   try {
+    // R1-14/F16：实际 UTF-8 字节预检——超限不调用 fetch、不清输入/草稿、不轮换 key；与服务端 413 同码同句。
+    assertJsonBodyWithinLimit(path, init, isWrite);
     return await send(path, schema, init, isWrite);
   } catch (cause) {
     const timedOut = cause instanceof DOMException && ['TimeoutError', 'AbortError'].includes(cause.name);
@@ -47,6 +50,16 @@ export async function request<T>(path: string, schema: z.ZodType<T>, init: Reque
     if (isWrite) reportRequestError(error);
     throw error;
   }
+}
+/** 预检失败抛与服务器 413 同一稳定码/同一业务文案的 ApiError（明确未提交，不是未知结果）。 */
+export function assertJsonBodyWithinLimit(path: string, init: RequestInit, isWrite: boolean): void {
+  const precheck = precheckJsonBody(methodOf(init), path, init.body, init.headers);
+  if (!precheck?.exceeded) return;
+  throw new ApiError(precheck.message, 413, '', undefined, undefined, diagnosticPath(path), {
+    code: API_ERROR_CODES.PAYLOAD_TOO_LARGE,
+    requestPath: path,
+    isWrite,
+  });
 }
 async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit, isWrite: boolean): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {

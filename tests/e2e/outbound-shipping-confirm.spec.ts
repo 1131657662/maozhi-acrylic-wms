@@ -118,7 +118,8 @@ test('P8-D 发货确认 409 保留输入与同键重试', async ({ page }) => {
   const first = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await confirmButton(page).click();
   expect((await first).status()).toBe(409);
-  await expect(dialog(page)).toContainText(/库存包数或实重不足/);
+  // R1/F25·F26：库存不足统一业务文案（t13/error-presentation），不再用旧短句。
+  await expect(dialog(page)).toContainText(/库存的包数或实重不足/);
   await expect(dialog(page)).toContainText('追加装车');
   await dialog(page).getByRole('button', { name: '返回核对' }).click();
   await expect(page.getByRole('spinbutton', { name: '本次实发包数 1' })).toHaveValue('201');

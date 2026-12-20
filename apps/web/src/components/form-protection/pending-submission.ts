@@ -8,6 +8,8 @@
  *
  * 记录只保存在本机当前账号下，不上传服务端；与草稿同等敏感度。
  */
+import { isOversizedJsonBody } from '../../api/request-precheck';
+
 export const PENDING_VERSION = 1 as const;
 export type PendingKind = 'inbound' | 'outbound-create';
 
@@ -143,6 +145,22 @@ export function beginPending(kind: PendingKind, identity: string, body: string):
     }
   }
   return { key: record.key, body: record.body, persisted, reused: false, changed: false };
+}
+
+/**
+ * R1-14/F16：新建入库/出库提交前先做请求层同一字节预检。
+ * 超限时不生成、不持久化新幂等身份（不消耗 key），由 request() 抛出统一 413 预检错误；输入/草稿原样保留。
+ */
+export type PreparedCreateSubmission = { exceeded: true } | { exceeded: false; pending: PendingAttempt };
+
+export function prepareCreateSubmission(
+  kind: PendingKind,
+  path: string,
+  identity: string,
+  body: string,
+): PreparedCreateSubmission {
+  if (isOversizedJsonBody('POST', path, body)) return { exceeded: true };
+  return { exceeded: false, pending: beginPending(kind, identity, body) };
 }
 
 export function clearPending(kind: PendingKind, identity: string): void {

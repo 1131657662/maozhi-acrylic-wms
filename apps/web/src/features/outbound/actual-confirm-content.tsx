@@ -1,12 +1,20 @@
 import { Alert, Flex, Form, Select, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { tonnes, type ActualQuantity, type LineDisposition, type ShipmentList } from '@wms/contracts';
+import {
+  tonnes,
+  type ActualQuantity,
+  type BucketGroup,
+  type LineDisposition,
+  type OutboundBucketOptionsLine,
+  type ShipmentList,
+} from '@wms/contracts';
 import { ProForm } from '@ant-design/pro-components';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { ContainerNoField } from '../inbound/container-field';
 import { VehicleInput } from '../master-data/vehicle-field';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 import { ShipmentDifferenceValue } from './shipment-difference';
+import { bucketBatchLabel } from './bucket-picker';
 
 type Row = ActualQuantity & { index: number };
 
@@ -45,7 +53,23 @@ function difference(line: Row, data: ShipmentList) {
   );
 }
 
-function ActualCell({ line }: { line: Row }) {
+/** 把 bucketGroups 的实际 (batchId, grade) 解析为业务批号文本/等级（不显示 UUID、不套用计划行值）。 */
+function bucketGroupItems(groups: BucketGroup[], options: OutboundBucketOptionsLine | undefined): string[] {
+  return groups.flatMap((group) => {
+    const sample = options?.buckets.find(
+      (bucket) => (bucket.batchId ?? null) === (group.batchId ?? null) && (bucket.grade?.trim() || null) === (group.grade?.trim() || null),
+    );
+    const batchId = group.batchId ?? null;
+    const batch = batchId == null ? text.bucketUnbatched : sample ? bucketBatchLabel(sample) : text.bucketBatchMissing;
+    const grade = group.grade?.trim() || text.bucketUngraded;
+    return group.amounts.map(
+      ([pieceWeightGrams, pieces]) =>
+        `${batch} · ${grade} · ${gramsToKilograms(pieceWeightGrams)} kg × ${pieces} ${text.pieceUnit}（${tonnes(pieces * pieceWeightGrams)} 吨）`,
+    );
+  });
+}
+
+function ActualCell({ line, bucketOptions }: { line: Row; bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine> }) {
   if (disposition(line) === 'not_shipped')
     return (
       <span>
@@ -59,19 +83,15 @@ function ActualCell({ line }: { line: Row }) {
         {text.incompleteTag}
       </Typography.Text>
     );
+  const bucketItems = line.bucketGroups?.length
+    ? bucketGroupItems(line.bucketGroups, bucketOptions?.get(line.lineId))
+    : [];
   return (
     <div data-testid={`confirm-shipped-${line.lineId}`}>
       <Quantity packages={line.actualPackages} grams={line.actualWeightGrams} />
-      {line.buckets?.length ? (
+      {bucketItems.length ? (
         <Typography.Text type="secondary" data-testid="confirm-bucket-lines">
-          {text.bucketBreakdown(
-            line.buckets
-              .map(
-                (bucket) =>
-                  `${gramsToKilograms(bucket.pieceWeightGrams)} kg × ${bucket.pieces} ${text.pieceUnit}（${tonnes(bucket.pieces * bucket.pieceWeightGrams)} 吨）`,
-              )
-              .join('、'),
-          )}
+          {text.bucketBreakdown(bucketItems.join('、'))}
         </Typography.Text>
       ) : null}
     </div>
@@ -96,6 +116,7 @@ function ReasonCell({ line }: { line: Row }) {
 export function ActualConfirmContent({
   data,
   lines,
+  bucketOptions,
   tripLabel,
   confirmBlock,
   subtitle,
@@ -103,6 +124,7 @@ export function ActualConfirmContent({
 }: {
   data: ShipmentList;
   lines: ActualQuantity[];
+  bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine>;
   tripLabel?: string;
   confirmBlock?: string | null;
   subtitle?: string;
@@ -141,7 +163,7 @@ export function ActualConfirmContent({
       title: text.confirmActualQuantity,
       width: ui.confirmActualWidth,
       align: 'right',
-      render: (_, line) => <ActualCell line={line} />,
+      render: (_, line) => <ActualCell line={line} bucketOptions={bucketOptions} />,
     },
     {
       title: text.confirmDifference,

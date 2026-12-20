@@ -2,7 +2,7 @@ import { ApiError } from '../../api/client';
 import { safeBusinessReason } from '../../api/errors';
 import { Form, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import type { ActualQuantity, ShipmentList } from '@wms/contracts';
+import type { ActualQuantity, OutboundBucketOptionsLine, ShipmentList } from '@wms/contracts';
 import { z } from 'zod';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
@@ -17,6 +17,8 @@ interface Props {
   id: string;
   data: ShipmentList;
   lines: ActualQuantity[];
+  /** R1-15：按行候选实桶（仅用于把 bucketGroups 的 batchId 显示为实际批号文本，不显示 UUID）。 */
+  bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine>;
   saved: () => void;
   awaitingResult: boolean;
   stale: boolean;
@@ -59,6 +61,7 @@ export function ShipmentDialog({
   id,
   data,
   lines,
+  bucketOptions,
   saved,
   close,
   awaitingResult,
@@ -158,6 +161,7 @@ export function ShipmentDialog({
         <ActualConfirmContent
           data={data}
           lines={lines}
+          bucketOptions={bucketOptions}
           tripLabel={tripLabel}
           confirmBlock={confirmBlock}
           subtitle={subtitle}
