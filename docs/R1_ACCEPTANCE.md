@@ -1,0 +1,92 @@
+# R1 正确性与业务闭环验收记录（R1_ACCEPTANCE）
+
+> 状态：**实现、定向验证、独立评审与最终独立验证完成；t25 收口（docs-only）**。最终独立验证报告 `.local/review-rectification/final-verification.md`（t19，2026-12-21）结论 **PASS**：F01–F12、F16–F18、F25–F27、R01–R04、SR01/SR02 全部通过（含明确边界），无未关闭 blocker/high/medium；全部评审 t20/t21/t22/t23/t33/t35/t40 pass。**未执行完整 L3、未合并、未推送、未重建预览、未迁移业务库、未发布；独立全栈复审待做。** 本记录不写“L3 通过/已合并/已发布”。
+> 分支 `codex/review-rectification-r1`，基线 `master@35fb6f29`；最终候选**代码 SHA `52a4daabc71b8be1ac011c00afbecef7e1c94847`（`52a4daab`）**；本收口文档提交为 docs-only（父 `52a4daab`，最终 HEAD 见 `.local/review-rectification/r1-final-delivery-report.md` 与队长报告）。范围/决策依据：`DECISION_LOG` R1-01…R1-21、`REQUEST_LIMITS_SPEC.md`、`.local/review-rectification/05`、`15`、`16`、`21`、`22`、`23`–`26`。
+
+## 1. 范围与交付边界
+
+- 纳入：全部 P0（F01/F02）、全部 P1（F03–F12、F16–F18、F25–F27）、R01–R04（先复现再判定）、同源 **SR01/SR02**（F02/F10 的报表/看板/打印/月单/计费/分析消费者）。
+- 不做（留 R2）：F13–F15、F19–F24、F28–F30、R05、U-10 桌面布局（V01–V03、1920/2560/125% 系统缩放）与存量全站文案治理。R1 未新增路由/侧栏/权限点/角色/UI 库/字体，未造成既有页面布局/体验回退；R1 新增/修改文案按业务中文与 `UX_STANDARDS` R1 节执行。
+- 不自动改历史数据：F01/F02/F05 存量只读差异清单；不挪账、不覆盖原始单据/流水、不推断生产损失。
+- **本批未执行**：完整 `npm run test`、完整 `npm run test:e2e`（主/目录）、完整 L3、R1+P13-WX 合并后整体验证、merge/push、预览重建、业务库迁移、发布、真机/小程序/PDA 端侧验收、计费最终业务验收 U-09、R2 桌面视觉审计。
+
+## 2. 最终候选与提交清单（相对 `master@35fb6f29` 320 文件 +20385/−2939）
+
+| 范围 | 提交 |
+|---|---|
+| W0 规格/决策/验收 | `2b4f8870`（W0）、`13a26e6d`（t26 F-W0-01…05 修订）、`d11cd4cc`（编辑残留） |
+| W1 F01/F02 + 066 + 只读审计 | `ed70bd0b`（F01/066）、`e1189b4f`（F02） |
+| W2 F03–F08/067/068、F09/SR01、F10/SR02 | `5d08f687`（F03–F08+067/068）、`e76ece2f`（F09/SR01）、`5272c322`（F10/SR02/计费日期/订单级日期） |
+| W3 F11/F12、R01–R04、F16/F17、F18 | `417872e7`（F11/F12）、`5aa11bc6`（R01–R04）、`52eea023`+`5fb20019`（F16/F17 后端/契约+OpenAPI）、`684e5adf`（F18）、`7688bea2`（F16/F17 Web 预检/D3/10k 桶） |
+| W4 F25/F26/F27 + Web 收尾 | `1ab366f5`（后端错误合同/导出范围+R02 行校验）、`4278896c`（Web 错误呈现/F10 UI/F05-06 提示）、`881c8ab1`（t29）、`5d2628ad`（t30）、`17987b14`（t31） |
+| 评审整改闭环 | `233c2c36`（t32 10k E2E 显式等待）、`738dd495`（t36 性能根因）、`63e4d7d6`（t37 legacy 可更正）、`8af13089`（t34 F08 Web 只发变化行）、`52a4daab`（t39 legacy 包吨拒绝 bucketGroups，R38-M1） |
+| 最终代码候选 | **`52a4daabc71b8be1ac011c00afbecef7e1c94847`（`52a4daab`）** |
+| t25 收口 docs | 本文件与 `IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`AUDIT_FINDINGS`/`DECISION_LOG`/专项规格状态行等 docs-only 提交（父 `52a4daab`；不改产品/正式测试/迁移/OpenAPI）；最终 HEAD 见 `.local/review-rectification/r1-final-delivery-report.md` |
+
+## 3. 验证结果汇总（均为定向验证，不是完整 L3）
+
+| 验证 | 结果 | 证据 |
+|---|---|---|
+| W1 独立验证 t15（F01/F02/只读审计） | 108/108 pass；三场景只读/checksum 不变；差异清单 0 数据行 | `.local/review-rectification/w1-verify.md`、`.local/evidence/review-rectification/r1/w1-independent/`、`data-audit/` |
+| W2 独立验证 t16（F03–F10/SR01/SR02） | 137/137 pass；净零撤销探针、旧库未 068 探针 | `w2-verify.md`、`w2-independent/` |
+| W3 独立验证 t17（F11/F12/F16–F18/R01–R04） | 120/120 pass；D3 跨批/跨级、10k 确认 pass | `w3-verify.md`、`w3-independent/` |
+| W4 独立验证 t18（F25–F27） | 62/62 pass；check-copy 0、token 新增 0 | `w4-verify.md`、`w4-independent/` |
+| 最终独立验证 t19（代码 SHA `52a4daab`） | **PASS**：合同 verify 27/27；Web 8 文件 39/39；Web 文案扫描 933 文件禁用词 0；token 新增 0；E2E：owner-filter/errors/numbering 9/9、corrections+shipment-corrections 7/7、outbound-bucket-ui 8/8、10k 更正 `--repeat-each=3` 3/3（38.0/38.4/39.5s）、legacy F08 回归 5/5；`git diff --check 35fb6f29..HEAD` exit 0 | `final-verification.md` §0–§3、`.local/evidence/review-rectification/r1/t19/` |
+| 评审 | t20/t21/t22/t23/t33/t35/t40 **pass**；t24/t38 首轮 needs_revision 经修复复评 pass；无未关闭 blocker/high/medium | `.local/review-rectification/review-*.md` |
+| 静态/文案/迁移 | L0 preflight/build/定向测试证据见各交付与 t19；迁移链/066/067/068 up/down/守卫/再 up 定向通过；未跑完整 test/E2E/L3 | `.local/evidence/review-rectification/r1/` 各目录 |
+
+## 4. 逐项验收（F/R/SR）
+
+| 项 | 最终结论 | 主要证据（详见 t19 报告 §4） | 边界/低残余 |
+|---|---|---|---|
+| F01 盘点货主归属/066 | 通过 | t15/t19：stocktake-owner-guard 4、owner-freeze 10、066 迁移；独立探针第二货主零库存盘盈归 S0002、Q1/Q2/Q3=0；只读差异清单 0 数据行 | 0 行仅因无真实存量可核对≠已清零；未实测旧库 <066 业务写链（O-W1-02/边界） |
+| F02 趟级有效业务日 | 通过 | t15：inventory-booking-date、跨月/关账/幂等/历史整单兼容、crossmodule 27/27 | 旧断言 `[corrected,later]` 已纠错增强；旧库 ≤053 写路径仅代码核对（R21-L2） |
+| F03 关账库存自动重算 | 通过 | t16 r1-stock-as-of-layer；预览/导出同源、无分层快照 | 页面专项 E2E 未独立重跑（实现方证据+代码核对） |
+| F04 切换提升循环盘点守卫 | 通过 | t16 r1-bucket-switch-cycle-guard 2 例、回归 | — |
+| F05 结束后更正/短关/067 | 通过 | t16 r1-line-closure/r1-outbound-closure-migration；修订链/原值保留 | 原结束量/修订链仅 API 可查（R23-L2 low）；O-W2-01/02 低覆盖边界 |
+| F06 结单守卫 | 通过 | t16 r1-line-closure F06：409 OUTBOUND_SETTLE_BLOCKED 整笔回滚、取消后可重试 | pending_item/work_item/open_session/trip_draft 仅代码核对（O-W2-01 low） |
+| F07 净零逐桶更正/068 | 通过 | t16 F07 用例+068 专项；独立探针净零撤销三桶归 0；旧库未068探针 409 零写入 | 旧库未067 legacy 仅代码核对+迁移守卫（O-W2-02） |
+| F08 只发变化行/后端先校验 | 通过（t34 修复后） | 后端 t16；Web t34 `changed-lines.ts` 单测 7/7，t19 E2E corrections 7/7 + outbound-bucket-ui 8/8（含仅逐桶重分配）；t35 评审 pass | R35-L1 两处选择逻辑重复、R38-L1 混合 lineage 不在已验证范围 |
+| F09 原版月单 v1 | 通过 | t16 p5-2-statements、print-b9 重印按 statementId+version | v1 缺失 fail closed 409 STATEMENT_ORIGINAL_MISSING |
+| F10/SR02 日期/打印/重印 | 通过 | t16 r1-effective-date-read-models/r1-order-effective-date/r1-billing-effective-date/print-b9 | F10 页面日期无独立 E2E/截图走查（low）；R21-L1 更正摘要流水日与显示口径在历史错账数据上的差异；打印未新增原值字段（原值保留读模型/快照） |
+| F11/F12 列表范围/选中隔离 | 通过 | t17 as-of-href/list-selection-scope 单测；t11 E2E 实现方证据+代码核对 | t17 未独立重跑 F11/F12 E2E（O-W3-03） |
+| F16 请求上限/预检 | 通过 | t17 bulk-request-limits/r1-f16-f17-contract；Web r1-request-precheck 6 例；plan-changes 8MiB、workList 1MiB、bucketCommand 192MiB 等 | 50×10k 全量压测未做；192MiB 并发内存风险记录（不降能力） |
+| F17 完整身份/D3/10k 桶 | 通过 | t17 契约/D3 纯函数/真实链路；t19 E2E 10k 确认、10k 更正 repeat3 3/3；t36 性能根因修复 | 真实仅等级计划行 065 合并后集成回归（O-W3-02）；50×10k 全量未压测；10k API 级正式回归缺（R22-L2）；旧对象 200 仅兼容 |
+| F18 await 异步状态检查 | 通过 | t17 p5-1-trips 7/7（终态/历史只读/并发结单拒绝、零写入） | — |
+| F25/F26 错误反馈合同 | 通过 | t18 62/62；t19 Web 39/39 + E2E 9/9；文案扫描 0 | R22-L1 42 个存量码走安全兜底无专属动作；R23-L1 旧页 HTTP 403/404 专属分支；存量「口径」1 条归 R2 |
+| F27 导出范围说明/XLSX 回读 | 通过 | t18 API/导出 17/17 + 表头回读；t22 评审 pass | — |
+| R01 未决提交恢复 | 复现成立→整改→通过 | t12/5aa11bc6；t17 pending-submission 6 例；t19 27/27 | 仅入/出库新建两条流，跨标签极小竞态登记（R24-L1） |
+| R02 草稿覆盖 | 复现成立→整改→通过 | t12 + t10 行校验；t17/t18 通过 | — |
+| R03 行内资料草稿隔离 | 复现成立→整改→通过 | t12 form-draft-scope；t17 通过 | — |
+| R04 换文件旧校验失效 | 复现成立→整改→通过 | t12 catalog-template-binding；t17 通过 | 客户端序号+File 引用+上下文绑定，无内容哈希/契约变更（R24-L2） |
+| SR01 F02 同源消费者 | 通过 | t16 e76ece2f/5272c322：重述/看板/报表/分析/计费 load 同源 | 历史整单兼容/多趟改期为合成夹具非真实历史回放（R21-L3）；R21-L1 摘要差异 |
+| SR02 F10 同源打印/订单级 | 通过 | t16 print-b9/订单级 helper/读模型 | 打印只输出有效日、原值保留读模型/快照；F10 页面走查边界同上 |
+
+## 5. 迁移 066/067/068 与 P13-WX 065 只读兼容
+
+- R1 相对 master 仅新增 6 个 SQL 文件：`066_stocktake_owner.{up,down}.sql`、`067_outbound_line_closure_revisions.{up,down}.sql`、`068_correction_net_zero.{up,down}.sql`；**无 065、未修改 P13-WX 分支/工作区/迁移**。R1 注册顺序 `…062→063→064→066→067→068`（065 预留缺口）；P13-WX 后续整合最终顺序 `…064→065→066→067→068`。
+- 066：`stocktake_snapshots.owner_code` 可空+索引+FK；旧行不回填；down 有非空 owner 证据拒绝。067：放宽 `p51_closure_qty_chk` + 追加式 `outbound_line_closure_revisions`（seq=1 原值回填）；down 有修订证据或 0/0 关闭行拒绝。068：放宽 `document_correction_lines.correction_line_nonzero`；down 存在零差额行拒绝。
+- 只读核对 P13-WX：065 只 `DROP CHECK outbound_line_grade_batch_chk`（仅 `outbound_lines`），up 要求 042 出入库 CHECK 存在、down 仅等级行存在时拒绝；R1 066–068 与其无表/列重叠、互不依赖；真实“仅指定等级”计划行 API/E2E 留 065 合并后必过集成回归（R1 纯函数/注入元数据单测已覆盖）。
+- 迁移定向证据：t15/t16 迁移回归链、t19 最终合同/legacy 回归；052/W1 只读审计脚本仅在隔离/只读克隆运行。**未在业务库应用任何迁移。**
+
+## 6. 只读差异清单与存量
+
+- `.local/evidence/review-rectification/r1/data-audit/README.md`、`difference-list.csv`（仅表头 0 数据行）、`synthetic-fixture-detections.csv`（合成夹具非真实存量）；三场景 `readonly_transaction=true`、`checksum_unchanged_by_audit_run=true`；审计脚本只读 SELECT/WITH/READ ONLY/ROLLBACK。**0 行差异≠历史无错账/已清零**（本机无真实生产存量/经授权只读克隆）；未自动挪账/改历史流水/回填；计费最终验收前置已修复并回归，但 U-09 最终业务验收未关闭。
+
+## 7. 文案与布局不回退
+
+- t19 最终 `check-copy`：Web 933 文件禁用词命中 0、业务豁免 25/存量豁免 10/待清理 1（`analysis/dashboard-copy.ts [口径]` 存量归 R2）；`check-design-tokens` 新增 0/待清理 0；R1 新增/修改文案无新增 allowlist 豁免；413 新文案“本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。”统一。R1 不改 U-10 桌面布局/V01–V03；无新增路由/侧栏/权限/UI 库；F10 页面日期仅有代码/单测/实现方证据，未做 1440/1280 截图走查（R2 主验收；低残余）。
+
+## 8. Findings 关闭与遗留风险/未实测边界
+
+- **已关闭**：R24-M1（t32/t33/t36，t19 最终 HEAD repeat3 3/3 独立签收）；R38-M1（t37/t39/t40 复评 pass；t19 legacy 5/5）；t19 发现的 F08 Web 缺口（t34/t35，t19 独立单测/E2E pass）；F-W0-01…05（t26/t27 复验 pass）。
+- **低残余（不阻断，保留待后续）**：R22-L1 42/549 稳定码未登记专属映射走安全兜底；R22-L2 10k 桶缺 API 级正式回归、50×10k 全量仅字节证明/静态上界；R23-L1 旧页 HTTP 403/404 专属分支；R23-L2 F05 原结束量/修订链仅 API 可查、Web 未展示；R23-L3/F10 UI 页面日期未独立截图走查；R24-L1 R01 仅入/出库两新建流；R24-L2 R04 无内容哈希；R35-L1 changed-lines/fields 两处选择逻辑重复；R38-L1 混合 legacy+modern lineage 的 legacy-only 行更正不在本批已验证范围；O-W1-02 旧库依赖说明；O-W2-01 结单守卫仅 active_trip 直接运行断言（其余 4 类代码核对）；O-W2-02 旧库未 067 业务操作仅代码核对+迁移守卫；O-W4-03 存量「口径」1 条归 R2；R20-L1/L2/L3、R21-L1/L2/L3 测试/兼容边界。
+- **未实测边界**：真实仅等级计划行 API/E2E（065 合并后集成回归）；50 行×10,000 桶整单真实压测/并发内存（192MiB 风险记录，若压低须用户批准分段/暂存且不降能力）；旧库 <066 聚合盘点写链、未067业务操作；真实存量只读差异（无真实库）；计费最终业务验收 U-09；真机/小程序/PDA 端侧（R1 未改端侧）；1440/1280 逐页截图/设计审计（R2）；R1+P13-WX 合并后的整体验证与完整 L3。**独立全栈复审（外部/用户指定）待做；本记录不替代外部复审。**
+
+## 9. 证据索引
+
+- 最终独立验证报告：`.local/review-rectification/final-verification.md`；t19 证据 `.local/evidence/review-rectification/r1/t19/`。
+- 阶段报告：`w0-verify.md`、`w0-reverify.md`、`w1-verify.md`、`w2-verify.md`、`w3-verify.md`、`w4-verify.md`。
+- 评审：`review-backend-a.md`、`review-backend-b.md`、`review-backend-c.md`、`review-web-a.md`、`review-web-b.md`、`review-web-b-round2.md`、`review-f08-web.md`、`review-legacy-f08.md`。
+- 证据目录：`.local/evidence/review-rectification/r1/`（`w1-independent/`、`w2-independent/`、`w3-independent/`、`w4-independent/`、`t19/`、`data-audit/`、`f01/`、`t8/`、`t10/`、`w2/` 及各实现方日志）；实现方交付说明 `t6/t7/t9/t28/web-b-t12/web-b-t14/web-b-t34-delivery.md`。
+- 交付与台账：`.local/review-rectification/r1-final-delivery-report.md`、`r1-evidence-index.md`、`r1-test-ledger.md`、W0 记录 `23`–`26`。

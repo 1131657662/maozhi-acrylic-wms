@@ -8,7 +8,7 @@
 
 - **R04（先复现再判定）**：导入规则/模板文件的校验结果必须绑定**当前文件身份**（文件 id/哈希/选择序号）与**请求序号**；更换或删除文件后旧校验结果立即失效，迟到响应（旧请求序号）不得把结果写回或重新启用“应用”动作；应用前再次核对当前文件与校验结果一致。失败保留证据与风险说明，不直接关闭。
 - **F16/F17 D3 work-list 兼容**：P13-WX 已在其分支为作业项输入增加实际桶 `bucket`（`batchId/grade/pieceWeightGrams`）并按 D3 校验；R1 不回退该规则/字段；R1 将 work-list 四条写路径请求上限归 `workList=1MiB`（1,048,576B）作为 P13-WX D3 合并兼容预留——按 P13 实际 `workListSaveInputSchema` 合法 200 条 `replace`（entryMethod=select 无 barcode、unitWeightGrams=bucket.pieceWeightGrams、bucket 必填、reason≤200、clientKey≤80、expectedTrip* 在顶层）控制字符最坏构造 519,393B（verifier 同口径 454,837B；旧 256KiB 会拒绝），add 合法构造 202,037B；R1 基线尚无该 D3 schema，不改 P13。实际桶身份与库存扣减权威仍在 Web 确认/更正（`REQUEST_LIMITS_SPEC` §2/§4/§6）。R1 不改 P24 目录发布/条码解释/历史快照规则。
-- **状态**：R1-W0 仅写规格；实现/验证待 R1-W3。
+- **状态**：R1 已实现（`5aa11bc6` R04、`5fb20019` workList/契约）、t17/t19 独立验证通过、t24/t33 评审 pass；R24-L2 边界与 workList 1MiB 合并兼容预留见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
 
 > 配套：验收与 A01–A33 追踪 [P24_ACCEPTANCE.md](P24_ACCEPTANCE.md)；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P24；治理 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §30；需求记录 `.local/requirements/p24-barcode-catalog.md`。
 > **本文件只登记合同；不自动 merge/push/重建预览/应用迁移；不启动生产、实体设备验收或小程序新增页面；不继承 P23 FL 例外。**

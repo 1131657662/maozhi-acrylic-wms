@@ -3,33 +3,35 @@
 ## R1 正确性与业务闭环台账（2026-12-20 W0；状态=规格生效/待实现验证，不关闭发现、不写已修复）
 
 > 本节只登记 R1 发现的处置映射与验收口径；历史 P 组记录保留不改。决定与验收细则见 `DECISION_LOG` R1-01…R1-20、[REQUEST_LIMITS_SPEC.md](REQUEST_LIMITS_SPEC.md)、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) R1 与 `.local/review-rectification/23`–`26`。**W0 不关闭任何 F/R/SR，不把静态核对写成运行复现或验收通过。**
+>
+> **收口更新（2026-12-21，t25）**：下表状态列已更新为最终实现/验证/评审结果（W0 当时“待实现/待验证”状态已由 R1 交付取代）；最终独立验证 t19 **PASS**（代码候选 `52a4daab`，全部 F/R/SR 通过、含边界；无未关闭 blocker/high/medium）；低残余/未实测边界见 `R1_ACCEPTANCE.md` §8 与 `.local/review-rectification/final-verification.md` §9。本台账不写成 L3 通过/已合并/已发布；计费最终验收 U-09 未关闭。
 
 | 发现/风险 | R1 决定/规格 | 迁移/接口要点 | W0 状态（待后续证据关闭） |
 |---|---|---|---|
-| F01 零库存盘盈归错货主 | R1-04；`P5_0_SPEC` R1 | 066 `stocktake_snapshots.owner_code` 可空；新快照冻结商品货主、冲突/历史未知阻断；只读差异清单不改历史 | 规格生效，实现/066 演练/评审待 R1-W1 |
-| F02 首趟改期后续趟记入上月 | R1-05；`P5_1_SPEC`/`P5_2_SPEC` R1 | 无迁移；趟级有效日优先级含历史整单兼容；共享 helper；只读差异清单不改历史 | 规格生效，实现/评审待 R1-W1；旧断言需更新 |
-| F03 关账快照分层失真 | R1-07；`P3_3B_SPEC` R1 | 无迁移；全部层用快照，单层自动按流水重算并标注，单层显式关账 422+切换入口，不新增分层快照 | 规格生效，实现/验证待 R1-W2 |
-| F04 切换提升改抽盘实桶 | R1-08；`P3_0E_SPEC` R1 | 无迁移；按每个目标完整桶键调用 `assertBucketCellsOpen`，409 零写入不改 run | 规格生效，实现/验证待 R1-W2 |
-| F05 结束行更正后短关失败 | R1-09；`P5_1_SPEC`/`P5_2_SPEC` R1 | 067 `outbound_line_closure_revisions`；结束保持/有效结束量重算/追加修订/短关保持 | 规格生效，实现/067 演练/评审待 R1-W2 |
-| F06 更正结单下一趟仍待补重量 | R1-09；`P5_1_SPEC`/`P5_2_SPEC` R1 | 无新增迁移；结单前检查活动趟/待补/待归/未处理装车，409 `OUTBOUND_SETTLE_BLOCKED` 完整回滚 | 规格生效，实现/验证待 R1-W2 |
-| F07 净零逐桶更正 500 | R1-10；`P3_3B2C_SPEC` R1 | 068 放宽 `correction_line_nonzero`；行级零差额汇总+桶证据+完整链/撤销/月单过滤 | 规格生效，实现/068 演练/评审待 R1-W2 |
-| F08 未发未变行挡住已发行更正 | R1-11；`P3_3B2C_SPEC` R1 | 无迁移；前端只发真实变化行；后端先完整校验再过滤零变化 | 规格生效，实现/验证待 R1-W2 |
-| F09 再次请求原版打开最新版 | R1-12；`P5_2_SPEC` R1 | 无迁移；原版始终 v1，缺失 409 `STATEMENT_ORIGINAL_MISSING`；B9 重印按 statementId+version | 规格生效，实现/验证待 R1-W2 |
-| F10 更正后仍显示原业务日 | R1-06；`P5_2_SPEC`/`PRINT_SPEC`/`BILLING_SPEC`/`REPORTS_PAGE_SPEC` R1 | 无迁移；`businessDate`+`effectiveBusinessDate`，趟/发货/打印新内容取 F02 同源有效日；历史重印用原快照；计费最终验收前置 | 规格生效，实现/验证待 R1-W2 |
-| F11 默认视图跳转丢失货主仓库 | R1-13；`P19_SPEC`/`LIST_DEFAULT_VIEW_SPEC`/`WEB_UX_SPEC` R1 | 无迁移；生效查询生成 as-of 链接，不能承接时提示 | 规格生效，实现/验证待 R1-W3 |
-| F12 列表选中项跨业务串选 | R1-13；`WEB_UX_SPEC` R1 | 无迁移；按用户+列表+真实业务范围隔离，排序/分页/清空/导出一致 | 规格生效，实现/验证待 R1-W3 |
-| F16 契约合法单据被 413 | R1-14；`REQUEST_LIMITS_SPEC` §2–§3/§5 | 无迁移；按端点上限（normal 10KiB、plan 8MiB **含 `POST /outbound/{id}/plan-changes`**、inboundCreate 8MiB、bucketCommand 192MiB、workList **1MiB 合并兼容预留**、bulk 256KiB、exports 6MiB、stockPeek 原值）、Web UTF-8 预检、customFields 64KiB/对象、新 413 文案；旧 256KiB/work-list 170,230B 构造废弃 | 规格生效（t26 修订），实现/验证待 R1-W3 |
-| F17 201 种件重后续无法更正/10,000 桶 | R1-15；`REQUEST_LIMITS_SPEC` §4/§6/§7；`P3_3B2A_SPEC`/`P3_3B2C_SPEC` R1 | 无迁移；`bucketGroups` 完整实际库存身份（batchId+grade+件重+数量），确认/更正/撤销/查询全生命周期 10,000 桶/行；旧对象桶 200 仅兼容；D3 跨批号/等级 | 规格生效，实现/验证（含真实最大/常见载荷、内存解析风险）待 R1-W3 |
-| F18 开趟/存草稿/换车未 await 状态检查 | R1-16；`WEB_UX_SPEC`/`P5_1_SPEC` R1 | 无迁移；后续处理前 await，保留版本/趟检查 | 规格生效，实现/验证待 R1-W3 |
-| F25 未收到结果却称未保存可重试 | R1-18；`UX_STANDARDS`/`WEB_UX_SPEC` R1 | 无迁移；三分结果，未知引导查看单据/发货/操作记录，禁止承诺未保存/不重复 | 规格生效，实现/验证待 R1-W4 |
-| F26 业务拒绝被误报单据被修改 | R1-18；`UX_STANDARDS`/`WEB_UX_SPEC` R1 | 无迁移；保留稳定 code→分类→映射，覆盖打印/计费/导入/导出与 R1 新码 | 规格生效，实现/验证待 R1-W4 |
-| F27 导出范围说明与筛选相反 | R1-19；`REPORTS_PAGE_SPEC`/`UX_STANDARDS` R1 | 无迁移；按 kind 解析 query 生成范围说明，去除内部水位/asOf、补 XLSX 回读 | 规格生效，实现/验证待 R1-W4 |
-| R01 未决提交刷新后重复建单 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；原 key/正文持久化，恢复先核对，不换 key；先复现 | 规格生效，复现/判定待 R1-W3 |
-| R02 旧草稿覆盖他人新修改 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；草稿绑定 revision/摘要/行身份并显式合并；先复现 | 规格生效，复现/判定待 R1-W3 |
-| R03 行内新建资料草稿串货主 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；按货主/商品/场景隔离，恢复/提交双检 locked；先复现 | 规格生效，复现/判定待 R1-W3 |
-| R04 换文件后旧校验结果可应用 | R1-17；`P24_SPEC`/`WEB_UX_SPEC` R1 | 无迁移；绑定当前文件身份+请求序号，换/删即失效，apply 前复检；先复现 | 规格生效，复现/判定待 R1-W3 |
-| SR01 F02 同源：重述/看板/报表仅看整单更正 | R1-05；`P5_2_SPEC`/`REPORTS_PAGE_SPEC`/`P3_0D_SPEC` 相关 R1 | 无迁移；报表/看板/重述/分析消费者统一趟级有效日并回归 | 纳入 R1-W2；规格生效，实现/验证待做 |
-| SR02 F10 同源：打印等仍用原始日期/订单级 | R1-06；`PRINT_SPEC`/`P5_2_SPEC`/`BILLING_SPEC` R1 | 无迁移；打印新内容取有效日，历史重印用原版本快照，订单级口径见 R1-06 | 纳入 R1-W2；规格生效，实现/验证待做 |
+| F01 零库存盘盈归错货主 | R1-04；`P5_0_SPEC` R1 | 066 `stocktake_snapshots.owner_code` 可空；新快照冻结商品货主、冲突/历史未知阻断；只读差异清单不改历史 | 已实现（ed70bd0b/066）；t15/t19 独立验证通过；t20 评审 pass |
+| F02 首趟改期后续趟记入上月 | R1-05；`P5_1_SPEC`/`P5_2_SPEC` R1 | 无迁移；趟级有效日优先级含历史整单兼容；共享 helper；只读差异清单不改历史 | 已实现（e1189b4f）；t15/t19 独立验证通过；t21 评审 pass（旧断言已纠正） |
+| F03 关账快照分层失真 | R1-07；`P3_3B_SPEC` R1 | 无迁移；全部层用快照，单层自动按流水重算并标注，单层显式关账 422+切换入口，不新增分层快照 | 已实现（5d08f687）；t16/t19 独立验证通过；t20 评审 pass |
+| F04 切换提升改抽盘实桶 | R1-08；`P3_0E_SPEC` R1 | 无迁移；按每个目标完整桶键调用 `assertBucketCellsOpen`，409 零写入不改 run | 已实现（5d08f687）；t16/t19 独立验证通过；t20 评审 pass |
+| F05 结束行更正后短关失败 | R1-09；`P5_1_SPEC`/`P5_2_SPEC` R1 | 067 `outbound_line_closure_revisions`；结束保持/有效结束量重算/追加修订/短关保持 | 已实现（5d08f687/067）；t16/t19 独立验证通过；t20 评审 pass；R23-L2/R20-L1/L2/L3 低残余保留 |
+| F06 更正结单下一趟仍待补重量 | R1-09；`P5_1_SPEC`/`P5_2_SPEC` R1 | 无新增迁移；结单前检查活动趟/待补/待归/未处理装车，409 `OUTBOUND_SETTLE_BLOCKED` 完整回滚 | 已实现（5d08f687）；t16/t19 独立验证通过；t20 评审 pass；O-W2-01 低残余保留 |
+| F07 净零逐桶更正 500 | R1-10；`P3_3B2C_SPEC` R1 | 068 放宽 `correction_line_nonzero`；行级零差额汇总+桶证据+完整链/撤销/月单过滤 | 已实现（5d08f687/068）；t16/t19 独立验证通过；t20 评审 pass；R20-L2/O-W2-02 低残余保留 |
+| F08 未发未变行挡住已发行更正 | R1-11；`P3_3B2C_SPEC` R1 | 无迁移；前端只发真实变化行；后端先完整校验再过滤零变化 | 已实现（后端 5d08f687 + 63e4d7d6/52a4daab；Web t34 8af13089）；t16/t19 独立验证通过（最终 E2E corrections 7/7、outbound-bucket-ui 8/8）；t20/t35/t40 评审 pass；R38-L1 混合 lineage 边界保留 |
+| F09 再次请求原版打开最新版 | R1-12；`P5_2_SPEC` R1 | 无迁移；原版始终 v1，缺失 409 `STATEMENT_ORIGINAL_MISSING`；B9 重印按 statementId+version | 已实现（e76ece2f）；t16/t19 独立验证通过；t21 评审 pass |
+| F10 更正后仍显示原业务日 | R1-06；`P5_2_SPEC`/`PRINT_SPEC`/`BILLING_SPEC`/`REPORTS_PAGE_SPEC` R1 | 无迁移；`businessDate`+`effectiveBusinessDate`，趟/发货/打印新内容取 F02 同源有效日；历史重印用原快照；计费最终验收前置 | 已实现（5272c322 + t13 4278896c）；t16/t18/t19 独立验证通过；t21/t23 评审 pass；F10 页面日期无独立截图走查（低残余） |
+| F11 默认视图跳转丢失货主仓库 | R1-13；`P19_SPEC`/`LIST_DEFAULT_VIEW_SPEC`/`WEB_UX_SPEC` R1 | 无迁移；生效查询生成 as-of 链接，不能承接时提示 | 已实现（417872e7）；t17/t19 独立验证通过；t23 评审 pass；独立 E2E 未重跑（O-W3-03 边界） |
+| F12 列表选中项跨业务串选 | R1-13；`WEB_UX_SPEC` R1 | 无迁移；按用户+列表+真实业务范围隔离，排序/分页/清空/导出一致 | 已实现（417872e7）；t17/t19 独立验证通过；t23 评审 pass；独立 E2E 未重跑（O-W3-03 边界） |
+| F16 契约合法单据被 413 | R1-14；`REQUEST_LIMITS_SPEC` §2–§3/§5 | 无迁移；按端点上限（normal 10KiB、plan 8MiB **含 `POST /outbound/{id}/plan-changes`**、inboundCreate 8MiB、bucketCommand 192MiB、workList **1MiB 合并兼容预留**、bulk 256KiB、exports 6MiB、stockPeek 原值）、Web UTF-8 预检、customFields 64KiB/对象、新 413 文案；旧 256KiB/work-list 170,230B 构造废弃 | 已实现（52eea023 + 5fb20019 + 7688bea2）；t17/t19 独立验证通过；t22/t23 评审 pass；50×10k 全量压测/192MiB 并发内存风险保留（R22-L2） |
+| F17 201 种件重后续无法更正/10,000 桶 | R1-15；`REQUEST_LIMITS_SPEC` §4/§6/§7；`P3_3B2A_SPEC`/`P3_3B2C_SPEC` R1 | 无迁移；`bucketGroups` 完整实际库存身份（batchId+grade+件重+数量），确认/更正/撤销/查询全生命周期 10,000 桶/行；旧对象桶 200 仅兼容；D3 跨批号/等级 | 已实现（52eea023/5fb20019/7688bea2 + t36 738dd495 性能修复）；t17/t19 独立验证通过（10k 确认、10k 更正 repeat3 3/3）；t22/t23/t33 评审 pass；仅等级真实计划行 065 后集成回归、50×10k 全量未压测（R22-L2/O-W3-02） |
+| F18 开趟/存草稿/换车未 await 状态检查 | R1-16；`WEB_UX_SPEC`/`P5_1_SPEC` R1 | 无迁移；后续处理前 await，保留版本/趟检查 | 已实现（684e5adf）；t17/t19 独立验证通过；t22 评审 pass |
+| F25 未收到结果却称未保存可重试 | R1-18；`UX_STANDARDS`/`WEB_UX_SPEC` R1 | 无迁移；三分结果，未知引导查看单据/发货/操作记录，禁止承诺未保存/不重复 | 已实现（1ab366f5 + 4278896c + 881c8ab1/5d2628ad/17987b14）；t18/t19 独立验证通过；t22/t23 评审 pass；R22-L1 42 码安全兜底/R23-L1 低残余保留 |
+| F26 业务拒绝被误报单据被修改 | R1-18；`UX_STANDARDS`/`WEB_UX_SPEC` R1 | 无迁移；保留稳定 code→分类→映射，覆盖打印/计费/导入/导出与 R1 新码 | 已实现（1ab366f5 + 4278896c + 881c8ab1/5d2628ad/17987b14）；t18/t19 独立验证通过；t22/t23 评审 pass；R22-L1 42 码安全兜底/R23-L1 低残余保留 |
+| F27 导出范围说明与筛选相反 | R1-19；`REPORTS_PAGE_SPEC`/`UX_STANDARDS` R1 | 无迁移；按 kind 解析 query 生成范围说明，去除内部水位/asOf、补 XLSX 回读 | 已实现（1ab366f5；Web 核对 t13）；t18/t19 独立验证通过；t22/t23 评审 pass |
+| R01 未决提交刷新后重复建单 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；原 key/正文持久化，恢复先核对，不换 key；先复现 | 复现成立→已整改（5aa11bc6）；t17/t19 独立验证通过；t24/t33 评审 pass；仅入/出库两新建流（R24-L1 边界） |
+| R02 旧草稿覆盖他人新修改 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；草稿绑定 revision/摘要/行身份并显式合并；先复现 | 复现成立→已整改（5aa11bc6 + 1ab366f5 行校验）；t17/t18/t19 独立验证通过；t22/t24/t33 评审 pass |
+| R03 行内新建资料草稿串货主 | R1-17；`WEB_UX_SPEC` R1 | 无迁移；按货主/商品/场景隔离，恢复/提交双检 locked；先复现 | 复现成立→已整改（5aa11bc6）；t17/t19 独立验证通过；t24/t33 评审 pass |
+| R04 换文件后旧校验结果可应用 | R1-17；`P24_SPEC`/`WEB_UX_SPEC` R1 | 无迁移；绑定当前文件身份+请求序号，换/删即失效，apply 前复检；先复现 | 复现成立→已整改（5aa11bc6）；t17/t19 独立验证通过；t24/t33 评审 pass；无内容哈希（R24-L2 边界） |
+| SR01 F02 同源：重述/看板/报表仅看整单更正 | R1-05；`P5_2_SPEC`/`REPORTS_PAGE_SPEC`/`P3_0D_SPEC` 相关 R1 | 无迁移；报表/看板/重述/分析消费者统一趟级有效日并回归 | 纳入 R1-W2；已实现（e76ece2f + 5272c322）；t16/t19 独立验证通过；t21 评审 pass；R21-L1/L3 低残余保留 |
+| SR02 F10 同源：打印等仍用原始日期/订单级 | R1-06；`PRINT_SPEC`/`P5_2_SPEC`/`BILLING_SPEC` R1 | 无迁移；打印新内容取有效日，历史重印用原版本快照，订单级口径见 R1-06 | 纳入 R1-W2；已实现（5272c322）；t16/t19 独立验证通过；t21 评审 pass；打印只输出有效日/原值保留读模型（边界） |
 
 **R1 文案/体验门禁（R1-20）**：R1 新增/修改用户可见文案现在就必须符合腈纶仓储业务中文、无新增开发/数据库/内部技术词（静态扫描命中 0，不得新增 allowlist 豁免）；错误/成功/明确未保存/未知结果映射一致；R1 不得回退既有布局与体验（U-10 属 R2）。R1 验证仅定向 L0/L1/L2；完整 L3/合并/推送/预览/业务库迁移待用户另行授权。
 

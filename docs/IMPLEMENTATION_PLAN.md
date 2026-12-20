@@ -1,12 +1,14 @@
 # 四端重建 / 第一里程碑
 
-## R1 正确性与业务闭环（2026-12-20 用户确认并补充；W0 规格落库完成，W1–W4 待执行；**不执行完整 L3/合并/推送/预览重建/业务库迁移**）
+## R1 正确性与业务闭环（2026-12-20 用户确认并补充；**2026-12-21 W0–W4 实现/定向验证/独立评审/最终独立验证完成，t25 收口；代码候选 `52a4daab`；未执行完整 L3/合并/推送/预览重建/业务库迁移**）
 
-> 基线 `master@35fb6f29`（四组统一 L3 R6 合并；迁移 128 文件/64 组/最新 064）；分支 `codex/review-rectification-r1`、独立 worktree `.local/r1-review-rectification-work`；P13-WX 工作区只读，不改其分支/065。派发合同与《本批理解》：`.local/review-rectification/22-R1-DISPATCH-CONTRACT.md`、`21-R1-BATCH-UNDERSTANDING.md`；W0 交付：`.local/review-rectification/26-R1-W0-DELIVERY.md`。生效决定：`DECISION_LOG` R1-01…R1-20；请求/桶契约：[REQUEST_LIMITS_SPEC.md](REQUEST_LIMITS_SPEC.md)。
+> 基线 `master@35fb6f29`（四组统一 L3 R6 合并；迁移 128 文件/64 组/最新 064）；分支 `codex/review-rectification-r1`、独立 worktree `.local/r1-review-rectification-work`；P13-WX 工作区只读，不改其分支/065。派发合同与《本批理解》：`.local/review-rectification/22-R1-DISPATCH-CONTRACT.md`、`21-R1-BATCH-UNDERSTANDING.md`；W0 交付：`.local/review-rectification/26-R1-W0-DELIVERY.md`。生效决定：`DECISION_LOG` R1-01…R1-21；请求/桶契约：[REQUEST_LIMITS_SPEC.md](REQUEST_LIMITS_SPEC.md)；验收记录：[R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
+>
+> **R1 收口状态（2026-12-21，t25 docs-only）**：W0–W4 已全部实现/提交（最终代码候选 `52a4daab`，320 文件 +20385/−2939；迁移仅新增 066/067/068、无 065）；W1–W4 独立验证 108/137/120/62 全过，最终独立验证 t19 **PASS**（合同 27/27、Web 39/39、定向 E2E 全过、10k 桶更正 repeat3 3/3、legacy 5/5；无未关闭 blocker/high/medium）；全部评审 t20/t21/t22/t23/t33/t35/t40 pass；t24/t38 首轮 findings 经 t32/t33/t34/t35/t36/t37/t39/t40 关闭。低残余/未实测边界见 `R1_ACCEPTANCE.md` §8 与 `.local/review-rectification/r1-final-delivery-report.md`。收口 docs-only 提交在 `52a4daab` 之上（不改产品/正式测试/迁移）；**未执行完整 L3、未合并/推送/预览重建/业务库迁移；独立全栈复审待做。**
 
 - **范围**：全部 P0（F01/F02）+ 全部 P1（F03–F12、F16–F18、F25–F27）+ R01–R04（先复现再判定）+ **SR01/SR02 纳入 R1-W2**；R2（F13–F15、F19–F24、F28–F30、R05、U-10 桌面布局与全站存量文案）不在 R1。R1 不改现有布局/体验，不新增路由/侧栏/权限点/角色/UI 库/字体，不自动改历史。
 - **迁移安排（W0 只读核对完成）**：**065 保留 P13-WX**；**066=F01**（盘点快照货主）、**067=F05**（结束行修订链）、**068=F07**（放宽零差额 CHECK）；R1 在 064 后注册 066/067/068（跳过 065 预留缺口），独立 up/down/再 up；P13-WX 后续合并时 065 插入 064 与 066 之间。P13-WX 不提前合并，R1 独立开发验证。详见 `.local/review-rectification/24-R1-W0-MIGRATION-AND-REGISTRATION-CHECK.md`。
-- **R1-W0（本提交，docs-only）**：规格/决策/验收回写、迁移编号与注册核对、P13-WX D3/065/共享实现只读核对、F16/F17 完整身份与请求体实测修订、错误/文案规范、W0 记录。未改产品/正式测试/迁移；未跑完整 test/E2E/L3。
+- **R1-W0（已完成：`2b4f8870` + t26 `13a26e6d` + `d11cd4cc`，docs-only）**：规格/决策/验收回写、迁移编号与注册核对、P13-WX D3/065/共享实现只读核对、F16/F17 完整身份与请求体实测修订、错误/文案规范、W0 记录；t2/t27 独立核对与复验 pass（F-W0-01…05 关闭）。未改产品/正式测试/迁移；未跑完整 test/E2E/L3。
 - **R1-W1（优先）**：F01（066）+ F02 实现与只读存量审计（`scripts/f01-owner-audit.sql`、`f02-effective-date-audit.sql`、`run-readonly-audit.mjs`；只读隔离库，不写库/不改历史）；更新 F02 旧断言 `inventory-booking-date.test.ts`；独立验证/评审。
 - **R1-W2**：F03–F10 + SR01/SR02（F05=067、F07=068；F03 无迁移；F09/F10 见 R1-06/R1-12）；B9/月单/计费/打印交叉回归；F01/F02/F10 为计费最终业务验收前置（U-09）。
 - **R1-W3**：F11/F12、F16/F17（`REQUEST_LIMITS_SPEC`：端点 192MiB/8MiB/10KiB 等、Web UTF-8 预检、`bucketGroups` 完整实际库存身份、10,000 桶生命周期、D3 兼容）、F18、R01–R04 先复现后修复；OpenAPI/契约同步。

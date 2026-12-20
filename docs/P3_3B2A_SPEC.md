@@ -9,7 +9,7 @@
 - **确认载荷**：件重行提交 `bucketGroups: [{batchId, grade, amounts:[[pieceWeightGrams, pieces],…]}]`（完整实际桶身份显式随请求；`pieces>0`），或旧对象 `buckets`（≤200 仅兼容/重放），同一行二选一；每行实际桶数 ≤10,000；服务端在同一确认事务内按完整实际桶键 `FOR UPDATE` 复核存在/归属/计划限制/余额，校验 `Σpieces=actualPackages`、`Σpieces×grams=actualWeightGrams`、重复键/换桶/计划不符/不足 409/422 零写入；扣减只按实际完整桶键回原桶；包/吨行/未发行/零实发行不得带桶。`/confirm` 与 `/shipments` 同一上限 192MiB、同一命令语义。
 - **Web**：选择器每候选按实际批号/等级/件重显示与独立输入，表单键/合计用完整桶键，提交取候选自身身份组成 `bucketGroups`；10,000 桶分页/虚拟显示全部，不截断不丢输入。旧 `bucketSelections`/`bucketCounts`（只传件重、服务端派生批号等级）**已废弃不实现**。
 - **请求上限/预检/文案**：见 `REQUEST_LIMITS_SPEC` §2/§5（normal 10KiB、bucketCommand 192MiB、workList 1MiB 合并兼容预留；Web 实际 UTF-8 字节预检；413 新文案）。
-- **状态**：R1-W0 仅写规格；实现/验证/评审待 R1-W3。
+- **状态**：R1 已实现（`52eea023`+`7688bea2`）、t17/t19 独立验证通过（D3/10k 确认/10k 更正 repeat3 3/3）、t22/t23/t33 评审 pass；真实仅等级计划行 065 合并后集成回归与 R22-L2 边界见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
 
 > 批次：P3-3b2a（P3-3b2 的前半段），分支 `codex/p3-3b2a-outbound-bucket`，起点 `master@ba4e510`（P3-3b1 合并后收尾），迁移 **046**。
 > 本批**只做**：Web 按件重行选具体桶实发、服务端按桶扣减并写桶层流水、发货记录/差异、出库撤销/更正回原桶键、按桶可用量；**不做**盘点、报表、切换、聚合层改造。

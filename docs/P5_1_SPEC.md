@@ -9,7 +9,7 @@
 - **F08 更正提交顺序**：前端优先只提交真实变化行（含仅逐桶变化）；后端先完整校验商品归属/发货明细归属/桶键（完整实际身份）/逐件重量合法性/数量合计，再过滤零变化行；零变化行不产生记录，全部零变化 422 `CORRECTION_NO_CHANGE`；未发未变行不得阻塞已发行更正。
 - **F16/F17 计划与确认请求**：出库计划写路径 `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan` 与计划变更 `POST /outbound/{id}/plan-changes` 全部归 `plan` 8MiB（50 条 `add_line` 含原因/备注/合同号最坏控制字符构造 200,416B，旧 normal 10KiB 会合法 413；补临界/超限 413 零写入与合法 50 条长备注成功测试）；确认两个别名（`/confirm`、`/shipments`）归 `bucketCommand` 192MiB；确认件重行按 `bucketGroups` 提交完整实际桶身份并满足 D3 限制（计划明确维度精确、未指定维度通配；仅等级规则按 R1-03 分层验收），不得用计划行批号/等级代填实际桶；每行 ≤10,000 实际桶、50 行、单行 10,000 件能力不低于现状；详见 `REQUEST_LIMITS_SPEC`。
 - **F18 异步状态检查**：开趟/保存草稿/换车入口在后续处理前 `await` 状态检查，保留版本/趟检查与错误语义。
-- **状态**：R1-W0 仅写规格；实现/迁移 067/验证/评审待 R1-W2，未完成前不得写已修复。
+- **状态**：R1 已实现（F02 `e1189b4f`；F05/F06/F08 `5d08f687`/067；F16/F17 `52eea023`；F18 `684e5adf`）、t15/t16/t17/t19 独立验证通过、t20/t21/t22 评审 pass；未执行完整 L3/合并/推送，边界见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
 
 > 状态：2026-12-06 登记，P5-1 设计口径；**待实现与验收**。
 > 上游：[P5 交接登记](P5_HANDOVER_REGISTER.md) §4、[多货主审定稿](MULTI_OWNER_WORKFLOW_PROPOSAL.md) §1/§2/§4/§5、[出库事实](OUTBOUND_FACT_SPEC.md)、[双角色规格](MULTI_USER_SPEC.md)、[设备规格](DEVICE_ENDPOINT_SPEC.md) §5.1。
