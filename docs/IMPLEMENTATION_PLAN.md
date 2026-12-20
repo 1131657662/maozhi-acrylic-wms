@@ -1815,3 +1815,9 @@ B4d 出库手工实发
 
 - 用户“后续由你组建团队负责实现”；按已批准 S2 范围先做 low 收尾与环境参数核验，不扩功能（D5 整本目录/按型号/关联库存未另行确认，不启动；B9/D6/生产门禁未满足单列）。合同 §13.10/WX-16/P13WX-28。
 - S2P-1 R1-O1 同名异码仓库在商品卡底 scope/明细头/件重仓库块标题显示名称（code）；S2P-2 O-2 320 有效空态首见清除/缩小入口；S2P-3 O-3 stock filter-trigger/applied btn-link ≥44×44；S2P-4 config develop/trial/release 与请求/门禁/AppID/API base/契约/迁移/候选 SHA 一致性只读核验+环境准备清单（真实wx.login/域名/真机/HTTPS 仍 D6/生产未完成）。仅 apps/miniapp stock/helpers/tests/config（如需）+docs；不改 API/后端/写链/迁移065/四组/依赖/核心安全；不改 R1 语义；验收环境不 reset/清库/停服；独立功能+设计复验，新 SHA/原始数字/closure-s2p.md；不合并/推送/发布/迁移/最终L3；D6/B9/实际体验不代签。
+### P13-WX S2P 关闭（2026-12-20，待外部全栈总审）
+
+- 最终代码 b30a4312（父 3a948aff ← docs 合同 b0611221；代码基线 e6d36cc1）；范围 4 files 全 apps/miniapp（stock index.js/wxss、stock-view.js、s2-stock.test.cjs）；无 API/契约/后端/Web/PDA/写链/扣减/审计/迁移065/四组/依赖/核心安全/config.js 改动。S2P-1 R1-O1、S2P-2 O-2、S2P-3 O-3、S2P-4 环境只读核验全部 CLOSED；关闭证据 `s2-review/closure-s2p.md`。
+- 验证：S2P-1 64/64；S2P-2/3 34/34；S2P-4 102/102；旧 R1 66/66、R2 391/391、R3 118/118；旧探针 43+27+27；隔离真实 2/2 + 旧 7/7；miniapp 317/317；API 30/30；核心 28/28；preflight0/build0；设计 pass（133张实拍、1360rect/0越界、copy同R1基线、无新增可见内部词）。S2P-2 首轮 3a948aff 因真实 320 窗高446下 empty-reset bottom465.1 超19.1px 被 verifier 判未满足，t4 整改 b30a4312 后复验通过（reset 379.1..423.1 68×44，余量22.9px；390不变）。
+- 环境：4336 PID34328 health200 未动；验收副本 sync；DB pre/post 仅 notification_scan_state 7→7，业务/02空会话一致（sessions1/oplog55/attempts45/notifications6不变）；DevTools 390发货列表已登录。环境核验无 config 缺陷需修（config/env 102/102，环境准备清单10项）；low S2P-4-O1 回环正则范围不阻断。
+- 边界：内部功能 PASS+设计 pass 不代替外部总审；R1 外部复审结果待返回；D5 扩面未确认未做；D6 真实微信/域名/真机/HTTPS、B9 文件、生产联调/Web确认扣库存、用户实际体验、最终L3、合并/推送/上传/发布/预览重建/业务库迁移仍按各自门禁未完成不提前声称；完整test/E2E/L3未跑。
