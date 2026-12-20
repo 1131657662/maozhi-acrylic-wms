@@ -897,3 +897,105 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
     await check.close();
   }
 });
+
+test('R1-11/F08 Web 件重更正只提交变化行：仅逐桶重分配（行合计不变）也算变化，未变化行不发且原桶全量列出含 0', async ({ page }) => {
+  test.setTimeout(180000);
+  await openApp(page);
+  const suffix = randomUUID().slice(0, 8);
+  const productA = await createProduct(page, `桶变化行A-${suffix}`);
+  const productB = await createProduct(page, `桶变化行B-${suffix}`);
+  const warehouse = await createWarehouse(page, `桶变化行仓-${suffix}`);
+  const created = await post(page, '/inbound', {
+    warehouseCode: warehouse.code,
+    supplierCode: 'DEMO-SUPPLIER',
+    lines: [
+      // A：3 件 / 600000g（0.1+0.2+0.3kg 各 1 件）；B：2 件 / 611500g（305.5+306kg 各 1 件）。
+      { productCode: productA.id, packages: 3, weightGrams: 600000, measureMode: 'piece_weight', pieceWeightsGrams: [100000, 200000, 300000] },
+      { productCode: productB.id, packages: 2, weightGrams: 611500, measureMode: 'piece_weight', pieceWeightsGrams: [305500, 306000] },
+    ],
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const receiptId = (await created.json()).data.id as string;
+  const confirmed = await post(page, `/inbound/${receiptId}/confirm`, {});
+  expect(confirmed.status(), await confirmed.text()).toBe(200);
+  const before = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;
+  const [lineA, lineB] = before.lines as Array<{ id: string }>;
+
+  await page.goto(`/inbound/${receiptId}`);
+  const action = page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' });
+  await expect(action).toBeVisible({ timeout: 30000 });
+  await action.click();
+  const drawer = page.getByRole('dialog', { name: /数量更正/ });
+  const tables = drawer.getByTestId('correction-buckets');
+  await expect(tables).toHaveCount(2);
+  const tableA = tables.nth(0);
+  await expect(tableA).toBeVisible({ timeout: 30000 });
+  // 初始 A 三桶（100/200/300kg）各 1 件 → 改成 [0, 3, 0]：总件数仍 3、总重量仍 600000g（行合计不变），只有桶分布变化。
+  const inputA = (kilograms: string) => tableA.getByRole('spinbutton', { name: new RegExp(`^${kilograms.replace('.', '\\.')} 千克 更正后件数`) });
+  await expect(inputA('100')).toHaveValue('1');
+  await expect(inputA('200')).toHaveValue('1');
+  await expect(inputA('300')).toHaveValue('1');
+  await inputA('100').fill('0');
+  await inputA('200').fill('3');
+  await inputA('300').fill('0');
+  await expect(drawer).toContainText('本次差额：+0 件 / +0.0000 吨');
+  await drawer.getByLabel('更正原因', { exact: true }).fill('仅调整 A 的实际桶分布，B 不变');
+
+  let submitted: { lines: Array<Record<string, unknown>> } | null = null;
+  await page.route(`**/api/v1/inbound/${receiptId}/corrections`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    submitted = route.request().postDataJSON();
+    return route.continue();
+  });
+  const responded = page.waitForResponse(
+    (response) => response.url().endsWith(`/inbound/${receiptId}/corrections`) && response.request().method() === 'POST',
+  );
+  await drawer.getByRole('button', { name: '核对并提交' }).click();
+  const modal = page.getByRole('dialog').filter({ hasText: '确认提交数量更正？' });
+  await expect(modal).toContainText('差额 +0 件（1 件 = 1 包） / +0.0000 吨');
+  await modal.getByRole('button', { name: '确认更正并入账' }).click();
+  expect((await responded).status()).toBe(200);
+  await expect(drawer).toHaveCount(0, { timeout: 20000 });
+  expect(submitted).toBeTruthy();
+  const sentLines = (submitted as unknown as { lines: Array<Record<string, unknown>> }).lines;
+  // 只提交变化的 A 行；B（未变化）不发送。
+  expect(sentLines).toHaveLength(1);
+  expect(sentLines[0]!.originalLineId).toBe(lineA!.id);
+  expect(sentLines[0]!.packages).toBe(3);
+  expect(sentLines[0]!.weightGrams).toBe(600000);
+  // 发送行仍全量列出原确认实际桶的绝对件数（含 0）；不裁剪为仅非零桶，不改“未列出=0”语义。
+  expect(sentLines[0]!.buckets).toBeUndefined();
+  expect(sentLines[0]!.bucketGroups).toEqual([
+    { batchId: null, grade: null, amounts: [[100000, 0], [200000, 3], [300000, 0]] },
+  ]);
+  expect(sentLines.some((line) => line.originalLineId === lineB!.id)).toBe(false);
+
+  const db = e2eDatabase();
+  try {
+    const rows = await db.all(
+      `SELECT product_id AS productId, piece_weight_grams AS grams, pieces FROM stock_buckets
+       WHERE product_id IN (?,?) AND is_shadow=0 ORDER BY product_id, piece_weight_grams`,
+      [productA.id, productB.id],
+    );
+    const byProduct = new Map<string, Array<[number, number]>>();
+    for (const row of rows) {
+      const list = byProduct.get(String(row.productId)) ?? [];
+      list.push([Number(row.grams), Number(row.pieces)]);
+      byProduct.set(String(row.productId), list);
+    }
+    // A 的桶按原桶键分别回写：[1,1,1] → [0,3,0]；B 的原桶完全未动（[1,1]）。
+    expect(byProduct.get(productA.id)).toEqual([[100000, 0], [200000, 3], [300000, 0]]);
+    expect(byProduct.get(productB.id)).toEqual([[305500, 1], [306000, 1]]);
+    const detail = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;
+    // 行合计差额为 0（仅桶重分配），但更正记录仍真实入账。
+    expect(detail.corrections.latest).toBeTruthy();
+    expect(detail.corrections.delta.packages).toBe(0);
+    expect(detail.corrections.delta.weightGrams).toBe(0);
+    console.log(
+      'R1_F08_ONLY_BUCKET_CHANGE_E2E',
+      JSON.stringify({ sentLines: 1, changedLine: 'A', unchangedLineSent: false, bucketAmounts: [[100000, 0], [200000, 3], [300000, 0]], rowDelta: '0件/0g' }),
+    );
+  } finally {
+    await db.close();
+  }
+});

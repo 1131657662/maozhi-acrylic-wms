@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
 import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, inventoryCell, post, screenshotWidths } from './inventory-helpers';
@@ -281,6 +282,114 @@ test('P3-0c 更正业务日期默认原业务日、可改选、未来禁用且 a
         asOfOriginalDay: 1,
         asOfChosenDay: 2,
       }),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('R1-11/F08 Web 更正只提交真实变化行：仅改原因不发起空更正；多行混合只发变化行，未变化行不发', async ({ page }) => {
+  test.setTimeout(120000);
+  const db = e2eDatabase();
+  const attempts: Array<{ lines: Array<Record<string, unknown>>; reason?: string }> = [];
+  try {
+    const suffix = randomUUID().slice(0, 8);
+    const makeProduct = async (name: string) => {
+      const response = await post(page, '/master/products', {
+        ownerCode: 'DEMO-SUPPLIER',
+        name,
+        model: '1.5dtex * 38mm',
+      });
+      expect(response.status()).toBe(200);
+      return (await response.json()).data as { id: string; name: string };
+    };
+    const productA = await makeProduct(`更正变化行A-${suffix}`);
+    const productB = await makeProduct(`更正变化行B-${suffix}`);
+    const warehouseResponse = await post(page, '/master/warehouses', { name: `更正变化行仓-${suffix}` });
+    expect(warehouseResponse.status()).toBe(200);
+    const warehouse = (await warehouseResponse.json()).data as { code: string };
+    const created = await post(page, '/inbound', {
+      warehouseCode: warehouse.code,
+      supplierCode: 'DEMO-SUPPLIER',
+      lines: [
+        { productCode: productA.id, packages: 2, weightGrams: 605000 },
+        { productCode: productB.id, packages: 3, weightGrams: 900000 },
+      ],
+    });
+    expect(created.status(), await created.text()).toBe(200);
+    const receiptId = (await created.json()).data.id as string;
+    expect((await post(page, `/inbound/${receiptId}/confirm`, {})).status()).toBe(200);
+    const before = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;
+    expect(before.lines).toHaveLength(2);
+    const [lineA, lineB] = before.lines as Array<{ id: string }>;
+
+    await page.goto(`/inbound/${receiptId}`);
+    const footer = page.getByTestId('document-bottom-actions');
+    const action = footer.getByRole('button', { name: '数量更正' });
+    await expect(action).toBeVisible({ timeout: 30000 });
+    await action.click();
+    const drawer = page.getByRole('dialog', { name: /数量更正/ });
+    const packageInputs = drawer.getByRole('spinbutton', { name: / 更正后包数$/ });
+    await expect(packageInputs).toHaveCount(2);
+    // 初始值：A 2 包 / 0.6050 吨，B 3 包 / 0.9000 吨；不改任何行、只填原因。
+    await expect(packageInputs.nth(0)).toHaveValue('2');
+    await expect(packageInputs.nth(1)).toHaveValue('3');
+    await drawer.getByLabel('更正原因', { exact: true }).fill('仅修改原因不构成数量更正');
+    await page.route(`**/api/v1/inbound/${receiptId}/corrections`, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const postData = route.request().postDataJSON() as { lines: Array<Record<string, unknown>>; reason?: string };
+      attempts.push(postData);
+      return route.continue();
+    });
+    await drawer.getByRole('button', { name: '核对并提交' }).click();
+    // 全未变化（仅原因变化）：给出提示，不弹二次确认、不发起 POST、不写入。
+    await expect(page.locator('.ant-message')).toContainText('更正内容未发生变化，无需提交。');
+    await expect(page.getByText('确认提交数量更正？')).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    expect(attempts).toHaveLength(0);
+
+    // 只把 A 的包数 2→3（仅改包数，B 保持原值 3 包不提交）。
+    await packageInputs.nth(0).fill('3');
+    await expect(drawer).toContainText('本次差额：+1 包 / +0.0000 吨');
+    const corrected = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/inbound/${receiptId}/corrections`) && response.request().method() === 'POST',
+    );
+    await drawer.getByRole('button', { name: '核对并提交' }).click();
+    const confirm = page.getByRole('dialog').filter({ hasText: '确认提交数量更正？' });
+    await expect(confirm).toContainText('差额 +1 包 / +0.0000 吨');
+    await confirm.getByRole('button', { name: '确认更正并入账' }).click();
+    expect((await corrected).status()).toBe(200);
+    await expect(drawer).toHaveCount(0);
+    // 网络请求只包含变化的 A 行；未变化的 B 行不发送。
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]!.reason).toBe('仅修改原因不构成数量更正');
+    expect(attempts[0]!.lines).toHaveLength(1);
+    expect(attempts[0]!.lines[0]).toMatchObject({
+      originalLineId: lineA!.id,
+      packages: 3,
+      weightGrams: 605000,
+    });
+    expect(attempts[0]!.lines[0]!.bucketGroups).toBeUndefined();
+    expect(attempts[0]!.lines.some((line) => line.originalLineId === lineB!.id)).toBe(false);
+    // 结果正确：A 3 包 / 0.605 吨，B 保持 3 包 / 0.9 吨；仅 A 的包数 +1，吨数不变。
+    const detail = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;
+    expect(detail.corrections.effective.packages).toBe(6);
+    expect(detail.corrections.delta.packages).toBe(1);
+    expect(detail.corrections.delta.weightGrams).toBe(0);
+    const rows = (await db.all(
+      'SELECT product_code AS productCode, packages, weight_tonnes AS weightTonnes FROM stock_aggregate WHERE product_code IN (?,?) ORDER BY product_code',
+      [productA.id, productB.id],
+    )) as Array<{ productCode: string; packages: number; weightTonnes: string }>;
+    expect(
+      Object.fromEntries(rows.map((row) => [row.productCode, [Number(row.packages), Number(row.weightTonnes)]])),
+    ).toEqual({
+      [productA.id]: [3, 0.605],
+      [productB.id]: [3, 0.9],
+    });
+    console.log(
+      'R1_F08_CHANGED_LINES_E2E',
+      JSON.stringify({ noChangeBlocked: true, requests: 1, sentLines: 1, unchangedLineSent: false, delta: '+1包/0吨' }),
     );
   } finally {
     await db.close();
