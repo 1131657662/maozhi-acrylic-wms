@@ -1047,3 +1047,10 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **验证/验收边界**：开发自测（受影响 API/契约/页面/单测、typecheck/preflight/build、必要定向 E2E；不跑完整 test/E2E/L3）；390×844 与 320×568（用户授权 DevTools 协助添加自定义 `P13-WX 320x568`，不用 375 替代）；同批业务数据原设计图/实现图并排；同车两家、15 行三合同、跨批同重、连续登记、撤回换包、原子冲突/他人记录；**非实现者独立设计审查**；不以页面可打开/无横溢判通过；用户实际操作验收核心页后才阶段 2。
 - **环境/进程**：保持 `.local/p13-wx-acceptance` 项目副本/API 4336/DB 常驻；`sync-acceptance.ps1` 同步副本并保留已有订单/用户操作数据；不擅自 reset/停服；用户操作验收前服务保持运行。阶段 1 不改验收 DB 种子/不重置；D6/B9 单列。**不启动最终 L3、不合并/推送/上传体验版/发布/应用业务库迁移、不干扰四组。**
 - **状态**：进行中/待实施/待验证；实现与验证完成后回填 `P13_WX_ACCEPTANCE` §12 与 `.local` 证据；当前不得写核心页验收/设计通过。
+#### 31.8.1 R5 第一阶段结果（2026-12-20，待用户实际验收）
+
+- 代码提交 `e52b6442`（接 docs `097f4ed4`；47 files）；六视图；未改 Web/PDA/迁移/四组；既有 `apps/miniapp/project.config.json` 本地修改未提交；验收副本与 worktree 30 文件哈希一致。
+- **独立设计审查**：t6 needs_revision（F-01…F-05）→ t7 修复 → t8 独立复验 **pass，F-01…F-05 CLOSED**；F-06/A-08 为可接受/信息级；报告 `.local/evidence/p13-wx/r5-design-review/review-report.md` + `repair-evidence.md`。
+- **独立功能验证**：t5 **PASS**，V-01（Web 部分确认后旧 closed 趟显示，medium）由 t9/t10 修复并 probe 复验关闭；preflight 0；miniapp **156/156**；R5 API **9/9**；R4 API **5/5**；R4 三恢复用例 3/3；独立真实后端写链 1/1（原子/409 零变更/回滚/幂等/他人记录/库存零变化）；真实 4336 只读 42/42；定向 E2E outbound-work-list 5/5；文案扫描 0；证据 `.local/evidence/p13-wx/r5-verify-report.md`、`r5-verify/`、ledger。
+- **双尺寸证据**：390×844（iPhone 12/13 Pro）与 320×568（自定义 P13-WX 320x568）原设计/实现并排见 `.local/evidence/p13-wx/r5-core-implementation/compare.html`；320 输出 375×665 为 117.19% 缩放，逻辑宽 320；390 输出 363×785=93% 缩放。
+- **边界/下一步**：验收环境 4336/`maozhi_p13wx_accept` 保持运行、不 reset；用户实际体验六视图尚未进行，阶段 2 未开始；不启动最终 L3/合并/推送/上传/发布/业务库迁移；D6/B9/真机另列。

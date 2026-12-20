@@ -404,3 +404,10 @@
 - 当前独立验收环境保持：目录 `D:\maozhi-acrylic-wms\.local\p13-wx-acceptance`，项目副本 `...\project`，API `http://127.0.0.1:4336/api/v1`，专用持久库 `maozhi_p13wx_accept`，合成账号 `p13wx_keeper`（见 README）。整改过程中用 `sync-acceptance.ps1` 持续同步副本；**保留已有订单和用户操作数据，不擅自 reset/清库/停服**；服务保持运行到用户完成操作验收；只有用户要求才 stop/reset。核心页完成后由用户实际体验，再决定是否进入阶段 2。
 - 验收证据：每个核心页同批合成数据的**原设计图/实现图并排**，覆盖 390×844 和 320×568；同车两家、15 行长单三合同、跨批同重/不同等级、连续登记、逐包 +/−/总数 3→8→+1=9、撤回/换包及并发/他人记录保护、错误/未知/取消/恢复；开发组自测（API/页面/单测、typecheck/preflight/build/必要定向 E2E）及**非实现者独立设计审查**；不得只用页面可打开/无横溢作通过。更新规格/决策/验收/分工和实现记录；阶段 1 不启动最终 L3、不合并/推送/上传体验版/发布/应用业务库迁移、不干扰四组。
 - **阶段 1 不实施阶段 2 页面**（review/stock/docs/mine/login/history/catalog/inbound-detail），除非用户实际验收核心页后另行确认。阶段 2 涉及的只读日期筛选/入库查询等再按对应阶段列缺口、写规格/测试后实施。
+
+### 11.8 R5 第一阶段实施/验证结果（2026-12-20，待用户实际验收）
+
+- 代码提交 `e52b6442`（接 docs 合同 `097f4ed4`）：阶段 1 六视图（发货列表/详情/扫码/手输/选件重/共享本行记录）与 §11.2–§11.6 合同已实施；新增 `pages/line-record/index` 路由；`GET /outbound` 加性 `search/taskState/withFacets`、完整 `counts/taskState/sameVehicleCount`；R4 逻辑/保护/实际桶/Web 唯一确认保持；未新增迁移、未改 Web/PDA/四组。
+- 独立设计审查 t6→t7→**t8 pass，F-01…F-05 CLOSED**（320 选件重首屏、异常恢复文案、主按钮全宽、320 手输最近码、320 本行记录首卡）；verifier 独立发现 V-01（Web 部分确认后旧 closed 趟仍显示为“本趟”）→ t9/t10 修复（current-trip gating，frozen 保持 R4）→ probe 通过；**功能独立验证 PASS，无未关闭 finding**。
+- 结果：preflight exit 0；miniapp 156/156；R5 API 9/9；R4 API 5/5；R4 三恢复用例 3/3；独立真实后端写链 1/1（原子/409 零变更/回滚/幂等/他人记录/历史/库存零变化）；真实 4336 只读 42/42；定向 E2E outbound-work-list 5/5；文案扫描 0；390×844/320×568（自定义 P13-WX 320x568）原图/实现并排及量测见 `.local/evidence/p13-wx/r5-core-implementation/compare.html`、`r5-verify-report.md`、`r5-design-review/review-report.md`。
+- 约束：验收环境 4336/`maozhi_p13wx_accept` 继续运行、未 reset；用户实际查看/操作六视图尚未进行，阶段 2 未开始；不启动最终 L3/合并/推送/上传/发布/业务库迁移；真机/D6/B9 另列；`apps/miniapp/project.config.json` 既有本地修改未纳入提交。
