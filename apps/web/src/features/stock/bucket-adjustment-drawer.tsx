@@ -4,7 +4,7 @@ import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { RequestError } from '../../components/RequestError';
 import { useState } from 'react';
-import { Form, Alert, Button, Drawer, Space } from 'antd';
+import { Form, Alert, Drawer, Space } from 'antd';
 import { ProDescriptions, ProForm, ProFormDigit, ProFormTextArea } from '@ant-design/pro-components';
 import { stockBucketListSchema, type StockBucketRow } from '@wms/contracts';
 import { request } from '../../api/client';
@@ -26,7 +26,7 @@ function draftKey(row: StockBucketRow): string {
 export function BucketAdjustmentDrawer({ row, onClose }: { row: StockBucketRow; onClose: () => void }) {
   const [before, setBefore] = useState(row.pieces);
   const [reloadError, setReloadError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const adjust = useAdjustBucket();
   const [form] = Form.useForm<Values>();
   const draft = useFormDraft(form, 'stock-bucket-adjust', draftKey(row));
@@ -145,16 +145,8 @@ export function BucketAdjustmentDrawer({ row, onClose }: { row: StockBucketRow; 
           description={copy.adjustHint}
         />
         {adjust.error && (
-          <RequestError
-            type="error"
-            error={adjust.error}
-            description={copy.adjustStaleHint}
-            action={
-              <Button onClick={() => void refresh()} loading={refreshing}>
-                刷新当前件数
-              </Button>
-            }
-          />
+          /* R1/F25·F26：原因与动作按稳定业务码呈现；只有件数确实变化(STALE_BUCKET)才给“刷新当前件数”提示，其他错误不再被说成件数已变化。 */
+          <RequestError error={adjust.error} retry={() => void refresh()} />
         )}
         {reloadError && <Alert type="error" title={reloadError} />}
         <ProForm<Values>

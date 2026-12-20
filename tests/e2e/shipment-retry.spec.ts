@@ -22,7 +22,9 @@ test('B5c-3 发货响应丢失，返回核对再提交保留原键和正文且�
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('本车追加');
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
-  await expect(dialog.getByText('网络连接中断，请检查网络后重试', { exact: true })).toBeVisible();
+  // R1/F25：发货确认写请求连接中断=结果暂时无法确认（不称未保存、不承诺不会重复）；保留原键与正文核对后再提交。
+  await expect(dialog.getByText('操作结果暂时无法确认', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/网络连接中断，未收到明确的处理结果/)).toBeVisible();
   await expect(page.getByTestId('status-tag')).toHaveText('已出库', { timeout: 10000 });
   await dialog.getByRole('button', { name: '返回核对', exact: true }).click();
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();

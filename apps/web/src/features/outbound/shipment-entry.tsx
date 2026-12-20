@@ -364,13 +364,7 @@ export function ShipmentEntry({
             </Button>
           </Flex>
         </Flex>
-        {(start.error || saveTrip.error) && (
-          <Alert
-            type="error"
-            showIcon
-            title={start.error instanceof Error ? start.error.message : saveTrip.error instanceof Error ? saveTrip.error.message : ''}
-          />
-        )}
+        {(start.error || saveTrip.error) && <RequestError error={start.error ?? saveTrip.error} />}
       </Flex>
       <ShipmentDialog
         open={review !== null}

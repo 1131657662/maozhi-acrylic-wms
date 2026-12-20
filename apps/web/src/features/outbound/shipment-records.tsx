@@ -1,4 +1,5 @@
 import { Descriptions, Table, Tag, Typography } from 'antd';
+import type { ReactNode } from 'react';
 import type { ShipmentList } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
 import { gramsToKilograms } from '../document-lines/measure-format';
@@ -7,6 +8,7 @@ import { objectCopy as object } from './object-copy';
 import type { OutboundDocument } from './object-header';
 import { PrintPanelTrigger } from '../print/print-panel';
 import { printCopy } from '../print/copy';
+import { BusinessDateValue, OriginalBusinessDateNote } from './business-date';
 
 type ShipmentLine = ShipmentList['items'][number]['lines'][number];
 
@@ -56,13 +58,28 @@ export function ShipmentRecords({ data, order }: { data: ShipmentList; order: Ou
           expandedRowRender: (batch) => (
             <div>
               <dl className="object-meta">
-                {[
+                {([
                   [text.sequence, text.batch(batch.seq)],
                   [text.vehicle, batch.vehicleNo],
                   [text.container, batch.containerNo?.trim() || '—'],
+                  [
+                    text.businessDate,
+                    <span key="business-date">
+                      <BusinessDateValue
+                        effective={batch.effectiveBusinessDate ?? batch.businessDate}
+                        original={batch.businessDate}
+                        testId={`shipment-effective-date-${batch.id}`}
+                      />{' '}
+                      <OriginalBusinessDateNote
+                        effective={batch.effectiveBusinessDate ?? batch.businessDate}
+                        original={batch.businessDate}
+                        testId={`shipment-original-date-${batch.id}`}
+                      />
+                    </span>,
+                  ],
                   [object.tripShippedAt, formatTime(batch.shippedAt)],
                   [text.operator, batch.operator],
-                ].map(([label, value]) => (
+                ] as [string, ReactNode][]).map(([label, value]) => (
                   <div key={label}>
                     <dt>{label}</dt>
                     <dd>{value}</dd>
@@ -147,6 +164,19 @@ export function ShipmentRecords({ data, order }: { data: ShipmentList; order: Ou
             render: (value: string | null) => value?.trim() || '—',
           },
           { title: object.tripShippedAt, dataIndex: 'shippedAt', render: (date: string) => formatTime(date) },
+          {
+            // R1/F10：发货记录业务日期显示本趟有效值；与原值不同时悬停/聚焦标注原业务日期。
+            title: text.businessDate,
+            key: 'effectiveBusinessDate',
+            width: 120,
+            render: (_, row) => (
+              <BusinessDateValue
+                effective={row.effectiveBusinessDate ?? row.businessDate}
+                original={row.businessDate}
+                testId={`shipment-row-date-${row.id}`}
+              />
+            ),
+          },
           { title: text.original, align: 'right', render: (_, row) => text.quantity(row.packages, row.weightGrams) },
           {
             title: text.effective,

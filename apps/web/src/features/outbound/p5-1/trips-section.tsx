@@ -1,6 +1,6 @@
 import { Alert, App, Button, Flex, Skeleton, Tag, Typography } from 'antd';
 import { useState } from 'react';
-import type { Trip } from '@wms/contracts';
+import { API_ERROR_CODES, type Trip } from '@wms/contracts';
 import { ApiError } from '../../../api/client';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../../components/RequestError';
@@ -78,7 +78,8 @@ export function TripsSection({ order, editable }: Props) {
 
   if (trips.isLoading && !trips.data) return <Skeleton active />;
   if (trips.error) {
-    const legacy = trips.error instanceof ApiError && trips.error.status === 409 && /053/.test(trips.error.serverMessage);
+    // R1/F25·F26：旧库未升级以稳定码 SCHEMA_NOT_MIGRATED 返回，不再按原文中的迁移号猜测。
+    const legacy = trips.error instanceof ApiError && trips.error.code === API_ERROR_CODES.SCHEMA_NOT_MIGRATED;
     return legacy ? (
       <Alert type="info" showIcon title={text.oldSchema} data-testid="p51-legacy" />
     ) : (

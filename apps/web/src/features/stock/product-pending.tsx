@@ -1,5 +1,5 @@
 import { Link } from '@umijs/max';
-import { Alert, Button, Table } from 'antd';
+import { Alert, Button, Table, Tooltip } from 'antd';
 import { STOCK_DETAIL_PENDING_LIMIT, statusText, tonnes, type StockProductDetail } from '@wms/contracts';
 import { stockDetailCopy } from './stock-detail-copy';
 
@@ -13,6 +13,17 @@ function quantity(value: Quantity) {
       <br />
       {value.packages} {stockDetailCopy.packagesUnit}
     </span>
+  );
+}
+
+function businessDateCell(row: Row) {
+  const effective = row.effectiveBusinessDate ?? row.businessDate;
+  if (!effective) return stockDetailCopy.missing;
+  if (!row.businessDate || row.businessDate === effective) return effective;
+  return (
+    <Tooltip title={stockDetailCopy.originalBusinessDate(row.businessDate)}>
+      <span data-testid="product-pending-effective-date">{effective}</span>
+    </Tooltip>
   );
 }
 
@@ -106,9 +117,9 @@ export function ProductPending({ data, onRetry }: { data: StockProductDetail; on
           },
           {
             title: stockDetailCopy.pendingColumns.businessDate,
-            dataIndex: 'businessDate',
+            dataIndex: 'effectiveBusinessDate',
             width: 120,
-            render: (_, row) => row.businessDate ?? stockDetailCopy.missing,
+            render: (_, row) => businessDateCell(row),
           },
         ]}
       />

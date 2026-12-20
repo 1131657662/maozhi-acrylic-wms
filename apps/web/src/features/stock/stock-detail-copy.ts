@@ -13,6 +13,8 @@ export const stockDetailCopy = {
   inactive: '已停用',
   active: '启用',
   missing: '—',
+  /** R1/F10：待发明细业务日期显示有效值，与原值不同时标注原业务日期。 */
+  originalBusinessDate: (date: string) => `原业务日期 ${date}`,
   packagesUnit: '包',
   tonnesUnit: '吨',
   piecesUnit: '件',

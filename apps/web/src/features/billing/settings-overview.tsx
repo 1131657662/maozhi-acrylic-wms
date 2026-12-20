@@ -100,7 +100,7 @@ export function SettingsOverview({
       await invalidate();
       message.success(copy.saved);
     } catch (caught) {
-      setConflict(caught instanceof ApiError && caught.status === 409);
+      setConflict(caught instanceof ApiError && caught.code === 'BILLING_REVISION_CONFLICT');
       setError(billingErrorText(caught));
     }
   }

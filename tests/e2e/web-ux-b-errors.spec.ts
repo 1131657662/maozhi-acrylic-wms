@@ -7,7 +7,9 @@ test('B 错误：服务不可用可重试，请求路径和追踪编号不出现
     route.fulfill({ status: 502, headers: { 'x-request-id': 'af063-read' }, body: 'ECONNREFUSED SQL stack' }),
   );
   await page.goto('/inbound');
-  await expect(page.getByText('服务暂时不可用，请稍后重试', { exact: true })).toBeVisible();
+  // R1/F25：读请求失败是“读取失败”，标题与原因同源，不再显示旧的按状态兜底句。
+  await expect(page.getByText('服务暂时不可用', { exact: true })).toBeVisible();
+  await expect(page.getByText(/服务暂时不可用，请稍后重试；已显示内容可能不是最新。/)).toBeVisible();
   await expect(page.getByText('502', { exact: true })).not.toBeVisible();
   await expect(
     page.getByText(/ECONNREFUSED|SQL|stack|af063-read|查看诊断信息|请求位置|追踪编号|\/web\/lists\/inbound/),
@@ -21,7 +23,10 @@ test('B 错误：断网提交保留输入，同类提示不刷屏', async ({ pag
   await fillReceipt(page);
   await context.setOffline(true);
   await page.getByRole('button', { name: '创建待确认入库单', exact: true }).click();
-  await expect(page.getByText('网络连接中断，请检查网络后重试', { exact: true }).first()).toBeVisible();
+  // R1/F25：写请求断网=结果暂时无法确认；全局通知与页内提示同一结论，不承诺未保存/不会重复。
+  await expect(page.getByText('操作结果暂时无法确认', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('.ant-notification-notice').first()).toContainText('可能已生效，也可能尚未生效');
+  await expect(page.locator('.ant-notification-notice').first()).not.toContainText('未提交成功');
   await expectRetained(page);
   const retry = page.getByRole('button', { name: /创建待确认入库单$/ });
   await expect(retry).toBeEnabled();
@@ -47,7 +52,7 @@ test('B 错误：422 定位商品重量并高亮', async ({ page }) => {
   await expect(page.locator('.ant-form-item-has-error').filter({ hasText: '本次总重量' })).toContainText(
     '重量必须大于零',
   );
-  await expect(page.locator('.ant-notification-notice')).toContainText('填写有误');
+  await expect(page.locator('.ant-notification-notice')).toContainText('填写内容需要检查');
   await expect(page.locator('body')).not.toContainText(/查看诊断信息|请求位置|追踪编号|b-validation|\/inbound/);
   await expectRetained(page);
 });
@@ -59,10 +64,13 @@ test('B 错误：409 显示刷新动作且不暴露服务异常', async ({ page 
     }),
   );
   await page.goto('/inbound');
-  await expect(page.getByText('该单据已被修改，请刷新后重试', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /刷\s*新/ })).toBeVisible();
+  // R1/F26：未登记 409 用中性兜底（不再说“该单据已被修改”），保留刷新核对动作。
+  await expect(page.getByText('本次操作未执行', { exact: true })).toBeVisible();
+  await expect(page.getByText(/当前数据状态已变化或暂不允许此操作/)).toBeVisible();
+  await expect(page.getByText('该单据已被修改，请刷新后重试', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /刷新核对/ })).toBeVisible();
   await expect(page.getByText(/SQL|stack|b-conflict/)).toHaveCount(0);
   await page.unroute('**/api/v1/web/lists/inbound?**');
-  await page.getByRole('button', { name: /刷\s*新/ }).click();
+  await page.getByRole('button', { name: /刷新核对/ }).click();
   await expect(page.getByTestId('list-results')).toBeVisible();
 });

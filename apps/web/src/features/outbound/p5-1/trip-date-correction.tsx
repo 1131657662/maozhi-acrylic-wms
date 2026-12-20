@@ -11,7 +11,6 @@ import {
   type TripDateCorrection,
 } from '@wms/contracts';
 import { request } from '../../../api/client';
-import { friendlyError, safeBusinessMessage } from '../../../api/errors';
 import { useSubmissionKey } from '../../../components/form-protection/use-submission-key';
 import { RequestError } from '../../../components/RequestError';
 import { spacing } from '../../../theme/design-tokens';
@@ -196,7 +195,6 @@ export function TripDateCorrectionDrawer({
 }
 
 function TripDateError({ error }: { error: unknown }) {
-  const info = friendlyError(error);
-  const text = safeBusinessMessage(info.serverMessage, info.message) || (info.status === 409 ? t.periodClosed : t.failed);
-  return <Alert type="error" showIcon title={text} data-testid="trip-date-error" />;
+  // R1/F25·F26：按稳定业务码呈现（关账/盘点/权限等各有真实原因），不再把任意 409 当关账或直出原文。
+  return <RequestError error={error} data-testid="trip-date-error" />;
 }

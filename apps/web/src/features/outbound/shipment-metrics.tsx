@@ -5,6 +5,7 @@ import { outboundListCopy } from './list-copy';
 import { objectCopy as t } from './object-copy';
 import type { OutboundDocument } from './object-header';
 import { shipmentCopy as text } from './shipment-copy';
+import { OriginalBusinessDateNote } from './business-date';
 
 type Props = {
   data?: ShipmentList;
@@ -27,6 +28,8 @@ type Props = {
 export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, error, onRetry }: Props) {
   const compact = useCompactFacts();
   const summary = trips === undefined ? null : summarizeOutboundTrips(trips);
+  const liveTrips = (trips ?? []).filter((trip) => trip.status !== 'cancelled').length;
+  const effectiveDate = order.effectiveBusinessDate ?? order.businessDate;
   const vehicleText = summary
     ? summary.hasEffectiveTrips
       ? summary.vehicleSummary ?? '—'
@@ -42,7 +45,7 @@ export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, 
     [t.receiver, order.shipToName || outboundListCopy.missing],
     [t.customer, order.customerName],
     [t.warehouse, order.warehouseName],
-    [t.date, order.effectiveBusinessDate],
+    [t.date, effectiveDate],
     [t.plate, vehicleText],
     [t.container, containerText],
   ];
@@ -70,11 +73,26 @@ export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, 
                 <dt>{label}</dt>
                 <dd>
                   <FactValue value={value} compact={compact} />
+                  {label === t.date && (
+                    <>
+                      {' '}
+                      <OriginalBusinessDateNote
+                        effective={effectiveDate}
+                        original={order.businessDate}
+                        testId="order-original-business-date"
+                      />
+                    </>
+                  )}
                 </dd>
               </div>
             ),
         )}
       </dl>
+      {liveTrips >= 2 && (
+        <Typography.Text type="secondary" data-testid="shipment-multi-trip-date-note">
+          {t.multiTripDateNote}
+        </Typography.Text>
+      )}
       {quantities.length > 0 && (
         <dl data-testid="shipment-metrics">
           {quantities.map(([label, packs, grams]) => (

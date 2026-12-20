@@ -14,6 +14,10 @@ export const objectCopy = {
   receiver: '收货人',
   warehouse: '仓库',
   date: '业务日期',
+  // R1/F10：有效业务日期与原始业务日期并存展示，原值只在两者不同时标注。
+  originalDate: '原业务日期',
+  originalDateValue: (date: string) => `原业务日期 ${date}`,
+  noDate: '未记录',
   plate: '车号',
   container: '柜号',
   planContainer: '计划柜号',
@@ -33,7 +37,8 @@ export const objectCopy = {
   hint: '计划不扣库，确认本次实发后计入库存。',
   posted: '本单已发清，可按资格核对更正或撤销。',
   terminal: '单据已终结，可查阅发货和操作记录。',
-  multiTripDateHint: '该出库单有多个趟次，整单业务日期更正不可用；请在已确认趟次上按趟更正。',
+  multiTripDateHint: '该出库单有多个趟次，整单业务日期更正不可用；请在已确认趟次上按趟更正；各趟业务日期以趟次记录和发货记录为准。',
+  multiTripDateNote: '多趟订单的整单业务日期以已确认趟次为准；各趟业务日期以趟次记录和发货记录为准。',
   balance: (label: string, packs: number, grams: number) => `${label} ${packs} 包 · ${tonnes(grams)} 吨`,
 };
 export const progressLabels = new Map([

@@ -364,7 +364,7 @@ test('P61 概览加载与失败：保留页头、骨架/错误重试，不用 0 
   const refreshed = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/stock/overview');
   await page.reload();
   await refreshed;
-  await expect(page.getByText('系统出错了，已记录')).toBeVisible();
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /重\s*试/ })).toBeVisible();
   await expect(page.getByTestId('overview-kpi')).toHaveCount(0);
 });

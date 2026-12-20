@@ -84,11 +84,13 @@ test('B3b gap, null, empty, denied and retry states are explicit', async ({ page
     }),
   );
   await page.reload();
-  await expect(page.getByText('没有权限执行此操作')).toBeVisible();
+  await expect(page.getByText('没有执行此操作的权限', { exact: true })).toBeVisible();
   await page.unroute('**/web/reports/stock-summary?**');
   await page.route('**/web/reports/stock-summary?**', (route) => route.abort());
   await page.reload();
-  await expect(page.getByText('网络连接中断，请检查网络后重试')).toBeVisible();
+  // R1/F25：读请求断网=读取失败（不是写结果未知、不承诺写未保存）。
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
+  await expect(page.getByText(/网络连接中断，请检查网络后重试；已显示内容可能不是最新。/)).toBeVisible();
   await page.unroute('**/web/reports/stock-summary?**');
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await expect(balance).toBeVisible();

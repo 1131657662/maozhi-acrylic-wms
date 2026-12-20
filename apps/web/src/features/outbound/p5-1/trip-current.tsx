@@ -4,6 +4,7 @@ import { formatTime } from '../../../lib/format-time';
 import type { OutboundDocument } from '../object-header';
 import { PrintPanelTrigger } from '../../print/print-panel';
 import { printCopy } from '../../print/copy';
+import { BusinessDateValue } from '../business-date';
 import { p51Copy as text } from './copy';
 
 const statusColor: Record<Trip['status'], string> = {
@@ -64,6 +65,17 @@ export function CurrentTripCard({ trip, order, editable, onChangeVehicle, onCanc
         items={[
           { key: 'vehicle', label: text.vehicle, children: trip.vehicleNo || text.noPending },
           { key: 'container', label: text.container, children: trip.containerNo?.trim() || text.noPending },
+          {
+            key: 'businessDate',
+            label: text.businessDate,
+            children: (
+              <BusinessDateValue
+                effective={trip.effectiveBusinessDate ?? trip.businessDate}
+                original={trip.businessDate}
+                testId={`trip-current-date-${trip.id}`}
+              />
+            ),
+          },
           { key: 'openedAt', label: text.openedAt, children: formatTime(trip.openedAt) },
           { key: 'openedBy', label: text.openedBy, children: trip.openedBy },
           {

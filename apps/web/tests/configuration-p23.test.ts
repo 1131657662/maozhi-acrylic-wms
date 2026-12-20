@@ -96,23 +96,45 @@ test('P23-02 逐项原因、跨页定位与 409/413/422 区分', () => {
   const lateIssue = { [`unit\u0000v20`]: '需要修正' };
   assert.equal(firstLegacyIssueIndex(many, lateIssue), 20);
 
-  const notReady = classifyLegacyFailure(new ApiError('数据库未应用 P11 迁移（058），业务字典暂不可用', 409, ''));
+  const notReady = classifyLegacyFailure(
+    new ApiError('数据库未应用 P11 迁移（058），业务字典暂不可用', 409, '', null, undefined, '', {
+      code: 'SCHEMA_NOT_MIGRATED',
+      isWrite: true,
+    }),
+  );
   assert.equal(notReady.kind, 'notReady');
-  const conflict = classifyLegacyFailure(new ApiError('映射方案或影响范围已变化，请重新预览后再应用', 409, ''));
+  assert.doesNotMatch(notReady.message, /058|迁移|数据库/);
+  const conflict = classifyLegacyFailure(
+    new ApiError('映射方案或影响范围已变化，请重新预览后再应用', 409, '', null, undefined, '', {
+      code: 'MASTER_OPTION_PLAN_CHANGED',
+      isWrite: true,
+    }),
+  );
   assert.equal(conflict.kind, 'conflict');
   assert.match(conflict.message, /重新预览/);
-  const payload = classifyLegacyFailure(new ApiError('提交内容过大，请分批提交', 413, ''));
+  const other409 = classifyLegacyFailure(
+    new ApiError('盘点暂停中', 409, '', null, undefined, '', { code: 'WAREHOUSE_STOCKTAKE_PAUSED', isWrite: true }),
+  );
+  assert.equal(other409.kind, 'other');
+  assert.doesNotMatch(other409.message, /影响范围已变化|该单据已被修改/);
+  const payload = classifyLegacyFailure(
+    new ApiError('提交内容过大，请分批提交', 413, '', null, undefined, '', { code: 'PAYLOAD_TOO_LARGE', isWrite: true }),
+  );
   assert.equal(payload.kind, 'payload');
-  assert.match(payload.message, /不会自动分批/);
+  assert.match(payload.message, /未提交/);
+  assert.doesNotMatch(payload.message, /分批提交/);
   const invalid = classifyLegacyFailure(
     new ApiError('映射方案中有 1 项无效', 422, '', {
       items: [{ type: 'unit', value: '千克', message: '目标字典项已停用' }],
-    }),
+    }, undefined, '', { code: 'MASTER_OPTION_INVALID', isWrite: true }),
   );
   assert.equal(invalid.kind, 'invalid');
   assert.equal(invalid.items?.[0]?.message, '目标字典项已停用');
   const tooLarge = classifyLegacyFailure(
-    new ApiError('存量映射一次最多处理 1000 项（本次 1001 项）', 422, '', { limit: 1000, totalItems: 1001 }),
+    new ApiError('存量映射一次最多处理 1000 项（本次 1001 项）', 422, '', { limit: 1000, totalItems: 1001 }, undefined, '', {
+      code: 'MASTER_OPTION_PLAN_TOO_LARGE',
+      isWrite: true,
+    }),
   );
   assert.equal(tooLarge.kind, 'tooLarge');
 });

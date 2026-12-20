@@ -66,7 +66,7 @@ export const printCopy = {
     checksTitle: '连接检查结果',
     checksEmpty: '还没有检查结果，点击「检查连接」开始。',
     testDone: '连接检查完成',
-    testFailed: '连接检查未完成',
+    testFailed: '连接检查未通过，请查看提示。',
     close: '关闭',
     separateHint: '内部导出地址、积木访问凭据与只读数据源账号由部署配置提供，本页不录入、不显示原值。',
   },

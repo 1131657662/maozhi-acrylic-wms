@@ -741,8 +741,12 @@ test('P21 视觉 F-02：旧库显式非空 409 显示迁移原因、保留输入
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   const migrationError = dialog.getByTestId('schema-not-migrated-error');
   await expect(migrationError).toBeVisible();
-  await expect(migrationError).toContainText(migrationMessage);
-  await expect(migrationError).toContainText('当前输入已保留');
+  // R1/F25·F26：旧库未升级只显示统一业务中文（不暴露迁移号/数据库术语），且不误报未保存/未知。
+  await expect(migrationError).toContainText('该功能暂未就绪');
+  await expect(migrationError).toContainText('系统还需完成升级后才能使用此功能，本次操作未执行。请联系管理员处理。');
+  await expect(migrationError).not.toContainText('061');
+  await expect(migrationError).not.toContainText('迁移');
+  await expect(migrationError).not.toContainText('未保存');
   await expect(dialog.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await expect(container).toHaveValue('KEEP-ME-061');

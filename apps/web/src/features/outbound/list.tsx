@@ -31,6 +31,7 @@ import {
   receiptAnchor,
 } from './list-copy';
 import './list.css';
+import { objectCopy } from './object-copy';
 import { useListState } from '../../components/BusinessList/use-list-state';
 import { webListKeys } from '../web-lists/keys';
 import { outboundColumns } from './list-columns';
@@ -211,7 +212,19 @@ function OutboundPreview({
               { label: '车号', value: vehicleText },
               { label: documentExtraCopy.containerNo, value: containerText },
               { label: '建单时间', value: minute(order.createdAt) },
-              { label: '业务日期', value: order.effectiveBusinessDate ?? '—' },
+              {
+                label: objectCopy.date,
+                value: (
+                  <>
+                    {order.effectiveBusinessDate ?? order.businessDate ?? '—'}
+                    {order.effectiveBusinessDate &&
+                    order.businessDate &&
+                    order.effectiveBusinessDate !== order.businessDate
+                      ? `（${objectCopy.originalDateValue(order.businessDate)}）`
+                      : ''}
+                  </>
+                ),
+              },
               { label: documentExtraCopy.billType, value: billTypeText('outbound', order.billType) },
               {
                 label: '计划/有效已发/待发',

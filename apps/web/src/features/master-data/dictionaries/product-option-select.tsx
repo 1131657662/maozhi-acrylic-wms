@@ -33,7 +33,7 @@ export function ProductOptionSelect({
   const [creating, setCreating] = useState(false);
   const query = useMasterOptionList({ type, status: 'active' });
   const options = query.data?.items ?? [];
-  const notReady = query.error instanceof ApiError && query.error.status === 409;
+  const notReady = query.error instanceof ApiError && query.error.code === 'SCHEMA_NOT_MIGRATED';
   const loading = query.isLoading;
   const failed = Boolean(query.error) && !notReady;
   if (notReady) {

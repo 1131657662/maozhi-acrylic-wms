@@ -1,6 +1,7 @@
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { ExportScope } from './scope';
 import { RequestError } from '../../components/RequestError';
+import { friendlyError } from '../../api/errors';
 import { useState } from 'react';
 import { Button, Checkbox, Drawer, Radio, Space, Typography } from 'antd';
 import {
@@ -166,13 +167,18 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
   );
 }
 function ExportErrors({ session }: { session: ReturnType<typeof useExportSession> }) {
+  const startError = session.startError ? friendlyError(session.startError) : null;
   return (
     <>
       {session.startError && (
         <RequestError
-          type="error"
           error={session.startError}
-          description={copy.preservedHint}
+          retry={() => void session.refetch()}
+          description={
+            startError?.outcome === 'unknown'
+              ? '导出设置已保留；请先查看本页下方的导出进度或操作记录，核实前不要重复发起导出。'
+              : copy.preservedHint
+          }
         />
       )}
       {session.error && (

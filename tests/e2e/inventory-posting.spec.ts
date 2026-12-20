@@ -90,7 +90,9 @@ test('B1a3 事务末段失败：状态、库存、流水、审计及幂等全回
     } finally {
       await db.run('DROP TRIGGER b1a_fail');
     }
-    await expect(page.getByText(/操作失败可重试/)).toBeVisible();
+    // R1/F25：事务末段失败 500 无法确认是否已入账 → 结果暂时无法确认（不再承诺“失败可重试/未保存”）。
+    await expect(page.getByText('操作结果暂时无法确认', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/操作失败可重试|未提交成功|不会重复/)).toHaveCount(0);
     expect(await inventorySnapshot(db)).toEqual(before);
     const originalKey = (await response).request().headers()['idempotency-key']!;
     expect((await post(page, `/inbound/${created.id}/confirm`, {}, originalKey)).status()).toBe(200);

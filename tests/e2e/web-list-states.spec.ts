@@ -90,7 +90,7 @@ for (const [kind, path] of [
     const skeletonHeader = await headerSignature(page, 'list-skeleton');
     mode = 'error';
     release();
-    await expect(page.getByText('系统出错了，已记录')).toBeVisible();
+    await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
     await expect(page.getByTestId('list-results')).toHaveCount(0);
     mode = 'success';
     await page.getByRole('button', { name: /重\s*试/ }).click();
@@ -117,7 +117,7 @@ for (const [kind, path] of [
     }
     mode = 'forbidden';
     await page.reload();
-    await expect(page.getByText('没有权限执行此操作')).toBeVisible();
+    await expect(page.getByText('没有执行此操作的权限', { exact: true })).toBeVisible();
     await expect(page.getByTestId('list-results')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     console.log('B1B1_STATES ' + kind + ' loading/empty/retry/403=verified stale_rows=0');

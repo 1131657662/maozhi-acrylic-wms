@@ -250,7 +250,6 @@ export function StatementList() {
             error={query.error}
             retry={query.refetch}
             title={t.listFailed}
-            description={statementErrorMessage(query.error)}
           />
         ) : (
           <div className="statement-table-scroll" data-testid="statement-list">

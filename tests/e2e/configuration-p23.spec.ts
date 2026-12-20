@@ -144,7 +144,8 @@ test('P23-08/18 字典：受控搜索、切类型清词、筛选后新增不提�
   failList = true;
   await page.getByLabel('搜索名称').fill('不存在的名称');
   await page.getByLabel('搜索名称').press('Enter');
-  await expect(page.getByText('系统出错了，已记录').first()).toBeVisible();
+  // R1/F25：读请求失败统一为“暂时无法读取”（不再使用旧的通用系统句）。
+  await expect(page.getByText('暂时无法读取', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('暂无计量单位', { exact: true })).toHaveCount(0);
   failList = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();
@@ -808,7 +809,7 @@ test('P23-17 编号：dateKey、不可预览、刷新失败保留旧值与日期
   // 刷新失败：保留上次成功规则与业务日期，并就地说明；不出现空态。
   state = 'error';
   await page.getByRole('button', { name: '刷新预览', exact: true }).click();
-  await expect(page.getByText('系统出错了，已记录').first()).toBeVisible();
+  await expect(page.getByText('暂时无法读取', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/最近一次有效预览（2026 年 12 月 16 日）/)).toBeVisible();
   await expect(page.getByText('2026 年 12 月 16 日', { exact: true })).toBeVisible();
   await expect(page.getByText('RK-20261216-001', { exact: true })).toBeVisible();
@@ -819,7 +820,7 @@ test('P23-17 编号：dateKey、不可预览、刷新失败保留旧值与日期
   await page.getByRole('button', { name: /重\s*试/ }).click();
   await expect(page.getByText('2026 年 12 月 17 日', { exact: true })).toBeVisible();
   await expect(page.getByText('RK-20261217-001', { exact: true })).toBeVisible();
-  await expect(page.getByText('系统出错了，已记录')).toHaveCount(0);
+  await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
 });
 
 test('P23-17 编号：三类规则 dateKey 不一致时逐行显示实际日期且不合并规则', async ({ page }) => {

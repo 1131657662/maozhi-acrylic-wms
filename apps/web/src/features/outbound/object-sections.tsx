@@ -135,12 +135,16 @@ export function OrderLookups({ order, readOnly, tripCount = 0 }: Props & { tripC
   const admin = useIsAdmin();
   const bound = order as OutboundDocument & { capabilityVersionNo?: number | null };
   const multipleTrips = tripCount >= 2;
+  const dateChanged = Boolean(
+    order.businessDate && order.effectiveBusinessDate && order.businessDate !== order.effectiveBusinessDate,
+  );
   const fields = [
     [t.owner, order.ownerName ?? '历史未记录'],
     [t.customer, order.customerName],
     [t.warehouse, order.warehouseName],
     [t.plate, order.vehicleNo],
-    [t.date, order.effectiveBusinessDate],
+    [t.date, order.effectiveBusinessDate ?? order.businessDate ?? t.noDate],
+    ...(dateChanged ? [[t.originalDate, order.businessDate as string]] : []),
     [documentExtraCopy.billType, billTypeText('outbound', order.billType)],
     [t.planContainer, order.containerNo],
     ['收货人', order.shipToName],

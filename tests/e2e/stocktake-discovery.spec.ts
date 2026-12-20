@@ -54,7 +54,9 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     });
     expect(concurrent.status()).toBe(200);
     await drawer.getByRole('button', { name: '保存发现行', exact: true }).click();
-    await expect(drawer.getByRole('alert')).toContainText('该单据已被修改，请刷新后重试');
+    // R1/F25·F26：按稳定业务码给出真实原因（发现行已变化），不再落入旧通用 409 句。
+    await expect(drawer.getByRole('alert')).toContainText('发现行已变化，请刷新核对后重试；输入保留');
+    await expect(drawer.getByRole('alert')).not.toContainText('该单据已被修改，请刷新后重试');
     await expect(drawer.getByLabel('实盘包数', { exact: true })).toHaveValue('4');
     await drawer.getByRole('button', { name: '刷新已保存值', exact: true }).click();
     await expect(drawer).toContainText('5 / 0.8123');

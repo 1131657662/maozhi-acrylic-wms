@@ -27,6 +27,8 @@ async function publishAndRecover(version: CatalogVersion, input: { key: string; 
     if (error instanceof ApiError && error.status >= 400 && error.status < 500) throw error;
     const result = await request(`/catalog/uploads/${input.uploadId}`, catalogUploadResultSchema).catch(() => null);
     if (result?.version?.status === 'published') return;
-    throw new Error('发布未完成或结果待核验；当前文件和预览已保留，请重试（沿用原发布编号）');
+    // R1/F25：5xx/超时/断网/响应无法读取属于“结果暂时无法确认”；保留原错误对象（稳定码与结果类别），
+    // 由页面按统一呈现引导查看版本与发布记录，不承诺未生效或可安全重试。
+    throw error;
   }
 }

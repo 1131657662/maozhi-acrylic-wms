@@ -401,7 +401,8 @@ export function CatalogTemplateSection({
                 type="error"
                 error={validate.error}
                 description={
-                  validate.error instanceof ApiError && validate.error.status === 409
+                  validate.error instanceof ApiError &&
+                  ['CATALOG_TEMPLATE_STALE', 'CATALOG_CANDIDATE_STALE'].includes(validate.error.code)
                     ? copy.templateStaleHard
                     : undefined
                 }

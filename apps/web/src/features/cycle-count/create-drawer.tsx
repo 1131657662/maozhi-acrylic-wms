@@ -108,7 +108,9 @@ export function CreateCycleCountDrawer({
       '该仓库'
     );
   }, [conflict, warehouseCode, warehouse.data, activeTake.data, activeCycle.data]);
-  const serverConflict = create.error instanceof ApiError && create.error.status === 409;
+  const serverConflict =
+    create.error instanceof ApiError &&
+    ['CYCLE_COUNT_ACTIVE_EXISTS', 'CYCLE_COUNT_WAREHOUSE_PAUSED'].includes(create.error.code);
   useEffect(() => {
     if (!serverConflict) return;
     void activeTake.refetch();

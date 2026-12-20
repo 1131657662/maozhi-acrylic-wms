@@ -60,7 +60,11 @@ export function StocktakeCreate() {
   const conflict = Boolean(warehouseCode && (takeConflict || cycleConflict));
   const conflictName =
     warehouse.data?.name ?? takeConflict?.warehouseName ?? cycleConflict?.warehouseName ?? '该仓库';
-  const conflictError = createError && friendlyError(createError).status === 409;
+  const conflictError =
+    Boolean(createError) &&
+    ['WAREHOUSE_STOCKTAKE_PAUSED', 'CYCLE_COUNT_WAREHOUSE_PAUSED', 'CYCLE_COUNT_ACTIVE_EXISTS'].includes(
+      friendlyError(createError).code,
+    );
   async function submit(values: CreateStocktake) {
     try {
       const valuesLayer = values.inventoryLayer ?? 'aggregate';

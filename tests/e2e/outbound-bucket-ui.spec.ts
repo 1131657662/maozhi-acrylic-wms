@@ -400,7 +400,10 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
     );
     await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
     expect((await response).status()).toBe(409);
-    await expect(dialog).toContainText('本次发货未保存：可用件重桶或单据已变化，当前填写已保留');
+    // R1/F25·F26：按稳定业务码呈现真实原因（件重桶库存不足），不再统一说“未保存/单据已变化”；保留刷新可用量动作。
+    await expect(dialog).toContainText('所选件重库存不足');
+    await expect(dialog).toContainText('本次操作未执行');
+    await expect(dialog).not.toContainText('本次发货未保存');
     // 输入保留：306 的本次件数仍在，未生成发货记录。
     await expect(page.getByRole('spinbutton', { name: '本次件数 1 306', exact: true })).toHaveValue('1');
     expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);

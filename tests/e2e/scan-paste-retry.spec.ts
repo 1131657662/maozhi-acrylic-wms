@@ -50,7 +50,10 @@ test('F11 二百条粘贴：校验两批、失败只重试该批；计入仍每�
   await drawer.getByText('批量粘贴', { exact: true }).click();
   await drawer.getByLabel('每行一个条码', { exact: true }).fill(barcodes.join('\n'));
   await drawer.getByRole('button', { name: '检查并加入待录' }).click();
-  await expect(page.getByText('提交内容过大，请分批提交', { exact: true }).first()).toBeVisible();
+  // R1/F25·F26：413 明确未提交、保留填写内容；服务端与 Web 预检同一句。
+  await expect(
+    page.getByText('本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。', { exact: true }).first(),
+  ).toBeVisible();
   expect(checks).toHaveLength(2);
   expect(checks.map((body) => JSON.parse(body).barcodes.length)).toEqual([100, 100]);
   await expect(drawer.getByRole('button', { name: '仅计入有效 100 条' })).toBeDisabled();
@@ -59,7 +62,9 @@ test('F11 二百条粘贴：校验两批、失败只重试该批；计入仍每�
   expect(checks).toHaveLength(3);
   expect(checks[2]).toEqual(checks[1]);
   await drawer.getByRole('button', { name: '仅计入有效 200 条' }).click();
-  await expect(page.getByText('提交内容过大，请分批提交', { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText('本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。', { exact: true }).first(),
+  ).toBeVisible();
   await expect(drawer.getByText('已计入', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByRole('button', { name: '仅计入有效 100 条' })).toBeEnabled();
   await drawer.getByRole('button', { name: '仅计入有效 100 条' }).click();

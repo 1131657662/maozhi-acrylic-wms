@@ -153,7 +153,7 @@ function LoadedPlanEditor({ id, order: loaded, form, draft, onBlur, ready = true
   const create = useCreatePlan();
   const update = useUpdatePlan();
   const retryCommand =
-    update.error && (!(update.error instanceof ApiError) || update.error.status >= 500 || update.error.status === 0)
+    update.error && (!(update.error instanceof ApiError) || update.error.outcome === 'unknown')
       ? update.variables
       : undefined;
   const blocked = !retryCommand && Boolean(stale || (partial && (!balances.data || balances.error)));

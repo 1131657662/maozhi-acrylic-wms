@@ -46,11 +46,12 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
     }),
   );
   await page.getByRole('button', { name: '刷新预览', exact: true }).click();
-  await expect(page.getByText(/系统出错了，已记录/)).toBeVisible();
+  // R1/F25：读请求 500 归读取失败（不承诺写结果），保留刷新重试入口。
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
   await expect(preview).toHaveText(original);
   await page.unroute('**/api/v1/document-numbering');
   await page.getByRole('button', { name: /重\s*试/ }).click();
-  await expect(page.getByText(/系统出错了，已记录/)).toHaveCount(0);
+  await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await noPageOverflow(page);

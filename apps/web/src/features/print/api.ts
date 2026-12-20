@@ -35,6 +35,8 @@ import {
 } from '@wms/contracts';
 import { ApiError, diagnosticPath } from '../../api/errors';
 import { request } from '../../api/client';
+import { reportRequestError } from '../../api/error-events';
+import { API_ERROR_CODES } from '@wms/contracts';
 import { PRINT_SYNC_TIMEOUT_MS } from './constants';
 
 type PrintAliasListQuery = z.infer<typeof printAliasListQuerySchema>;
@@ -52,16 +54,47 @@ async function readEnvelope(response: Response) {
   return envelopeSchema.safeParse(body);
 }
 
-async function failFromResponse(response: Response, path: string): Promise<never> {
+function clientFailure(path: string, cause: unknown, isWrite: boolean): ApiError {
+  const timedOut = cause instanceof DOMException && ['TimeoutError', 'AbortError'].includes(cause.name);
+  return new ApiError('', 0, '', undefined, timedOut ? 'TIMEOUT' : 'NETWORK', diagnosticPath(path), {
+    code: timedOut ? API_ERROR_CODES.CLIENT_TIMEOUT : API_ERROR_CODES.CLIENT_NETWORK,
+    requestPath: path,
+    isWrite,
+  });
+}
+
+function invalidWriteResponse(path: string, status: number, traceId = ''): ApiError {
+  return new ApiError('', status, traceId, undefined, 'DATA_INVALID', diagnosticPath(path), {
+    code: API_ERROR_CODES.CLIENT_RESPONSE_INVALID,
+    requestPath: path,
+    isWrite: true,
+  });
+}
+
+/** 打印写请求直连 fetch：与公共 request 同一错误对象与事件（网络/超时→结果未知；4xx/5xx 保留稳定码）。 */
+async function printWriteFetch(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`/api/v1${path}`, init);
+  } catch (cause) {
+    const error = clientFailure(path, cause, true);
+    reportRequestError(error);
+    throw error;
+  }
+}
+
+async function failFromResponse(response: Response, path: string, isWrite = true): Promise<never> {
   const parsed = await readEnvelope(response);
-  throw new ApiError(
+  const error = new ApiError(
     parsed.success ? parsed.data.message : '',
     response.status,
     parsed.success ? parsed.data.traceId : (response.headers.get('x-request-id') ?? ''),
     parsed.success ? parsed.data.data : undefined,
     undefined,
     diagnosticPath(path),
+    { code: parsed.success ? parsed.data.code : '', requestPath: path, isWrite },
   );
+  if (isWrite) reportRequestError(error);
+  throw error;
 }
 
 function fileNameFromDisposition(value: string | null): string | null {
@@ -99,7 +132,7 @@ async function submitForFileOrAccepted(
   body: unknown,
   idempotencyKey: string,
 ): Promise<PrintSubmitResult> {
-  const response = await fetch(`/api/v1${url}`, {
+  const response = await printWriteFetch(url, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
@@ -107,7 +140,14 @@ async function submitForFileOrAccepted(
     signal: AbortSignal.timeout(PRINT_SYNC_TIMEOUT_MS),
   });
   if (response.status === 200) {
-    const blob = await response.blob();
+    let blob: Blob;
+    try {
+      blob = await response.blob();
+    } catch {
+      const error = invalidWriteResponse(url, response.status);
+      reportRequestError(error);
+      throw error;
+    }
     return {
       kind: 'file',
       jobId: response.headers.get('x-print-job-id') ?? '',
@@ -119,7 +159,11 @@ async function submitForFileOrAccepted(
   if (!response.ok) return failFromResponse(response, url);
   const parsed = await readEnvelope(response);
   const accepted = parsed.success ? printJobAcceptedSchema.safeParse(parsed.data.data) : undefined;
-  if (!accepted?.success) return failFromResponse(response, url);
+  if (!accepted?.success) {
+    const error = invalidWriteResponse(url, response.status);
+    reportRequestError(error);
+    throw error;
+  }
   return { kind: 'accepted', accepted: accepted.data };
 }
 
@@ -138,42 +182,63 @@ export function submitPrintReprint(
 }
 
 export async function retryPrintJob(jobId: string, idempotencyKey: string): Promise<PrintJobAccepted> {
-  const response = await fetch(`/api/v1/print/jobs/${jobId}/retry`, {
+  const path = `/print/jobs/${jobId}/retry`;
+  const response = await printWriteFetch(path, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     signal: AbortSignal.timeout(PRINT_SYNC_TIMEOUT_MS),
   });
-  if (!response.ok) return failFromResponse(response, `/print/jobs/${jobId}/retry`);
+  if (!response.ok) return failFromResponse(response, path);
   const parsed = await readEnvelope(response);
   const data = parsed.success ? printJobAcceptedSchema.safeParse(parsed.data.data) : undefined;
-  if (!data?.success) return failFromResponse(response, `/print/jobs/${jobId}/retry`);
+  if (!data?.success) {
+    const error = invalidWriteResponse(path, response.status);
+    reportRequestError(error);
+    throw error;
+  }
   return data.data;
 }
 
 export async function cancelPrintJob(jobId: string, idempotencyKey: string): Promise<PrintJob> {
-  const response = await fetch(`/api/v1/print/jobs/${jobId}/cancel`, {
+  const path = `/print/jobs/${jobId}/cancel`;
+  const response = await printWriteFetch(path, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: '{}',
     signal: AbortSignal.timeout(PRINT_SYNC_TIMEOUT_MS),
   });
-  if (!response.ok) return failFromResponse(response, `/print/jobs/${jobId}/cancel`);
+  if (!response.ok) return failFromResponse(response, path);
   const parsed = await readEnvelope(response);
   const data = parsed.success ? printJobSchema.safeParse(parsed.data.data) : undefined;
-  if (!data?.success) return failFromResponse(response, `/print/jobs/${jobId}/cancel`);
+  if (!data?.success) {
+    const error = invalidWriteResponse(path, response.status);
+    reportRequestError(error);
+    throw error;
+  }
   return data.data;
 }
 
 /** 下载异步任务文件；过期/缺失/未就绪会抛出带中文原因的 ApiError。 */
 export async function downloadPrintJobFile(jobId: string): Promise<void> {
-  const response = await fetch(`/api/v1/print/jobs/${jobId}/file`, {
-    credentials: 'include',
-    signal: AbortSignal.timeout(PRINT_SYNC_TIMEOUT_MS),
-  });
-  if (!response.ok) return failFromResponse(response, `/print/jobs/${jobId}/file`);
-  const blob = await response.blob();
+  const path = `/print/jobs/${jobId}/file`;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(PRINT_SYNC_TIMEOUT_MS),
+    });
+  } catch (cause) {
+    throw clientFailure(path, cause, false);
+  }
+  if (!response.ok) return failFromResponse(response, path, false);
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch {
+    throw clientFailure(path, new DOMException('response body unreadable', 'AbortError'), false);
+  }
   triggerBlobDownload(
     blob,
     fileNameFromDisposition(response.headers.get('content-disposition')) ?? '打印文件',
@@ -181,12 +246,23 @@ export async function downloadPrintJobFile(jobId: string): Promise<void> {
 }
 
 export async function downloadAliasTemplate(): Promise<void> {
-  const response = await fetch('/api/v1/print/aliases/template', {
-    credentials: 'include',
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!response.ok) return failFromResponse(response, '/print/aliases/template');
-  const blob = await response.blob();
+  const path = '/print/aliases/template';
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (cause) {
+    throw clientFailure(path, cause, false);
+  }
+  if (!response.ok) return failFromResponse(response, path, false);
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch {
+    throw clientFailure(path, new DOMException('response body unreadable', 'AbortError'), false);
+  }
   triggerBlobDownload(blob, fileNameFromDisposition(response.headers.get('content-disposition')) ?? '打印别名导入模板.xlsx');
 }
 

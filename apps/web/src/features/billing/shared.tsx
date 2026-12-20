@@ -3,24 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Checkbox, Select, Tag, Tooltip, Typography, type ButtonProps } from 'antd';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { masterDataKeys } from '../master-data/keys';
-import { ApiError, safeBusinessMessage } from '../../api/errors';
+import { friendlyError, presentationFor } from '../../api/errors';
 import { formatAmount } from './model';
 import { billingCopy as t } from './copy';
 import type { MasterItem } from '@wms/contracts';
 import './billing.css';
 
-/** 计费错误提示优先展示服务端中文业务原因（经统一文案归一），避免只显示通用 409。 */
-export function billingErrorText(error: unknown, fallback = '操作未完成，请稍后重试'): string {
-  if (error instanceof ApiError) {
-    const server = safeBusinessMessage(error.serverMessage, '');
-    if (server) return server;
-    return error.message || fallback;
-  }
-  if (error instanceof Error) {
-    const server = safeBusinessMessage(error.message, '');
-    if (server) return server;
-  }
-  return fallback;
+/** R1/F25·F26：计费错误与全站同一呈现（按稳定业务码：版本冲突/正在出账/预览已变化等真实原因与动作）。 */
+export function billingErrorText(error: unknown, fallback = '请稍后重试。'): string {
+  if (error == null) return fallback;
+  const text = presentationFor(friendlyError(error)).message;
+  return text || fallback;
 }
 
 export function useWarehouseDirectory() {

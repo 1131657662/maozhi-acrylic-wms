@@ -3,7 +3,7 @@ import {
   type MasterOptionLegacyAction,
   type MasterOptionLegacyValue,
 } from '@wms/contracts';
-import { ApiError, errorMessage } from '../../../api/errors';
+import { ApiError, errorMessage, presentationFor } from '../../../api/errors';
 
 /**
  * 存量映射的纯状态（P23-02/12，可单测）：
@@ -106,26 +106,28 @@ export interface LegacyFailure {
 }
 
 /**
- * 区分 409（旧库未迁移 / 指纹冲突）、422（逐项无效 / 动作超限）、413（请求过大）与其他失败。
- * `ApiError` 不暴露响应 code，沿用仓库既有 `serverMessage` 判定模式。
+ * R1/F25·F26：按稳定业务码区分“暂未就绪/预览后范围变化/逐项无效/动作超限/提交过大”，
+ * 不再按 HTTP 状态或服务端原文中的迁移号猜测；未知结果统一走呈现层（不承诺未保存）。
  */
 export function classifyLegacyFailure(error: unknown): LegacyFailure {
   if (!(error instanceof ApiError)) return { kind: 'other', message: errorMessage(error) };
-  const server = error.serverMessage ?? '';
-  if (error.status === 409) {
-    if (/未应用|058|迁移/.test(server)) return { kind: 'notReady', message: server || error.message };
+  const code = error.code;
+  if (code === 'SCHEMA_NOT_MIGRATED' || code === 'MASTER_IMPORT_NOT_READY') {
+    return { kind: 'notReady', message: '系统还需完成升级后才能使用此功能，本次操作未执行。请联系管理员处理。' };
+  }
+  if (code === 'MASTER_OPTION_PLAN_CHANGED') {
     return {
       kind: 'conflict',
       message: '影响范围已变化，请重新预览后再应用（本次未写入任何数据）。',
     };
   }
-  if (error.status === 413) {
+  if (code === 'PAYLOAD_TOO_LARGE' || error.status === 413) {
     return {
       kind: 'payload',
-      message: '提交内容过大，请减少本次处理的项后重试；不会自动分批写入。',
+      message: '本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。',
     };
   }
-  if (error.status === 422) {
+  if (code === 'MASTER_OPTION_PLAN_TOO_LARGE' || code === 'MASTER_OPTION_INVALID' || error.status === 422) {
     const data = error.data as
       | { items?: { type?: string; value?: string; message?: string }[]; limit?: number; totalItems?: number }
       | undefined;
@@ -146,7 +148,13 @@ export function classifyLegacyFailure(error: unknown): LegacyFailure {
         message: `一次最多处理 ${data.limit} 项（本次 ${data.totalItems ?? '超过上限'} 项）；请减少本次处理项，不会自动分批写入。`,
       };
     }
-    return { kind: 'invalid', message: server || error.message };
+    return {
+      kind: 'invalid',
+      message:
+        code === 'MASTER_OPTION_INVALID' || error.status === 422
+          ? presentationFor(error).message
+          : error.message,
+    };
   }
-  return { kind: 'other', message: error.message || errorMessage(error) };
+  return { kind: 'other', message: presentationFor(error).message };
 }

@@ -120,7 +120,7 @@ test('商品库存加载及错源重试：无资格 响应不显示、不残留�
   await expect(page.getByTestId('list-skeleton')).toBeVisible();
   await expect(page.getByTestId('source-stock')).toHaveCount(0);
   release?.();
-  await expect(page.getByText('数据异常，已记录')).toBeVisible();
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
   await expect(page.getByTestId('stock-subtotal-packages')).toHaveCount(0);
   incorrect = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();
@@ -176,7 +176,7 @@ test('商品库存空态与无权限：不出现其他用途入口或占位', as
   await expect(page.getByRole('tab')).toHaveCount(0);
   forbidden = true;
   await page.reload();
-  await expect(page.getByText('没有权限执行此操作')).toBeVisible();
+  await expect(page.getByText('没有执行此操作的权限', { exact: true })).toBeVisible();
   await expect(page.getByTestId('source-stock')).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(0);
 });

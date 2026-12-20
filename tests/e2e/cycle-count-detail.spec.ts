@@ -300,7 +300,13 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
     ],
   });
   expect(createdReceipt.status()).toBe(200);
-  await confirmReceipt(page, ((await createdReceipt.json()).data as { id: string }).id);
+  const receiptId = ((await createdReceipt.json()).data as { id: string }).id;
+  // 明确等待入库确认响应，避免界面点击尚未完成就创建循环盘点（读取库存时入账事务未落库的竞态）。
+  const confirmResponse = page.waitForResponse(
+    (response) => response.url().endsWith(`/inbound/${receiptId}/confirm`) && response.request().method() === 'POST',
+  );
+  await confirmReceipt(page, receiptId);
+  expect((await confirmResponse).status()).toBe(200);
 
   const created = await post(page, '/cycle-counts', {
     warehouseCode,
@@ -356,7 +362,9 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
   });
   await pieces.fill('1');
   await drawer.getByRole('button', { name: '保存实盘', exact: true }).click();
-  await expect(drawer.getByText('该单据已被修改，请刷新后重试')).toBeVisible();
+  // R1/F25·F26：按稳定业务码呈现真实原因“盘点读数已被修改”，不再显示旧通用 409 句。
+  await expect(drawer.getByText('盘点读数已被修改，请刷新后重试')).toBeVisible();
+  await expect(drawer.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
   await expect(pieces).toHaveValue('1');
   await page.unroute(/\/api\/v1\/cycle-counts\/[^/]+\/bucket-readings$/);
 
@@ -374,7 +382,7 @@ test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留�
   expect(query.get('batchId')).toBe(batchId);
   expect(query.get('grade')).toBe('优等品');
   expect(query.get('pieceWeightGrams')).toBe('305500');
-  await expect(drawer.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
+  await expect(drawer.getByText('盘点读数已被修改，请刷新后重试')).toHaveCount(0);
 
   await drawer.getByRole('button', { name: '保存实盘', exact: true }).click();
   await expect(drawer).toHaveCount(0);

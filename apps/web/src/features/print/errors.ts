@@ -1,19 +1,19 @@
-import { ApiError, safeBusinessMessage } from '../../api/errors';
+import { ApiError, friendlyError, presentationFor, type ErrorPresentation } from '../../api/errors';
 
 /**
- * 打印相关错误只展示中文业务原因：服务端返回的说明先去掉内部技术词；
- * 没有可用说明时使用统一的中文兜底。不显示 Token、内网地址、SQL 或数据库信息。
+ * 打印相关错误的统一呈现（与全站同一来源）：
+ * - 5xx 写操作/超时/断网不再说“未保存”；PRINT_JOB_FAILED 是已记录失败，给出“查看打印记录”；
+ * - 不展示原始后台异常文本、路径、追踪号或内部编号。
  */
-export function printErrorText(error: unknown): string {
-  if (error instanceof ApiError) {
-    const fallback = error.message || '操作未完成，请稍后重试';
-    return (error.serverMessage && safeBusinessMessage(error.serverMessage, fallback)) || fallback;
-  }
-  if (error instanceof Error && error.message) return safeBusinessMessage(error.message, '操作未完成，请稍后重试');
-  return '操作未完成，请稍后重试';
+export function printErrorPresentation(error: unknown): ErrorPresentation {
+  return presentationFor(friendlyError(error));
 }
 
-/** 502 PRINT_JOB_FAILED 等错误会带回已落库的任务编号，供失败后到打印记录重试。 */
+export function printErrorText(error: unknown): string {
+  return printErrorPresentation(error).message;
+}
+
+/** 502 PRINT_JOB_FAILED 等错误会带回已落库的任务编号，供失败后到打印记录核对。 */
 export function errorJobId(error: unknown): string | null {
   if (!(error instanceof ApiError)) return null;
   const data = error.data;

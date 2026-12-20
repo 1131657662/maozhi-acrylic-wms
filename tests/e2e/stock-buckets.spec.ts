@@ -218,7 +218,7 @@ test('件重桶层错误/无桶状态：请求失败可重试，空范围显示�
     }),
   );
   await page.goto('/stock?layer=bucket');
-  await expect(page.getByText('系统出错了，已记录')).toBeVisible();
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
   await expect(page.getByTestId('stock-bucket-table')).toHaveCount(0);
   failing = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();

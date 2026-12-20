@@ -132,7 +132,9 @@ test('库存切换页签：候选来源提示、空态与错误态，1440/1280 �
     }),
   );
   await filterCells(page, cell.productName);
-  await expect(page.getByText('服务暂时不可用，请稍后重试', { exact: true })).toBeVisible();
+  // R1/F25：读请求 503 是“读取失败/服务暂时不可用”，原因提示已显示内容可能不是最新。
+  await expect(page.getByText('服务暂时不可用', { exact: true })).toBeVisible();
+  await expect(page.getByText(/服务暂时不可用，请稍后重试；已显示内容可能不是最新。/)).toBeVisible();
   await page.unroute('**/api/v1/stock/bucket-switch/cells**');
   await page
     .getByRole('button', { name: /重\s*试/ })
