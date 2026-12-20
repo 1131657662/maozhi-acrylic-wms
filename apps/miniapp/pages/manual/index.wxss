@@ -80,3 +80,45 @@
   padding: var(--space-5) 0;
   border-top: var(--border-width) solid var(--color-border-soft);
 }
+
+/* 320×568（windowHeight 约 500）：只收紧短屏卡片内边距/行距，保留全部信息、输入与 44px 触控；390 不回归。 */
+@media (max-height: 620px) {
+  .ops-head {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .ops-head .mt-8 {
+    margin-top: var(--space-1);
+  }
+
+  .manual-card {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .manual-card .mt-8 {
+    margin-top: 0;
+  }
+
+  .barcode-input-wrap {
+    margin-bottom: var(--space-2);
+  }
+
+  .ops-card {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .ops-card .mt-8 {
+    margin-top: var(--space-1);
+  }
+
+  .ops-card .mt-4 {
+    margin-top: var(--space-1);
+  }
+
+  .ops-card .recent-row {
+    padding: 0;
+  }
+}

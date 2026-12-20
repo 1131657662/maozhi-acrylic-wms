@@ -404,7 +404,7 @@ async function runReconfirmFlow({ pagePath, options, reviewMode = false, trigger
   assert.equal(server.writes.length, 1, `${pagePath}: 首次写只发旧趟请求`);
   assert.match(server.writes[0].url, /s1/, `${pagePath}: 首次写原会话`);
   assert.ok(getPendingAction(), `${pagePath}: 409 保留 pending`);
-  assert.match(page.data.contextChanged, /原作业趟次已变化/);
+  assert.match(page.data.contextChanged, /原趟已变化/);
   assert.match(page.data.contextChanged, /第 3 趟 · 车号 沪B22222/);
   assert.equal(page.data.latestSite.tripLabel, '第 3 趟', `${pagePath}: latestSite 取 activeTrip 趟号`);
   assert.equal(page.data.latestSite.vehicleNo, '沪B22222', `${pagePath}: latestSite 取 activeTrip 车号`);
@@ -474,7 +474,7 @@ test('F01/F02 扫码页：409→原账号显式解除→reconfirm 以活动趟 P
       assert.equal(p.data.error, '');
       assert.equal(p.data.actionError, '');
       assert.equal(p.data.result.tone, 'success');
-      assert.equal(p.data.result.title, '已登记一包');
+      assert.equal(p.data.result.title, '已登记');
       const post = srv.writes[srv.writes.length - 1];
       assert.equal(post.url.includes('/s2/items'), true);
       assert.equal(post.data.barcode, '0099zZ');

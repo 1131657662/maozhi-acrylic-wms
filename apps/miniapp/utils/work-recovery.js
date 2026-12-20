@@ -80,7 +80,7 @@ function classifySaveOperations(action, list) {
     list.session.id &&
     String(list.session.id) !== String(action.sessionId)
   ) {
-    return { state: 'conflict', item: null, message: '作业清单已切换到其他作业次，请刷新核对' };
+    return { state: 'conflict', item: null, message: '本趟记录已切换到其他趟，请刷新核对' };
   }
   let applied = 0;
   for (const op of ops) {
@@ -106,7 +106,7 @@ function classifySaveOperations(action, list) {
     if (op.type === 'remove') {
       const target = items.find((item) => item && item.id === op.itemId) || null;
       if (!target) {
-        return { state: 'conflict', item: null, message: '待撤回记录不在当前作业次，请刷新清单核对' };
+        return { state: 'conflict', item: null, message: '要撤回的记录不在当前本趟，请刷新本行记录核对' };
       }
       if (target.status === 'revoked') {
         applied += 1;
@@ -124,7 +124,7 @@ function classifySaveOperations(action, list) {
     if (op.type === 'replace') {
       const oldItem = items.find((item) => item && item.id === op.itemId) || null;
       if (!oldItem) {
-        return { state: 'conflict', item: null, message: '原记录不在当前作业次，请刷新清单核对' };
+        return { state: 'conflict', item: null, message: '原记录不在当前本趟，请刷新本行记录核对' };
       }
       const newItem = findItemByClientKey(items, op.item && op.item.clientKey);
       if (oldItem.status === 'replaced') {
@@ -163,7 +163,7 @@ function verifyActionFromList(action, list) {
   const items = list && Array.isArray(list.items) ? list.items : [];
   if (action.type === 'revoke') {
     const target = items.find((item) => item && item.id === action.itemId) || null;
-    if (!target) return { state: 'conflict', item: null, message: '目标作业项不在当前作业次，请刷新清单核对' };
+    if (!target) return { state: 'conflict', item: null, message: '目标记录不在当前本趟，请刷新本行记录核对' };
     if (target.status === 'revoked' || target.status === 'replaced') {
       return { state: 'resolved', item: target };
     }
@@ -171,7 +171,7 @@ function verifyActionFromList(action, list) {
   }
   if (action.type === 'replace') {
     const oldItem = items.find((item) => item && item.id === action.itemId) || null;
-    if (!oldItem) return { state: 'conflict', item: null, message: '原作业项不在当前作业次，请刷新清单核对' };
+    if (!oldItem) return { state: 'conflict', item: null, message: '原记录不在当前本趟，请刷新本行记录核对' };
     const key = action.clientKey || (action.body && action.body.item && action.body.item.clientKey);
     const newItem = findItemByClientKey(items, key);
     if (oldItem.status === 'replaced') {
@@ -201,13 +201,13 @@ function verifyActionFromList(action, list) {
 
 function actionTypeLabel(action) {
   const labels = {
-    createSession: '创建作业次',
-    addItem: '新增作业项',
-    revoke: '撤回作业项',
+    createSession: '开始本趟作业',
+    addItem: '新增一条记录',
+    revoke: '撤回一条记录',
     replace: '换包替换',
     saveWorkList: '选件重数量调整',
   };
-  return (action && labels[action.type]) || '未确认作业请求';
+  return (action && labels[action.type]) || '未确认的操作';
 }
 
 function describePendingAction(action) {

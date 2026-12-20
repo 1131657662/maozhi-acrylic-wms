@@ -693,7 +693,7 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
       assert.equal(data.error, '');
       assert.equal(data.buckets.length, 2);
       assert.equal(data.buckets[0].availablePieces, 3);
-      assert.equal(data.buckets[0].pieceWeightText, '25 kg');
+      assert.equal(data.buckets[0].pieceWeightText, '25.0 千克');
       assert.equal(data.context.customerName, '收货方甲');
       assert.equal(data.context.vehicleNo, '沪A12345');
       assert.equal(data.context.ownerName, '来货方甲');
@@ -740,7 +740,7 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
     { pagePath: 'pages/inbound-detail/index', options: { id: 'in-1' }, check: (data) => {
       assert.equal(data.error, '');
       assert.equal(data.receipt.receiptNo, 'IN-001');
-      assert.equal(data.receipt.lines[0].pieceWeightsText, '25 kg、25.3 kg');
+      assert.equal(data.receipt.lines[0].pieceWeightsText, '25.0 千克、25.3 千克');
     } },
     { pagePath: 'pages/history/index', options: {}, check: (data) => {
       assert.equal(data.error, '');
@@ -797,7 +797,7 @@ test('详情行选择导航与选件重分组/逐包加一交互', async () => {
   assert.equal(bucket.data.groups[1].gradeText, 'B');
   const firstRow = bucket.data.groups[0].rows[0];
   const secondRow = bucket.data.groups[1].rows[0];
-  assert.equal(firstRow.pieceWeightText, '25 kg');
+  assert.equal(firstRow.pieceWeightText, '25.0 千克');
   assert.equal(firstRow.selectedPieces, 2);
   assert.equal(firstRow.canMinus, true);
   assert.equal(secondRow.selectedPieces, 0);
@@ -811,7 +811,7 @@ test('详情行选择导航与选件重分组/逐包加一交互', async () => {
   assert.equal(plusPost.data.entryMethod, 'select');
   assert.equal(plusPost.data.pieceCount, 1);
   assert.deepEqual(plusPost.data.bucket, { batchId: 'batch-2', grade: 'B', pieceWeightGrams: 25000 });
-  assert.equal(bucket.data.result.title, '已登记一包');
+  assert.equal(bucket.data.result.title, '已登记');
 });
 
 test('复核页换包：选件重项跳转实际桶替换，条码项打开弹层并保留输入', async () => {
@@ -853,7 +853,7 @@ test('手输页提交成功：保留条码原文提交，成功后清空输入�
   await flush(20);
   assert.equal(page.data.submitting, false);
   assert.equal(page.data.actionError, '');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   assert.equal(page.data.barcode, '');
   const post = env.calls.find((call) => call.kind === 'request' && call.method === 'POST' && call.url.endsWith('/items'));
   assert.ok(post);
@@ -942,7 +942,7 @@ test('手输页结果未知：不显示成功/不清空输入；核对清单命�
   assert.equal(page.data.unknown, false);
   assert.equal(page.data.pendingNotice, null);
   assert.equal(page.data.barcode, '');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   const postsAfter = env.calls.filter((call) => call.kind === 'request' && call.method === 'POST' && call.url.endsWith('/items')).length;
   assert.equal(postsAfter, 1);
 });
@@ -977,7 +977,7 @@ test('选件重页加一包：POST items 使用实际桶 batchId/grade/pieceWeig
   assert.equal('newAttempt' in post.data, false);
   assert.equal(post.data.unitWeightGrams, post.data.bucket.pieceWeightGrams);
   assert.equal(post.header['Idempotency-Key'], post.data.clientKey);
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
 });
 
 test('F-02 入库单据列表保留 id 与多条记录，点击可跳转入库详情', async () => {
@@ -1807,7 +1807,7 @@ test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、�
       assert.match(firstWrite.url, /expectedTripVehicleNo=%E6%B2%AAA12345/);
     }
 
-    assert.match(page.data.contextChanged, /原作业趟次已变化/, variant.name);
+    assert.match(page.data.contextChanged, /原趟已变化/, variant.name);
     assert.match(page.data.contextChanged, /重新确认/, variant.name);
     assert.match(page.data.contextChanged, new RegExp(variant.expectedMessagePart), variant.name);
     assert.equal(page.data.latestSite.vehicleNo, variant.expectedLatestVehicle, variant.name);
@@ -1841,7 +1841,7 @@ test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、�
       assert.deepEqual(writes[1].data, firstWrite.data, variant.name);
     }
     assert.equal(JSON.stringify(getPendingAction()), heldBefore, variant.name);
-    assert.match(page.data.contextChanged, /原作业趟次已变化/, variant.name);
+    assert.match(page.data.contextChanged, /原趟已变化/, variant.name);
     assert.equal(
       allRequests.some((r) => /\/work-sessions$/.test(r.url)),
       false,

@@ -173,7 +173,7 @@ function describeContextChange(frozen, latestWorkList) {
       if (latest && latest.tripNo) {
         const statusText =
           latest.status === 'closed' ? '已关闭' : latest.status === 'open' ? '进行中' : '状态待确认';
-        after = `当前没有活动趟（最近作业次：第 ${latest.tripNo} 趟，${statusText}）`;
+        after = `当前没有活动趟（最近一趟：第 ${latest.tripNo} 趟，${statusText}）`;
       }
     }
   } else if (session) {
@@ -189,8 +189,8 @@ function describeContextChange(frozen, latestWorkList) {
     before,
     after,
     message:
-      `原作业趟次已变化：进入本页时为 ${before}，服务端当前为 ${after}。` +
-      '请核对最新车号、收货方后重新确认；系统不会把原请求自动改挂新趟，原待确认请求仍保留在原会话/原趟。',
+      `原趟已变化：进入本页时为 ${before}，当前现场为 ${after}。` +
+      '请核对最新车号、收货方后重新确认；系统不会把上一笔未确认操作自动改挂新趟，上一笔记录仍保留在原趟。',
   };
 }
 

@@ -97,11 +97,20 @@ Page({
       this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
       return Promise.resolve();
     }
-    return api
-      .listOrders({ page: 1, pageSize: REQUEST.outboundPageSize, vehicle })
-      .then((result) => {
+    const pageSize = REQUEST.outboundPageSize;
+    const collected = [];
+    const fetchPage = (page, expectedPages) =>
+      api.listOrders({ page, pageSize, vehicle }).then((result) => {
         const items = result && Array.isArray(result.items) ? result.items : [];
-        const candidates = items
+        items.forEach((order) => collected.push(order));
+        const total = result && Number.isFinite(Number(result.total)) ? Number(result.total) : items.length;
+        const pages = expectedPages || Math.max(1, Math.ceil(total / pageSize));
+        if (items.length === 0 || page >= pages) return collected;
+        return fetchPage(page + 1, pages);
+      });
+    return fetchPage(1)
+      .then((orders) => {
+        const candidates = orders
           .filter(
             (order) =>
               order &&
@@ -261,7 +270,7 @@ Page({
     if (!this._frozen || !this._frozen.sessionId) {
       this.setData({
         actionError:
-          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+          this.data.contextChanged || '当前没有可用的进行中本趟，请先重新读取并按当前现场确认后再操作',
         actionErrorCode: 'WORK_CONTEXT_MISSING',
       });
       return;
@@ -312,7 +321,7 @@ Page({
     try {
       const frozen = this._frozen;
       if (!frozen || !frozen.sessionId) {
-        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得本页作业身份，请刷新现场信息后重试');
+        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得本页当前本趟信息，请刷新现场信息后重试');
       }
       if (
         !this._draft ||
@@ -377,7 +386,7 @@ Page({
       latestList = null;
     }
     const info = describeContextChange(this._frozen, latestList);
-    const message = latestList ? info.message : (error && error.message) || info.message;
+    const message = latestList ? info.message : '原趟已变化，请核对当前现场后重新确认。';
     const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
     this.setData(
       Object.assign(
@@ -393,7 +402,7 @@ Page({
         pendingView(),
       ),
     );
-    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+    wx.showToast({ title: '原趟已变化，请核对后重新确认', icon: 'none' });
   },
 
   async reconfirmContext() {

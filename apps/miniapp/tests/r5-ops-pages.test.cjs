@@ -383,7 +383,15 @@ function createServer(options = {}) {
     }
     if (/\/outbound(\?|$)/.test(url) && method === 'GET') {
       const orders = state.vehicleOrders;
-      reply({ items: orders, total: orders.length, page: 1, pageSize: 10 });
+      const query = url.split('?')[1] || '';
+      const param = (name, fallback) => {
+        const found = new RegExp(`(?:^|&)${name}=([^&]*)`).exec(query);
+        return found ? decodeURIComponent(found[1]) : fallback;
+      };
+      const page = Math.max(1, Number(param('page', 1)) || 1);
+      const pageSize = Math.max(1, Number(param('pageSize', 10)) || 10);
+      const start = (page - 1) * pageSize;
+      reply({ items: orders.slice(start, start + pageSize), total: orders.length, page, pageSize });
       return { abort() {} };
     }
 
@@ -644,8 +652,8 @@ test('R5 扫码：真实扫码成功即直接登记一包（原 key/guard）；�
   assert.equal(page.data.progress.registeredWeightText, '1.3553 吨');
   assert.deepEqual(page.data.recentBarcodes.map((b) => b.barcode), ['021A0030617', '022A0020617', '019B0004346']);
   assert.deepEqual(page.data.recentBarcodes.map((b) => b.sourceLabel), ['手输', '手输', '扫码']);
-  assert.equal(page.data.recentBarcodes[0].pieceWeightText, '25 kg');
-  assert.equal(page.data.recentBarcodes[1].pieceWeightText, '25.3 kg');
+  assert.equal(page.data.recentBarcodes[0].pieceWeightText, '25.0 千克');
+  assert.equal(page.data.recentBarcodes[1].pieceWeightText, '25.3 千克');
 
   // 扫码成功 → 同一次动作直接登记一包（没有第二确认按钮/第二主操作）。
   env.wx.scanCode = (opts) => {
@@ -665,14 +673,14 @@ test('R5 扫码：真实扫码成功即直接登记一包（原 key/guard）；�
   assert.equal(body.expectedTripVehicleNo, '浙B·61752');
   assert.equal(addPosts[0].header['Idempotency-Key'], body.clientKey);
   assert.equal(page.data.actionError, '');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   assert.equal(page.data.submitting, false);
   assert.equal(page.data.scanning, false);
   assert.equal(page.data.barcode, '');
   assert.equal(page.data.progress.registeredPackages, 8);
   assert.deepEqual(page.data.recentBarcodes.map((b) => b.barcode), ['0012aB', '021A0030617', '022A0020617']);
   assert.equal(page.data.recentBarcodes[0].sourceLabel, '扫码');
-  assert.equal(page.data.recentBarcodes[0].pieceWeightText, '25 kg');
+  assert.equal(page.data.recentBarcodes[0].pieceWeightText, '25.0 千克');
 
   // 取消：就地提示，不发写请求，进度/最近码不变，可继续重扫或手输。
   env.wx.scanCode = (opts) => {
@@ -712,7 +720,7 @@ test('R5 扫码：真实扫码成功即直接登记一包（原 key/guard）；�
   };
   await page.scan();
   await flush(100);
-  assert.match(page.data.actionError, /该条码已在本次作业清单中/);
+  assert.match(page.data.actionError, /该条码已在本趟记录中/);
   assert.equal(page.data.unknown, false);
   assert.equal(page.data.progress.registeredPackages, 8);
   assert.equal(getPendingAction(), null);
@@ -743,7 +751,7 @@ test('R5 手输：保留前导零/大小写；成功后清空输入留原行可�
   assert.equal(first[0].data.entryMethod, 'manual');
   assert.equal(first[0].data.pieceCount, 1);
   assert.equal(page.data.barcode, '', '成功后清空输入，留在原行继续');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   assert.equal(page.data.actionError, '');
   assert.equal(page.data.progress.registeredPackages, 8);
   assert.deepEqual(page.data.recentBarcodes.map((b) => b.barcode), ['0000LEAD', '021A0030617', '022A0020617']);
@@ -847,10 +855,10 @@ test('R5 选件重分组与搜索：批号→等级→具体件重；同重跨�
   const b1a = groups[0];
   assert.equal(b1a.stockPieces, 40);
   assert.equal(b1a.selectedPieces, 3);
-  assert.equal(b1a.selectedText, '已选 3 包');
-  assert.equal(b1a.subtitle, '等级 A · 库存 40 包');
+  assert.equal(b1a.selectedText, '已选 3 件');
+  assert.equal(b1a.subtitle, '等级 A · 库存 40 件');
   assert.equal(b1a.expanded, true, '有已选的组默认展开');
-  assert.deepEqual(b1a.rows.map((r) => [r.pieceWeightText, r.stockPieces, r.selectedPieces]), [['320 kg', 30, 3], ['325 kg', 10, 0]]);
+  assert.deepEqual(b1a.rows.map((r) => [r.pieceWeightText, r.stockPieces, r.selectedPieces]), [['320.0 千克', 30, 3], ['325.0 千克', 10, 0]]);
   const b2a = groups[1];
   assert.equal(b2a.selectedPieces, 0);
   assert.equal(b2a.expanded, false);
@@ -898,7 +906,7 @@ test('R5 选件重分组与搜索：批号→等级→具体件重；同重跨�
   await page.plusBucket({ currentTarget: { dataset: { key: b2aKey } } });
   await flush(120);
   assert.equal(page.data.actionError, '');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   assert.equal(findRow(page, b2aKey).selectedPieces, 1);
   assert.equal(findRow(page, rowKey(page, 'B1', 'A', 320000)).selectedPieces, 3);
   assert.equal(findRow(page, rowKey(page, 'B2', 'B', 320000)).selectedPieces, 1);
@@ -938,7 +946,7 @@ test('R5 选件重减一包：最新有效项撤回/多包 replace；单次 save
   assert.equal(page.data.groups[0].selectedPieces, 2);
   assert.equal(findRow(page, rowKey(page, 'B2', 'B', 320000)).selectedPieces, 1, '其他桶不受影响');
   assert.equal(page.data.progress.registeredPackages, 6);
-  assert.equal(page.data.result.title, '已减 1 包');
+  assert.equal(page.data.result.title, '已撤回 1 件');
   assert.equal(getPendingAction(), null);
   assert.equal(server.state.session.version, 1);
   const removed = server.state.items.find((item) => item.id === 'sel-b1-3');
@@ -1003,7 +1011,7 @@ test('R5 选件重点数字填总包数：3→8→+1=9（一次原子 save 5 个
   assert.equal(page.data.totalEditor.value, '3');
   assert.equal(page.data.totalEditor.batchNoText, 'B1');
   assert.equal(page.data.totalEditor.gradeText, 'A');
-  assert.equal(page.data.totalEditor.pieceWeightText, '320 kg');
+  assert.equal(page.data.totalEditor.pieceWeightText, '320.0 千克');
   assert.equal(page.data.totalEditor.maxPieces, 30);
   page.totalInput({ detail: '8' });
   assert.equal(page.data.totalEditor.value, '8');
@@ -1030,8 +1038,8 @@ test('R5 选件重点数字填总包数：3→8→+1=9（一次原子 save 5 个
   assert.equal(body.expectedTripId, 'trip-1');
   assert.equal(findRow(page, key).selectedPieces, 8);
   assert.equal(page.data.groups[0].selectedPieces, 8);
-  assert.equal(page.data.groups[0].selectedText, '已选 8 包');
-  assert.equal(page.data.result.title, '已调整为 8 包');
+  assert.equal(page.data.groups[0].selectedText, '已选 8 件');
+  assert.equal(page.data.result.title, '已调整为 8 件');
   assert.equal(server.state.session.version, 1);
   // 同重 320kg 的 B2/A、B2/B 与未分批仍各自独立。
   assert.equal(findRow(page, rowKey(page, 'B2', 'A', 320000)).selectedPieces, 0);
@@ -1057,10 +1065,10 @@ test('R5 选件重点数字填总包数：3→8→+1=9（一次原子 save 5 个
   await page.confirmTotal();
   await flush(30);
   assert.equal(page.data.totalEditor.show, true);
-  assert.equal(page.data.totalEditor.error, '本组库存只有 8 包，最多可选 8 包');
+  assert.equal(page.data.totalEditor.error, '本组库存只有 8 件，最多可选 8 件');
   page.totalInput({ detail: 'abc' });
   await page.confirmTotal();
-  assert.equal(page.data.totalEditor.error, '请输入不小于 0 的整数包数');
+  assert.equal(page.data.totalEditor.error, '请输入不小于 0 的整数件数');
   page.cancelTotal();
   assert.equal(page.data.totalEditor.show, false);
   assert.equal(requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST').length, savesBefore);
@@ -1080,7 +1088,7 @@ test('R5 选件重他人记录保护：非当前操作人须列操作人/件数/
   assert.match(modals[0].opts.content, /other_op/);
   assert.match(modals[0].opts.content, /1 件/);
   assert.ok(modals[0].opts.content.includes(formatDateTime('2026-12-20T01:00:00.000Z')));
-  assert.match(modals[0].opts.content, /减少 1 包/);
+  assert.match(modals[0].opts.content, /减少 1 件/);
   await modals[0].opts.success({ confirm: false });
   await flow;
   await flush(40);
@@ -1104,7 +1112,7 @@ test('R5 选件重他人记录保护：非当前操作人须列操作人/件数/
   assert.equal(target.status, 'revoked');
   assert.equal(target.recordedBy, 'other_op', '原记录操作人保留');
   assert.equal(target.endedBy, 'operator1', '本次调整操作人另记');
-  assert.equal(page.data.result.title, '已减 1 包');
+  assert.equal(page.data.result.title, '已撤回 1 件');
 
   // 无法确认操作人（记录缺操作人）→ 不弹确认、不发写请求、阻止并引导本行记录逐项核对。
   const unknownOwner = selectItem('sel-unknown-owner', 'batch-2', 'B', 320000, 1, '2026-12-20T01:00:00.000Z', '');
@@ -1135,7 +1143,7 @@ test('R5 选件重他人记录保护：非当前操作人须列操作人/件数/
   await flush(20);
   const totalModals = modalCalls(third.env);
   assert.equal(totalModals.length, 1);
-  assert.match(totalModals[0].opts.content, /调整为 0 包/);
+  assert.match(totalModals[0].opts.content, /调整为 0 件/);
   assert.match(totalModals[0].opts.content, /other_op/);
   await totalModals[0].opts.success({ confirm: false });
   await totalFlow;
@@ -1155,7 +1163,7 @@ test('R5 选件重 saveWorkList：409 版本冲突零变更提示核对不自动
   await page.minusBucket({ currentTarget: { dataset: { key } } });
   await flush(140);
   assert.equal(page.data.actionErrorCode, 'WORK_LIST_CONFLICT');
-  assert.match(page.data.actionError, /作业清单已被其他端修改，请刷新核对后再保存/);
+  assert.match(page.data.actionError, /本趟记录已发生变化，请刷新核对后再操作/);
   assert.equal(page.data.unknown, false);
   assert.equal(page.data.result, null);
   assert.equal(getPendingAction(), null, '明确 409 拒绝后不残留待确认写请求');
@@ -1168,7 +1176,7 @@ test('R5 选件重 saveWorkList：409 版本冲突零变更提示核对不自动
   await page.minusBucket({ currentTarget: { dataset: { key } } });
   await flush(140);
   assert.equal(page.data.actionError, '');
-  assert.equal(page.data.result.title, '已减 1 包');
+  assert.equal(page.data.result.title, '已撤回 1 件');
   assert.equal(findRow(page, key).selectedPieces, 2);
   assert.equal(server.state.session.version, 1);
 
@@ -1220,7 +1228,7 @@ test('R5 选件重 saveWorkList：409 版本冲突零变更提示核对不自动
   );
 });
 
-test('R5 本行记录：只当前单/趟/原行；有效/待核对/撤回替换历史明细；返回来源；撤回与换包沿用 R4 安全路径', async () => {
+test('R5 本行记录：只当前单/趟/原行；有效选件重按桶聚合、成员可展开；待核对/撤回替换历史明细；返回来源；条码撤回与换包沿用 R4 安全路径', async () => {
   const replacedOld = baseItem('replaced-old', {
     barcode: 'OLD-REPL',
     entryMethod: 'scan',
@@ -1255,17 +1263,49 @@ test('R5 本行记录：只当前单/趟/原行；有效/待核对/撤回替换�
   assert.equal(page.data.progress.registeredWeightGrams, 1380300);
   assert.equal(page.data.progress.hasPending, true);
   assert.match(page.data.progress.pendingText, /待核对 1 项/);
+
+  // G-03：有效选件重按桶聚合（批号+等级+单件重量相同），扫码/手输仍逐条码。
   const validIds = page.data.validItems.map((item) => item.id);
   assert.equal(validIds.includes('pending-1'), false);
   assert.equal(validIds.includes('revoked-1'), false);
   assert.equal(validIds.includes('replaced-old'), false);
   assert.equal(validIds.includes('line2-scan'), false);
   assert.equal(validIds.includes('old-session-item'), false);
-  assert.equal(validIds.includes('replaced-new'), true);
-  assert.equal(validIds.length, 8);
+  assert.equal(validIds.length, 6, '3 条条码有效项 + 2 个选件重桶组（B1/A 3 件、B2/B 1 件）');
+  assert.equal(page.data.validRawCount, 8, '聚合只在只读视图层，不合并服务端 8 条有效项');
+  const b1Group = page.data.validItems.find((item) => item.isGroup && item.batchNoText === 'B1');
+  assert.ok(b1Group, 'B1/A 320.0 千克 桶聚合存在');
+  assert.equal(b1Group.headline, '320.0 千克 × 3 件');
+  assert.equal(b1Group.detailText, '批号 B1 · 等级 A');
+  assert.equal(b1Group.quantityText, '3 件');
+  assert.equal(b1Group.weightText, '0.9600 吨');
+  assert.equal(b1Group.operatorText, '操作人 operator1');
+  assert.equal(b1Group.entryMethodLabel, '选件重');
+  assert.equal(b1Group.actionLabel, '撤回 1 件');
+  assert.deepEqual(b1Group.memberIds, ['sel-b1-3', 'sel-b1-2', 'sel-b1-1'], '成员按 recordedAt 逆序保留原记录 id');
+  assert.equal(b1Group.members.length, 3);
+  assert.equal(b1Group.members[0].operatorText, '操作人 operator1');
+  assert.equal(b1Group.members[0].quantityText, '1 件');
+  assert.equal(b1Group.members[0].recordedAtText, formatDateTime('2026-12-20T01:03:00.000Z'));
+  assert.equal(b1Group.expanded, false);
+  assert.match(b1Group.toggleLabel, /展开成员（3 条）/);
+  page.toggleMembers({ currentTarget: { dataset: { id: b1Group.id } } });
+  assert.equal(page.data.validItems.find((item) => item.id === b1Group.id).expanded, true);
+  assert.match(page.data.validItems.find((item) => item.id === b1Group.id).toggleLabel, /收起成员/);
+  page.toggleMembers({ currentTarget: { dataset: { id: b1Group.id } } });
+  assert.equal(page.data.validItems.find((item) => item.id === b1Group.id).expanded, false);
+  const b2bGroup = page.data.validItems.find((item) => item.isGroup && item.batchNoText === 'B2');
+  assert.equal(b2bGroup.headline, '320.0 千克 × 1 件');
+  assert.equal(b2bGroup.actionLabel, '撤回 1 件（整项）', '仅 1 件的桶本次为整项撤回并明示数量');
+  assert.deepEqual(b2bGroup.memberIds, ['sel-b2b-1']);
+  assert.equal(b2bGroup.members[0].operatorText, '操作人 other_op');
+
+  assert.equal(page.data.validItems.find((item) => item.id === 'replaced-new').headline, 'NEW-REPL');
+  assert.equal(page.data.validItems.some((item) => item.headline === '019B0004346'), true);
   assert.deepEqual(page.data.pendingItems.map((item) => item.id), ['pending-1']);
   assert.deepEqual(page.data.pendingItems[0].reviewReasons, ['订单计划行或商品已变更，待核对']);
   assert.equal(page.data.pendingItems[0].headline, '649B0004380');
+  assert.equal(page.data.pendingItems[0].quantityText, '1 件');
   assert.deepEqual(page.data.historyItems.map((item) => item.id).sort(), ['replaced-old', 'revoked-1']);
   const revokedView = page.data.historyItems.find((item) => item.id === 'revoked-1');
   assert.equal(revokedView.statusLabel, '已撤回');
@@ -1275,36 +1315,38 @@ test('R5 本行记录：只当前单/趟/原行；有效/待核对/撤回替换�
   assert.equal(replacedView.statusLabel, '已被替换');
   assert.match(replacedView.replacedByText, /NEW-REPL/);
   assert.match(replacedView.replacedByText, /1 件/);
+  assert.match(replacedView.replacedByText, /已由新记录替换/);
   const newView = page.data.validItems.find((item) => item.id === 'replaced-new');
   assert.match(newView.replacesText, /OLD-REPL/);
+  assert.match(newView.replacesText, /1 件/);
   const manualView = page.data.validItems.find((item) => item.id === 'manual-1');
   assert.equal(manualView.entryMethodLabel, '手输');
   assert.equal(manualView.sourceLabel, '小程序');
   assert.equal(manualView.headline, '022A0020617');
-  assert.equal(manualView.detailText, '单包 25.3 kg');
+  assert.equal(manualView.detailText, '单件 25.3 千克');
   assert.equal(manualView.quantityText, '1 件');
   assert.equal(manualView.weightText, '0.0253 吨');
   assert.equal(manualView.operatorText, '操作人 operator1');
   assert.equal(manualView.recordedAtText, formatDateTime('2026-12-20T01:05:00.000Z'));
+  assert.equal(manualView.actionLabel, '撤回 1 件（整项）');
   assert.equal(manualView.canRevoke, true);
   assert.equal(manualView.canReplace, true);
-  const selectView = page.data.validItems.find((item) => item.id === 'sel-b1-1');
-  assert.equal(selectView.entryMethodLabel, '选件重');
-  assert.equal(selectView.headline, 'B1 · A · 320 kg');
-  assert.equal(selectView.detailText, '批号 B1 · 等级 A · 件重 320 kg');
-  assert.equal(selectView.weightText, '0.3200 吨');
-  assert.equal(selectView.operatorText, '操作人 operator1');
+  assert.equal(page.data.context.unit, '件');
   page.goBack();
   assert.equal(env.calls.filter((c) => c.kind === 'navigateBack').length, 1);
 
-  // 撤回此包：二次确认 → R4 revoke（原 key/guard）→ 归入历史，进度更新。
+  // 条码项整项撤回 1 件（G-02 确认上下文含收货方/单号/原行次/方法/条码/数量/重量）：二次确认 → R4 revoke（原 key/guard）→ 归入历史，进度更新。
   page.revokeItem({ currentTarget: { dataset: { id: 'manual-1' } } });
   await flush(10);
   let modals = modalCalls(env);
   assert.equal(modals.length, 1);
-  assert.equal(modals[0].opts.title, '撤回本包');
-  assert.match(modals[0].opts.content, /022A0020617/);
-  assert.match(modals[0].opts.content, /1 件/);
+  assert.equal(modals[0].opts.title, '撤回 1 件');
+  assert.match(modals[0].opts.content, /收货方甲 · OUT-001 · 第 1 行/);
+  assert.match(modals[0].opts.content, /手输 · 条码 022A0020617 · 单件 25.3 千克/);
+  assert.match(modals[0].opts.content, /1 件 · 0\.0253 吨/);
+  assert.match(modals[0].opts.content, /本次整项撤回：整项数量 1 件/);
+  assert.match(modals[0].opts.content, /取消不改变任何记录/);
+  assert.equal(modals[0].opts.confirmText, '确认撤回');
   await modals[0].opts.success({ confirm: true });
   await flush(140);
   const deletes = requestsOf(server, /\/work-sessions\/sess-1\/items\/manual-1\?/, 'DELETE');
@@ -1315,15 +1357,25 @@ test('R5 本行记录：只当前单/趟/原行；有效/待核对/撤回替换�
   assert.equal(page.data.historyItems.some((item) => item.id === 'manual-1'), true);
   assert.equal(page.data.progress.registeredPackages, 7);
   assert.equal(page.data.busyItemId, '');
-  assert.equal(env.calls.filter((c) => c.kind === 'toast').pop().opts.title, '已撤回本包');
+  assert.equal(env.calls.filter((c) => c.kind === 'toast').pop().opts.title, '已撤回 1 件');
+  assert.equal(page.data.result.title, '已撤回 1 件');
   assert.equal(getPendingAction(), null);
 
-  // 换包：选件重项跳转 bucket replaceMode（R4 原参数）；条码项走本页换包弹层。
+  // 换包：选件重成员跳转 bucket replaceMode（R4 原参数）；条码项走本页换包弹层（含收货方/单号/原行次/方法/条码/数量）。
   page.openReplace({ currentTarget: { dataset: { id: 'sel-b1-1' } } });
   const nav = env.calls.filter((c) => c.kind === 'navigateTo').pop();
   assert.equal(nav.opts.url, '/pages/bucket/index?orderId=order-1&lineId=line-1&replaceItemId=sel-b1-1&sessionId=sess-1');
   page.openReplace({ currentTarget: { dataset: { id: 'scan-1' } } });
   assert.equal(page.data.replaceDialog.show, true);
+  assert.equal(page.data.replaceDialog.customerName, '收货方甲');
+  assert.equal(page.data.replaceDialog.orderNo, 'OUT-001');
+  assert.equal(page.data.replaceDialog.lineNo, 1);
+  assert.equal(page.data.replaceDialog.lineLabel, '第 1 行');
+  assert.equal(page.data.replaceDialog.methodLabel, '扫码');
+  assert.equal(page.data.replaceDialog.oldBarcode, '019B0004346');
+  assert.equal(page.data.replaceDialog.oldDetailText, '单件 25.0 千克');
+  assert.equal(page.data.replaceDialog.oldQuantityText, '1 件');
+  assert.equal(page.data.replaceDialog.oldWeightText, '0.0250 吨');
   page.replaceBarcodeChanged({ detail: '0099zZ' });
   page.replaceReasonChanged({ detail: '错扫换包' });
   assert.equal(page.data.replaceDialog.barcode, '0099zZ');
@@ -1345,7 +1397,7 @@ test('R5 本行记录：只当前单/趟/原行；有效/待核对/撤回替换�
   assert.equal(page.data.historyItems.some((item) => item.id === 'scan-1'), true);
   const oldScan = page.data.historyItems.find((item) => item.id === 'scan-1');
   assert.match(oldScan.replacedByText, /0099zZ/);
-  assert.equal(page.data.progress.registeredPackages, 7, '换包 1→1 不改变本行有效包数');
+  assert.equal(page.data.progress.registeredPackages, 7, '换包 1→1 不改变本行有效件数');
   assert.equal(env.calls.filter((c) => c.kind === 'toast').pop().opts.title, '换包已登记，原记录保留为历史');
 
   // 返回来源标签：detail/manual/bucket（放在最后，避免覆盖前面页面使用的全局 wx 替身）。
@@ -1522,7 +1574,8 @@ test('R5 当前趟展示口径（页面）：Web 部分确认后 activeTrip=null
   assert.deepEqual(record.page.data.validItems, []);
   assert.deepEqual(record.page.data.pendingItems, []);
   assert.deepEqual(record.page.data.historyItems, []);
-  assert.equal(record.page.data.validCount, undefined);
+  assert.equal(record.page.data.validCount, 0);
+  assert.equal(record.page.data.validRawCount, 0);
   assert.equal(recordServer.state.requests.some((r) => r.method !== 'GET'), false);
 });
 
@@ -1558,7 +1611,7 @@ test('R5 当前趟展示口径（frozen 恢复保留 R4）：页面已冻结原�
   assert.equal(manual.page.data.progress.registeredPackages, 7);
   assert.equal(manual.page.data.recentBarcodes.length, 3);
 
-  // 选件重：frozen 已选/进度保留（旧趟已选 3 包仍显示为原冻趟，不是当前活动趟）。
+  // 选件重：frozen 已选/进度保留（旧趟已选 3 件仍显示为原冻趟，不是当前活动趟）。
   const bucketServer = createServer();
   const bucket = setupPage('pages/bucket/index', bucketServer, { orderId: 'order-1', lineId: 'line-1' });
   await flush(140);
@@ -1570,7 +1623,7 @@ test('R5 当前趟展示口径（frozen 恢复保留 R4）：页面已冻结原�
   await bucket.page.load(true);
   await flush(140);
   assert.equal(bucket.page._frozen.sessionId, 'sess-1');
-  assert.match(bucket.page.data.contextChanged, /原作业趟次已变化/, '仍提示原趟已变化供重新确认');
+    assert.match(bucket.page.data.contextChanged, /原趟已变化/, '仍提示原趟已变化供重新确认');
   assert.equal(findRow(bucket.page, bucketKey).selectedPieces, 3, 'frozen 恢复场景保留 R4 原选件重显示');
   assert.equal(bucket.page.data.progress.registeredPackages, 7);
   assert.equal(bucket.page.data.latestSite.tripLabel, '当前没有活动趟');
@@ -1581,7 +1634,8 @@ test('R5 当前趟展示口径（frozen 恢复保留 R4）：页面已冻结原�
   await flush(140);
   assert.equal(record.page._frozen.sessionId, 'sess-1');
   assert.equal(record.page.data.hasCurrentSession, true);
-  assert.equal(record.page.data.validItems.length, 7);
+  assert.equal(record.page.data.validItems.length, 5, '有效选件重聚合为 2 个桶组 + 3 条条码');
+  assert.equal(record.page.data.validRawCount, 7);
   assert.equal(record.page.data.pendingItems.length, 1);
   assert.equal(record.page.data.historyItems.length, 1);
   assert.equal(record.page.data.progress.registeredPackages, 7);
@@ -1590,7 +1644,8 @@ test('R5 当前趟展示口径（frozen 恢复保留 R4）：页面已冻结原�
   await flush(140);
   assert.equal(record.page._frozen.sessionId, 'sess-1');
   assert.equal(record.page.data.hasCurrentSession, true, 'frozen 仍为可展示的原趟');
-  assert.equal(record.page.data.validItems.length, 7);
+  assert.equal(record.page.data.validItems.length, 5);
+  assert.equal(record.page.data.validRawCount, 7);
   assert.equal(record.page.data.pendingItems.length, 1);
   assert.equal(record.page.data.historyItems.length, 1);
   assert.equal(record.page.data.progress.registeredPackages, 7);
@@ -1622,7 +1677,8 @@ test('R5 当前趟纯函数口径：仅 activeTrip 存在且 sessionMatchesActiv
   assert.equal(activeOps.recentBarcodes.length, 3);
   const activeRecord = opsPresent.presentLineRecordView(order, lineId, active, { frozen: null, site: { customerName: '收货方甲', vehicleNo: '浙B·61752', ownerName: '来货方甲', warehouseName: '上海一号仓', tripLabel: '第 1 趟' } });
   assert.equal(activeRecord.hasCurrentSession, true);
-  assert.equal(activeRecord.validItems.length, 7);
+  assert.equal(activeRecord.validItems.length, 5);
+  assert.equal(activeRecord.validRawCount, 7);
   assert.equal(activeRecord.pendingItems.length, 1);
   assert.equal(activeRecord.historyItems.length, 1);
 
@@ -1676,8 +1732,688 @@ test('R5 当前趟纯函数口径：仅 activeTrip 存在且 sessionMatchesActiv
   assert.equal(frozenOps.recentBarcodes.length, 3);
   const frozenRecord = opsPresent.presentLineRecordView(order, lineId, closed, { frozen, site });
   assert.equal(frozenRecord.hasCurrentSession, true);
-  assert.equal(frozenRecord.validItems.length, 7);
+  assert.equal(frozenRecord.validItems.length, 5);
+  assert.equal(frozenRecord.validRawCount, 7);
   assert.equal(frozenRecord.pendingItems.length, 1);
   assert.equal(frozenRecord.historyItems.length, 1);
   assert.equal(opsPresent.currentSessionItems(closed, null).length, 0, '同一 closed 清单在非 frozen 下不显示');
+});
+
+// ============================================================================
+// R6 现场四页整改（G-01/G-02/G-03/G-04/G-06/G-08、D-01/D-03/D-05）定向测试
+// ============================================================================
+
+test('R6 G-01/G-02/G-03 本行记录：同桶聚合、展开成员、2件→1件→0件逐件撤回、整项明示数量、确认上下文完整、保留原项/替换链/操作人/时间、不误伤其他桶/行/趟/待核对/历史', async () => {
+  const m2 = selectItem('m2', 'batch-1', 'A', 320000, 2, '2026-12-20T01:00:00.000Z', 'operator1');
+  const m1 = selectItem('m1', 'batch-1', 'A', 320000, 1, '2026-12-20T00:55:00.000Z', 'operator1');
+  const other = selectItem('other', 'batch-2', 'B', 320000, 1, '2026-12-20T01:05:00.000Z', 'operator1');
+  const pend = selectItem('pend', 'batch-1', 'A', 320000, 1, '2026-12-20T01:06:00.000Z', 'operator1');
+  pend.reviewStatus = 'pending';
+  pend.reviewReasons = ['line_changed'];
+  const old = selectItem('old', 'batch-1', 'A', 320000, 5, '2026-12-20T00:40:00.000Z', 'operator1');
+  old.sessionId = 'sess-old';
+  const rev = selectItem('rev', 'batch-1', 'A', 320000, 3, '2026-12-20T00:45:00.000Z', 'operator1');
+  rev.status = 'revoked';
+  rev.endedBy = 'operator1';
+  rev.endedAt = '2026-12-20T00:46:00.000Z';
+  rev.revokeReason = '错选撤回';
+  const l2 = baseItem('l2-scan', {
+    lineId: 'line-2',
+    lineNo: 2,
+    productCode: 'P2',
+    productName: '腈纶长丝',
+    productModel: 'DTY 150D',
+    barcode: 'LINE2-BAR',
+    entryMethod: 'scan',
+    recordedAt: '2026-12-20T01:07:00.000Z',
+  });
+  const server = createServer({ items: [m2, m1, other, pend, old, rev, l2] });
+  const { env, page } = setupPage('pages/line-record/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-1',
+    from: 'bucket',
+  });
+  await flush(140);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.context.customerName, '收货方甲');
+  assert.equal(page.data.context.orderNo, 'OUT-001');
+  assert.equal(page.data.context.lineLabel, '第 1 行');
+  assert.equal(page.data.validRawCount, 3, '只计当前趟/当前原行有效项：m2、m1、other');
+  assert.equal(page.data.progress.registeredPackages, 4);
+
+  // 聚合视图：320.0 千克 × N 件，成员按 recordedAt 逆序保留 id/操作人/件数/时间/关系。
+  const group = page.data.validItems.find((entry) => entry.isGroup && entry.batchNoText === 'B1');
+  assert.ok(group);
+  assert.equal(group.headline, '320.0 千克 × 3 件');
+  assert.equal(group.detailText, '批号 B1 · 等级 A');
+  assert.equal(group.quantityText, '3 件');
+  assert.equal(group.weightText, '0.9600 吨');
+  assert.equal(group.actionLabel, '撤回 1 件');
+  assert.deepEqual(group.memberIds, ['m2', 'm1']);
+  assert.equal(group.members[0].memberLabel, '记录 1');
+  assert.equal(group.members[0].operatorText, '操作人 operator1');
+  assert.equal(group.members[0].quantityText, '2 件');
+  assert.equal(group.members[0].weightText, '0.6400 吨');
+  assert.equal(group.members[0].recordedAtText, formatDateTime('2026-12-20T01:00:00.000Z'));
+  assert.equal(group.members[0].relationText, '');
+  assert.equal(group.members[1].quantityText, '1 件');
+  assert.equal(group.members[1].recordedAtText, formatDateTime('2026-12-20T00:55:00.000Z'));
+  assert.equal(group.expanded, false);
+  page.toggleMembers({ currentTarget: { dataset: { id: group.id } } });
+  assert.equal(page.data.validItems.find((entry) => entry.id === group.id).expanded, true);
+  assert.equal(page.data.validItems.find((entry) => entry.id === group.id).members.length, 2);
+  const onlyOneGroup = page.data.validItems.find((entry) => entry.isGroup && entry.batchNoText === 'B2');
+  assert.equal(onlyOneGroup.headline, '320.0 千克 × 1 件');
+  assert.equal(onlyOneGroup.actionLabel, '撤回 1 件（整项）');
+  assert.equal(page.data.validItems.some((entry) => entry.id === 'pend'), false, '待核对不计入有效聚合');
+  assert.equal(page.data.validItems.some((entry) => entry.id === 'old'), false, '其他趟不计入');
+  assert.deepEqual(page.data.pendingItems.map((entry) => entry.id), ['pend']);
+  assert.deepEqual(page.data.historyItems.map((entry) => entry.id), ['rev']);
+  assert.equal(page.data.historyItems[0].quantityText, '3 件');
+
+  const originalSnapshot = new Map(
+    server.state.items.map((item) => [item.id, { status: item.status, pieceCount: item.pieceCount, recordedBy: item.recordedBy }]),
+  );
+  const assertUntouched = (ids) => {
+    ids.forEach((id) => {
+      const now = server.state.items.find((item) => item.id === id);
+      const before = originalSnapshot.get(id);
+      assert.equal(now.status, before.status, `${id} 状态不得变化`);
+      assert.equal(now.pieceCount, before.pieceCount, `${id} 件数不得变化`);
+      assert.equal(now.recordedBy, before.recordedBy, `${id} 原操作人不得变化`);
+    });
+  };
+
+  // 第 1 次撤回：取消不改任何记录、不发写请求。
+  const cancelFlow = page.revokeItem({ currentTarget: { dataset: { id: group.id } } });
+  await flush(20);
+  let modals = modalCalls(env);
+  assert.equal(modals.length, 1);
+  const first = modals[0].opts;
+  assert.equal(first.title, '确认撤回 1 件');
+  assert.equal(first.confirmText, '确认撤回');
+  assert.equal(first.cancelText, '取消');
+  [
+    '收货方甲 · OUT-001 · 第 1 行',
+    '方式：选件重 · 批号 B1 · 等级 A · 单件 320.0 千克',
+    `目标记录：原操作人 operator1 · 2 件 · 0.6400 吨 · ${formatDateTime('2026-12-20T01:00:00.000Z')}`,
+    '本次撤回 1 件：目标记录由 2 件替换为 1 件',
+    '原记录保留为已被替换历史',
+    '本组本趟已记 3 件 → 2 件',
+    '取消不改变任何记录',
+    '实发仍以网页端确认为准',
+  ].forEach((text) => assert.ok(first.content.includes(text), `确认框应包含：${text}`));
+  await first.success({ confirm: false });
+  await cancelFlow;
+  await flush(40);
+  assert.equal(requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST').length, 0, '取消不得提交');
+  assert.equal(server.state.session.version, 0);
+  assertUntouched(['m2', 'm1', 'other', 'pend', 'old', 'rev', 'l2-scan']);
+
+  // 第 1 次确认：多件目标原子 replace 为 1 件新项（saveWorkList，version+guard）。
+  const flow1 = page.revokeItem({ currentTarget: { dataset: { id: group.id } } });
+  await flush(20);
+  modals = modalCalls(env);
+  assert.equal(modals.length, 2);
+  await modals[1].opts.success({ confirm: true });
+  await flow1;
+  await flush(180);
+  const saves1 = requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST');
+  assert.equal(saves1.length, 1);
+  const body1 = saves1[0].data;
+  assert.equal(body1.version, 0);
+  assert.equal(body1.expectedTripId, 'trip-1');
+  assert.equal(body1.expectedTripVehicleNo, '浙B·61752');
+  assert.equal(body1.operations.length, 1);
+  const op1 = body1.operations[0];
+  assert.equal(op1.type, 'replace');
+  assert.equal(op1.itemId, 'm2');
+  assert.equal(op1.reason, '减少已选数量');
+  assert.equal(op1.item.lineId, 'line-1');
+  assert.equal(op1.item.entryMethod, 'select');
+  assert.equal(op1.item.pieceCount, 1, '2 件 → 1 件（少 1 件新项）');
+  assert.equal(op1.item.unitWeightGrams, 320000);
+  assert.deepEqual(op1.item.bucket, { batchId: 'batch-1', grade: 'A', pieceWeightGrams: 320000 });
+  assert.match(op1.item.clientKey, /^[0-9a-f-]{36}$/);
+  assert.match(saves1[0].header['Idempotency-Key'], /^[0-9a-f-]{36}$/);
+  assert.notEqual(
+    saves1[0].header['Idempotency-Key'],
+    body1.operations[0].item.clientKey,
+    '整单保存幂等键与新项 clientKey 各自由服务端/客户端稳定生成，不要求相同',
+  );
+  assert.equal(requestsOf(server, /\/items\/m2\?/, 'DELETE').length, 0, '多件项不得整项 DELETE');
+  assert.equal(server.state.session.version, 1);
+  const oldM2 = server.state.items.find((item) => item.id === 'm2');
+  assert.equal(oldM2.status, 'replaced', '原项保留并标记已被替换');
+  assert.equal(oldM2.pieceCount, 2, '原项件数/原操作人/时间保留');
+  assert.equal(oldM2.recordedBy, 'operator1');
+  assert.equal(oldM2.endedBy, 'operator1');
+  assert.equal(oldM2.revokeReason, '减少已选数量');
+  assert.ok(oldM2.replacedByItemId);
+  assert.ok(oldM2.endedAt);
+  const newId = oldM2.replacedByItemId;
+  const created = server.state.items.find((item) => item.id === newId);
+  assert.equal(created.pieceCount, 1);
+  assert.equal(created.weightGrams, 320000);
+  assert.equal(created.status, 'active');
+  assert.equal(created.replacesItemId, 'm2');
+  assert.equal(created.recordedBy, 'operator1');
+  assert.equal(created.entryMethod, 'select');
+  assertUntouched(['m1', 'other', 'pend', 'old', 'rev', 'l2-scan']);
+  assert.equal(page.data.busyItemId, '');
+  assert.equal(page.data.result.title, '已撤回 1 件');
+  assert.match(page.data.result.message, /替换为少 1 件的新记录/);
+  assert.equal(env.calls.filter((call) => call.kind === 'toast').pop().opts.title, '已撤回 1 件');
+  assert.equal(page.data.progress.registeredPackages, 3);
+  assert.equal(page.data.validRawCount, 3, '新项 + m1 + other 仍 3 条有效原始项');
+  let currentGroup = page.data.validItems.find((entry) => entry.isGroup && entry.batchNoText === 'B1');
+  assert.equal(currentGroup.headline, '320.0 千克 × 2 件');
+  assert.equal(currentGroup.quantityText, '2 件');
+  assert.equal(currentGroup.actionLabel, '撤回 1 件');
+  assert.deepEqual(currentGroup.memberIds, [newId, 'm1']);
+  assert.equal(currentGroup.members[0].operatorText, '操作人 operator1');
+  assert.equal(currentGroup.members[0].quantityText, '1 件');
+  assert.equal(currentGroup.members[0].relationText, '替换自更早记录（原记录保留在撤回/替换历史）');
+  const historyM2 = page.data.historyItems.find((entry) => entry.id === 'm2');
+  assert.ok(historyM2);
+  assert.equal(historyM2.statusLabel, '已被替换');
+  assert.match(historyM2.replacedByText, /已由新记录替换/);
+  assert.match(historyM2.replacedByText, /选件重 320\.0 千克/);
+  assert.match(historyM2.replacedByText, /1 件/);
+  assert.equal(historyM2.operatorText, '操作人 operator1');
+
+  // 第 2 次撤回：最新成员是 1 件的新项 → 整项撤回 1 件（仍走 saveWorkList remove，不改 m1/other）。
+  const flow2 = page.revokeItem({ currentTarget: { dataset: { id: currentGroup.id } } });
+  await flush(20);
+  modals = modalCalls(env);
+  assert.equal(modals.length, 3);
+  const second = modals[2].opts;
+  assert.equal(second.title, '确认整项撤回 1 件');
+  assert.ok(second.content.includes(`目标记录：原操作人 operator1 · 1 件 · 0.3200 吨`));
+  assert.ok(second.content.includes('本次整项撤回：整项数量 1 件，原记录保留为已撤回历史'));
+  assert.ok(second.content.includes('本组本趟已记 2 件 → 1 件'));
+  await second.success({ confirm: true });
+  await flow2;
+  await flush(180);
+  const saves2 = requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST');
+  assert.equal(saves2.length, 2);
+  assert.equal(saves2[1].data.version, 1);
+  assert.deepEqual(saves2[1].data.operations, [{ type: 'remove', itemId: newId, reason: '减少已选数量' }]);
+  assert.equal(server.state.session.version, 2);
+  const newAfterSecond = server.state.items.find((item) => item.id === newId);
+  assert.equal(newAfterSecond.status, 'revoked');
+  assert.equal(newAfterSecond.endedBy, 'operator1');
+  assert.ok(newAfterSecond.endedAt);
+  assert.equal(server.state.items.find((item) => item.id === 'm2').status, 'replaced', 'm2 历史保持');
+  assert.equal(server.state.items.find((item) => item.id === 'm1').status, 'active');
+  assertUntouched(['m1', 'other', 'pend', 'old', 'rev', 'l2-scan']);
+  assert.equal(page.data.progress.registeredPackages, 2);
+  currentGroup = page.data.validItems.find((entry) => entry.isGroup && entry.batchNoText === 'B1');
+  assert.equal(currentGroup.headline, '320.0 千克 × 1 件');
+  assert.equal(currentGroup.actionLabel, '撤回 1 件（整项）');
+  assert.deepEqual(currentGroup.memberIds, ['m1']);
+
+  // 第 3 次撤回：最后一个 1 件原项整项撤回 → 桶从有效明细消失，历史仍保留原操作人/时间。
+  const flow3 = page.revokeItem({ currentTarget: { dataset: { id: currentGroup.id } } });
+  await flush(20);
+  modals = modalCalls(env);
+  assert.equal(modals.length, 4);
+  const third = modals[3].opts;
+  assert.equal(third.title, '确认整项撤回 1 件');
+  assert.ok(third.content.includes('目标记录：原操作人 operator1 · 1 件 · 0.3200 吨'));
+  assert.ok(third.content.includes('本组本趟已记 1 件 → 0 件'));
+  await third.success({ confirm: true });
+  await flow3;
+  await flush(180);
+  const saves3 = requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST');
+  assert.equal(saves3.length, 3);
+  assert.equal(saves3[2].data.version, 2);
+  assert.deepEqual(saves3[2].data.operations, [{ type: 'remove', itemId: 'm1', reason: '减少已选数量' }]);
+  assert.equal(server.state.session.version, 3);
+  const m1After = server.state.items.find((item) => item.id === 'm1');
+  assert.equal(m1After.status, 'revoked');
+  assert.equal(m1After.recordedBy, 'operator1');
+  assert.equal(m1After.endedBy, 'operator1');
+  assert.ok(m1After.endedAt);
+  assert.equal(page.data.validItems.some((entry) => entry.isGroup && entry.batchNoText === 'B1'), false);
+  assert.deepEqual(
+    page.data.validItems.filter((entry) => entry.isGroup).map((entry) => entry.batchNoText),
+    ['B2'],
+    '同重 320.0 千克但不同等级 B2 的桶不受影响',
+  );
+  assert.equal(page.data.progress.registeredPackages, 1, '只剩 B2/B 1 件');
+  assert.deepEqual(page.data.pendingItems.map((entry) => entry.id), ['pend']);
+  assert.deepEqual(
+    page.data.historyItems.map((entry) => entry.id).sort(),
+    ['m1', 'm2', newId, 'rev'].sort(),
+    '三次撤回均保留历史：m2 已被替换；新项与 m1 已撤回；先前 rev 不动',
+  );
+  assert.equal(requestsOf(server, /\/items\/(m1|m2)\?/, 'DELETE').length, 0, '选件重逐件撤回全部走 saveWorkList，不走整项 DELETE');
+  assert.equal(requestsOf(server, /\/save$/, 'POST').length, 3, '三次确认各一次原子保存');
+  assert.equal(page.data.result.title, '已撤回 1 件');
+  assert.match(page.data.result.message, /整项数量 1 件/);
+  assertUntouched(['other', 'pend', 'old', 'rev', 'l2-scan']);
+  assert.equal(getPendingAction(), null);
+});
+
+test('R6 G-01 本行记录他人记录/缺失操作人：显示原操作人/数量/时间并明确确认；取消零变更；确认后新项记当前操作者且原记录保留原操作人；无法确认停止核对', async () => {
+  const otherMulti = selectItem('other-multi', 'batch-2', 'B', 320000, 2, '2026-12-20T01:00:00.000Z', 'other_op');
+  const server = createServer({ items: [otherMulti] });
+  const { env, page } = setupPage('pages/line-record/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-1',
+    from: 'bucket',
+  });
+  await flush(140);
+  const group = page.data.validItems[0];
+  assert.equal(group.headline, '320.0 千克 × 2 件');
+  assert.match(group.operatorText, /other_op/);
+  assert.equal(group.mixedOperators, false);
+  const cancelFlow = page.revokeItem({ currentTarget: { dataset: { id: group.id } } });
+  await flush(20);
+  let modals = modalCalls(env);
+  assert.equal(modals.length, 1);
+  const modal = modals[0].opts;
+  assert.equal(modal.title, '他人记录：核对后撤回 1 件');
+  assert.equal(modal.confirmText, '确认撤回');
+  [
+    '目标记录：原操作人 other_op · 2 件 · 0.6400 吨',
+    formatDateTime('2026-12-20T01:00:00.000Z'),
+    '该记录不是当前账号登记，请先核对原操作人、数量与时间；确认后才撤回 1 件。',
+    '新记录记在当前账号名下',
+    '原记录保留为已被替换历史',
+    '取消不改变任何记录',
+  ].forEach((text) => assert.ok(modal.content.includes(text), `他人记录确认应包含：${text}`));
+  await modal.success({ confirm: false });
+  await cancelFlow;
+  await flush(40);
+  assert.equal(requestsOf(server, /\/save$/, 'POST').length, 0, '他人记录未确认不得提交');
+  assert.equal(server.state.items[0].status, 'active');
+  assert.equal(server.state.items[0].pieceCount, 2);
+  assert.equal(server.state.items[0].recordedBy, 'other_op');
+  assert.equal(page.data.validItems[0].totalPieces, 2);
+
+  const confirmFlow = page.revokeItem({ currentTarget: { dataset: { id: group.id } } });
+  await flush(20);
+  modals = modalCalls(env);
+  assert.equal(modals.length, 2);
+  await modals[1].opts.success({ confirm: true });
+  await confirmFlow;
+  await flush(180);
+  const saves = requestsOf(server, /\/save$/, 'POST');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].data.operations[0].type, 'replace');
+  assert.equal(saves[0].data.operations[0].itemId, 'other-multi');
+  assert.equal(saves[0].data.operations[0].item.pieceCount, 1);
+  const old = server.state.items.find((item) => item.id === 'other-multi');
+  assert.equal(old.status, 'replaced');
+  assert.equal(old.recordedBy, 'other_op', '原操作人保留');
+  assert.equal(old.pieceCount, 2, '原项数量保留');
+  assert.equal(old.endedBy, 'operator1', '本次操作人另记');
+  const created = server.state.items.find((item) => item.id === old.replacedByItemId);
+  assert.equal(created.recordedBy, 'operator1', '新项记录当前操作者');
+  assert.equal(created.pieceCount, 1);
+  assert.equal(created.replacesItemId, 'other-multi');
+  assert.equal(page.data.result.title, '已撤回 1 件');
+  const afterGroup = page.data.validItems[0];
+  assert.equal(afterGroup.totalPieces, 1);
+  assert.equal(afterGroup.mixedOperators, false, '他人旧项已变历史，只剩当前账号的新项');
+  assert.equal(afterGroup.operatorText, '操作人 operator1');
+  assert.equal(page.data.historyItems.find((entry) => entry.id === 'other-multi').operatorText, '操作人 other_op');
+});
+
+test('R6 G-01 缺失原操作人或当前账号：停止撤回并提示核对，不弹确认、不发写请求', async () => {
+  const unknown = selectItem('unknown-op', 'batch-2', 'B', 320000, 1, '2026-12-20T01:00:00.000Z', 'operator1');
+  unknown.recordedBy = '';
+  const server = createServer({ items: [unknown] });
+  const { env, page } = setupPage('pages/line-record/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-1',
+    from: 'bucket',
+  });
+  await flush(140);
+  const group = page.data.validItems[0];
+  assert.equal(group.actionLabel, '撤回 1 件（整项）');
+  await page.revokeItem({ currentTarget: { dataset: { id: group.id } } });
+  await flush(40);
+  assert.equal(modalCalls(env).length, 0);
+  assert.equal(page.data.actionErrorCode, 'ACTOR_UNDETERMINED');
+  assert.match(page.data.actionError, /无法确认这条记录的原操作人或记录归属/);
+  assert.match(page.data.actionError, /核对本行记录/);
+  assert.equal(requestsOf(server, /\/save$/, 'POST').length, 0);
+  assert.equal(server.state.items[0].status, 'active');
+  assert.equal(server.state.items[0].pieceCount, 1);
+  assert.equal(page.data.validItems[0].totalPieces, 1);
+
+  // 当前账号缺失（读不到登录账号）：即使记录有操作人也不能确认“是否本人”，同样停止。
+  const own = selectItem('own', 'batch-2', 'B', 320000, 1, '2026-12-20T01:00:00.000Z', 'operator1');
+  const server3 = createServer({ items: [own] });
+  const third = setupPage(
+    'pages/line-record/index',
+    server3,
+    { orderId: 'order-1', lineId: 'line-1', from: 'bucket' },
+    { storage: { [STORAGE_KEYS.sessionMeta]: { username: '', role: 'operator' } } },
+  );
+  await flush(140);
+  const g3 = third.page.data.validItems[0];
+  await third.page.revokeItem({ currentTarget: { dataset: { id: g3.id } } });
+  await flush(40);
+  assert.equal(modalCalls(third.env).length, 0);
+  assert.equal(third.page.data.actionErrorCode, 'ACTOR_UNDETERMINED');
+  assert.match(third.page.data.actionError, /核对本行记录/);
+  assert.equal(requestsOf(server3, /\/save$/, 'POST').length, 0);
+  assert.equal(server3.state.items[0].status, 'active');
+});
+
+test('R6 G-01 原子性与恢复：409 零变更提示核对；超时保留原 key/原内容/原 guard，核对同键重放只生效一次；实发与库存不确认', async () => {
+  const target = selectItem('t2', 'batch-1', 'A', 320000, 2, '2026-12-20T01:00:00.000Z', 'operator1');
+  const server = createServer({ items: [target] });
+  const { env, page } = setupPage('pages/line-record/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-1',
+    from: 'bucket',
+  });
+  await flush(140);
+  const initial = page.data.validItems[0];
+  assert.equal(initial.headline, '320.0 千克 × 2 件');
+
+  // 1) 409 版本冲突：零变更、不残留待确认写请求、提示核对、不自动覆盖。
+  server.state.saveMode = 'conflict';
+  let flow = page.revokeItem({ currentTarget: { dataset: { id: initial.id } } });
+  await flush(20);
+  let modals = modalCalls(env);
+  assert.equal(modals.length, 1);
+  await modals[0].opts.success({ confirm: true });
+  await flow;
+  await flush(180);
+  assert.equal(requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST').length, 1);
+  assert.equal(page.data.actionErrorCode, 'WORK_LIST_CONFLICT');
+  assert.equal(page.data.actionError, '本趟记录已发生变化，请刷新核对后再操作', '409 服务文案转业务短句，不出现内部词');
+  assert.equal(page.data.unknown, false);
+  assert.equal(page.data.result, null);
+  assert.equal(getPendingAction(), null, '明确 409 拒绝后不残留待确认写请求');
+  assert.equal(server.state.session.version, 0, '冲突零变更');
+  assert.equal(server.state.items[0].status, 'active');
+  assert.equal(server.state.items[0].pieceCount, 2);
+  assert.equal(page.data.validItems[0].totalPieces, 2, '页面不擅自改数字');
+  assert.equal(page.data.busyItemId, '');
+
+  // 2) 超时：保留原 key/原内容/原 guard，页面不改本地已记，重试/核对走同键同内容重放。
+  server.state.saveMode = 'timeout';
+  flow = page.revokeItem({ currentTarget: { dataset: { id: initial.id } } });
+  await flush(20);
+  modals = modalCalls(env);
+  assert.equal(modals.length, 2);
+  await modals[1].opts.success({ confirm: true });
+  await flow;
+  await flush(180);
+  assert.equal(requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST').length, 2);
+  assert.equal(page.data.unknown, true);
+  assert.equal(page.data.actionErrorCode, 'TIMEOUT');
+  assert.equal(page.data.actionError, '请求超时，结果未确认，请先核对本趟记录');
+  assert.ok(page.data.pendingNotice);
+  assert.equal(page.data.pendingNotice.text.includes('选件重数量调整'), true);
+  assert.equal(page.data.pendingNotice.text.includes('1 项调整'), true);
+  const held = getPendingAction();
+  assert.ok(held);
+  assert.equal(held.type, 'saveWorkList');
+  assert.equal(held.version, 0);
+  assert.equal(held.operations.length, 1);
+  assert.equal(held.operations[0].type, 'replace');
+  assert.equal(held.operations[0].item.pieceCount, 1);
+  assert.equal(held.expectedTripId, 'trip-1');
+  assert.equal(held.expectedTripVehicleNo, '浙B·61752');
+  assert.equal(page.data.validItems[0].totalPieces, 2, '未知结果不擅自改本地进度');
+  assert.equal(server.state.session.version, 0, '超时首请求未执行');
+  const heldJson = JSON.stringify({ key: held.idempotencyKey, body: held.body });
+
+  // 同键重试入口存在时不得新造 key：verifyPending 先核对，再原样重放。
+  server.state.saveMode = 'normal';
+  await page.verifyPending();
+  await flush(260);
+  assert.equal(getPendingAction(), null, '核对命中后清待确认');
+  assert.equal(page.data.unknown, false);
+  assert.equal(page.data.pendingNotice, null);
+  assert.equal(page.data.actionError, '');
+  assert.equal(page.data.result.title, '数量调整已保存');
+  const saves = requestsOf(server, /\/work-sessions\/sess-1\/save$/, 'POST');
+  assert.equal(saves.length, 3, '冲突 1 次 + 超时 1 次 + 核对重放 1 次');
+  assert.equal(saves[1].header['Idempotency-Key'], saves[2].header['Idempotency-Key']);
+  assert.deepEqual(saves[2].data, saves[1].data);
+  assert.equal(JSON.stringify({ key: saves[2].header['Idempotency-Key'], body: saves[2].data }), heldJson);
+  assert.equal(server.state.session.version, 1, '只真正落库一次');
+  const old = server.state.items.find((item) => item.id === 't2');
+  assert.equal(old.status, 'replaced');
+  const active = server.state.items.filter((item) => item.status === 'active' && item.entryMethod === 'select');
+  assert.equal(active.length, 1);
+  assert.equal(active[0].pieceCount, 1);
+  assert.equal(active[0].replacesItemId, 't2');
+  assert.equal(page.data.validItems[0].totalPieces, 1);
+  assert.equal(page.data.validItems[0].headline, '320.0 千克 × 1 件');
+  assert.equal(server.state.items.some((item) => item.reviewStatus === 'confirmed'), false, '端侧不确认实发/不写确认状态');
+  assert.equal(requestsOf(server, /\/outbound\/order-1\/confirm|\/shipments/, 'POST').length, 0, '不调用任何确认/库存接口');
+});
+
+test('R6 G-06/D-05/G-08：按包/吨行条码项单位为“包”，撤回文案“撤回 1 包（整项）”，确认含收货方/单号/原行次/方法/条码/数量/重量', async () => {
+  const server = createServer();
+  const { env, page } = setupPage('pages/line-record/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-2',
+    from: 'detail',
+  });
+  await flush(140);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.context.unit, '包');
+  assert.equal(page.data.context.lineChip, '第 2 行 · 合同 ZX-02');
+  assert.equal(page.data.context.customerName, '收货方甲');
+  const item = page.data.validItems.find((entry) => entry.id === 'line2-scan');
+  assert.ok(item);
+  assert.equal(item.headline, 'LINE2-BAR');
+  assert.equal(item.detailText, '单包 25.0 千克');
+  assert.equal(item.quantityText, '1 包', '按包/吨行不得硬编码为“件”');
+  assert.equal(item.weightText, '0.0250 吨');
+  assert.equal(item.actionLabel, '撤回 1 包（整项）');
+  assert.equal(page.data.progress.registeredPackagesText, '1 包');
+
+  page.revokeItem({ currentTarget: { dataset: { id: 'line2-scan' } } });
+  await flush(20);
+  const modals = modalCalls(env);
+  assert.equal(modals.length, 1);
+  assert.equal(modals[0].opts.title, '撤回 1 包');
+  const content = modals[0].opts.content;
+  [
+    '收货方甲 · OUT-001 · 第 2 行',
+    '方式：扫码 · 条码 LINE2-BAR · 单包 25.0 千克',
+    '数量：1 包 · 0.0250 吨',
+    '本次整项撤回：整项数量 1 包，原记录保留为已撤回历史',
+    '取消不改变任何记录',
+  ].forEach((text) => assert.ok(content.includes(text), `按包条码撤回确认应包含：${text}`));
+  await modals[0].opts.success({ confirm: true });
+  await flush(160);
+  assert.equal(requestsOf(server, /\/items\/line2-scan\?/, 'DELETE').length, 1);
+  assert.equal(env.calls.filter((call) => call.kind === 'toast').pop().opts.title, '已撤回 1 包');
+  assert.equal(page.data.result.title, '已撤回 1 包');
+  assert.equal(page.data.validItems.length, 0);
+  const hist = page.data.historyItems.find((entry) => entry.id === 'line2-scan');
+  assert.ok(hist);
+  assert.equal(hist.quantityText, '1 包');
+  assert.equal(hist.actionLabel, '撤回 1 包（整项）');
+  assert.equal(getPendingAction(), null);
+});
+
+test('R6 D-03 选件重同车切换：按服务端全量分页取完整同车候选；点链接弹现有候选；选择先去目标详情核对，不直接跨单登记/不带旧输入；无同车其他单不显示', async () => {
+  const vehicleOrders = [];
+  for (let i = 0; i < 22; i += 1) {
+    vehicleOrders.push({
+      id: `order-x-${i}`,
+      orderNo: `OUT-X-${i}`,
+      customerName: `客户${i}`,
+      status: 'open',
+      vehicleNo: '浙B·61752',
+    });
+  }
+  vehicleOrders.push({
+    id: 'order-far',
+    orderNo: 'OUT-FAR',
+    customerName: '远页收货方',
+    status: 'partially_shipped',
+    vehicleNo: '浙B·61752',
+  });
+  vehicleOrders.push({
+    id: 'order-other-vehicle',
+    orderNo: 'OUT-OTHER',
+    customerName: '别车收货方',
+    status: 'open',
+    vehicleNo: '浙C·00001',
+  });
+  const server = createServer({ vehicleOrders });
+  const { env, page } = setupPage('pages/bucket/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(260);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.hasOtherSameVehicle, true);
+  assert.equal(page.data.switchCandidates.length, 23, '当前单之外同车全部候选（跨 3 页完整集合，含第 3 页目标）');
+  assert.equal(page.data.switchCandidates.some((item) => item.id === 'order-1'), false, '候选不含当前单');
+  assert.equal(page.data.switchCandidates.some((item) => item.id === 'order-other-vehicle'), false, '严格匹配当前车号');
+  const far = page.data.switchCandidates.find((item) => item.id === 'order-far');
+  assert.ok(far, '位于服务端第 3 页的目标候选必须可见（不只看已加载页）');
+  assert.equal(far.customerName, '远页收货方');
+  assert.equal(far.orderNo, 'OUT-FAR');
+  assert.equal(far.vehicleNo, '浙B·61752');
+  assert.equal(far.statusLabel, '部分发货');
+  assert.equal(far.statusTone, 'primary');
+  assert.equal(Object.prototype.hasOwnProperty.call(far, 'registeredPackages'), false, 'D-04 不增加本单已记数');
+  const listRequests = requestsOf(server, /\/outbound\?/, 'GET');
+  assert.equal(listRequests.length, 3, '24 条同车/别车 → 三页（每页 10，末页 4 条）');
+  assert.deepEqual(
+    listRequests.map((req) => /page=(\d+)/.exec(req.url)[1]),
+    ['1', '2', '3'],
+  );
+  const frozenBefore = Object.assign({}, page._frozen);
+  const progressBefore = page.data.progress.registeredPackages;
+
+  page.openSwitchSheet();
+  assert.equal(page.data.switchSheet.show, true);
+  page.closeSwitchSheet();
+  assert.equal(page.data.switchSheet.show, false);
+  page.openSwitchSheet();
+  page.chooseSwitchOrder({ currentTarget: { dataset: { id: 'order-far' } } });
+  assert.equal(page.data.switchSheet.show, false);
+  const nav = env.calls.filter((call) => call.kind === 'navigateTo').pop();
+  assert.equal(nav.opts.url, '/pages/detail/index?id=order-far', '选择目标后先进入目标单详情核对收货方与原行');
+  assert.equal(server.state.requests.some((request) => request.method !== 'GET'), false, 'D-03 只读查询 + 去详情核对，不直接跨单登记');
+  assert.deepEqual(page._frozen, frozenBefore, '原单已冻结现场不变');
+  assert.equal(page.data.progress.registeredPackages, progressBefore, '原单已记不变');
+  assert.equal(page.data.selectedKey, '', '不带旧选择');
+
+  // 只有当前单（同车无其他单）时不显示切换入口、不弹层。
+  const soloServer = createServer({
+    vehicleOrders: [{ id: 'order-1', orderNo: 'OUT-001', customerName: '收货方甲', status: 'open', vehicleNo: '浙B·61752' }],
+  });
+  const solo = setupPage('pages/bucket/index', soloServer, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(160);
+  assert.equal(solo.page.data.hasOtherSameVehicle, false);
+  assert.deepEqual(solo.page.data.switchCandidates, []);
+  solo.page.openSwitchSheet();
+  assert.equal(solo.page.data.switchSheet.show, false);
+
+  // 同车读取失败不阻断当前选件重（辅助入口降级）。
+  const failing = createServer({
+    vehicleOrders: [{ id: 'order-1', orderNo: 'OUT-001', customerName: '收货方甲', status: 'open', vehicleNo: '浙B·61752' }],
+  });
+  const originalHandle = failing.handleRequest;
+  failing.handleRequest = (opts) => {
+    if (/\/outbound\?/.test(opts.url) && /vehicle=/.test(opts.url)) {
+      opts.success(errorResponse(500, 'INTERNAL_ERROR', '服务暂时不可用'));
+      return { abort() {} };
+    }
+    return originalHandle(opts);
+  };
+  const degraded = setupPage('pages/bucket/index', failing, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(180);
+  assert.equal(degraded.page.data.error, '');
+  assert.equal(degraded.page.data.groups.length, 4, '同车候选失败不影响选件重主流程');
+  assert.equal(degraded.page.data.hasOtherSameVehicle, false);
+});
+
+test('R6 G-02 选件重换包确认上下文：替换页显示原记录方法/批号/等级/件重/数量/操作人与时间、收货方/单号/原行次，以及新选实际桶与数量/重量', async () => {
+  const server = createServer();
+  const { page } = setupPage('pages/bucket/index', server, {
+    orderId: 'order-1',
+    lineId: 'line-1',
+    replaceItemId: 'sel-b1-1',
+    sessionId: 'sess-1',
+  });
+  await flush(160);
+  assert.equal(page.data.replaceMode, true);
+  assert.equal(page.data.context.customerName, '收货方甲');
+  assert.equal(page.data.context.orderNo, 'OUT-001');
+  assert.equal(page.data.context.lineLabel, '第 1 行');
+  const source = page.data.replaceSource;
+  assert.ok(source, '替换模式加载原记录上下文');
+  assert.equal(source.methodLabel, '选件重');
+  assert.equal(source.headline, '320.0 千克 × 1 件');
+  assert.equal(source.detailText, '批号 B1 · 等级 A · 单件 320.0 千克');
+  assert.equal(source.quantityText, '1 件');
+  assert.equal(source.weightText, '0.3200 吨');
+  assert.equal(source.operatorText, '操作人 operator1');
+  assert.equal(source.recordedAtText, formatDateTime('2026-12-20T01:01:00.000Z'));
+  const key = rowKey(page, 'B1', 'A', 325000);
+  assert.ok(key);
+  page.selectBucket({ currentTarget: { dataset: { key } } });
+  assert.equal(page.data.selectedSummary.title, '批号 B1 · 等级 A · 件重 325.0 千克');
+  assert.equal(page.data.selectedSummary.quantityText, '1 件');
+  assert.equal(page.data.selectedSummary.weightText, '0.3250 吨');
+  assert.equal(page.data.hasOtherSameVehicle, false, '换包模式不展示同车切换');
+
+  // 确认换包仍走 R4 replaceItem（原趟 s1、原 itemId、guard、新 draft key），原记录保留为已被替换历史。
+  await page.submit();
+  await flush(180);
+  const replaces = requestsOf(server, /\/work-sessions\/sess-1\/items\/sel-b1-1\/replace$/, 'POST');
+  assert.equal(replaces.length, 1);
+  assert.equal(replaces[0].data.item.entryMethod, 'select');
+  assert.equal(replaces[0].data.item.pieceCount, 1);
+  assert.equal(replaces[0].data.item.unitWeightGrams, 325000);
+  assert.deepEqual(replaces[0].data.item.bucket, { batchId: 'batch-1', grade: 'A', pieceWeightGrams: 325000 });
+  assert.equal(replaces[0].data.expectedTripId, 'trip-1');
+  assert.equal(replaces[0].data.expectedTripVehicleNo, '浙B·61752');
+  assert.equal(server.state.items.find((item) => item.id === 'sel-b1-1').status, 'replaced');
+  // 换包成功后的返回定时器在测试结束前触发，避免 afterEach 清理全局 wx 后残留异步活动。
+  await new Promise((resolve) => setTimeout(resolve, 760));
+});
+
+test('R6 D-05/G-08 扫码/手输：单头显示货主与仓库（仅名称，无编码）；扫码页标题“扫码记录”；手输提示“包装上的完整条码”且按钮单位随原行', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const scanJson = JSON.parse(fs.readFileSync(path.join(root, 'pages/scan/index.json'), 'utf8'));
+  assert.equal(scanJson.navigationBarTitleText, '扫码记录');
+  const scanWxml = fs.readFileSync(path.join(root, 'pages/scan/index.wxml'), 'utf8');
+  const manualWxml = fs.readFileSync(path.join(root, 'pages/manual/index.wxml'), 'utf8');
+  assert.ok(scanWxml.includes('{{context.ownerName}} · {{context.warehouseName}}'));
+  assert.ok(manualWxml.includes('{{context.ownerName}} · {{context.warehouseName}}'));
+  assert.ok(manualWxml.includes('包装上的完整条码'));
+  assert.ok(manualWxml.includes("'记录 1 ' + context.unit"));
+  assert.ok(scanWxml.includes('扫码成功即记 1 {{context.unit}}'));
+  assert.equal(scanWxml.includes('{{context.ownerCode}}') || scanWxml.includes('{{context.warehouseCode}}'), false, '不展示货主/仓库内部编码');
+
+  const scanServer = createServer();
+  const scan = setupPage('pages/scan/index', scanServer, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(140);
+  assert.equal(scan.page.data.error, '');
+  assert.equal(scan.page.data.context.ownerName, '来货方甲');
+  assert.equal(scan.page.data.context.warehouseName, '上海一号仓');
+  assert.equal(scan.page.data.context.unit, '件');
+  assert.equal(scan.page.data.context.ownerName.includes('S0001'), false);
+  assert.equal(scan.page.data.context.warehouseName.includes('WH1'), false);
+  assert.equal(scan.page.data.context.customerName, '收货方甲');
+  assert.equal(scan.page.data.context.lineChip, '第 1 行 · 合同 ZX-01');
+
+  const pkgServer = createServer();
+  const pkg = setupPage('pages/manual/index', pkgServer, { orderId: 'order-1', lineId: 'line-2' });
+  await flush(140);
+  assert.equal(pkg.page.data.error, '');
+  assert.equal(pkg.page.data.context.unit, '包');
+  assert.equal(pkg.page.data.context.ownerName, '来货方甲');
+  assert.equal(pkg.page.data.context.warehouseName, '上海一号仓');
+  assert.equal(pkg.page.data.context.customerName, '收货方甲');
 });

@@ -14,7 +14,7 @@
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
       <view class="banner-title">上一笔操作结果未确认</view>
-      <view>{{pendingNotice.text}}。请先核对清单或重试上一笔操作。</view>
+      <view>{{pendingNotice.text}}。请先核对本行记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
       <van-button size="small" type="primary" class="btn-grow" loading="{{loading}}" bind:click="verifyPending">核对结果</van-button>
@@ -37,7 +37,7 @@
     </view>
   </view>
   <view wx:if="{{contextChanged}}" class="banner banner-warning">
-    <view class="banner-title">原作业趟次已变化，请重新确认</view>
+    <view class="banner-title">原趟已变化，请重新确认</view>
     <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
     <view wx:if="{{latestSite}}" class="mt-8">
       当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
@@ -89,28 +89,54 @@
 
     <view class="row-between section-title rec-section-title">
       <text>已记明细</text>
-      <text class="caption">{{validItems.length}} 项</text>
+      <text class="caption">{{validItems.length}} 条 · 共 {{progress.registeredPackagesText}}</text>
     </view>
     <view wx:if="{{!validItems.length}}" class="card state-card">
-      <view wx:if="{{!hasCurrentSession}}" class="description">当前没有进行中的作业趟，本行暂无可展示的本趟记录</view>
+      <view wx:if="{{!hasCurrentSession}}" class="description">当前没有进行中的本趟作业，本行暂无可展示的本趟记录</view>
       <view wx:else class="description">本行尚无有效登记记录</view>
     </view>
     <view wx:for="{{validItems}}" wx:key="id" class="card record-card">
-      <view class="record-headline mono break">{{item.headline}}</view>
+      <view class="row-between gap-8">
+        <view class="record-headline {{item.hasBarcode ? 'mono' : ''}} grow break">{{item.headline}}</view>
+        <text wx:if="{{item.isGroup}}" class="caption rec-date">{{item.recordedAtText}}</text>
+      </view>
       <view class="row gap-8 mt-4">
         <text class="chip chip-primary">{{item.entryMethodLabel}}</text>
         <text class="status-pill status-pill-{{item.statusTone}}">{{item.statusLabel}}</text>
         <text wx:if="{{item.hasBarcode}}" class="caption">{{item.detailText}}</text>
-        <text class="caption grow rec-date">{{item.recordedAtText}}</text>
+        <text wx:if="{{item.isGroup}}" class="caption text-mini grow rec-group-detail">{{item.detailText}}</text>
+        <text wx:if="{{!item.isGroup}}" class="caption grow rec-date">{{item.recordedAtText}}</text>
       </view>
       <view class="row row-baseline gap-8 mt-4">
         <text class="number">{{item.quantityText}}</text>
         <text class="number">{{item.weightText}}</text>
         <text class="caption text-mini grow rec-operator">{{item.operatorText}}</text>
       </view>
-      <view class="btn-row card-actions">
+      <block wx:if="{{item.isGroup}}">
+        <view class="btn-row card-actions">
+          <van-button size="small" plain block="{{true}}" class="btn-grow" loading="{{busyItemId === item.id}}" disabled="{{!!busyItemId}}" bind:click="revokeItem" data-id="{{item.id}}">{{item.actionLabel}}</van-button>
+        </view>
+        <view class="member-toggle tap-area" bindtap="toggleMembers" data-id="{{item.id}}">
+          <text>{{item.toggleLabel}}</text>
+          <text wx:if="{{item.mixedOperators}}" class="caption text-warning member-mixed">含他人登记</text>
+        </view>
+        <block wx:if="{{item.expanded}}">
+          <view wx:for="{{item.members}}" wx:for-item="member" wx:key="id" class="member-row">
+            <view class="row-between gap-8">
+              <text class="caption">{{member.memberLabel}} · {{member.operatorText}}</text>
+              <text class="caption rec-date">{{member.recordedAtText}}</text>
+            </view>
+            <view class="row-between gap-8 mt-4">
+              <text class="description text-ink">{{member.quantityText}} · {{member.weightText}}</text>
+              <text wx:if="{{member.canReplace}}" class="member-link" catchtap="openReplace" data-id="{{member.id}}">换包</text>
+            </view>
+            <view wx:if="{{member.relationText}}" class="caption mt-4">{{member.relationText}}</view>
+          </view>
+        </block>
+      </block>
+      <view wx:else class="btn-row card-actions">
         <van-button size="small" plain class="btn-grow" disabled="{{!!busyItemId}}" bind:click="openReplace" data-id="{{item.id}}">换包</van-button>
-        <van-button size="small" plain class="btn-grow" loading="{{busyItemId === item.id}}" disabled="{{!!busyItemId}}" bind:click="revokeItem" data-id="{{item.id}}">撤回此包</van-button>
+        <van-button size="small" plain class="btn-grow" loading="{{busyItemId === item.id}}" disabled="{{!!busyItemId}}" bind:click="revokeItem" data-id="{{item.id}}">{{item.actionLabel}}</van-button>
       </view>
     </view>
 
@@ -171,7 +197,11 @@
 
   <van-popup show="{{replaceDialog.show}}" position="center" round close-on-click-overlay="{{!replaceDialog.submitting}}" bind:close="closeReplace">
     <view class="popup-content replace-dialog">
-      <view class="popup-title">换包（第 {{replaceDialog.lineNo}} 行）</view>
+      <view class="popup-title">换包确认 · {{replaceDialog.lineLabel}}</view>
+      <view class="replace-context">
+        <view class="caption">{{replaceDialog.customerName}} · {{replaceDialog.orderNo}} · {{replaceDialog.lineLabel}}</view>
+        <view class="description text-ink mt-4">原记录：{{replaceDialog.methodLabel}} · {{replaceDialog.oldBarcode}} · {{replaceDialog.oldDetailText}} · {{replaceDialog.oldQuantityText}} · {{replaceDialog.oldWeightText}}</view>
+      </view>
       <view class="description mb-12">输入新的完整条码替换原记录；原记录保留为已被替换历史，实发仍以网页端确认为准。</view>
       <view class="replace-field">
         <van-field

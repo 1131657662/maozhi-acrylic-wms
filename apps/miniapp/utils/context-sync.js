@@ -37,14 +37,14 @@ async function ensureForActiveTrip(orderId, activeTrip) {
     // 原挂起 createSession 的同键重放命中服务端原记录后可能返回原趟原结果（只读回执恢复，不新建）；
     // 若此时 pending 已清且返回的仍不是当前活动趟，则为当前活动趟受控建/取一次新会话（新 key + 当前 guard）。
     if (getPendingAction()) {
-      throw createAppError('WORK_CONTEXT_MISMATCH', '服务端未返回当前活动趟的作业次，请重新确认现场后再试');
+      throw createAppError('WORK_CONTEXT_MISMATCH', '未能取得当前活动趟的本趟信息，请重新确认现场后再试');
     }
     ensured = await workClient.ensureSession(orderId, guard);
     newList = ensured && ensured.list ? ensured.list : null;
     frozen = freezeWorkContext(newList);
   }
   if (!frozen || frozen.tripId !== activeTrip.id) {
-    throw createAppError('WORK_CONTEXT_MISMATCH', '服务端未返回当前活动趟的作业次，请重新确认现场后再试');
+    throw createAppError('WORK_CONTEXT_MISMATCH', '未能取得当前活动趟的本趟信息，请重新确认现场后再试');
   }
   return { list: newList, frozen, createdSession: true, reused: false, recoveryResult };
 }

@@ -75,7 +75,7 @@
     <view class="detail-section-head">
       <text class="detail-section-title">本单产品</text>
       <view class="detail-section-tools">
-        <text class="detail-line-count">共 {{lines.length}} 行</text>
+        <text class="detail-line-count">{{lineCountText}}</text>
         <view
           wx:if="{{showLineTools}}"
           class="line-tools-trigger {{lineToolsOpen ? 'is-open' : ''}}"
@@ -92,7 +92,7 @@
       <view class="search-box line-search-box">
         <van-search
           value="{{lineQuery}}"
-          placeholder="搜索品名、型号或合同"
+          placeholder="{{lineSearchPlaceholder}}"
           maxlength="{{80}}"
           clearable
           bind:change="lineQueryChanged"

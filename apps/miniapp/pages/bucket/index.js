@@ -1,7 +1,9 @@
 const api = require('../../utils/api');
+const { REQUEST } = require('../../utils/constants');
 const { createAppError, errorText, isCancelled, isOutcomeUnknown } = require('../../utils/errors');
 const { eventValue } = require('../../utils/events');
-const { formatTonnesText } = require('../../utils/format');
+const { formatKg, formatTonnesText, formatDateTime } = require('../../utils/format');
+const { entryMethodLabel, orderStatusLabel, orderStatusTone } = require('../../utils/labels');
 const workClient = require('../../utils/work-client');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
@@ -39,6 +41,10 @@ function emptyTotalEditor() {
     value: '',
     error: '',
   };
+}
+
+function emptySwitchSheet() {
+  return { show: false };
 }
 
 function currentActor() {
@@ -91,6 +97,10 @@ Page({
     pendingNotice: null,
     contextChanged: '',
     latestSite: null,
+    hasOtherSameVehicle: false,
+    switchCandidates: [],
+    switchSheet: emptySwitchSheet(),
+    replaceSource: null,
   },
 
   onLoad(options) {
@@ -111,7 +121,7 @@ Page({
       return;
     }
     if (replaceItemId && !replaceSessionId) {
-      this.setData({ error: '缺少原作业次引用，请返回本趟复核重新操作' });
+      this.setData({ error: '缺少原趟记录引用，请返回本行记录重新操作' });
       return;
     }
     this.load(false);
@@ -169,6 +179,101 @@ Page({
       group.rows.forEach((row) => buckets.push(row));
     });
     this.setData({ groups, buckets });
+  },
+
+  /** 同车候选：按车号读全部页（服务端总数口径），严格匹配车号并排除当前单；D-04 不增加已记数。 */
+  loadSameVehicle(vehicleNo) {
+    const vehicle = typeof vehicleNo === 'string' ? vehicleNo.trim() : '';
+    if (!vehicle || vehicle === '车号待确认' || this.data.replaceMode) {
+      this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
+      return Promise.resolve();
+    }
+    const pageSize = REQUEST.outboundPageSize;
+    const collected = [];
+    const fetchPage = (page, expectedPages) =>
+      api.listOrders({ page, pageSize, vehicle }).then((result) => {
+        const items = result && Array.isArray(result.items) ? result.items : [];
+        items.forEach((order) => collected.push(order));
+        const total = result && Number.isFinite(Number(result.total)) ? Number(result.total) : items.length;
+        const pages = expectedPages || Math.max(1, Math.ceil(total / pageSize));
+        if (items.length === 0 || page >= pages) return collected;
+        return fetchPage(page + 1, pages);
+      });
+    return fetchPage(1)
+      .then((orders) => {
+        const candidates = orders
+          .filter(
+            (order) =>
+              order &&
+              order.id !== this.data.orderId &&
+              String(order.vehicleNo || '').trim() === vehicle,
+          )
+          .map((order) => ({
+            id: order.id,
+            orderNo: order.orderNo || '单号待确认',
+            customerName: order.customerName || '收货方待确认',
+            vehicleNo: order.vehicleNo || '',
+            statusLabel: orderStatusLabel(order.status),
+            statusTone: orderStatusTone(order.status),
+          }));
+        this.setData({ hasOtherSameVehicle: candidates.length > 0, switchCandidates: candidates });
+      })
+      .catch(() => {
+        // 同车切换是辅助入口：读取失败不阻断当前行登记。
+        this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
+      });
+  },
+
+  openSwitchSheet() {
+    if (!this.data.hasOtherSameVehicle || this.data.replaceMode) return;
+    this.setData({ switchSheet: { show: true } });
+  },
+
+  closeSwitchSheet() {
+    this.setData({ switchSheet: emptySwitchSheet() });
+  },
+
+  chooseSwitchOrder(event) {
+    const id = event.currentTarget.dataset.id;
+    const target = (this.data.switchCandidates || []).find((item) => item.id === id);
+    if (!target) return;
+    this.setData({ switchSheet: emptySwitchSheet() });
+    // D-03：先进入目标单详情核对收货方与原行；不直接跨单登记，不携带旧单条码/件重输入。
+    wx.navigateTo({
+      url: `/pages/detail/index?id=${encodeURIComponent(target.id)}`,
+    });
+  },
+
+  /** 换包原记录（G-02 确认上下文）：方法、条码或批号/等级/件重、数量、操作人与时间。 */
+  buildReplaceSource(list, header) {
+    if (!this.data.replaceMode) return null;
+    const items = list && Array.isArray(list.items) ? list.items : [];
+    const raw = items.find((item) => item && item.id === this.data.replaceItemId) || null;
+    if (!raw) return null;
+    const unit = header && header.unit ? header.unit : '件';
+    const count = Number(raw.pieceCount) || 0;
+    const isSelect = raw.entryMethod === 'select';
+    const methodLabel = entryMethodLabel(raw.entryMethod);
+    if (isSelect) {
+      return {
+        methodLabel,
+        headline: `${formatKg(raw.unitWeightGrams)} × ${count} 件`,
+        detailText: `批号 ${raw.batchNo || '未分批'} · 等级 ${raw.grade || '未分级'} · 单件 ${formatKg(raw.unitWeightGrams)}`,
+        quantityText: `${count} 件`,
+        weightText: formatTonnesText(raw.weightGrams),
+        operatorText: `操作人 ${raw.recordedBy || '待确认'}`,
+        recordedAtText: formatDateTime(raw.recordedAt),
+      };
+    }
+    return {
+      methodLabel,
+      headline: raw.barcode || formatKg(raw.unitWeightGrams),
+      detailText: `单${unit} ${formatKg(raw.unitWeightGrams)}`,
+      quantityText: `${count} ${unit}`,
+      weightText: formatTonnesText(raw.weightGrams),
+      operatorText: `操作人 ${raw.recordedBy || '待确认'}`,
+      recordedAtText: formatDateTime(raw.recordedAt),
+    };
   },
 
   async load(silent) {
@@ -232,7 +337,7 @@ Page({
             contextChanged = describeContextChange(oldFrozen, initialList).message;
           } else {
             contextChanged =
-              '原换包作业次已关闭或失效，不能继续把旧换包挂到新作业次；请退出旧换包并重新确认当前现场后重新选择实际桶。';
+              '原换包对应的本趟已关闭或失效，不能继续把旧换包挂到新趟；请退出旧换包并重新确认当前现场后重新选择实际桶。';
           }
           latestSite = presentSiteContext(order, initialList);
         }
@@ -286,10 +391,12 @@ Page({
         emptyText = '当前没有符合计划限制的实际件重库存候选，请核对计划批号或等级后联系仓库';
       }
       const resetSelection = this.data.replaceMode && !silent;
+      const replaceSource = this.buildReplaceSource(shownList, header);
       this.setData(
         Object.assign({
           context: header,
           progress,
+          replaceSource,
           emptyText,
           loading: false,
           error: '',
@@ -301,6 +408,8 @@ Page({
         }),
       );
       this.refreshGroups();
+      if (!this.data.replaceMode) this.loadSameVehicle(header.vehicleNo);
+      else this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
         this.setData(Object.assign({ result: message, unknown: Boolean(getPendingAction()) }, pendingView()));
@@ -336,7 +445,11 @@ Page({
     this._bucketLine = bucketLine;
     this._allGroups = bucketView.groupBuckets(bucketLine);
     this.initExpanded();
-    this.setData({ context: header, progress });
+    this.setData({
+      context: header,
+      progress,
+      replaceSource: this.buildReplaceSource(shownList, header),
+    });
     this.refreshGroups();
   },
 
@@ -434,7 +547,7 @@ Page({
     if (!this._frozen || !this._frozen.sessionId) {
       this.setData({
         actionError:
-          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+          this.data.contextChanged || '当前没有可用的进行中本趟，请先重新读取并按当前现场确认后再操作',
         actionErrorCode: 'WORK_CONTEXT_MISSING',
       });
       return;
@@ -477,7 +590,7 @@ Page({
       try {
         wx.showModal({
           title: '核对他人登记的记录',
-          content: `${actionLabel}将涉及以下非当前账号登记的记录：\n${lines}\n确认后按差额保留撤回或替换历史；取消则不做任何改动。`,
+          content: `${actionLabel}将涉及以下非当前账号登记的记录：\n${lines}\n确认后会更新本组总件数，撤回/替换历史保留；取消则不做任何改动。`,
           confirmText: '确认调整',
           cancelText: '取消',
           success: (res) => finish(res && res.confirm),
@@ -497,7 +610,7 @@ Page({
     if (!this._frozen || !this._frozen.sessionId) {
       this.setData({
         actionError:
-          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+          this.data.contextChanged || '当前没有可用的进行中本趟，请先重新读取并按当前现场确认后再操作',
         actionErrorCode: 'WORK_CONTEXT_MISSING',
       });
       return false;
@@ -511,7 +624,7 @@ Page({
       const session = this._list && this._list.session;
       const version = session && Number.isInteger(session.version) ? session.version : null;
       if (version === null) {
-        throw createAppError('LIST_VERSION_MISSING', '清单已变化，请刷新后重试');
+        throw createAppError('LIST_VERSION_MISSING', '本趟记录已变化，请刷新后重试');
       }
       const outcome = await workClient.saveWorkList(
         this.data.orderId,
@@ -541,7 +654,7 @@ Page({
     if (!row.canPlus) {
       const message =
         row.maxPieces > 0 && row.selectedPieces >= row.maxPieces
-          ? `本组库存只有 ${row.maxPieces} 包，已达上限`
+          ? `本组库存只有 ${row.maxPieces} 件，已达上限`
           : '该实际桶当前已无可用库存，请刷新候选';
       this.setData({ actionError: message, actionErrorCode: 'BUCKET_NOT_ALLOWED' });
       wx.showToast({ title: message, icon: 'none' });
@@ -608,17 +721,17 @@ Page({
     }
     if (plan.noop) return;
     if (plan.needReview || plan.undetermined) {
-      const message = plan.error || '无法确认记录操作人，请到本行记录逐项核对后再操作';
+      const message = plan.error || '无法确认该组部分记录的原操作人或归属，请停止操作并到本行记录逐项核对后再试';
       this.setData({ actionError: message, actionErrorCode: 'ACTOR_UNDETERMINED' });
-      wx.showToast({ title: '请到本行记录逐项核对', icon: 'none' });
+      wx.showToast({ title: '请先到本行记录核对', icon: 'none' });
       return;
     }
     if (plan.mismatchItems.length) {
-      const confirmed = await this.confirmOtherOperator(plan, '减少 1 包');
+      const confirmed = await this.confirmOtherOperator(plan, '减少 1 件');
       if (!confirmed) return;
     }
     this.setData({ rowBusyKey: key });
-    await this.commitPlan(plan, '已减 1 包');
+    await this.commitPlan(plan, '已撤回 1 件');
   },
 
   async confirmTotal() {
@@ -644,7 +757,7 @@ Page({
       actor: currentActor(),
     });
     if (!plan.ok) {
-      this.setData({ totalEditor: Object.assign({}, editor, { error: plan.error || '请输入正确的总包数' }) });
+      this.setData({ totalEditor: Object.assign({}, editor, { error: plan.error || '请输入正确的总件数' }) });
       return;
     }
     if (plan.noop) {
@@ -654,14 +767,14 @@ Page({
     if (plan.needReview || plan.undetermined) {
       this.setData({
         totalEditor: Object.assign({}, editor, {
-          error: plan.error || '无法确认记录操作人，请到本行记录逐项核对后再操作',
+          error: plan.error || '无法确认该组部分记录的原操作人或归属，请停止操作并到本行记录逐项核对后再试',
         }),
       });
-      wx.showToast({ title: '请到本行记录逐项核对', icon: 'none' });
+      wx.showToast({ title: '请先到本行记录核对', icon: 'none' });
       return;
     }
     if (plan.mismatchItems.length) {
-      const confirmed = await this.confirmOtherOperator(plan, `调整为 ${plan.targetTotal} 包`);
+      const confirmed = await this.confirmOtherOperator(plan, `调整为 ${plan.targetTotal} 件`);
       if (!confirmed) return;
     }
     const pending = getPendingAction();
@@ -671,7 +784,7 @@ Page({
       return;
     }
     this.setData({ totalEditor: emptyTotalEditor(), rowBusyKey: editor.key });
-    await this.commitPlan(plan, `已调整为 ${plan.targetTotal} 包`);
+    await this.commitPlan(plan, `已调整为 ${plan.targetTotal} 件`);
   },
 
   // —— 以下为 replaceMode（从本行记录/复核换包）沿用 R4 安全路径：选择目标桶 + 件数 + 确认换包 ——
@@ -732,7 +845,7 @@ Page({
     if (this.data.submitting || this.data.completed) return;
     if (!this.data.replaceMode) {
       this.setData({
-        actionError: '请点加号登记一包，或点包数填写本组已选总包数',
+        actionError: '请点＋登记一件，或点件数填写本组已选总件数',
         actionErrorCode: 'VALIDATION_ERROR',
       });
       return;
@@ -744,7 +857,7 @@ Page({
     if (!this._frozen || !this._frozen.sessionId) {
       this.setData({
         actionError:
-          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+          this.data.contextChanged || '当前没有可用的进行中本趟，请先重新读取并按当前现场确认后再操作',
         actionErrorCode: 'WORK_CONTEXT_MISSING',
       });
       return;
@@ -780,7 +893,7 @@ Page({
       }
       const frozen = this._frozen;
       if (!frozen || !frozen.sessionId) {
-        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得当前作业身份，请重新确认现场后再操作');
+        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得当前本趟信息，请重新确认现场后再操作');
       }
       const outcome = await workClient.replaceItem(
         this.data.orderId,
@@ -817,7 +930,7 @@ Page({
           pendingView(),
         ),
       );
-      wx.showToast({ title: '清单已变化，请核对后重试', icon: 'none' });
+      wx.showToast({ title: '本趟记录已变化，请核对后重试', icon: 'none' });
       await this.load(true);
       return;
     }
@@ -860,7 +973,7 @@ Page({
       latestList = null;
     }
     const info = describeContextChange(this._frozen, latestList);
-    const message = latestList ? info.message : (error && error.message) || info.message;
+    const message = latestList ? info.message : '原趟已变化，请核对当前现场后重新确认。';
     const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
     this.setData(
       Object.assign(
@@ -876,7 +989,7 @@ Page({
         pendingView(),
       ),
     );
-    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+    wx.showToast({ title: '原趟已变化，请核对后重新确认', icon: 'none' });
   },
 
   async reconfirmContext() {
@@ -1083,7 +1196,7 @@ Page({
           result.state === 'conflict'
             ? message.message
             : result.state === 'unconfirmed'
-              ? '上一笔请求结果未确认，请先核对或重试'
+              ? '上一笔操作结果未确认，请先核对或重试'
               : cleared
                 ? ''
                 : this.data.actionError,

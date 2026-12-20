@@ -1,3 +1,5 @@
+const { humanizeCopy } = require('./errors');
+
 function describeRecoveryResult(result) {
   const state = result && result.state;
   if (state === 'received') {
@@ -5,15 +7,15 @@ function describeRecoveryResult(result) {
       return {
         tone: 'success',
         title: '已恢复上一笔作业',
-        message: '已核对到上一笔作业已生效，并刷新为最新现场；继续前请核对当前车号、收货方与原行。',
+        message: '已核对到上一笔操作已生效，并刷新为最新现场；继续前请核对当前车号、收货方与原行。',
       };
     }
     return {
       tone: result.pendingReview ? 'warning' : 'success',
-      title: result.pendingReview ? '已登记，当前待核对' : '已登记一包',
+      title: result.pendingReview ? '已登记，当前待核对' : '已登记',
       message: result.pendingReview
-        ? '这一包已登记，但当前标记为待核对，不计入本行已记，请等待网页端核实。'
-        : '这一包已登记，等待网页端确认实发；未确认实发，也未扣减库存。',
+        ? '这条记录已登记，但当前标记为待核对，不计入本行已记，请等待网页端核实。'
+        : '已记入本行，等待网页端确认实发。',
     };
   }
   if (state === 'history') {
@@ -27,7 +29,7 @@ function describeRecoveryResult(result) {
     return {
       tone: 'success',
       title: '已确认撤回或替换结果',
-      message: '目标记录已撤回或已被替换，清单已刷新；未确认实发，也未扣减库存。',
+      message: '目标记录已撤回或已被替换，本行记录已刷新。',
     };
   }
   if (state === 'applied') {
@@ -48,14 +50,14 @@ function describeRecoveryResult(result) {
     return {
       tone: 'danger',
       title: '记录内容或目标状态冲突',
-      message: result.message || '同一记录的内容不一致或目标状态已变化，请核对清单，不要重复提交。',
+      message: humanizeCopy(result.message) || '同一记录的内容不一致或目标状态已变化，请核对本行记录，不要重复提交。',
     };
   }
   if (state === 'not_found') {
     return {
       tone: 'warning',
-      title: '清单中暂未查到该记录',
-      message: '清单暂未显示这条记录，可以重试上一笔操作；系统不会重复生成记录。',
+      title: '本趟记录中暂未查到该条',
+      message: '本趟记录暂未显示这条，可以重试上一笔操作；系统不会重复生成记录。',
     };
   }
   if (state === 'not_applied') {
@@ -75,8 +77,8 @@ function describeRecoveryResult(result) {
   if (state === 'unconfirmed') {
     return {
       tone: 'warning',
-      title: '清单暂未显示操作结果',
-      message: '已有响应但清单尚未显示目标状态，请稍后再次核对；请保留当前待确认提示。',
+      title: '本趟记录暂未显示操作结果',
+      message: '已收到响应，但本趟记录尚未显示目标状态，请稍后再次核对；请保留当前待确认提示。',
     };
   }
   if (state === 'needs_confirmation') {
@@ -91,14 +93,14 @@ function describeRecoveryResult(result) {
     return {
       tone: 'warning',
       title: '暂不能解除原提示',
-      message: result.message || '尚未核对到“原趟已变化且上一笔未执行”的明确结果，已保留待确认提示与原现场，请核对清单或重试上一笔操作。',
+      message: humanizeCopy(result.message) || '尚未核对到“原趟已变化且上一笔未执行”的明确结果，已保留待确认提示与原现场，请核对本趟记录或重试上一笔操作。',
     };
   }
   if (state === 'rejected') {
     return {
       tone: 'danger',
       title: '上一笔操作未通过',
-      message: result.message || '上一笔操作未通过，未登记有效记录；请核对原因后重新操作。',
+      message: humanizeCopy(result.message) || '上一笔操作未通过，未登记有效记录；请核对原因后重新操作。',
     };
   }
   return {

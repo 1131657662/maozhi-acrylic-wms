@@ -99,7 +99,7 @@ test('F02 presentSiteContext 优先 context.activeTrip（与 describeContextChan
   );
   assert.equal(changeNoActive.changed, true);
   assert.match(changeNoActive.message, /当前没有活动趟/);
-  assert.equal(changeNoActive.after, '当前没有活动趟（最近作业次：第 2 趟，已关闭）');
+  assert.equal(changeNoActive.after, '当前没有活动趟（最近一趟：第 2 趟，已关闭）');
 
   // 冻结身份展示与当前服务端现场分离。
   const frozenSite = presentFrozenSiteContext(ORDER, { sessionId: 's1', tripId: 'trip-1', tripNo: 2, tripVehicleNo: '沪A11111' }, latest);

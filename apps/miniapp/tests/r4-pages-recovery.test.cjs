@@ -52,7 +52,7 @@ test('R4 扫码页直接 reconfirm：先核对原请求，仍待确认且有 409
   assert.equal(held.type, 'addItem');
   assert.equal(held.tripGuardEvidence.idempotencyChecked, true);
   assert.equal(page.data.pendingReleasable, true);
-  assert.match(page.data.contextChanged, /原作业趟次已变化/);
+  assert.match(page.data.contextChanged, /原趟已变化/);
   const heldJson = JSON.stringify(held);
 
   // 直接点“重新读取并按当前现场确认”：先核对（GET 原会话 + 同键重放原 POST 得到带证据 409），再弹统一确认。
@@ -122,7 +122,7 @@ test('R4 扫码页直接 reconfirm：先核对原请求，仍待确认且有 409
   await flush(90);
   assert.equal(page.data.actionError, '');
   assert.equal(page.data.result.tone, 'success');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   const s2Writes = server.state.writes.filter((w) => /\/s2\/items$/.test(w.url));
   assert.equal(s2Writes.length, 1);
   assert.equal(s2Writes[0].data.barcode, '0099zZ');
@@ -343,7 +343,7 @@ test('R4 创建作业次 409 证据恢复（页面）：直接 reconfirm 再同�
   await page.submit();
   await flush(100);
   assert.equal(page.data.result.tone, 'success');
-  assert.equal(page.data.result.title, '已登记一包');
+  assert.equal(page.data.result.title, '已登记');
   const itemWrites = server.state.writes.filter((w) => /\/items$/.test(w.url));
   assert.equal(itemWrites.length, 1);
   assert.match(itemWrites[0].url, /\/work-sessions\/s2\/items$/);

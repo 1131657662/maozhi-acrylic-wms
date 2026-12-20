@@ -118,8 +118,8 @@ function pendingView() {
 function sessionConfirmedMessage() {
   return {
     tone: 'success',
-    title: '作业次已确认',
-    message: '服务端已确认当前作业次；本包尚未提交登记，请再次点击“记录此包”。',
+    title: '本趟已开始',
+    message: '当前本趟已就绪；本包尚未登记，请再次点击“记录此包”。',
   };
 }
 

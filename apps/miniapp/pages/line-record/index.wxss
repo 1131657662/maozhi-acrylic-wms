@@ -25,6 +25,11 @@
   color: var(--color-text);
 }
 
+.rec-group-detail {
+  min-width: 0;
+  line-height: 1.4;
+}
+
 .rec-date {
   text-align: right;
   white-space: nowrap;
@@ -49,6 +54,46 @@
   background: var(--color-info-soft);
 }
 
+.member-toggle {
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+}
+
+.member-mixed {
+  font-weight: var(--weight-regular);
+  flex-shrink: 0;
+}
+
+.member-row {
+  padding: var(--space-3) 0 var(--space-3) var(--space-5);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.member-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-5);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+  flex-shrink: 0;
+}
+
+.replace-context {
+  box-sizing: border-box;
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  border-left: var(--border-accent) solid var(--color-primary);
+}
+
 .replace-dialog {
   width: 600rpx;
   max-width: 86vw;
@@ -60,4 +105,38 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
   overflow: hidden;
+}
+
+/* 320×568（windowHeight 约 500）：只收紧短屏垂直间距，保留全部信息与 44px 触控；390 不回归。 */
+@media (max-height: 620px) {
+  .rec-head {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .rec-summary {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .rec-section-title {
+    margin: 0 0 var(--space-1);
+  }
+
+  .record-card {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-3);
+  }
+
+  .record-card .mt-4 {
+    margin-top: var(--space-1);
+  }
+
+  .card-actions {
+    margin-top: var(--space-2);
+  }
+
+  .member-toggle {
+    margin-top: 0;
+  }
 }

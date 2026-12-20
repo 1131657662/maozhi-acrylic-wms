@@ -4,11 +4,6 @@ function toFiniteNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-function trimZeros(text) {
-  if (!text.includes('.')) return text;
-  return text.replace(/0+$/, '').replace(/\.$/, '');
-}
-
 function formatTonnes(grams) {
   const number = toFiniteNumber(grams);
   if (number === null) return '待确认';
@@ -23,7 +18,8 @@ function formatTonnesText(grams) {
 function formatKg(grams) {
   const number = toFiniteNumber(grams);
   if (number === null) return '待确认';
-  return `${trimZeros((number / 1000).toFixed(3))} kg`;
+  // 只统一展示：一位小数“千克”；数量与重量计算仍使用整数克。
+  return `${(number / 1000).toFixed(1)} 千克`;
 }
 
 function formatInteger(value, suffix) {

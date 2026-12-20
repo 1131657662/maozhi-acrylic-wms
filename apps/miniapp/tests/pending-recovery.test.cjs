@@ -155,7 +155,7 @@ test('账号 A 的待确认记录：账号 B 不能隐藏/清除/重试/核对�
   assert.equal(restored.createdAt, action.createdAt);
   const viewA = mods.entry.pendingView();
   assert.equal(viewA.pendingOtherAccount, false);
-  assert.equal(viewA.pendingNotice.text.includes('新增作业项'), true);
+  assert.equal(viewA.pendingNotice.text.includes('新增一条记录'), true);
 });
 
 test('隐藏只设 hidden 标记并跨重启保留原身份；隐藏期间仍阻止新写请求且原账号可恢复', async () => {
@@ -193,7 +193,7 @@ test('隐藏只设 hidden 标记并跨重启保留原身份；隐藏期间仍阻
   assert.equal(view.pendingNotice, null);
   assert.equal(view.pendingHidden, true);
   assert.equal(view.pendingCanRecover, true);
-  assert.equal(view.pendingText.includes('新增作业项'), true);
+  assert.equal(view.pendingText.includes('新增一条记录'), true);
 
   // 重启后 hidden 仍持久化，界面仍有恢复入口。
   mods = freshModules();
@@ -215,7 +215,7 @@ test('隐藏只设 hidden 标记并跨重启保留原身份；隐藏期间仍阻
   mods.pending.reopenPendingAction('operatorA');
   view = mods.entry.pendingView();
   assert.equal(view.pendingHidden, false);
-  assert.equal(view.pendingNotice.text.includes('新增作业项'), true);
+  assert.equal(view.pendingNotice.text.includes('新增一条记录'), true);
   assert.deepEqual(mods.pending.getPendingAction().body, action.body);
   assert.equal(mods.pending.getPendingAction().idempotencyKey, action.idempotencyKey);
 

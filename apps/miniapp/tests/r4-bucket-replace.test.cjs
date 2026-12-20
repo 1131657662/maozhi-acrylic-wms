@@ -86,7 +86,7 @@ test('R4 bucket replaceMode 旧作业次：活动趟已换新 t2 且旧会话 cl
   assert.equal(page.data.error, '');
   assert.equal(page._frozen || null, null, '旧换包的旧会话/旧趟不可复用，不得冻结到新趟');
   assert.equal(page.data.replaceMode, true);
-  assert.match(page.data.contextChanged, /原换包作业次已关闭或失效|原作业趟次已变化/);
+  assert.match(page.data.contextChanged, /原换包对应的本趟已关闭或失效|原趟已变化/);
   assert.match(page.data.contextChanged, /重新确认/);
   assert.equal(page.data.latestSite.tripLabel, '第 3 趟');
   assert.equal(page.data.latestSite.vehicleNo, '沪B22222');
@@ -179,7 +179,7 @@ test('R4 bucket replaceMode 409→直接 reconfirm：同键重放原 replace 取
   assert.equal(held.tripGuardEvidence.idempotencyChecked, true);
   assert.equal(held.tripGuardEvidence.actionType, 'replace');
   assert.equal(page.data.pendingReleasable, true);
-  assert.match(page.data.contextChanged, /原作业趟次已变化/);
+  assert.match(page.data.contextChanged, /原趟已变化/);
   assert.equal(page.data.latestSite.tripLabel, '第 3 趟');
   assert.equal(page.data.replaceMode, true);
   assert.equal(page.data.replaceItemId, 'item-old');

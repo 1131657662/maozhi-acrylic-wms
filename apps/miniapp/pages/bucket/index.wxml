@@ -14,7 +14,7 @@
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
       <view class="banner-title">上一笔操作结果未确认</view>
-      <view>{{pendingNotice.text}}。请先核对清单或重试上一笔操作。</view>
+      <view>{{pendingNotice.text}}。请先核对本趟记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
       <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
@@ -37,7 +37,7 @@
     </view>
   </view>
   <view wx:if="{{contextChanged}}" class="banner banner-warning">
-    <view class="banner-title">原作业趟次已变化，请重新确认</view>
+    <view class="banner-title">原趟已变化，请重新确认</view>
     <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
     <view wx:if="{{latestSite}}" class="mt-8">
       当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
@@ -49,28 +49,27 @@
   </view>
 
   <block wx:if="{{context}}">
-    <view class="card bucket-head">
+    <view class="bucket-head">
       <view class="row gap-8">
         <text class="plate-badge">{{context.vehicleNo}}</text>
-        <text class="caption grow break">{{context.orderNo}}</text>
+        <text class="caption grow ellipsis">{{context.orderNo}}</text>
+        <text wx:if="{{!replaceMode && hasOtherSameVehicle}}" class="head-link" bindtap="openSwitchSheet">切换同车单据</text>
       </view>
-      <view class="description mt-8">{{context.ownerName}} · {{context.warehouseName}}</view>
-      <view class="caption mt-4">收货方 {{context.customerName}}</view>
-      <view class="row gap-8 wrap mt-8">
+      <view class="row gap-8 mt-4">
+        <text class="sub-title ellipsis grow">{{context.customerName}}</text>
         <text class="line-chip">{{context.lineChip}}</text>
-        <text class="chip chip-info">{{context.measureModeLabel}}</text>
         <text class="status-pill status-pill-{{context.statusTone}}">{{context.statusLabel}}</text>
       </view>
-      <view class="sub-title mt-8">{{context.productName}}</view>
-      <view class="description">{{context.specText}}</view>
-      <view class="description mt-8">{{context.planText}}</view>
-      <view wx:if="{{context.planBatchText !== '不限制' || context.planGradeText !== '不限制'}}" class="caption mt-4">
-        计划批号 {{context.planBatchText}} · 计划等级 {{context.planGradeText}}
+      <view class="caption mt-4 ellipsis">{{context.ownerName}} · {{context.warehouseName}} · {{context.measureModeLabel}}</view>
+      <view class="row row-baseline gap-8 mt-4">
+        <text class="sub-title ellipsis grow">{{context.productName}}</text>
+        <text class="caption ellipsis bucket-head-spec">{{context.specText}}</text>
       </view>
+      <view class="caption mt-4 ellipsis">{{context.planText}}<text wx:if="{{context.planBatchText !== '不限制' || context.planGradeText !== '不限制'}}"> · 计划批号 {{context.planBatchText}} · 计划等级 {{context.planGradeText}}</text></view>
     </view>
 
     <view wx:if="{{replaceMode}}" class="banner banner-warning">
-      正在换包：先点选目标实际桶，再确认件数；确认后登记新记录，原记录保留为已被替换历史。
+      正在换包：先核对原记录，再点选目标实际桶并确认件数；确认后登记新记录，原记录保留为已被替换历史。
     </view>
 
     <view wx:if="{{loading}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新实际件重库存...</text></view>
@@ -92,13 +91,13 @@
         </view>
         <text class="toolbar-link" bindtap="refreshOptions">刷新</text>
       </view>
-      <view wx:if="{{!replaceMode}}" class="caption bucket-hint">点＋记一包；点数字填本组总包数 · 共 {{groups.length}} 组</view>
+      <view wx:if="{{!replaceMode}}" class="caption bucket-hint">点＋记一件；点数字填本组已选总件数 · 共 {{groups.length}} 组</view>
 
       <view wx:for="{{groups}}" wx:for-item="group" wx:key="key" class="card bucket-group">
         <view class="row-between group-head" data-key="{{group.key}}" bindtap="toggleGroup">
           <view class="grow">
-            <view class="sub-title ellipsis">{{group.batchNoText}}</view>
-            <view class="description mt-4">等级 {{group.gradeText}} · 库存 {{group.stockPieces}} 包</view>
+            <view class="group-batch ellipsis">{{group.batchNoText}}</view>
+            <view class="group-meta ellipsis">{{group.gradeText}} · 库存 {{group.stockPieces}} 件</view>
           </view>
           <view class="row gap-8 group-state">
             <text class="caption text-primary">{{group.selectedText}}</text>
@@ -119,7 +118,7 @@
             </view>
             <view class="grow">
               <view class="weight-title number">{{row.pieceWeightText}}</view>
-              <view class="description mt-4">{{row.stockText}}</view>
+              <view class="caption mt-4">{{row.stockText}}</view>
               <view wx:if="{{replaceMode}}" class="caption mt-4">{{row.selectable ? '可选 ' + row.availablePieces + ' 件' : '当前不可选'}}</view>
             </view>
             <view wx:if="{{!replaceMode}}" class="qty-stepper">
@@ -154,6 +153,16 @@
       </view>
     </view>
 
+    <view wx:if="{{replaceMode}}" class="card replace-context-card">
+      <view class="card-title">待换包的原记录</view>
+      <view class="caption">{{context.customerName}} · {{context.orderNo}} · {{context.lineLabel}}</view>
+      <block wx:if="{{replaceSource}}">
+        <view class="description text-ink mt-8">{{replaceSource.methodLabel}} · {{replaceSource.headline}} · {{replaceSource.quantityText}} · {{replaceSource.weightText}}</view>
+        <view class="caption mt-4">{{replaceSource.detailText}} · {{replaceSource.operatorText}} · {{replaceSource.recordedAtText}}</view>
+      </block>
+      <view wx:else class="description text-warning mt-8">未找到原记录，请返回本行记录刷新后再试。</view>
+    </view>
+
     <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
       <view class="banner-title">{{unknown ? '结果未确认' : '本次未完成'}}</view>
       <view>{{actionError}}</view>
@@ -172,7 +181,7 @@
     </view>
 
     <view wx:if="{{replaceMode && selectedSummary}}" class="card">
-      <view class="card-title">待换包的实际桶</view>
+      <view class="card-title">换包后的新记录</view>
       <view class="field-value">{{selectedSummary.title}}</view>
       <view class="row-between mt-8">
         <text class="description">件数 {{selectedSummary.quantityText}} · 重量 {{selectedSummary.weightText}}</text>
@@ -211,7 +220,7 @@
         <view class="row row-baseline gap-8 grow">
           <text class="caption">本行已选</text>
           <text class="kpi-number">{{progress.registeredPackages}}</text>
-          <text class="caption">包 / {{progress.registeredWeightText}}</text>
+          <text class="caption">{{progress.unit}} / {{progress.registeredWeightText}}</text>
         </view>
         <text class="btn-link" bindtap="backToProduct">返回本单产品</text>
       </view>
@@ -231,14 +240,14 @@
     bind:close="cancelTotal"
   >
     <view class="popup-content total-dialog">
-      <view class="popup-title">填写本组已选总包数</view>
+      <view class="popup-title">填写本组已选总件数</view>
       <view class="description">批号 {{totalEditor.batchNoText}} · 等级 {{totalEditor.gradeText}} · 件重 {{totalEditor.pieceWeightText}}</view>
-      <view class="description mt-4">本组库存 {{totalEditor.maxPieces}} 包；填写本组本趟应选的总包数，将按差额一次保存。</view>
+      <view class="description mt-4">本组库存 {{totalEditor.maxPieces}} 件；填写本组本趟应选的总件数，确认后会一次更新本组总件数。</view>
       <view class="total-field mt-12">
         <van-field
           type="number"
           value="{{totalEditor.value}}"
-          placeholder="输入本组已选总包数"
+          placeholder="输入本组已选总件数"
           border="{{false}}"
           clearable
           input-align="center"
@@ -250,6 +259,32 @@
       <view class="btn-row">
         <van-button size="small" class="btn-grow" disabled="{{submitting}}" bind:click="cancelTotal">取消</van-button>
         <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" disabled="{{submitting}}" bind:click="confirmTotal">确定</van-button>
+      </view>
+    </view>
+  </van-popup>
+
+  <van-popup show="{{switchSheet.show}}" position="bottom" round bind:close="closeSwitchSheet">
+    <view class="popup-content switch-sheet">
+      <view class="row-between">
+        <view class="popup-title">切换同车单据</view>
+        <text class="btn-link" bindtap="closeSwitchSheet">关闭</text>
+      </view>
+      <view class="description mb-12">仅同车多单可选；选择后先进入目标单详情核对收货方与原行，再进入登记。</view>
+      <view
+        wx:for="{{switchCandidates}}"
+        wx:key="id"
+        class="switch-item tap-area"
+        data-id="{{item.id}}"
+        bindtap="chooseSwitchOrder"
+      >
+        <view class="grow">
+          <view class="row gap-8">
+            <text class="sub-title ellipsis grow">{{item.customerName}}</text>
+            <text class="status-pill status-pill-{{item.statusTone}}">{{item.statusLabel}}</text>
+          </view>
+          <view class="description mt-4">{{item.orderNo}} · {{item.vehicleNo}}</view>
+        </view>
+        <text class="head-link">去核对 ›</text>
       </view>
     </view>
   </van-popup>

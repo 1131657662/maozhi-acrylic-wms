@@ -233,8 +233,32 @@ function presentLineOps(order, lineId, workList, options) {
   };
 }
 
-function presentLineRecordItem(item, rawItems) {
+function recordedMs(value) {
+  return Date.parse(value || '') || 0;
+}
+
+/** 撤回按钮文案必须与实际变化一致：一包/一件的整项撤回明示“整项”，多件非选件重不得写成撤回 1 件。 */
+function withdrawActionLabel(unit, pieceCount) {
+  const count = Number(pieceCount) || 0;
+  if (count === 1) return `撤回 1 ${unit}（整项）`;
+  return `撤回整项（${count} ${unit}）`;
+}
+
+/** 选件重桶聚合键：批号 + 等级 + 单件重量（整数克）完全相同才同桶。 */
+function selectBucketKey(item) {
+  const batchId = item && item.batchId ? item.batchId : '';
+  const grade = normalizeGrade(item && item.grade);
+  const weight = Number(item && item.unitWeightGrams);
+  return `${batchId}|${grade}|${Number.isFinite(weight) ? weight : 0}`;
+}
+
+function recordUnitFor(item, headerUnit) {
+  return item && item.entryMethod === 'select' ? '件' : headerUnit || '件';
+}
+
+function presentLineRecordItem(item, rawItems, header) {
   const list = Array.isArray(rawItems) ? rawItems : [];
+  const unit = header && header.unit ? header.unit : '件';
   const isPending = item.status === 'active' && item.reviewStatus === 'pending';
   const isActive = item.status === 'active' && !isPending;
   const isHistory = item.status === 'revoked' || item.status === 'replaced';
@@ -250,14 +274,17 @@ function presentLineRecordItem(item, rawItems) {
   const gradeText = isSelect ? item.grade || '未分级' : '未确认';
   const pieceWeightText = formatKg(item.unitWeightGrams);
   const hasBarcode = typeof item.barcode === 'string' && item.barcode.length > 0;
+  const pieceCount = Number(item.pieceCount) || 0;
+  const quantityText = `${pieceCount} ${unit}`;
   let replacedByText = '';
   if (item.replacedByItemId) {
+    const replacedUnit = recordUnitFor(replacedBy, unit);
     replacedByText = replacedBy
-      ? `已换包为新记录：${replacedBy.barcode || `选件重 ${formatKg(replacedBy.unitWeightGrams)}`} · ${Number(replacedBy.pieceCount) || 0} 件`
-      : '已换包为新记录（原记录保留）';
+      ? `已由新记录替换：${replacedBy.barcode || `选件重 ${formatKg(replacedBy.unitWeightGrams)}`} · ${Number(replacedBy.pieceCount) || 0} ${replacedUnit}`
+      : '已由新记录替换（原记录保留）';
   }
   const replacesText = replaces
-    ? `替换原记录：${replaces.barcode || `选件重 ${formatKg(replaces.unitWeightGrams)}`} · ${Number(replaces.pieceCount) || 0} 件`
+    ? `替换原记录：${replaces.barcode || `选件重 ${formatKg(replaces.unitWeightGrams)}`} · ${Number(replaces.pieceCount) || 0} ${recordUnitFor(replaces, unit)}`
     : '';
   const revokeReason = asText(item.revokeReason, '');
   return {
@@ -270,7 +297,9 @@ function presentLineRecordItem(item, rawItems) {
     isPending,
     isHistory,
     isSelect,
+    isGroup: false,
     hasBarcode,
+    unit,
     statusLabel: status.label,
     statusTone: status.tone,
     entryMethodLabel: entryMethodLabel(item.entryMethod),
@@ -284,8 +313,8 @@ function presentLineRecordItem(item, rawItems) {
         : pieceWeightText,
     detailText: isSelect
       ? `批号 ${batchNoText} · 等级 ${gradeText} · 件重 ${pieceWeightText}`
-      : `单包 ${pieceWeightText}`,
-    quantityText: `${Number(item.pieceCount) || 0} 件`,
+      : `单${unit} ${pieceWeightText}`,
+    quantityText,
     weightText: formatTonnesText(item.weightGrams),
     pieceWeightText,
     operatorText: `操作人 ${asText(item.recordedBy, '待确认')}`,
@@ -296,31 +325,136 @@ function presentLineRecordItem(item, rawItems) {
     revokeReasonText: revokeReason ? `撤回原因：${revokeReason}` : '',
     replacedByText,
     replacesText,
+    actionLabel: withdrawActionLabel(unit, pieceCount),
     canRevoke: isActive,
     canReplace: isActive,
   };
 }
 
-/** 共享本行记录视图：只当前单/当前趟/原行；有效、待核对、撤回/替换历史分开呈现。 */
+/**
+ * 选件重有效项只读聚合（G-03）：同一当前单/当前趟/当前原行内，批号 + 等级 + 单件重量完全相同的
+ * 有效选件重项归为一组“桶”。成员按 recordedAt 逆序（同时间按 id 逆序），首项即 G-01 每次减少 1 件的目标；
+ * 成员 id/原操作人/件数/时间/关系保留在 members 中供展开核对（不向用户展示内部 UUID）。
+ */
+function presentSelectRecordGroup(members, header, expanded) {
+  const sorted = members.slice().sort(recordedDesc);
+  const first = sorted[0];
+  const unitWeightGrams = Number(first.unitWeightGrams) || 0;
+  const batchNoText = asText(first.batchNo, '未分批');
+  const gradeText = normalizeGrade(first.grade) || '未分级';
+  const totalPieces = sorted.reduce((sum, raw) => sum + (Number(raw.pieceCount) || 0), 0);
+  const totalWeightGrams = sorted.reduce((sum, raw) => sum + (toFiniteNumber(raw.weightGrams) || 0), 0);
+  const operators = [];
+  sorted.forEach((raw) => {
+    const owner = asText(raw.recordedBy, '待确认');
+    if (!operators.includes(owner)) operators.push(owner);
+  });
+  const groupKey = `select-group:${selectBucketKey(first)}`;
+  const memberViews = sorted.map((raw, index) => ({
+    id: raw.id,
+    memberLabel: `记录 ${index + 1}`,
+    pieceCount: Number(raw.pieceCount) || 0,
+    quantityText: `${Number(raw.pieceCount) || 0} 件`,
+    weightText: formatTonnesText(raw.weightGrams),
+    pieceWeightText: formatKg(raw.unitWeightGrams),
+    operatorText: `操作人 ${asText(raw.recordedBy, '待确认')}`,
+    operatorName: asText(raw.recordedBy, '待确认'),
+    recordedAtText: formatDateTime(raw.recordedAt),
+    relationText: raw.replacesItemId ? '替换自更早记录（原记录保留在撤回/替换历史）' : '',
+    canReplace: true,
+  }));
+  return {
+    id: groupKey,
+    groupKey,
+    isGroup: true,
+    isActive: true,
+    isPending: false,
+    isHistory: false,
+    isSelect: true,
+    hasBarcode: false,
+    lineId: first.lineId || '',
+    unit: '件',
+    batchId: first.batchId || null,
+    grade: first.grade === null || first.grade === undefined || first.grade === '' ? null : normalizeGrade(first.grade),
+    batchNoText,
+    gradeText,
+    pieceWeightGrams: unitWeightGrams,
+    pieceWeightText: formatKg(unitWeightGrams),
+    totalPieces,
+    totalWeightGrams,
+    memberCount: memberViews.length,
+    memberIds: memberViews.map((member) => member.id),
+    members: memberViews,
+    entryMethodLabel: entryMethodLabel('select'),
+    methodTone: 'primary',
+    statusLabel: '有效',
+    statusTone: 'success',
+    headline: `${formatKg(unitWeightGrams)} × ${totalPieces} 件`,
+    detailText: `批号 ${batchNoText} · 等级 ${gradeText}`,
+    quantityText: `${totalPieces} 件`,
+    weightText: formatTonnesText(totalWeightGrams),
+    operatorText: operators.length > 1 ? `操作人 ${operators.join('、')}` : `操作人 ${operators[0]}`,
+    operators,
+    mixedOperators: operators.length > 1,
+    recordedAtText: formatDateTime(first.recordedAt),
+    actionLabel: totalPieces === 1 ? '撤回 1 件（整项）' : '撤回 1 件',
+    canRevoke: true,
+    canReplace: false,
+    canReduce: true,
+    expanded: Boolean(expanded),
+    toggleLabel: expanded ? '收起成员' : `展开成员（${memberViews.length} 条）`,
+    bucket: {
+      batchId: first.batchId || null,
+      grade: first.grade === null || first.grade === undefined ? null : normalizeGrade(first.grade),
+      pieceWeightGrams: unitWeightGrams,
+    },
+  };
+}
+
+/** 共享本行记录视图：只当前单/当前趟/原行；有效、待核对、撤回/替换历史分开呈现；有效选件重按桶只读聚合。 */
 function presentLineRecordView(order, lineId, workList, options) {
   const opts = options || {};
   const frozen = opts.frozen || null;
   const base = presentLineOps(order, lineId, workList, opts);
   if (!base) return null;
+  const header = base.header;
+  const expandedGroups =
+    opts.expandedGroups && typeof opts.expandedGroups === 'object' ? opts.expandedGroups : {};
   const lineItems = currentSessionItems(workList, frozen).filter((item) => item.lineId === lineId);
   const historySort = (left, right) => {
-    const lt = Date.parse(left.endedAt || left.recordedAt || '') || 0;
-    const rt = Date.parse(right.endedAt || right.recordedAt || '') || 0;
+    const lt = recordedMs(left.endedAt || left.recordedAt || '');
+    const rt = recordedMs(right.endedAt || right.recordedAt || '');
     if (rt !== lt) return rt - lt;
     return String(right.id || '').localeCompare(String(left.id || ''));
   };
   const views = lineItems.map((item) => ({
     raw: item,
-    view: presentLineRecordItem(item, lineItems),
+    view: presentLineRecordItem(item, lineItems, header),
   }));
-  const validItems = views
-    .filter((entry) => entry.view.isActive)
-    .sort((left, right) => recordedDesc(left.raw, right.raw))
+  const effectiveRaw = lineItems.filter(isEffectiveItem);
+  const selectBuckets = new Map();
+  effectiveRaw.forEach((item) => {
+    if (item.entryMethod !== 'select') return;
+    const key = selectBucketKey(item);
+    if (!selectBuckets.has(key)) selectBuckets.set(key, []);
+    selectBuckets.get(key).push(item);
+  });
+  const validEntries = [];
+  selectBuckets.forEach((members) => {
+    const sorted = members.slice().sort(recordedDesc);
+    const group = presentSelectRecordGroup(sorted, header, Boolean(expandedGroups[`select-group:${selectBucketKey(sorted[0])}`]));
+    validEntries.push({ sortTime: recordedMs(sorted[0].recordedAt), view: group });
+  });
+  effectiveRaw
+    .filter((item) => item.entryMethod !== 'select')
+    .forEach((item) => {
+      validEntries.push({ sortTime: recordedMs(item.recordedAt), view: presentLineRecordItem(item, lineItems, header) });
+    });
+  const validItems = validEntries
+    .sort((left, right) => {
+      if (right.sortTime !== left.sortTime) return right.sortTime - left.sortTime;
+      return String(right.view.id || '').localeCompare(String(left.view.id || ''));
+    })
     .map((entry) => entry.view);
   const pendingItems = views
     .filter((entry) => entry.view.isPending)
@@ -335,6 +469,7 @@ function presentLineRecordView(order, lineId, workList, options) {
     pendingItems,
     historyItems,
     validCount: validItems.length,
+    validRawCount: effectiveRaw.length,
     pendingCount: pendingItems.length,
     historyCount: historyItems.length,
   });
@@ -349,6 +484,9 @@ module.exports = {
   presentLineOps,
   presentLineRecordItem,
   presentLineRecordView,
+  presentSelectRecordGroup,
+  selectBucketKey,
+  withdrawActionLabel,
   currentSessionItems,
   isCurrentTripWork,
   isEffectiveItem,

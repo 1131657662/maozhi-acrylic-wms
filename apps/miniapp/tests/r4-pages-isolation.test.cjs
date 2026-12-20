@@ -205,7 +205,7 @@ test('R4 review.openReplace：无活动趟/旧作业次/旧 item 拒绝导航与
   await flush(120);
   assert.equal(page._frozen.sessionId, 's1');
   assert.equal(page._activeTrip.id, 'trip-2');
-  assert.match(page.data.contextChanged, /原作业趟次已变化/);
+  assert.match(page.data.contextChanged, /原趟已变化/);
   navBefore = navigateCalls(env).length;
   page.openReplace({ currentTarget: { dataset: { id: 'item-old' } } });
   assert.equal(navigateCalls(env).length, navBefore, '旧作业次不得导航');

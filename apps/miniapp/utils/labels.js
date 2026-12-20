@@ -17,12 +17,12 @@ const WORK_ITEM_STATUS_LABELS = { active: '有效', revoked: '已撤回', replac
 const SESSION_STATUS_LABELS = { open: '进行中', closed: '已关闭' };
 const MEASURE_MODE_LABELS = { package_tonne: '按包/吨', piece_weight: '按件重' };
 const EVENT_ACTION_LABELS = {
-  'session.created': '创建作业次',
-  'session.closed': '关闭作业次',
-  'item.added': '新增作业项',
-  'item.revoked': '撤回作业项',
+  'session.created': '开始本趟作业',
+  'session.closed': '结束本趟作业',
+  'item.added': '新增一条记录',
+  'item.revoked': '撤回一条记录',
   'item.replaced': '换包替换',
-  'list.saved': '整单保存',
+  'list.saved': '保存数量调整',
 };
 const REVIEW_REASON_LABELS = {
   directory_corrected: '目录商品已纠正，原记录保留待核对',
@@ -70,7 +70,7 @@ function sourceLabel(source) {
 }
 
 function sessionStatusLabel(status) {
-  return SESSION_STATUS_LABELS[status] || '作业次状态待确认';
+  return SESSION_STATUS_LABELS[status] || '本趟状态待确认';
 }
 
 function measureModeLabel(mode) {
@@ -78,7 +78,7 @@ function measureModeLabel(mode) {
 }
 
 function eventActionLabel(action) {
-  return EVENT_ACTION_LABELS[action] || '作业记录变更';
+  return EVENT_ACTION_LABELS[action] || '记录变更';
 }
 
 function billTypeLabel(billType) {

@@ -14,7 +14,7 @@
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
       <view class="banner-title">上一笔操作结果未确认</view>
-      <view>{{pendingNotice.text}}。请先核对清单或重试上一笔操作。</view>
+      <view>{{pendingNotice.text}}。请先核对本趟记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
       <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
@@ -37,7 +37,7 @@
     </view>
   </view>
   <view wx:if="{{contextChanged}}" class="banner banner-warning">
-    <view class="banner-title">原作业趟次已变化，请重新确认</view>
+    <view class="banner-title">原趟已变化，请重新确认</view>
     <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
     <view wx:if="{{latestSite}}" class="mt-8">
       当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
@@ -58,6 +58,7 @@
         <text class="caption grow break">{{context.orderNo}}</text>
         <text wx:if="{{hasOtherSameVehicle}}" class="chip chip-info">同车{{switchCandidates.length + 1}}单</text>
       </view>
+      <view class="caption mt-4">{{context.ownerName}} · {{context.warehouseName}}</view>
       <view class="row gap-8 wrap mt-8">
         <text class="line-chip">{{context.lineChip}}</text>
         <text class="chip chip-info">{{context.measureModeLabel}}</text>
@@ -73,7 +74,7 @@
         class="btn-primary btn-block {{scanning || submitting ? 'is-disabled' : ''}}"
         bindtap="scan"
       >{{scanning ? '正在扫码...' : '扫码记录'}}</view>
-      <view class="description mt-8">扫码成功即记一包；取消或失败可改手输。</view>
+      <view class="description mt-8">扫码成功即记 1 {{context.unit}}；取消或失败可改手输。</view>
     </view>
 
     <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
@@ -104,7 +105,7 @@
           <text class="chip chip-primary">{{item.sourceLabel}}</text>
         </view>
         <view class="row-between mt-4">
-          <text class="caption">单包 {{item.pieceWeightText}}</text>
+          <text class="caption">单{{progress.unit}} {{item.pieceWeightText}}</text>
           <text class="caption">{{item.recordedAtText}}</text>
         </view>
       </view>

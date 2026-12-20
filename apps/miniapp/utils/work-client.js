@@ -24,7 +24,7 @@ function assertPendingActor(action) {
   if (actorMismatch(action)) {
     throw createAppError(
       'PENDING_ACTOR_MISMATCH',
-      '有一笔待确认作业属于其他账号，请使用原账号登录核对；当前账号不会重试或清除该请求',
+      '有一笔待确认作业属于其他账号，请使用原账号登录核对；当前账号不会重试或清除这笔操作',
       { pendingAction: action },
     );
   }
@@ -46,7 +46,7 @@ function keepOrThrowUnknown(error, action) {
   if (isOutcomeUnknown(error)) {
     const marked = createAppError(
       error.code || 'UNCONFIRMED_RESULT',
-      error.message || '结果未确认，请核对作业清单后重试上一笔操作',
+      error.message || '结果未确认，请核对本趟记录后重试上一笔操作',
       Object.assign({}, error, {
         outcomeUnknown: true,
         pendingAction: action,
@@ -171,13 +171,13 @@ function recordTripGuardEvidence(action, error) {
 function inspectPendingRelease(action) {
   const current = getPendingAction();
   if (!current) {
-    return { ok: false, code: 'NO_PENDING_ACTION', message: '当前没有待确认的作业请求' };
+    return { ok: false, code: 'NO_PENDING_ACTION', message: '当前没有待确认的操作' };
   }
   if (action && (current.idempotencyKey !== action.idempotencyKey || current.type !== action.type)) {
     return {
       ok: false,
       code: 'PENDING_CHANGED_CONCURRENT',
-      message: '待确认请求已发生变化，未解除，请刷新后重新核对',
+      message: '待确认的操作已发生变化，未解除，请刷新后重新核对',
       action: current,
     };
   }
@@ -185,7 +185,7 @@ function inspectPendingRelease(action) {
     return {
       ok: false,
       code: 'PENDING_ACTOR_MISMATCH',
-      message: '有一笔待确认作业属于其他账号，请使用原账号登录核对；当前账号不会重试或清除该请求',
+      message: '有一笔待确认作业属于其他账号，请使用原账号登录核对；当前账号不会重试或清除这笔操作',
       action: current,
     };
   }
@@ -194,7 +194,7 @@ function inspectPendingRelease(action) {
       ok: false,
       code: 'TRIP_CHANGE_RELEASE_UNSAFE',
       message:
-        '尚未核对到“原趟已变化且上一笔未执行”的明确结果；仅超时、断网、服务异常、结果未确认或清单变化不能作为解除依据。已保留待确认提示，请先核对清单或重试上一笔操作。',
+        '尚未核对到“原趟已变化且上一笔未执行”的明确结果；仅超时、断网、服务异常、结果未确认或本趟记录变化不能作为解除依据。已保留待确认提示，请先核对本趟记录或重试上一笔操作。',
       action: current,
     };
   }
@@ -357,7 +357,7 @@ async function finalizeSave(action, result) {
     };
   }
   if (check.state === 'conflict') {
-    throw createAppError('WORK_LIST_CONFLICT', check.message || '作业清单已变化，请刷新核对后再保存', {
+    throw createAppError('WORK_LIST_CONFLICT', check.message || '本趟记录已变化，请刷新核对后再保存', {
       keepPending: true,
       pendingConflict: true,
       pendingAction: action,
@@ -390,7 +390,7 @@ async function ensureSession(orderId, frozen) {
   try {
     const result = await api.createWorkSession(orderId, key, guard || {});
     const sessionId = result && result.list && result.list.session && result.list.session.id;
-    if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试上一笔操作', { outcomeUnknown: true });
+    if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '开启本趟作业的响应异常，结果未确认，请核对后重试上一笔操作', { outcomeUnknown: true });
     resolvePending(action);
     return { state: 'received', type: 'session', sessionId, list: result.list };
   } catch (error) {
@@ -430,7 +430,7 @@ async function replayCreateSession(action) {
   }
   const sessionId = result && result.list && result.list.session && result.list.session.id;
   if (!sessionId) {
-    throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试上一笔操作', {
+      throw createAppError('RESULT_UNCONFIRMED', '开启本趟作业的响应异常，结果未确认，请核对后重试上一笔操作', {
       outcomeUnknown: true,
       keepPending: true,
       pendingAction: action,
@@ -683,10 +683,10 @@ async function resolveTripChangedPending(expectedAction) {
         current.type !== expectedAction.type ||
         currentEvidence.recordedAt !== expectedEvidence.recordedAt))
   ) {
-    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认的操作已发生变化，未解除，请刷新后重新核对');
   }
   if (!resolvePending(current)) {
-    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认请求已发生变化，未解除，请刷新后重新核对');
+    throw createAppError('PENDING_CHANGED_CONCURRENT', '待确认的操作已发生变化，未解除，请刷新后重新核对');
   }
   return {
     state: 'released',
@@ -722,7 +722,7 @@ async function verifyCreateSession(action) {
         action: pendingNow || action,
         keepPending: true,
         code: error.code,
-        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对清单或重试上一笔操作。',
+        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对本趟记录或重试上一笔操作。',
       };
     }
     if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
@@ -732,7 +732,7 @@ async function verifyCreateSession(action) {
         code: 'IDEMPOTENCY_CONFLICT',
         action: getPendingAction() || action,
         keepPending: true,
-        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与清单。',
+        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与本趟记录。',
       };
     }
     if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
@@ -793,7 +793,7 @@ async function verifyPendingAction() {
     throw error;
   }
   if (!pendingSameAs(action)) {
-    return { state: 'blocked', action, keepPending: true, message: '待确认请求已发生变化，未解除，请刷新后重新核对。' };
+    return { state: 'blocked', action, keepPending: true, message: '待确认的操作已发生变化，未解除，请刷新后重新核对。' };
   }
   const check = recovery.verifyActionFromList(action, list);
   if (['received', 'history', 'resolved', 'applied'].includes(check.state)) {
@@ -805,7 +805,7 @@ async function verifyPendingAction() {
       action,
       list,
       keepPending: true,
-      message: check.message || '上一笔操作对应的记录内容或目标状态冲突，未解除，请核对清单。',
+      message: check.message || '上一笔操作对应的记录内容或目标状态冲突，未解除，请核对本趟记录。',
     });
   }
   try {
@@ -814,7 +814,7 @@ async function verifyPendingAction() {
       return Object.assign({}, outcome, {
         action,
         keepPending: true,
-        message: outcome.message || '上一笔操作的内容或目标状态冲突，未解除，请核对清单。',
+        message: outcome.message || '上一笔操作的内容或目标状态冲突，未解除，请核对本趟记录。',
       });
     }
     if (outcome && ['received', 'history', 'resolved', 'applied'].includes(outcome.state)) {
@@ -843,7 +843,7 @@ async function verifyPendingAction() {
         action: pendingNow || action,
         keepPending: true,
         code: error.code,
-        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对清单或重试上一笔操作。',
+        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对本趟记录或重试上一笔操作。',
       };
     }
     if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
@@ -852,7 +852,7 @@ async function verifyPendingAction() {
         code: 'IDEMPOTENCY_CONFLICT',
         action: getPendingAction() || action,
         keepPending: true,
-        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与清单。',
+        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与本趟记录。',
       };
     }
     if (error && (error.code === 'CLIENT_KEY_CONFLICT' || error.pendingConflict)) {
@@ -861,7 +861,7 @@ async function verifyPendingAction() {
         code: error.code,
         action: getPendingAction() || action,
         keepPending: true,
-        message: error.message || '上一笔操作内容冲突，未解除，请核对清单。',
+        message: error.message || '上一笔操作内容冲突，未解除，请核对本趟记录。',
       };
     }
     if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {

@@ -206,9 +206,9 @@ test('重量与件重格式化：吨四位、件重千克、空值显示待确�
   assert.equal(formatTonnes(302500), '0.3025');
   assert.equal(formatTonnes(null), '待确认');
   assert.equal(formatTonnesText(50000), '0.0500 吨');
-  assert.equal(formatKg(25000), '25 kg');
-  assert.equal(formatKg(25300), '25.3 kg');
-  assert.equal(formatKg(100), '0.1 kg');
+  assert.equal(formatKg(25000), '25.0 千克');
+  assert.equal(formatKg(25300), '25.3 千克');
+  assert.equal(formatKg(100), '0.1 千克');
   assert.equal(formatKg(undefined), '待确认');
 });
 
@@ -448,7 +448,7 @@ test('本趟复核分列有效/待核对/历史/事件，条码预填不复制�
   assert.equal(view.historyItems.length, 1);
   assert.equal(view.validItems[0].statusLabel, '有效');
   assert.equal(view.validItems[0].bucketNote.includes('实际桶来源'), true);
-  assert.equal(view.validItems[0].bucketText, '批号 B-A · 等级 A · 件重 25 kg');
+  assert.equal(view.validItems[0].bucketText, '批号 B-A · 等级 A · 件重 25.0 千克');
 
   const pendingScan = view.pendingItems[0];
   assert.equal(pendingScan.statusLabel, '待核对');
@@ -470,8 +470,8 @@ test('本趟复核分列有效/待核对/历史/事件，条码预填不复制�
   assert.equal(view.metrics.registered.displayText, '2 件 / 0.0500 吨');
   assert.equal(view.metrics.plan.displayText, '5 包 / 0.1250 吨');
 
-  assert.equal(view.events[0].actionLabel, '创建作业次');
-  assert.equal(view.events[1].actionLabel, '新增作业项');
+  assert.equal(view.events[0].actionLabel, '开始本趟作业');
+  assert.equal(view.events[1].actionLabel, '新增一条记录');
   assert.equal(view.events[1].text.includes('条码 0012aB'), true);
   assert.equal(view.events[1].text.includes('11111111-1111-4111-8111-111111111111'), false);
   assert.equal(view.events[2].actionLabel, '换包替换');
@@ -541,7 +541,7 @@ test('选件重候选按实际桶完整键分列，同重不同批/等级不合�
   assert.equal(view.buckets[0].availablePieces, 3);
   assert.equal(view.buckets[0].availableText, '候选可用 5 件；本趟已选 2 件；还可选 3 件');
   assert.equal(view.buckets[1].availablePieces, 4);
-  assert.equal(view.buckets[2].pieceWeightText, '25.3 kg');
+  assert.equal(view.buckets[2].pieceWeightText, '25.3 千克');
   assert.equal(view.buckets[2].availablePieces, 2);
   assert.equal(view.buckets[0].piecesText, '5 件');
   assert.equal(JSON.stringify(view).includes(PRODUCT_UUID), false);
@@ -765,7 +765,7 @@ test('库存只读视图包含双计量与 asOf，不泄露内部编码；入库
   assert.equal(stock.items[0].productLabel, '腈纶短纤 · 3D');
   assert.equal(stock.items[0].batchNoText, '未分批');
   assert.equal(stock.items[0].gradeText, 'A');
-  assert.equal(stock.items[0].pieceWeightText, '25 kg');
+  assert.equal(stock.items[0].pieceWeightText, '25.0 千克');
   assert.equal(stock.items[0].piecesText, '3 件');
   assert.equal(stock.items[0].weightText, '0.0750 吨');
   assert.equal(stock.summaryPiecesText, '3 件');
@@ -819,7 +819,7 @@ test('库存只读视图包含双计量与 asOf，不泄露内部编码；入库
   assert.equal(inbound.vehicleNo, '沪B00001');
   assert.equal(inbound.lines.length, 1);
   assert.equal(inbound.lines[0].measureModeLabel, '按件重');
-  assert.equal(inbound.lines[0].pieceWeightsText, '25 kg、25.3 kg');
+  assert.equal(inbound.lines[0].pieceWeightsText, '25.0 千克、25.3 千克');
   assert.equal(inbound.lines[0].batchNoText, 'B1');
   const inboundJson = JSON.stringify(inbound);
   assert.equal(inboundJson.includes(OWNER_CODE), false);
@@ -891,7 +891,7 @@ test('B 双层库存视图：包吨聚合层与件重实桶层分列、汇总与
   assert.equal(layers.buckets.items[0].layerLabel, '件重实桶层');
   assert.equal(layers.buckets.items[0].batchNoText, '未分批');
   assert.equal(layers.buckets.items[0].gradeText, 'A');
-  assert.equal(layers.buckets.items[0].pieceWeightText, '25 kg');
+  assert.equal(layers.buckets.items[0].pieceWeightText, '25.0 千克');
   assert.equal(layers.buckets.items[0].piecesText, '3 件');
   assert.equal(layers.buckets.items[0].weightText, '0.0750 吨');
   assert.equal(layers.buckets.total, 9);
@@ -963,7 +963,7 @@ test('条码资料查询只展示当前目录字段：未映射/未找到不伪�
   assert.equal(mapped.statusText, '已映射商品');
   assert.equal(mapped.ownerName, '来货方甲');
   assert.equal(mapped.productLabel, '腈纶短纤 · 3D');
-  assert.equal(mapped.weightText, '25 kg');
+  assert.equal(mapped.weightText, '25.0 千克');
   assert.equal(mapped.externalCodeText, 'ACR-032');
   const mappedJson = JSON.stringify(mapped);
   assert.equal(mappedJson.includes(OWNER_CODE), false);

@@ -102,7 +102,7 @@ async function reconcilePendingForReconfirm() {
       blocked: true,
       conflict: true,
       result: verify,
-      message: verify.message || '上一笔操作的内容或目标状态冲突，未解除；请先核对清单。',
+      message: verify.message || '上一笔操作的内容或目标状态冲突，未解除；请先核对本趟记录。',
     };
   }
   const pendingNow = getPendingAction();

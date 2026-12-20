@@ -14,7 +14,7 @@
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
       <view class="banner-title">上一笔操作结果未确认</view>
-      <view>{{pendingNotice.text}}。请先核对清单或重试上一笔操作。</view>
+      <view>{{pendingNotice.text}}。请先核对本趟记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
       <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
@@ -37,7 +37,7 @@
     </view>
   </view>
   <view wx:if="{{contextChanged}}" class="banner banner-warning">
-    <view class="banner-title">原作业趟次已变化，请重新确认</view>
+    <view class="banner-title">原趟已变化，请重新确认</view>
     <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
     <view wx:if="{{latestSite}}" class="mt-8">
       当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
@@ -58,6 +58,7 @@
         <text class="caption grow break">{{context.orderNo}}</text>
         <text wx:if="{{hasOtherSameVehicle}}" class="chip chip-info">同车{{switchCandidates.length + 1}}单</text>
       </view>
+      <view class="caption mt-4">{{context.ownerName}} · {{context.warehouseName}}</view>
       <view class="row gap-8 wrap mt-4">
         <text class="line-chip">{{context.lineChip}}</text>
         <text class="chip chip-info">{{context.measureModeLabel}}</text>
@@ -70,7 +71,7 @@
 
     <view class="card manual-card">
       <view class="row-between">
-        <text class="sub-title">输入完整条码</text>
+        <text class="sub-title">包装上的完整条码</text>
         <text class="caption">保留前导零与大小写</text>
       </view>
       <view class="barcode-input-wrap mt-8">
@@ -89,7 +90,7 @@
       <view
         class="btn-primary btn-block {{submitting ? 'is-disabled' : ''}}"
         bindtap="submit"
-      >{{submitting ? '正在登记...' : '记录此包'}}</view>
+      >{{submitting ? '正在登记...' : '记录 1 ' + context.unit}}</view>
     </view>
 
     <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
@@ -120,7 +121,7 @@
           <text class="chip chip-primary">{{item.sourceLabel}}</text>
         </view>
         <view class="row-between mt-4">
-          <text class="caption">单包 {{item.pieceWeightText}}</text>
+          <text class="caption">单{{progress.unit}} {{item.pieceWeightText}}</text>
           <text class="caption">{{item.recordedAtText}}</text>
         </view>
       </view>

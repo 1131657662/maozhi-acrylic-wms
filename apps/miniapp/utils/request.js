@@ -176,7 +176,7 @@ function request(path, options = {}) {
         reject,
         createAppError(
           timeout ? 'TIMEOUT' : 'NETWORK_ERROR',
-          timeout ? '请求超时，结果未确认，请先核对作业清单' : '网络连接失败，结果未确认，请检查网络后重试',
+          timeout ? '请求超时，结果未确认，请先核对本趟记录' : '网络连接失败，结果未确认，请检查网络后重试',
           { network: !timeout, timeout, outcomeUnknown: true, requestId, rawMessage: errMsg },
         ),
       );
@@ -186,7 +186,7 @@ function request(path, options = {}) {
       if (settled) return;
       finish(
         reject,
-        createAppError('TIMEOUT', '请求超时，结果未确认，请先核对作业清单', {
+        createAppError('TIMEOUT', '请求超时，结果未确认，请先核对本趟记录', {
           timeout: true,
           outcomeUnknown: true,
           requestId,

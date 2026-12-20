@@ -85,8 +85,8 @@ function groupBuckets(bucketLine) {
     });
   });
   groups.forEach((group) => {
-    group.subtitle = `等级 ${group.gradeText} · 库存 ${group.stockPieces} 包`;
-    group.selectedText = `已选 ${group.selectedPieces} 包`;
+    group.subtitle = `等级 ${group.gradeText} · 库存 ${group.stockPieces} 件`;
+    group.selectedText = `已选 ${group.selectedPieces} 件`;
   });
   return groups;
 }
@@ -163,12 +163,12 @@ function planTotalChange(params) {
   const rawTarget = input.targetTotal;
   const numericTarget = toFiniteNumber(rawTarget);
   if (numericTarget === null || numericTarget < 0 || Math.round(numericTarget) !== Number(rawTarget)) {
-    return { ok: false, error: '请输入不小于 0 的整数包数' };
+    return { ok: false, error: '请输入不小于 0 的整数件数' };
   }
   const targetTotal = Math.round(numericTarget);
   const maxPieces = Math.max(0, Number(bucket && bucket.pieces) || 0);
   if (maxPieces > 0 && targetTotal > maxPieces) {
-    return { ok: false, error: `本组库存只有 ${maxPieces} 包，最多可选 ${maxPieces} 包` };
+    return { ok: false, error: `本组库存只有 ${maxPieces} 件，最多可选 ${maxPieces} 件` };
   }
   const current = activeBucketItems(input.items, lineId, sessionId, bucket).sort(newestFirst);
   const currentTotal = current.reduce((sum, item) => sum + (Number(item.pieceCount) || 0), 0);
@@ -191,7 +191,7 @@ function planTotalChange(params) {
   const targets = [];
   if (delta > 0) {
     if (delta > MAX_SAVE_OPERATIONS) {
-      return { ok: false, error: `一次最多调整 ${MAX_SAVE_OPERATIONS} 包，请分次操作` };
+      return { ok: false, error: `一次最多调整 ${MAX_SAVE_OPERATIONS} 件，请分次操作` };
     }
     for (let index = 0; index < delta; index += 1) {
       operations.push({ type: 'add', item: makeSelectInput(lineId, bucket, 1, makeKey()) });
@@ -211,7 +211,7 @@ function planTotalChange(params) {
   }
   const reduceBy = -delta;
   if (reduceBy > MAX_SAVE_OPERATIONS) {
-    return { ok: false, error: `一次最多调整 ${MAX_SAVE_OPERATIONS} 包，请分次操作` };
+    return { ok: false, error: `一次最多调整 ${MAX_SAVE_OPERATIONS} 件，请分次操作` };
   }
   let remaining = reduceBy;
   for (const target of current) {
@@ -263,7 +263,7 @@ function planTotalChange(params) {
     mismatchItems,
     undetermined,
     needReview: undetermined,
-    error: undetermined ? '无法确认部分记录的操作人，请到本行记录逐项核对后再操作' : '',
+    error: undetermined ? '无法确认该组部分记录的原操作人或归属，请停止操作并到本行记录逐项核对后再试' : '',
   };
 }
 

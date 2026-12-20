@@ -4,8 +4,6 @@ const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { presentDetail } = require('../../utils/present');
 const { recordRecent } = require('../../utils/recent');
-const { sessionStatusLabel } = require('../../utils/labels');
-const { presentSiteContext } = require('../../utils/work-context');
 
 const LINE_FILTER_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -23,8 +21,25 @@ const BASE_SORT_OPTIONS = [
 
 const CODE_SORT_OPTION = { value: 'code', label: '业务编码' };
 
+const LINE_SEARCH_PLACEHOLDER = '搜索品名、型号或合同';
+const LINE_SEARCH_CODE_PLACEHOLDER = '搜索品名、型号、编码或合同';
+const LINE_TOOL_TRIGGER_DEFAULT = '查找·筛选·排序';
+const LINE_TOOL_TRIGGER_ACTIVE = '查看已用条件';
+
+// 详情只读请求失败时只说明“读取未成功、可重试”，不复用写作业的结果未确认提示。
+const DETAIL_READ_ERROR_TEXT = {
+  TIMEOUT: '详情加载超时，请检查网络后重试',
+  NETWORK_ERROR: '网络连接失败，请检查网络后重试',
+};
+
 function trimText(value) {
   return String(value || '').trim();
+}
+
+function detailErrorText(error) {
+  const code = error && error.code;
+  if (code && DETAIL_READ_ERROR_TEXT[code]) return DETAIL_READ_ERROR_TEXT[code];
+  return errorText(error);
 }
 
 function eventChoice(event) {
@@ -94,16 +109,17 @@ Page({
     displayLines: [],
     selectedLineId: '',
     selectedLine: null,
-    sessionText: '',
     lineQuery: '',
     lineFilter: 'all',
     lineFilterOptions: LINE_FILTER_OPTIONS,
     lineSort: 'original',
     lineSortOptions: BASE_SORT_OPTIONS,
+    lineCountText: '共 0 行',
+    lineSearchPlaceholder: LINE_SEARCH_PLACEHOLDER,
     hasMultipleLines: false,
     showLineTools: false,
     lineToolsOpen: false,
-    lineToolTriggerText: '查找·筛选·排序',
+    lineToolTriggerText: LINE_TOOL_TRIGGER_DEFAULT,
     lineToolActiveCount: 0,
     orderMetricsOpen: false,
     showStickyHead: false,
@@ -185,11 +201,6 @@ Page({
       if (view.hasBusinessCodeSort) sortOptions.push(CODE_SORT_OPTION);
       let lineSort = this.data.lineSort || 'original';
       if (!sortOptions.some((option) => option.value === lineSort)) lineSort = 'original';
-      const session = workList && workList.session;
-      const site = presentSiteContext(order, workList);
-      const sessionText = session
-        ? `本趟作业：第 ${session.attemptNo || 1} 次作业 · ${site.tripLabel} · 车号 ${site.vehicleNo} · ${sessionStatusLabel(session.status)}`
-        : `本趟作业：${site.tripLabel} · 车号 ${site.vehicleNo} · 尚未开始登记`;
       recordRecent(this.data.id);
       this._loadedOnce = true;
       this.setData({
@@ -197,9 +208,11 @@ Page({
         lines: view.lines,
         selectedLine,
         selectedLineId,
-        sessionText,
         lineSort,
         lineSortOptions: sortOptions,
+        lineSearchPlaceholder: view.hasBusinessCodeSort
+          ? LINE_SEARCH_CODE_PLACEHOLDER
+          : LINE_SEARCH_PLACEHOLDER,
         hasMultipleLines: view.hasMultipleLines,
         showLineTools: view.hasMultipleLines,
         loading: false,
@@ -209,7 +222,7 @@ Page({
       this.applyLineView({ selectedLineId, lineSort });
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
-      const message = errorText(error);
+      const message = detailErrorText(error);
       this.setData({ error: message, loading: false, refreshing: false });
       if (!silent) wx.showToast({ title: message, icon: 'none' });
     } finally {
@@ -222,14 +235,20 @@ Page({
     const query = trimText(state.lineQuery);
     const filter = state.lineFilter || 'all';
     const sort = state.lineSort || 'original';
+    const totalCount = (state.lines || []).length;
     const visible = sortLines(state.lines || [], sort)
       .filter((line) => matchesLineQuery(line, query) && matchesLineFilter(line, filter))
       .map((line) => Object.assign({}, line, { expanded: line.id === state.selectedLineId }));
     const activeCount =
       (query ? 1 : 0) + (filter !== 'all' ? 1 : 0) + (sort !== 'original' ? 1 : 0);
+    const hasUsedConditions = activeCount > 0;
     this.setData({
       displayLines: visible,
       lineToolActiveCount: activeCount,
+      lineCountText: hasUsedConditions
+        ? `${visible.length} / ${totalCount} 行`
+        : `共 ${totalCount} 行`,
+      lineToolTriggerText: hasUsedConditions ? LINE_TOOL_TRIGGER_ACTIVE : LINE_TOOL_TRIGGER_DEFAULT,
     });
   },
 
