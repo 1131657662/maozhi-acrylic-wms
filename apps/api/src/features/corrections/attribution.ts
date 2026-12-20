@@ -209,7 +209,7 @@ function inboundBucketLine(
 export async function correctionLines(
   db: Database,
   target: CorrectionTarget,
-  context: { summary: CorrectionSummary; input: CorrectionInput },
+  context: { summary: CorrectionSummary; input: CorrectionInput; legacyOutbound?: boolean },
 ): Promise<PreparedCorrectionLine[]> {
   const basis = target.kind === 'outbound' ? await shipmentBasis(db, target.id) : [];
   const bucketCorrectionReady = target.kind === 'outbound' ? await correctionBucketLinesReady(db) : false;
@@ -261,6 +261,44 @@ export async function correctionLines(
           // 任何改数量、改桶、错挂发货明细、非法桶键/重量/合计仍按对应错误拒绝（零写入）。
           if (requested.shipmentLineId)
             throw new AppError('SHIPMENT_LINE_INVALID', '所选发货明细不属于本单的对应商品行', 422);
+          // R1-F08 修正（t37）：pre-016 legacy 确认行没有 outbound_shipments/shipment_lines 记录，
+          // 但已通过 legacy 确认流水真实入账（读模型 original = 实际已发 > 0）。这类行按既有 legacy 校正路径
+          // （shipmentLineId=null，前后值以当前有效实发为基准）处理，不属于“尚未发货行”。
+          // 真正的未发货新增行 original 实发为 0/0，仍走下方完整校验 + no-op/422 规则。
+          const legacyConfirmed =
+            context.legacyOutbound === true && (original.original.packages > 0 || original.original.weightGrams > 0);
+          if (legacyConfirmed) {
+            if ((original.measureMode ?? 'package_tonne') === 'piece_weight') {
+              // legacy 无现代发货桶证据：保持既有拒绝（不伪造桶归属）。
+              if (!bucketCorrectionReady)
+                throw new AppError(
+                  'BUCKET_LAYER_UNSUPPORTED',
+                  '件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+                  409,
+                );
+              return bucketLine(requested, original, undefined, undefined);
+            }
+            if (requested.buckets) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+            const legacyBefore = original.effective;
+            const legacyAfter = { packages: requested.packages, weightGrams: requested.weightGrams };
+            if (
+              original.effective.packages + legacyAfter.packages - legacyBefore.packages < 0 ||
+              original.effective.weightGrams + legacyAfter.weightGrams - legacyBefore.weightGrams < 0
+            )
+              throw new AppError('CORRECTION_QUANTITY_INVALID', '更正后该订单行的有效数量不能为负，请核对历史更正', 422);
+            return {
+              originalLineId: original.originalLineId,
+              shipmentLineId: null,
+              productCode: original.productCode,
+              measureMode: 'package_tonne' as const,
+              before: legacyBefore,
+              after: legacyAfter,
+              delta: {
+                packages: legacyAfter.packages - legacyBefore.packages,
+                weightGrams: legacyAfter.weightGrams - legacyBefore.weightGrams,
+              },
+            };
+          }
           validateUnshippedOutboundLine(requested, original);
           return null;
         }
