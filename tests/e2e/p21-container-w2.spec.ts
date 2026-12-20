@@ -313,6 +313,11 @@ test('P21 确认弹窗首趟默认/后续清空、趟次与换车柜号、详情
   test.setTimeout(180000);
   const marker = `P21TR-${randomUUID().slice(0, 8)}`;
   const order = await createOrder(page, 'P21 W2 趟次', '苏F52101', `${marker}-PLAN`);
+  const confirmBodies: Array<Record<string, unknown>> = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === `/api/v1/outbound/${order.id}/shipments`)
+      confirmBodies.push(request.postDataJSON() as Record<string, unknown>);
+  });
   await page.goto(`/outbound/${order.id}`);
   const facts = page.getByRole('region', { name: '关键信息' });
   await expect(facts.getByText(`${marker}-PLAN`, { exact: true })).toBeVisible();
@@ -324,8 +329,27 @@ test('P21 确认弹窗首趟默认/后续清空、趟次与换车柜号、详情
   const containerInput = dialog.getByLabel('柜号（选填）', { exact: true });
   await expect(containerInput).toHaveValue(`${marker}-PLAN`);
   await containerInput.fill(`${marker}-C1`);
+  // BILLING_SPEC / EX-07：有实际柜号时必须在 Web 确认前显式选择实际柜型（无默认值），否则拦截且不发请求。
+  const containerType = dialog.getByRole('combobox', { name: '实际柜型' });
+  await expect(containerType).toBeVisible();
+  await expect(dialog.getByText('请选择实际柜型', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('有实际柜号时请选择实际柜型（大柜或小柜）')).toBeVisible();
+  expect(confirmBodies).toEqual([]);
+  await containerType.click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^大柜$/ }).click();
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  expect(confirmBodies[0]).toMatchObject({ containerNo: `${marker}-C1`, containerType: 'large' });
+  {
+    const db = e2eDatabase();
+    try {
+      expect((await db.get('SELECT container_type FROM outbound_trips WHERE order_id=? AND trip_no=1', [order.id]))?.container_type).toBe('large');
+    } finally {
+      await db.close();
+    }
+  }
   let trips = tripListSchema.parse((await (await p51Get(page, `/outbound/${order.id}/trips`)).json()).data);
   expect(trips.items[0]?.containerNo).toBe(`${marker}-C1`);
   const records = await page.getByTestId('shipment-records').locator('tbody tr[data-row-key]').first();
@@ -341,9 +365,23 @@ test('P21 确认弹窗首趟默认/后续清空、趟次与换车柜号、详情
   await page.getByRole('button', { name: '确认本次发货', exact: true }).click();
   dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('柜号（选填）', { exact: true })).toHaveValue('');
+  // 重新打开不继承上一趟柜型。
+  await expect(dialog.getByRole('combobox', { name: '实际柜型' })).toBeVisible();
+  await expect(dialog.getByText('请选择实际柜型', { exact: true })).toBeVisible();
   await dialog.getByLabel('柜号（选填）', { exact: true }).fill(`${marker}-C2`);
+  await dialog.getByRole('combobox', { name: '实际柜型' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^小柜$/ }).click();
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  expect(confirmBodies[1]).toMatchObject({ containerNo: `${marker}-C2`, containerType: 'small' });
+  {
+    const db = e2eDatabase();
+    try {
+      expect((await db.get('SELECT container_type FROM outbound_trips WHERE order_id=? AND trip_no=2', [order.id]))?.container_type).toBe('small');
+    } finally {
+      await db.close();
+    }
+  }
   await expect(facts.getByText(`${marker}-C1 等2个`, { exact: true })).toBeVisible();
 
   // 第 3 趟设置柜号后换车：同车号拦截提示；旧趟保留原柜号，新趟使用新柜号。

@@ -109,6 +109,13 @@ export const shipmentCopy = {
   container: '柜号',
   confirmContainer: '柜号（选填）',
   containerHint: '选填，输入柜号',
+  confirmContainerType: '实际柜型',
+  containerTypePlaceholder: '请选择实际柜型',
+  containerTypeRequired: '有实际柜号时请选择实际柜型（大柜或小柜）',
+  containerTypeOptions: [
+    { value: 'large', label: '大柜' },
+    { value: 'small', label: '小柜' },
+  ] as const,
   confirmVehicle: '本次车号',
   vehiclePlaceholder: '搜索或输入车号',
   records: '发货记录',

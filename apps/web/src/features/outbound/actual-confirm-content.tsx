@@ -1,4 +1,4 @@
-import { Alert, Flex, Table, Tag, Typography } from 'antd';
+import { Alert, Flex, Form, Select, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { tonnes, type ActualQuantity, type LineDisposition, type ShipmentList } from '@wms/contracts';
 import { ProForm } from '@ant-design/pro-components';
@@ -99,13 +99,16 @@ export function ActualConfirmContent({
   tripLabel,
   confirmBlock,
   subtitle,
+  containerReady,
 }: {
   data: ShipmentList;
   lines: ActualQuantity[];
   tripLabel?: string;
   confirmBlock?: string | null;
   subtitle?: string;
+  containerReady: boolean;
 }) {
+  const form = Form.useFormInstance();
   const shipped = lines.filter((line) => disposition(line) === 'shipped');
   const notShipped = lines.filter((line) => disposition(line) === 'not_shipped');
   const pending = lines.length - shipped.length - notShipped.length;
@@ -199,6 +202,28 @@ export function ActualConfirmContent({
           <VehicleInput placeholder={text.vehiclePlaceholder} />
         </ProForm.Item>
         <ContainerNoField label={text.confirmContainer} placeholder={text.containerHint} />
+        {containerReady && (
+          <ProForm.Item
+            name="containerType"
+            label={text.confirmContainerType}
+            dependencies={['containerNo']}
+            rules={[
+              {
+                validator: async (_, value) => {
+                  const containerNo = String(form.getFieldValue('containerNo') ?? '').trim();
+                  if (containerNo && !value) throw new Error(text.containerTypeRequired);
+                },
+              },
+            ]}
+          >
+            <Select
+              allowClear
+              aria-label={text.confirmContainerType}
+              placeholder={text.containerTypePlaceholder}
+              options={[...text.containerTypeOptions]}
+            />
+          </ProForm.Item>
+        )}
       </div>
       <Typography.Text strong data-testid="confirm-total-line">
         {incomplete.length

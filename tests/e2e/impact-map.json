@@ -377,6 +377,7 @@
     "apps/web/src/features/print/": [
       "tests/e2e/print-b9.spec.ts",
       "tests/e2e/corrections.spec.ts",
+      "tests/e2e/inbound-detail-c.spec.ts",
       "tests/e2e/inbound-list-b.spec.ts",
       "tests/e2e/outbound-detail-states.spec.ts",
       "tests/e2e/p5-2-owner-statements.spec.ts"

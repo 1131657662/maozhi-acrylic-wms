@@ -129,6 +129,8 @@ export function StatementDetailPage() {
           <Button
             type="primary"
             loading={print.isPending}
+            aria-label={t.reprint}
+            aria-busy={print.isPending}
             onClick={(event) => {
               printFocus.remember(event.currentTarget);
               void reprint();

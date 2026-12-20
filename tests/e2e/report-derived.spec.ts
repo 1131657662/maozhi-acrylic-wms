@@ -1,8 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { test } from './list-test';
-import { e2eDatabase } from './inventory-helpers';
-import { seedB3cFixtures } from '../../scripts/report-derived-fixtures';
+import { seedChartEvidence } from './report-chart-helpers';
 
 const reports = [
   {
@@ -17,14 +16,7 @@ const reports = [
   },
 ] as const;
 
-test.beforeAll(async () => {
-  const db = e2eDatabase();
-  try {
-    await seedB3cFixtures(db);
-  } finally {
-    await db.close();
-  }
-});
+test.beforeAll(seedChartEvidence);
 
 for (const report of reports)
   test(`B3c ${report.kind} presents the shared period summary`, async ({ page }) => {

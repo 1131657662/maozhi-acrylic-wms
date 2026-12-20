@@ -385,6 +385,7 @@ export function ShipmentEntry({
         tripId={tripId}
         tripLabel={tripLabel}
         defaultContainerNo={defaultContainerNo}
+        containerReady={trips.data?.containerReady ?? snapshot.containerReady}
         confirmBlock={confirmBlock}
         documentLabel={documentLabel}
         subtitle={subtitle}

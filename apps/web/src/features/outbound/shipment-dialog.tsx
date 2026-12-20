@@ -31,11 +31,14 @@ interface Props {
   subtitle?: string;
   /** P21 §5.4：本次确认期间的柜号初值（首趟=计划柜号；已有活动趟=该趟值；后续/已有趟=空）。 */
   defaultContainerNo?: string | null | undefined;
+  /** 当前 /trips 响应口径；旧库 containerReady=false 时不要求/不显示 064 的实际柜型。 */
+  containerReady: boolean;
   close: () => void;
 }
 interface Reasons {
   vehicleNo: string;
   containerNo?: string;
+  containerType?: 'large' | 'small';
 }
 
 const errorLineSchema = z.object({
@@ -68,6 +71,7 @@ export function ShipmentDialog({
   documentLabel,
   subtitle,
   defaultContainerNo,
+  containerReady,
 }: Props) {
   const [form] = Form.useForm<Reasons>();
   const [containerTouched, setContainerTouched] = useState(false);
@@ -82,6 +86,7 @@ export function ShipmentDialog({
     form.setFieldsValue({
       vehicleNo: defaults.current.vehicleNo,
       containerNo: defaults.current.containerNo ?? undefined,
+      containerType: undefined,
     });
   }, [open, tripId, form]);
   const lock = useSubmitLock();
@@ -107,6 +112,7 @@ export function ShipmentDialog({
             digest: data.digest,
             vehicleNo: values.vehicleNo,
             ...(sendContainer ? { containerNo: values.containerNo?.trim() || null } : {}),
+            ...(values.containerType ? { containerType: values.containerType } : {}),
             tripId: tripId ?? undefined,
             lines,
           },
@@ -140,7 +146,11 @@ export function ShipmentDialog({
         form={form}
         layout="vertical"
         disabled={lock.busy || awaitingResult}
-        initialValues={{ vehicleNo: data.vehicleNo, containerNo: defaultContainerNo ?? undefined }}
+        initialValues={{
+          vehicleNo: data.vehicleNo,
+          containerNo: defaultContainerNo ?? undefined,
+          containerType: undefined,
+        }}
         onValuesChange={(changed) => {
           reset();
           if (Object.prototype.hasOwnProperty.call(changed, 'containerNo')) setContainerTouched(true);
@@ -152,6 +162,7 @@ export function ShipmentDialog({
           tripLabel={tripLabel}
           confirmBlock={confirmBlock}
           subtitle={subtitle}
+          containerReady={containerReady}
         />
         {migrationError ? (
           <SchemaNotMigratedAlert error={confirmError} />
