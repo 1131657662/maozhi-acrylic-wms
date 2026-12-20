@@ -245,3 +245,14 @@
 - **验收库副作用（透明记录，未回滚）**：design-reviewer 走查时直接导航 `bucket/index?...02-L01` 触发既有 `ensureSession`，为原无会话的订单 02 新建空 session `b708104e-b5a3-486f-a9e3-12333cea53bf`（0 items）、空趟（trip_no 新）与 1 条 session.created；`outbound_sessions` 4→5、`outbound_trips` 6→7、`outbound_work_events` 11→12，另有测试登录使 sessions/operation_log 增加；**订单/原行/已有作业项/库存/流水/SHA 校验均未变，counts 仍 6/4/1/1，02 仍待开始（空会话0项不改变状态）**；未删除/回滚/重置。后续用户验收须知；如需清理空会话请等用户明确指示，不擅自改库。
 - **当前可操作环境**：`.local/p13-wx-acceptance/project` 已同步最终 R6 代码（设计复验时 91 文件与 worktree 一致；ops 最终 sync 后保持 AppID/urlCheck/libVersion/auto.device/API base）；API 4336 运行；DevTools 当前 390 + 发货列表（counts 6/4/1/1、无弹层、已登录，设计师/ops 还原）；`P13-WX 320x568` 仍可选。账号/说明见验收 README（验收环境未 reset、未停服）。
 - **待用户实际验收/边界**：以上自测/独立功能/设计通过仅覆盖开发与审查；**用户实际查看/操作六核心视图的现场验收尚未进行**，用户实际验收前不得开始阶段2/最终 L3/合并/推送/上传/发布/预览重建/业务库迁移；真机/D6/B9 另列。
+
+## 14. WX-12 R6.1 独立复核整改验收矩阵（2026-12-20 用户确认，进行中）
+
+> 依据 `.local/evidence/p13-wx-advice/r6-review/review.md`（F-R6-01 高、F-R6-02 高）与用户授权；保留 R6 已通过界面证据，只补受影响状态；结果完成后回填，当前待验证。
+
+| ID | 验收判据 | 证据要求 | 状态 |
+|---|---|---|---|
+| WX12-A | **范围/保留**：仅六核心最小修复；R6 已通过布局/逐件减少/聚合/历史保留；不改 API/契约/Web/PDA/迁移/四组/065；4336/DB 已有数据不改、不 reset、02 空会话/审计保留；验证用隔离写链 | 起点/新 SHA、diff、合同/决策、服务/DB 只读核对 | 待实施/待验证 |
+| WX12-B | **F-R6-01 关闭**：scan/manual/bucket 三来源统一携带并把来源 sessionId/tripId/tripNo/tripVehicleNo 交给 line-record；来源会话/原趟/原车号核对；同趟可写；同车换趟、换车、无活动趟、原会话关闭、来源核对失败均保留旧上下文、提示核对、无写新趟；显式二次确认（取消全保留；确认清旧输入绑定当前）、无来源详情入口原行为；onShow/reload 不静默改绑 | 三入口单元/页面测试（各场景 + 取消/确认），断言无 POST 到新趟；必要时隔离模拟器受影响状态截图/原生确认；独立复核重跑原 probe 场景 | 待实施/待验证 |
+| WX12-C | **F-R6-02 关闭**：saveWorkList 未知结果核对/重试均原账号/key/body(version,operations)/guard replay-first；原请求成功响应丢失→权威成功清原 pending；未执行后他人部分/全部撤回、他人替换目标→409 版本→原保存未执行/不误报已保存；明确版本拒绝；原趟变化→既有 evidence+统一二次确认；同键异正文→conflict 保留；持续超时/500→unconfirmed 保留；不清缓存/删 pending/换 key/改正文/自动重算；历史/原操作人时间/库存流水/单条 revoke/replace 语义保持 | 定向单测/集成（verify+retry 两个入口、各场景、请求 key/body 相同、pending 状态正确、消息区分、库存流水零变化）；独立复核重跑原 probe 场景/隔离真实后端或权威设备；原 171 项+新增全部原始数字 | 待实施/待验证 |
+| WX12-D | **测试/交付**：check:preflight、build、定向 API/小程序测试、必要隔离真实后端、受影响 E2E 按真实映射（apps/miniapp 无 Playwright E2E；避开四组重负载；不把历史/环境失败计通过）；独立复核结论；新 SHA + 逐项关闭证据 + 原始数字；保留 4336 可直接操作验收环境；阶段2/最终L3/合并/推送/上传/发布/预览重建/业务库迁移未启动；D6/B9 分别列 | 日志/数字、独立报告、新 commit、环境状态 | 待实施/待验证 |

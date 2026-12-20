@@ -1766,3 +1766,8 @@ B4d 出库手工实发
 - 代码 `3f61f3ff`（39 files，全 apps/miniapp；docs 合同 `9446aea2`；docs 收口随后）；六核心视图 G-01/G-02/G-03/G-04/G-06/G-07/G-08、D-01/D-03/D-05 完成；D-02 缓/D-04 未加；未恢复旧流程。
 - 开发自测 preflight/build 0、miniapp 171/171、文案0；独立功能 verifier **PASS**（真实后端/隔离夹具/320/390写链/1-3-15）；非实现者设计 t4 needs_revision → t5 → **t6 pass（F-01/F-02 CLOSED）**。E2E 受影响=无（apps/miniapp 无 Playwright E2E）；可选 outbound-work-list 受 root 并发 L3 环境未跑通、不计通过；R5 历史5/5保留；未跑完整 test/E2E/L3。
 - 环境/副作用：4336 PID5352 health200、验收库未 reset/未停；02 多出空 session/空趟（0 items，已有 order/line/items/库存不改，counts仍6/4/1/1，未回滚）；1/3/15 隔离夹具已清理；DevTools 390 outbound 已登录。**待用户实际操作验收六核心；阶段2/最终L3/合并/推送/上传/发布/预览重建/业务库迁移均未启动。** 证据 `.local/evidence/p13-wx/r6-verify-report.md`、`r6-design-review/review-report.md`、`r6-impl/`。
+### P13-WX R6.1 独立复核最小修复（2026-12-20 用户确认，进行中）
+
+- 依据 `.local/evidence/p13-wx-advice/r6-review/review.md`：F-R6-01（三来源进入本行记录忽略来源会话/原趟/车号，同车换趟可自动绑定新趟）与 F-R6-02（saveWorkList 超时后并发撤回被快照冲突挡住原键重放；全部被他人撤回被误报已保存）。
+- 合同：`P13_WX_SPEC` §12.8、`P13_WX_ACCEPTANCE` §14 WX-12、`DECISION_LOG` P13WX-19、`TEAM_TEST_GOVERNANCE` §31.10。仅六核心最小修复；R6 界面/逐件/聚合/历史保留；不改 API/契约/迁移/四组/Web/PDA/065；不改 4336/DB 已有数据、02 空会话/审计保留、验证写链用隔离库。
+- 验收：preflight/build/定向小程序+API/必要隔离真实后端/独立复核；受影响 E2E 按真实映射；不启动完整 test/E2E/L3/阶段2/合并/推送/上传/发布/预览重建/业务库迁移。D6/B9 分别列。完成后新 SHA 交用户实际操作验收。

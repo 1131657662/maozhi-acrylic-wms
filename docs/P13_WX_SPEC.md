@@ -464,3 +464,35 @@
 - 验证：preflight 0；build 0；miniapp **171/171**；独立功能 **PASS**（`.local/evidence/p13-wx/r6-verify-report.md`：隔离真后端 2→1→0/1件整项/他人/409/超时/库存零变化，1/3/15隔离夹具，320/390 page flow 各5/5，文案0，详情38/38，UI 52/52）；非实现者设计审查 t4 needs_revision（F-01/F-02 320裁切）→ t5 → **t6 pass，F-01/F-02 CLOSED**（`.local/evidence/p13-wx/r6-design-review/review-report.md`；最终并排图 compare-390/320.png）。
 - E2E：`apps/miniapp/` 按 `impact-map.json:6` 无 Playwright E2E，R6 受影响 E2E=无；可选 outbound-work-list 三次受 root 并发 L3 环境失败未计通过；R5 历史5/5保留。未跑完整 test/E2E/L3。
 - 证据边界：1/3/15 与异常/聚合/隔离同车用 verifier 隔离库（已清理 4346/maozhi_r6verify，4336/验收库未动）；验收 DB 02 因设计走查直接导航产生空 session/空趟（0 items；counts仍6/4/1/1，已有订单/行/作业/库存/流水未改；未回滚/未 reset）；详细见 `P13_WX_ACCEPTANCE` §13.1。待用户实际操作验收六核心；阶段2/最终L3/合并/推送/上传/发布/预览重建/业务库迁移未启动。
+### 12.8 R6.1 独立复核整改合同（2026-12-20 用户确认；F-R6-01/F-R6-02）
+
+> 依据：用户要求完整读取 `.local/evidence/p13-wx-advice/r6-review/review.md` 并授权在六核心视图内最小修复；R6 已通过的界面整改、逐件减少、聚合展示、历史保留全部保留；只补受影响状态，不重做整套六页并排材料。本节与 §9.3/§10/§12.2/§12.3 原趟保护与恢复规则一致，补充两项高优先级缺口的具体合同。
+
+#### 12.8.1 F-R6-01：三入口进入本行记录必须保留并核对来源身份
+
+- **来源传递**：扫码记录、手输条码、选件重三页进入共享本行记录时，统一携带该页当前冻结身份 `sessionId`、`tripId`、`tripNo`、`tripVehicleNo`（编码到 URL；`from` 保留）；本行记录 `onLoad` 必须读取这些来源字段。选件重页补传来源身份（包括非换包路径）；原 `replaceSessionId` 仅用于换包，不沿用为来源参数造成混淆。来源身份只用于保护/定位，不显示内部 UUID。
+- **本行记录首次绑定**：有来源身份时，不得调用默认“绑定最新活动趟”的 `bindContextFromList(entry)` 来忽略来源；必须先按来源 `sessionId` 读取来源会话清单，并核对返回的 `session.id`、`tripId`、车号、趟号与来源冻结身份一致。来源会话应作为展示/操作对象，保留原上下文（原趟/原车号/原记录）；当前最新活动趟/最新会话另存，用于现场变化提示与 `latestSite`，不得用最新清单覆盖来源展示。
+- **现场变化判定（任一即禁止写入）**：来源会话已关闭/不可用；来源会话不等于最新当前会话；当前活动趟缺失；当前活动趟 id、趟号或车号与来源冻结不一致（含同车换趟、换车、无活动趟）；或来源身份无法确认/来源清单未能核对。此时 `contextChanged` 展示原趟变化提示，保留旧冻结身份、来源记录、先前的输入/提示与失败记录；`writableGuard`/撤回/换包/数量保存全部在发请求前拒绝；不得用来源旧条码/件重去新趟保存。变化提示让用户显式“重新确认现场”，不得自动绑定新趟。
+- **同趟正常继续**：来源会话正是当前 open 活动趟会话（`sessionMatchesActiveTrip` 语义，session/trip/车号/趟号一致）→ 允许按原冻结身份正常操作，不误报变化；本行记录应显示原趟/车号/收货方等来源上下文（同车同车号也必须能通过趟号/趟次解释变化）。
+- **正常详情入口**：`from=detail` 且无来源冻结身份（或无 `sessionId`）时保持既定首次进入行为（按当前最新活动趟绑定），不做“无来源强制报错”。`from=review` 若携带来源身份同样按上述规则核对；无来源时按原行为。
+- **显式重新确认**：变化提示下的“重新读取并按当前现场确认”必须经统一二次确认弹窗（取消不改变 `_frozen`、来源身份、待确认提示、输入/草稿/选桶、原上下文；取消后仍不可写新趟）。确认后保留原有 `pendingRelease.reconcilePendingForReconfirm()` 安全检查：有 pending 先核对/必要时统一解除；确认安全后才清除旧 `_frozen`/来源身份并绑定当前最新活动趟；若身份变化，旧条码/手输/选重/换包草稿不得带入新趟（必须重新扫码/输入/选择）。取消/确认均不得产生写请求（除统一 pending 核对/解除流程本身的受控请求）。每次重新进入页面都要重新核对来源，不能被 reload/onShow 静默改绑最新趟。
+- **测试**：三个来源（scan/manual/bucket）各自覆盖：同趟可写；同车换趟（s1/t1→s2/t2，同车号）禁止写并显示变化；换车禁止；无活动趟禁止；来源会话关闭禁止；来源会话/身份核对失败停止；重新确认取消保持旧上下文、无写请求；重新确认确认后绑定当前最新趟并清旧输入；无来源 detail 首次进入行为不变；同车不同趟必须有趟号/上下文可辨；断言写请求只针对原 `sessionId`/原 guard，不产生新趟 save/remove/replace。保留已有“来源页面 reconfirmContext 清旧输入”能力。
+- **范围**：最小改动 `pages/scan/index.js`、`pages/manual/index.js`、`pages/bucket/index.js`、`pages/line-record/index.js`，以及共享上下文工具（`utils/work-context.js`/`utils/context-sync.js` 如需要）与对应测试；不改 UI 视觉语言/已通过布局，只补来源上下文和变化/确认状态文案。
+
+#### 12.8.2 F-R6-02：saveWorkList 未知结果必须走原 key replay-first 权威恢复
+
+- **权威优先**：`saveWorkList` 结果未知后，“核对结果”和“重试上一笔”都必须以原账号、原 `idempotencyKey`/原 `body`（含原 `version`、`operations`、原 `expectedTripId`/`expectedTripVehicleNo` guard）向既有 save 接口重放原请求；服务端已按 replay-first 先查原幂等命令，再检查原趟 guard、版本与执行；不得先由 GET 快照 `classifySaveOperations` 返回 applied/conflict 而跳过重放。单条 revoke/replace/add 的既有恢复与历史终态语义不改。
+- **成功结果**：原请求已执行（或本次同键重放成功执行）且 API 明确 2xx/`outcome='applied'` → 以该权威成功为准，只清当前原账号/原 key 的 pending；随后刷新最新 work-list 仅供展示（刷新失败不把已成功改成失败）；返回 `state='applied'`/`saved=true`。即使最新快照出现后续他人处理或目标状态变化，也不得把原请求成功误报为“他人已处理”，也不得把原请求成功误判为冲突；成功提示保持业务语，不显示“目标已由他人处理”。
+- **明确版本拒绝（原请求未执行）**：重放原 key 收到 `409 WORK_LIST_CONFLICT`（在服务端 replay-first 未命中后发生，原请求没有执行）→ 返回明确拒绝（如 `state='rejected'`、`reason='VERSION_CONFLICT'`），提示必须区分：`原保存未执行`，本趟记录/目标记录已被其他操作更新（版本冲突），请刷新核对最新记录后重新调整；不得提示“数量调整已保存”，不得自动重算/覆盖/换 key。按原账号/原 key 的权威拒绝清理该条 pending 是允许的，只清该条，不缓存清空/不改原正文；不把他人部分/全部撤回或替换归因为保存成功。
+- **同键异正文**：重放收到 `409 IDEMPOTENCY_CONFLICT` → 保留原 pending/原 key/原正文，`conflict` 状态，不清理、不换 key、不覆盖；按既有冲突提示。
+- **原趟变化明确未执行**：重放收到 `409 WORK_TRIP_CHANGED` 且 `idempotencyChecked:true` → 沿用既有 `tripGuardEvidence` 持久化、保留 pending、返回 `needs_confirmation`；只有原账号经统一二次确认才可解除；无证据的 409 保持 `blocked`；不得跳过原趟 guard 或自动改挂新趟。
+- **持续超时/500/网络**：重放仍超时/结果未知/500 → 返回 `unconfirmed`/outcomeUnknown，保留原 pending（同 key/正文/version/guard），不生成解除证据、不清 pending、不改原正文；可再次核对/重试，仍需原 key 原正文。
+- **保留与不变**：不删除 pending、不清缓存、不换 key、不改原正文、不自动重算覆盖来解锁；只允许通过上述权威成功/明确拒绝/既有原趟证据+统一二次确认处理。保留原趟保护、历史（撤回/替换链）、原操作人和时间；库存、流水、发货确认零变化；不得改动已确认的单条 revoke/replace 终态恢复语义。
+- **测试**：至少覆盖原请求成功但响应丢失（重放 200 → 清 pending、提示原保存成功）；未执行后他人部分撤回（重放 409 版本 → 原保存未执行，不误报成功）；未执行后他人全部撤回（同上，不得 applied/saved）；他人替换目标（同上）；明确版本拒绝；原趟变化（needs_confirmation、统一确认才解除）；同键异正文（conflict 保留）；持续超时/500（unconfirmed 保留）；核对/重试两个入口都使用同 key/原 body/version/guard；PENDING 身份/历史/库存流水不变；隔离真实后端/临时库验证或等效权威后端测试。
+
+#### 12.8.3 R6.1 范围、边界与验收
+
+- 仅六核心视图内的最小修复；保留 R6 已通过对比图、证据与界面；只补 F-R6-01/F-R6-02 受影响状态证据，不重做整套六页并排材料。R4/R5/R6 历史证据保留。
+- 不改 Web/PDA/API 契约/迁移/四组候选；预计无需 API/迁移变更；如需改契约/后端先停下报告并按用户要求更新合同。保留迁移 065；不改 4336 验收库已有订单/作业/用户数据；02 空 session/空趟及审计保留并继续标注；不 reset/不停服；验证写链使用隔离临时库；保护 AppID/本地配置。
+- 验收：`check:preflight`、`build`、定向小程序/API 测试、隔离真实后端（F-R6-02 写链/历史/库存流水不变）、独立复核原 probe 场景与新增测试；受影响 E2E 按真实 impact-map（`apps/miniapp/` 无 Playwright E2E → 无；不把历史通过/环境启动失败计本轮通过；避开四组重负载）；不启动完整 test/完整 E2E/L3、阶段2、合并、推送、上传、发布、预览重建、业务库迁移。D6 真机/真实微信联调与 B9 文件接口继续分别列边界。
+- 新 SHA 交付逐项关闭证据、原始测试数字、独立复核结论及可直接操作的验收环境，再交用户实际操作验收。

@@ -1065,3 +1065,9 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 开发自测 preflight/build 0、miniapp **171/171**、文案核心0；独立功能 verifier **PASS**：隔离真后端 1/1（2→1→0、1件整项、他人操作人/时间、409零变更、超时、只动目标桶/行/趟、3→8→+1=9、库存零变化）、R5写链回归1/1、presenter4/4、1/3/15+G-07/08 38/38、UI 52/52、G-01页面写链 320/390 各5/5、F-01/F-02 8/8；报告 `.local/evidence/p13-wx/r6-verify-report.md`。
 - 非实现者设计审查：t4 needs_revision（F-01/F-02 320裁切）→ t5修复 → **t6 pass，F-01/F-02 CLOSED**；报告 `.local/evidence/p13-wx/r6-design-review/review-report.md`、最终 compare-390/320.png。E2E 受影响=无（impact-map apps/miniapp 无 Playwright E2E）；可选 outbound-work-list 三次受 root 并发 L3 环境失败未计通过；R5历史5/5保留；未跑完整 test/E2E/L3。
 - 边界/副作用：4336 PID5352 health200、DB未 reset/停；1/3/15 隔离库已清理；02 空 session/空趟（0 items，counts仍6/4/1/1，已有订单/行/作业/库存未变，未回滚；见 ACCEPTANCE §13.1）；用户实际验收待做；阶段2/最终L3/合并/推送/上传/发布/预览重建/业务库迁移未启动。
+### 31.10 P13-WX R6.1 独立复核最小修复（2026-12-20 用户确认）
+
+- 依据 `.local/evidence/p13-wx-advice/r6-review/review.md`；合同 `P13_WX_SPEC` §12.8、`P13_WX_ACCEPTANCE` §14 WX-12、`DECISION_LOG` P13WX-19。仅六核心最小修复；R6 已通过界面/逐件减少/聚合/历史保留，只补受影响状态。
+- **F-R6-01**：scan/manual/bucket → line-record 统一携带并核对来源 `sessionId/tripId/tripNo/tripVehicleNo`；来源会话关闭/最新会话变化/无活动趟/换趟/换车/无法核对时保留来源上下文、提示核对、禁止任何写新趟；未经显式二次确认不得绑定新现场，取消全保留，确认清旧输入；无来源详情入口原行为；reload/onShow 不静默改绑；三入口+取消/确认测试。
+- **F-R6-02**：saveWorkList 超时后 verify/retry 均以原账号/key/body(version+operations)/guard 调 replay-first；权威成功清原 pending；409 版本拒绝（原未执行）提示原保存未执行/目标或清单被其他操作更新，不误报已保存；同键异正文 conflict 保留；原趟变化 tripGuardEvidence+统一二次确认；持续超时/500 unconfirmed 保留；不得清缓存/删 pending/换 key/改正文/自动重算覆盖；历史/原操作人时间/库存流水/单条 revoke/replace 语义保持。
+- 边界：不改 API/契约/Web/PDA/迁移/四组/065；不改 4336/DB 已有数据、不 reset、02 空会话/审计保留；验证写链隔离库；preflight/build/定向 API+小程序/独立复核；受影响 E2E 按真实映射；不启动完整 test/E2E/L3、阶段2、合并、推送、上传、发布、预览重建、业务库迁移；D6/B9 分别列。
