@@ -74,24 +74,22 @@ test('R4 手输页 reconfirm 后旧输入隔离：确认解除并绑定新趟后
   );
 });
 
-test('R4 选件重页 reconfirm 后旧选择隔离：旧选桶/件重/草稿清空，需重新选择；重新选择后只写新趟新 guard', async () => {
+test('R4 选件重页 reconfirm 后旧进度隔离：旧草稿/旧请求键清空，新趟进度从 0 起；再次加一只写新趟新 guard 新键', async () => {
   const server = createServer();
   const { env, page } = setupPage('pages/bucket/index', server, { orderId: 'order-1', lineId: 'line-1' });
   await flush(100);
   assert.equal(page.data.error, '');
   assert.equal(page._frozen.sessionId, 's1');
   const bucket = page.data.buckets[0];
-  page.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-  page.quantityChanged({ currentTarget: { dataset: { key: bucket.key } }, detail: 2 });
-  assert.equal(page.data.selectedSummary.quantityText, '2 件');
-  assert.equal(page.data.selectedKey, bucket.key);
+  assert.equal(bucket.selectedPieces, 0);
 
   server.state.phase = 'changed';
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
   await flush(90);
   assert.ok(pending.getPendingAction());
   assert.equal(pending.getPendingAction().type, 'addItem');
   assert.equal(pending.getPendingAction().body.entryMethod, 'select');
+  const oldKey = pending.getPendingAction().idempotencyKey;
   assert.equal(page.data.pendingReleasable, true);
 
   const flow = page.reconfirmContext();
@@ -105,23 +103,25 @@ test('R4 选件重页 reconfirm 后旧选择隔离：旧选桶/件重/草稿清�
   assert.equal(pending.getPendingAction(), null);
   assert.equal(page._frozen.sessionId, 's2');
   assert.equal(page._frozen.tripId, 'trip-2');
-  assert.equal(page.data.selectedKey, '', '旧选桶必须清空');
-  assert.equal(page.data.selectedBucket, null);
-  assert.equal(page.data.selectedSummary, null);
-  assert.equal(page._draft, null, '旧选桶草稿必须清空');
-  assert.equal(page.data.buckets.every((item) => item.quantity === 1), true, '件重数量重置，不继承旧趟选择');
+  assert.equal(page._draft, null, '旧选件重草稿必须清空');
+  assert.equal(page.data.emptyText, '');
+  assert.equal(
+    page.data.groups.every((group) => group.rows.every((row) => row.selectedPieces === 0)),
+    true,
+    '新趟本行已选从 0 起，不继承旧趟进度',
+  );
+  assert.equal(page.data.progress.registeredPackages, 0);
+  assert.equal(page.data.totalEditor.show, false);
 
   const writesBefore = server.state.writes.length;
   await page.submit();
   await flush(40);
   assert.equal(page.data.actionErrorCode, 'VALIDATION_ERROR');
-  assert.equal(page.data.actionError, '请先选择一种实际库存件重桶');
   assert.equal(server.state.writes.length, writesBefore, '未重新选择不得发请求');
   assert.equal(server.state.writes.some((w) => /\/s2\/items$/.test(w.url)), false);
 
   const nextBucket = page.data.buckets[0];
-  page.selectBucket({ currentTarget: { dataset: { key: nextBucket.key } } });
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: nextBucket.key } } });
   await flush(110);
   assert.equal(page.data.result.tone, 'success');
   const s2Writes = server.state.writes.filter((w) => /\/s2\/items$/.test(w.url));
@@ -130,7 +130,8 @@ test('R4 选件重页 reconfirm 后旧选择隔离：旧选桶/件重/草稿清�
   assert.equal(s2Writes[0].data.pieceCount, 1);
   assert.equal(s2Writes[0].data.expectedTripId, 'trip-2');
   assert.deepEqual(s2Writes[0].data.bucket, { batchId: 'batch-2', grade: 'B', pieceWeightGrams: 25000 });
-  assert.equal(JSON.stringify(server.state.writes.filter((w) => /\/s2\//.test(w.url))).includes('"pieceCount":2'), false);
+  assert.notEqual(s2Writes[0].header['Idempotency-Key'], oldKey, '新趟加一包使用新幂等键，不复用旧趟原请求');
+  assert.equal(s2Writes[0].data.expectedTripVehicleNo, '沪B22222');
 });
 
 test('R4 review.openReplace：无活动趟/旧作业次/旧 item 拒绝导航与弹窗并给可读原因；保留 pending 检查；合法项仍可进入', async () => {

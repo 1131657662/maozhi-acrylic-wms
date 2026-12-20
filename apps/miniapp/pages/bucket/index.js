@@ -7,8 +7,15 @@ const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
 const { describePendingAction } = require('../../utils/work-recovery');
 const pendingRelease = require('../../utils/pending-release');
-const { presentDetail, presentBucketOptions } = require('../../utils/present');
+const { presentBucketOptions } = require('../../utils/present');
 const { pendingView } = require('../../utils/barcode-entry');
+const { getSessionMeta } = require('../../utils/session');
+const bucketView = require('../../utils/bucket-view');
+const {
+  presentOpsHeader,
+  presentLineProgress,
+  currentSessionItems,
+} = require('../../utils/ops-present');
 const {
   activeTripFromWorkList,
   freezeWorkContext,
@@ -20,6 +27,24 @@ const {
   describeContextChange,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
+
+function emptyTotalEditor() {
+  return {
+    show: false,
+    key: '',
+    batchNoText: '',
+    gradeText: '',
+    pieceWeightText: '',
+    maxPieces: 0,
+    value: '',
+    error: '',
+  };
+}
+
+function currentActor() {
+  const meta = getSessionMeta();
+  return meta && typeof meta.username === 'string' ? meta.username : '';
+}
 
 function sameBucketDraft(draft, lineId, bucket, quantity) {
   if (!draft || !draft.body || draft.body.entryMethod !== 'select') return false;
@@ -44,14 +69,20 @@ Page({
     replaceSessionId: '',
     replaceMode: false,
     context: null,
+    progress: null,
     buckets: [],
+    groups: [],
+    searchKeyword: '',
     emptyText: '',
     loading: false,
     error: '',
     selectedKey: '',
     selectedBucket: null,
     selectedSummary: null,
+    selectedQuantity: 1,
+    totalEditor: emptyTotalEditor(),
     submitting: false,
+    rowBusyKey: '',
     completed: false,
     actionError: '',
     actionErrorCode: '',
@@ -67,6 +98,8 @@ Page({
     const lineId = options && options.lineId ? decodeURIComponent(options.lineId) : '';
     const replaceItemId = options && options.replaceItemId ? decodeURIComponent(options.replaceItemId) : '';
     const replaceSessionId = options && options.sessionId ? decodeURIComponent(options.sessionId) : '';
+    this._expanded = {};
+    this._expandedInitialized = false;
     this.setData(
       Object.assign(
         { orderId, lineId, replaceItemId, replaceSessionId, replaceMode: Boolean(replaceItemId) },
@@ -87,10 +120,55 @@ Page({
   onShow() {
     if (!this.data.orderId) return;
     this.setData(pendingView());
+    if (this._refreshOnShow && this.data.context && !this.data.loading) {
+      this._refreshOnShow = false;
+      this.load(true);
+    }
   },
 
   retry() {
     this.load(false);
+  },
+
+  initExpanded() {
+    if (!this._expanded) this._expanded = {};
+    const groups = this._allGroups || [];
+    groups.forEach((group) => {
+      if (this._expanded[group.key] === undefined) this._expanded[group.key] = group.selectedPieces > 0;
+    });
+    if (!this._expandedInitialized && groups.length) {
+      this._expandedInitialized = true;
+      const anyOpen = groups.some((group) => this._expanded[group.key] === true);
+      if (!anyOpen) this._expanded[groups[0].key] = true;
+    }
+  },
+
+  /**
+   * 只保留当前趟的项：选件重已选/差额只认当前单/当前趟/当前原行。
+   * 非 frozen 时必须 activeTrip 存在且 session 匹配活动趟；否则旧趟 items 不计入
+   * 已选数字/本行已记（Web 部分确认后 activeTrip=null、latest session closed 即为该情形）。
+   * frozen 恢复场景沿用冻结作业次（R4 原逻辑）。
+   */
+  scopeListToSession(list) {
+    if (!list || !Array.isArray(list.items)) return list;
+    return Object.assign({}, list, {
+      items: currentSessionItems(list, this._frozen),
+    });
+  },
+
+  refreshGroups() {
+    const keyword = String(this.data.searchKeyword || '');
+    const searching = Boolean(keyword.trim());
+    const filtered = bucketView.filterGroups(this._allGroups || [], keyword);
+    const groups = filtered.map((group) => {
+      const expanded = searching ? this._expanded[group.key] !== false : this._expanded[group.key] === true;
+      return Object.assign({}, group, { expanded });
+    });
+    const buckets = [];
+    (this._allGroups || []).forEach((group) => {
+      group.rows.forEach((row) => buckets.push(row));
+    });
+    this.setData({ groups, buckets });
   },
 
   async load(silent) {
@@ -113,6 +191,7 @@ Page({
         throw createAppError('LINE_NOT_IN_ORDER', '所选原行不在当前出库单中，请返回发货详情重新选择');
       }
       this._order = order;
+      this._options = options;
       let workList = initialList;
       let binding = null;
       let contextChanged = '';
@@ -164,9 +243,32 @@ Page({
           latestSite = presentSiteContext(order, workList);
         }
       }
-      const shownList = overlayFrozenSession(workList, this._frozen);
-      const view = presentDetail(order, null);
-      const lineView = view.lines.find((line) => line.id === this.data.lineId);
+      if (
+        this._frozen &&
+        workList &&
+        workList.session &&
+        workList.session.id !== this._frozen.sessionId
+      ) {
+        // 冻结的原趟会话仍是展示/操作对象：读取原会话清单，避免混入其他趟作业。
+        try {
+          const frozenList = await api.getWorkList(this.data.orderId, this._frozen.sessionId, {
+            taskKey: 'bucket-frozen-list',
+          });
+          if (frozenList && Array.isArray(frozenList.items)) workList = frozenList;
+        } catch (error) {
+          // 保留已读取清单；冻结身份不变。
+        }
+      }
+      const shownList = this.scopeListToSession(overlayFrozenSession(workList, this._frozen));
+      this._list = shownList;
+      const site = this._frozen
+        ? presentFrozenSiteContext(order, this._frozen, shownList)
+        : presentSiteContext(order, shownList);
+      const header = presentOpsHeader(order, this.data.lineId, shownList, site) || {
+        lineLabel: `第 ${orderLine.lineNo || 1} 行`,
+        productLabel: orderLine.productName || '商品名称待确认',
+      };
+      const progress = presentLineProgress(header, shownList, this._frozen);
       const bucketLine = presentBucketOptions(
         options,
         this.data.lineId,
@@ -174,55 +276,68 @@ Page({
         shownList,
         this.data.replaceMode ? this.data.replaceItemId : '',
       );
-      const site = this._frozen
-        ? presentFrozenSiteContext(order, this._frozen, shownList)
-        : presentSiteContext(order, workList);
-      const buckets = bucketLine
-        ? bucketLine.buckets.map((bucket) => Object.assign({}, bucket, { quantity: 1 }))
-        : [];
+      this._bucketLine = bucketLine;
+      this._allGroups = bucketView.groupBuckets(bucketLine);
+      this.initExpanded();
       let emptyText = '';
       if (!bucketLine) emptyText = '未找到该原行的件重候选，请返回详情重新进入或刷新重试';
-      else if (bucketLine.measureMode !== 'piece_weight') emptyText = '本行为按包/吨计量，不适用选件重';
-      else if (!buckets.length) {
-        emptyText = '当前没有符合计划限制的实际件重库存候选，不能伪造库存；请核对计划批号/等级或联系仓库核实';
+      else if (bucketLine.measureMode !== 'piece_weight') emptyText = '本行按包/吨计量，不适用选件重';
+      else if (!this._allGroups.length) {
+        emptyText = '当前没有符合计划限制的实际件重库存候选，请核对计划批号或等级后联系仓库';
       }
-      this.setData({
-        context: {
-          orderNo: view.orderNo,
-          statusLabel: view.statusLabel,
-          statusTone: view.statusTone,
-          customerName: site.customerName,
-          vehicleNo: site.vehicleNo,
-          ownerName: site.ownerName,
-          warehouseName: site.warehouseName,
-          tripLabel: site.tripLabel,
-          lineLabel: lineView ? `第 ${lineView.lineNo} 行` : '原行',
-          productLabel: lineView ? lineView.productLabel : bucketLine ? bucketLine.productLabel : '商品名称待确认',
-          measureModeLabel: bucketLine ? bucketLine.measureModeLabel : lineView ? lineView.measureModeLabel : '计量方式待确认',
-          planBatchText: bucketLine ? bucketLine.planBatchText : '不限制',
-          planGradeText: bucketLine ? bucketLine.planGradeText : '不限制',
-        },
-        buckets,
-        emptyText,
-        selectedKey: '',
-        selectedBucket: null,
-        selectedSummary: null,
-        loading: false,
-        error: '',
-        contextChanged,
-        latestSite,
-      });
+      const resetSelection = this.data.replaceMode && !silent;
+      this.setData(
+        Object.assign({
+          context: header,
+          progress,
+          emptyText,
+          loading: false,
+          error: '',
+          contextChanged,
+          latestSite,
+          ...(resetSelection
+            ? { selectedKey: '', selectedBucket: null, selectedSummary: null, selectedQuantity: 1 }
+            : {}),
+        }),
+      );
+      this.refreshGroups();
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
         this.setData(Object.assign({ result: message, unknown: Boolean(getPendingAction()) }, pendingView()));
         wx.showToast({ title: message.title, icon: 'none' });
       }
+      this._loadedOnce = true;
     } catch (error) {
       if (isCancelled(error)) return;
       const message = errorText(error);
       this.setData({ loading: false, error: message });
       if (!silent) wx.showToast({ title: message, icon: 'none' });
     }
+  },
+
+  rebuildFromList(list) {
+    if (!list || !this._order || !this._options) return;
+    const shownList = this.scopeListToSession(overlayFrozenSession(list, this._frozen));
+    this._list = shownList;
+    const orderLine = (this._order.lines || []).find((line) => line.id === this.data.lineId);
+    const site = this._frozen
+      ? presentFrozenSiteContext(this._order, this._frozen, shownList)
+      : presentSiteContext(this._order, shownList);
+    const header = presentOpsHeader(this._order, this.data.lineId, shownList, site);
+    if (!header) return;
+    const progress = presentLineProgress(header, shownList, this._frozen);
+    const bucketLine = presentBucketOptions(
+      this._options,
+      this.data.lineId,
+      orderLine,
+      shownList,
+      this.data.replaceMode ? this.data.replaceItemId : '',
+    );
+    this._bucketLine = bucketLine;
+    this._allGroups = bucketView.groupBuckets(bucketLine);
+    this.initExpanded();
+    this.setData({ context: header, progress });
+    this.refreshGroups();
   },
 
   refreshOptions() {
@@ -235,56 +350,379 @@ Page({
     });
   },
 
+  goScan() {
+    wx.redirectTo({
+      url: `/pages/scan/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}`,
+    });
+  },
+
+  goManual() {
+    wx.redirectTo({
+      url: `/pages/manual/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}`,
+    });
+  },
+
+  goLineRecord() {
+    this._refreshOnShow = true;
+    wx.navigateTo({
+      url: `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}&from=bucket`,
+    });
+  },
+
+  backToProduct() {
+    const fallback = () => {
+      wx.redirectTo({ url: `/pages/detail/index?id=${encodeURIComponent(this.data.orderId)}` });
+    };
+    if (typeof wx.navigateBack === 'function') wx.navigateBack({ delta: 1, fail: fallback });
+    else fallback();
+  },
+
   noop() {},
 
-  selectBucket(event) {
-    if (this.data.submitting || this.data.completed) return;
+  findRow(key) {
+    if (!key) return null;
+    const groups = this._allGroups || [];
+    for (const group of groups) {
+      const found = group.rows.find((row) => row.key === key);
+      if (found) return found;
+    }
+    return null;
+  },
+
+  planBucket(row) {
+    return {
+      key: row.key,
+      batchId: row.batchId,
+      grade: row.grade,
+      batchNoText: row.batchNoText,
+      gradeText: row.gradeText,
+      pieceWeightGrams: row.pieceWeightGrams,
+      pieceWeightText: row.pieceWeightText,
+      pieces: row.maxPieces,
+    };
+  },
+
+  writeSessionId() {
+    if (this._frozen && this._frozen.sessionId) return this._frozen.sessionId;
+    return (this._list && this._list.session && this._list.session.id) || '';
+  },
+
+  searchChanged(event) {
+    this.setData({ searchKeyword: String(eventValue(event) || '') });
+    this.refreshGroups();
+  },
+
+  clearSearch() {
+    if (!this.data.searchKeyword) return;
+    this.setData({ searchKeyword: '' });
+    this.refreshGroups();
+  },
+
+  toggleGroup(event) {
     const key = event.currentTarget.dataset.key;
-    const bucket = (this.data.buckets || []).find((item) => item.key === key);
-    if (!bucket) return;
-    if (!bucket.selectable) {
+    if (!key) return;
+    const searching = Boolean(String(this.data.searchKeyword || '').trim());
+    const current = searching ? this._expanded[key] !== false : this._expanded[key] === true;
+    this._expanded[key] = !current;
+    this.refreshGroups();
+  },
+
+  openTotalEditor(event) {
+    if (this.data.submitting || this.data.completed || this.data.replaceMode) return;
+    const row = this.findRow(event.currentTarget.dataset.key);
+    if (!row) return;
+    if (!this._frozen || !this._frozen.sessionId) {
+      this.setData({
+        actionError:
+          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+        actionErrorCode: 'WORK_CONTEXT_MISSING',
+      });
+      return;
+    }
+    this.setData({
+      actionError: '',
+      actionErrorCode: '',
+      totalEditor: {
+        show: true,
+        key: row.key,
+        batchNoText: row.batchNoText,
+        gradeText: row.gradeText,
+        pieceWeightText: row.pieceWeightText,
+        maxPieces: row.maxPieces,
+        value: String(row.selectedPieces),
+        error: '',
+      },
+    });
+  },
+
+  totalInput(event) {
+    const value = String(eventValue(event) === undefined || eventValue(event) === null ? '' : eventValue(event));
+    this.setData({ totalEditor: Object.assign({}, this.data.totalEditor, { value, error: '' }) });
+  },
+
+  cancelTotal() {
+    if (this.data.submitting) return;
+    this.setData({ totalEditor: emptyTotalEditor() });
+  },
+
+  confirmOtherOperator(plan, actionLabel) {
+    const lines = (plan.mismatchItems || []).map((item) => item.summary).join('\n');
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(Boolean(value));
+      };
+      try {
+        wx.showModal({
+          title: '核对他人登记的记录',
+          content: `${actionLabel}将涉及以下非当前账号登记的记录：\n${lines}\n确认后按差额保留撤回或替换历史；取消则不做任何改动。`,
+          confirmText: '确认调整',
+          cancelText: '取消',
+          success: (res) => finish(res && res.confirm),
+          fail: () => finish(false),
+        });
+      } catch (error) {
+        finish(false);
+      }
+    });
+  },
+
+  requireWritableContext() {
+    if (!this.data.context) {
+      this.setData({ actionError: '原行信息尚未加载成功，请重试' });
+      return false;
+    }
+    if (!this._frozen || !this._frozen.sessionId) {
+      this.setData({
+        actionError:
+          this.data.contextChanged || '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再操作',
+        actionErrorCode: 'WORK_CONTEXT_MISSING',
+      });
+      return false;
+    }
+    return true;
+  },
+
+  async commitPlan(plan, successLabel) {
+    this.setData({ submitting: true, actionError: '', actionErrorCode: '', result: null, unknown: false });
+    try {
+      const session = this._list && this._list.session;
+      const version = session && Number.isInteger(session.version) ? session.version : null;
+      if (version === null) {
+        throw createAppError('LIST_VERSION_MISSING', '清单已变化，请刷新后重试');
+      }
+      const outcome = await workClient.saveWorkList(
+        this.data.orderId,
+        this._frozen.sessionId,
+        plan.operations,
+        version,
+        this._frozen,
+      );
+      await this.applyRecoveryResult(outcome, false);
+      if (outcome && outcome.state === 'applied' && outcome.saved && this.data.result) {
+        this.setData({ result: Object.assign({}, this.data.result, successLabel ? { title: successLabel } : {}) });
+      }
+    } catch (error) {
+      if (isCancelled(error)) return;
+      await this.handleActionError(error);
+    } finally {
+      this.setData({ submitting: false, rowBusyKey: '' });
+    }
+  },
+
+  async plusBucket(event) {
+    if (this.data.submitting || this.data.completed || this.data.replaceMode) return;
+    const key = event.currentTarget.dataset.key;
+    const row = this.findRow(key);
+    if (!row) return;
+    if (!this.requireWritableContext()) return;
+    if (!row.canPlus) {
+      const message =
+        row.maxPieces > 0 && row.selectedPieces >= row.maxPieces
+          ? `本组库存只有 ${row.maxPieces} 包，已达上限`
+          : '该实际桶当前已无可用库存，请刷新候选';
+      this.setData({ actionError: message, actionErrorCode: 'BUCKET_NOT_ALLOWED' });
+      wx.showToast({ title: message, icon: 'none' });
+      return;
+    }
+    const pending = getPendingAction();
+    if (pending) {
+      this.setData({ pendingNotice: { text: describePendingAction(pending) } });
+      wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
+      return;
+    }
+    this.setData({
+      submitting: true,
+      rowBusyKey: key,
+      actionError: '',
+      actionErrorCode: '',
+      result: null,
+      unknown: false,
+      completed: false,
+    });
+    try {
+      const bucket = this.planBucket(row);
+      const draft = workClient.buildSelectDraft(this.data.lineId, bucket, 1);
+      this._draft = draft;
+      const outcome = await workClient.addItem(this.data.orderId, this._frozen.sessionId, draft.body, this._frozen);
+      await this.applyRecoveryResult(outcome, false);
+    } catch (error) {
+      if (isCancelled(error)) return;
+      await this.handleActionError(error);
+    } finally {
+      this.setData({ submitting: false, rowBusyKey: '' });
+    }
+  },
+
+  async minusBucket(event) {
+    if (this.data.submitting || this.data.completed || this.data.replaceMode) return;
+    const key = event.currentTarget.dataset.key;
+    const row = this.findRow(key);
+    if (!row) return;
+    if (!this.requireWritableContext()) return;
+    if (!row.canMinus) {
+      wx.showToast({ title: '本组本趟尚未选择，不能减少', icon: 'none' });
+      return;
+    }
+    const pending = getPendingAction();
+    if (pending) {
+      this.setData({ pendingNotice: { text: describePendingAction(pending) } });
+      wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
+      return;
+    }
+    const plan = bucketView.planStepChange(
+      {
+        items: (this._list && this._list.items) || [],
+        lineId: this.data.lineId,
+        sessionId: this._frozen.sessionId,
+        bucket: this.planBucket(row),
+        actor: currentActor(),
+      },
+      -1,
+    );
+    if (!plan.ok) {
+      this.setData({ actionError: plan.error || '无法减少该组数量', actionErrorCode: 'VALIDATION_ERROR' });
+      return;
+    }
+    if (plan.noop) return;
+    if (plan.needReview || plan.undetermined) {
+      const message = plan.error || '无法确认记录操作人，请到本行记录逐项核对后再操作';
+      this.setData({ actionError: message, actionErrorCode: 'ACTOR_UNDETERMINED' });
+      wx.showToast({ title: '请到本行记录逐项核对', icon: 'none' });
+      return;
+    }
+    if (plan.mismatchItems.length) {
+      const confirmed = await this.confirmOtherOperator(plan, '减少 1 包');
+      if (!confirmed) return;
+    }
+    this.setData({ rowBusyKey: key });
+    await this.commitPlan(plan, '已减 1 包');
+  },
+
+  async confirmTotal() {
+    if (this.data.submitting || this.data.completed || this.data.replaceMode) return;
+    const editor = this.data.totalEditor;
+    if (!editor.show) return;
+    const row = this.findRow(editor.key);
+    if (!row) {
+      this.setData({ totalEditor: emptyTotalEditor() });
+      return;
+    }
+    if (!this.requireWritableContext()) {
+      this.setData({ totalEditor: Object.assign({}, editor, { error: this.data.actionError }) });
+      return;
+    }
+    const raw = String(editor.value === undefined || editor.value === null ? '' : editor.value).trim();
+    const plan = bucketView.planTotalChange({
+      items: (this._list && this._list.items) || [],
+      lineId: this.data.lineId,
+      sessionId: this._frozen.sessionId,
+      bucket: this.planBucket(row),
+      targetTotal: raw,
+      actor: currentActor(),
+    });
+    if (!plan.ok) {
+      this.setData({ totalEditor: Object.assign({}, editor, { error: plan.error || '请输入正确的总包数' }) });
+      return;
+    }
+    if (plan.noop) {
+      this.setData({ totalEditor: emptyTotalEditor() });
+      return;
+    }
+    if (plan.needReview || plan.undetermined) {
+      this.setData({
+        totalEditor: Object.assign({}, editor, {
+          error: plan.error || '无法确认记录操作人，请到本行记录逐项核对后再操作',
+        }),
+      });
+      wx.showToast({ title: '请到本行记录逐项核对', icon: 'none' });
+      return;
+    }
+    if (plan.mismatchItems.length) {
+      const confirmed = await this.confirmOtherOperator(plan, `调整为 ${plan.targetTotal} 包`);
+      if (!confirmed) return;
+    }
+    const pending = getPendingAction();
+    if (pending) {
+      this.setData({ totalEditor: emptyTotalEditor(), pendingNotice: { text: describePendingAction(pending) } });
+      wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
+      return;
+    }
+    this.setData({ totalEditor: emptyTotalEditor(), rowBusyKey: editor.key });
+    await this.commitPlan(plan, `已调整为 ${plan.targetTotal} 包`);
+  },
+
+  // —— 以下为 replaceMode（从本行记录/复核换包）沿用 R4 安全路径：选择目标桶 + 件数 + 确认换包 ——
+
+  selectBucket(event) {
+    if (!this.data.replaceMode || this.data.submitting || this.data.completed) return;
+    const key = event.currentTarget.dataset.key;
+    const row = this.findRow(key);
+    if (!row) return;
+    if (!row.selectable) {
       wx.showToast({ title: '该实际桶当前可选数量为 0', icon: 'none' });
       return;
     }
-    const quantity = Math.max(1, Math.min(Number(bucket.quantity) || 1, bucket.availablePieces));
-    bucket.quantity = quantity;
+    const max = Math.max(1, row.availablePieces);
+    const quantity = Math.max(1, Math.min(Number(this.data.selectedQuantity) || 1, max));
     this.setData({
-      buckets: this.data.buckets,
       selectedKey: key,
-      selectedBucket: bucket,
-      selectedSummary: {
-        title: `批号 ${bucket.batchNoText} · 等级 ${bucket.gradeText} · 件重 ${bucket.pieceWeightText}`,
-        quantityText: `${quantity} 件`,
-        weightText: formatTonnesText(bucket.pieceWeightGrams * quantity),
-      },
+      selectedBucket: row,
+      selectedQuantity: quantity,
+      selectedSummary: this.buildSelectedSummary(row, quantity),
       actionError: '',
       actionErrorCode: '',
     });
   },
 
+  buildSelectedSummary(row, quantity) {
+    return {
+      title: `批号 ${row.batchNoText} · 等级 ${row.gradeText} · 件重 ${row.pieceWeightText}`,
+      quantityText: `${quantity} 件`,
+      weightText: formatTonnesText(row.pieceWeightGrams * quantity),
+    };
+  },
+
   quantityChanged(event) {
-    if (this.data.submitting || this.data.completed) return;
-    const key = event.currentTarget.dataset.key;
-    const bucket = (this.data.buckets || []).find((item) => item.key === key);
-    if (!bucket) return;
+    if (!this.data.replaceMode || this.data.submitting || this.data.completed) return;
+    const key = event.currentTarget.dataset.key || this.data.selectedKey;
+    const row = this.findRow(key);
+    if (!row) return;
     const raw = Number(eventValue(event));
     let quantity = Number.isFinite(raw) ? Math.round(raw) : 1;
     if (quantity < 1) quantity = 1;
-    if (quantity > bucket.availablePieces) {
-      quantity = bucket.availablePieces;
-      wx.showToast({ title: `最多可选 ${bucket.availablePieces} 件`, icon: 'none' });
+    if (quantity > row.availablePieces) {
+      quantity = row.availablePieces;
+      wx.showToast({ title: `最多可选 ${row.availablePieces} 件`, icon: 'none' });
     }
     if (quantity < 1) return;
-    bucket.quantity = quantity;
     this.setData({
-      buckets: this.data.buckets,
-      selectedKey: key,
-      selectedBucket: bucket,
-      selectedSummary: {
-        title: `批号 ${bucket.batchNoText} · 等级 ${bucket.gradeText} · 件重 ${bucket.pieceWeightText}`,
-        quantityText: `${quantity} 件`,
-        weightText: formatTonnesText(bucket.pieceWeightGrams * quantity),
-      },
+      selectedKey: row.key,
+      selectedBucket: row,
+      selectedQuantity: quantity,
+      selectedSummary: this.buildSelectedSummary(row, quantity),
       actionError: '',
       actionErrorCode: '',
     });
@@ -292,6 +730,13 @@ Page({
 
   async submit() {
     if (this.data.submitting || this.data.completed) return;
+    if (!this.data.replaceMode) {
+      this.setData({
+        actionError: '请点加号登记一包，或点包数填写本组已选总包数',
+        actionErrorCode: 'VALIDATION_ERROR',
+      });
+      return;
+    }
     if (!this.data.context) {
       this.setData({ actionError: '原行信息尚未加载成功，请重试' });
       return;
@@ -304,12 +749,12 @@ Page({
       });
       return;
     }
-    const bucket = (this.data.buckets || []).find((item) => item.key === this.data.selectedKey);
+    const bucket = this.findRow(this.data.selectedKey);
     if (!bucket) {
       this.setData({ actionError: '请先选择一种实际库存件重桶', actionErrorCode: 'VALIDATION_ERROR' });
       return;
     }
-    const quantity = Math.round(Number(bucket.quantity));
+    const quantity = Math.round(Number(this.data.selectedQuantity) || 1);
     if (!Number.isFinite(quantity) || quantity < 1 || quantity > bucket.availablePieces) {
       this.setData({
         actionError: `件数需为 1 至 ${bucket.availablePieces} 的整数，且不能超过候选可用数`,
@@ -329,32 +774,23 @@ Page({
     }
     this.setData({ submitting: true, actionError: '', actionErrorCode: '', result: null, unknown: false });
     try {
-      if (!sameBucketDraft(this._draft, this.data.lineId, bucket, quantity)) {
-        this._draft = workClient.buildSelectDraft(this.data.lineId, bucket, quantity);
+      const planTarget = this.planBucket(bucket);
+      if (!sameBucketDraft(this._draft, this.data.lineId, planTarget, quantity)) {
+        this._draft = workClient.buildSelectDraft(this.data.lineId, planTarget, quantity);
       }
-      if (this.data.replaceMode) {
-        const frozen = this._frozen;
-        if (!frozen || !frozen.sessionId) {
-          throw createAppError('WORK_CONTEXT_MISSING', '尚未取得当前作业身份，请重新确认现场后再操作');
-        }
-        const replaceSessionId = frozen.sessionId;
-        const outcome = await workClient.replaceItem(
-          this.data.orderId,
-          replaceSessionId,
-          this.data.replaceItemId,
-          this._draft.body,
-          '换包',
-          frozen,
-        );
-        this.applyRecoveryResult(outcome, true);
-      } else {
-        const frozen = this._frozen;
-        if (!frozen || !frozen.sessionId) {
-          throw createAppError('WORK_CONTEXT_MISSING', '尚未取得本页作业身份，请刷新现场信息后重试');
-        }
-        const outcome = await workClient.addItem(this.data.orderId, frozen.sessionId, this._draft.body, frozen);
-        await this.applyRecoveryResult(outcome, false);
+      const frozen = this._frozen;
+      if (!frozen || !frozen.sessionId) {
+        throw createAppError('WORK_CONTEXT_MISSING', '尚未取得当前作业身份，请重新确认现场后再操作');
       }
+      const outcome = await workClient.replaceItem(
+        this.data.orderId,
+        frozen.sessionId,
+        this.data.replaceItemId,
+        this._draft.body,
+        '换包',
+        frozen,
+      );
+      await this.applyRecoveryResult(outcome, true);
     } catch (error) {
       if (isCancelled(error)) return;
       await this.handleActionError(error);
@@ -366,6 +802,23 @@ Page({
   async handleActionError(error) {
     if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
       await this.refreshChangedContext(error);
+      return;
+    }
+    if (error && error.code === 'WORK_LIST_CONFLICT') {
+      this.setData(
+        Object.assign(
+          {
+            actionError: errorText(error),
+            actionErrorCode: 'WORK_LIST_CONFLICT',
+            unknown: false,
+            result: null,
+            submitting: false,
+          },
+          pendingView(),
+        ),
+      );
+      wx.showToast({ title: '清单已变化，请核对后重试', icon: 'none' });
+      await this.load(true);
       return;
     }
     const pending = getPendingAction();
@@ -437,7 +890,7 @@ Page({
           Object.assign(
             {
               submitting: false,
-              actionError: clearance.message || '无法解除原请求，待确认记录已保留',
+              actionError: clearance.message || '无法解除，待确认提示已保留',
               actionErrorCode: clearance.cancelled
                 ? 'PENDING_RELEASE_CANCELLED'
                 : clearance.conflict
@@ -448,7 +901,7 @@ Page({
           ),
         );
         if (!clearance.cancelled) {
-          wx.showToast({ title: clearance.message || '无法解除原请求，已保留', icon: 'none' });
+          wx.showToast({ title: clearance.message || '无法解除，已保留', icon: 'none' });
         }
         return;
       }
@@ -456,6 +909,8 @@ Page({
       const wasReplace = this.data.replaceMode;
       this._frozen = null;
       this._draft = null;
+      this._expanded = {};
+      this._expandedInitialized = false;
       this.setData({
         contextChanged: '',
         latestSite: null,
@@ -467,6 +922,8 @@ Page({
         selectedKey: '',
         selectedBucket: null,
         selectedSummary: null,
+        selectedQuantity: 1,
+        totalEditor: emptyTotalEditor(),
         ...(wasReplace ? { replaceMode: false, replaceItemId: '', replaceSessionId: '' } : {}),
       });
       this._reconfirmMode = true;
@@ -482,6 +939,8 @@ Page({
           selectedKey: '',
           selectedBucket: null,
           selectedSummary: null,
+          selectedQuantity: 1,
+          totalEditor: emptyTotalEditor(),
           actionError: '',
           actionErrorCode: '',
           result: null,
@@ -492,7 +951,7 @@ Page({
         await this.applyRecoveryResult(recovery, Boolean(this.data.replaceMode));
       } else if (clearance.releaseResult && clearance.releaseResult.released) {
         this.setData({ submitting: false, unknown: false });
-        wx.showToast({ title: '已核对原请求并重新确认当前现场', icon: 'none' });
+        wx.showToast({ title: '已核对并重新确认当前现场', icon: 'none' });
       } else if (wasReplace) {
         this.setData({ submitting: false, unknown: false });
         wx.showToast({ title: '已退出旧趟换包并重新确认当前现场', icon: 'none' });
@@ -553,7 +1012,7 @@ Page({
         Object.assign(
           {
             submitting: false,
-            actionError: result.message || '无法解除原请求，待确认记录已保留',
+            actionError: result.message || '无法解除，待确认提示已保留',
             actionErrorCode: result.code || 'PENDING_RELEASE_BLOCKED',
           },
           pendingView(),
@@ -570,8 +1029,8 @@ Page({
             unknown: false,
             result: {
               tone: 'success',
-              title: '原请求已核对未提交并解除',
-              message: '服务端已核对确认原趟已变化且原请求未执行；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+              title: '已核对未提交并解除',
+              message: '请重新读取并按当前现场确认后继续。',
             },
             actionError: '',
             actionErrorCode: '',
@@ -579,7 +1038,7 @@ Page({
           pendingView(),
         ),
       );
-      wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      wx.showToast({ title: '已核对未提交并解除', icon: 'none' });
       return;
     }
     if (['received', 'history', 'applied', 'resolved'].includes(result.state)) {
@@ -618,15 +1077,24 @@ Page({
     const cleared = resolved || rejected;
     const update = Object.assign(
       {
-        result: message,
+        result: result.state === 'unconfirmed' ? null : message,
         unknown: Boolean(pendingAfter),
-        actionError: result.state === 'conflict' ? message.message : cleared ? '' : this.data.actionError,
+        actionError:
+          result.state === 'conflict'
+            ? message.message
+            : result.state === 'unconfirmed'
+              ? '上一笔请求结果未确认，请先核对或重试'
+              : cleared
+                ? ''
+                : this.data.actionError,
         actionErrorCode:
           result.state === 'conflict'
             ? result.code || 'CLIENT_KEY_CONFLICT_OR_TARGET'
-            : cleared
-              ? ''
-              : this.data.actionErrorCode,
+            : result.state === 'unconfirmed'
+              ? 'RESULT_UNCONFIRMED'
+              : cleared
+                ? ''
+                : this.data.actionErrorCode,
         submitting: false,
       },
       pendingView(),
@@ -635,6 +1103,10 @@ Page({
       this._draft = null;
       if (replaceMode && result.state === 'applied') {
         update.completed = true;
+        update.selectedKey = '';
+        update.selectedBucket = null;
+        update.selectedSummary = null;
+        update.selectedQuantity = 1;
         this.setData(update);
         wx.showToast({ title: '换包已登记，原记录保留为历史', icon: 'none' });
         setTimeout(() => {
@@ -642,23 +1114,17 @@ Page({
         }, 700);
         return;
       }
-      update.selectedKey = '';
-      update.selectedBucket = null;
-      update.selectedSummary = null;
-      this.setData(update);
-      if (!replaceMode && (result.state === 'received' || result.state === 'history')) {
-        await this.load(true);
-      }
-      return;
+      if (result.list) this.rebuildFromList(result.list);
+      if (!replaceMode && cleared) wx.showToast({ title: message.title, icon: 'none' });
     }
     this.setData(update);
-    if (rejected) wx.showToast({ title: message.title, icon: 'none' });
+    if (rejected && message) wx.showToast({ title: message.title, icon: 'none' });
   },
 
   async refreshAfterSessionRecovery(result) {
     const beforeFrozen = this._frozen || null;
-    this._frozen = null;
     this._draft = null;
+    this._frozen = null;
     this._reconfirmMode = true;
     try {
       await this.load(false);
@@ -667,7 +1133,7 @@ Page({
     }
     if (frozenIdentitiesDiffer(beforeFrozen, this._frozen)) {
       this._draft = null;
-      this.setData({ selectedKey: '', selectedBucket: null, selectedSummary: null });
+      this.setData({ selectedKey: '', selectedBucket: null, selectedSummary: null, selectedQuantity: 1 });
     }
     await this.applyRecoveryResult(result, Boolean(this.data.replaceMode));
   },
@@ -752,7 +1218,7 @@ Page({
     if (!getPendingAction()) return;
     wx.showModal({
       title: '隐藏未确认提示',
-      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      content: '隐藏只收起本机提示，不会清除待确认状态或已保留的信息；可随时重新打开核对。',
       confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {

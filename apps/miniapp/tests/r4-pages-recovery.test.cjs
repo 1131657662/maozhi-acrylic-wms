@@ -122,7 +122,7 @@ test('R4 扫码页直接 reconfirm：先核对原请求，仍待确认且有 409
   await flush(90);
   assert.equal(page.data.actionError, '');
   assert.equal(page.data.result.tone, 'success');
-  assert.equal(page.data.result.title, '服务端已收到登记');
+  assert.equal(page.data.result.title, '已登记一包');
   const s2Writes = server.state.writes.filter((w) => /\/s2\/items$/.test(w.url));
   assert.equal(s2Writes.length, 1);
   assert.equal(s2Writes[0].data.barcode, '0099zZ');
@@ -194,7 +194,7 @@ test('R4 仅超时/断网/500 无 409 证据：页面不显示解除、直接 re
   }
 });
 
-test('R4 创建作业次回执恢复（页面）：verify 同键原正文重放命中 → 清 pending、呈现“原创建请求已执行（回执恢复）”、刷新最新活动趟状态', async () => {
+test('R4 创建作业次回执恢复（页面）：verify 同键原正文重放命中 → 清 pending、呈现“已恢复上一笔作业”、刷新最新活动趟状态', async () => {
   const key = newUuid();
   const action = pendingCreateAction(key);
   const server = createServer({
@@ -219,7 +219,7 @@ test('R4 创建作业次回执恢复（页面）：verify 同键原正文重放�
   await flush(140);
   assert.equal(pending.getPendingAction(), null, '命中服务端原记录后清 pending');
   assert.ok(page.data.result, '应展示回执恢复结果');
-  assert.equal(page.data.result.title, '原创建请求已执行（回执恢复）');
+  assert.equal(page.data.result.title, '已恢复上一笔作业');
   assert.equal(page.data.result.tone, 'success');
   assert.equal(page.data.unknown, false);
   assert.equal(page.data.pendingNotice, null);
@@ -275,7 +275,7 @@ test('R4 创建作业次 409 证据恢复（页面）：直接 reconfirm 再同�
   assert.equal(held.tripGuardEvidence.idempotencyChecked, true);
   assert.equal(typeof held.tripGuardEvidence.recordedAt, 'string');
   assert.equal(page.data.pendingReleasable, true);
-  assert.equal(page.data.result.title, '服务端已确认原请求未执行');
+  assert.equal(page.data.result.title, '已核对：上一笔未生效');
   assert.equal(page.data.unknown, true);
   assert.equal(modalCalls(env).length, 0, '仅核对不得自动弹确认/解除');
   assert.equal(page._frozen.sessionId, 's2', '核对未清 pending 前不改原冻结现场');
@@ -343,7 +343,7 @@ test('R4 创建作业次 409 证据恢复（页面）：直接 reconfirm 再同�
   await page.submit();
   await flush(100);
   assert.equal(page.data.result.tone, 'success');
-  assert.equal(page.data.result.title, '服务端已收到登记');
+  assert.equal(page.data.result.title, '已登记一包');
   const itemWrites = server.state.writes.filter((w) => /\/items$/.test(w.url));
   assert.equal(itemWrites.length, 1);
   assert.match(itemWrites[0].url, /\/work-sessions\/s2\/items$/);
@@ -372,7 +372,7 @@ test('R4 创建作业次超时后重新进入页面：同键重放命中→回�
   assert.equal(page.data.error, '');
   assert.equal(pending.getPendingAction(), null, '同键重放命中后清 pending');
   assert.ok(page.data.result, '入页也呈现回执恢复，而非静默处理');
-  assert.equal(page.data.result.title, '原创建请求已执行（回执恢复）');
+  assert.equal(page.data.result.title, '已恢复上一笔作业');
   assert.equal(page.data.result.tone, 'success');
   assert.equal(page.data.pendingNotice, null);
   assert.equal(page._frozen.sessionId, 's2');

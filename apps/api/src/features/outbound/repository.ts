@@ -9,6 +9,12 @@ import { headerSql, lineSql, factSql, headerSchema, rawLineSchema, rawFactSchema
 import { p51Ready } from '../../db/schema-support.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { resolveOwnerScope } from '../master-data/owner-filter.ts';
+import {
+  outboundTaskStateSql,
+  readOutboundCounts,
+  readOutboundTaskStates,
+  readOutboundVehicleCounts,
+} from './list-facets.ts';
 
 async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): Promise<Detail[]> {
   if (!headers.length) return [];
@@ -122,6 +128,14 @@ export async function listOrders(db: Database, query: ListQuery) {
       predicates.push('status=?');
       params.push(query.status);
     }
+    // P13-WX R5 §11.3：小程序单框综合搜索（单号/车号/收货方名称+编码/货主名称包含 OR），与 keyword/其他筛选 AND。
+    if (query.search) {
+      const contains = `%${escapeLike(query.search)}%`;
+      predicates.push(
+        "(order_no LIKE ? ESCAPE '!' OR vehicle_no LIKE ? ESCAPE '!' OR customer_name LIKE ? ESCAPE '!' OR customer_code LIKE ? ESCAPE '!' OR owner_name_snapshot LIKE ? ESCAPE '!')",
+      );
+      params.push(contains, contains, contains, contains, contains);
+    }
     // P13-WX：加性组合筛选，命名/匹配口径沿用 Web 列表（vehicle/customer/warehouse 包含匹配，owner 精确 IN）。
     if (query.vehicle) {
       predicates.push("vehicle_no LIKE ? ESCAPE '!'");
@@ -139,20 +153,48 @@ export async function listOrders(db: Database, query: ListQuery) {
       predicates.push(`owner_code IN (${owners.map(() => '?').join(',')})`);
       params.push(...owners);
     }
-    const where = predicates.join(' AND ');
+    // counts 使用“除 taskState 外的全部筛选”；列表行与 sameVehicleCount 再加上当前 taskState。
+    const whereOther = predicates.join(' AND ');
+    const listPredicates = [...predicates];
+    const listParams = [...params];
+    if (query.taskState !== 'all') {
+      listPredicates.push(`${outboundTaskStateSql}=?`);
+      listParams.push(query.taskState);
+    }
+    const where = listPredicates.join(' AND ');
     const total = Number(
-      (await tx.get(`SELECT COUNT(*) AS total FROM outbound_orders WHERE ${where}`, params))?.total ?? 0,
+      (await tx.get(`SELECT COUNT(*) AS total FROM outbound_orders WHERE ${where}`, listParams))?.total ?? 0,
     );
     const rows = await tx.all(`${headerSql} WHERE ${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`, [
-      ...params,
+      ...listParams,
       query.pageSize,
       (query.page - 1) * query.pageSize,
     ]);
+    const items = await assemble(tx, z.array(headerSchema).parse(rows));
+    if (query.withFacets !== '1') {
+      // 未显式请求 facets：响应键、排序与分页保持与原调用完全一致（不新增 taskState/sameVehicleCount/counts）。
+      return { items, total, page: query.page, pageSize: query.pageSize };
+    }
+    const counts = await readOutboundCounts(tx, whereOther, params);
+    const taskStates = await readOutboundTaskStates(
+      tx,
+      items.map((item) => item.id),
+    );
+    const vehicleCounts = await readOutboundVehicleCounts(tx, where, listParams);
     return {
-      items: await assemble(tx, z.array(headerSchema).parse(rows)),
+      items: items.map((item) => {
+        const vehicleKey = String(item.vehicleNo ?? '').trim();
+        return {
+          ...item,
+          taskState: taskStates.get(item.id) ?? 'other',
+          // 空车号按 R4 既有分组/显示规则以单隔离，不把不同空车误并。
+          sameVehicleCount: vehicleKey === '' ? 1 : (vehicleCounts.get(vehicleKey) ?? 1),
+        };
+      }),
       total,
       page: query.page,
       pageSize: query.pageSize,
+      counts,
     };
   });
 }

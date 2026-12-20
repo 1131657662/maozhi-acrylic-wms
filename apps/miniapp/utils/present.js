@@ -25,7 +25,11 @@ const {
   computeLineMetrics,
   validWorkItems,
 } = require('./metrics');
-const { presentSiteContext } = require('./work-context');
+const {
+  activeTripFromWorkList,
+  sessionMatchesActiveTrip,
+  presentSiteContext,
+} = require('./work-context');
 
 function cleanText(value, fallback) {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -51,19 +55,138 @@ function uniqueJoin(values, fallback) {
   return result.length ? result.join('、') : fallback;
 }
 
+const TASK_STATE_LABELS = {
+  pending: '待开始',
+  working: '记录中',
+  confirmed: '已确认',
+  other: '其他',
+};
+
+function statusPillTone(tone) {
+  if (!tone || tone === 'info') return 'neutral';
+  return tone;
+}
+
+function cleanBusinessCode(value) {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+/** 仅采用明确配置的货主业务编码；不把内部 productCode 暴露为业务编码。 */
+function businessCodeOf(line) {
+  if (!line || typeof line !== 'object') return '';
+  const direct = [
+    line.businessCode,
+    line.businessProductCode,
+    line.ownerProductCode,
+    line.productBusinessCode,
+  ];
+  for (const value of direct) {
+    const code = cleanBusinessCode(value);
+    if (code) return code;
+  }
+  const custom = line.customFields && typeof line.customFields === 'object' ? line.customFields : {};
+  const keys = [
+    'businessCode',
+    'businessProductCode',
+    'ownerProductCode',
+    'productBusinessCode',
+    'business_code',
+    'owner_product_code',
+  ];
+  for (const key of keys) {
+    const code = cleanBusinessCode(custom[key]);
+    if (code) return code;
+  }
+  return '';
+}
+
+function zeroTripWorkList(workList) {
+  return Object.assign({}, workList, {
+    items: [],
+    events: [],
+    summary: {
+      itemCount: 0,
+      packages: 0,
+      weightGrams: 0,
+      pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 },
+    },
+  });
+}
+
+/**
+ * 详情/列表展示口径：正常单据只在当前活动趟存在且最新会话与该活动趟匹配（open、同趟/同车/同趟号）
+ * 时采用 work-list 的 summary/items；否则本趟按零口径展示，保留 confirmed 实发块。
+ * - frozen：保持 R4 历史口径不变；
+ * - 旧服务无 context：保持 R4 兼容口径；
+ * - 活动趟存在但尚无会话：可查看本趟（空记录），已有不匹配旧会话或无活动趟时不开放旧趟入口。
+ */
+function resolveTripWorkList(order, workList) {
+  if (!workList) {
+    return { workList: null, hasActiveTrip: false, canViewTrip: true, currentTripMatched: false };
+  }
+  const hasContext = Boolean(workList.context && typeof workList.context === 'object');
+  const activeTrip = hasContext ? activeTripFromWorkList(workList) : null;
+  const frozen = Boolean(order && order.status === 'frozen');
+  if (frozen || !hasContext) {
+    return {
+      workList,
+      hasActiveTrip: hasContext ? Boolean(activeTrip) : false,
+      canViewTrip: true,
+      currentTripMatched: false,
+    };
+  }
+  const session = workList.session;
+  if (activeTrip && sessionMatchesActiveTrip(session, activeTrip)) {
+    return { workList, hasActiveTrip: true, canViewTrip: true, currentTripMatched: true };
+  }
+  return {
+    workList: zeroTripWorkList(workList),
+    hasActiveTrip: Boolean(activeTrip),
+    canViewTrip: Boolean(activeTrip) && !session,
+    currentTripMatched: false,
+  };
+}
+
 function presentOrderSummary(order, workList) {
   if (!order) return null;
+  const tripScope = resolveTripWorkList(order, workList);
+  const effectiveWorkList = tripScope.workList;
+  const statusTone = orderStatusTone(order.status);
+  const taskState = ['pending', 'working', 'confirmed', 'other'].includes(order.taskState)
+    ? order.taskState
+    : '';
+  const rawSameCount = Number(order.sameVehicleCount);
+  const sameVehicleCount =
+    Number.isFinite(rawSameCount) && rawSameCount > 0 ? Math.floor(rawSameCount) : 0;
+  const lineCount =
+    effectiveWorkList && Array.isArray(effectiveWorkList.lines) ? effectiveWorkList.lines.length : 0;
+  let taskTagText = '';
+  if (taskState === 'working' && order.status !== 'frozen') taskTagText = '记录中';
+  else if (order.status === 'partially_shipped' && taskState === 'pending') taskTagText = '待开始';
   return {
     id: order.id,
     orderNo: cleanText(order.orderNo, '单号待确认'),
     statusLabel: orderStatusLabel(order.status),
-    statusTone: orderStatusTone(order.status),
+    statusTone,
+    statusPillTone: statusPillTone(statusTone),
+    taskState,
+    taskStateLabel: TASK_STATE_LABELS[taskState] || '',
+    taskTagText,
+    taskTagTone: taskTagText === '记录中' ? 'success' : 'neutral',
+    sameVehicleCount,
+    sameVehicleText: sameVehicleCount > 1 ? `同车 ${sameVehicleCount} 单` : '',
+    lineCount,
+    lineCountText: lineCount > 0 ? `${lineCount} 行商品` : '',
     customerName: cleanText(order.customerName, '收货方待确认'),
     vehicleNo: cleanText(order.vehicleNo, '车号待确认'),
     hasVehicleNo: typeof order.vehicleNo === 'string' && order.vehicleNo.trim() !== '',
     ownerName: cleanText(order.ownerName, '货主待确认'),
     warehouseName: cleanText(order.warehouseName, '仓库待确认'),
-    metrics: computeOrderMetrics(order, workList),
+    hasActiveTrip: tripScope.hasActiveTrip,
+    canViewTrip: tripScope.canViewTrip,
+    metrics: computeOrderMetrics(order, effectiveWorkList),
   };
 }
 
@@ -72,31 +195,113 @@ function presentLine(order, line, workList, index, workLine) {
   const measureMode = line.measureMode || (workLine && workLine.measureMode) || '';
   const batchNo = line.batchNo || (workLine && workLine.batchNo) || '';
   const grade = line.grade || (workLine && workLine.grade) || '';
+  const metrics = computeLineMetrics(order, line, workList);
+  const items = workList && Array.isArray(workList.items) ? workList.items : null;
+  const pendingItems = items
+    ? items.filter(
+        (item) =>
+          item &&
+          item.lineId === line.id &&
+          item.status === 'active' &&
+          item.reviewStatus === 'pending',
+      )
+    : [];
+  let lineState = 'unknown';
+  if (items) {
+    if (pendingItems.length > 0) lineState = 'pending';
+    else if (
+      metrics.registered.available &&
+      metrics.source.registered &&
+      metrics.source.registered.packages > 0
+    ) {
+      lineState = 'registered';
+    } else {
+      lineState = 'unregistered';
+    }
+  }
+  const stateLabel =
+    lineState === 'pending'
+      ? '有待核对'
+      : lineState === 'registered'
+        ? '已登记'
+        : lineState === 'unregistered'
+          ? '尚未登记'
+          : '登记状态待确认';
+  const businessCode = businessCodeOf(line);
+  const contractNo = cleanOptional(line.contractNo);
+  const metaParts = [`原单第 ${lineNo} 行`];
+  if (contractNo) metaParts.push(`合同 ${contractNo}`);
+  if (businessCode) metaParts.push(`编码 ${businessCode}`);
   return {
     id: line.id,
     lineNo,
+    sourceIndex: index,
+    metaText: metaParts.join(' · '),
+    productNameText: cleanText(line.productName, '商品名称待确认'),
     productLabel: productLabel(line.productName, line.productModel),
     productModel: cleanOptional(line.productModel),
+    productModelText: cleanOptional(line.productModel),
     measureMode,
     measureModeLabel: measureModeLabel(measureMode),
     isPieceWeight: measureMode === 'piece_weight',
     planBatchText: batchNo || '不限制',
     planGradeText: grade || '不限制',
-    contractNoText: cleanOptional(line.contractNo),
+    contractNoText: contractNo,
+    businessCodeText: businessCode,
     memoText: cleanOptional(line.memo),
-    metrics: computeLineMetrics(order, line, workList),
+    lineState,
+    stateLabel,
+    stateTone:
+      lineState === 'registered' ? 'success' : lineState === 'pending' ? 'warning' : 'muted',
+    pendingCount: pendingItems.length,
+    metrics,
+  };
+}
+
+function presentTripSummary(workList) {
+  const summary = workList && workList.summary;
+  const packages = toFiniteNumber(summary && summary.packages);
+  const weightGrams = toFiniteNumber(summary && summary.weightGrams);
+  const pendingReview = summary && summary.pendingReview;
+  const pendingCount = Number(pendingReview && pendingReview.itemCount) || 0;
+  if (packages === null || weightGrams === null) {
+    return {
+      available: false,
+      packagesText: '待确认',
+      weightText: '待确认',
+      displayText: '待确认',
+      pendingCount,
+    };
+  }
+  const packagesText = `${Math.round(packages)} 包`;
+  const weightText = formatTonnesText(weightGrams);
+  return {
+    available: true,
+    packagesText,
+    weightText,
+    displayText: `${packagesText} / ${weightText}`,
+    pendingCount,
   };
 }
 
 function presentDetail(order, workList) {
   if (!order) return null;
+  const tripScope = resolveTripWorkList(order, workList);
+  const effectiveWorkList = tripScope.workList;
+  const summary = presentOrderSummary(order, workList);
   const workLineMap = new Map(
-    ((workList && workList.lines) || []).map((line) => [line.id, line]),
+    ((effectiveWorkList && effectiveWorkList.lines) || []).map((line) => [line.id, line]),
   );
   const lines = (Array.isArray(order.lines) ? order.lines : []).map((line, index) =>
-    presentLine(order, line, workList, index, workLineMap.get(line.id)),
+    presentLine(order, line, effectiveWorkList, index, workLineMap.get(line.id)),
   );
-  return Object.assign(presentOrderSummary(order, workList), { lines });
+  return Object.assign(summary, {
+    lines,
+    lineCount: lines.length,
+    hasMultipleLines: lines.length > 1,
+    hasBusinessCodeSort: lines.some((line) => Boolean(line.businessCodeText)),
+    tripSummary: presentTripSummary(effectiveWorkList),
+  });
 }
 
 /** 同车分卡：键包含车号 + 收货方；同车不同收货方绝不合并，车号缺失时按单隔离。 */
@@ -610,8 +815,10 @@ function presentMe(me) {
 module.exports = {
   cleanText,
   productLabel,
+  businessCodeOf,
   presentOrderSummary,
   presentDetail,
+  presentTripSummary,
   groupOutboundCards,
   presentWorkItem,
   presentEvent,

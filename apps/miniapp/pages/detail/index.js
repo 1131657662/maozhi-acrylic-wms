@@ -1,19 +1,112 @@
 const api = require('../../utils/api');
 const { createAppError, errorText, isCancelled } = require('../../utils/errors');
+const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { presentDetail } = require('../../utils/present');
 const { recordRecent } = require('../../utils/recent');
 const { sessionStatusLabel } = require('../../utils/labels');
 const { presentSiteContext } = require('../../utils/work-context');
 
+const LINE_FILTER_OPTIONS = [
+  { value: 'all', label: '全部' },
+  { value: 'unregistered', label: '尚未登记' },
+  { value: 'registered', label: '已登记' },
+  { value: 'pending', label: '有待核对' },
+];
+
+const BASE_SORT_OPTIONS = [
+  { value: 'original', label: '原单顺序' },
+  { value: 'name', label: '品名' },
+  { value: 'model', label: '型号' },
+  { value: 'contract', label: '合同' },
+];
+
+const CODE_SORT_OPTION = { value: 'code', label: '业务编码' };
+
+function trimText(value) {
+  return String(value || '').trim();
+}
+
+function eventChoice(event) {
+  const dataset = event && event.currentTarget && event.currentTarget.dataset;
+  if (dataset && dataset.value !== undefined) return trimText(dataset.value);
+  const detail = eventValue(event);
+  return typeof detail === 'string' ? trimText(detail) : '';
+}
+
+function compareText(left, right) {
+  const a = trimText(left);
+  const b = trimText(right);
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  try {
+    return a.localeCompare(b, 'zh-Hans-CN', { numeric: true, sensitivity: 'base' });
+  } catch (error) {
+    return a.localeCompare(b);
+  }
+}
+
+function sortValue(line, mode) {
+  if (mode === 'name') return line.productNameText;
+  if (mode === 'model') return line.productModelText;
+  if (mode === 'contract') return line.contractNoText;
+  if (mode === 'code') return line.businessCodeText;
+  return '';
+}
+
+function matchesLineQuery(line, query) {
+  const terms = trimText(query).toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const haystack = [
+    line.productNameText,
+    line.productModelText,
+    line.contractNoText,
+    line.businessCodeText,
+  ]
+    .join(' ')
+    .toLowerCase();
+  return terms.every((term) => haystack.includes(term));
+}
+
+function matchesLineFilter(line, filter) {
+  if (!filter || filter === 'all') return true;
+  return line.lineState === filter;
+}
+
+function sortLines(lines, mode) {
+  const source = (lines || []).slice();
+  if (!mode || mode === 'original') {
+    return source.sort((a, b) => a.sourceIndex - b.sourceIndex);
+  }
+  return source.sort((a, b) => {
+    const compared = compareText(sortValue(a, mode), sortValue(b, mode));
+    if (compared !== 0) return compared;
+    return a.sourceIndex - b.sourceIndex;
+  });
+}
+
 Page({
   data: {
     id: '',
     order: null,
     lines: [],
+    displayLines: [],
     selectedLineId: '',
     selectedLine: null,
     sessionText: '',
+    lineQuery: '',
+    lineFilter: 'all',
+    lineFilterOptions: LINE_FILTER_OPTIONS,
+    lineSort: 'original',
+    lineSortOptions: BASE_SORT_OPTIONS,
+    hasMultipleLines: false,
+    showLineTools: false,
+    lineToolsOpen: false,
+    lineToolTriggerText: '查找·筛选·排序',
+    lineToolActiveCount: 0,
+    orderMetricsOpen: false,
+    showStickyHead: false,
     loading: false,
     refreshing: false,
     error: '',
@@ -21,6 +114,8 @@ Page({
 
   onLoad(options) {
     this.gate = createRequestGate();
+    this._stickyVisible = false;
+    this._lastScrollTop = 0;
     const id = options && options.id ? decodeURIComponent(options.id) : '';
     this.setData({ id });
     if (!id) {
@@ -38,13 +133,30 @@ Page({
     this.load(true);
   },
 
+  onPageScroll(event) {
+    const top = Number(event && event.scrollTop) || 0;
+    this._lastScrollTop = top;
+    this.updateStickyVisibility(top, this.data.orderMetricsOpen);
+  },
+
+  updateStickyVisibility(top, metricsOpen) {
+    const threshold = metricsOpen ? 300 : 132;
+    const visible = Boolean(this.data.order) && top > threshold;
+    if (visible !== this._stickyVisible) {
+      this._stickyVisible = visible;
+      this.setData({ showStickyHead: visible });
+    }
+  },
+
   onUnload() {
     if (this.gate) this.gate.invalidate();
   },
 
   retry() {
-    this.load(false);
+    this.load(Boolean(this.data.order));
   },
+
+  noop() {},
 
   async load(silent) {
     if (!this.data.id) return;
@@ -59,27 +171,42 @@ Page({
       ]);
       if (!this.gate.isCurrent(ticket)) return;
       if (!order || !Array.isArray(order.lines)) {
-        throw createAppError('INVALID_RESPONSE', '出库单详情响应格式异常，请重试');
+        throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
       }
       const view = presentDetail(order, workList);
-      const selectedLine = view.lines.find((line) => line.id === this.data.selectedLineId) || null;
+      let selectedLineId = this.data.selectedLineId;
+      let selectedLine = (view.lines || []).find((line) => line.id === selectedLineId) || null;
+      if (!selectedLine) selectedLineId = '';
+      if (view.lines.length === 1) {
+        selectedLine = view.lines[0];
+        selectedLineId = selectedLine.id;
+      }
+      const sortOptions = BASE_SORT_OPTIONS.slice();
+      if (view.hasBusinessCodeSort) sortOptions.push(CODE_SORT_OPTION);
+      let lineSort = this.data.lineSort || 'original';
+      if (!sortOptions.some((option) => option.value === lineSort)) lineSort = 'original';
       const session = workList && workList.session;
       const site = presentSiteContext(order, workList);
       const sessionText = session
         ? `本趟作业：第 ${session.attemptNo || 1} 次作业 · ${site.tripLabel} · 车号 ${site.vehicleNo} · ${sessionStatusLabel(session.status)}`
         : `本趟作业：${site.tripLabel} · 车号 ${site.vehicleNo} · 尚未开始登记`;
       recordRecent(this.data.id);
+      this._loadedOnce = true;
       this.setData({
         order: view,
         lines: view.lines,
         selectedLine,
-        selectedLineId: selectedLine ? selectedLine.id : '',
+        selectedLineId,
         sessionText,
+        lineSort,
+        lineSortOptions: sortOptions,
+        hasMultipleLines: view.hasMultipleLines,
+        showLineTools: view.hasMultipleLines,
         loading: false,
         refreshing: false,
         error: '',
       });
-      this._loadedOnce = true;
+      this.applyLineView({ selectedLineId, lineSort });
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
@@ -90,37 +217,111 @@ Page({
     }
   },
 
+  applyLineView(overrides) {
+    const state = Object.assign({}, this.data, overrides || {});
+    const query = trimText(state.lineQuery);
+    const filter = state.lineFilter || 'all';
+    const sort = state.lineSort || 'original';
+    const visible = sortLines(state.lines || [], sort)
+      .filter((line) => matchesLineQuery(line, query) && matchesLineFilter(line, filter))
+      .map((line) => Object.assign({}, line, { expanded: line.id === state.selectedLineId }));
+    const activeCount =
+      (query ? 1 : 0) + (filter !== 'all' ? 1 : 0) + (sort !== 'original' ? 1 : 0);
+    this.setData({
+      displayLines: visible,
+      lineToolActiveCount: activeCount,
+    });
+  },
+
+  toggleLineTools() {
+    if (!this.data.showLineTools) return;
+    this.setData({ lineToolsOpen: !this.data.lineToolsOpen });
+  },
+
+  lineQueryChanged(event) {
+    const value = String(eventValue(event) || '');
+    this.setData({ lineQuery: value });
+    this.applyLineView({ lineQuery: value });
+  },
+
+  applyLineSearch() {
+    this.applyLineView();
+  },
+
+  clearLineQuery() {
+    this.setData({ lineQuery: '' });
+    this.applyLineView({ lineQuery: '' });
+  },
+
+  changeLineFilter(event) {
+    const value = eventChoice(event) || 'all';
+    const allowed = LINE_FILTER_OPTIONS.some((option) => option.value === value);
+    const next = allowed ? value : 'all';
+    this.setData({ lineFilter: next });
+    this.applyLineView({ lineFilter: next });
+  },
+
+  changeLineSort(event) {
+    const value = eventChoice(event) || 'original';
+    const allowed = (this.data.lineSortOptions || []).some((option) => option.value === value);
+    const next = allowed ? value : 'original';
+    this.setData({ lineSort: next });
+    this.applyLineView({ lineSort: next });
+  },
+
+  resetLineTools() {
+    this.setData({ lineQuery: '', lineFilter: 'all', lineSort: 'original' });
+    this.applyLineView({ lineQuery: '', lineFilter: 'all', lineSort: 'original' });
+  },
+
+  toggleOrderMetrics() {
+    const next = !this.data.orderMetricsOpen;
+    this.setData({ orderMetricsOpen: next });
+    this.updateStickyVisibility(this._lastScrollTop || 0, next);
+  },
+
   selectLine(event) {
     const id = event.currentTarget.dataset.id;
     const line = (this.data.lines || []).find((item) => item.id === id) || null;
     if (!line) return;
     this.setData({ selectedLineId: line.id, selectedLine: line });
+    this.applyLineView({ selectedLineId: line.id });
   },
 
-  requireSelectedLine() {
-    const line = this.data.selectedLine;
+  requireSelectedLine(event) {
+    const id =
+      event && event.currentTarget && event.currentTarget.dataset
+        ? event.currentTarget.dataset.id
+        : '';
+    let line = id ? (this.data.lines || []).find((item) => item.id === id) || null : null;
+    if (!line) {
+      line =
+        this.data.selectedLine ||
+        (this.data.lines || []).find((item) => item.id === this.data.selectedLineId) ||
+        null;
+    }
     if (!line) wx.showToast({ title: '请先选择原行', icon: 'none' });
     return line;
   },
 
-  goScan() {
-    const line = this.requireSelectedLine();
+  goScan(event) {
+    const line = this.requireSelectedLine(event);
     if (!line) return;
     wx.navigateTo({
       url: `/pages/scan/index?orderId=${encodeURIComponent(this.data.id)}&lineId=${encodeURIComponent(line.id)}`,
     });
   },
 
-  goManual() {
-    const line = this.requireSelectedLine();
+  goManual(event) {
+    const line = this.requireSelectedLine(event);
     if (!line) return;
     wx.navigateTo({
       url: `/pages/manual/index?orderId=${encodeURIComponent(this.data.id)}&lineId=${encodeURIComponent(line.id)}`,
     });
   },
 
-  goBucket() {
-    const line = this.requireSelectedLine();
+  goBucket(event) {
+    const line = this.requireSelectedLine(event);
     if (!line) return;
     if (!line.isPieceWeight) {
       wx.showToast({ title: '本行为按包/吨计量，不适用选件重', icon: 'none' });
@@ -131,7 +332,19 @@ Page({
     });
   },
 
+  goLineRecord(event) {
+    const line = this.requireSelectedLine(event);
+    if (!line) return;
+    wx.navigateTo({
+      url: `/pages/line-record/index?orderId=${encodeURIComponent(this.data.id)}&lineId=${encodeURIComponent(line.id)}&from=detail`,
+    });
+  },
+
   goReview() {
+    if (this.data.order && this.data.order.canViewTrip === false) {
+      wx.showToast({ title: '当前没有活动趟，暂无可查看记录', icon: 'none' });
+      return;
+    }
     wx.navigateTo({
       url: `/pages/review/index?orderId=${encodeURIComponent(this.data.id)}`,
     });

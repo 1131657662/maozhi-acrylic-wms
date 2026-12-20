@@ -360,7 +360,7 @@
 | POST | /api/v1/auth/login | 公开 | 单用户登录；web 使用 HttpOnly Cookie，其他端返回 Bearer |
 | GET | /api/v1/auth/me | any | 当前会话 |
 | POST | /api/v1/auth/logout | any | 撤销当前会话 |
-| GET | /api/v1/outbound | any | 出库列表；单号前缀/状态与车号、收货方、货主、仓库可选组合筛选，服务端分页 |
+| GET | /api/v1/outbound | any | 出库列表；keyword 保持单号前缀兼容，加性 search 对单号/车号/收货方名称或编码/货主名称包含 OR 匹配，taskState（all/pending/working/confirmed）按当前活动趟作业项分类并与车号/收货方/货主/仓库/业务 status 组合；withFacets=1 时只读返回完整服务端 counts（应用其他筛选、排除 taskState、不含分页）及每条 taskState/sameVehicleCount（当前全部筛选、不含分页；空车号以单隔离）；服务端分页 |
 | POST | /api/v1/outbound | web | 创建待扫码出库计划；不预占库存 |
 | PATCH | /api/v1/outbound/{id} | web | 本地 open 计划仅修改车号/备注；保留明细行 ID，已下发或已扫码同样禁止改明细 |
 | GET | /api/v1/outbound/{id} | any | 出库详情与逐包实重（Web 含建单人与历史标识） |

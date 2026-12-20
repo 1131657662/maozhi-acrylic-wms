@@ -306,6 +306,9 @@ test('API 契约：筛选/分页编码、只读查询路径、写接口幂等头
     page: 2,
     pageSize: 10,
     keyword: 'OUT',
+    search: '浙B 31268',
+    taskState: 'working',
+    withFacets: '1',
     status: 'open',
     vehicle: '沪A',
     customer: '收货方甲',
@@ -348,6 +351,9 @@ test('API 契约：筛选/分页编码、只读查询路径、写接口幂等头
   assert.match(reqs[0].url, /pageSize=10/);
   assert.match(reqs[0].url, /status=open/);
   assert.match(reqs[0].url, /keyword=OUT/);
+  assert.match(reqs[0].url, /search=%E6%B5%99B%2031268/);
+  assert.match(reqs[0].url, /taskState=working/);
+  assert.match(reqs[0].url, /withFacets=1/);
   assert.match(reqs[0].url, /vehicle=%E6%B2%AAA/);
   assert.match(reqs[0].url, /customer=%E6%94%B6%E8%B4%A7%E6%96%B9%E7%94%B2/);
   assert.match(reqs[0].url, /owner=S0001/);

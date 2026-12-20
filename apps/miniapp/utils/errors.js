@@ -9,9 +9,9 @@ const DEFAULT_MESSAGES = {
   REQUEST_CANCELLED: '请求已取消',
   INVALID_RESPONSE: '服务返回格式异常，请稍后重试',
   HTTP_ERROR: '服务返回异常，请稍后重试',
-  IDEMPOTENCY_CONFLICT: '该请求编号已用于不同内容，请刷新核对后再操作',
-  CLIENT_KEY_CONFLICT: '该记录标识已用于不同的作业内容，请刷新核对后再提交',
-  PENDING_ACTION_EXISTS: '有一笔结果未确认的作业，请先到本趟复核核对或重试原请求',
+  IDEMPOTENCY_CONFLICT: '这次提交与已有内容不一致，请刷新核对后再操作',
+  CLIENT_KEY_CONFLICT: '这次提交与已有记录内容不一致，请刷新核对后再提交',
+  PENDING_ACTION_EXISTS: '有一笔结果未确认的作业，请先核对结果或重试上一笔操作',
   REQUEST_BLOCKED: '当前环境无法发起请求，请稍后重试',
 };
 

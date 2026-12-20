@@ -7,11 +7,9 @@ const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
 const { describePendingAction } = require('../../utils/work-recovery');
 const pendingRelease = require('../../utils/pending-release');
-const {
-  validateBarcodeInput,
-  presentLineContext,
-  pendingView,
-} = require('../../utils/barcode-entry');
+const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry');
+const { presentLineOps } = require('../../utils/ops-present');
+const { orderStatusLabel, orderStatusTone } = require('../../utils/labels');
 const {
   overlayFrozenSession,
   presentSiteContext,
@@ -21,11 +19,17 @@ const {
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
 
+function emptySwitchSheet() {
+  return { show: false };
+}
+
 Page({
   data: {
     orderId: '',
     lineId: '',
     context: null,
+    progress: null,
+    recentBarcodes: [],
     loading: false,
     error: '',
     barcode: '',
@@ -38,6 +42,9 @@ Page({
     pendingNotice: null,
     contextChanged: '',
     latestSite: null,
+    hasOtherSameVehicle: false,
+    switchCandidates: [],
+    switchSheet: emptySwitchSheet(),
   },
 
   onLoad(options) {
@@ -54,11 +61,67 @@ Page({
   onShow() {
     if (!this.data.orderId) return;
     this.setData(pendingView());
+    if (this._refreshOnShow && this.data.context && !this.data.loading) {
+      // 从本行记录返回：重新读取进度与最近有效条码（保留当前输入与反馈）。
+      this._refreshOnShow = false;
+      this.loadContext();
+      return;
+    }
     if (!this.data.context && !this.data.loading) this.loadContext();
   },
 
   retry() {
     this.loadContext();
+  },
+
+  applyWorkspaceList(list) {
+    if (!list || !this._order) return null;
+    const shownList = overlayFrozenSession(list, this._frozen);
+    this._list = shownList;
+    const site = this._frozen
+      ? presentFrozenSiteContext(this._order, this._frozen, shownList)
+      : presentSiteContext(this._order, shownList);
+    const ops = presentLineOps(this._order, this.data.lineId, shownList, { frozen: this._frozen, site });
+    if (!ops) return null;
+    this.setData({
+      context: ops.header,
+      progress: ops.progress,
+      recentBarcodes: ops.recentBarcodes,
+    });
+    return ops;
+  },
+
+  loadSameVehicle(vehicleNo) {
+    const vehicle = typeof vehicleNo === 'string' ? vehicleNo.trim() : '';
+    if (!vehicle || vehicle === '车号待确认') {
+      this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
+      return Promise.resolve();
+    }
+    return api
+      .listOrders({ page: 1, pageSize: REQUEST.outboundPageSize, vehicle })
+      .then((result) => {
+        const items = result && Array.isArray(result.items) ? result.items : [];
+        const candidates = items
+          .filter(
+            (order) =>
+              order &&
+              order.id !== this.data.orderId &&
+              String(order.vehicleNo || '').trim() === vehicle,
+          )
+          .map((order) => ({
+            id: order.id,
+            orderNo: order.orderNo || '单号待确认',
+            customerName: order.customerName || '收货方待确认',
+            vehicleNo: order.vehicleNo || '',
+            statusLabel: orderStatusLabel(order.status),
+            statusTone: orderStatusTone(order.status),
+          }));
+        this.setData({ hasOtherSameVehicle: candidates.length > 0, switchCandidates: candidates });
+      })
+      .catch(() => {
+        // 同车切换是辅助入口：读取失败不阻断当前行登记。
+        this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
+      });
   },
 
   async loadContext() {
@@ -80,23 +143,46 @@ Page({
         workList = binding.list || initialList;
         if (binding.frozen) this._frozen = binding.frozen;
       }
+      if (this._frozen && workList && workList.session && workList.session.id !== this._frozen.sessionId) {
+        try {
+          const frozenList = await api.getWorkList(this.data.orderId, this._frozen.sessionId, {
+            taskKey: 'manual-frozen-list',
+          });
+          if (frozenList && Array.isArray(frozenList.items)) workList = frozenList;
+        } catch (error) {
+          // 冻结身份不变；展示仍以冻结会话为准的已取清单。
+        }
+      }
       const shownList = overlayFrozenSession(workList, this._frozen);
-      const context = presentLineContext(order, this.data.lineId, shownList);
-      if (!context) {
+      const site = this._frozen
+        ? presentFrozenSiteContext(order, this._frozen, shownList)
+        : presentSiteContext(order, shownList);
+      const ops = presentLineOps(order, this.data.lineId, shownList, { frozen: this._frozen, site });
+      if (!ops) {
         throw createAppError('LINE_NOT_IN_ORDER', '所选原行不在当前出库单中，请返回发货详情重新选择');
       }
-      if (this._frozen) {
-        Object.assign(context, presentFrozenSiteContext(order, this._frozen, shownList));
-      }
+      this._list = shownList;
       let contextChanged = '';
       let latestSite = null;
       if (!this._frozen && binding && (binding.noActiveTrip || binding.contextMissing)) {
         contextChanged = contextSync.noActiveTripMessage();
-        latestSite = presentSiteContext(order, workList);
+        latestSite = presentSiteContext(order, shownList);
       }
       this.setData(
-        Object.assign({ context, loading: false, error: '', contextChanged, latestSite }, pendingView()),
+        Object.assign(
+          {
+            context: ops.header,
+            progress: ops.progress,
+            recentBarcodes: ops.recentBarcodes,
+            loading: false,
+            error: '',
+            contextChanged,
+            latestSite,
+          },
+          pendingView(),
+        ),
       );
+      this.loadSameVehicle(ops.header.vehicleNo);
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
         this.setData(Object.assign({ result: message, unknown: Boolean(getPendingAction()) }, pendingView()));
@@ -110,8 +196,31 @@ Page({
   },
 
   goScan() {
+    if (this.data.submitting) return;
     wx.redirectTo({
       url: `/pages/scan/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}`,
+    });
+  },
+
+  goBucket() {
+    if (this.data.submitting) return;
+    if (!this.data.context || !this.data.context.isPieceWeight) {
+      wx.showToast({ title: '本行按包/吨计量，不适用选件重', icon: 'none' });
+      return;
+    }
+    wx.redirectTo({
+      url: `/pages/bucket/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}`,
+    });
+  },
+
+  goLineRecord() {
+    if (this.data.submitting) return;
+    this._refreshOnShow = true;
+    wx.navigateTo({
+      url:
+        `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}` +
+        `&lineId=${encodeURIComponent(this.data.lineId)}&from=manual` +
+        (this._frozen && this._frozen.sessionId ? `&sessionId=${encodeURIComponent(this._frozen.sessionId)}` : ''),
     });
   },
 
@@ -120,6 +229,26 @@ Page({
       this._frozen && this._frozen.sessionId ? `&sessionId=${encodeURIComponent(this._frozen.sessionId)}` : '';
     wx.navigateTo({
       url: `/pages/review/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}${sessionId}`,
+    });
+  },
+
+  openSwitchSheet() {
+    if (!this.data.hasOtherSameVehicle) return;
+    this.setData({ switchSheet: { show: true } });
+  },
+
+  closeSwitchSheet() {
+    this.setData({ switchSheet: emptySwitchSheet() });
+  },
+
+  chooseSwitchOrder(event) {
+    const id = event.currentTarget.dataset.id;
+    const target = (this.data.switchCandidates || []).find((item) => item.id === id);
+    if (!target) return;
+    this.setData({ switchSheet: emptySwitchSheet() });
+    // 先进入目标单详情核对收货方与原行，再进入登记；不把当前条码/输入带过去。
+    wx.navigateTo({
+      url: `/pages/detail/index?id=${encodeURIComponent(target.id)}`,
     });
   },
 
@@ -252,7 +381,7 @@ Page({
           Object.assign(
             {
               submitting: false,
-              actionError: clearance.message || '无法解除原请求，待确认记录已保留',
+              actionError: clearance.message || '无法解除，待确认提示已保留',
               actionErrorCode: clearance.cancelled
                 ? 'PENDING_RELEASE_CANCELLED'
                 : clearance.conflict
@@ -263,7 +392,7 @@ Page({
           ),
         );
         if (!clearance.cancelled) {
-          wx.showToast({ title: clearance.message || '无法解除原请求，已保留', icon: 'none' });
+          wx.showToast({ title: clearance.message || '无法解除，已保留', icon: 'none' });
         }
         return;
       }
@@ -294,7 +423,7 @@ Page({
         this.applyRecoveryResult(recovery);
       } else if (clearance.releaseResult && clearance.releaseResult.released) {
         this.setData({ submitting: false, unknown: false });
-        wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+        wx.showToast({ title: '已核对未提交并解除', icon: 'none' });
       } else {
         this.setData(Object.assign({ submitting: false }, pendingView()));
       }
@@ -352,7 +481,7 @@ Page({
         Object.assign(
           {
             submitting: false,
-            actionError: result.message || '无法解除原请求，待确认记录已保留',
+            actionError: result.message || '无法解除，待确认提示已保留',
             actionErrorCode: result.code || 'PENDING_RELEASE_BLOCKED',
           },
           pendingView(),
@@ -369,8 +498,8 @@ Page({
             unknown: false,
             result: {
               tone: 'success',
-              title: '原请求已核对未提交并解除',
-              message: '服务端已核对确认原趟已变化且原请求未执行；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+              title: '已核对未提交并解除',
+              message: '请重新读取并按当前现场确认后继续。',
             },
             actionError: '',
             actionErrorCode: '',
@@ -378,7 +507,7 @@ Page({
           pendingView(),
         ),
       );
-      wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      wx.showToast({ title: '已核对未提交并解除', icon: 'none' });
       return;
     }
     if (['received', 'history', 'applied', 'resolved'].includes(result.state)) {
@@ -433,6 +562,7 @@ Page({
     if (resolved && result.type !== 'session') {
       this._draft = null;
       update.barcode = '';
+      if (result.list) this.applyWorkspaceList(result.list);
     }
     this.setData(update);
     if (cleared) wx.showToast({ title: message.title, icon: 'none' });
@@ -532,7 +662,7 @@ Page({
     if (!getPendingAction()) return;
     wx.showModal({
       title: '隐藏未确认提示',
-      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      content: '隐藏只收起本机提示，不会清除待确认状态或已保留的信息；可随时重新打开核对。',
       confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {

@@ -6,6 +6,8 @@ const ORDER_STATUS = {
   short_closed: { label: '已短关', tone: 'info' },
   voided: { label: '已作废', tone: 'danger' },
   cancelled: { label: '已撤销确认', tone: 'danger' },
+  audited: { label: '历史单据', tone: 'info' },
+  submit: { label: '历史已提交', tone: 'info' },
 };
 
 const ROLE_LABELS = { admin: '管理员', operator: '仓管员' };

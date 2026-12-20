@@ -1,0 +1,63 @@
+/* 本行记录：只引用 app.wxss 主题 token；390/320 同层级，首屏露出首条主要信息与操作入口。 */
+.rec-head {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.rec-summary {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.rec-section-title {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.record-card {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.record-headline {
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.rec-date {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rec-operator {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-actions {
+  margin-top: var(--space-3);
+}
+
+.record-pending {
+  border-left: var(--border-accent) solid var(--color-warning);
+}
+
+.record-history {
+  background: var(--color-info-soft);
+}
+
+.replace-dialog {
+  width: 600rpx;
+  max-width: 86vw;
+}
+
+.replace-field {
+  box-sizing: border-box;
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}

@@ -62,9 +62,103 @@ function classifyRecoveredItem(action, list) {
   return { state: 'conflict', item };
 }
 
+/**
+ * R5 整单保存（saveWorkList）恢复判定：按原 version + operations 逐项核对最新清单。
+ * - 所有操作都已体现（新增项/撤回目标/替换链）→ applied（saved=true）；
+ * - 全部尚未体现 → not_applied（可同键重放原请求）；
+ * - 部分体现或与预期不符 → conflict（不自动覆盖，保留 pending 交人工核对）。
+ * 只比较正文中的新增项/目标状态，不信任客户端自行宣告成功。
+ */
+function classifySaveOperations(action, list) {
+  const items = list && Array.isArray(list.items) ? list.items : [];
+  const ops = action && Array.isArray(action.operations) ? action.operations : [];
+  if (!ops.length) return { state: 'none' };
+  if (
+    action.sessionId &&
+    list &&
+    list.session &&
+    list.session.id &&
+    String(list.session.id) !== String(action.sessionId)
+  ) {
+    return { state: 'conflict', item: null, message: '作业清单已切换到其他作业次，请刷新核对' };
+  }
+  let applied = 0;
+  for (const op of ops) {
+    if (!op || !op.type) {
+      return { state: 'conflict', item: null, message: '保存内容无法核对，请刷新清单' };
+    }
+    if (op.type === 'add') {
+      const item = findItemByClientKey(items, op.item && op.item.clientKey);
+      if (!item) continue;
+      const matches = bodyMatchesItem(
+        { orderId: action.orderId, sessionId: action.sessionId, body: op.item },
+        item,
+      );
+      if (!matches) {
+        return { state: 'conflict', item, message: '同一记录的内容不一致，请核对清单' };
+      }
+      if (item.status === 'active' || item.status === 'revoked' || item.status === 'replaced') {
+        applied += 1;
+        continue;
+      }
+      return { state: 'conflict', item, message: '记录状态无法核对，请刷新清单' };
+    }
+    if (op.type === 'remove') {
+      const target = items.find((item) => item && item.id === op.itemId) || null;
+      if (!target) {
+        return { state: 'conflict', item: null, message: '待撤回记录不在当前作业次，请刷新清单核对' };
+      }
+      if (target.status === 'revoked') {
+        applied += 1;
+        continue;
+      }
+      if (target.status === 'replaced') {
+        return {
+          state: 'conflict',
+          item: target,
+          message: '待撤回记录已被其他操作替换，请刷新清单核对',
+        };
+      }
+      continue;
+    }
+    if (op.type === 'replace') {
+      const oldItem = items.find((item) => item && item.id === op.itemId) || null;
+      if (!oldItem) {
+        return { state: 'conflict', item: null, message: '原记录不在当前作业次，请刷新清单核对' };
+      }
+      const newItem = findItemByClientKey(items, op.item && op.item.clientKey);
+      if (oldItem.status === 'replaced') {
+        if (newItem && oldItem.replacedByItemId && oldItem.replacedByItemId === newItem.id) {
+          const matches = bodyMatchesItem(
+            { orderId: action.orderId, sessionId: action.sessionId, body: op.item },
+            newItem,
+          );
+          if (matches) {
+            applied += 1;
+            continue;
+          }
+        }
+        return { state: 'conflict', item: oldItem, message: '目标记录已被其他操作替换，请刷新清单核对' };
+      }
+      if (oldItem.status === 'active' && newItem) {
+        return { state: 'conflict', item: oldItem, message: '新记录已存在但原记录仍有效，请刷新清单核对' };
+      }
+      if (oldItem.status === 'revoked') {
+        return { state: 'conflict', item: oldItem, message: '原记录已撤回，不能继续换包' };
+      }
+      continue;
+    }
+    return { state: 'conflict', item: null, message: '保存内容无法核对，请刷新清单' };
+  }
+  if (applied === ops.length) return { state: 'applied', saved: true, appliedCount: applied };
+  if (applied === 0) return { state: 'not_applied' };
+  return { state: 'conflict', item: null, message: '部分调整已在清单体现，请刷新核对后再操作' };
+}
+
 function verifyActionFromList(action, list) {
   if (!action) return { state: 'none' };
   if (action.type === 'addItem') return classifyRecoveredItem(action, list);
+  if (action.type === 'saveWorkList') return classifySaveOperations(action, list);
   if (action.type === 'createSession') return { state: 'needs_retry' };
   const items = list && Array.isArray(list.items) ? list.items : [];
   if (action.type === 'revoke') {
@@ -94,9 +188,9 @@ function verifyActionFromList(action, list) {
       }
       return { state: 'conflict', item: oldItem, oldItem, message: '目标记录已被其他操作替换，请刷新清单核对' };
     }
-    if (oldItem.status === 'active' && newItem) {
-      return { state: 'conflict', item: oldItem, oldItem, message: '服务端已存在新记录但原记录仍有效，请刷新清单核对' };
-    }
+      if (oldItem.status === 'active' && newItem) {
+        return { state: 'conflict', item: oldItem, oldItem, message: '已存在新记录但原记录仍有效，请刷新清单核对' };
+      }
     if (oldItem.status === 'revoked') {
       return { state: 'conflict', item: oldItem, oldItem, message: '原记录已撤回，不能继续换包' };
     }
@@ -111,6 +205,7 @@ function actionTypeLabel(action) {
     addItem: '新增作业项',
     revoke: '撤回作业项',
     replace: '换包替换',
+    saveWorkList: '选件重数量调整',
   };
   return (action && labels[action.type]) || '未确认作业请求';
 }
@@ -124,6 +219,8 @@ function describePendingAction(action) {
   } else if (action.type === 'replace' && action.body && action.body.item) {
     const item = action.body.item;
     detail = item.barcode ? `新条码 ${item.barcode}` : `新选件重 ${item.pieceCount} 件`;
+  } else if (action.type === 'saveWorkList' && Array.isArray(action.operations)) {
+    detail = `${action.operations.length} 项调整`;
   }
   return detail ? `${actionTypeLabel(action)}（${detail}）` : actionTypeLabel(action);
 }
@@ -133,6 +230,7 @@ module.exports = {
   findItemByClientKey,
   bodyMatchesItem,
   classifyRecoveredItem,
+  classifySaveOperations,
   verifyActionFromList,
   actionTypeLabel,
   describePendingAction,

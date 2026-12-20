@@ -4,101 +4,107 @@ function describeRecoveryResult(result) {
     if (result.type === 'session') {
       return {
         tone: 'success',
-        title: '原创建请求已执行（回执恢复）',
-        message:
-          '服务端按原请求编号与原文核对，返回原创建作业次结果；已清除本机待确认记录并刷新最新作业次与活动趟状态。继续作业前请核对当前现场。',
+        title: '已恢复上一笔作业',
+        message: '已核对到上一笔作业已生效，并刷新为最新现场；继续前请核对当前车号、收货方与原行。',
       };
     }
     return {
       tone: result.pendingReview ? 'warning' : 'success',
-      title: result.pendingReview ? '服务端已收到，当前待核对' : '服务端已收到登记',
+      title: result.pendingReview ? '已登记，当前待核对' : '已登记一包',
       message: result.pendingReview
-        ? '服务端已收到该作业项，但当前标记为待核对，不计入有效作业量，等待网页端核实。'
-        : '服务端已登记该作业项，等待 Web 确认实发；本操作未确认实发、未扣减库存。',
+        ? '这一包已登记，但当前标记为待核对，不计入本行已记，请等待网页端核实。'
+        : '这一包已登记，等待网页端确认实发；未确认实发，也未扣减库存。',
     };
   }
   if (state === 'history') {
     return {
       tone: 'info',
       title: '记录已撤回或已被替换',
-      message: '该记录按历史保留，不会恢复为有效作业项，也不计入已登记作业量。',
+      message: '该记录按历史保留，不会恢复为有效记录，也不计入本行已记。',
     };
   }
   if (state === 'resolved') {
     return {
       tone: 'success',
-      title: '服务端已确认目标状态',
-      message: '目标作业项已撤回或已被替换，清单已刷新；未确认实发与库存未变化。',
+      title: '已确认撤回或替换结果',
+      message: '目标记录已撤回或已被替换，清单已刷新；未确认实发，也未扣减库存。',
     };
   }
   if (state === 'applied') {
+    if (result.saved) {
+      return {
+        tone: 'success',
+        title: '数量调整已保存',
+        message: '本行选件重数量已保存；撤回或替换的记录保留历史，实发仍以网页端确认为准。',
+      };
+    }
     return {
       tone: 'success',
       title: '换包已登记',
-      message: '新作业项已登记，原记录保留为已被替换；等待 Web 确认实发，未扣减库存。',
+      message: '新记录已登记，原记录保留为已被替换；等待网页端确认实发，未扣减库存。',
     };
   }
   if (state === 'conflict') {
     return {
       tone: 'danger',
       title: '记录内容或目标状态冲突',
-      message: result.message || '同一记录标识对应的内容不一致或目标状态已变化，请核对清单；不要新建重复记录。',
+      message: result.message || '同一记录的内容不一致或目标状态已变化，请核对清单，不要重复提交。',
     };
   }
   if (state === 'not_found') {
     return {
       tone: 'warning',
       title: '清单中暂未查到该记录',
-      message: '清单未体现该记录，可使用原请求编号重试原请求；系统不会新造记录标识。',
+      message: '清单暂未显示这条记录，可以重试上一笔操作；系统不会重复生成记录。',
     };
   }
   if (state === 'not_applied') {
     return {
       tone: 'warning',
-      title: '原操作尚未在清单中生效',
-      message: '可使用原请求编号重试原请求，服务端会按幂等结果处理；不会新造编号。',
+      title: '上一笔操作尚未生效',
+      message: '可以重试上一笔操作；如已生效，只会返回原结果，不会重复登记。',
     };
   }
   if (state === 'needs_retry') {
     return {
       tone: 'warning',
       title: '结果仍未确认',
-      message: '请使用原请求编号重试原请求；若服务端已处理，会返回原结果，不会重复创建。',
+      message: '请重试上一笔操作；若已处理，只会返回原结果，不会重复登记。',
     };
   }
   if (state === 'unconfirmed') {
     return {
       tone: 'warning',
-      title: '清单暂未体现操作结果',
-      message: '服务端已有响应但清单尚未显示目标状态，请稍后再次核对；系统保留原请求编号。',
+      title: '清单暂未显示操作结果',
+      message: '已有响应但清单尚未显示目标状态，请稍后再次核对；请保留当前待确认提示。',
     };
   }
   if (state === 'needs_confirmation') {
     return {
       tone: 'warning',
-      title: '服务端已确认原请求未执行',
+      title: '已核对：上一笔未生效',
       message:
-        '服务端已按原请求编号核对：原趟已变化且原请求未执行。待确认记录仍保留，需由原账号在二次确认弹窗中明确确认后才能解除；取消不会改变待确认记录、原趟身份或当前输入。',
+        '已核对到原趟发生变化，上一笔操作未执行。待确认提示仍保留，需由原账号在二次确认中明确确认后才能解除；取消不会改变提示、原趟或当前输入。',
     };
   }
   if (state === 'blocked') {
     return {
       tone: 'warning',
-      title: '暂不能解除原请求',
-      message: result.message || '尚无服务端明确未执行凭据，已保留原待确认记录与原现场，请核对清单或重试原请求。',
+      title: '暂不能解除原提示',
+      message: result.message || '尚未核对到“原趟已变化且上一笔未执行”的明确结果，已保留待确认提示与原现场，请核对清单或重试上一笔操作。',
     };
   }
   if (state === 'rejected') {
     return {
       tone: 'danger',
-      title: '原请求被服务端明确拒绝',
-      message: result.message || '服务端已明确拒绝该原请求，未写入有效作业项；请核对原因后重新操作。',
+      title: '上一笔操作未通过',
+      message: result.message || '上一笔操作未通过，未登记有效记录；请核对原因后重新操作。',
     };
   }
   return {
     tone: 'info',
-    title: '没有待确认的作业请求',
-    message: '当前没有结果未确认的写请求。',
+    title: '没有待确认的操作',
+    message: '当前没有结果未确认的操作。',
   };
 }
 

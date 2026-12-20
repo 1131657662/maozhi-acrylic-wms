@@ -26,6 +26,9 @@ function listOrders(params, options) {
     pageSize: params && params.pageSize,
     status: params && params.status,
     keyword: params && params.keyword,
+    search: params && params.search,
+    taskState: params && params.taskState,
+    withFacets: params && params.withFacets,
     vehicle: params && params.vehicle,
     customer: params && params.customer,
     owner: params && params.owner,
@@ -80,6 +83,14 @@ function removeWorkItem(orderId, sessionId, itemId, reason, idempotencyKey, guar
 function replaceWorkItem(orderId, sessionId, itemId, body, idempotencyKey) {
   return request(
     `/outbound/${pathId(orderId)}/work-sessions/${pathId(sessionId)}/items/${pathId(itemId)}/replace`,
+    { method: 'POST', data: body, idempotencyKey },
+  );
+}
+
+/** R5：整单保存（现有 saveWorkList 事务 + version 乐观锁；多条减/替换/增加一次原子提交）。 */
+function saveWorkList(orderId, sessionId, body, idempotencyKey) {
+  return request(
+    `/outbound/${pathId(orderId)}/work-sessions/${pathId(sessionId)}/save`,
     { method: 'POST', data: body, idempotencyKey },
   );
 }
@@ -208,6 +219,7 @@ module.exports = {
   addWorkItem,
   removeWorkItem,
   replaceWorkItem,
+  saveWorkList,
   listBucketOptions,
   // 只读查询
   listStockBuckets,

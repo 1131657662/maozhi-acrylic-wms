@@ -1024,3 +1024,264 @@ test('我的账号视图显示名回退用户名、角色/绑定来自服务端�
   assert.equal(unbound.roleLabel, '管理员');
   assert.equal(unbound.boundLabel, '未绑定当前微信');
 });
+
+test('本趟口径：正常单据仅当活动趟与 open 会话匹配时计入汇总/行状态，否则零口径并保留 Web 确认实发', () => {
+  const lines = [
+    {
+      id: 'line-1',
+      lineNo: 1,
+      productName: '腈纶短纤',
+      productModel: '3D',
+      measureMode: 'package_tonne',
+      contractNo: 'HT-1',
+      plannedPackages: 5,
+      plannedWeightGrams: 125000,
+      actualPackages: 0,
+      actualWeightGrams: 0,
+    },
+    {
+      id: 'line-2',
+      lineNo: 2,
+      productName: '腈纶长丝',
+      productModel: '6D',
+      measureMode: 'package_tonne',
+      contractNo: 'HT-2',
+      plannedPackages: 2,
+      plannedWeightGrams: 25000,
+      actualPackages: 0,
+      actualWeightGrams: 0,
+    },
+  ];
+  const order = makeOrder({ status: 'partially_shipped', lines });
+  const closedSession = {
+    id: 'session-old',
+    attemptNo: 1,
+    status: 'closed',
+    tripId: 'trip-old',
+    tripNo: 1,
+    tripVehicleNo: '沪A12345',
+    tripStatus: 'confirmed',
+  };
+  const oldValid = makeValidSelectItem({
+    id: 'old-valid',
+    sessionId: 'session-old',
+    lineId: 'line-1',
+    pieceCount: 3,
+    weightGrams: 75000,
+  });
+  const oldPending = makeValidSelectItem({
+    id: 'old-pending',
+    sessionId: 'session-old',
+    lineId: 'line-2',
+    lineNo: 2,
+    pieceCount: 1,
+    weightGrams: 25000,
+    status: 'active',
+    reviewStatus: 'pending',
+    reviewReasons: ['line_changed'],
+  });
+  const oldRevoked = makeValidSelectItem({
+    id: 'old-revoked',
+    sessionId: 'session-old',
+    lineId: 'line-1',
+    status: 'revoked',
+  });
+  const confirmed = {
+    matched: true,
+    packages: 1,
+    weightGrams: 320000,
+    lines: [
+      { lineId: 'line-1', packages: 1, weightGrams: 320000 },
+      { lineId: 'line-2', packages: null, weightGrams: null },
+    ],
+  };
+  const closedWorkList = makeWorkList({
+    session: closedSession,
+    items: [oldValid, oldPending, oldRevoked],
+    summary: {
+      itemCount: 1,
+      packages: 3,
+      weightGrams: 75000,
+      pendingReview: { itemCount: 1, packages: 1, weightGrams: 25000 },
+    },
+    confirmed,
+    context: {
+      activeTrip: null,
+      latestSession: {
+        id: 'session-old',
+        status: 'closed',
+        tripId: 'trip-old',
+        tripNo: 1,
+        tripVehicleNo: '沪A12345',
+      },
+    },
+  });
+
+  // Web 部分确认后：activeTrip=null、上一趟会话 closed，旧 summary/items 不得计入当前详情。
+  const afterConfirm = presentDetail(order, closedWorkList);
+  assert.equal(afterConfirm.canViewTrip, false);
+  assert.equal(afterConfirm.hasActiveTrip, false);
+  assert.deepEqual(afterConfirm.tripSummary, {
+    available: true,
+    packagesText: '0 包',
+    weightText: '0.0000 吨',
+    displayText: '0 包 / 0.0000 吨',
+    pendingCount: 0,
+  });
+  assert.equal(afterConfirm.metrics.registered.displayText, '0 件 / 0.0000 吨');
+  assert.equal(afterConfirm.metrics.unconfirmed.displayText, '0 件 / 0.0000 吨');
+  assert.equal(afterConfirm.metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(afterConfirm.lines[0].stateLabel, '尚未登记');
+  assert.equal(afterConfirm.lines[0].lineState, 'unregistered');
+  assert.equal(afterConfirm.lines[0].pendingCount, 0);
+  assert.equal(afterConfirm.lines[0].metrics.registered.displayText, '0 包 / 0.0000 吨');
+  assert.equal(afterConfirm.lines[0].metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(afterConfirm.lines[1].stateLabel, '尚未登记');
+  assert.equal(afterConfirm.lines[1].pendingCount, 0, '旧趟待核对不得计入当前趟');
+  assert.equal(afterConfirm.lines[1].metrics.registered.displayText, '0 包 / 0.0000 吨');
+  assert.equal(afterConfirm.lines[1].metrics.actual.displayText, '待确认');
+  assert.equal(closedWorkList.items.length, 3, '只读展示不得修改原 work-list');
+  assert.equal(closedWorkList.summary.packages, 3);
+
+  // 新活动趟已存在但最新会话仍是已关闭旧会话：同样零口径，且不开放旧趟入口。
+  const activeTrip = { id: 'trip-new', tripNo: 2, vehicleNo: '沪A12345', status: 'loading' };
+  const mismatched = presentDetail(
+    order,
+    Object.assign({}, closedWorkList, {
+      context: { activeTrip, latestSession: closedSession },
+    }),
+  );
+  assert.equal(mismatched.hasActiveTrip, true);
+  assert.equal(mismatched.canViewTrip, false);
+  assert.equal(mismatched.tripSummary.displayText, '0 包 / 0.0000 吨');
+  assert.equal(mismatched.metrics.registered.displayText, '0 件 / 0.0000 吨');
+  assert.equal(mismatched.metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(mismatched.lines[0].stateLabel, '尚未登记');
+  assert.equal(mismatched.lines[1].pendingCount, 0);
+
+  // 活动趟 + open 且同趟/同车/同趟号的会话：R4 正常口径保持不变。
+  const openSession = {
+    id: 'session-1',
+    attemptNo: 1,
+    status: 'open',
+    tripId: 'trip-1',
+    tripNo: 2,
+    tripVehicleNo: '沪A12345',
+    tripStatus: 'loading',
+  };
+  const activeWorkList = makeWorkList({
+    session: openSession,
+    context: {
+      activeTrip: { id: 'trip-1', tripNo: 2, vehicleNo: '沪A12345', status: 'loading' },
+      latestSession: openSession,
+    },
+  });
+  const active = presentDetail(order, activeWorkList);
+  assert.equal(active.hasActiveTrip, true);
+  assert.equal(active.canViewTrip, true);
+  assert.equal(active.tripSummary.displayText, '2 包 / 0.0500 吨');
+  assert.equal(active.metrics.registered.displayText, '2 件 / 0.0500 吨');
+  assert.equal(active.lines[0].stateLabel, '已登记');
+  assert.equal(active.lines[0].metrics.registered.displayText, '2 包 / 0.0500 吨');
+  assert.equal(active.lines[1].stateLabel, '有待核对');
+  assert.equal(active.lines[1].pendingCount, 1);
+
+  // 旧服务无 context：保持 R4 兼容口径，不把未知当零。
+  const legacy = presentDetail(order, makeWorkList());
+  assert.equal(legacy.canViewTrip, true);
+  assert.equal(legacy.tripSummary.displayText, '2 包 / 0.0500 吨');
+  assert.equal(legacy.metrics.registered.displayText, '2 件 / 0.0500 吨');
+  assert.equal(legacy.lines[0].stateLabel, '已登记');
+});
+
+test('frozen 历史口径不变：即使 activeTrip 为空/会话关闭仍按 R4 展示汇总、行状态与待核对', () => {
+  const frozenOrder = makeOrder({
+    status: 'frozen',
+    lines: [
+      {
+        id: 'line-1',
+        lineNo: 1,
+        productName: '腈纶短纤',
+        productModel: '3D',
+        measureMode: 'package_tonne',
+        plannedPackages: 5,
+        plannedWeightGrams: 125000,
+        actualPackages: 0,
+        actualWeightGrams: 0,
+      },
+      {
+        id: 'line-2',
+        lineNo: 2,
+        productName: '腈纶长丝',
+        productModel: '6D',
+        measureMode: 'package_tonne',
+        plannedPackages: 2,
+        plannedWeightGrams: 25000,
+        actualPackages: 0,
+        actualWeightGrams: 0,
+      },
+    ],
+  });
+  const workList = makeWorkList({
+    session: {
+      id: 'session-old',
+      attemptNo: 1,
+      status: 'closed',
+      tripId: 'trip-old',
+      tripNo: 1,
+      tripVehicleNo: '沪A12345',
+      tripStatus: 'confirmed',
+    },
+    items: [
+      makeValidSelectItem({
+        id: 'old-valid',
+        sessionId: 'session-old',
+        lineId: 'line-1',
+        pieceCount: 3,
+        weightGrams: 75000,
+      }),
+      makeValidSelectItem({
+        id: 'old-pending',
+        sessionId: 'session-old',
+        lineId: 'line-2',
+        lineNo: 2,
+        pieceCount: 1,
+        weightGrams: 25000,
+        status: 'active',
+        reviewStatus: 'pending',
+      }),
+    ],
+    summary: {
+      itemCount: 1,
+      packages: 3,
+      weightGrams: 75000,
+      pendingReview: { itemCount: 1, packages: 1, weightGrams: 25000 },
+    },
+    confirmed: {
+      matched: true,
+      packages: 1,
+      weightGrams: 320000,
+      lines: [{ lineId: 'line-1', packages: 1, weightGrams: 320000 }],
+    },
+    context: {
+      activeTrip: null,
+      latestSession: {
+        id: 'session-old',
+        status: 'closed',
+        tripId: 'trip-old',
+        tripNo: 1,
+        tripVehicleNo: '沪A12345',
+      },
+    },
+  });
+  const frozen = presentDetail(frozenOrder, workList);
+  assert.equal(frozen.canViewTrip, true);
+  assert.equal(frozen.hasActiveTrip, false);
+  assert.equal(frozen.tripSummary.displayText, '3 包 / 0.0750 吨');
+  assert.equal(frozen.metrics.registered.displayText, '3 件 / 0.0750 吨');
+  assert.equal(frozen.metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(frozen.lines[0].stateLabel, '已登记');
+  assert.equal(frozen.lines[0].metrics.registered.displayText, '3 包 / 0.0750 吨');
+  assert.equal(frozen.lines[1].stateLabel, '有待核对');
+  assert.equal(frozen.lines[1].pendingCount, 1);
+});

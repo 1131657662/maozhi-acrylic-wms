@@ -9,9 +9,9 @@ const { errorText } = require('./errors');
  * - 确认后才由 work-client.resolveTripChangedPending 再做一次核心安全校验并清理本机待确认记录。
  */
 const RELEASE_CONFIRM = Object.freeze({
-  title: '解除未提交的原请求',
+  title: '解除上一笔未提交操作',
   content:
-    '服务端已按原请求编号核对：原趟已变化，原请求未被服务端执行。解除只清除本机这一笔待确认记录，不会删除服务端记录、不会确认实发或扣减库存。取消将保留原请求、原趟身份与当前输入；解除后需重新确认当前现场。',
+    '已核对：原趟已变化，上一笔操作未执行。解除只清除本机这一条待确认提示，不影响已登记的记录，也不确认实发或扣减库存。取消将保留待确认提示、原趟与当前输入；解除后请重新核对当前现场。',
   confirmText: '核对并解除',
   cancelText: '继续保留',
 });
@@ -63,7 +63,7 @@ async function releasePendingConfirmed() {
       released: false,
       cancelled: true,
       action: pending,
-      message: '已取消解除，原待确认请求、原趟身份与当前输入均已保留。',
+      message: '已取消解除，待确认提示、原趟与当前输入均已保留。',
     };
   }
   // 确认弹窗期间 pending 若被替换/变化，由核心按 expectedAction 拒绝清理（不误删新请求）。
@@ -102,7 +102,7 @@ async function reconcilePendingForReconfirm() {
       blocked: true,
       conflict: true,
       result: verify,
-      message: verify.message || '原请求内容或目标状态冲突，未解除；请先核对清单。',
+      message: verify.message || '上一笔操作的内容或目标状态冲突，未解除；请先核对清单。',
     };
   }
   const pendingNow = getPendingAction();
@@ -124,7 +124,7 @@ async function reconcilePendingForReconfirm() {
       blocked: false,
       cancelled: true,
       action: pendingNow,
-      message: '已取消解除，原待确认请求、原趟身份与当前输入均已保留。',
+      message: '已取消解除，待确认提示、原趟与当前输入均已保留。',
     };
   }
   try {

@@ -12,18 +12,19 @@
     "pages/review/index",
     "pages/inbound-detail/index",
     "pages/history/index",
-    "pages/catalog/index"
+    "pages/catalog/index",
+    "pages/line-record/index"
   ],
   "window": {
     "navigationBarTitleText": "茂智云仓 · 腈纶仓储管理系统",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f0f2f5",
+    "backgroundColor": "#f3f6f8",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#909399",
-    "selectedColor": "#409EFF",
+    "color": "#697880",
+    "selectedColor": "#315a78",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [

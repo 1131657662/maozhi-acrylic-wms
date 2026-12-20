@@ -7,7 +7,7 @@ const { getSessionMeta } = require('./session');
 const recovery = require('./work-recovery');
 const { presentSiteContext } = require('./work-context');
 
-const PENDING_MESSAGE = '有一笔结果未确认的作业，请先到本趟复核核对或重试原请求';
+const PENDING_MESSAGE = '有一笔结果未确认的作业，请先核对结果或重试上一笔操作';
 
 function currentActor() {
   const meta = getSessionMeta();
@@ -46,7 +46,7 @@ function keepOrThrowUnknown(error, action) {
   if (isOutcomeUnknown(error)) {
     const marked = createAppError(
       error.code || 'UNCONFIRMED_RESULT',
-      error.message || '结果未确认，请核对作业清单后重试原请求',
+      error.message || '结果未确认，请核对作业清单后重试上一笔操作',
       Object.assign({}, error, {
         outcomeUnknown: true,
         pendingAction: action,
@@ -194,7 +194,7 @@ function inspectPendingRelease(action) {
       ok: false,
       code: 'TRIP_CHANGE_RELEASE_UNSAFE',
       message:
-        '尚无服务端“原趟已变化且原请求未执行”的明确核对凭据；仅超时、断网、服务异常、结果未知或清单快照变化不能作为解除依据。已保留待确认记录，请先核对清单或重试原请求。',
+        '尚未核对到“原趟已变化且上一笔未执行”的明确结果；仅超时、断网、服务异常、结果未确认或清单变化不能作为解除依据。已保留待确认提示，请先核对清单或重试上一笔操作。',
       action: current,
     };
   }
@@ -261,7 +261,7 @@ async function refreshList(orderId, sessionId, fallbackList) {
 }
 
 function makeUnknownResultError(action) {
-  return createAppError('RESULT_UNCONFIRMED', '服务端已响应但清单暂未确认该记录，请核对后重试原请求', {
+  return createAppError('RESULT_UNCONFIRMED', '已有响应但清单暂未显示该记录，请核对后重试上一笔操作', {
     outcomeUnknown: true,
     keepPending: true,
     pendingAction: action,
@@ -271,7 +271,7 @@ function makeUnknownResultError(action) {
 function conflictError(action, item) {
   return createAppError(
     'CLIENT_KEY_CONFLICT',
-    '该记录标识已用于不同的作业内容，请刷新核对后再提交',
+    '这次提交与已有记录内容不一致，请刷新核对后再提交',
     { keepPending: true, pendingConflict: true, pendingAction: action, item: item || null },
   );
 }
@@ -333,6 +333,40 @@ async function finalizeReplace(action, result) {
   return { state: 'unconfirmed', list, keepPending: true };
 }
 
+/**
+ * R5 整单保存结果核对：只认最新清单体现的终态；事务语义为全成/全不成。
+ * - applied：所有操作已在清单体现 → 清 pending 并返回最新清单；
+ * - conflict：清单与预期部分/不一致 → 保留 pending 交人工核对，不自动覆盖；
+ * - 其他：结果未确认，沿用原 key/原正文/原 guard 重试。
+ */
+async function finalizeSave(action, result) {
+  if (!result || !result.list || !Array.isArray(result.list.items)) throw makeUnknownResultError(action);
+  const refreshed = await refreshList(action.orderId, action.sessionId, result.list);
+  const list = refreshed.list;
+  if (!list) throw makeUnknownResultError(action);
+  const check = recovery.verifyActionFromList(action, list);
+  if (check.state === 'applied') {
+    resolvePending(action);
+    return {
+      state: 'applied',
+      saved: true,
+      appliedCount: check.appliedCount || 0,
+      list,
+      outcome: result.outcome,
+      refreshFailed: refreshed.refreshFailed,
+    };
+  }
+  if (check.state === 'conflict') {
+    throw createAppError('WORK_LIST_CONFLICT', check.message || '作业清单已变化，请刷新核对后再保存', {
+      keepPending: true,
+      pendingConflict: true,
+      pendingAction: action,
+      list,
+    });
+  }
+  throw makeUnknownResultError(action);
+}
+
 async function ensureSession(orderId, frozen) {
   const existing = getPendingAction();
   if (existing) {
@@ -356,7 +390,7 @@ async function ensureSession(orderId, frozen) {
   try {
     const result = await api.createWorkSession(orderId, key, guard || {});
     const sessionId = result && result.list && result.list.session && result.list.session.id;
-    if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', { outcomeUnknown: true });
+    if (!sessionId) throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试上一笔操作', { outcomeUnknown: true });
     resolvePending(action);
     return { state: 'received', type: 'session', sessionId, list: result.list };
   } catch (error) {
@@ -396,7 +430,7 @@ async function replayCreateSession(action) {
   }
   const sessionId = result && result.list && result.list.session && result.list.session.id;
   if (!sessionId) {
-    throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试原请求', {
+    throw createAppError('RESULT_UNCONFIRMED', '创建作业次响应异常，结果未确认，请核对后重试上一笔操作', {
       outcomeUnknown: true,
       keepPending: true,
       pendingAction: action,
@@ -464,7 +498,7 @@ function buildSelectDraft(lineId, bucket, pieceCount) {
 
 async function addItem(orderId, sessionId, itemInput, frozen) {
   assertNoPending();
-  if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '缺少稳定的记录标识，请重新填写');
+  if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '本次登记内容不完整，请重新填写');
   const guard = normalizeGuard(frozen);
   const body = Object.assign({}, itemInput, guard || {});
   const action = {
@@ -515,7 +549,7 @@ async function revokeItem(orderId, sessionId, itemId, frozen) {
 
 async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason, frozen) {
   assertNoPending();
-  if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '缺少稳定的记录标识，请重新填写');
+  if (!itemInput || !itemInput.clientKey) throw createAppError('VALIDATION_ERROR', '本次登记内容不完整，请重新填写');
   const key = itemInput.clientKey;
   const guard = normalizeGuard(frozen);
   const action = {
@@ -534,6 +568,44 @@ async function replaceItem(orderId, sessionId, oldItemId, itemInput, reason, fro
   try {
     const result = await api.replaceWorkItem(orderId, sessionId, oldItemId, action.body, key);
     return await finalizeReplace(action, result);
+  } catch (error) {
+    return rethrowWriteError(error, action);
+  }
+}
+
+/**
+ * R5：一次提交多条数量调整（撤/减一包/换包/补足差额）。
+ * 使用现有 saveWorkList 单事务 + version 乐观锁；任一操作失败整体回滚。
+ * 原 key/原正文/原 guard 在结果未知时原样保留，供核对/同键重试/统一解除。
+ */
+async function saveWorkList(orderId, sessionId, operations, version, frozen) {
+  assertNoPending();
+  if (!Array.isArray(operations) || operations.length === 0) {
+    throw createAppError('VALIDATION_ERROR', '没有需要保存的数量调整');
+  }
+  if (!Number.isInteger(version) || version < 0) {
+    throw createAppError('VALIDATION_ERROR', '清单已变化，请刷新后重试');
+  }
+  const key = newUuid();
+  const guard = normalizeGuard(frozen);
+  const body = Object.assign({ version, operations }, guard || {});
+  const action = {
+    type: 'saveWorkList',
+    orderId,
+    sessionId,
+    clientKey: key,
+    idempotencyKey: key,
+    version,
+    operations,
+    ...(guard || {}),
+    actorUsername: currentActor(),
+    body,
+    createdAt: new Date().toISOString(),
+  };
+  savePendingAction(action);
+  try {
+    const result = await api.saveWorkList(orderId, sessionId, body, key);
+    return await finalizeSave(action, result);
   } catch (error) {
     return rethrowWriteError(error, action);
   }
@@ -570,6 +642,10 @@ async function replayPendingWrite(action) {
       action.idempotencyKey,
     );
     return Object.assign(await finalizeReplace(action, result), { action });
+  }
+  if (action.type === 'saveWorkList') {
+    const result = await api.saveWorkList(action.orderId, action.sessionId, action.body, action.idempotencyKey);
+    return Object.assign(await finalizeSave(action, result), { action });
   }
   throw createAppError('PENDING_CHANGE_UNKNOWN', '不支持的待确认动作类型');
 }
@@ -637,7 +713,7 @@ async function verifyCreateSession(action) {
           action: pendingNow,
           keepPending: true,
           evidence: pendingNow.tripGuardEvidence,
-          message: '服务端按原请求编号核对后确认原趟已变化且原创建请求未执行；待确认记录仍保留，需二次确认后才能解除。',
+          message: '已核对：原趟已变化，上一笔操作未执行；待确认提示仍保留，需二次确认后才能解除。',
         };
       }
       return {
@@ -646,7 +722,7 @@ async function verifyCreateSession(action) {
         action: pendingNow || action,
         keepPending: true,
         code: error.code,
-        message: '原趟已变化，但服务端未提供明确未执行凭据，已保留待确认记录；请核对清单后重试原请求。',
+        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对清单或重试上一笔操作。',
       };
     }
     if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
@@ -656,7 +732,7 @@ async function verifyCreateSession(action) {
         code: 'IDEMPOTENCY_CONFLICT',
         action: getPendingAction() || action,
         keepPending: true,
-        message: '该请求编号已用于不同的创建内容，未解除；请核对原请求内容与清单。',
+        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与清单。',
       };
     }
     if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
@@ -707,7 +783,7 @@ async function verifyPendingAction() {
   if (!action) return { state: 'none' };
   assertPendingActor(action);
   if (action.type === 'createSession') return verifyCreateSession(action);
-  if (!['addItem', 'revoke', 'replace'].includes(action.type)) return { state: 'none' };
+  if (!['addItem', 'revoke', 'replace', 'saveWorkList'].includes(action.type)) return { state: 'none' };
 
   let list = null;
   try {
@@ -729,7 +805,7 @@ async function verifyPendingAction() {
       action,
       list,
       keepPending: true,
-      message: check.message || '原请求对应的记录内容或目标状态冲突，未解除，请核对清单。',
+      message: check.message || '上一笔操作对应的记录内容或目标状态冲突，未解除，请核对清单。',
     });
   }
   try {
@@ -738,7 +814,7 @@ async function verifyPendingAction() {
       return Object.assign({}, outcome, {
         action,
         keepPending: true,
-        message: outcome.message || '原请求内容或目标状态冲突，未解除，请核对清单。',
+        message: outcome.message || '上一笔操作的内容或目标状态冲突，未解除，请核对清单。',
       });
     }
     if (outcome && ['received', 'history', 'resolved', 'applied'].includes(outcome.state)) {
@@ -759,7 +835,7 @@ async function verifyPendingAction() {
           action: pendingNow,
           keepPending: true,
           evidence: pendingNow.tripGuardEvidence,
-          message: '服务端按原请求编号核对后确认原趟已变化且原请求未执行；待确认记录仍保留，需二次确认后才能解除。',
+          message: '已核对：原趟已变化，上一笔操作未执行；待确认提示仍保留，需二次确认后才能解除。',
         };
       }
       return {
@@ -767,7 +843,7 @@ async function verifyPendingAction() {
         action: pendingNow || action,
         keepPending: true,
         code: error.code,
-        message: '原趟已变化，但服务端未提供明确未执行凭据，已保留待确认记录；请核对清单后重试原请求。',
+        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对清单或重试上一笔操作。',
       };
     }
     if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
@@ -776,7 +852,7 @@ async function verifyPendingAction() {
         code: 'IDEMPOTENCY_CONFLICT',
         action: getPendingAction() || action,
         keepPending: true,
-        message: '该请求编号已用于不同的内容，未解除；请核对原请求内容与清单。',
+        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与清单。',
       };
     }
     if (error && (error.code === 'CLIENT_KEY_CONFLICT' || error.pendingConflict)) {
@@ -785,7 +861,7 @@ async function verifyPendingAction() {
         code: error.code,
         action: getPendingAction() || action,
         keepPending: true,
-        message: error.message || '原请求内容冲突，未解除，请核对清单。',
+        message: error.message || '上一笔操作内容冲突，未解除，请核对清单。',
       };
     }
     if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
@@ -832,7 +908,7 @@ async function retryPendingAction() {
       return Object.assign({}, check, { action, list });
     }
     if (check.state === 'conflict') {
-      return { state: 'conflict', item: check.item, action, list, message: '该记录标识已用于不同的作业内容，请刷新核对后再提交' };
+    return { state: 'conflict', item: check.item, action, list, message: '这次提交与已有记录内容不一致，请刷新核对后再提交' };
     }
     try {
       return await replayPendingWrite(action);
@@ -872,6 +948,22 @@ async function retryPendingAction() {
       return rethrowWriteError(error, action);
     }
   }
+  if (action.type === 'saveWorkList') {
+    const before = await api.getWorkList(action.orderId, action.sessionId);
+    const checked = recovery.verifyActionFromList(action, before);
+    if (checked.state === 'applied') {
+      resolvePending(action);
+      return Object.assign({}, checked, { action, list: before });
+    }
+    if (checked.state === 'conflict') {
+      return Object.assign({}, checked, { action, list: before, keepPending: true });
+    }
+    try {
+      return await replayPendingWrite(action);
+    } catch (error) {
+      return rethrowWriteError(error, action);
+    }
+  }
   return { state: 'none' };
 }
 function recoverPendingAction() {
@@ -893,6 +985,7 @@ module.exports = {
   addItem,
   revokeItem,
   replaceItem,
+  saveWorkList,
   verifyPendingAction,
   retryPendingAction,
   recoverPendingAction,

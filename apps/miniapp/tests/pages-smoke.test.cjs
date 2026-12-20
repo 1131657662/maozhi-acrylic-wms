@@ -771,7 +771,7 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
   }
 });
 
-test('详情行选择导航与选件重步进器钳制交互', async () => {
+test('详情行选择导航与选件重分组/逐包加一交互', async () => {
   let env = createHarness();
   const detail = instantiate('pages/detail/index');
   detail.onLoad({ id: 'order-1' });
@@ -790,14 +790,28 @@ test('详情行选择导航与选件重步进器钳制交互', async () => {
   const bucket = instantiate('pages/bucket/index');
   bucket.onLoad({ orderId: 'order-1', lineId: 'line-1' });
   await flush(20);
-  const first = bucket.data.buckets[0];
-  bucket.selectBucket({ currentTarget: { dataset: { key: first.key } } });
-  assert.equal(bucket.data.selectedSummary.quantityText, '1 件');
-  bucket.quantityChanged({ currentTarget: { dataset: { key: first.key } }, detail: 99 });
-  assert.equal(bucket.data.buckets[0].quantity, 3);
-  assert.equal(bucket.data.selectedSummary.quantityText, '3 件');
-  assert.equal(bucket.data.selectedSummary.weightText, '0.0750 吨');
-  assert.ok(env.calls.some((call) => call.kind === 'toast' && /最多可选 3 件/.test(call.opts.title)));
+  assert.equal(bucket.data.groups.length, 2);
+  assert.equal(bucket.data.groups[0].batchNoText, 'B1');
+  assert.equal(bucket.data.groups[0].gradeText, 'A');
+  assert.equal(bucket.data.groups[1].batchNoText, 'B2');
+  assert.equal(bucket.data.groups[1].gradeText, 'B');
+  const firstRow = bucket.data.groups[0].rows[0];
+  const secondRow = bucket.data.groups[1].rows[0];
+  assert.equal(firstRow.pieceWeightText, '25 kg');
+  assert.equal(firstRow.selectedPieces, 2);
+  assert.equal(firstRow.canMinus, true);
+  assert.equal(secondRow.selectedPieces, 0);
+  assert.equal(secondRow.canMinus, false);
+  assert.equal(secondRow.canPlus, true);
+  await bucket.plusBucket({ currentTarget: { dataset: { key: secondRow.key } } });
+  await flush(30);
+  assert.equal(bucket.data.actionError, '');
+  const plusPost = env.calls.find((call) => call.kind === 'request' && call.method === 'POST' && call.url.endsWith('/items'));
+  assert.ok(plusPost);
+  assert.equal(plusPost.data.entryMethod, 'select');
+  assert.equal(plusPost.data.pieceCount, 1);
+  assert.deepEqual(plusPost.data.bucket, { batchId: 'batch-2', grade: 'B', pieceWeightGrams: 25000 });
+  assert.equal(bucket.data.result.title, '已登记一包');
 });
 
 test('复核页换包：选件重项跳转实际桶替换，条码项打开弹层并保留输入', async () => {
@@ -839,7 +853,7 @@ test('手输页提交成功：保留条码原文提交，成功后清空输入�
   await flush(20);
   assert.equal(page.data.submitting, false);
   assert.equal(page.data.actionError, '');
-  assert.equal(page.data.result.title, '服务端已收到登记');
+  assert.equal(page.data.result.title, '已登记一包');
   assert.equal(page.data.barcode, '');
   const post = env.calls.find((call) => call.kind === 'request' && call.method === 'POST' && call.url.endsWith('/items'));
   assert.ok(post);
@@ -928,19 +942,18 @@ test('手输页结果未知：不显示成功/不清空输入；核对清单命�
   assert.equal(page.data.unknown, false);
   assert.equal(page.data.pendingNotice, null);
   assert.equal(page.data.barcode, '');
-  assert.equal(page.data.result.title, '服务端已收到登记');
+  assert.equal(page.data.result.title, '已登记一包');
   const postsAfter = env.calls.filter((call) => call.kind === 'request' && call.method === 'POST' && call.url.endsWith('/items')).length;
   assert.equal(postsAfter, 1);
 });
 
-test('选件重页提交：POST items 使用实际桶 batchId/grade/pieceWeightGrams 与一致 unitWeightGrams', async () => {
+test('选件重页加一包：POST items 使用实际桶 batchId/grade/pieceWeightGrams 与一致 unitWeightGrams，一包一次请求', async () => {
   const env = createHarness();
   const page = instantiate('pages/bucket/index');
   page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
   await flush(20);
   const bucket = page.data.buckets[1];
-  page.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
   await flush(30);
   assert.equal(page.data.actionError, '');
   assert.ok(
@@ -964,6 +977,7 @@ test('选件重页提交：POST items 使用实际桶 batchId/grade/pieceWeightG
   assert.equal('newAttempt' in post.data, false);
   assert.equal(post.data.unitWeightGrams, post.data.bucket.pieceWeightGrams);
   assert.equal(post.header['Idempotency-Key'], post.data.clientKey);
+  assert.equal(page.data.result.title, '已登记一包');
 });
 
 test('F-02 入库单据列表保留 id 与多条记录，点击可跳转入库详情', async () => {
@@ -1605,12 +1619,23 @@ test('D 未知结果恢复入口：隐藏只设 hidden 且正文/key 保留，�
   await flush(20);
   assert.equal(page.data.pendingNotice, null);
   assert.equal(page.data.pendingHidden, true);
+  const requestsAfterManualReload = env.calls.filter((call) => call.kind === 'request').length;
   page.reopenPending();
   assert.equal(page.data.pendingHidden, false);
   assert.ok(page.data.pendingNotice);
   assert.equal(getPendingAction().hidden, undefined);
   assert.equal(getPendingAction().idempotencyKey, action.idempotencyKey);
   assert.deepEqual(getPendingAction().body, action.body);
+  assert.equal(
+    env.calls.filter((call) => call.kind === 'request').length,
+    requestsAfterManualReload,
+    '隐藏/重新打开只改本机状态，不新增网络请求',
+  );
+  assert.equal(
+    env.calls.filter((call) => call.kind === 'request' && /\/outbound\/order-1\/work-sessions\/sess-1\/items$/.test(call.url) && call.method === 'POST').length,
+    0,
+    '隐藏/重新打开不得重放写请求',
+  );
 
   // 复核页同样提供隐藏记录恢复入口。
   savePendingAction(Object.assign({}, action, { hidden: true, hiddenAt: '2026-12-19T10:01:00.000Z' }));
@@ -1619,14 +1644,16 @@ test('D 未知结果恢复入口：隐藏只设 hidden 且正文/key 保留，�
   await flush(20);
   assert.equal(review.data.pendingNotice, null);
   assert.equal(review.data.pendingHidden, true);
+  const requestsAfterReviewLoad = env.calls.filter((call) => call.kind === 'request').length;
   review.reopenPending();
   assert.equal(review.data.pendingHidden, false);
   assert.ok(review.data.pendingNotice);
   assert.equal(getPendingAction().hidden, undefined);
   assert.equal(
     env.calls.filter((call) => call.kind === 'request').length,
-    requestsBefore + 4,
+    requestsAfterReviewLoad,
   );
+  assert.ok(requestsBefore > 0 && requestsAfterManualReload >= requestsBefore && requestsAfterReviewLoad >= requestsAfterManualReload);
 });
 
 test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、刷新提示、原请求按原 session/guard/key 重试', async () => {
@@ -1690,8 +1717,7 @@ test('C 停留期间 Web 换车/换趟/确认上一趟：409 后不写新趟、�
       writePattern: /\/outbound\/order-1\/work-sessions\/sess-1\/items$/,
       prepare: async (page) => {
         const bucket = page.data.buckets[0];
-        page.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-        await page.submit();
+        await page.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
       },
       changed: makeChangedList({
         activeTrip: null,

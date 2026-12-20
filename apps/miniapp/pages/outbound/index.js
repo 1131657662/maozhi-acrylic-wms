@@ -4,33 +4,93 @@ const { createAppError, errorText, isCancelled } = require('../../utils/errors')
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
-const { presentOrderSummary, groupOutboundCards } = require('../../utils/present');
+const { presentOrderSummary } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+const TASK_TABS = [
+  { value: 'all', label: '全部' },
+  { value: 'pending', label: '待开始' },
+  { value: 'working', label: '记录中' },
+  { value: 'confirmed', label: '已确认' },
+];
 
 const STATUS_OPTIONS = [
   { value: '', label: '全部状态' },
   { value: 'open', label: '计划中' },
   { value: 'partially_shipped', label: '部分发货' },
   { value: 'confirmed', label: '已出库' },
+  { value: 'frozen', label: '已结束扫码，待确认' },
   { value: 'short_closed', label: '已短关' },
   { value: 'voided', label: '已作废' },
+  { value: 'cancelled', label: '已撤销确认' },
+  { value: 'audited', label: '历史单据' },
+  { value: 'submit', label: '历史已提交' },
 ];
+
+const EMPTY_FILTERS = {
+  vehicle: '',
+  customer: '',
+  warehouse: '',
+  ownerCode: '',
+  status: '',
+};
+
+function trimText(value) {
+  return String(value || '').trim();
+}
+
+function parseServerCounts(value) {
+  if (!value || typeof value !== 'object') return null;
+  const keys = ['all', 'pending', 'working', 'confirmed', 'other'];
+  const counts = {};
+  for (const key of keys) {
+    const number = value[key];
+    if (!Number.isInteger(number) || number < 0) return null;
+    counts[key] = number;
+  }
+  if (counts.all !== counts.pending + counts.working + counts.confirmed + counts.other) {
+    return null;
+  }
+  return counts;
+}
+
+function buildTaskTabs(counts) {
+  return TASK_TABS.map((tab) => ({
+    value: tab.value,
+    label: tab.label,
+    count: (counts && counts[tab.value]) || 0,
+  }));
+}
 
 Page({
   data: {
+    searchText: '',
     keyword: '',
-    status: '',
-    statusOptions: STATUS_OPTIONS,
+    activeTask: 'all',
+    taskTabs: buildTaskTabs(null),
+    counts: { all: 0, pending: 0, working: 0, confirmed: 0, other: 0 },
+    countsReady: false,
+    filterOpen: false,
     filtersOpen: false,
     vehicle: '',
     customer: '',
     warehouse: '',
+    status: '',
+    statusIndex: 0,
+    statusLabel: '全部状态',
+    statusOptions: STATUS_OPTIONS,
+    statusLabels: STATUS_OPTIONS.map((option) => option.label),
+    appliedFilters: Object.assign({}, EMPTY_FILTERS),
     ownerOptions: [],
     ownerNames: ['全部货主'],
     ownerIndex: 0,
     ownerDisplayName: '全部货主',
     ownerCode: '',
-    filterLabel: '更多筛选',
+    filterCount: 0,
+    filterLabel: '筛选',
+    warehouseFilterLabel: '全部仓库',
     cards: [],
     orders: [],
     total: 0,
@@ -51,6 +111,7 @@ Page({
     this._ownerPage = 1;
     this._ownerLoaded = 0;
     this._ownerHasMore = false;
+    this._searchTimer = null;
   },
 
   onShow() {
@@ -59,7 +120,13 @@ Page({
       return;
     }
     this.prefetchOwners();
-    this.load(true);
+    if (!this._shownOnce) {
+      this._shownOnce = true;
+      this.load(true);
+      return;
+    }
+    // 从详情返回：单页内刷新保留当前搜索/筛选与滚动位置；已加载多页时保持列表不折叠。
+    if ((this.data.page || 1) <= 2 || (this.data.itemCount || 0) === 0) this.load(true);
   },
 
   applyOwnerOptions(rows) {
@@ -95,18 +162,18 @@ Page({
     }
   },
 
-  /** 发货筛选的货主候选沿用出库单分页补充；条码查码页已改用 /miniapp/catalog-owners 已发布目录候选。 */
+  /** 货主候选从已有出库单分页补充，界面只展示货主名称。 */
   async loadMoreOwners() {
     if (this.data.ownerLoadingMore || !this.data.ownerHasMore) return;
     const nextPage = this._ownerPage + 1;
     this.setData({ ownerLoadingMore: true });
     try {
       const result = await api.listOrders(
-        { page: nextPage, pageSize: 50 },
+        { page: nextPage, pageSize: REQUEST.ownerPageSize },
         { taskKey: 'outbound-owner-directory' },
       );
       if (!result || !Array.isArray(result.items)) {
-        throw createAppError('INVALID_RESPONSE', '货主候选响应格式异常，请重试');
+        throw createAppError('INVALID_RESPONSE', '货主候选读取异常，请重试');
       }
       this._ownerPage = nextPage;
       this._ownerLoaded += result.items.length;
@@ -124,6 +191,10 @@ Page({
   },
 
   onUnload() {
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+      this._searchTimer = null;
+    }
     if (this.gate) this.gate.invalidate();
   },
 
@@ -144,28 +215,104 @@ Page({
     this.load(false);
   },
 
-  toggleFilters() {
-    this.setData({ filtersOpen: !this.data.filtersOpen });
+  scheduleSearch() {
+    if (this._searchTimer) clearTimeout(this._searchTimer);
+    this._searchTimer = setTimeout(() => {
+      this._searchTimer = null;
+      this.load(true);
+    }, SEARCH_DEBOUNCE_MS);
+  },
+
+  searchChanged(event) {
+    const value = String(eventValue(event) || '');
+    if (value === this.data.searchText) return;
+    this.setData({ searchText: value, keyword: value });
+    this.scheduleSearch();
   },
 
   keywordChanged(event) {
-    this.setData({ keyword: String(eventValue(event) || '') });
+    this.searchChanged(event);
   },
 
   searchNow() {
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+      this._searchTimer = null;
+    }
     this.load(true);
   },
 
   clearSearch() {
-    this.setData({ keyword: '' });
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+      this._searchTimer = null;
+    }
+    this.setData({ searchText: '', keyword: '' });
+    this.load(true);
+  },
+
+  selectTask(event) {
+    const value = String(event.currentTarget.dataset.value || 'all');
+    if (value === this.data.activeTask) return;
+    this.setData({ activeTask: value });
     this.load(true);
   },
 
   selectStatus(event) {
     const status = String(event.currentTarget.dataset.value || '');
-    if (status === this.data.status) return;
-    this.setData({ status });
-    this.load(true);
+    const statusIndex = Math.max(
+      0,
+      STATUS_OPTIONS.findIndex((option) => option.value === status),
+    );
+    this.setData({
+      status,
+      statusIndex,
+      statusLabel: STATUS_OPTIONS[statusIndex].label,
+    });
+  },
+
+  draftFromApplied() {
+    const applied = this.data.appliedFilters || EMPTY_FILTERS;
+    let ownerIndex = 0;
+    let ownerDisplayName = '全部货主';
+    if (applied.ownerCode) {
+      const index = (this.data.ownerOptions || []).findIndex(
+        (option) => option.code === applied.ownerCode,
+      );
+      if (index >= 0) {
+        ownerIndex = index + 1;
+        ownerDisplayName = this.data.ownerOptions[index].name;
+      }
+    }
+    let statusIndex = STATUS_OPTIONS.findIndex((option) => option.value === applied.status);
+    if (statusIndex < 0) statusIndex = 0;
+    return {
+      vehicle: applied.vehicle || '',
+      customer: applied.customer || '',
+      warehouse: applied.warehouse || '',
+      ownerCode: applied.ownerCode || '',
+      ownerIndex,
+      ownerDisplayName,
+      status: applied.status || '',
+      statusIndex,
+      statusLabel: STATUS_OPTIONS[statusIndex].label,
+    };
+  },
+
+  openFilters() {
+    const draft = this.draftFromApplied();
+    this.setData(Object.assign({ filterOpen: true, filtersOpen: true }, draft));
+  },
+
+  closeFilters() {
+    if (!this.data.filterOpen) return;
+    const draft = this.draftFromApplied();
+    this.setData(Object.assign({ filterOpen: false, filtersOpen: false }, draft));
+  },
+
+  toggleFilters() {
+    if (this.data.filterOpen) this.closeFilters();
+    else this.openFilters();
   },
 
   vehicleChanged(event) {
@@ -187,59 +334,114 @@ Page({
       ownerIndex: index,
       ownerCode: option ? option.code : '',
       ownerDisplayName: option ? option.name : '全部货主',
-      filterLabel: this.filterLabelWith({
-        ownerCode: option ? option.code : '',
-        vehicle: this.data.vehicle,
-        customer: this.data.customer,
-        warehouse: this.data.warehouse,
-      }),
     });
-    this.load(true);
   },
 
-  filterLabelWith(values) {
-    const count = [values.ownerCode, values.vehicle, values.customer, values.warehouse].filter(
-      (value) => String(value || '').trim() !== '',
+  statusChange(event) {
+    const index = Number(eventValue(event)) || 0;
+    const option = STATUS_OPTIONS[index] || STATUS_OPTIONS[0];
+    this.setData({
+      statusIndex: STATUS_OPTIONS.indexOf(option),
+      status: option.value,
+      statusLabel: option.label,
+    });
+  },
+
+  countFilters(values) {
+    return ['vehicle', 'customer', 'warehouse', 'ownerCode', 'status'].filter(
+      (key) => trimText(values && values[key]) !== '',
     ).length;
-    return count > 0 ? `更多筛选（${count}）` : '更多筛选';
   },
 
   applyFilters() {
+    const applied = {
+      vehicle: trimText(this.data.vehicle),
+      customer: trimText(this.data.customer),
+      warehouse: trimText(this.data.warehouse),
+      ownerCode: trimText(this.data.ownerCode),
+      status: trimText(this.data.status),
+    };
+    const filterCount = this.countFilters(applied);
     this.setData({
+      filterOpen: false,
       filtersOpen: false,
-      filterLabel: this.filterLabelWith({
-        ownerCode: this.data.ownerCode,
-        vehicle: this.data.vehicle,
-        customer: this.data.customer,
-        warehouse: this.data.warehouse,
-      }),
+      appliedFilters: applied,
+      vehicle: applied.vehicle,
+      customer: applied.customer,
+      warehouse: applied.warehouse,
+      ownerCode: applied.ownerCode,
+      status: applied.status,
+      filterCount,
+      filterLabel: filterCount > 0 ? `筛选 ${filterCount}` : '筛选',
+      warehouseFilterLabel: applied.warehouse || '全部仓库',
     });
     this.load(true);
   },
 
   resetFilters() {
+    const applied = Object.assign({}, EMPTY_FILTERS);
     this.setData({
+      filterOpen: false,
+      filtersOpen: false,
+      appliedFilters: applied,
       vehicle: '',
       customer: '',
       warehouse: '',
-      ownerIndex: 0,
       ownerCode: '',
+      ownerIndex: 0,
       ownerDisplayName: '全部货主',
-      filterLabel: '更多筛选',
+      status: '',
+      statusIndex: 0,
+      statusLabel: '全部状态',
+      filterCount: 0,
+      filterLabel: '筛选',
+      warehouseFilterLabel: '全部仓库',
+    });
+    this.load(true);
+  },
+
+  clearAllFilters() {
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+      this._searchTimer = null;
+    }
+    const applied = Object.assign({}, EMPTY_FILTERS);
+    this.setData({
+      searchText: '',
+      keyword: '',
+      activeTask: 'all',
+      appliedFilters: applied,
+      filterOpen: false,
+      filtersOpen: false,
+      vehicle: '',
+      customer: '',
+      warehouse: '',
+      ownerCode: '',
+      ownerIndex: 0,
+      ownerDisplayName: '全部货主',
+      status: '',
+      statusIndex: 0,
+      statusLabel: '全部状态',
+      filterCount: 0,
+      filterLabel: '筛选',
+      warehouseFilterLabel: '全部仓库',
     });
     this.load(true);
   },
 
   buildQuery(page) {
+    const applied = this.data.appliedFilters || EMPTY_FILTERS;
     return {
       page,
       pageSize: REQUEST.outboundPageSize,
-      keyword: String(this.data.keyword || '').trim(),
-      status: this.data.status,
-      vehicle: String(this.data.vehicle || '').trim(),
-      customer: String(this.data.customer || '').trim(),
-      owner: this.data.ownerCode,
-      warehouse: String(this.data.warehouse || '').trim(),
+      search: trimText(this.data.searchText),
+      taskState: this.data.activeTask || 'all',
+      withFacets: '1',
+      status: applied.status || '',
+      vehicle: applied.vehicle || '',
+      customer: applied.customer || '',
+      owner: applied.ownerCode || '',
+      warehouse: applied.warehouse || '',
     };
   },
 
@@ -254,7 +456,7 @@ Page({
       const result = await api.listOrders(this.buildQuery(page), { taskKey: 'outbound-list' });
       if (!this.gate.isCurrent(ticket)) return;
       if (!result || !Array.isArray(result.items) || typeof result.total !== 'number') {
-        throw createAppError('INVALID_RESPONSE', '列表响应格式异常，请重试');
+        throw createAppError('INVALID_RESPONSE', '发货计划响应异常，请重试');
       }
       const workListEntries = await Promise.all(
         result.items.map(async (order) => {
@@ -271,6 +473,9 @@ Page({
       const incoming = result.items.map((order) =>
         presentOrderSummary(order, workListMap.get(order.id) || null),
       );
+      const expandedIds = new Set(
+        (this.data.cards || []).filter((card) => card.expanded).map((card) => card.id),
+      );
       const source = reset ? [] : this.data.orders || [];
       const seen = new Set();
       const merged = source.concat(incoming).filter((order) => {
@@ -278,19 +483,31 @@ Page({
         seen.add(order.id);
         return true;
       });
+      const cards = merged.map((order) =>
+        Object.assign({}, order, { expanded: expandedIds.has(order.id) }),
+      );
       this.applyOwnerOptions(result.items);
-      const workListWarning = result.items.some((order) => {
+      const incomingWarning = result.items.some((order) => {
         const workList = workListMap.get(order.id);
         return !workList || !workList.summary;
       });
+      const parsedCounts = parseServerCounts(result.counts);
+      const counts = parsedCounts ||
+        (reset
+          ? { all: Number(result.total) || 0, pending: 0, working: 0, confirmed: 0, other: 0 }
+          : this.data.counts);
+      const countsReady = parsedCounts ? true : reset ? false : this.data.countsReady;
       this.setData({
         orders: merged,
-        cards: groupOutboundCards(merged),
+        cards,
         total: result.total,
         page: page + 1,
         itemCount: merged.length,
         hasMore: merged.length < result.total,
-        workListWarning: Boolean(this.data.workListWarning && !reset) || workListWarning,
+        counts,
+        countsReady,
+        taskTabs: buildTaskTabs(counts),
+        workListWarning: reset ? incomingWarning : Boolean(this.data.workListWarning || incomingWarning),
         loading: false,
         loadingMore: false,
         error: '',
@@ -299,10 +516,21 @@ Page({
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
       this.setData({ error: message, loading: false, loadingMore: false });
-      wx.showToast({ title: message, icon: 'none' });
+      if (reset && (this.data.itemCount || 0) === 0) {
+        wx.showToast({ title: message, icon: 'none' });
+      }
     } finally {
       if (this.gate.isCurrent(ticket)) wx.stopPullDownRefresh();
     }
+  },
+
+  toggleQuantities(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    const cards = (this.data.cards || []).map((card) =>
+      card.id === id ? Object.assign({}, card, { expanded: !card.expanded }) : card,
+    );
+    this.setData({ cards });
   },
 
   openOrder(event) {

@@ -68,7 +68,7 @@ test('R4 bucket replaceMode 无活动趟：不 POST sessions、不冻结旧趟�
   assert.equal(server.state.writes.length, 0);
 
   const writesBefore = server.state.writes.length;
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: page.data.buckets[0].key } } });
   await flush(40);
   assert.equal(page.data.actionErrorCode, 'WORK_CONTEXT_MISSING');
   assert.equal(server.state.writes.length, writesBefore, '无活动趟仍禁止提交');
@@ -132,7 +132,7 @@ test('R4 bucket replaceMode 旧作业次：活动趟已换新 t2 且旧会话 cl
 
   // 之后只能作为当前新趟的普通新增（不是 replace），不带旧 replaceItemId/sessionId/选择。
   selectFirstBucket(page, 1);
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: page.data.buckets[0].key } } });
   await flush(120);
   assert.equal(page.data.actionError, '');
   assert.equal(page.data.result.tone, 'success');
@@ -263,7 +263,7 @@ test('R4 bucket replaceMode 409→直接 reconfirm：同键重放原 replace 取
 
   // 之后只能在新趟重新选择并新增；旧换包引用/旧选择不会进入请求。
   selectFirstBucket(page, 1);
-  await page.submit();
+  await page.plusBucket({ currentTarget: { dataset: { key: page.data.buckets[0].key } } });
   await flush(130);
   assert.equal(page.data.actionError, '');
   assert.equal(page.data.result.tone, 'success');

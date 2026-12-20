@@ -474,7 +474,7 @@ test('F01/F02 扫码页：409→原账号显式解除→reconfirm 以活动趟 P
       assert.equal(p.data.error, '');
       assert.equal(p.data.actionError, '');
       assert.equal(p.data.result.tone, 'success');
-      assert.equal(p.data.result.title, '服务端已收到登记');
+      assert.equal(p.data.result.title, '已登记一包');
       const post = srv.writes[srv.writes.length - 1];
       assert.equal(post.url.includes('/s2/items'), true);
       assert.equal(post.data.barcode, '0099zZ');
@@ -507,19 +507,17 @@ test('F01/F02 手输页：409→显式解除→reconfirm 绑定新活动趟→�
   });
 });
 
-test('F01/F02 选件重页：409→显式解除→reconfirm 绑定新活动趟→后续选桶只写 s2 新 guard', async () => {
+test('F01/F02 选件重页：409→显式解除→reconfirm 绑定新活动趟→后续加一包只写 s2 新 guard', async () => {
   await runReconfirmFlow({
     pagePath: 'pages/bucket/index',
     options: { orderId: 'order-1', lineId: 'line-1' },
     trigger: async (p) => {
       const bucket = p.data.buckets[0];
-      p.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-      await p.submit();
+      await p.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
     },
     afterReconfirm: async (p, env, srv) => {
       const bucket = p.data.buckets[0];
-      p.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-      await p.submit();
+      await p.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
       await flush(80);
       assert.equal(p.data.actionError, '');
       assert.ok(p.data.result, JSON.stringify({ actionError: p.data.actionError, pending: p.data.pendingNotice }));
@@ -597,13 +595,11 @@ test('F02 无 activeTrip：四页 reconfirm 不 POST sessions、不冻结旧趟�
       options: { orderId: 'order-1', lineId: 'line-1' },
       trigger: async (p) => {
         const bucket = p.data.buckets[0];
-        p.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-        await p.submit();
+        await p.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
       },
       finalize: async (p) => {
         const bucket = p.data.buckets[0];
-        p.selectBucket({ currentTarget: { dataset: { key: bucket.key } } });
-        await p.submit();
+        await p.plusBucket({ currentTarget: { dataset: { key: bucket.key } } });
         await flush(30);
         assert.equal(p.data.actionErrorCode, 'WORK_CONTEXT_MISSING');
       },
@@ -675,7 +671,7 @@ test('R4 UI：统一解除弹窗取消保留 pending/原冻结/输入；隐藏�
   const pendingReleasePending = page.releasePending();
   const modal = env.calls.filter((call) => call.kind === 'modal').pop();
   assert.ok(modal, '应弹出统一二次确认');
-  assert.equal(modal.opts.title, '解除未提交的原请求');
+  assert.equal(modal.opts.title, '解除上一笔未提交操作');
   await modal.opts.success({ confirm: false });
   await pendingReleasePending;
   await flush(20);

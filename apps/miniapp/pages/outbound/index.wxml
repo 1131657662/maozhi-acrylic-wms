@@ -1,137 +1,201 @@
-<view class="page">
-  <view class="search-row">
-    <view class="grow">
-      <van-search
-        value="{{keyword}}"
-        placeholder="出库单号前缀"
-        bind:change="keywordChanged"
-        bind:search="searchNow"
-        bind:clear="clearSearch"
-      />
-    </view>
-    <van-button size="small" type="primary" bind:click="searchNow">查询</van-button>
+<view class="page outbound-page">
+  <view class="search-box outbound-search">
+    <van-search
+      value="{{searchText}}"
+      placeholder="搜索车号、货主、收货方或单号"
+      maxlength="{{80}}"
+      clearable
+      bind:change="searchChanged"
+      bind:search="searchNow"
+      bind:clear="clearSearch"
+    />
   </view>
 
-  <scroll-view class="chip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-    <view class="chip-scroll-inner chip-row">
-      <view
-        wx:for="{{statusOptions}}"
-        wx:key="label"
-        class="chip chip-lg {{status === item.value ? 'chip-primary' : ''}}"
-        data-value="{{item.value}}"
-        bindtap="selectStatus"
-      >{{item.label}}</view>
-    </view>
-  </scroll-view>
-
-  <view class="row-between filter-toggle">
-    <text class="text-small text-muted">车号、收货方、货主、仓库组合筛选</text>
-    <text class="text-small text-primary" bindtap="toggleFilters">{{filtersOpen ? '收起筛选' : filterLabel}}</text>
-  </view>
-
-  <view wx:if="{{filtersOpen}}" class="card filter-card">
-    <van-cell-group>
-      <van-field label="车号" value="{{vehicle}}" placeholder="车号包含" clearable bind:change="vehicleChanged" />
-      <van-field label="收货方" value="{{customer}}" placeholder="收货方名称包含" clearable bind:change="customerChanged" />
-      <van-field label="仓库" value="{{warehouse}}" placeholder="仓库名称包含" clearable bind:change="warehouseChanged" />
-      <picker mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
-        <view class="picker-row">
-          <text class="text-small text-muted">货主</text>
-          <text class="field-value ellipsis">{{ownerDisplayName}}</text>
-          <text class="picker-arrow">选择</text>
-        </view>
-      </picker>
-    </van-cell-group>
-    <view class="description mt-8">货主候选来自出库单读取分页的真实货主，不显示内部编码。</view>
-    <view class="description">可继续加载下一页补充出库单货主候选；未出现在出库单记录中的货主不会在此自动发现（条码查码页的货主候选使用已发布目录接口）。</view>
-    <view wx:if="{{ownerHasMore}}" class="owner-more">
-      <van-button
-        size="small"
-        plain
-        type="primary"
-        loading="{{ownerLoadingMore}}"
-        disabled="{{ownerLoadingMore}}"
-        bind:click="loadMoreOwners"
-      >加载更多货主候选</van-button>
-    </view>
-    <view class="btn-row">
-      <van-button size="small" plain class="btn-grow" bind:click="resetFilters">重置</van-button>
-      <van-button size="small" type="primary" class="btn-grow" bind:click="applyFilters">应用筛选</van-button>
+  <view class="tabs outbound-tabs">
+    <view
+      wx:for="{{taskTabs}}"
+      wx:key="value"
+      class="tab {{activeTask === item.value ? 'is-active' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="selectTask"
+    >
+      <text>{{item.label}}</text>
+      <text class="tab-count">{{countsReady ? item.count : '—'}}</text>
     </view>
   </view>
 
-  <view class="banner banner-primary">
-    仅登记装车作业结果，<text class="text-bold">Web 确认实发</text>才扣减库存。已登记作业量只统计当前有效作业项（不含待核对、已撤回、已替换）。Web 确认实发只取服务端同趟、同原行、同作业版本匹配的有效确认值（含实发更正）；尚未确认量仅在匹配且已登记与确认实发均可用时显示“已登记−确认实发”的展示差（不小于 0），不匹配或未确认时显示“待确认”。
-  </view>
-  <view wx:if="{{workListWarning && itemCount > 0}}" class="banner banner-warning">
-    部分单据的已登记作业量暂时无法读取，相关指标显示“待确认”，下拉或重试可刷新。
-  </view>
-  <view wx:if="{{error && itemCount > 0}}" class="banner banner-danger">
-    {{error}}
-    <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+  <view class="list-head">
+    <view class="list-head-title">
+      <text>发货计划</text>
+      <text class="list-head-count">{{total}} 张</text>
+    </view>
+    <view class="filter-trigger" bindtap="openFilters">
+      <text class="filter-trigger-text ellipsis">{{warehouseFilterLabel}}</text>
+      <text wx:if="{{filterCount > 0}}" class="filter-count">{{filterCount}}</text>
+      <view class="chevron-down"></view>
+    </view>
   </view>
 
   <view wx:if="{{loading && itemCount === 0}}" class="state-box">
-    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+    <view class="loading-row"><van-loading size="24px" /><text>正在加载发货计划</text></view>
   </view>
+
   <view wx:elif="{{error && itemCount === 0}}" class="card state-card">
     <view class="error-box">{{error}}</view>
-    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+    <view class="btn-outline state-action" bindtap="retry">重试</view>
   </view>
-  <van-empty wx:elif="{{!loading && !error && itemCount === 0}}" description="没有符合条件的出库单" />
 
-  <view wx:if="{{itemCount > 0}}" class="description result-line">共 {{total}} 条单据，已加载 {{itemCount}} 条；同车不同收货方分卡显示。</view>
+  <view wx:elif="{{!loading && itemCount === 0}}" class="empty-wrap">
+    <van-empty description="没有符合条件的发货计划" />
+    <view wx:if="{{searchText || filterCount > 0 || activeTask !== 'all'}}" class="btn-link empty-reset" bindtap="clearAllFilters">清除筛选</view>
+  </view>
 
-  <view wx:for="{{cards}}" wx:key="key" wx:for-item="card" class="card vehicle-card">
-    <view class="row-between">
-      <view class="row gap-8 grow">
-        <text class="sub-title ellipsis">车号 {{card.vehicleNo}}</text>
-      </view>
-      <text class="chip chip-primary">{{card.orders.length}} 单</text>
+  <block wx:else>
+    <view wx:if="{{error}}" class="inline-error">
+      <text class="inline-error-text">{{error}}</text>
+      <text class="inline-error-action" bindtap="retry">重试</text>
     </view>
-    <view class="description mt-8">收货方：{{card.customerName}}</view>
-    <view class="description">货主：{{card.ownerText}} · 仓库：{{card.warehouseText}}</view>
-    <view class="divider"></view>
+    <view wx:if="{{workListWarning}}" class="inline-tip">部分单据的登记进度暂不可读，下拉可刷新重试。</view>
+
     <view
-      wx:for="{{card.orders}}"
+      wx:for="{{cards}}"
       wx:key="id"
-      wx:for-item="order"
-      class="order-row"
-      data-id="{{order.id}}"
+      class="card order-card"
+      data-id="{{item.id}}"
       bindtap="openOrder"
     >
-      <view class="row-between">
-        <text class="sub-title ellipsis grow">{{order.orderNo}}</text>
-        <text class="chip chip-{{order.statusTone}}">{{order.statusLabel}}</text>
-      </view>
-      <view class="description mt-8">收货方：{{order.customerName}} · 货主：{{order.ownerName}}</view>
-      <view class="description">发货仓库：{{order.warehouseName}} · 车号：{{order.vehicleNo}}</view>
-      <view class="metric-grid">
-        <view class="metric">
-          <view class="metric-label">计划量</view>
-          <view class="metric-value">{{order.metrics.plan.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">已登记作业量</view>
-          <view class="metric-value">{{order.metrics.registered.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">尚未确认量</view>
-          <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">Web 确认实发</view>
-          <view class="metric-value">{{order.metrics.actual.displayText}}</view>
+      <view class="order-top">
+        <text class="plate-title order-plate ellipsis">{{item.vehicleNo}}</text>
+        <view class="order-status-col">
+          <view class="order-status-line">
+            <text class="status-pill status-pill-{{item.statusPillTone}}">{{item.statusLabel}}</text>
+            <text wx:if="{{item.taskTagText}}" class="task-tag task-tag-{{item.taskTagTone}}">{{item.taskTagText}}</text>
+          </view>
         </view>
       </view>
-      <view class="description metric-foot">估算数量：{{order.metrics.estimateText}}</view>
-      <view class="row-end mt-8"><text class="text-small text-primary">查看原行与作业 →</text></view>
-    </view>
-  </view>
 
-  <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="32rpx" /><text>正在加载更多...</text></view>
-  <view wx:elif="{{hasMore && itemCount > 0}}" class="load-more">
-    <van-button size="small" plain type="primary" block bind:click="loadMore">加载更多</van-button>
-  </view>
-  <view wx:elif="{{itemCount > 0}}" class="list-end">已加载全部 {{total}} 条</view>
+      <view class="order-receiver-row">
+        <view class="order-receiver-main">
+          <text class="order-key">收货方</text>
+          <text class="order-receiver ellipsis">{{item.customerName}}</text>
+        </view>
+        <view class="order-receiver-meta">
+          <text wx:if="{{item.sameVehicleText}}" class="same-vehicle">{{item.sameVehicleText}}</text>
+          <text wx:if="{{item.sameVehicleText && item.lineCountText}}" class="order-meta-sep">·</text>
+          <text wx:if="{{item.lineCountText}}" class="order-line-count">{{item.lineCountText}}</text>
+        </view>
+      </view>
+
+      <view class="order-plan-row">
+        <view class="order-plan-main">
+          <text class="order-key">计划</text>
+          <text class="order-plan ellipsis">{{item.metrics.plan.displayText}}</text>
+        </view>
+        <view class="order-more-toggle" data-id="{{item.id}}" catchtap="toggleQuantities">
+          <text>{{item.expanded ? '收起明细' : '数量明细'}}</text>
+          <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
+        </view>
+      </view>
+
+      <view class="order-foot">
+        <view class="order-foot-left">
+          <text class="order-owner ellipsis">{{item.ownerName}}</text>
+          <text class="order-sep">·</text>
+          <text class="order-warehouse ellipsis">{{item.warehouseName}}</text>
+        </view>
+        <text class="order-no">{{item.orderNo}}</text>
+      </view>
+
+      <view wx:if="{{item.expanded}}" class="order-metrics">
+        <view class="metric-grid order-metric-grid">
+          <view class="metric">
+            <view class="metric-label">计划量</view>
+            <view class="metric-value">{{item.metrics.plan.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">已登记作业量</view>
+            <view class="metric-value">{{item.metrics.registered.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">尚未确认量</view>
+            <view class="metric-value">{{item.metrics.unconfirmed.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">Web 确认实发</view>
+            <view class="metric-value">{{item.metrics.actual.displayText}}</view>
+          </view>
+        </view>
+        <view class="order-estimate">估算数量：{{item.metrics.estimateText}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{loadingMore}}" class="loading-row">
+      <van-loading size="22px" /><text>正在加载更多…</text>
+    </view>
+    <view wx:elif="{{hasMore && itemCount > 0}}" class="load-more">
+      <view class="btn-outline load-more-btn" bindtap="loadMore">加载更多</view>
+    </view>
+    <view wx:elif="{{itemCount > 0}}" class="list-end">已显示全部 {{total}} 张</view>
+  </block>
+
+  <van-popup
+    show="{{filterOpen}}"
+    position="bottom"
+    round
+    custom-class="filter-popup"
+    bind:close="closeFilters"
+  >
+    <view class="filter-sheet">
+      <view class="filter-head">
+        <text class="filter-title">筛选发货计划</text>
+        <view class="filter-close" bindtap="closeFilters">×</view>
+      </view>
+      <view class="filter-body">
+        <van-field
+          label="仓库"
+          value="{{warehouse}}"
+          placeholder="输入仓库名称"
+          clearable
+          bind:change="warehouseChanged"
+        />
+        <van-field
+          label="车号"
+          value="{{vehicle}}"
+          placeholder="输入车号"
+          clearable
+          bind:change="vehicleChanged"
+        />
+        <van-field
+          label="收货方"
+          value="{{customer}}"
+          placeholder="输入收货方名称"
+          clearable
+          bind:change="customerChanged"
+        />
+        <picker mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
+          <view class="filter-picker-row">
+            <text class="filter-picker-label">货主</text>
+            <text class="filter-picker-value ellipsis">{{ownerDisplayName}}</text>
+            <view class="chevron-right"></view>
+          </view>
+        </picker>
+        <view wx:if="{{ownerHasMore}}" class="filter-owner-more">
+          <text class="btn-link" bindtap="loadMoreOwners">{{ownerLoadingMore ? '正在加载…' : '加载更多货主'}}</text>
+        </view>
+        <picker mode="selector" range="{{statusLabels}}" value="{{statusIndex}}" bindchange="statusChange">
+          <view class="filter-picker-row">
+            <text class="filter-picker-label">业务状态</text>
+            <text class="filter-picker-value ellipsis">{{statusLabel}}</text>
+            <view class="chevron-right"></view>
+          </view>
+        </picker>
+        <view class="filter-note">可组合仓库、车号、收货方、货主与业务状态筛选；历史单据可在“全部”中查看。</view>
+      </view>
+      <view class="filter-actions">
+        <view class="btn-outline btn-grow" bindtap="resetFilters">重置</view>
+        <view class="btn-primary btn-grow" bindtap="applyFilters">应用筛选</view>
+      </view>
+      <view class="safe-bottom-pad"></view>
+    </view>
+  </van-popup>
 </view>

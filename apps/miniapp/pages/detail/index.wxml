@@ -1,110 +1,185 @@
-<view class="page">
+<view class="page page-with-footer detail-page">
+  <view wx:if="{{order}}" class="detail-sticky {{showStickyHead ? 'is-visible' : ''}}">
+    <text class="detail-sticky-name ellipsis">{{order.customerName}}</text>
+    <text class="detail-sticky-sep">·</text>
+    <text class="detail-sticky-vehicle">{{order.vehicleNo}}</text>
+  </view>
+
   <view wx:if="{{loading && !order}}" class="state-box">
-    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+    <view class="loading-row"><van-loading size="24px" /><text>正在加载发货详情</text></view>
   </view>
-  <view wx:elif="{{error && !order}}" class="card state-card">
+
+  <view wx:elif="{{error && !order}}" class="card state-card detail-state-card">
     <view class="error-box">{{error}}</view>
-    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+    <view wx:if="{{id}}" class="btn-outline state-action" bindtap="retry">重试</view>
   </view>
-  <van-empty wx:elif="{{!order}}" description="没有可显示的出库单详情" />
+
+  <van-empty wx:elif="{{!order}}" description="没有可显示的发货单详情" />
 
   <block wx:if="{{order}}">
-    <view wx:if="{{refreshing}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新...</text></view>
-    <view wx:if="{{error}}" class="banner banner-danger">
-      {{error}}
-      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+    <view wx:if="{{refreshing}}" class="detail-refreshing">正在刷新…</view>
+    <view wx:if="{{error}}" class="detail-error">
+      <text class="detail-error-text">{{error}}</text>
+      <text class="detail-error-action" bindtap="retry">重试</text>
     </view>
 
-    <view class="card">
-      <view class="row-between">
-        <text class="title ellipsis grow">{{order.orderNo}}</text>
-        <text class="chip chip-{{order.statusTone}}">{{order.statusLabel}}</text>
+    <view class="detail-header">
+      <view class="detail-top">
+        <view class="detail-receiver-main">
+          <text class="detail-kicker">收货方</text>
+          <text class="detail-receiver ellipsis">{{order.customerName}}</text>
+        </view>
+        <text class="status-pill status-pill-{{order.statusPillTone}}">{{order.statusLabel}}</text>
       </view>
-      <view class="description mt-8">{{order.customerName}} · {{order.vehicleNo}}</view>
-      <view class="description">货主：{{order.ownerName}} · 仓库：{{order.warehouseName}}</view>
-      <view class="description">{{sessionText}}</view>
-      <view class="metric-grid">
-        <view class="metric">
-          <view class="metric-label">计划量</view>
-          <view class="metric-value">{{order.metrics.plan.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">已登记作业量</view>
-          <view class="metric-value">{{order.metrics.registered.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">尚未确认量</view>
-          <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">Web 确认实发</view>
-          <view class="metric-value">{{order.metrics.actual.displayText}}</view>
-        </view>
-      </view>
-      <view class="description mt-8">估算数量：{{order.metrics.estimateText}}</view>
-      <view class="description">已登记作业量只取当前有效作业清单汇总。Web 确认实发只取服务端同趟、同原行、同作业版本匹配的有效确认值（已应用实发更正），不读原始实发或整单累计。尚未确认量仅在上述匹配且登记与确认实发均可用时，为“已登记作业量 − Web 确认实发”的页面展示差（不小于 0），不落库、不参与库存或确认；不匹配或未确认时显示“待确认”。</view>
-      <view class="btn-row">
-        <van-button size="small" plain type="primary" bind:click="goReview">本趟复核（只读清单）</van-button>
-      </view>
-    </view>
 
-    <view class="section-title">原行明细</view>
-    <view class="description section-tip">请先点选一条原行再作业；同品多行按原行位置分别显示，不会自动换行或合并。</view>
+      <view class="detail-plate-row">
+        <view class="plate-badge detail-plate">{{order.vehicleNo}}</view>
+        <view class="detail-plate-rule"></view>
+        <text class="detail-owner-label">货主</text>
+        <text class="detail-owner ellipsis">{{order.ownerName}}</text>
+      </view>
 
-    <view
-      wx:for="{{lines}}"
-      wx:key="id"
-      class="card line-card {{selectedLineId === item.id ? 'line-card-selected' : ''}}"
-      data-id="{{item.id}}"
-      bindtap="selectLine"
-    >
-      <view class="row-between">
-        <view class="row gap-8 grow">
-          <view class="radio-dot {{selectedLineId === item.id ? 'radio-dot-selected' : ''}}">
-            <view wx:if="{{selectedLineId === item.id}}" class="radio-dot-inner"></view>
+      <view class="detail-doc-row">
+        <text class="detail-doc-label">发货仓库</text>
+        <text class="detail-doc-text ellipsis">{{order.warehouseName}} · {{order.orderNo}}</text>
+      </view>
+
+      <view class="detail-more-toggle" bindtap="toggleOrderMetrics">
+        <text>{{orderMetricsOpen ? '收起数量明细' : '数量明细'}}</text>
+        <view class="chevron {{orderMetricsOpen ? 'is-up' : ''}}"></view>
+      </view>
+
+      <view wx:if="{{orderMetricsOpen}}" class="detail-order-metrics">
+        <view class="metric-grid detail-metric-grid">
+          <view class="metric">
+            <view class="metric-label">计划量</view>
+            <view class="metric-value">{{order.metrics.plan.displayText}}</view>
           </view>
-          <text class="sub-title">第 {{item.lineNo}} 行</text>
+          <view class="metric">
+            <view class="metric-label">已登记作业量</view>
+            <view class="metric-value">{{order.metrics.registered.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">尚未确认量</view>
+            <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">Web 确认实发</view>
+            <view class="metric-value">{{order.metrics.actual.displayText}}</view>
+          </view>
         </view>
-        <text class="chip chip-primary">{{item.measureModeLabel}}</text>
+        <view class="detail-estimate">估算数量：{{order.metrics.estimateText}}</view>
       </view>
-      <view class="line-product mt-8">{{item.productLabel}}</view>
-      <view class="description">计划限制：批号 {{item.planBatchText}} · 等级 {{item.planGradeText}}</view>
-      <view wx:if="{{item.contractNoText}}" class="description">合同：{{item.contractNoText}}</view>
-      <view wx:if="{{item.memoText}}" class="description">备注：{{item.memoText}}</view>
-      <view class="metric-grid">
-        <view class="metric">
-          <view class="metric-label">计划量</view>
-          <view class="metric-value">{{item.metrics.plan.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">已登记作业量</view>
-          <view class="metric-value">{{item.metrics.registered.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">尚未确认量</view>
-          <view class="metric-value">{{item.metrics.unconfirmed.displayText}}</view>
-        </view>
-        <view class="metric">
-          <view class="metric-label">Web 确认实发</view>
-          <view class="metric-value">{{item.metrics.actual.displayText}}</view>
-        </view>
-      </view>
-      <view class="description mt-8">估算数量：{{item.metrics.estimateText}}</view>
-      <view class="description">计划留空表示该维度不限制，不代表“只选未分批”或“只选未分级”。</view>
     </view>
 
-    <view wx:if="{{!selectedLine}}" class="banner banner-primary">
-      请先点选上方一条原行，再扫码、手输条码或选择实际件重桶。未选行不会提交任何作业项。
+    <view class="detail-section-head">
+      <text class="detail-section-title">本单产品</text>
+      <view class="detail-section-tools">
+        <text class="detail-line-count">共 {{lines.length}} 行</text>
+        <view
+          wx:if="{{showLineTools}}"
+          class="line-tools-trigger {{lineToolsOpen ? 'is-open' : ''}}"
+          bindtap="toggleLineTools"
+        >
+          <text>{{lineToolTriggerText}}</text>
+          <text wx:if="{{lineToolActiveCount > 0}}" class="line-tools-count">{{lineToolActiveCount}}</text>
+          <view class="chevron {{lineToolsOpen ? 'is-up' : ''}}"></view>
+        </view>
+      </view>
     </view>
-    <view wx:if="{{selectedLine}}" class="footer-spacer"></view>
+
+    <view wx:if="{{showLineTools && lineToolsOpen}}" class="line-tools-panel">
+      <view class="search-box line-search-box">
+        <van-search
+          value="{{lineQuery}}"
+          placeholder="搜索品名、型号或合同"
+          maxlength="{{80}}"
+          clearable
+          bind:change="lineQueryChanged"
+          bind:search="applyLineSearch"
+          bind:clear="clearLineQuery"
+        />
+      </view>
+
+      <view class="line-tool-row">
+        <text class="line-tool-label">筛选</text>
+        <view class="line-tool-chips">
+          <view
+            wx:for="{{lineFilterOptions}}"
+            wx:key="value"
+            class="line-tool-chip {{lineFilter === item.value ? 'is-active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="changeLineFilter"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view class="line-tool-row">
+        <text class="line-tool-label">排序</text>
+        <view class="line-tool-chips">
+          <view
+            wx:for="{{lineSortOptions}}"
+            wx:key="value"
+            class="line-tool-chip {{lineSort === item.value ? 'is-active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="changeLineSort"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{lineQuery || lineFilter !== 'all' || lineSort !== 'original'}}" class="line-tool-reset" bindtap="resetLineTools">清除条件</view>
+    </view>
+
+    <view wx:if="{{displayLines.length === 0}}" class="line-empty">
+      <text class="line-empty-text">没有符合条件的原行</text>
+      <view class="btn-link" bindtap="resetLineTools">清除条件</view>
+    </view>
+
+    <view wx:else class="detail-lines">
+      <view
+        wx:for="{{displayLines}}"
+        wx:key="id"
+        class="detail-line {{item.expanded ? 'is-expanded' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="selectLine"
+      >
+        <view class="line-head">
+          <text class="line-meta ellipsis">{{item.metaText}}</text>
+          <text class="line-state line-state-{{item.stateTone}}">{{item.stateLabel}}</text>
+        </view>
+
+        <view class="line-main">
+          <view class="line-info">
+            <text class="line-name">{{item.productNameText}}</text>
+            <text wx:if="{{item.productModelText}}" class="line-model">{{item.productModelText}}</text>
+            <view class="line-quantities">
+              <text class="line-plan">计划 {{item.metrics.plan.displayText}}</text>
+              <text class="line-registered">本行已记 {{item.metrics.registered.displayText}}</text>
+            </view>
+          </view>
+          <view class="line-arrow {{item.expanded ? 'is-up' : ''}}"></view>
+        </view>
+
+        <view wx:if="{{item.expanded}}" class="line-actions" catchtap="noop">
+          <view class="line-action line-action-primary" data-id="{{item.id}}" catchtap="goScan">扫码记录</view>
+          <view class="line-action" data-id="{{item.id}}" catchtap="goManual">手输条码</view>
+          <view wx:if="{{item.isPieceWeight}}" class="line-action" data-id="{{item.id}}" catchtap="goBucket">选件重</view>
+          <view class="line-action" data-id="{{item.id}}" catchtap="goLineRecord">本行记录</view>
+        </view>
+
+        <view wx:if="{{item.expanded && item.pendingCount > 0}}" class="line-pending-tip">本行有 {{item.pendingCount}} 条待核对记录，可在本行记录查看。</view>
+      </view>
+    </view>
   </block>
 
-  <view wx:if="{{selectedLine}}" class="footer-bar">
-    <view class="description ellipsis">已选第 {{selectedLine.lineNo}} 行 · {{selectedLine.productLabel}}</view>
-    <view class="btn-row footer-actions">
-      <van-button size="small" type="primary" custom-class="tap-btn btn-grow" bind:click="goScan">扫码</van-button>
-      <van-button size="small" custom-class="tap-btn btn-grow" bind:click="goManual">手输</van-button>
-      <van-button wx:if="{{selectedLine.isPieceWeight}}" size="small" custom-class="tap-btn btn-grow" bind:click="goBucket">选件重</van-button>
+  <view wx:if="{{order}}" class="footer-bar detail-foot">
+    <view class="footer-bar-row">
+      <view class="detail-foot-summary">
+        <text class="detail-foot-label">本趟已记</text>
+        <text class="detail-foot-value">{{order.tripSummary.displayText}}</text>
+      </view>
+      <view wx:if="{{order.canViewTrip}}" class="btn-outline detail-foot-action" bindtap="goReview">查看本趟记录</view>
+      <text wx:else class="detail-foot-note">当前无活动趟</text>
     </view>
   </view>
 </view>

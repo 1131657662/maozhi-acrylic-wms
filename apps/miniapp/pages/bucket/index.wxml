@@ -1,131 +1,161 @@
-<view class="page safe-bottom">
+<view class="page page-with-footer">
   <view wx:if="{{loading && !context}}" class="state-box">
-    <view class="loading-row"><van-loading size="40rpx" /><text>正在加载实际件重库存候选...</text></view>
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在加载实际件重库存...</text></view>
   </view>
   <view wx:elif="{{error && !context}}" class="card state-card">
     <view class="error-box">{{error}}</view>
-    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+    <view class="btn-row"><van-button size="small" type="primary" bind:click="retry">重试</van-button></view>
   </view>
 
-  <view wx:if="{{pendingOtherAccount && pendingNotice}}" class="card pending-card">
-    <view class="banner banner-warning mt-0">
-      <view class="banner-title">有其他账号的未确认作业</view>
-      <view>{{pendingNotice.text}}。该请求属于其他账号，当前账号不能核对、重试、隐藏或清除；请使用原账号登录后恢复处理。</view>
-    </view>
+  <view wx:if="{{pendingOtherAccount && pendingNotice}}" class="banner banner-warning">
+    <view class="banner-title">有其他账号的未确认作业</view>
+    <view>{{pendingNotice.text}}。请使用原账号登录后恢复处理。</view>
   </view>
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
-      <view class="banner-title">有一笔结果未确认的作业</view>
-      <view>{{pendingNotice.text}}。请先核对清单或重试原请求，系统不会新造记录编号；原请求编号、正文与原趟身份始终保留。</view>
+      <view class="banner-title">上一笔操作结果未确认</view>
+      <view>{{pendingNotice.text}}。请先核对清单或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
-      <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对清单结果</van-button>
-      <van-button size="small" class="btn-grow" loading="{{submitting}}" bind:click="retryPending">重试原请求</van-button>
-    </view>
-    <view class="btn-row">
-      <van-button size="small" plain block bind:click="goReview">打开本趟复核</van-button>
-    </view>
-    <view class="btn-row">
-      <van-button size="small" plain block bind:click="dismissPending">隐藏未确认提示（保留恢复入口）</van-button>
+      <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
+      <van-button size="small" class="btn-grow" loading="{{submitting}}" bind:click="retryPending">重试上一笔</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
-      <van-button size="small" plain block loading="{{submitting}}" disabled="{{submitting}}" bind:click="releasePending">已核对未提交，解除原请求</van-button>
+      <van-button size="small" plain block="{{true}}" loading="{{submitting}}" disabled="{{submitting}}" bind:click="releasePending">已核对未提交，解除上一笔</van-button>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" plain block="{{true}}" bind:click="dismissPending">仅隐藏提示</van-button>
     </view>
   </view>
   <view wx:if="{{pendingHidden && pendingCanRecover}}" class="card pending-card">
     <view class="banner banner-warning mt-0">
       <view class="banner-title">有一笔已隐藏的未确认作业</view>
-      <view>{{pendingText}}。提示已隐藏，但原请求编号、正文与原账号记录仍保留；可随时重新打开核对，隐藏期间仍会阻止新的写请求。</view>
+      <view>提示已隐藏，待确认状态仍保留；隐藏期间仍会阻止新的登记。</view>
     </view>
     <view class="btn-row">
-      <van-button size="small" type="primary" block bind:click="reopenPending">重新打开未确认提示</van-button>
+      <van-button size="small" type="primary" block="{{true}}" bind:click="reopenPending">重新打开未确认提示</van-button>
     </view>
   </view>
   <view wx:if="{{contextChanged}}" class="banner banner-warning">
     <view class="banner-title">原作业趟次已变化，请重新确认</view>
-    <view>{{contextChanged}}</view>
+    <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
     <view wx:if="{{latestSite}}" class="mt-8">
-      服务端当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 货主 {{latestSite.ownerName}} · 仓库 {{latestSite.warehouseName}}
+      当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
     </view>
     <view class="btn-row">
-      <van-button wx:if="{{!replaceMode}}" size="small" plain block bind:click="reconfirmContext">重新读取并按当前现场确认</van-button>
-      <van-button wx:else size="small" plain block bind:click="reconfirmContext">退出旧换包并重新确认当前现场</van-button>
+      <van-button wx:if="{{!replaceMode}}" size="small" plain block="{{true}}" bind:click="reconfirmContext">重新读取并按当前现场确认</van-button>
+      <van-button wx:else size="small" plain block="{{true}}" bind:click="reconfirmContext">退出旧换包并重新确认当前现场</van-button>
     </view>
   </view>
 
   <block wx:if="{{context}}">
-    <view class="card">
-      <view class="row-between">
-        <text class="sub-title ellipsis grow">{{context.orderNo}} · {{context.lineLabel}}</text>
-        <text class="chip chip-{{context.statusTone}}">{{context.statusLabel}}</text>
+    <view class="card bucket-head">
+      <view class="row gap-8">
+        <text class="plate-badge">{{context.vehicleNo}}</text>
+        <text class="caption grow break">{{context.orderNo}}</text>
       </view>
-      <view class="line-product mt-8">{{context.productLabel}}</view>
-      <view class="description mt-8">收货方：{{context.customerName}} · 车号：{{context.vehicleNo}}</view>
-      <view class="description">货主：{{context.ownerName}} · 仓库：{{context.warehouseName}} · 趟号：{{context.tripLabel}}</view>
-      <view class="description">计量：{{context.measureModeLabel}}</view>
-      <view class="description">计划批号：{{context.planBatchText}} · 计划等级：{{context.planGradeText}}</view>
-      <view class="description">计划未指定的维度不限；留空不代表只选未分批或只选未分级。</view>
+      <view class="description mt-8">{{context.ownerName}} · {{context.warehouseName}}</view>
+      <view class="caption mt-4">收货方 {{context.customerName}}</view>
+      <view class="row gap-8 wrap mt-8">
+        <text class="line-chip">{{context.lineChip}}</text>
+        <text class="chip chip-info">{{context.measureModeLabel}}</text>
+        <text class="status-pill status-pill-{{context.statusTone}}">{{context.statusLabel}}</text>
+      </view>
+      <view class="sub-title mt-8">{{context.productName}}</view>
+      <view class="description">{{context.specText}}</view>
+      <view class="description mt-8">{{context.planText}}</view>
+      <view wx:if="{{context.planBatchText !== '不限制' || context.planGradeText !== '不限制'}}" class="caption mt-4">
+        计划批号 {{context.planBatchText}} · 计划等级 {{context.planGradeText}}
+      </view>
     </view>
 
-    <view class="banner banner-primary">
-      这里按<text class="text-bold">实际库存件重桶</text>登记作业预填；<text class="text-bold">Web 确认才是唯一实发与扣库存</text>。读取候选不锁库存、不预留，最终以 Web 确认时当前库存为准。
+    <view wx:if="{{replaceMode}}" class="banner banner-warning">
+      正在换包：先点选目标实际桶，再确认件数；确认后登记新记录，原记录保留为已被替换历史。
     </view>
-    <view wx:if="{{replaceMode}}" class="banner banner-warning">正在换包：确认后将登记新作业项，原记录保留为已被替换历史，不会复活原记录。</view>
 
-    <view wx:if="{{loading}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新实际桶候选...</text></view>
+    <view wx:if="{{loading}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新实际件重库存...</text></view>
     <view wx:if="{{error}}" class="banner banner-danger">
       {{error}}
       <text class="text-primary text-bold" bindtap="retry"> 重试</text>
     </view>
 
-    <view class="row-between section-title">
-      <text>实际件重桶候选</text>
-      <van-button size="small" plain bind:click="refreshOptions" disabled="{{submitting || completed}}">刷新候选</van-button>
-    </view>
-    <view class="description section-tip">同件重但不同批号、不同等级的实际桶分别列出；批号和等级取每个实际桶自身来源，不取计划行。</view>
-
-    <view wx:if="{{!buckets.length}}" class="card state-card">
-      <view class="banner banner-warning">{{emptyText}}</view>
-    </view>
-
-    <view
-      wx:for="{{buckets}}"
-      wx:key="key"
-      class="card bucket-card {{selectedKey === item.key ? 'bucket-selected' : ''}}"
-      data-key="{{item.key}}"
-      bindtap="selectBucket"
-    >
-      <view class="row-between">
-        <view class="row gap-8 grow">
-          <view class="radio-dot {{selectedKey === item.key ? 'radio-dot-selected' : ''}}">
-            <view wx:if="{{selectedKey === item.key}}" class="radio-dot-inner"></view>
-          </view>
-          <text class="sub-title">批号 {{item.batchNoText}} · 等级 {{item.gradeText}}</text>
-        </view>
-        <text class="chip chip-{{item.selectable ? 'primary' : 'info'}}">{{item.selectable ? '可选' : '已无可选'}}</text>
-      </view>
-      <view class="kv-row mt-8"><text class="kv-label">件重</text><text class="kv-value number">{{item.pieceWeightText}}</text></view>
-      <view class="kv-row"><text class="kv-label">候选库存</text><text class="kv-value">{{item.piecesText}} / {{item.weightText}}</text></view>
-      <view class="kv-row"><text class="kv-label">本趟可选</text><text class="kv-value">{{item.availableText}}</text></view>
-      <view wx:if="{{item.selectable}}" class="stepper-line">
-        <text class="stepper-label">登记件数（1–{{item.availablePieces}} 件）</text>
-        <view data-key="{{item.key}}" catchtap="noop">
-          <van-stepper
-            value="{{item.quantity}}"
-            min="{{1}}"
-            max="{{item.availablePieces}}"
-            integer="{{true}}"
-            input-width="72rpx"
-            data-key="{{item.key}}"
-            bind:change="quantityChanged"
+    <block wx:if="{{!emptyText}}">
+      <view wx:if="{{!replaceMode}}" class="bucket-search-row">
+        <view class="search-box bucket-search grow">
+          <van-search
+            value="{{searchKeyword}}"
+            placeholder="搜索批号 / 等级 / 重量"
+            shape="round"
+            bind:change="searchChanged"
+            bind:clear="clearSearch"
           />
         </view>
+        <text class="toolbar-link" bindtap="refreshOptions">刷新</text>
       </view>
-      <view wx:else class="description mt-8">该实际桶当前本趟可登记数量为 0，不可继续选择；请刷新候选或改选其他实际桶。</view>
+      <view wx:if="{{!replaceMode}}" class="caption bucket-hint">点＋记一包；点数字填本组总包数 · 共 {{groups.length}} 组</view>
+
+      <view wx:for="{{groups}}" wx:for-item="group" wx:key="key" class="card bucket-group">
+        <view class="row-between group-head" data-key="{{group.key}}" bindtap="toggleGroup">
+          <view class="grow">
+            <view class="sub-title ellipsis">{{group.batchNoText}}</view>
+            <view class="description mt-4">等级 {{group.gradeText}} · 库存 {{group.stockPieces}} 包</view>
+          </view>
+          <view class="row gap-8 group-state">
+            <text class="caption text-primary">{{group.selectedText}}</text>
+            <text class="caption">{{group.expanded ? '收起' : '展开'}}</text>
+          </view>
+        </view>
+        <block wx:if="{{group.expanded}}">
+          <view
+            wx:for="{{group.rows}}"
+            wx:for-item="row"
+            wx:key="key"
+            class="weight-row {{replaceMode && selectedKey === row.key ? 'weight-row-selected' : ''}}"
+            data-key="{{row.key}}"
+            bindtap="selectBucket"
+          >
+            <view wx:if="{{replaceMode}}" class="radio-dot {{selectedKey === row.key ? 'radio-dot-selected' : ''}}">
+              <view wx:if="{{selectedKey === row.key}}" class="radio-dot-inner"></view>
+            </view>
+            <view class="grow">
+              <view class="weight-title number">{{row.pieceWeightText}}</view>
+              <view class="description mt-4">{{row.stockText}}</view>
+              <view wx:if="{{replaceMode}}" class="caption mt-4">{{row.selectable ? '可选 ' + row.availablePieces + ' 件' : '当前不可选'}}</view>
+            </view>
+            <view wx:if="{{!replaceMode}}" class="qty-stepper">
+              <view
+                class="qty-step {{row.canMinus && !submitting ? '' : 'is-disabled'}}"
+                data-key="{{row.key}}"
+                catchtap="minusBucket"
+              >−</view>
+              <view class="qty-value" data-key="{{row.key}}" bindtap="openTotalEditor">{{row.selectedPieces}}</view>
+              <view
+                class="qty-step qty-step-plus {{row.canPlus && !submitting ? '' : 'is-disabled'}}"
+                data-key="{{row.key}}"
+                catchtap="plusBucket"
+              >＋</view>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{!groups.length}}" class="card state-card">
+        <view class="description">没有匹配的批号、等级或重量</view>
+        <view class="btn-row">
+          <van-button size="small" plain bind:click="clearSearch">清空搜索</van-button>
+        </view>
+      </view>
+    </block>
+
+    <view wx:elif="{{emptyText}}" class="card state-card">
+      <view class="banner banner-warning mt-0">{{emptyText}}</view>
+      <view class="btn-row">
+        <van-button size="small" plain block="{{true}}" bind:click="backToProduct">返回本单产品</van-button>
+      </view>
     </view>
 
     <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
-      <view class="banner-title">{{unknown ? '结果未确认' : '本次未登记'}}</view>
+      <view class="banner-title">{{unknown ? '结果未确认' : '本次未完成'}}</view>
       <view>{{actionError}}</view>
     </view>
 
@@ -134,28 +164,93 @@
       <view>{{result.message}}</view>
     </view>
 
-    <view wx:if="{{selectedSummary}}" class="card">
-      <view class="card-title">{{replaceMode ? '待换包的实际桶' : '待登记的实际桶'}}</view>
-      <view class="field-value">{{selectedSummary.title}}</view>
-      <view class="description">件数：{{selectedSummary.quantityText}} · 登记重量：{{selectedSummary.weightText}}</view>
-      <view class="description">选择只登记作业预填，不扣库存、不确认实发。</view>
-      <view class="btn-row">
-        <van-button
-          type="primary"
-          block
-          loading="{{submitting}}"
-          disabled="{{submitting || !!pendingNotice || completed}}"
-          bind:click="submit"
-        >{{replaceMode ? '确认换包' : '登记所选件重'}}</van-button>
-      </view>
-    </view>
-    <view wx:elif="{{buckets.length}}" class="banner">请先点选一种实际桶，再确认件数。</view>
-
     <view wx:if="{{unknown}}" class="card">
-      <view class="description">若需收起提示，可仅隐藏本机提示；隐藏不会删除待确认记录、原请求编号或正文，可在本页或复核页重新打开核对。</view>
+      <view class="description">上一笔操作结果未确认，请先核对或重试；可只隐藏本机提示，待确认记录不会清除。</view>
       <view class="btn-row">
-        <van-button size="small" plain block bind:click="dismissPending">仅隐藏未确认提示</van-button>
+        <van-button size="small" plain block="{{true}}" bind:click="dismissPending">仅隐藏未确认提示</van-button>
       </view>
     </view>
+
+    <view wx:if="{{replaceMode && selectedSummary}}" class="card">
+      <view class="card-title">待换包的实际桶</view>
+      <view class="field-value">{{selectedSummary.title}}</view>
+      <view class="row-between mt-8">
+        <text class="description">件数 {{selectedSummary.quantityText}} · 重量 {{selectedSummary.weightText}}</text>
+        <view class="replace-stepper" data-key="{{selectedBucket.key}}" catchtap="noop">
+          <van-stepper
+            value="{{selectedQuantity}}"
+            min="{{1}}"
+            max="{{selectedBucket.availablePieces}}"
+            integer="{{true}}"
+            input-width="72rpx"
+            data-key="{{selectedBucket.key}}"
+            bind:change="quantityChanged"
+          />
+        </view>
+      </view>
+      <view class="btn-row">
+        <view
+          class="btn-primary btn-block {{submitting || completed ? 'is-disabled' : ''}}"
+          bindtap="submit"
+        >{{submitting ? '正在换包...' : '确认换包'}}</view>
+      </view>
+    </view>
+    <view wx:elif="{{replaceMode && buckets.length}}" class="banner">请先点选一种实际桶，再确认件数。</view>
   </block>
+
+  <view class="footer-spacer-lg"></view>
+  <view class="footer-bar">
+    <block wx:if="{{replaceMode}}">
+      <view class="footer-bar-row">
+        <text class="description ellipsis grow">正在换包 · {{selectedSummary ? selectedSummary.title : '请选择目标实际桶'}}</text>
+        <text class="btn-link" bindtap="goLineRecord">查看本行记录</text>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="footer-bar-row">
+        <view class="row row-baseline gap-8 grow">
+          <text class="caption">本行已选</text>
+          <text class="kpi-number">{{progress.registeredPackages}}</text>
+          <text class="caption">包 / {{progress.registeredWeightText}}</text>
+        </view>
+        <text class="btn-link" bindtap="backToProduct">返回本单产品</text>
+      </view>
+      <view class="footer-links">
+        <view class="footer-link" bindtap="goScan">扫码记录</view>
+        <view class="footer-link" bindtap="goManual">手输条码</view>
+        <view class="footer-link" bindtap="goLineRecord">查看本行记录</view>
+      </view>
+    </block>
+  </view>
+
+  <van-popup
+    show="{{totalEditor.show}}"
+    position="center"
+    round
+    close-on-click-overlay="{{!submitting}}"
+    bind:close="cancelTotal"
+  >
+    <view class="popup-content total-dialog">
+      <view class="popup-title">填写本组已选总包数</view>
+      <view class="description">批号 {{totalEditor.batchNoText}} · 等级 {{totalEditor.gradeText}} · 件重 {{totalEditor.pieceWeightText}}</view>
+      <view class="description mt-4">本组库存 {{totalEditor.maxPieces}} 包；填写本组本趟应选的总包数，将按差额一次保存。</view>
+      <view class="total-field mt-12">
+        <van-field
+          type="number"
+          value="{{totalEditor.value}}"
+          placeholder="输入本组已选总包数"
+          border="{{false}}"
+          clearable
+          input-align="center"
+          bind:change="totalInput"
+          bind:confirm="confirmTotal"
+        />
+      </view>
+      <view wx:if="{{totalEditor.error}}" class="error-box mt-8">{{totalEditor.error}}</view>
+      <view class="btn-row">
+        <van-button size="small" class="btn-grow" disabled="{{submitting}}" bind:click="cancelTotal">取消</van-button>
+        <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" disabled="{{submitting}}" bind:click="confirmTotal">确定</van-button>
+      </view>
+    </view>
+  </van-popup>
 </view>
