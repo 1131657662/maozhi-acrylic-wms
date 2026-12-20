@@ -13,6 +13,7 @@ import { decimalToGrams, decimalSumToGrams } from '../../db/weight.ts';
 import { stockJournalLayersReady } from '../../db/schema-support.ts';
 import { hash } from '../../shared/hash.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 import { journalLayerSums } from '../stock/balance.ts';
 
 export interface ExtractInput {
@@ -104,11 +105,6 @@ function contentHashOf(lines: StatementLine[]): string {
   );
 }
 
-function tripEffectiveDate(alias = 't'): string {
-  return `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
-    WHERE c.trip_id=${alias}.id ORDER BY c.seq DESC LIMIT 1),${alias}.business_date)`;
-}
-
 function textOrNull(value: unknown): string | null {
   return value == null || value === '' ? null : String(value);
 }
@@ -158,7 +154,7 @@ async function readOutboundFacts(
   from: string,
   to: string,
 ): Promise<StatementLine[]> {
-  const date = tripEffectiveDate('t');
+  const date = outboundTripBusinessDateSql('t');
   const rows = await db.all(
     `SELECT sl.id AS sourceId,t.id AS tripId,t.trip_no AS tripNo,${date} AS businessDate,
       o.order_no AS documentNo,o.customer_name AS customerName,sh.vehicle_no AS vehicleNo,
@@ -370,7 +366,7 @@ async function readInboundCorrections(
 }
 
 async function readUnattributed(db: Database, ownerCode: string): Promise<StatementWarnings> {
-  const date = tripEffectiveDate('t');
+  const date = outboundTripBusinessDateSql('t');
   const [outboundTotal, inboundTotal, outboundItems, inboundItems] = await Promise.all([
     db.get(
       `SELECT COUNT(*) AS total FROM outbound_trips t JOIN outbound_orders o ON o.id=t.order_id

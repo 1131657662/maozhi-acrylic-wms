@@ -11,6 +11,7 @@ import {
 import type { Database, Row } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 import { requireP52 } from './policy.ts';
 
 export interface OwnerWithData {
@@ -28,8 +29,7 @@ export interface OwnerWithData {
 export async function ownersWithData(db: Database, period: string, limit?: number): Promise<OwnerWithData[]> {
   const from = periodFirstDay(period);
   const to = periodLastDay(period);
-  const outboundDate = `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
-    WHERE c.trip_id=t.id ORDER BY c.seq DESC LIMIT 1),t.business_date)`;
+  const outboundDate = outboundTripBusinessDateSql('t');
   const inboundDate = effectiveBusinessDateSql('inbound', 'r');
   const rows = await db.all(
     `SELECT DISTINCT x.ownerCode AS code,m.name AS name FROM (

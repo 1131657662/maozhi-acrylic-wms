@@ -1,5 +1,6 @@
 import { businessDateSchema, shanghaiToday } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { p51Ready, p52Ready } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 import type { InventoryOperation } from './operation.ts';
 
@@ -76,6 +77,24 @@ export async function documentEffectiveBusinessDate(
 export function outboundTripEffectiveDateSql(alias = 't'): string {
   return `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
     WHERE c.trip_id=${alias}.id ORDER BY c.seq DESC LIMIT 1),${alias}.business_date)`;
+}
+
+/**
+ * R1 F02 出库趟有效业务日 SQL（确认流水/月单事实/报表/打印/计费共用口径；仅调用已应用 054 的库）：
+ * 1) 该趟最新趟级更正；
+ * 2) 历史整单兼容：仅当时已确认的趟（closed_at <= dc.created_at）适用的最新整单更正；
+ * 3) 趟原始业务日期。
+ * 与 outboundTripEffectiveDateSql 的区别：后者保持“仅趟级更正链”语义，供更正链校验与 mirror beforeDate 使用；
+ * 本函数含历史整单兼容分支，只用于事实取数与读模型，不得混入 mirror 链计算。
+ */
+export function outboundTripBusinessDateSql(alias = 't'): string {
+  return `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c
+    WHERE c.trip_id=${alias}.id ORDER BY c.seq DESC LIMIT 1),
+    (SELECT dc.after_date FROM document_date_corrections dc
+      WHERE dc.document_kind='outbound' AND dc.document_id=${alias}.order_id
+        AND ${alias}.closed_at IS NOT NULL AND ${alias}.closed_at <= dc.created_at
+      ORDER BY dc.revision DESC LIMIT 1),
+    ${alias}.business_date)`;
 }
 
 /** 单趟当前有效业务日期（最新更正 > 原趟业务日期）。 */
@@ -312,7 +331,8 @@ export async function resolveCorrectionEffectiveDate(
 /**
  * 确认类流水归属日（P3-0c 统一 F1）：
  * - 入库确认 = 最新日期更正 > 入库单业务日期；
- * - 出库确认 = 最新日期更正 > 本次发货批次业务日期 > 出库单业务日期（与 039 回填一致）；
+ * - 出库确认（R1 F02，053+）= 本趟有效业务日（最新趟级更正 > 仅当时已确认趟的历史整单兼容 > 趟业务日期）
+ *   > 本次发货业务日期 > 出库单业务日期；绝不以整单历史更正作为新趟首选；053 前旧库保持原整单优先口径；
  * - 缺业务日期（历史/无法判定）= 操作 created_at 上海日并标记推算值；
  * - 撤销/更正默认日期由 resolveReverseEffectiveDate / resolveCorrectionEffectiveDate 显式传入。
  */
@@ -325,14 +345,32 @@ export async function effectiveDateFor(db: Database, operation: InventoryOperati
     if (date) return { date, source: 'business_date' };
   }
   if (operation.type === 'outbound.confirm') {
-    const corrected = await latestDateCorrection(db, 'outbound', operation.targetId);
-    if (corrected) return { date: corrected, source: 'business_date' };
-    const shipment = await db.get('SELECT business_date FROM outbound_shipments WHERE operation_id=?', [operation.id]);
-    const shipped = day(shipment?.business_date);
-    if (shipped) return { date: shipped, source: 'business_date' };
-    const order = await db.get('SELECT business_date FROM outbound_orders WHERE id=?', [operation.targetId]);
-    const planned = day(order?.business_date);
-    if (planned) return { date: planned, source: 'business_date' };
+    if (await p51Ready(db)) {
+      // 053+ 每趟确认都有趟：只认本趟有效日；历史整单更正只经 closed_at <= dc.created_at 兼容当时已确认趟。
+      const p52 = await p52Ready(db);
+      const tripDay = p52
+        ? `COALESCE(${outboundTripBusinessDateSql('t')},sh.business_date,o.business_date)`
+        : 'COALESCE(t.business_date,sh.business_date,o.business_date)';
+      const row = await db.get(
+        `SELECT ${tripDay} AS day FROM outbound_shipments sh
+         JOIN outbound_orders o ON o.id=sh.order_id
+         LEFT JOIN outbound_trips t ON t.id=sh.trip_id
+         WHERE sh.operation_id=?`,
+        [operation.id],
+      );
+      const value = day(row?.day);
+      if (value) return { date: value, source: 'business_date' };
+    } else {
+      // 053 前旧库：保持既有「整单更正 > 本次发货业务日 > 出库单业务日」兼容行为，不引用 053/054 表。
+      const corrected = await latestDateCorrection(db, 'outbound', operation.targetId);
+      if (corrected) return { date: corrected, source: 'business_date' };
+      const shipment = await db.get('SELECT business_date FROM outbound_shipments WHERE operation_id=?', [operation.id]);
+      const shipped = day(shipment?.business_date);
+      if (shipped) return { date: shipped, source: 'business_date' };
+      const order = await db.get('SELECT business_date FROM outbound_orders WHERE id=?', [operation.targetId]);
+      const planned = day(order?.business_date);
+      if (planned) return { date: planned, source: 'business_date' };
+    }
   }
   if (operation.type === 'inbound.confirm' || operation.type === 'outbound.confirm') {
     const fallback = await operationDay(db, operation.id);

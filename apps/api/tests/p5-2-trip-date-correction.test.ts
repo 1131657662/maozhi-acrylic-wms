@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import {
   detailSchema,
+  shanghaiToday,
   tripDateCorrectionHistorySchema,
   tripDateCorrectionSchema,
   tripListSchema,
@@ -11,8 +12,19 @@ import {
 import { fixture } from './fixture.ts';
 import { loginWeb } from './account-fixture.ts';
 import type { Database } from '../src/db/mysql.ts';
+import { extractStatement } from '../src/features/statements/extract.ts';
+import { ownersWithData } from '../src/features/statements/coverage.ts';
+import { readStockAsOf } from '../src/features/stock/as-of.ts';
+import { outboundTripEffectiveDate } from '../src/features/inventory/effective-date.ts';
 
 const origin = 'http://127.0.0.1:5173';
+
+function shiftDay(day: string, days: number): string {
+  return new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+}
+function previousMonthEnd(today: string): string {
+  return shiftDay(`${today.slice(0, 7)}-01`, -1);
+}
 
 async function setup(through?: string) {
   const c = await fixture(through);
@@ -494,5 +506,329 @@ test('P5-2 单趟兼容：整单日期更正作用于唯一趟并补趟级更正
     console.log('P52_TRIP_OLD_DB get=409 post=409 SCHEMA_NOT_MIGRATED');
   } finally {
     await old.dispose();
+  }
+});
+
+test('R1 F02 多趟跨月：首趟重复改期只移动本趟流水；后续趟取本趟日；月单事实/参照库存/截止库存/覆盖一致', async () => {
+  const c = await setup();
+  try {
+    const today = shanghaiToday();
+    const prevMonthEnd = previousMonthEnd(today);
+    const prevMonth = prevMonthEnd.slice(0, 7);
+    const thisMonth = today.slice(0, 7);
+    assert.notEqual(prevMonth, thisMonth, '夹具必须跨月');
+    const corrected1 = shiftDay(prevMonthEnd, -5);
+    const corrected2 = shiftDay(prevMonthEnd, -2);
+    const order = await createOrder(c, { businessDate: prevMonthEnd, planned: 100 });
+    await confirmTrip(c, order.id, { businessDate: prevMonthEnd, packages: 6, grams: 1_800_000 });
+    const [trip1] = await tripRows(c.db, order.id);
+    await c
+      .send(`/outbound/${order.id}/trips/${trip1!.id}/date-corrections`, {
+        businessDate: corrected1,
+        reason: 'F02 首趟第一次改期',
+      })
+      .expect(200);
+    await c
+      .send(`/outbound/${order.id}/trips/${trip1!.id}/date-corrections`, {
+        businessDate: corrected2,
+        reason: 'F02 首趟重复改期取最新',
+      })
+      .expect(200);
+    await confirmTrip(c, order.id, { businessDate: today, packages: 4, grams: 1_200_000 });
+    const trips = await tripRows(c.db, order.id);
+    assert.deepEqual(
+      trips.map((row) => [Number(row.tripNo), row.businessDate]),
+      [
+        [1, prevMonthEnd],
+        [2, today],
+      ],
+      '两趟原始业务日期保留，不被更正/前趟污染',
+    );
+    const shipments = await c.db.all(
+      'SELECT trip_id AS tripId,business_date AS businessDate,operation_id AS operationId FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+      [order.id],
+    );
+    assert.equal(shipments.length, 2);
+    assert.deepEqual(
+      shipments.map((row) => [row.businessDate, String(row.tripId)]),
+      [
+        [prevMonthEnd, String(trips[0]!.id)],
+        [today, String(trips[1]!.id)],
+      ],
+      '发货记录原始业务日期保留，不被更正覆盖',
+    );
+    const journal = await c.db.all(
+      `SELECT operation_id AS operationId,effective_date AS effectiveDate,packages_delta AS packages
+       FROM stock_journal WHERE order_id=? AND inventory_layer='aggregate' ORDER BY id`,
+      [order.id],
+    );
+    const dateByOperation = new Map(journal.map((row) => [String(row.operationId), String(row.effectiveDate)]));
+    assert.equal(dateByOperation.get(String(shipments[0]!.operationId)), corrected2, '首趟取最新一次趟级更正');
+    assert.equal(dateByOperation.get(String(shipments[1]!.operationId)), today, '后续趟取本趟业务日期，不沿用整单/首趟更正');
+    assert.deepEqual(
+      journal.map((row) => Number(row.packages)),
+      [-6, -4],
+      '日期修正不改变流水数量',
+    );
+    assert.deepEqual(
+      await c.db.all(
+        `SELECT c.trip_id AS tripId,c.seq,c.before_date AS beforeDate,c.after_date AS afterDate
+         FROM outbound_trip_date_corrections c JOIN outbound_trips t ON t.id=c.trip_id
+         WHERE t.order_id=? ORDER BY c.trip_id,c.seq`,
+        [order.id],
+      ),
+      [
+        { tripId: String(trips[0]!.id), seq: 1, beforeDate: prevMonthEnd, afterDate: corrected1 },
+        { tripId: String(trips[0]!.id), seq: 2, beforeDate: corrected1, afterDate: corrected2 },
+      ],
+      '仅首趟有两条连续趟级更正链，第二趟无更正',
+    );
+    const prevStatement = await extractStatement(c.db, { period: prevMonth, ownerCode: 'DEMO-SUPPLIER' });
+    const prevFacts = prevStatement.lines.filter((line) => line.sourceKind === 'outbound_trip');
+    assert.deepEqual(
+      prevFacts.map((line) => [line.tripNo, line.businessDate, line.packages, line.weightGrams]),
+      [[1, corrected2, 6, 1_800_000]],
+      '上月月单事实只含首趟并按最新趟级有效日归月',
+    );
+    assert.equal(prevStatement.reference.closing.packages, -6);
+    assert.equal(prevStatement.reference.closing.weightGrams, -1_800_000);
+    const thisStatement = await extractStatement(c.db, { period: thisMonth, ownerCode: 'DEMO-SUPPLIER' });
+    const thisFacts = thisStatement.lines.filter((line) => line.sourceKind === 'outbound_trip');
+    assert.deepEqual(
+      thisFacts.map((line) => [line.tripNo, line.businessDate, line.packages, line.weightGrams]),
+      [[2, today, 4, 1_200_000]],
+      '本月月单事实只含第二趟并按本趟业务日归月',
+    );
+    assert.equal(thisStatement.reference.opening.packages, -6, '本月期初参照库存不含第二趟');
+    assert.equal(thisStatement.reference.opening.weightGrams, -1_800_000);
+    assert.equal(thisStatement.reference.closing.packages, -10, '本月期末参照库存含两趟');
+    assert.equal(thisStatement.reference.closing.weightGrams, -3_000_000);
+    assert.ok(
+      (await ownersWithData(c.db, prevMonth)).some((owner) => owner.code === 'DEMO-SUPPLIER'),
+      '上月有数据货主覆盖含首趟',
+    );
+    assert.ok(
+      (await ownersWithData(c.db, thisMonth)).some((owner) => owner.code === 'DEMO-SUPPLIER'),
+      '本月有数据货主覆盖含第二趟',
+    );
+    assert.deepEqual((await readStockAsOf(c.db, { date: shiftDay(corrected2, -1) })).totals, {
+      packages: 0,
+      weightGrams: 0,
+      productCount: 0,
+    });
+    assert.deepEqual((await readStockAsOf(c.db, { date: corrected2 })).totals, {
+      packages: -6,
+      weightGrams: -1_800_000,
+      productCount: 1,
+    });
+    assert.deepEqual((await readStockAsOf(c.db, { date: today })).totals, {
+      packages: -10,
+      weightGrams: -3_000_000,
+      productCount: 1,
+    }, '截止库存按各趟有效日逐日归集');
+    console.log('R1_F02_CROSS_MONTH trip1=latest_trip_correction trip2=own_day facts=6/4 references=-6/-6/-10 asof=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('R1 F02 关账与幂等：原月已关不阻断本月新趟；目标月已关拒绝零写入；重复确认幂等且不重复扣库', async () => {
+  const c = await setup();
+  try {
+    const today = shanghaiToday();
+    const prevMonthEnd = previousMonthEnd(today);
+    const prevMonth = prevMonthEnd.slice(0, 7);
+    const thisMonth = today.slice(0, 7);
+    assert.notEqual(prevMonth, thisMonth, '夹具必须跨月');
+    const corrected = shiftDay(prevMonthEnd, -3);
+    const close = (period: string) => c.send(`/accounting-periods/${period}/close`, {}, 'post', randomUUID());
+    const reopen = (period: string) =>
+      c.send(`/accounting-periods/${period}/reopen`, { reason: 'F02 测试重开', confirm: true }, 'post', randomUUID());
+    const order = await createOrder(c, { businessDate: prevMonthEnd, planned: 100 });
+    await confirmTrip(c, order.id, { businessDate: prevMonthEnd, packages: 2, grams: 600_000 });
+    // 单趟整单兼容更正：把首趟移到上月更早日期并补趟级镜像链。
+    await c
+      .send(`/outbound/${order.id}/date-corrections`, {
+        afterDate: corrected,
+        reason: 'F02 原月单趟兼容改期',
+        expectedRevision: 0,
+      })
+      .expect(200);
+    assert.equal((await close(prevMonth)).status, 200, '关账上月');
+    const current = detailSchema.parse((await c.web.get(`/api/v1/outbound/${order.id}`).expect(200)).body.data);
+    const body = {
+      revision: current.revision,
+      digest: current.digest,
+      businessDate: today,
+      lines: [{ lineId: current.lines[0]!.id, actualPackages: 1, actualWeightGrams: 300_000 }],
+    };
+    const key = randomUUID();
+    const confirmed = await c.send(`/outbound/${order.id}/confirm`, body, 'post', key);
+    assert.equal(
+      confirmed.status,
+      200,
+      `上月已关但本趟业务日在未关的本月，应成功：${JSON.stringify(confirmed.body)}`,
+    );
+    const replay = await c.send(`/outbound/${order.id}/confirm`, body, 'post', key);
+    assert.equal(replay.status, 200);
+    const journalRows = async () =>
+      c.db.all(
+        `SELECT j.id,j.operation_id AS operationId,j.effective_date AS effectiveDate,j.packages_delta AS packages
+         FROM stock_journal j WHERE j.order_id=? ORDER BY j.id`,
+        [order.id],
+      );
+    const afterTwo = await journalRows();
+    assert.equal(afterTwo.length, 2, '同键重放不新增流水/不重复扣库');
+    assert.deepEqual(
+      afterTwo.map((row) => [row.effectiveDate, Number(row.packages)]),
+      [
+        [corrected, -2],
+        [today, -1],
+      ],
+      '首趟随兼容更正归上月；第二趟按本月业务日入账',
+    );
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_trips WHERE order_id=?', [order.id]))?.n),
+      2,
+      '同键重放不新增趟次',
+    );
+    // 上月重开、本月关账：新趟目标月已关 → 409 PERIOD_CLOSED 且零写入。
+    await reopen(prevMonth).expect(200);
+    assert.equal((await close(thisMonth)).status, 200, '关账本月');
+    const current2 = detailSchema.parse((await c.web.get(`/api/v1/outbound/${order.id}`).expect(200)).body.data);
+    const body2 = {
+      revision: current2.revision,
+      digest: current2.digest,
+      businessDate: today,
+      lines: [{ lineId: current2.lines[0]!.id, actualPackages: 1, actualWeightGrams: 300_000 }],
+    };
+    const blocked = await c.send(`/outbound/${order.id}/confirm`, body2, 'post', randomUUID());
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.code, 'PERIOD_CLOSED');
+    assert.deepEqual(await journalRows(), afterTwo, '目标月已关失败零写入');
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_trips WHERE order_id=?', [order.id]))?.n),
+      2,
+      '失败确认不落新趟',
+    );
+    // 重开本月后，同键并发确认：两次均 200、只扣一次库存、只新增一趟。
+    await reopen(thisMonth).expect(200);
+    const current3 = detailSchema.parse((await c.web.get(`/api/v1/outbound/${order.id}`).expect(200)).body.data);
+    const concurrentBody = {
+      revision: current3.revision,
+      digest: current3.digest,
+      businessDate: today,
+      lines: [{ lineId: current3.lines[0]!.id, actualPackages: 1, actualWeightGrams: 300_000 }],
+    };
+    const concurrentKey = randomUUID();
+    const concurrent = await Promise.all([
+      c.send(`/outbound/${order.id}/confirm`, concurrentBody, 'post', concurrentKey),
+      c.send(`/outbound/${order.id}/confirm`, concurrentBody, 'post', concurrentKey),
+    ]);
+    assert.deepEqual(
+      concurrent.map((response) => response.status),
+      [200, 200],
+      `同键并发确认应重放同一结果：${JSON.stringify(concurrent.map((r) => r.body?.code ?? r.status))}`,
+    );
+    const afterConcurrent = await journalRows();
+    assert.equal(afterConcurrent.length, 3, '并发同键只新增一条确认流水');
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_trips WHERE order_id=?', [order.id]))?.n),
+      3,
+      '并发同键只新增一趟',
+    );
+    assert.equal(
+      Number((await c.db.get("SELECT COUNT(*) AS n FROM outbound_trip_date_corrections WHERE order_id=?", [order.id]))?.n),
+      1,
+      '整单兼容镜像链仍只有首趟一条',
+    );
+    console.log('R1_F02_PERIOD prev_closed_new_trip=200 target_closed=409/zero replay=same concurrent=200/200 once');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('R1 F02 历史整单兼容：无趟级链的旧整单更正只作用 closed_at<=dc.created_at 的当时已确认趟；链 helper 保持仅趟链', async () => {
+  const c = await setup();
+  try {
+    const today = shanghaiToday();
+    const prevMonthEnd = previousMonthEnd(today);
+    const prevMonth = prevMonthEnd.slice(0, 7);
+    const thisMonth = today.slice(0, 7);
+    assert.notEqual(prevMonth, thisMonth, '夹具必须跨月');
+    const legacyDate = shiftDay(prevMonthEnd, -4);
+    const order = await createOrder(c, { businessDate: prevMonthEnd, planned: 100 });
+    await confirmTrip(c, order.id, { businessDate: prevMonthEnd, packages: 2, grams: 600_000 });
+    const [trip1] = await tripRows(c.db, order.id);
+    const trip1Id = String(trip1!.id);
+    const firstShipment = await c.db.get(
+      'SELECT operation_id AS operationId FROM outbound_shipments WHERE trip_id=?',
+      [trip1Id],
+    );
+    // 构造 pre-054 历史形态：document_date_corrections 在首趟确认后追加，但无趟级更正镜像链；
+    // 旧 syncDocumentEffectiveDate 已把首趟流水移到整单更正日。
+    await c.db.run(
+      `INSERT INTO document_date_corrections
+        (id,document_kind,document_id,previous_correction_id,before_date,after_date,reason,actor,operation_id,created_at,revision)
+       VALUES(?,'outbound',?,NULL,?,?,'历史整单日期更正（无趟级链）','owner',?,UTC_TIMESTAMP(3),1)`,
+      [randomUUID(), order.id, prevMonthEnd, legacyDate, randomUUID()],
+    );
+    await c.db.run("UPDATE stock_journal SET effective_date=?,effective_date_source='business_date' WHERE operation_id=?", [
+      legacyDate,
+      String(firstShipment!.operationId),
+    ]);
+    assert.equal(
+      Number(
+        (
+          await c.db.get('SELECT COUNT(*) AS n FROM outbound_trip_date_corrections WHERE order_id=?', [order.id])
+        )?.n,
+      ),
+      0,
+      '历史整单更正无趟级镜像链',
+    );
+    assert.equal(
+      await outboundTripEffectiveDate(c.db, trip1Id),
+      prevMonthEnd,
+      'outboundTripEffectiveDate 保持仅趟级链语义（不混入历史整单分支，mirror beforeDate 不受影响）',
+    );
+    // 后续新趟：closed_at 晚于整单更正 created_at，不继承历史整单更正。
+    await confirmTrip(c, order.id, { businessDate: today, packages: 1, grams: 300_000 });
+    const trips = await tripRows(c.db, order.id);
+    assert.equal(trips.length, 2);
+    const shipments = await c.db.all(
+      'SELECT trip_id AS tripId,operation_id AS operationId FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+      [order.id],
+    );
+    const journal = await c.db.all(
+      'SELECT operation_id AS operationId,effective_date AS effectiveDate FROM stock_journal WHERE order_id=? ORDER BY id',
+      [order.id],
+    );
+    const dateByOperation = new Map(journal.map((row) => [String(row.operationId), String(row.effectiveDate)]));
+    assert.equal(dateByOperation.get(String(shipments[0]!.operationId)), legacyDate, '当时已确认的首趟适用历史整单更正');
+    assert.equal(dateByOperation.get(String(shipments[1]!.operationId)), today, '后开新趟不继承历史整单更正');
+    const prevFacts = (await extractStatement(c.db, { period: prevMonth, ownerCode: 'DEMO-SUPPLIER' })).lines.filter(
+      (line) => line.sourceKind === 'outbound_trip',
+    );
+    assert.deepEqual(
+      prevFacts.map((line) => [line.tripNo, line.businessDate, line.packages]),
+      [[1, legacyDate, 2]],
+      '历史整单兼容：首趟事实按整单更正日归上月',
+    );
+    const thisFacts = (await extractStatement(c.db, { period: thisMonth, ownerCode: 'DEMO-SUPPLIER' })).lines.filter(
+      (line) => line.sourceKind === 'outbound_trip',
+    );
+    assert.deepEqual(
+      thisFacts.map((line) => [line.tripNo, line.businessDate, line.packages]),
+      [[2, today, 1]],
+      '新趟事实按本趟业务日归本月，不落入整单更正月',
+    );
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM stock_journal WHERE order_id=?', [order.id]))?.n),
+      2,
+      '历史兼容场景不额外写流水',
+    );
+    console.log('R1_F02_LEGACY trip1=doc_correction_applied trip2=own_day chain_helper=unchanged facts=prev/this');
+  } finally {
+    await c.dispose();
   }
 });
