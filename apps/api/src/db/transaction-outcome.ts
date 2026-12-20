@@ -4,7 +4,7 @@ import { observeAuditTransaction } from '../features/audit/context.ts';
 export class TransactionOutcomeUnknown extends Error {
   readonly code = 'TRANSACTION_OUTCOME_UNKNOWN';
   constructor(cause: unknown) {
-    super('处理结果待核实，请先查看单据状态，再使用原请求重试', { cause });
+    super('处理结果待核实，请先查看单据状态和操作记录，确认后再处理', { cause });
   }
 }
 async function rollback(db: Database, error: unknown): Promise<never> {

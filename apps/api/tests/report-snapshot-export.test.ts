@@ -37,16 +37,19 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
     const first = sheet.getCell(1, 1).text;
     for (const expected of [
       '收发存汇总',
-      '口径：重述',
-      '重述视图 · 按有效业务日期',
-      current.watermarks.asOf,
-      `流水水位：${current.watermarks.journalMaxId}`,
-      '日期更正：1 条',
+      '统计方式：重述视图·按有效业务日期',
+      '数据截至：',
+      '已计入日期更正 1 条',
       '生成时间：',
       '操作人：',
     ])
       assert.ok(first.includes(expected), expected);
-    assert.match(sheet.getCell(2, 1).text, /日期范围.*仓库.*商品.*方向.*类型/);
+    assert.ok(!first.includes('流水水位'), 'R1 F27：导出信息行不展示流水水位');
+    assert.ok(!first.includes(current.watermarks.asOf), 'R1 F27：不展示原始 asOf');
+    assert.doesNotMatch(first, /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+    const filters = sheet.getCell(2, 1).text;
+    assert.match(filters, /日期范围.*货主：全部货主.*仓库：名称或编码含.*商品：名称或编码含.*汇总维度：货主\+仓库\+商品.*变动情况：全部/);
+    assert.doesNotMatch(filters, /方向：|类型：|仓库选择/);
     const columns = listFields['report-stock-summary'];
     for (const [i, row] of current.items.entries()) {
       for (const key of ['inboundGrams', 'outboundGrams', 'netGrams'] as const)

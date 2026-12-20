@@ -1,14 +1,7 @@
 import type ExcelJS from 'exceljs';
-import {
-  agingBandLabels,
-  reportMovementLabels,
-  reportTypeLabels,
-  reportSelections,
-  listTime,
-  publicReportText,
-  type ReportView,
-  type ActiveReportKind,
-} from '@wms/contracts';
+import { listTime, publicReportText, type ReportView, type ActiveReportKind } from '@wms/contracts';
+import { reportCopy } from '../reports/copy.ts';
+import type { ReportScopeDescription } from './report-scope.ts';
 
 export const reportNames: Record<ActiveReportKind, string> = {
   'report-details': '出入库明细',
@@ -20,57 +13,36 @@ export const reportNames: Record<ActiveReportKind, string> = {
 export const REPORT_HEADER_ROW = 3;
 export interface ReportHeaderContext {
   kind: ActiveReportKind;
-  query: Record<string, string>;
+  /** F27：按报表 kind 从实际解析 query + 当前主数据名称生成的范围说明，不再拼接未解析原始 query。 */
+  scope: ReportScopeDescription;
   actor: string;
   generatedAt: string;
 }
-function labels(value: string | undefined, mapping: Record<string, string>): string {
-  return (
-    reportSelections(value)
-      .map((key) => mapping[key] ?? '未识别')
-      .join('、') || '全部'
-  );
-}
-export function reportFiltersText(query: Record<string, string>): string {
+
+/**
+ * F27：信息行只保留用户可理解的统计方式、可读数据截止时间（上海时间）、日期更正数量与生成信息；
+ * 删除原始 asOf 串、流水水位/内部序号。范围行按 kind 仅输出适用筛选，与页面/查询同源。
+ */
+export function reportInfoText(context: ReportHeaderContext, view: ReportView): string {
   return [
-    `日期范围：${query.fromDay} 至 ${query.toDay}`,
-    `仓库：${query.warehouse || '全部'}；仓库选择：${query.warehouseCodes || '全部'}`,
-    `商品：${query.product || '全部'}；商品编码：${query.productCode || '全部'}`,
-    `方向：${labels(query.movements ?? (query.movement === 'all' ? '' : query.movement), reportMovementLabels)}`,
-    `类型：${labels(query.types, reportTypeLabels)}`,
-    ...(query.groupBy
-      ? [
-          `分组：${
-            ({ product: '货主+仓库+商品', warehouse: '货主+仓库', owner: '货主' } as Record<string, string>)[
-              query.groupBy
-            ] ?? '未识别'
-          }`,
-        ]
+    reportNames[context.kind],
+    `统计方式：${view.basis === 'restated' ? reportCopy.restatedBasis : reportCopy.postedBasis}`,
+    `数据截至：${listTime(view.watermarks.asOf)}`,
+    ...(view.watermarks.dateCorrectionCount > 0
+      ? [`已计入日期更正 ${view.watermarks.dateCorrectionCount} 条`]
       : []),
-    ...(query.cutoffDay
-      ? [
-          `库龄截止日：${query.cutoffDay}；库龄分段：${agingBandLabels[query.band as keyof typeof agingBandLabels] ?? agingBandLabels.all}`,
-        ]
-      : []),
+    `生成时间：${listTime(context.generatedAt)}`,
+    `操作人：${context.actor}`,
   ].join('；');
 }
+
 export function writeReportHeader(
   sheet: ExcelJS.Worksheet,
   context: ReportHeaderContext,
   view: ReportView,
   columns: number,
 ): void {
-  const info = [
-    reportNames[context.kind],
-    `口径：${view.basis === 'restated' ? '重述' : '入账日'}`,
-    ...(view.basis === 'restated' ? ['重述视图 · 按有效业务日期'] : []),
-    `数据截至：${view.watermarks.asOf}`,
-    `流水水位：${view.watermarks.journalMaxId}`,
-    `日期更正：${view.watermarks.dateCorrectionCount} 条`,
-    `生成时间：${listTime(context.generatedAt)}`,
-    `操作人：${context.actor}`,
-  ].join('；');
-  for (const text of [info, reportFiltersText(context.query)]) {
+  for (const text of [reportInfoText(context, view), context.scope.text]) {
     const row = sheet.addRow([publicReportText(text)]);
     if (columns > 1) sheet.mergeCells(row.number, 1, row.number, columns);
     row.alignment = { wrapText: true, vertical: 'middle' };

@@ -169,7 +169,7 @@ export class XlsxWriter implements ExportWriter {
       from: { row: this.headerRow, column: 1 },
       to: { row: count + this.headerRow, column: this.config.fields.length },
     };
-    if (report) writeReconciliation(this.book, report);
+    if (report) writeReconciliation(this.book, report, this.config.kind);
     if (view) writeReportView(this.book, view);
     await Promise.race([this.book.commit(), this.completion]);
     if (this.failure) throw this.failure;

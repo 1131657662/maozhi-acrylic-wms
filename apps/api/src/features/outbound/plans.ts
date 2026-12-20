@@ -126,9 +126,25 @@ export async function editOutboundPlan(db: Database, id: string, input: unknown,
         id,
       ],
     );
-    for (const [index, line] of (command.plan.lines ?? []).entries()) {
-      const previous =
-        'id' in line ? before.lines.find((candidate) => candidate.id === line.id)! : before.lines[index]!;
+    const editedLines = command.plan.lines ?? [];
+    const usedPreviousIds = new Set<string>();
+    for (const [index, line] of editedLines.entries()) {
+      const previous = 'id' in line ? before.lines.find((candidate) => candidate.id === line.id) : before.lines[index];
+      if (!previous)
+        throw new AppError(
+          'PLAN_LINES_INVALID',
+          '要修改的明细行不存在或已被删除，请刷新单据后重试',
+          422,
+          { index, ...('id' in line ? { lineId: line.id } : {}) },
+        );
+      if (usedPreviousIds.has(previous.id))
+        throw new AppError(
+          'PLAN_LINES_INVALID',
+          '同一明细行不能在本次保存中重复提交',
+          422,
+          { index, lineId: previous.id },
+        );
+      usedPreviousIds.add(previous.id);
       const lineFields =
         line.customFields === undefined
           ? previous.customFields
