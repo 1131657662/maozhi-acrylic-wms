@@ -45,7 +45,8 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
     dataIndex: 'createdAt',
     width: 180,
     sorter: true,
-    render: (_, row) => listMinute(row.createdAt),
+    // 保留列自定义 render 仍是纯文本：真实截断时才用 antd Tooltip 展示全文（UI-CONSISTENCY T-02）。
+    render: (_, row) => <OverflowText text={listMinute(row.createdAt)} />,
   },
   { title: '包数', dataIndex: 'packages', sorter: true, width: 100, align: 'right' },
   {

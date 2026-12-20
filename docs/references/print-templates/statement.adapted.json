@@ -1,0 +1,1134 @@
+{
+  "schemaVersion": "b9-5-template-1",
+  "kind": "statement",
+  "name": "货主月单（B9 适配版，版本快照重印）",
+  "buttonKey": "statements.detail.reprint",
+  "sample": false,
+  "overlay": false,
+  "outputFormat": "pdf",
+  "datasetSource": "scripts/print/read-models.sql",
+  "fieldAliases": {
+    "实收重量（千克）": "实收重量千克",
+    "实收重量（吨）": "实收重量吨",
+    "实收重量（千克）合计": "实收重量千克合计",
+    "实收重量（吨）合计": "实收重量吨合计",
+    "实发重量（千克）": "实发重量千克",
+    "实发重量（吨）": "实发重量吨",
+    "实发重量（千克）合计": "实发重量千克合计",
+    "实发重量（吨）合计": "实发重量吨合计",
+    "单件重量（千克）": "单件重量千克",
+    "汇总重量（千克）": "汇总重量千克",
+    "汇总重量（吨）": "汇总重量吨",
+    "汇总重量（千克）合计": "汇总重量千克合计",
+    "汇总重量（吨）合计": "汇总重量吨合计",
+    "计划重量（吨）": "计划重量吨",
+    "计划重量（吨）合计": "计划重量吨合计",
+    "已确认实发重量（吨）": "已确认实发重量吨",
+    "已确认实发重量（吨）合计": "已确认实发重量吨合计",
+    "入库重量（吨）合计": "入库重量吨合计",
+    "出库重量（吨）合计": "出库重量吨合计",
+    "事实/更正类型": "事实更正类型"
+  },
+  "source": {
+    "kind": "b9-contract",
+    "note": "B9 月单头/明细/差额数据合同；无桌面来源 JSON；只读指定版本快照，不重算"
+  },
+  "assets": [],
+  "adaptations": [
+    "按 B9 月单信息/明细/差额数据合同重建；只读取指定版本快照，不联当前主数据、不重算",
+    "月单头显示货主、业务月份、版本号/状态、各项合计、更正原因、生成时间/人；打印信息/水印",
+    "明细列 15 项（含事实/更正类型、更正原因），差额区 13 项；列宽按 A4 横向重排；跨页固定表头",
+    "供 statements.detail.reprint 重印；原版/更正版分别为不同版本，差额区展示更正变化"
+  ],
+  "datasets": [
+    {
+      "dbCode": "WMS_PRINT_STATEMENT_HEADER",
+      "dbChName": "月单信息",
+      "sql": "SELECT `月单号`, `货主名称`, `业务月份`, `版本号`, `版本状态`, `入库包数合计`, `入库重量（吨）合计` AS `入库重量吨合计`, `出库包数合计`, `出库重量（吨）合计` AS `出库重量吨合计`, `更正原因`, `生成时间`, `生成人` FROM v_print_statement_header WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_STATEMENT_LINES",
+      "dbChName": "月单明细",
+      "sql": "SELECT `业务日期`, `方向`, `来源单号`, `趟次序号`, `车号`, `仓库显示名称`, `收货方名称`, `商品显示名称`, `规格型号`, `批号`, `等级`, `包数`, `吨数`, `事实/更正类型` AS `事实更正类型`, `更正原因` FROM v_print_statement_lines WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_STATEMENT_CHANGES",
+      "dbChName": "月单差额",
+      "sql": "SELECT `差额序号`, `差额类型`, `方向`, `来源单号`, `车号`, `业务日期`, `变更前包数`, `变更前吨数`, `变更后包数`, `变更后吨数`, `差额包数`, `差额吨数`, `更正原因` FROM v_print_statement_changes WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    },
+    {
+      "dbCode": "WMS_PRINT_PUBLIC",
+      "dbChName": "打印信息",
+      "sql": "SELECT `打印时间`, `打印人显示名`, `补打标记`, `补打次数`, `补打原因`, `水印文案`, `显示货主名称`, `显示收货方名称` FROM v_print_public WHERE snapshot_key = '${snapshot_key}' ORDER BY seq"
+    }
+  ],
+  "jimuReport": {
+    "cols": {
+      "0": {
+        "width": 12
+      },
+      "1": {
+        "width": 24
+      },
+      "2": {
+        "width": 24
+      },
+      "3": {
+        "width": 52
+      },
+      "4": {
+        "width": 78
+      },
+      "5": {
+        "width": 38
+      },
+      "6": {
+        "width": 50
+      },
+      "7": {
+        "width": 62
+      },
+      "8": {
+        "width": 62
+      },
+      "9": {
+        "width": 54
+      },
+      "10": {
+        "width": 52
+      },
+      "11": {
+        "width": 66
+      },
+      "12": {
+        "width": 38
+      },
+      "13": {
+        "width": 26
+      },
+      "14": {
+        "width": 62
+      },
+      "15": {
+        "width": 40
+      },
+      "len": 18
+    },
+    "rows": {
+      "0": {
+        "cells": {
+          "1": {
+            "text": "宁波市茂智物流有限公司",
+            "style": 0,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 32
+          }
+        },
+        "height": 32
+      },
+      "1": {
+        "cells": {
+          "1": {
+            "text": "货主月单",
+            "style": 1,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 30
+          }
+        },
+        "height": 30
+      },
+      "2": {
+        "cells": {
+          "1": {
+            "text": "月单号：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.月单号}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "业务月份：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.业务月份}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "3": {
+        "cells": {
+          "1": {
+            "text": "货主名称：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.货主名称}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "版本号：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.版本号}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "4": {
+        "cells": {
+          "1": {
+            "text": "版本状态：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.版本状态}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "入库包数合计：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.入库包数合计}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "5": {
+        "cells": {
+          "1": {
+            "text": "入库重量（吨）合计：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.入库重量吨合计}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "出库包数合计：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.出库包数合计}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "6": {
+        "cells": {
+          "1": {
+            "text": "出库重量（吨）合计：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.出库重量吨合计}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "更正原因：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.更正原因}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "7": {
+        "cells": {
+          "1": {
+            "text": "生成时间：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.生成时间}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "生成人：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_HEADER.生成人}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "8": {
+        "cells": {
+          "1": {
+            "text": "打印时间：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_PUBLIC.打印时间}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "9": {
+            "text": "打印人：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              2
+            ],
+            "height": 24
+          },
+          "12": {
+            "text": "#{WMS_PRINT_PUBLIC.打印人显示名}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "9": {
+        "cells": {
+          "1": {
+            "text": "补打信息：",
+            "style": 2,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              3
+            ],
+            "height": 24
+          },
+          "5": {
+            "text": "#{WMS_PRINT_PUBLIC.水印文案}",
+            "style": 4,
+            "fixedHead": 1,
+            "merge": [
+              0,
+              10
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "10": {
+        "cells": {},
+        "height": 8
+      },
+      "11": {
+        "cells": {
+          "1": {
+            "text": "趟次",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "2": {
+            "text": "方向",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "3": {
+            "text": "业务日期",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "4": {
+            "text": "来源单号",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "5": {
+            "text": "包数",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "6": {
+            "text": "车号",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "7": {
+            "text": "仓库显示名称",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "8": {
+            "text": "收货方",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "9": {
+            "text": "商品显示名称",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "10": {
+            "text": "规格型号",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "11": {
+            "text": "批号",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "12": {
+            "text": "等级",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "13": {
+            "text": "吨数",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "14": {
+            "text": "事实/更正类型",
+            "style": 15,
+            "fixedHead": 1
+          },
+          "15": {
+            "text": "更正原因",
+            "style": 15,
+            "fixedHead": 1
+          }
+        },
+        "height": 34
+      },
+      "12": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.趟次序号}",
+            "style": 13
+          },
+          "2": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.方向}",
+            "style": 13
+          },
+          "3": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.业务日期}",
+            "style": 13
+          },
+          "4": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.来源单号}",
+            "style": 13
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.包数}",
+            "style": 13
+          },
+          "6": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.车号}",
+            "style": 13
+          },
+          "7": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.仓库显示名称}",
+            "style": 13
+          },
+          "8": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.收货方名称}",
+            "style": 13
+          },
+          "9": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.商品显示名称}",
+            "style": 14
+          },
+          "10": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.规格型号}",
+            "style": 13
+          },
+          "11": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.批号}",
+            "style": 13
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.等级}",
+            "style": 13
+          },
+          "13": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.吨数}",
+            "style": 13
+          },
+          "14": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.事实更正类型}",
+            "style": 13
+          },
+          "15": {
+            "text": "#{WMS_PRINT_STATEMENT_LINES.更正原因}",
+            "style": 13
+          }
+        },
+        "height": 24
+      },
+      "13": {
+        "cells": {},
+        "height": 10
+      },
+      "14": {
+        "cells": {
+          "1": {
+            "text": "差额区（更正版）",
+            "style": 10,
+            "merge": [
+              0,
+              14
+            ],
+            "height": 24
+          }
+        },
+        "height": 24
+      },
+      "15": {
+        "cells": {
+          "1": {
+            "text": "序号",
+            "style": 15
+          },
+          "2": {
+            "text": "方向",
+            "style": 15
+          },
+          "3": {
+            "text": "业务日期",
+            "style": 15
+          },
+          "4": {
+            "text": "来源单号",
+            "style": 15
+          },
+          "5": {
+            "text": "差额包数",
+            "style": 15
+          },
+          "6": {
+            "text": "车号",
+            "style": 15
+          },
+          "7": {
+            "text": "变更前包数",
+            "style": 15
+          },
+          "8": {
+            "text": "变更前吨数",
+            "style": 15
+          },
+          "9": {
+            "text": "变更后包数",
+            "style": 15
+          },
+          "10": {
+            "text": "变更后吨数",
+            "style": 15
+          },
+          "11": {
+            "text": "差额吨数",
+            "style": 15
+          },
+          "12": {
+            "text": "差额类型",
+            "style": 15
+          },
+          "15": {
+            "text": "更正原因",
+            "style": 15
+          }
+        },
+        "height": 34
+      },
+      "16": {
+        "cells": {
+          "1": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.差额序号}",
+            "style": 13
+          },
+          "2": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.方向}",
+            "style": 13
+          },
+          "3": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.业务日期}",
+            "style": 13
+          },
+          "4": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.来源单号}",
+            "style": 13
+          },
+          "5": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.差额包数}",
+            "style": 13
+          },
+          "6": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.车号}",
+            "style": 13
+          },
+          "7": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.变更前包数}",
+            "style": 13
+          },
+          "8": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.变更前吨数}",
+            "style": 13
+          },
+          "9": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.变更后包数}",
+            "style": 13
+          },
+          "10": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.变更后吨数}",
+            "style": 13
+          },
+          "11": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.差额吨数}",
+            "style": 13
+          },
+          "12": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.差额类型}",
+            "style": 13
+          },
+          "15": {
+            "text": "#{WMS_PRINT_STATEMENT_CHANGES.更正原因}",
+            "style": 14
+          }
+        },
+        "height": 24
+      },
+      "len": 160
+    },
+    "merges": [
+      "B1:P1",
+      "B2:P2",
+      "B3:E3",
+      "F3:I3",
+      "J3:L3",
+      "M3:P3",
+      "B4:E4",
+      "F4:I4",
+      "J4:L4",
+      "M4:P4",
+      "B5:E5",
+      "F5:I5",
+      "J5:L5",
+      "M5:P5",
+      "B6:E6",
+      "F6:I6",
+      "J6:L6",
+      "M6:P6",
+      "B7:E7",
+      "F7:I7",
+      "J7:L7",
+      "M7:P7",
+      "B8:E8",
+      "F8:I8",
+      "J8:L8",
+      "M8:P8",
+      "B9:E9",
+      "F9:I9",
+      "J9:L9",
+      "M9:P9",
+      "B10:E10",
+      "F10:P10",
+      "B15:P15"
+    ],
+    "styles": [
+      {
+        "font": {
+          "size": 16,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 20,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11,
+          "bold": true
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 11
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 8,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 8,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      },
+      {
+        "font": {
+          "size": 9
+        },
+        "align": "left",
+        "valign": "middle",
+        "color": "#555555"
+      },
+      {
+        "font": {
+          "size": 11,
+          "bold": true
+        },
+        "align": "left",
+        "valign": "middle"
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 8
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6
+        },
+        "align": "left",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        }
+      },
+      {
+        "font": {
+          "size": 6,
+          "bold": true
+        },
+        "align": "center",
+        "valign": "middle",
+        "border": {
+          "top": [
+            "thin",
+            "#000"
+          ],
+          "left": [
+            "thin",
+            "#000"
+          ],
+          "bottom": [
+            "thin",
+            "#000"
+          ],
+          "right": [
+            "thin",
+            "#000"
+          ]
+        },
+        "bgcolor": "#eef3f8"
+      }
+    ],
+    "printConfig": {
+      "printCallBackUrl": "",
+      "footerLocation": "left",
+      "headerText": "",
+      "footerText": "",
+      "paginationLocation": "middle",
+      "fontsize": 28,
+      "paginationStart": 1,
+      "headerLocation": "left",
+      "watermarkText": "",
+      "marginX": 5,
+      "marginY": 5,
+      "layout": "portrait",
+      "paginationShow": false,
+      "headerFooterShow": false,
+      "paper": "A4",
+      "isBackend": false,
+      "rotationAngle": -45,
+      "width": 210,
+      "definition": 1,
+      "watermarkShow": false,
+      "watermarkColor": "#d5d5d5",
+      "printFootorFixBottom": false,
+      "height": 297
+    },
+    "fixedPrintHeadRows": [
+      {
+        "sri": 0,
+        "sci": 1,
+        "eri": 11,
+        "eci": 15
+      }
+    ],
+    "fixedPrintTailRows": [],
+    "background": false,
+    "querySetting": {
+      "izOpenQueryBar": false,
+      "izDefaultQuery": true
+    },
+    "imgList": []
+  }
+}

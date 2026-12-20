@@ -1,4 +1,4 @@
-import { Button, Checkbox, InputNumber, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd';
+import { Button, Checkbox, InputNumber, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined } from '@ant-design/icons';
 import {
   productIdentityFieldKeys,
@@ -7,6 +7,7 @@ import {
   type LineMeasureMode,
   type ProductBuiltinFieldKey,
 } from '@wms/contracts';
+import { HintIconButton } from '../../../components/HintIconButton';
 import { MasterSelect } from '../select';
 import { MAX_SEARCH_RESULT_FIELDS, measureModeOptions } from './options';
 import { ownerCapabilityCopy as copy } from './copy';
@@ -84,30 +85,26 @@ export function FieldSection({ draft, definitions, editable, patch }: FieldProps
           width: 110,
           render: (_: unknown, field: CapabilityFieldDraft, index: number) => (
             <Space size={4}>
-              <Tooltip title={copy.moveUp}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`${field.label} · ${copy.moveUp}`}
-                  icon={<ArrowUpOutlined />}
-                  disabled={!editable || index === 0}
-                  onClick={() =>
-                    patch((current) => ({ ...current, fields: moveFieldLocal(current.fields, index, -1) }))
-                  }
-                />
-              </Tooltip>
-              <Tooltip title={copy.moveDown}>
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`${field.label} · ${copy.moveDown}`}
-                  icon={<ArrowDownOutlined />}
-                  disabled={!editable || index === draft.fields.length - 1}
-                  onClick={() =>
-                    patch((current) => ({ ...current, fields: moveFieldLocal(current.fields, index, 1) }))
-                  }
-                />
-              </Tooltip>
+              <HintIconButton
+                type="text"
+                size="small"
+                aria-label={`${field.label} · ${copy.moveUp}`}
+                icon={<ArrowUpOutlined />}
+                disabled={!editable || index === 0}
+                onClick={() =>
+                  patch((current) => ({ ...current, fields: moveFieldLocal(current.fields, index, -1) }))
+                }
+              />
+              <HintIconButton
+                type="text"
+                size="small"
+                aria-label={`${field.label} · ${copy.moveDown}`}
+                icon={<ArrowDownOutlined />}
+                disabled={!editable || index === draft.fields.length - 1}
+                onClick={() =>
+                  patch((current) => ({ ...current, fields: moveFieldLocal(current.fields, index, 1) }))
+                }
+              />
             </Space>
           ),
         },
@@ -286,7 +283,7 @@ export function MeasureSection({
             title: '',
             width: 70,
             render: (_, _override, index) => (
-              <Button
+              <HintIconButton
                 type="text"
                 aria-label={copy.removeOverride}
                 icon={<DeleteOutlined />}

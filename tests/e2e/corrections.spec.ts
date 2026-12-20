@@ -32,10 +32,12 @@ for (const kind of ['inbound', 'outbound'] as const)
       const before = await db.get('SELECT packages,weight_tonnes FROM stock_aggregate WHERE product_code=?', [doc.productCode]);
       await page.goto(`/${kind}/${doc.id}`);
       const footer = page.getByTestId('document-bottom-actions');
-      const print = page.getByRole('button', { name: kind === 'inbound' ? /打\s*印/ : '打印送货单' });
-      await expect(print).toBeDisabled();
-      await print.locator('..').hover();
-      await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
+      // B9：详情页头是统一打印入口（不再有行内占位按钮）；未配置模板时 aria-disabled 并给出中文原因。
+      const print = page.getByTestId(kind === 'inbound' ? 'inbound-detail-print' : 'outbound-detail-print');
+      await expect(print).toHaveCount(1);
+      await expect(print).toHaveAttribute('aria-disabled', 'true');
+      await print.hover();
+      await expect(page.getByRole('tooltip')).toContainText('未配置打印模板');
       await expect(page.locator('button.ant-btn-primary:visible')).toHaveCount(0);
       if (kind === 'outbound') await openDetailMore(page);
       await footer.getByRole('button', { name: '数量更正' }).click();

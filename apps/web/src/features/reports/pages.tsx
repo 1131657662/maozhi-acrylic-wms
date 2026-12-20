@@ -39,6 +39,7 @@ import {
 import { ReportRelatedLinks } from './related-analysis';
 import { reportPageCopy } from './report-page-copy';
 import { previousMonthRange } from './date-presets';
+import { ReportTemplateExportTrigger, reportTemplateExportContext } from '../print/report-export';
 import { ReportNotices } from './report-notices';
 import { ReportAsOfNotice } from './report-as-of-notice';
 import { useReportState } from './use-report-state';
@@ -101,6 +102,17 @@ export function ReportDetails() {
         icon: <FileSearchOutlined />,
         layout: ReportShell,
         exportInHeader: true,
+        selectionActions: (selection) => (
+          <ReportTemplateExportTrigger
+            context={reportTemplateExportContext({
+              buttonKey: 'reports.details.template-export',
+              reportLabel: '出入库明细',
+              params: state.params,
+              data: query.data,
+              selection,
+            })}
+          />
+        ),
         columns: reportColumns<ReportDetailRow>('report-details', state.params),
         ownerBar: <ReportOwnerBar state={state} />,
         description: businessCopy.reportsDetailsBasis,
@@ -228,6 +240,17 @@ export function ReportStockSummary() {
         icon: <CalendarOutlined />,
         layout: ReportShell,
         exportInHeader: true,
+        selectionActions: (selection) => (
+          <ReportTemplateExportTrigger
+            context={reportTemplateExportContext({
+              buttonKey: 'reports.stock-summary.template-export',
+              reportLabel: '收发存汇总',
+              params: state.params,
+              data: query.data,
+              selection,
+            })}
+          />
+        ),
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
         description: reportPageCopy.stockSummaryBasis,
@@ -354,6 +377,17 @@ export function ReportAging() {
         icon: <DatabaseOutlined />,
         layout: ReportShell,
         exportInHeader: true,
+        selectionActions: (selection) => (
+          <ReportTemplateExportTrigger
+            context={reportTemplateExportContext({
+              buttonKey: 'reports.aging.template-export',
+              reportLabel: '库存库龄',
+              params: state.params,
+              data: query.data,
+              selection,
+            })}
+          />
+        ),
         columns,
         ownerBar: <ReportOwnerBar state={state} />,
         rowHref: (row: ReportAgingRow) => rowDrilldown('report-aging', state.params, row),

@@ -19,6 +19,8 @@ export default defineConfig({
   // Workspace contracts change with the app; do not freeze their exports in the vendor cache.
   mfsu: { exclude: ['@wms/contracts'] },
   esbuildMinifyIIFE: true,
+  // B9 打印合同包含十进制大整数（19 位报表 ID 校验）的字面量；压缩目标需允许 es2020 语法。
+  jsMinifierOptions: { target: ['chrome80', 'es2020'] },
   antd: {},
   layout: {
     locale: false,

@@ -203,6 +203,13 @@ for (const [width, height] of [
         .locator('.wb-vehicle-chip')
         .evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size);
       expect(chipRows).toBe(1);
+      // UI-CONSISTENCY S-08 例外：车辆 chips 横向滚动条按设计隐藏，不被全站细滚动条规则重新显示。
+      const chipScroll = await band.locator('.wb-vehicle-chips').evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { overflowX: style.overflowX, scrollbarWidth: style.scrollbarWidth };
+      });
+      expect(chipScroll.overflowX).toBe('auto');
+      expect(chipScroll.scrollbarWidth).toBe('none');
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       await expect(band.getByTestId('workbench-vehicles-all')).toContainText('95');
       await band.getByTestId('workbench-vehicles-all').click();

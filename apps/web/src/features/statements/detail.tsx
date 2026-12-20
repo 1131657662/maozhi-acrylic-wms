@@ -38,6 +38,7 @@ import { StatementCorrectionModal } from './correction-modal';
 import { StatementError, statementErrorMessage } from './error';
 import { usePrintStatement, useStatement } from './keys';
 import { StatementPrintModal } from './print';
+import { StatementReprintTrigger } from '../print/print-panel';
 import './statements.css';
 import '../../styles/p20-visual.css';
 
@@ -46,8 +47,8 @@ type DirectionFilter = 'all' | 'inbound' | 'outbound';
 export function StatementDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
   const admin = useIsAdmin();
+  const { message } = App.useApp();
   const query = useStatement(id);
   const print = usePrintStatement();
   const { owners } = useOwnerDirectory();
@@ -128,6 +129,8 @@ export function StatementDetailPage() {
           <Button
             type="primary"
             loading={print.isPending}
+            aria-label={t.reprint}
+            aria-busy={print.isPending}
             onClick={(event) => {
               printFocus.remember(event.currentTarget);
               void reprint();
@@ -135,6 +138,20 @@ export function StatementDetailPage() {
           >
             {t.reprint}
           </Button>
+          <StatementReprintTrigger
+            type="default"
+            testId="statement-reprint"
+            label="模板重印"
+            ariaLabel="模板重印"
+            target={{
+              id: detail.statementId,
+              version: detail.version,
+              statementNo: detail.statementNo,
+              ownerCode: detail.ownerCode,
+              ownerName: detail.ownerName,
+              targetLabel: `${detail.statementNo} V${detail.version}`,
+            }}
+          />
           {admin ? (
             <Tooltip title={ownerInactive ? t.correctionForm.ownerInactive : undefined}>
               <span>

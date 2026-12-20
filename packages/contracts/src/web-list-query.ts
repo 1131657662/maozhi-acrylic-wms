@@ -72,6 +72,8 @@ export const webInboundQuerySchema = z
     ...productReverse,
     ...ownerFilterFields,
     keyword: text,
+    /** UIC-3：入库单号独立包含匹配（仅 receipt_no，不匹配柜号）；UI 新查询不再生成 keyword。 */
+    documentNo: text,
     supplier: text,
     deliveryNo: text,
     vehicleNo: text,
@@ -107,6 +109,8 @@ export const webOutboundQuerySchema = z
     billType: outboundBillTypeSchema.optional(),
     ...ownerFilterFields,
     keyword: text,
+    /** UIC-3：出库单号独立包含匹配（仅 order_no，不匹配计划/趟次柜号）；UI 新查询不再生成 keyword。 */
+    documentNo: text,
     customer: text,
     quickStatus: z
       .enum(['pending', 'open', 'partially_shipped', 'confirmed', 'short_closed', 'voided', 'cancelled'])

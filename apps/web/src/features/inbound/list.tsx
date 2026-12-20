@@ -22,6 +22,9 @@ import { InboundPageTotals, InboundResultSummary, useInboundGuidance } from './l
 import { InboundPostingStatus, InboundStatusTabs } from './list-status';
 import { useReceipt } from './use-receipt';
 import { formatTime } from '../../lib/format-time';
+import { PrintPanelTrigger } from '../print/print-panel';
+import { printCopy } from '../print/copy';
+import { isDocumentPrintable } from '../print/options';
 
 const minute = (iso?: string | null) => (iso ? formatTime(iso).slice(0, 16) : '—');
 
@@ -158,6 +161,34 @@ export function InboundList() {
               description="该货主暂无入库单"
             />
           ),
+          selectionActions: (selection) => {
+            const known = selection.keys
+              .map((key) => query.data?.items.find((row) => row.id === String(key)))
+              .filter((row): row is WebInboundRow => Boolean(row));
+            const onlyOwner = known.length > 0 && known.every((row) => row.ownerCode === known[0]!.ownerCode);
+            const fallbackOwner = onlyOwner ? known[0] : undefined;
+            const documents = selection.keys.map((key) => {
+              const row = query.data?.items.find((item) => item.id === String(key));
+              if (row)
+                return {
+                  id: row.id,
+                  targetLabel: row.receiptNo,
+                  ownerCode: row.ownerCode,
+                  ownerName: row.ownerName,
+                  printable: isDocumentPrintable('inbound.list.print', row.status ?? '', row.postingState),
+                  reason: printCopy.panel.documentStatus,
+                };
+              return {
+                id: String(key),
+                targetLabel: selection.rows[String(key)]?.number ?? '',
+                ownerCode: fallbackOwner?.ownerCode ?? '',
+                ownerName: fallbackOwner?.ownerName ?? '',
+                printable: Boolean(fallbackOwner),
+                reason: printCopy.panel.selectionStale,
+              };
+            });
+            return <PrintPanelTrigger buttonKey="inbound.list.print" label="打印" testId="inbound-list-print" documents={documents} />;
+          },
           extra: (
             <Link to="/inbound/new">
               <DraftBadge kind="inbound">

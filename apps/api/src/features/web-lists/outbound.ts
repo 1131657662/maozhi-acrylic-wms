@@ -70,6 +70,8 @@ export function outboundPredicate(
     })`;
     parts.values.push(keyword, keyword, ...(tripContainerReady ? [keyword] : []));
   }
+  // UIC-3：documentNo 仅匹配出库单号（order_no），不匹配计划/趟次柜号；与其它条件 AND。
+  textFilter(parts, ['o.order_no'], query.documentNo);
   if (query.containerNo) {
     const containerNo = contains(query.containerNo);
     parts.sql += ` AND (o.container_no LIKE ? ESCAPE '!'${

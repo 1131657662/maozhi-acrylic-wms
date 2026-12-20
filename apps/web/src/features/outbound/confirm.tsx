@@ -12,6 +12,7 @@ import type { ActualLineInfo } from './bucket-picker';
 import { useShipments } from './use-shipments';
 import { ShipmentEntry } from './shipment-entry';
 import { OrderHeader, type OutboundDocument } from './object-header';
+import { BillingFeeEntry } from '../billing/fee-entry';
 import { objectCopy as copy } from './object-copy';
 import { OrderLookups, ShipmentMoreActions } from './object-sections';
 import { DocumentAudit } from '../inbound/receipt-audit';
@@ -172,6 +173,20 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           <Flex wrap gap="small" align="center">
             {shipments && !entry && !readOnly && confirmTripsReady && <Workbench order={order} prefill={prefill} />}
             <ReviewMarksEntry orderId={order.id} />
+            {['confirmed', 'short_closed'].includes(order.status) && !order.historyReadOnly && (
+              <BillingFeeEntry
+                testId="outbound-fee-entry"
+                seed={{
+                  ownerCode: order.ownerCode ?? '',
+                  warehouseCode: order.warehouseCode,
+                  occurredOn: order.effectiveBusinessDate ?? undefined,
+                  sourceType: 'outbound',
+                  sourceDocumentId: order.id,
+                  name: '出库附加费',
+                  reason: `来源出库单 ${order.orderNo}`,
+                }}
+              />
+            )}
             {editable && !entry && <Button onClick={() => void prefill()}>{text.prefill}</Button>}
             <ShipmentMoreActions order={order} readOnly={readOnly} data={shipments} />
             {!remaining && shipments && editable && !entry && (
@@ -231,7 +246,7 @@ export function Confirm({ order, readOnly }: { order: OutboundDocument; readOnly
           className="outbound-records-anchor"
           data-testid="shipment-records-anchor"
         >
-          {shipments && <ShipmentRecords data={shipments} />}
+          {shipments && <ShipmentRecords data={shipments} order={order} />}
         </div>
         {/* P8 B1 修复：趟次/历史/行余量折叠下移到发货记录之后，不再挤占首屏。 */}
         {!(

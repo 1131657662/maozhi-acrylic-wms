@@ -12,6 +12,7 @@ interface Props<Row> {
   filters: ReactNode;
   defaultBar?: ReactNode;
   exportAction?: ReactNode;
+  headerActions?: ReactNode;
   beforeResults?: ReactNode;
   results: ReactNode;
 }
@@ -89,6 +90,7 @@ function customLayoutProps<Row>(props: Props<Row>, action: ReactNode): BusinessL
     filters: props.filters,
     defaultBar: props.defaultBar,
     ownerBar: config.ownerBar,
+    headerActions: props.headerActions,
     beforeResults: props.beforeResults,
     chart: config.chart,
     afterResults: config.afterResults,
@@ -97,7 +99,7 @@ function customLayoutProps<Row>(props: Props<Row>, action: ReactNode): BusinessL
 }
 
 export function BusinessListFrame<Row>(props: Props<Row>) {
-  const { config, token, filters, defaultBar, beforeResults, results, exportAction } = props;
+  const { config, token, filters, defaultBar, beforeResults, results, exportAction, headerActions } = props;
   if (config.layout) {
     const Layout = config.layout;
     return <Layout {...customLayoutProps(props, exportAction)} />;
@@ -115,14 +117,33 @@ export function BusinessListFrame<Row>(props: Props<Row>) {
   );
   if (config.designShell)
     return (
-      <PageShell title={config.title} icon={config.icon} description={config.description} actions={exportAction}>
+      <PageShell
+        title={config.title}
+        icon={config.icon}
+        description={config.description}
+        actions={
+          <>
+            {headerActions}
+            {exportAction}
+          </>
+        }
+      >
         <div className="business-list" style={{ display: 'grid', gap: spacing[16] }}>
           {content}
         </div>
       </PageShell>
     );
   return (
-    <DefaultPage config={config} token={token} actions={exportAction}>
+    <DefaultPage
+      config={config}
+      token={token}
+      actions={
+        <>
+          {headerActions}
+          {exportAction}
+        </>
+      }
+    >
       {content}
     </DefaultPage>
   );

@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import type { OutboundDocument } from '../outbound/object-header';
 import { shipmentLines, useShipments } from '../outbound/use-shipments';
+import { PrintPanelTrigger } from '../print/print-panel';
 import { workListCopy as copy } from './copy';
 import { useWorkList } from './use-work-list';
 import { useSaveWorkList } from './use-save-work-list';
@@ -90,6 +91,24 @@ export function WorkListPanel({ order, readOnly }: { order: OutboundDocument; re
           <Tag>{copy.noAttempt}</Tag>
         )}
         {list?.session?.tripNo && <Tag>{copy.trip(list.session.tripNo)}</Tag>}
+        {!order.historyReadOnly && ['open', 'partially_shipped'].includes(order.status) && (
+          <PrintPanelTrigger
+            buttonKey="outbound.task.print"
+            label="打印拣货任务"
+            size="small"
+            testId="outbound-task-print"
+            placement="bottomLeft"
+            documents={[
+              {
+                id: order.id,
+                targetLabel: order.orderNo,
+                ownerCode: order.ownerCode ?? '',
+                ownerName: order.ownerName ?? '',
+                printable: true,
+              },
+            ]}
+          />
+        )}
         {list?.session && (
           <Tag color={writable && list.session.status === 'open' ? 'success' : 'default'}>
             {writable && list.session.status === 'open'

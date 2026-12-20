@@ -116,9 +116,9 @@ async function checkMenu(page: Page, state: (typeof states)[number]) {
     `/inbound/new?from=${receipts.get(state)}`,
   );
   await expect(menu.getByRole('menuitem', { name: '数量更正' })).toHaveCount(state === 'confirmed' ? 1 : 0);
-  await expect(menu.getByRole('button', { name: /打\s*印/ })).toBeDisabled();
-  await menu.getByLabel('打印：待接入积木报表').focus();
-  await expect(page.getByRole('tooltip')).toHaveText('待接入积木报表');
+  // B9：打印不再放行内占位，统一到页头「打印」（未选单据时为 aria-disabled + 中文原因）。
+  await expect(menu.getByRole('button', { name: /打\s*印/ })).toHaveCount(0);
+  await expect(page.getByTestId('inbound-list-print')).toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('heading', { name: '入库记录' }).click();
   await expect(menu).toBeHidden();
 }
@@ -194,13 +194,14 @@ async function firstScreen(row: Locator, width: number) {
 for (const width of [1440, 1280])
   test(`入库列表 ${width} 双宽和筛选分区`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 960 : 800 });
-    await page.goto(`/inbound?keyword=${prefix}`);
+    await page.goto(`/inbound?documentNo=${prefix}`);
     const row = rowFor(page, 'pending');
     await expect(row).toBeVisible();
     const quick = page.locator('form').first();
     await expect(quick.locator('label[title]:visible').filter({ hasText: /\S/ })).toHaveText([
       '登记时间',
-      '单号 / 柜号',
+      '入库单号',
+      '柜号',
       '货主',
       '车号',
     ]);
@@ -249,7 +250,6 @@ for (const width of [1440, 1280])
       '仓库',
       '商品编码',
       '匹配方式',
-      '柜号',
       '随货单号',
       '登记人',
     ]);

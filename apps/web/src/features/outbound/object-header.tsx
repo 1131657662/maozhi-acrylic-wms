@@ -6,6 +6,9 @@ import { DetailBackArrow } from '../../components/BusinessList/navigation';
 import { StatusNotice } from '../../components/StatusTag';
 import { outboundListCopy } from './list-copy';
 import { objectCopy as t, progressLabels } from './object-copy';
+import { PrintPanelTrigger } from '../print/print-panel';
+import { printCopy } from '../print/copy';
+import { isDocumentPrintable } from '../print/options';
 
 export type OutboundDocument = Detail & { historyReadOnly: boolean; createdBy: string | null };
 function Badge({ label, value, status }: { label: string; value: string; status: string }) {
@@ -63,6 +66,25 @@ export function OrderHeader({
               <Link className="object-template" to={`/outbound/${order.id}/edit`}>
                 编辑计划
               </Link>
+            )}
+            {!history && (
+              <PrintPanelTrigger
+                buttonKey="outbound.detail.print"
+                label="打印"
+                size="small"
+                testId="outbound-detail-print"
+                placement="bottomLeft"
+                documents={[
+                  {
+                    id: order.id,
+                    targetLabel: order.orderNo,
+                    ownerCode: order.ownerCode ?? '',
+                    ownerName: order.ownerName ?? '',
+                    printable: isDocumentPrintable('outbound.detail.print', status),
+                    reason: printCopy.panel.documentStatus,
+                  },
+                ]}
+              />
             )}
           </>
         )}

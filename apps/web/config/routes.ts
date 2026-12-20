@@ -22,6 +22,7 @@ export default [
   { path: '/cycle-counts/:id', name: '循环盘点详情', hideInMenu: true, component: './cycle-counts/detail' },
   { path: '/exceptions', name: '异常包台账', icon: 'warning', component: './exceptions/index' },
   { path: '/catalog', name: '条码目录', icon: 'barcode', component: './catalog/index' },
+  { path: '/print-config', name: '打印配置', icon: 'printer', component: './print-config/index' },
   { path: '/system/accounts', name: '账号管理', icon: 'user', component: './system/accounts' },
   { path: '/maintenance', name: '系统维护', icon: 'tool', component: './maintenance' },
   { path: '/messages', name: '消息中心', icon: 'bell', component: './messages', hideInMenu: true },
@@ -127,6 +128,30 @@ export default [
     name: '业务配置',
     icon: 'setting',
     component: './configuration/index',
+  },
+  {
+    path: '/billing/settlement',
+    name: '费用结算',
+    icon: 'calculator',
+    component: './billing/settlement',
+  },
+  {
+    path: '/billing/fees',
+    name: '附加费用',
+    icon: 'accountBook',
+    component: './billing/fees',
+  },
+  {
+    path: '/billing/invoices',
+    name: '费用单据',
+    icon: 'fileText',
+    component: './billing/invoices',
+  },
+  {
+    path: '/billing/settings',
+    name: '计费设置',
+    icon: 'setting',
+    component: './billing/settings',
   },
   {
     path: '/*',

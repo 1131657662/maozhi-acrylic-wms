@@ -6,6 +6,7 @@ import { Alert, Breadcrumb, Button, Result, Skeleton, Space, Tag, theme } from '
 import { tonnes, webStockQueryListSchema } from '@wms/contracts';
 import { ApiError, request } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
+import { HintIconButton } from '../../components/HintIconButton';
 import { Card, SectionTitle } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
 import { masterDataKeys } from '../master-data/keys';
@@ -165,7 +166,7 @@ export function ProductDetailPage() {
           >
             {stockDetailCopy.exportProduct}
           </Button>
-          <Button
+          <HintIconButton
             icon={<ReloadOutlined />}
             loading={query.isFetching}
             onClick={() => void query.refetch()}

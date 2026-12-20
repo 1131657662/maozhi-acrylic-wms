@@ -180,6 +180,12 @@ test('U06 两行合计、双宽定位只导航，同页入账刷新详情和本�
 test('U06 历史单只读，空明细与缺失字段按对象页规则显示', async ({ page }) => {
   const db = e2eDatabase(),
     id = randomUUID();
+  const writes: string[] = [];
+  page.on('request', (req) => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method())) {
+      writes.push(req.method() + ' ' + new URL(req.url()).pathname);
+    }
+  });
   try {
     await db.run(
       `INSERT INTO inbound_receipts(id,receipt_no,status,posting_state,owner_code,legacy_supplier_code,warehouse_code,created_by,created_at)
@@ -189,7 +195,30 @@ test('U06 历史单只读，空明细与缺失字段按对象页规则显示', a
     await page.goto(`/inbound/${id}`);
     await expect(page.getByText('历史单据 · 仅供查阅', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /核对并确认|更正|作废|撤销/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /打\s*印/ })).toHaveCount(0);
+    // B9 + U06：历史单保留全页唯一可聚焦的禁用打印入口（不隐藏、非原生 disabled），
+    // 用外层 Tooltip + aria-disabled 说明「单据状态不允许打印」；悬停/聚焦/点击/键盘均不得打开打印面板或发写请求。
+    const print = page.getByRole('button', { name: /打\s*印/ });
+    await expect(print).toHaveCount(1);
+    await expect(print).toBeVisible();
+    await expect(print).toHaveAttribute('aria-disabled', 'true');
+    await expect(print).toHaveAttribute('aria-expanded', 'false');
+    await expect(print).toHaveClass(/wms-print-trigger-disabled/);
+    expect(await print.evaluate((el) => (el as HTMLButtonElement).disabled)).toBe(false);
+    // aria-disabled 会让 Playwright 常规 click 因 element is not enabled 拒绝；直接在按钮上触发 DOM click
+    // 验证即使事件到达 onClick 处理器也会被 disabled 拦截，不打开面板、不发任务请求。
+    await print.evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(page.getByTestId('print-panel')).toHaveCount(0);
+    await expect(print).toHaveAttribute('aria-expanded', 'false');
+    await print.hover();
+    await expect(page.getByRole('tooltip')).toContainText('单据状态不允许打印');
+    await expect(page.getByTestId('print-panel')).toHaveCount(0);
+    await print.focus();
+    await expect(page.getByRole('tooltip')).toContainText('单据状态不允许打印');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('print-panel')).toHaveCount(0);
+    await expect(print).toHaveAttribute('aria-expanded', 'false');
+    expect(writes).toEqual([]);
     await expect(page.getByText('当前状态无可执行操作')).toBeVisible();
     const table = page.getByRole('table', { name: '商品明细' });
     await expect(table.getByText('无明细行')).toBeVisible();

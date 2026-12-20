@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  AccountBookOutlined,
   AppstoreOutlined,
   BarChartOutlined,
   DatabaseOutlined,
@@ -16,7 +17,7 @@ export interface SidebarGroup {
 }
 
 /**
- * Fixed six-group navigation (WEB_UX_SPEC §1.1 / P12D-13).
+ * Fixed seven-group navigation (WEB_UX_SPEC §1.1 / §14.21 / P12D-13).
  * Group order, names, item order and icons are part of the shell spec; the group icon is shown only
  * in the 64px collapsed rail. Expanded group titles stay text-only.
  */
@@ -33,6 +34,12 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     name: '库存',
     icon: <DatabaseOutlined aria-hidden />,
     paths: ['/stock', '/stock/query', '/stock/as-of', '/stocktakes', '/cycle-counts', '/exceptions'],
+  },
+  {
+    key: 'group-billing',
+    name: '费用管理',
+    icon: <AccountBookOutlined aria-hidden />,
+    paths: ['/billing/settlement', '/billing/fees', '/billing/invoices', '/billing/settings'],
   },
   {
     key: 'group-reports',
@@ -52,7 +59,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     key: 'group-master',
     name: '资料与配置',
     icon: <ProfileOutlined aria-hidden />,
-    paths: ['/master-data', '/configuration', '/catalog'],
+    paths: ['/master-data', '/configuration', '/catalog', '/print-config'],
   },
   {
     key: 'group-system',

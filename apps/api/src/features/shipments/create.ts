@@ -8,6 +8,7 @@ import {
 import type { Database } from '../../db/mysql.ts';
 import type { Actor } from '../../shared/audit.ts';
 import { audit } from '../../shared/audit.ts';
+import { AppError } from '../../shared/errors.ts';
 import { lockPlan, checkRevision } from '../../shared/command.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { createOperation, lockInventoryWriter } from '../inventory/operation.ts';
@@ -85,6 +86,13 @@ async function postShipment(
   const requestedContainer = input.containerNo === undefined ? undefined : normalizeContainerNo(input.containerNo);
   assertTripContainerWritable(requestedContainer ?? null, containerReady);
   const trip = await resolveConfirmTrip(tx, before, input.tripId, input.vehicleNo, actor);
+  // 064 的柜型列建立在 061（outbound_trips/container_no）之上；旧库未到 061 时不得 SHOW COLUMNS 缺表。
+  const containerTypeReady =
+    containerReady && Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
+  const effectiveContainer = requestedContainer === undefined ? trip?.containerNo ?? null : requestedContainer;
+  if (containerTypeReady && effectiveContainer != null && !input.containerType)
+    throw new AppError('TRIP_CONTAINER_TYPE_REQUIRED', '本趟有实际柜号，确认出库前必须选择实际柜型（大柜或小柜）', 422);
+  const effectiveContainerType = containerTypeReady && effectiveContainer != null ? input.containerType ?? null : null;
   const vehicleNo = input.vehicleNo ?? trip?.vehicleNo ?? before.vehicleNo;
   if (trip) await assertTripPendingResolved(tx, trip.id, lines);
   const operation = await createOperation(tx, 'outbound.confirm', before.id, '确认本次发货', actor);
@@ -106,7 +114,8 @@ async function postShipment(
   });
   if (trip) {
     await recordConfirmedTripLines(tx, trip.id, before.id, lines, actor);
-    await finishTrip(tx, trip, vehicleNo, date.businessDate, actor, requestedContainer, containerReady);
+    await finishTrip(tx, trip, vehicleNo, date.businessDate, actor, effectiveContainer, containerReady,
+      effectiveContainerType, containerTypeReady);
   }
   await settleStatus(tx, before.id);
   const after = await getOrder(tx, before.id);

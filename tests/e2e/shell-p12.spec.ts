@@ -16,7 +16,7 @@ const popupFor = (page: Page, name: string) =>
   page
     .locator('.ant-menu-submenu-popup:visible')
     .filter({ has: page.locator('.sidebar-popup-title', { hasText: name }) });
-const groupNames = ['总览', '出入库作业', '库存', '报表分析', '资料与配置', '系统管理'] as const;
+const groupNames = ['总览', '出入库作业', '库存', '费用管理', '报表分析', '资料与配置', '系统管理'] as const;
 const operatorPassword = 'Operator-shell-p12-password';
 
 test.beforeAll(async () => {
@@ -34,7 +34,7 @@ async function openGroups(page: Page): Promise<string[]> {
     .evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim() ?? ''));
 }
 
-/** 展开态只显示文字组标题；折叠态才给六组图标。 */
+/** 展开态只显示文字组标题；折叠态才给七组图标。 */
 async function expectExpanded(page: Page) {
   await expect(side(page)).toHaveCSS('width', '208px');
   await expect(menu(page).locator('a')).toHaveCount(2);
@@ -45,24 +45,24 @@ async function expectExpanded(page: Page) {
   );
 }
 
-test('P12-6 展开 208：六组文字标题、无记忆只展开当前组、23 项与系统管理 3 项', async ({ page }) => {
+test('P12-6 展开 208：七组文字标题、无记忆只展开当前组、28 项与系统管理 3 项', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/inbound');
   await expectExpanded(page);
   await expect(menu(page).getByRole('link', { name: '入库记录', exact: true })).toBeVisible();
   expect(await openGroups(page)).toEqual(['出入库作业']);
-  // 其他组默认收起，但组内 23 个入口仍在 DOM，不新增组/第三级。
+  // 其他组默认收起，但组内 28 个入口仍在 DOM，不新增组/第三级。
   await expect(menu(page).getByRole('link', { name: '操作记录', exact: true })).toBeHidden();
   await groupTitle(page, '系统管理').click();
   expect(await openGroups(page)).toEqual(['出入库作业', '系统管理']);
   await expect(menu(page).getByRole('link', { name: '操作记录', exact: true })).toBeVisible();
   await expect(menu(page).getByRole('link', { name: '账号管理', exact: true })).toBeVisible();
   await expect(menu(page).getByRole('link', { name: '系统维护', exact: true })).toBeVisible();
-  for (const name of ['总览', '库存', '报表分析', '资料与配置'] as const) await groupTitle(page, name).click();
-  await expect(menu(page).locator('a')).toHaveCount(23);
-  await expect(side(page).locator('.ant-menu-submenu')).toHaveCount(6);
-  // P22：展开态 23 项各有语义图标，分组标题仍纯文字；盘点差异用 DiffOutlined 区分盘点类入口。
-  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+  for (const name of ['总览', '库存', '费用管理', '报表分析', '资料与配置'] as const) await groupTitle(page, name).click();
+  await expect(menu(page).locator('a')).toHaveCount(28);
+  await expect(side(page).locator('.ant-menu-submenu')).toHaveCount(7);
+  // P22/B9/计费：展开态 28 项各有语义图标，分组标题仍纯文字；盘点差异用 DiffOutlined 区分盘点类入口。
+  await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(28);
   await expect(side(page).locator('.sidebar-group-title .sidebar-item-icon')).toHaveCount(0);
   await expect(menu(page).locator('a .sidebar-item-icon').first()).toHaveAttribute('aria-hidden', 'true');
   await expect(menu(page).locator('a').first().locator('.sidebar-item-icon .anticon-appstore')).toHaveCount(1);
@@ -74,17 +74,17 @@ test('P12-6 展开 208：六组文字标题、无记忆只展开当前组、23 �
   await expect(header(page).getByRole('button', { name: /新建|搜索/ })).toHaveCount(0);
 });
 
-test('P12-6 折叠 64：六组图标、hover/focus/click/键盘浮层、active 与跳转', async ({ page }) => {
+test('P12-6 折叠 64：七组图标、hover/focus/click/键盘浮层、active 与跳转', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/audit');
   await expect(side(page)).toHaveCSS('width', '208px');
   await toggle(page).click();
   await expect(side(page)).toHaveCSS('width', '64px');
   await expect(page.getByTestId('sidebar-scroll-hint')).toHaveCount(0);
-  // 不是 23 个选项图标墙：64px 只有六个分组图标。
-  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
+  // 不是 28 个选项图标墙：64px 只有七个分组图标。
+  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(7);
   await expect(side(page).locator('.ant-menu a:visible')).toHaveCount(0);
-  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(7);
   const selected = side(page).locator('.ant-menu-submenu-selected > .ant-menu-submenu-title');
   await expect(selected).toHaveCount(1);
   await expect(selected).toContainText('系统管理');
@@ -229,7 +229,7 @@ test('P12-6 topbar 环境标识与面包屑带业务组', async ({ page }) => {
   await page.keyboard.press('Escape');
 });
 
-test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async ({ page }) => {
+test('P12-6 1440/1280：无整页横滚、不遮 footer、七组可达', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/inbound');
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible({
@@ -237,9 +237,9 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
   });
   const hint = page.getByTestId('sidebar-scroll-hint');
   await expect(hint).toHaveCount(0);
-  // 六组全展开后 23 项在 1440×960 / 1280×800 都超出菜单区，由菜单区独立滚动。
-  for (const name of ['总览', '库存', '报表分析', '资料与配置', '系统管理'] as const) await groupTitle(page, name).click();
-  await expect(menu(page).locator('a')).toHaveCount(23);
+  // 七组全展开后 28 项在 1440×960 / 1280×800 都超出菜单区，由菜单区独立滚动。
+  for (const name of ['总览', '库存', '费用管理', '报表分析', '资料与配置', '系统管理'] as const) await groupTitle(page, name).click();
+  await expect(menu(page).locator('a')).toHaveCount(28);
   await expect(hint).toBeVisible();
   for (const [width, height] of [
     [1440, 960],
@@ -249,8 +249,8 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
     await expect(side(page)).toHaveCSS('width', '208px');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(header(page).getByTestId('shell-environment')).toBeVisible();
-    await expect(side(page).locator('.sidebar-group-title')).toHaveCount(6);
-    await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(23);
+    await expect(side(page).locator('.sidebar-group-title')).toHaveCount(7);
+    await expect(menu(page).locator('a .sidebar-item-icon')).toHaveCount(28);
     await expect(hint).toBeVisible();
     await expect(hint).toHaveText('滚动查看');
     const footer = (await side(page).locator('.ant-pro-sider-footer').boundingBox())!;
@@ -287,12 +287,12 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、六组可达', async (
   }
 });
 
-test('P12-6 折叠态无 23 项图标墙且浮层选项可读', async ({ page }) => {
+test('P12-6 折叠态无 28 项图标墙且浮层选项可读', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/inbound');
   await toggle(page).click();
   const rail = side(page).locator('.ant-pro-base-menu-vertical-item-icon');
-  await expect(rail).toHaveCount(6);
+  await expect(rail).toHaveCount(7);
   await page.waitForTimeout(500);
   await page.screenshot({ path: '.local/evidence/p12-shell/collapsed-no-popup-1440.png', animations: 'disabled' });
   const labels: Locator[] = groupNames.map((name) => groupTitle(page, name));

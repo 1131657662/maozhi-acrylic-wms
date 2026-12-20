@@ -28,6 +28,7 @@ export function conditions(
   }
   const keys = inbound
     ? [
+        'documentNo',
         'keyword',
         'owner',
         'vehicleNo',
@@ -44,6 +45,7 @@ export function conditions(
         'createdBy',
       ]
     : [
+        'documentNo',
         'keyword',
         'customer',
         'owner',
@@ -61,7 +63,8 @@ export function conditions(
     const value = params[key];
     if (value === undefined || (!value.trim() && key !== 'status')) continue;
     let label = text.fields[key] ?? text.rawStatus;
-    if (key === 'keyword') label = inbound ? text.inboundKeyword : text.outboundKeyword;
+    if (key === 'keyword') label = text.keywordChip;
+    if (key === 'documentNo') label = inbound ? text.inboundDocumentNo : text.outboundDocumentNo;
     if (key === 'createdBy') label = inbound ? text.inboundCreator : text.outboundCreator;
     if (inbound && (key === 'status' || key === 'statusMissing')) label = text.rawStatus;
     const product = key === 'productCodes';

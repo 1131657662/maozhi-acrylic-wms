@@ -1,9 +1,13 @@
-import { Button, Table, Tag, Typography } from 'antd';
+import { Button, Space, Table, Tag, Typography } from 'antd';
 import { tripStatusLabels, type Trip } from '@wms/contracts';
 import { formatTime } from '../../../lib/format-time';
 import { dispatchAnchor } from '../list-copy';
+import type { OutboundDocument } from '../object-header';
+import { PrintPanelTrigger } from '../../print/print-panel';
+import { printCopy } from '../../print/copy';
 import { p51Copy as text, P51_UI } from './copy';
 import { tripDateCopy } from './trip-date-copy';
+import { BillingFeeEntry } from '../../billing/fee-entry';
 
 const statusColor: Record<Trip['status'], string> = {
   loading: 'processing',
@@ -14,9 +18,11 @@ const statusColor: Record<Trip['status'], string> = {
 
 export function TripHistory({
   trips,
+  order,
   onCorrectDate,
 }: {
   trips: Trip[];
+  order: OutboundDocument;
   onCorrectDate?: (trip: Trip) => void;
 }) {
   if (!trips.length) return null;
@@ -67,21 +73,56 @@ export function TripHistory({
                 </Typography.Text>
               ),
           },
-          ...(onCorrectDate
-            ? [
-                {
-                  title: text.actions,
-                  key: 'actions',
-                  width: 150,
-                  render: (_: unknown, trip: Trip) =>
-                    trip.status === 'confirmed' ? (
-                      <Button type="link" size="small" onClick={() => onCorrectDate(trip)}>
-                        {tripDateCopy.edit}
-                      </Button>
-                    ) : null,
-                },
-              ]
-            : []),
+          {
+            title: text.actions,
+            key: 'actions',
+            width: 240,
+            render: (_, trip: Trip) => (
+              <Space size={4}>
+                {trip.status === 'confirmed' && !order.historyReadOnly && order.ownerCode && (
+                  <BillingFeeEntry
+                    testId={`trip-fee-entry-${trip.id}`}
+                    seed={{
+                      ownerCode: order.ownerCode,
+                      warehouseCode: order.warehouseCode,
+                      occurredOn: trip.businessDate ?? order.effectiveBusinessDate ?? undefined,
+                      sourceType: 'outbound_trip',
+                      sourceDocumentId: order.id,
+                      sourceTripId: trip.id,
+                      name: '出库趟次附加费',
+                      reason: `来源出库单 ${order.orderNo} 第${trip.tripNo}趟`,
+                    }}
+                  />
+                )}
+                <PrintPanelTrigger
+                  buttonKey="outbound.trip.delivery-note.print"
+                  label="打印本次送货单"
+                  size="small"
+                  testId={`trip-print-${trip.id}`}
+                  placement="bottomLeft"
+                  tripId={trip.id}
+                  documents={[
+                    {
+                      id: order.id,
+                      targetLabel: `${order.orderNo} 第${trip.tripNo}趟`,
+                      ownerCode: order.ownerCode ?? '',
+                      ownerName: order.ownerName ?? '',
+                      printable: trip.status === 'confirmed' && !order.historyReadOnly,
+                      reason:
+                        trip.status === 'confirmed'
+                          ? printCopy.panel.documentStatus
+                          : printCopy.panel.tripNotConfirmed,
+                    },
+                  ]}
+                />
+                {onCorrectDate && trip.status === 'confirmed' && (
+                  <Button type="link" size="small" onClick={() => onCorrectDate(trip)}>
+                    {tripDateCopy.edit}
+                  </Button>
+                )}
+              </Space>
+            ),
+          },
         ]}
       />
     </section>

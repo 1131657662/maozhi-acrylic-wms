@@ -39,6 +39,9 @@ import { outboundKeys } from './keys';
 import { shipmentLines, shipmentTotals } from './use-shipments';
 import { formatTime } from '../../lib/format-time';
 import { OutboundTripsBlock, outboundTripDisplay } from './trip-summary';
+import { PrintPanelTrigger } from '../print/print-panel';
+import { printCopy } from '../print/copy';
+import { isDocumentPrintable } from '../print/options';
 
 const NO_ROWS: WebOutboundRow[] = [];
 const minute = (iso?: string | null) => (iso ? formatTime(iso).slice(0, 16) : '—');
@@ -295,6 +298,38 @@ export function OrderList() {
             ),
           },
           emptyText: <OwnerEmpty state={state} description="该货主暂无出库单" />,
+          selectionActions: (selection) => {
+            const known = selection.keys
+              .map((key) => query.data?.items.find((row) => row.id === String(key)))
+              .filter((row): row is WebOutboundRow => Boolean(row));
+            const onlyOwner = known.length > 0 && known.every((row) => row.ownerCode === known[0]!.ownerCode);
+            const fallbackOwner = onlyOwner ? known[0] : undefined;
+            const documents = selection.keys.map((key) => {
+              const row = query.data?.items.find((item) => item.id === String(key));
+              if (row) {
+                const printable = !row.historyReadOnly && isDocumentPrintable('outbound.list.print', row.status);
+                return {
+                  id: row.id,
+                  targetLabel: row.orderNo,
+                  ownerCode: row.ownerCode,
+                  ownerName: row.ownerName,
+                  printable,
+                  reason: row.historyReadOnly ? printCopy.panel.outboundPaperOnly : printCopy.panel.documentStatus,
+                };
+              }
+              return {
+                id: String(key),
+                targetLabel: selection.rows[String(key)]?.number ?? '',
+                ownerCode: fallbackOwner?.ownerCode ?? '',
+                ownerName: fallbackOwner?.ownerName ?? '',
+                printable: Boolean(fallbackOwner),
+                reason: printCopy.panel.selectionStale,
+              };
+            });
+            return (
+              <PrintPanelTrigger buttonKey="outbound.list.print" label="打印" testId="outbound-list-print" documents={documents} />
+            );
+          },
           extra: (
             <Link to="/outbound/new">
               <DraftBadge kind="outbound">

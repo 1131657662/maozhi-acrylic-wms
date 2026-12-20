@@ -109,6 +109,69 @@ for (const { kind, key, query } of samples) {
   });
 }
 
+test('表格滚动容器运行时为 6px/token 细滚动条（不被 antd 继承的 scrollbar-color 覆盖）', async ({ page }) => {
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes('/api/v1/web/lists/inbound?') && response.ok()),
+    page.goto('/inbound'),
+  ]);
+  const body = page.getByTestId('inbound-list').locator('.ant-table-body');
+  await expect(body).toBeVisible();
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const metrics = await body.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        scrollbarColor: style.scrollbarColor,
+        scrollbarWidth: style.scrollbarWidth,
+        vbar: element.offsetWidth - element.clientWidth,
+        hbar: element.offsetHeight - element.clientHeight,
+        verticalOverflow: element.scrollHeight > element.clientHeight,
+        horizontalOverflow: element.scrollWidth > element.clientWidth,
+        webkitWidth: getComputedStyle(element, '::-webkit-scrollbar').width,
+        webkitHeight: getComputedStyle(element, '::-webkit-scrollbar').height,
+        thumb: getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor,
+        track: getComputedStyle(element, '::-webkit-scrollbar-track').backgroundColor,
+        thumbRadius: getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius,
+      };
+    });
+    expect(metrics.verticalOverflow).toBe(true);
+    expect(metrics.horizontalOverflow).toBe(true);
+    // antd 在 .ant-table 上声明可继承 scrollbar-color，Chrome 121+ 会因此忽略 ::-webkit-scrollbar；
+    // 共享入口已在 Chromium 作用域复位为 auto，运行时计算值必须为 auto 而不是 antd 的 rgba(...)。
+    expect(metrics.scrollbarColor).toBe('auto');
+    expect(metrics.scrollbarWidth).toBe('auto');
+    expect(metrics.webkitWidth).toBe('6px');
+    expect(metrics.webkitHeight).toBe('6px');
+    expect(metrics.thumb).toBe('rgb(216, 224, 229)');
+    expect(metrics.track).toBe('rgba(0, 0, 0, 0)');
+    expect(metrics.thumbRadius).toBe('8px');
+    // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
+    if (metrics.vbar > 0) expect(metrics.vbar).toBe(6);
+    if (metrics.hbar > 0) expect(metrics.hbar).toBe(6);
+    console.log(`SCROLLBAR_TABLE ${JSON.stringify({ width, height, ...metrics })}`);
+  }
+});
+
+test('库存概览刷新为纯图标按钮：Tooltip 与可访问名称一致，focus 显示、Esc 关闭', async ({ page }) => {
+  await page.goto('/stock');
+  await expect(page.getByTestId('stock-overview')).toBeVisible();
+  const refresh = page.getByRole('button', { name: '刷新', exact: true });
+  await expect(refresh).toBeVisible();
+  expect(await refresh.getAttribute('title')).toBeNull();
+  const tooltip = page.getByRole('tooltip');
+  await refresh.hover();
+  await expect(tooltip).toHaveText('刷新');
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  await refresh.focus();
+  await expect(tooltip).toHaveText('刷新');
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toHaveCount(0);
+});
+
 test('图标操作可用鼠标与键盘读取同一说明', async ({ page }, info) => {
   await page.goto('/inbound/new');
   await expect(page.getByText(/预计单号 RK-/)).toBeVisible();

@@ -1,5 +1,4 @@
-import { PrinterOutlined } from '@ant-design/icons';
-import { Button, Tooltip, theme } from 'antd';
+import { theme } from 'antd';
 import type { BusinessListLayoutProps } from '../../components/BusinessList/layout';
 import { PageShell } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
@@ -12,6 +11,7 @@ export function ReportShell({
   icon,
   description,
   actions,
+  headerActions,
   filters,
   defaultBar,
   ownerBar,
@@ -40,11 +40,7 @@ export function ReportShell({
             flexShrink: 0,
           }}
         >
-          <Tooltip trigger={['hover', 'focus']} title={businessCopy.reportsPrintUnavailable}>
-            <span tabIndex={0}>
-              <Button aria-label={businessCopy.reportsPrintUnavailable} disabled icon={<PrinterOutlined />} />
-            </span>
-          </Tooltip>
+          {headerActions}
           {actions}
         </div>
       }

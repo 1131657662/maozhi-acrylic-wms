@@ -11,6 +11,10 @@
     {
       "text": "待接入积木报表",
       "reason": "UX_STANDARDS §11.6 规定的打印占位统一 tooltip，属明确例外"
+    },
+    {
+      "text": "数据与字段说明",
+      "reason": "B9 打印配置页页头抽屉固定名称（PRINT_SPEC §10.5 / PRINT_B9_ACCEPTANCE §4），属已批准业务名称"
     }
   ],
   "files": [

@@ -24,7 +24,11 @@ test('B6g-2 车辆 q 联想只含启用项，键盘选择回填车牌并允许�
   }
   await page.goto('/outbound/new');
   const input = page.getByLabel('车号', { exact: true });
-  const response = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === marker.toLowerCase());
+  const response = page.waitForResponse((r) => {
+    const url = new URL(r.url());
+    // 车牌输入另有 match=exact 的即时提示查询；此处等待防抖后的候选列表（status=active）。
+    return url.searchParams.get('q') === marker.toLowerCase() && url.searchParams.get('status') === 'active';
+  });
   await input.fill(marker.toLowerCase());
   expect(new URL((await response).url()).searchParams.get('status')).toBe('active');
   await expect(searchOptions(page)).toHaveCount(1);
@@ -57,7 +61,11 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
   });
   await page.goto('/outbound/new');
   const input = page.getByLabel('车号', { exact: true });
-  await page.clock.install();
+  // 防抖边界按精确假时钟验证：install 后时钟仍会随真实耗时流动，须 pauseAt 冻结，
+  // 否则前两个 fill 之间在主机繁忙时耗掉 >300ms 会让首字符 '8' 的定时器先行触发。
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
   await input.fill('8');
   await page.clock.runFor(100);
   await input.fill('80807');
@@ -69,6 +77,7 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
   await expect(searchPopup(page)).not.toContainText('没有匹配的车辆');
   release();
   await page.clock.runFor(100);
+  await page.clock.resume();
   await expect(searchPopup(page)).toContainText('没有匹配的车辆，换个关键词试试');
   await expect(searchPopup(page).getByRole('status', { name: '正在搜索' })).toHaveCount(0);
 });

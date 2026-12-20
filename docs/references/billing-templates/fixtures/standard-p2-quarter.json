@@ -1,0 +1,918 @@
+{
+  "schemaVersion": "billing-check-frozen-invoice@1.0.0",
+  "meta": {
+    "invoiceNo": "DEMO-BILL-2027Q1-0001",
+    "versionLabel": "V1",
+    "versionKind": "original",
+    "originalInvoiceNo": null,
+    "correctionReason": null,
+    "ownerName": "示例货主甲（合成）",
+    "currency": "CNY",
+    "periodFrom": "2027-01",
+    "periodTo": "2027-03",
+    "issuedDate": "2027-04-05",
+    "roundingDigits": 2,
+    "templateKey": "billing-check-standard-monthly",
+    "templateVersion": "1.0.0"
+  },
+  "groups": [
+    {
+      "month": "2027-01",
+      "warehouseName": "示例仓东（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-A-S01-01",
+            "summary": "合成收发结存行",
+            "openingBags": "120",
+            "openingTonnes": "11.0000",
+            "inboundBags": "8",
+            "outboundBags": "0",
+            "inboundTonnes": "1.2000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 1,
+            "closingBags": "128",
+            "closingTonnes": "12.2000",
+            "billableTonDays": "12.2000",
+            "unitPrice": "1.10",
+            "amount": "13.42",
+            "note": ""
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-A-S01-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 2,
+            "closingBags": "128",
+            "closingTonnes": "12.2000",
+            "billableTonDays": "24.4000",
+            "unitPrice": "1.10",
+            "amount": "26.84",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-03",
+            "documentNo": "DEMO-A-S01-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "14",
+            "outboundBags": "4",
+            "inboundTonnes": "1.4468",
+            "outboundTonnes": "0.5000",
+            "storedDays": 3,
+            "closingBags": "138",
+            "closingTonnes": "13.1468",
+            "billableTonDays": "39.4404",
+            "unitPrice": "1.10",
+            "amount": "43.38",
+            "note": ""
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-04",
+            "documentNo": "DEMO-A-S01-04",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "10",
+            "outboundBags": "5",
+            "inboundTonnes": "1.5702",
+            "outboundTonnes": "0.6554",
+            "storedDays": 1,
+            "closingBags": "143",
+            "closingTonnes": "14.0616",
+            "billableTonDays": "14.0616",
+            "unitPrice": "1.10",
+            "amount": "15.47",
+            "note": ""
+          }
+        ],
+        "subtotal": "99.11"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-A-H01-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.2345",
+            "unitPrice": "12.50",
+            "amount": "15.43",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-A-H01-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5074",
+            "unitPrice": "8.30",
+            "amount": "12.51",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-03",
+            "documentNo": "DEMO-A-H01-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3359",
+            "unitPrice": "12.50",
+            "amount": "16.70",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "44.64"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q1",
+            "mode": "quantity_price",
+            "date": "2027-01-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.2500",
+            "unit": "次",
+            "unitPrice": "3.30",
+            "amount": "4.13",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D1",
+            "mode": "direct_amount",
+            "date": "2027-01-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "17.50",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "21.63"
+      }
+    },
+    {
+      "month": "2027-01",
+      "warehouseName": "示例仓西（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类B",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-B-S02-01",
+            "summary": "合成收发结存行",
+            "openingBags": "127",
+            "openingTonnes": "13.3456",
+            "inboundBags": "9",
+            "outboundBags": "0",
+            "inboundTonnes": "1.5702",
+            "outboundTonnes": "0.0000",
+            "storedDays": 2,
+            "closingBags": "136",
+            "closingTonnes": "14.9158",
+            "billableTonDays": "29.8316",
+            "unitPrice": "1.35",
+            "amount": "40.27",
+            "note": ""
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-B-S02-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 3,
+            "closingBags": "136",
+            "closingTonnes": "14.9158",
+            "billableTonDays": "44.7474",
+            "unitPrice": "1.35",
+            "amount": "60.41",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-01-03",
+            "documentNo": "DEMO-B-S02-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "8",
+            "outboundBags": "5",
+            "inboundTonnes": "1.2000",
+            "outboundTonnes": "0.5777",
+            "storedDays": 1,
+            "closingBags": "139",
+            "closingTonnes": "15.5381",
+            "billableTonDays": "15.5381",
+            "unitPrice": "1.35",
+            "amount": "20.98",
+            "note": ""
+          }
+        ],
+        "subtotal": "121.66"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类B",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-B-H02-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3456",
+            "unitPrice": "9.00",
+            "amount": "12.11",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-B-H02-02",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.6185",
+            "unitPrice": "12.90",
+            "amount": "20.88",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "32.99"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q2",
+            "mode": "quantity_price",
+            "date": "2027-01-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.5000",
+            "unit": "次",
+            "unitPrice": "2.25",
+            "amount": "3.38",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D2",
+            "mode": "direct_amount",
+            "date": "2027-01-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "22.50",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "25.88"
+      }
+    },
+    {
+      "month": "2027-02",
+      "warehouseName": "示例仓东（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-A-S03-01",
+            "summary": "合成收发结存行",
+            "openingBags": "134",
+            "openingTonnes": "15.6912",
+            "inboundBags": "10",
+            "outboundBags": "0",
+            "inboundTonnes": "1.3234",
+            "outboundTonnes": "0.0000",
+            "storedDays": 3,
+            "closingBags": "144",
+            "closingTonnes": "17.0146",
+            "billableTonDays": "51.0438",
+            "unitPrice": "1.20",
+            "amount": "61.25",
+            "note": ""
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-A-S03-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 1,
+            "closingBags": "144",
+            "closingTonnes": "17.0146",
+            "billableTonDays": "17.0146",
+            "unitPrice": "1.20",
+            "amount": "20.42",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-A-S03-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "9",
+            "outboundBags": "2",
+            "inboundTonnes": "1.5702",
+            "outboundTonnes": "0.6554",
+            "storedDays": 2,
+            "closingBags": "151",
+            "closingTonnes": "17.9294",
+            "billableTonDays": "35.8588",
+            "unitPrice": "1.20",
+            "amount": "43.03",
+            "note": ""
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-A-S03-04",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "12",
+            "outboundBags": "3",
+            "inboundTonnes": "1.6936",
+            "outboundTonnes": "0.5000",
+            "storedDays": 3,
+            "closingBags": "160",
+            "closingTonnes": "19.1230",
+            "billableTonDays": "57.3690",
+            "unitPrice": "1.20",
+            "amount": "68.84",
+            "note": ""
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-05",
+            "documentNo": "DEMO-A-S03-05",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "8",
+            "outboundBags": "4",
+            "inboundTonnes": "1.2000",
+            "outboundTonnes": "0.6554",
+            "storedDays": 1,
+            "closingBags": "164",
+            "closingTonnes": "19.6676",
+            "billableTonDays": "19.6676",
+            "unitPrice": "1.20",
+            "amount": "23.60",
+            "note": ""
+          }
+        ],
+        "subtotal": "217.14"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-A-H03-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.4567",
+            "unitPrice": "13.30",
+            "amount": "19.37",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-A-H03-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.2852",
+            "unitPrice": "8.30",
+            "amount": "10.67",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-A-H03-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.5581",
+            "unitPrice": "13.30",
+            "amount": "20.72",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-A-H03-04",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3866",
+            "unitPrice": "8.30",
+            "amount": "11.51",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "62.27"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q3",
+            "mode": "quantity_price",
+            "date": "2027-02-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.7500",
+            "unit": "次",
+            "unitPrice": "2.75",
+            "amount": "4.81",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D3",
+            "mode": "direct_amount",
+            "date": "2027-02-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "19.99",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "24.80"
+      }
+    },
+    {
+      "month": "2027-02",
+      "warehouseName": "示例仓西（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-B-S04-01",
+            "summary": "合成收发结存行",
+            "openingBags": "141",
+            "openingTonnes": "18.0368",
+            "inboundBags": "11",
+            "outboundBags": "0",
+            "inboundTonnes": "1.6936",
+            "outboundTonnes": "0.0000",
+            "storedDays": 1,
+            "closingBags": "152",
+            "closingTonnes": "19.7304",
+            "billableTonDays": "19.7304",
+            "unitPrice": "1.45",
+            "amount": "28.61",
+            "note": ""
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-B-S04-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 2,
+            "closingBags": "152",
+            "closingTonnes": "19.7304",
+            "billableTonDays": "39.4608",
+            "unitPrice": "1.45",
+            "amount": "57.22",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-B-S04-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "10",
+            "outboundBags": "3",
+            "inboundTonnes": "1.3234",
+            "outboundTonnes": "0.7331",
+            "storedDays": 3,
+            "closingBags": "159",
+            "closingTonnes": "20.3207",
+            "billableTonDays": "60.9621",
+            "unitPrice": "1.45",
+            "amount": "88.40",
+            "note": ""
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-B-S04-04",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "13",
+            "outboundBags": "4",
+            "inboundTonnes": "1.4468",
+            "outboundTonnes": "0.5777",
+            "storedDays": 1,
+            "closingBags": "168",
+            "closingTonnes": "21.1898",
+            "billableTonDays": "21.1898",
+            "unitPrice": "1.45",
+            "amount": "30.73",
+            "note": ""
+          }
+        ],
+        "subtotal": "204.96"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-B-H04-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5678",
+            "unitPrice": "9.00",
+            "amount": "14.11",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-B-H04-02",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3963",
+            "unitPrice": "12.50",
+            "amount": "17.45",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-B-H04-03",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.6692",
+            "unitPrice": "9.00",
+            "amount": "15.02",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "46.58"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q4",
+            "mode": "quantity_price",
+            "date": "2027-02-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "2.0000",
+            "unit": "次",
+            "unitPrice": "4.10",
+            "amount": "8.20",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D4",
+            "mode": "direct_amount",
+            "date": "2027-02-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "12.34",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "20.54"
+      }
+    },
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓东（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-A-S05-01",
+            "summary": "合成收发结存行",
+            "openingBags": "148",
+            "openingTonnes": "20.3824",
+            "inboundBags": "12",
+            "outboundBags": "0",
+            "inboundTonnes": "1.4468",
+            "outboundTonnes": "0.0000",
+            "storedDays": 2,
+            "closingBags": "160",
+            "closingTonnes": "21.8292",
+            "billableTonDays": "43.6584",
+            "unitPrice": "1.25",
+            "amount": "54.57",
+            "note": ""
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-A-S05-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 3,
+            "closingBags": "160",
+            "closingTonnes": "21.8292",
+            "billableTonDays": "65.4876",
+            "unitPrice": "1.25",
+            "amount": "81.86",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-A-S05-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "11",
+            "outboundBags": "4",
+            "inboundTonnes": "1.6936",
+            "outboundTonnes": "0.5000",
+            "storedDays": 1,
+            "closingBags": "167",
+            "closingTonnes": "23.0228",
+            "billableTonDays": "23.0228",
+            "unitPrice": "1.25",
+            "amount": "28.78",
+            "note": ""
+          }
+        ],
+        "subtotal": "165.21"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-A-H05-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.2345",
+            "unitPrice": "12.90",
+            "amount": "15.93",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-A-H05-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5074",
+            "unitPrice": "8.30",
+            "amount": "12.51",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-A-H05-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3359",
+            "unitPrice": "12.90",
+            "amount": "17.23",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "45.67"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q5",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.2500",
+            "unit": "次",
+            "unitPrice": "3.30",
+            "amount": "4.13",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D5",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "26.75",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "30.88"
+      }
+    },
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓西（合成）",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-B-S06-01",
+            "summary": "合成收发结存行",
+            "openingBags": "155",
+            "openingTonnes": "22.7280",
+            "inboundBags": "13",
+            "outboundBags": "0",
+            "inboundTonnes": "1.2000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 3,
+            "closingBags": "168",
+            "closingTonnes": "23.9280",
+            "billableTonDays": "71.7840",
+            "unitPrice": "1.30",
+            "amount": "93.32",
+            "note": ""
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-B-S06-02",
+            "summary": "合成无收发结转行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "0",
+            "outboundBags": "0",
+            "inboundTonnes": "0.0000",
+            "outboundTonnes": "0.0000",
+            "storedDays": 1,
+            "closingBags": "168",
+            "closingTonnes": "23.9280",
+            "billableTonDays": "23.9280",
+            "unitPrice": "1.30",
+            "amount": "31.11",
+            "note": "合成零收发仍计租样例"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-B-S06-03",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "12",
+            "outboundBags": "5",
+            "inboundTonnes": "1.4468",
+            "outboundTonnes": "0.5777",
+            "storedDays": 2,
+            "closingBags": "175",
+            "closingTonnes": "24.7971",
+            "billableTonDays": "49.5942",
+            "unitPrice": "1.30",
+            "amount": "64.47",
+            "note": ""
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-04",
+            "documentNo": "DEMO-B-S06-04",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "8",
+            "outboundBags": "2",
+            "inboundTonnes": "1.5702",
+            "outboundTonnes": "0.7331",
+            "storedDays": 3,
+            "closingBags": "181",
+            "closingTonnes": "25.6342",
+            "billableTonDays": "76.9026",
+            "unitPrice": "1.30",
+            "amount": "99.97",
+            "note": ""
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-05",
+            "documentNo": "DEMO-B-S06-05",
+            "summary": "合成收发结存行",
+            "openingBags": null,
+            "openingTonnes": null,
+            "inboundBags": "11",
+            "outboundBags": "3",
+            "inboundTonnes": "1.6936",
+            "outboundTonnes": "0.5777",
+            "storedDays": 1,
+            "closingBags": "189",
+            "closingTonnes": "26.7501",
+            "billableTonDays": "26.7501",
+            "unitPrice": "1.30",
+            "amount": "34.78",
+            "note": ""
+          }
+        ],
+        "subtotal": "323.65"
+      },
+      "handling": {
+        "rows": [
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-B-H06-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3456",
+            "unitPrice": "9.00",
+            "amount": "12.11",
+            "note": "合成装卸明细"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-B-H06-02",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.6185",
+            "unitPrice": "13.30",
+            "amount": "21.53",
+            "note": "合成装卸明细"
+          }
+        ],
+        "subtotal": "33.64"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q6",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.5000",
+            "unit": "次",
+            "unitPrice": "2.25",
+            "amount": "3.38",
+            "note": "公式核对行"
+          },
+          {
+            "name": "合成附加费D6",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "15.80",
+            "note": "直接应收冻结输入"
+          }
+        ],
+        "subtotal": "19.18"
+      }
+    }
+  ],
+  "invoiceTotals": {
+    "storageSubtotal": "1131.73",
+    "handlingSubtotal": "265.79",
+    "surchargeSubtotal": "142.91",
+    "preRoundingTotal": "1540.43",
+    "finalReceivable": "1540.43",
+    "roundingDifference": "0.00"
+  },
+  "snapshotSha256": "5c773571321967f6821866614a2cecff0ad1627f15920ec00e713b2879205c86"
+}

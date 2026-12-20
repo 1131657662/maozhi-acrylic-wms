@@ -30,8 +30,11 @@ async function setup() {
     { username: 'owner', traceId: 'p21-export' },
   );
   const service = await webExports(f.db);
-  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) =>
-    web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(input);
+  const send = (path: string, input: object, method: 'post' | 'patch' = 'post', key = randomUUID()) => {
+    const body = method === 'post' && /\/confirm$/.test(path) && input && !('containerType' in input)
+      ? { ...input, containerType: 'large' } : input;
+    return web[method](`/api/v1${path}`).set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', key).send(body);
+  };
   const order = (id: string) =>
     web.get(`/api/v1/outbound/${id}`).expect(200).then((r) => detailSchema.parse(r.body.data));
   const tripsOf = async (id: string) =>

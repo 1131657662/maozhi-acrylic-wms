@@ -2,6 +2,7 @@
   "name": "@wms/web",
   "private": true,
   "version": "0.2.0",
+  "type": "module",
   "description": "Maozhi Acrylic Fiber WMS — official Ant Design Pro v6.0.3",
   "scripts": {
     "dev": "cross-env UMI_ENV=dev MOCK=none PORT=5174 HOST=127.0.0.1 max dev",

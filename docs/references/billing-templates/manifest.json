@@ -1,0 +1,29 @@
+{
+  "indexSchemaVersion": "billing-excel-manifest-index@1.1.0",
+  "notice": "Versions append-only. v1.0.0 retained limited historical. v1.1.0 is the full-fee-type/precision candidate; not independently accepted.",
+  "active": {
+    "templateKey": "billing-check-standard-monthly",
+    "templateVersion": "1.1.0",
+    "manifest": "manifests/billing-check-standard-monthly-v1.1.0.json"
+  },
+  "versions": [
+    {
+      "templateKey": "billing-check-standard-monthly",
+      "templateVersion": "1.0.0",
+      "manifest": "manifests/billing-check-standard-monthly-v1.0.0.json",
+      "manifestSha256": "f4d0a7d4384a5dadac71a85679c81e574c6f893ccab09975e8fbed64e4c3bb03",
+      "templateFile": "templates/billing-check-standard-monthly-v1.0.0.xlsx",
+      "templateSha256": "221b6195dfefbcacdb46bf897ac6900d11ae83b7fd5b89672af1873fd67fa1f8",
+      "status": "immutable-historical-limited-coverage_superseded-by-1.1.0"
+    },
+    {
+      "templateKey": "billing-check-standard-monthly",
+      "templateVersion": "1.1.0",
+      "manifest": "manifests/billing-check-standard-monthly-v1.1.0.json",
+      "manifestSha256": "39ba6af18071acd2b5cfded10a1109a255c49773642caaa2944db09913facd5e",
+      "templateFile": "templates/billing-check-standard-monthly-v1.1.0.xlsx",
+      "templateSha256": "3e4b3f869f1ff91da3b13a61e8e7f25ff6ff33c29167f256feb466e6ac659ca6",
+      "status": "integration-reference-candidate_full-fee-type_independent-review-pending"
+    }
+  ]
+}

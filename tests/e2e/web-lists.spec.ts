@@ -1,11 +1,13 @@
 import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
+import { p51Order, p51Send } from './p5-1-helpers';
 
 const pages = [
-  { kind: 'inbound', path: '/inbound', field: 'keyword', prefix: 'WL-RK-', label: '搜索入库单或柜号', sort: '登记时间' },
-  { kind: 'outbound', path: '/', field: 'keyword', prefix: 'WL-CK-', label: '搜索出库单或柜号', sort: '建单时间' },
+  { kind: 'inbound', path: '/inbound', field: 'documentNo', prefix: 'WL-RK-', label: '搜索入库单号', sort: '登记时间' },
+  { kind: 'outbound', path: '/', field: 'documentNo', prefix: 'WL-CK-', label: '搜索出库单号', sort: '建单时间' },
   { kind: 'stock', path: '/stock/query', field: 'product', prefix: 'WL-P', label: '商品', sort: '库存包数（合计）' },
   { kind: 'audit', path: '/audit', field: 'action', prefix: 'list.fixture', label: '操作类型', sort: '时间' },
 ] as const;
@@ -102,7 +104,7 @@ for (const item of pages) {
       const input =
         item.kind === 'audit'
           ? page.getByRole('textbox', { name: '关键字' })
-          : item.field === 'keyword'
+          : item.field === 'documentNo'
             ? page.getByRole('searchbox', { name: item.label })
             : page.getByRole('textbox', { name: new RegExp('^' + item.label) });
       await input.fill('NO-MATCH');
@@ -140,6 +142,110 @@ for (const item of pages) {
     );
   });
 }
+
+test('UIC-3 入/出库单号与柜号拆分搜索：各只匹配各字段、AND、旧 keyword 兼容与重置', async ({ page }) => {
+  test.setTimeout(120000);
+  const marker = `SPLIT-${randomUUID().slice(0, 8)}`;
+  const receiptNo = `${marker}-RK`;
+  const inboundContainer = `${marker}-IN`;
+  const created = await p51Send(page, 'POST', '/inbound', {
+    receiptNo,
+    supplierCode: 'DEMO-SUPPLIER',
+    warehouseCode: 'DEMO-WH',
+    vehicleNo: 'UIC3-IN',
+    containerNo: inboundContainer,
+    lines: [{ productCode: 'ACR-032', packages: 1, weightGrams: 300000 }],
+  });
+  expect(created.status()).toBe(200);
+  const { order } = await p51Order(page, ['UIC3 拆分搜索'], { vehicleNo: 'UIC3-OUT', containerNo: `${marker}-OUT` });
+  const outboundContainer = `${marker}-OUT`;
+  const emptyInbound = '暂无匹配单据';
+  const emptyOutbound = '没有符合条件的记录，可调整筛选条件或重置后重试';
+
+  // 入库：单号只匹配 receipt_no、柜号只匹配 container_no，两字段 AND。
+  await page.goto('/inbound?pageSize=20');
+  const inboundBar = page.getByTestId('list-filters');
+  const inboundDoc = inboundBar.getByRole('searchbox', { name: '搜索入库单号' });
+  const inboundContainerInput = inboundBar.getByRole('textbox', { name: '搜索柜号' });
+  const inboundLink = page.getByTestId('inbound-list').getByRole('link', { name: receiptNo, exact: true });
+  const inboundChips = page.getByRole('group', { name: '已用筛选条件' });
+  await inboundDoc.fill(inboundContainer);
+  await inboundDoc.press('Enter');
+  await expect(page).toHaveURL(/documentNo=/);
+  expect(new URL(page.url()).searchParams.has('keyword')).toBe(false);
+  await expect(inboundChips).toContainText(`入库单号：${inboundContainer}`);
+  await expect(page.getByText(emptyInbound)).toBeVisible();
+  await inboundDoc.fill(receiptNo);
+  await inboundDoc.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('documentNo')).toBe(receiptNo);
+  await expect(inboundLink).toBeVisible();
+  await inboundContainerInput.fill(receiptNo);
+  await inboundContainerInput.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(receiptNo);
+  await expect(page.getByText(emptyInbound)).toBeVisible();
+  await inboundContainerInput.fill(inboundContainer);
+  await inboundContainerInput.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(inboundContainer);
+  await expect(inboundLink).toBeVisible();
+  await inboundDoc.fill(inboundContainer);
+  await inboundDoc.press('Enter');
+  await expect(page.getByText(emptyInbound)).toBeVisible();
+  await inboundDoc.fill(receiptNo);
+  await inboundDoc.press('Enter');
+  await expect
+    .poll(() => {
+      const search = new URL(page.url()).searchParams;
+      return [search.get('documentNo'), search.get('containerNo')];
+    })
+    .toEqual([receiptNo, inboundContainer]);
+  await expect(inboundLink).toBeVisible();
+  await expect(inboundChips).toContainText(`入库单号：${receiptNo}`);
+  await expect(inboundChips).toContainText(`柜号：${inboundContainer}`);
+  // 旧 keyword URL 仍按合并口径查询并显示统一 chip；输入框不回填 keyword，新查询提交不携带 keyword。
+  await page.goto(`/inbound?keyword=${inboundContainer}`);
+  await expect(inboundLink).toBeVisible();
+  await expect(inboundChips).toContainText(`单号 / 柜号：${inboundContainer}`);
+  await expect(inboundDoc).toHaveValue('');
+  await expect(inboundContainerInput).toHaveValue('');
+  await inboundBar.getByRole('button', { name: /查\s*询/ }).click();
+  await expect(page).not.toHaveURL(/keyword=/);
+  await inboundBar.getByRole('button', { name: /重\s*置/ }).click();
+  await expect(inboundDoc).toHaveValue('');
+  await expect(inboundContainerInput).toHaveValue('');
+  await expect(page).not.toHaveURL(/documentNo=|containerNo=|keyword=/);
+
+  // 出库：单号只匹配 order_no、柜号匹配计划/趟次柜号；AND；旧 keyword 兼容。
+  await page.goto('/outbound?pageSize=20');
+  const outboundBar = page.getByTestId('list-filters');
+  const outboundDoc = outboundBar.getByRole('searchbox', { name: '搜索出库单号' });
+  const outboundContainerInput = outboundBar.getByRole('textbox', { name: '搜索柜号' });
+  const outboundLink = page.getByTestId('outbound-list').getByRole('link', { name: order.orderNo, exact: true });
+  const outboundChips = page.getByRole('group', { name: '已用筛选条件' });
+  await outboundDoc.fill(outboundContainer);
+  await outboundDoc.press('Enter');
+  await expect(page).toHaveURL(/documentNo=/);
+  expect(new URL(page.url()).searchParams.has('keyword')).toBe(false);
+  await expect(page.getByText(emptyOutbound)).toBeVisible();
+  await outboundDoc.fill(order.orderNo);
+  await outboundDoc.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('documentNo')).toBe(order.orderNo);
+  await expect(outboundLink).toBeVisible();
+  await outboundContainerInput.fill(order.orderNo);
+  await outboundContainerInput.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(order.orderNo);
+  await expect(page.getByText(emptyOutbound)).toBeVisible();
+  await outboundContainerInput.fill(outboundContainer);
+  await outboundContainerInput.press('Enter');
+  await expect.poll(() => new URL(page.url()).searchParams.get('containerNo')).toBe(outboundContainer);
+  await expect(outboundLink).toBeVisible();
+  await expect(outboundChips).toContainText(`出库单号：${order.orderNo}`);
+  await expect(outboundChips).toContainText(`柜号：${outboundContainer}`);
+  await page.goto(`/outbound?keyword=${outboundContainer}`);
+  await expect(outboundLink).toBeVisible();
+  await expect(outboundChips).toContainText(`单号 / 柜号：${outboundContainer}`);
+  await expect(outboundDoc).toHaveValue('');
+  await expect(outboundContainerInput).toHaveValue('');
+});
 
 for (const item of pages.slice(0, 2)) {
   test('B1b1 ' + item.kind + ' 详情返回保留筛选/页码/排序', async ({ page }) => {

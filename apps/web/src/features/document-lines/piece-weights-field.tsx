@@ -3,6 +3,7 @@ import { DeleteOutlined } from '@ant-design/icons';
 import { Button, InputNumber, Modal, Typography } from 'antd';
 import { tonnes } from '@wms/contracts';
 import { lineMeasureCopy as copy } from './copy';
+import { HintIconButton } from '../../components/HintIconButton';
 import {
   expandPieceWeightGroups,
   gramsToKilograms,
@@ -158,7 +159,7 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
             {draft.map((group) => (
               <li key={group.grams}>
                 <span>{pieceWeightGroupLabel(group)}</span>
-                <Button
+                <HintIconButton
                   type="text"
                   size="small"
                   icon={<DeleteOutlined />}

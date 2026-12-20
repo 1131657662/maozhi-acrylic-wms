@@ -60,7 +60,7 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
   await freezeViaPda(request);
   await openOutbound(page);
   const orderNo = 'DEMO-OUT-20261107-001';
-  const search = page.getByRole('searchbox', { name: '搜索出库单' });
+  const search = page.getByRole('searchbox', { name: '搜索出库单号' });
   await search.fill(orderNo);
   const [filtered] = await Promise.all([
     page.waitForResponse((response) => {
@@ -68,7 +68,7 @@ test('Web 详情核对与一次出库确认', async ({ page, request }) => {
       return (
         response.request().method() === 'GET' &&
         url.pathname === '/api/v1/web/lists/outbound' &&
-        url.searchParams.get('keyword') === orderNo
+        url.searchParams.get('documentNo') === orderNo
       );
     }),
     search.press('Enter'),
@@ -124,8 +124,8 @@ test('1280 布局、空态和退出登录', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openOutbound(page);
   await page.screenshot({ path: '.local/evidence/web-list-1280.png', fullPage: true });
-  await page.getByRole('searchbox', { name: '搜索出库单' }).fill('NO-MATCH');
-  await page.getByRole('searchbox', { name: '搜索出库单' }).press('Enter');
+  await page.getByRole('searchbox', { name: '搜索出库单号' }).fill('NO-MATCH');
+  await page.getByRole('searchbox', { name: '搜索出库单号' }).press('Enter');
   await expect(page.getByText('没有符合条件的记录，可调整筛选条件或重置后重试')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.locator('.ant-pro-layout-header button[aria-haspopup="menu"]').click();

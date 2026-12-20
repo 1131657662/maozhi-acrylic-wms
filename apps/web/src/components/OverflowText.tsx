@@ -21,8 +21,17 @@ const ellipsis: CSSProperties = {
   position: 'relative',
 };
 const anchor: CSSProperties = { position: 'absolute', inset: 0, pointerEvents: 'none' };
-type TriggerProps = HTMLAttributes<HTMLElement>;
-type Props = { text: string; children?: ReactNode; link?: ReactElement<TriggerProps>; tabIndex?: 0 | -1 };
+type TriggerProps = HTMLAttributes<HTMLElement> & { 'data-testid'?: string };
+type Props = {
+  text: string;
+  children?: ReactNode;
+  link?: ReactElement<TriggerProps>;
+  tabIndex?: 0 | -1;
+  /** 供既有 DOM 契约（如默认视图名称/提示条）保留 data-testid，不改变测量与提示规则。 */
+  testId?: string;
+  style?: CSSProperties;
+  className?: string;
+};
 type Measurement = { text: string; children: ReactNode; width: number; clipped: boolean; element: HTMLElement };
 
 function ActiveHint({
@@ -49,7 +58,15 @@ function ActiveHint({
   );
 }
 
-export const OverflowText = memo(function OverflowText({ text, children, link, tabIndex = 0 }: Props) {
+export const OverflowText = memo(function OverflowText({
+  text,
+  children,
+  link,
+  tabIndex = 0,
+  testId,
+  style,
+  className,
+}: Props) {
   const cache = useRef<Measurement | null>(null);
   const [active, setActive] = useState<Measurement | null>(null);
   const id = useId();
@@ -69,8 +86,9 @@ export const OverflowText = memo(function OverflowText({ text, children, link, t
   const open = active !== null && active.text === text && active.children === children;
   if (active && !open) setActive(null);
   const props: TriggerProps = {
-    className: 'ellipsis',
-    style: ellipsis,
+    className: className ? `ellipsis ${className}` : 'ellipsis',
+    style: style ? { ...ellipsis, ...style } : ellipsis,
+    'data-testid': testId,
     tabIndex,
     'aria-describedby': open ? id : undefined,
     onMouseEnter: (event) => show(event.currentTarget),

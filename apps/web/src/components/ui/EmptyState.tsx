@@ -13,7 +13,7 @@ export function EmptyState({ description, icon, action }: EmptyStateProps) {
   const { token } = theme.useToken();
   const colors = color(token);
   return (
-    <div role="status" style={{ ...containerStyle, color: colors.textSecondary }}>
+    <div role="status" className="wms-empty-state" style={{ ...containerStyle, color: colors.textSecondary }}>
       <span style={{ fontSize: fontSize.cardTitle, lineHeight: `${lineHeight.cardTitle}px` }}>
         {icon ?? <InboxOutlined />}
       </span>

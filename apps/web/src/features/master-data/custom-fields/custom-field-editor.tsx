@@ -9,6 +9,7 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { App, Button, Form, Input, Space, Typography } from 'antd';
+import { HintIconButton } from '../../../components/HintIconButton';
 import {
   CUSTOM_FIELD_OPTIONS_MAX,
   CUSTOM_FIELD_OPTION_MAX_LENGTH,
@@ -221,6 +222,7 @@ export function CustomFieldEditor({
             <Form.Item label={copy.options} required extra={copy.optionsHint}>
               <div style={{ display: 'grid', gap: spacing[8], width: '100%' }}>
                 <div
+                  className="custom-field-options"
                   style={{
                     display: 'grid',
                     gap: spacing[8],
@@ -244,7 +246,7 @@ export function CustomFieldEditor({
                           style={{ width: '100%', minWidth: 240, maxWidth: 420 }}
                         />
                       </Form.Item>
-                      <Button
+                      <HintIconButton
                         type="text"
                         danger
                         aria-label={`${copy.removeOption} ${index + 1}`}

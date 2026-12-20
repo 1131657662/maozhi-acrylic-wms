@@ -6,6 +6,7 @@ import type { ListState } from './use-list-state';
 export function filterValues(params: ListParams): Record<string, unknown> {
   const date = (value: string) => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
   const names = [
+    'documentNo',
     'keyword',
     'owner',
     'customer',

@@ -5,6 +5,7 @@ import { documentExtraCopy } from '@wms/contracts';
 import type { ProColumns } from '@ant-design/pro-components';
 import { billTypeText, knownStatus, tonnes, type WebOutboundRow } from '@wms/contracts';
 import { StatusTag } from '../../components/StatusTag';
+import { OverflowText } from '../../components/OverflowText';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { formatTime } from '../../lib/format-time';
 import { OutboundRowActions } from './list-actions';
@@ -121,7 +122,8 @@ export const outboundColumns = (
     dataIndex: 'createdAt',
     width: 180,
     sorter: true,
-    render: (_, row) => listMinute(row.createdAt),
+    // 保留列自定义 render 仍是纯文本：真实截断时才用 antd Tooltip 展示全文（UI-CONSISTENCY T-02）。
+    render: (_, row) => <OverflowText text={listMinute(row.createdAt)} />,
   },
   quantityColumn(text.planned, 'plannedPackages', 'plannedWeightGrams', getState),
   quantityColumn(text.shipped, 'actualPackages', 'actualWeightGrams', getState),
@@ -161,7 +163,11 @@ export const outboundColumns = (
     key: 'matchedSummary',
     width: 300,
     hideInSetting: true,
-    render: (_, row) => <span data-testid="matched-summary">{matchedSummary(row.matchedLines)}</span>,
+    render: (_, row) => (
+      <span data-testid="matched-summary">
+        <OverflowText text={matchedSummary(row.matchedLines)} />
+      </span>
+    ),
   },
   { title: text.createdBy, dataIndex: 'createdBy', width: 120, hideInTable: true },
   {

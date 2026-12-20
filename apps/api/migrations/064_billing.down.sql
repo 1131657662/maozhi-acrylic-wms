@@ -1,0 +1,25 @@
+SET SESSION lock_wait_timeout=5;
+DROP TABLE billing_invoice_snapshots;
+DROP TABLE billing_invoice_source_links;
+DROP TABLE billing_invoice_lines;
+DROP TABLE billing_invoices;
+DROP TABLE billing_container_charge_trips;
+DROP TABLE billing_container_charges;
+DROP TABLE billing_fee_event_transfers;
+DROP TABLE billing_fee_events;
+DROP TABLE billing_opening_baseline_lines;
+DROP TABLE billing_opening_baselines;
+DROP TABLE billing_warehouse_month_rules;
+DROP TABLE billing_surcharge_prices;
+DROP TABLE billing_surcharge_items;
+DROP TABLE billing_price_versions;
+DROP TABLE billing_package_agreements;
+DROP TABLE billing_owner_warehouse_priorities;
+DROP TABLE billing_owner_settings;
+DROP TABLE billing_number_sequences;
+ALTER TABLE outbound_trips
+  DROP CHECK outbound_trips_container_type_chk,
+  DROP COLUMN container_type;
+ALTER TABLE print_job_items
+  DROP CHECK print_job_item_type_chk,
+  ADD CONSTRAINT print_job_item_type_chk CHECK(item_type IN ('inbound','outbound','outbound_trip','outbound_task','report','statement'));

@@ -17,12 +17,14 @@ export async function shipmentList(db: Database, id: string) {
     );
     const tripReady = await p51Ready(tx);
     const containerReady = tripReady && (await p61Ready(tx));
+    const containerTypeReady = containerReady && Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
     const headers = await tx.all(
       tripReady
         ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status,
-            ${containerReady ? 't.container_no' : 'NULL'} AS trip_container_no FROM outbound_shipments s
+            ${containerReady ? 't.container_no' : 'NULL'} AS trip_container_no,
+            ${containerTypeReady ? 't.container_type' : 'NULL'} AS trip_container_type FROM outbound_shipments s
            LEFT JOIN outbound_trips t ON t.id=s.trip_id WHERE s.order_id=? ORDER BY s.seq`
-        : 'SELECT *,NULL AS trip_container_no FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+        : 'SELECT *,NULL AS trip_container_no,NULL AS trip_container_type FROM outbound_shipments WHERE order_id=? ORDER BY seq',
       [id],
     );
     const lines = await tx.all(
@@ -147,7 +149,8 @@ export async function shipmentList(db: Database, id: string) {
         tripNo: row.trip_no == null ? null : Number(row.trip_no),
         tripStatus: row.trip_status == null ? null : String(row.trip_status),
         vehicleNo: row.vehicle_no,
-        containerNo: row.trip_container_no == null ? null : String(row.trip_container_no),
+ containerNo: row.trip_container_no == null ? null : String(row.trip_container_no),
+ containerType: row.trip_container_type === 'large' || row.trip_container_type === 'small' ? row.trip_container_type : null,
         shippedAt: isoDate(row.shipped_at),
         businessDate: row.business_date,
         operator: row.operator,

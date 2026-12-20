@@ -1,0 +1,1066 @@
+{
+  "schemaVersion": "billing-check-frozen-invoice@1.1.0",
+  "meta": {
+    "invoiceNo": "DEMO-BILL-2027Q1-0201",
+    "versionLabel": "V1",
+    "versionKind": "original",
+    "originalInvoiceNo": null,
+    "correctionReason": null,
+    "ownerName": "示例货主甲（合成）",
+    "currency": "CNY",
+    "periodFrom": "2027-01",
+    "periodTo": "2027-03",
+    "issuedDate": "2027-04-05",
+    "roundingDigits": 2,
+    "storageAlgorithm": "tonne_day",
+    "templateKey": "billing-check-standard-monthly",
+    "templateVersion": "1.1.0"
+  },
+  "groups": [
+    {
+      "month": "2027-01",
+      "warehouseName": "示例仓东（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-A-S01-01",
+            "summary": "合成入库增加日计租（Q=E）",
+            "endingTonnes": "12.0000",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "12.0000",
+            "unitPrice": "1.100000",
+            "rawAmount": "13.2000000000",
+            "amount": "13.20",
+            "note": ""
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-A-S01-02",
+            "summary": "合成无收发仍计租（N=0）",
+            "endingTonnes": "12.5432",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "12.5432",
+            "unitPrice": "1.100000",
+            "rawAmount": "13.7975200000",
+            "amount": "13.80",
+            "note": "无收发但有库存仍计租"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-03",
+            "documentNo": "DEMO-A-S01-03",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "13.0864",
+            "decreaseTonnes": "0.5000",
+            "chargeableTonnes": "13.5864",
+            "unitPrice": "1.100000",
+            "rawAmount": "14.9450400000",
+            "amount": "14.95",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-01-04",
+            "documentNo": "DEMO-A-S01-04",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "13.2963",
+            "decreaseTonnes": "0.6554",
+            "chargeableTonnes": "13.9517",
+            "unitPrice": "1.100000",
+            "rawAmount": "15.3468700000",
+            "amount": "15.35",
+            "note": "出库/减少当日仍计租"
+          }
+        ],
+        "rawSubtotal": "57.2894300000",
+        "subtotal": "57.29"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-A-H01-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.2345",
+            "unitPrice": "12.500000",
+            "rawAmount": "15.4312500000",
+            "amount": "15.43",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-A-H01-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5074",
+            "unitPrice": "8.300000",
+            "rawAmount": "12.5114200000",
+            "amount": "12.51",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-01-03",
+            "documentNo": "DEMO-A-H01-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3359",
+            "unitPrice": "12.500000",
+            "rawAmount": "16.6987500000",
+            "amount": "16.70",
+            "note": "吨位版高精度10位"
+          }
+        ],
+        "rawSubtotal": "44.6414200000",
+        "subtotal": "44.64"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q1",
+            "mode": "quantity_price",
+            "date": "2027-01-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.2500",
+            "unit": "次",
+            "unitPrice": "3.300000",
+            "rawAmount": "4.1250000000",
+            "amount": "4.13",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D1",
+            "mode": "direct_amount",
+            "date": "2027-01-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "17.5000000000",
+            "amount": "17.50",
+            "note": "直接应收固定项冻结2位"
+          },
+          {
+            "name": "合成附加费负向调整Q1",
+            "mode": "quantity_price",
+            "date": "2027-01-26",
+            "basis": "合成来源数量更正/冲减（可负）",
+            "quantity": "-0.4500",
+            "unit": "次",
+            "unitPrice": "3.300000",
+            "rawAmount": "-1.4850000000",
+            "amount": "-1.49",
+            "note": "负向调整：数量为负，保留符号"
+          }
+        ],
+        "rawSubtotal": "20.1400000000",
+        "subtotal": "20.14"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0001",
+            "containerType": "large",
+            "businessDate": "2027-01-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）",
+              "示例仓西（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          },
+          {
+            "normalizedContainerNo": "DEMO-CN-0002",
+            "containerType": "small",
+            "businessDate": "2027-01-11",
+            "quantity": "1.0000",
+            "unitPrice": "260.000000",
+            "amount": "260.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）"
+            ],
+            "note": "合成单仓收费"
+          }
+        ],
+        "subtotal": "640.00"
+      }
+    },
+    {
+      "month": "2027-01",
+      "warehouseName": "示例仓西（合成）",
+      "storageMode": "package",
+      "storage": {
+        "rows": [],
+        "rawSubtotal": "0.0000000000",
+        "subtotal": "0.00"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [
+          {
+            "agreementLabel": "合成包库协议F2",
+            "mode": "fixed_monthly",
+            "basis": "约定月租固定项（合成演示，非真实合同）",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "amount": "428.50",
+            "note": "固定项冻结2位"
+          },
+          {
+            "agreementLabel": "合成包库协议A2",
+            "mode": "area_unit_price",
+            "basis": "面积×月单价固定项取2位（合成演示，非真实面积）",
+            "quantity": "132.3400",
+            "unit": "平方米",
+            "unitPrice": "2.600000",
+            "amount": "344.08",
+            "note": "公式核对后写2位冻结缓存"
+          }
+        ],
+        "subtotal": "772.58"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类B",
+            "date": "2027-01-01",
+            "documentNo": "DEMO-B-H02-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3456",
+            "unitPrice": "9.000000",
+            "rawAmount": "12.1104000000",
+            "amount": "12.11",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类B",
+            "date": "2027-01-02",
+            "documentNo": "DEMO-B-H02-02",
+            "itemName": "合成出库装卸负向更正",
+            "direction": "outbound",
+            "tonnes": "-0.4611",
+            "unitPrice": "9.000000",
+            "rawAmount": "-4.1499000000",
+            "amount": "-4.15",
+            "note": "负向金额/数量更正（合成）"
+          }
+        ],
+        "rawSubtotal": "7.9605000000",
+        "subtotal": "7.96"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q2",
+            "mode": "quantity_price",
+            "date": "2027-01-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.5000",
+            "unit": "次",
+            "unitPrice": "2.250000",
+            "rawAmount": "3.3750000000",
+            "amount": "3.38",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D2",
+            "mode": "direct_amount",
+            "date": "2027-01-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "22.5000000000",
+            "amount": "22.50",
+            "note": "直接应收固定项冻结2位"
+          }
+        ],
+        "rawSubtotal": "25.8750000000",
+        "subtotal": "25.88"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0011",
+            "containerType": "large",
+            "businessDate": "2027-01-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓西（合成）",
+            "participatingWarehouseNames": [
+              "示例仓西（合成）",
+              "示例仓东（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          }
+        ],
+        "subtotal": "380.00"
+      }
+    },
+    {
+      "month": "2027-02",
+      "warehouseName": "示例仓东（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-A-S03-01",
+            "summary": "合成入库增加日计租（Q=E）",
+            "endingTonnes": "15.6912",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "15.6912",
+            "unitPrice": "1.200000",
+            "rawAmount": "18.8294400000",
+            "amount": "18.83",
+            "note": ""
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-A-S03-02",
+            "summary": "合成无收发仍计租（N=0）",
+            "endingTonnes": "15.9011",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "15.9011",
+            "unitPrice": "1.200000",
+            "rawAmount": "19.0813200000",
+            "amount": "19.08",
+            "note": "无收发但有库存仍计租"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-A-S03-03",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "16.4443",
+            "decreaseTonnes": "0.6554",
+            "chargeableTonnes": "17.0997",
+            "unitPrice": "1.200000",
+            "rawAmount": "20.5196400000",
+            "amount": "20.52",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-A-S03-04",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "16.9875",
+            "decreaseTonnes": "0.5000",
+            "chargeableTonnes": "17.4875",
+            "unitPrice": "1.200000",
+            "rawAmount": "20.9850000000",
+            "amount": "20.99",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类C",
+            "date": "2027-02-05",
+            "documentNo": "DEMO-A-S03-05",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "17.1974",
+            "decreaseTonnes": "0.6554",
+            "chargeableTonnes": "17.8528",
+            "unitPrice": "1.200000",
+            "rawAmount": "21.4233600000",
+            "amount": "21.42",
+            "note": "出库/减少当日仍计租"
+          }
+        ],
+        "rawSubtotal": "100.8387600000",
+        "subtotal": "100.84"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类C",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-A-H03-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.4567",
+            "unitPrice": "13.300000",
+            "rawAmount": "19.3741100000",
+            "amount": "19.37",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类C",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-A-H03-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.2852",
+            "unitPrice": "8.300000",
+            "rawAmount": "10.6671600000",
+            "amount": "10.67",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类C",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-A-H03-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.5581",
+            "unitPrice": "13.300000",
+            "rawAmount": "20.7227300000",
+            "amount": "20.72",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类C",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-A-H03-04",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3866",
+            "unitPrice": "8.300000",
+            "rawAmount": "11.5087800000",
+            "amount": "11.51",
+            "note": "吨位版高精度10位"
+          }
+        ],
+        "rawSubtotal": "62.2727800000",
+        "subtotal": "62.27"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q3",
+            "mode": "quantity_price",
+            "date": "2027-02-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.7500",
+            "unit": "次",
+            "unitPrice": "2.750000",
+            "rawAmount": "4.8125000000",
+            "amount": "4.81",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D3",
+            "mode": "direct_amount",
+            "date": "2027-02-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "19.9900000000",
+            "amount": "19.99",
+            "note": "直接应收固定项冻结2位"
+          },
+          {
+            "name": "合成附加费负向调整D3",
+            "mode": "direct_amount",
+            "date": "2027-02-26",
+            "basis": "合成直接应收冲减（可负）",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "-12.3400000000",
+            "amount": "-12.34",
+            "note": "负向调整：直接金额为负，保留符号"
+          }
+        ],
+        "rawSubtotal": "12.4625000000",
+        "subtotal": "12.46"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0021",
+            "containerType": "large",
+            "businessDate": "2027-02-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）",
+              "示例仓西（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          },
+          {
+            "normalizedContainerNo": "DEMO-CN-0022",
+            "containerType": "small",
+            "businessDate": "2027-02-11",
+            "quantity": "1.0000",
+            "unitPrice": "260.000000",
+            "amount": "260.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）"
+            ],
+            "note": "合成单仓收费"
+          }
+        ],
+        "subtotal": "640.00"
+      }
+    },
+    {
+      "month": "2027-02",
+      "warehouseName": "示例仓西（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-B-S04-01",
+            "summary": "合成入库增加日计租（Q=E）",
+            "endingTonnes": "17.2035",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "17.2035",
+            "unitPrice": "1.450000",
+            "rawAmount": "24.9450750000",
+            "amount": "24.95",
+            "note": ""
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-B-S04-02",
+            "summary": "合成无收发仍计租（N=0）",
+            "endingTonnes": "17.7467",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "17.7467",
+            "unitPrice": "1.450000",
+            "rawAmount": "25.7327150000",
+            "amount": "25.73",
+            "note": "无收发但有库存仍计租"
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-B-S04-03",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "18.2899",
+            "decreaseTonnes": "0.7331",
+            "chargeableTonnes": "19.0230",
+            "unitPrice": "1.450000",
+            "rawAmount": "27.5833500000",
+            "amount": "27.58",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类D",
+            "date": "2027-02-04",
+            "documentNo": "DEMO-B-S04-04",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "18.4998",
+            "decreaseTonnes": "0.5777",
+            "chargeableTonnes": "19.0775",
+            "unitPrice": "1.450000",
+            "rawAmount": "27.6623750000",
+            "amount": "27.66",
+            "note": "出库/减少当日仍计租"
+          }
+        ],
+        "rawSubtotal": "105.9235150000",
+        "subtotal": "105.92"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类D",
+            "date": "2027-02-01",
+            "documentNo": "DEMO-B-H04-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5678",
+            "unitPrice": "9.000000",
+            "rawAmount": "14.1102000000",
+            "amount": "14.11",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类D",
+            "date": "2027-02-02",
+            "documentNo": "DEMO-B-H04-02",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3963",
+            "unitPrice": "12.500000",
+            "rawAmount": "17.4537500000",
+            "amount": "17.45",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类D",
+            "date": "2027-02-03",
+            "documentNo": "DEMO-B-H04-03",
+            "itemName": "合成出库装卸负向更正",
+            "direction": "outbound",
+            "tonnes": "-0.4833",
+            "unitPrice": "9.000000",
+            "rawAmount": "-4.3497000000",
+            "amount": "-4.35",
+            "note": "负向金额/数量更正（合成）"
+          }
+        ],
+        "rawSubtotal": "27.2142500000",
+        "subtotal": "27.21"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q4",
+            "mode": "quantity_price",
+            "date": "2027-02-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "2.0000",
+            "unit": "次",
+            "unitPrice": "4.100000",
+            "rawAmount": "8.2000000000",
+            "amount": "8.20",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D4",
+            "mode": "direct_amount",
+            "date": "2027-02-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "12.3400000000",
+            "amount": "12.34",
+            "note": "直接应收固定项冻结2位"
+          }
+        ],
+        "rawSubtotal": "20.5400000000",
+        "subtotal": "20.54"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0031",
+            "containerType": "large",
+            "businessDate": "2027-02-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓西（合成）",
+            "participatingWarehouseNames": [
+              "示例仓西（合成）",
+              "示例仓东（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          }
+        ],
+        "subtotal": "380.00"
+      }
+    },
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓东（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-A-S05-01",
+            "summary": "合成入库增加日计租（Q=E）",
+            "endingTonnes": "19.0491",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "19.0491",
+            "unitPrice": "1.250000",
+            "rawAmount": "23.8113750000",
+            "amount": "23.81",
+            "note": ""
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-A-S05-02",
+            "summary": "合成无收发仍计租（N=0）",
+            "endingTonnes": "19.5923",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "19.5923",
+            "unitPrice": "1.250000",
+            "rawAmount": "24.4903750000",
+            "amount": "24.49",
+            "note": "无收发但有库存仍计租"
+          },
+          {
+            "productName": "合成品类A",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-A-S05-03",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "19.8022",
+            "decreaseTonnes": "0.5000",
+            "chargeableTonnes": "20.3022",
+            "unitPrice": "1.250000",
+            "rawAmount": "25.3777500000",
+            "amount": "25.38",
+            "note": "出库/减少当日仍计租"
+          }
+        ],
+        "rawSubtotal": "73.6795000000",
+        "subtotal": "73.68"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-A-H05-01",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.2345",
+            "unitPrice": "12.900000",
+            "rawAmount": "15.9250500000",
+            "amount": "15.93",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-A-H05-02",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.5074",
+            "unitPrice": "8.300000",
+            "rawAmount": "12.5114200000",
+            "amount": "12.51",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类A",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-A-H05-03",
+            "itemName": "合成入库装卸费",
+            "direction": "inbound",
+            "tonnes": "1.3359",
+            "unitPrice": "12.900000",
+            "rawAmount": "17.2331100000",
+            "amount": "17.23",
+            "note": "吨位版高精度10位"
+          }
+        ],
+        "rawSubtotal": "45.6695800000",
+        "subtotal": "45.67"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q5",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.2500",
+            "unit": "次",
+            "unitPrice": "3.300000",
+            "rawAmount": "4.1250000000",
+            "amount": "4.13",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D5",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "26.7500000000",
+            "amount": "26.75",
+            "note": "直接应收固定项冻结2位"
+          },
+          {
+            "name": "合成附加费负向调整Q5",
+            "mode": "quantity_price",
+            "date": "2027-03-26",
+            "basis": "合成来源数量更正/冲减（可负）",
+            "quantity": "-0.4500",
+            "unit": "次",
+            "unitPrice": "3.300000",
+            "rawAmount": "-1.4850000000",
+            "amount": "-1.49",
+            "note": "负向调整：数量为负，保留符号"
+          }
+        ],
+        "rawSubtotal": "29.3900000000",
+        "subtotal": "29.39"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0041",
+            "containerType": "large",
+            "businessDate": "2027-03-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）",
+              "示例仓西（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          },
+          {
+            "normalizedContainerNo": "DEMO-CN-0042",
+            "containerType": "small",
+            "businessDate": "2027-03-11",
+            "quantity": "1.0000",
+            "unitPrice": "260.000000",
+            "amount": "260.00",
+            "chargeWarehouseName": "示例仓东（合成）",
+            "participatingWarehouseNames": [
+              "示例仓东（合成）"
+            ],
+            "note": "合成单仓收费"
+          }
+        ],
+        "subtotal": "640.00"
+      }
+    },
+    {
+      "month": "2027-03",
+      "warehouseName": "示例仓西（合成）",
+      "storageMode": "ton_day",
+      "storage": {
+        "rows": [
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-B-S06-01",
+            "summary": "合成入库增加日计租（Q=E）",
+            "endingTonnes": "20.8947",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "20.8947",
+            "unitPrice": "1.300000",
+            "rawAmount": "27.1631100000",
+            "amount": "27.16",
+            "note": ""
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-B-S06-02",
+            "summary": "合成无收发仍计租（N=0）",
+            "endingTonnes": "21.1046",
+            "decreaseTonnes": "0.0000",
+            "chargeableTonnes": "21.1046",
+            "unitPrice": "1.300000",
+            "rawAmount": "27.4359800000",
+            "amount": "27.44",
+            "note": "无收发但有库存仍计租"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-03",
+            "documentNo": "DEMO-B-S06-03",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "21.6478",
+            "decreaseTonnes": "0.5777",
+            "chargeableTonnes": "22.2255",
+            "unitPrice": "1.300000",
+            "rawAmount": "28.8931500000",
+            "amount": "28.89",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-04",
+            "documentNo": "DEMO-B-S06-04",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "22.1910",
+            "decreaseTonnes": "0.7331",
+            "chargeableTonnes": "22.9241",
+            "unitPrice": "1.300000",
+            "rawAmount": "29.8013300000",
+            "amount": "29.80",
+            "note": "出库/减少当日仍计租"
+          },
+          {
+            "productName": "合成品类B",
+            "date": "2027-03-05",
+            "documentNo": "DEMO-B-S06-05",
+            "summary": "合成出库日仍计租（Q=E+N）",
+            "endingTonnes": "22.4009",
+            "decreaseTonnes": "0.5777",
+            "chargeableTonnes": "22.9786",
+            "unitPrice": "1.300000",
+            "rawAmount": "29.8721800000",
+            "amount": "29.87",
+            "note": "出库/减少当日仍计租"
+          }
+        ],
+        "rawSubtotal": "143.1657500000",
+        "subtotal": "143.17"
+      },
+      "modelStorage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "storagePackage": {
+        "rows": [],
+        "subtotal": "0.00"
+      },
+      "handling": {
+        "rows": [
+          {
+            "modelName": null,
+            "productName": "合成品类B",
+            "date": "2027-03-01",
+            "documentNo": "DEMO-B-H06-01",
+            "itemName": "合成出库装卸费",
+            "direction": "outbound",
+            "tonnes": "1.3456",
+            "unitPrice": "9.000000",
+            "rawAmount": "12.1104000000",
+            "amount": "12.11",
+            "note": "吨位版高精度10位"
+          },
+          {
+            "modelName": null,
+            "productName": "合成品类B",
+            "date": "2027-03-02",
+            "documentNo": "DEMO-B-H06-02",
+            "itemName": "合成出库装卸负向更正",
+            "direction": "outbound",
+            "tonnes": "-0.5055",
+            "unitPrice": "9.000000",
+            "rawAmount": "-4.5495000000",
+            "amount": "-4.55",
+            "note": "负向金额/数量更正（合成）"
+          }
+        ],
+        "rawSubtotal": "7.5609000000",
+        "subtotal": "7.56"
+      },
+      "surcharge": {
+        "rows": [
+          {
+            "name": "合成附加费Q6",
+            "mode": "quantity_price",
+            "date": "2027-03-28",
+            "basis": "合成数量×单价核对项",
+            "quantity": "1.5000",
+            "unit": "次",
+            "unitPrice": "2.250000",
+            "rawAmount": "3.3750000000",
+            "amount": "3.38",
+            "note": "数量×单价高精度原始金额"
+          },
+          {
+            "name": "合成附加费D6",
+            "mode": "direct_amount",
+            "date": "2027-03-27",
+            "basis": "合成直接应收核对项",
+            "quantity": null,
+            "unit": null,
+            "unitPrice": null,
+            "rawAmount": "15.8000000000",
+            "amount": "15.80",
+            "note": "直接应收固定项冻结2位"
+          }
+        ],
+        "rawSubtotal": "19.1750000000",
+        "subtotal": "19.18"
+      },
+      "containerFee": {
+        "rows": [
+          {
+            "normalizedContainerNo": "DEMO-CN-0051",
+            "containerType": "large",
+            "businessDate": "2027-03-10",
+            "quantity": "1.0000",
+            "unitPrice": "380.000000",
+            "amount": "380.00",
+            "chargeWarehouseName": "示例仓西（合成）",
+            "participatingWarehouseNames": [
+              "示例仓西（合成）",
+              "示例仓东（合成）"
+            ],
+            "note": "合成跨仓参与；仅本收费仓收费"
+          }
+        ],
+        "subtotal": "380.00"
+      }
+    }
+  ],
+  "invoiceTotals": {
+    "storageSubtotal": "480.90",
+    "storagePackageSubtotal": "772.58",
+    "handlingSubtotal": "195.31",
+    "surchargeSubtotal": "127.59",
+    "containerFeeSubtotal": "3060.00",
+    "preRoundingTotal": "4636.38",
+    "finalReceivable": "4636.38",
+    "roundingDifference": "0.00",
+    "rawTotal": "4636.3788850000"
+  },
+  "snapshotSha256": "1e2b68ea0c95e7a9d4b6d4952320848d5941dbf94cb8a2d06f62c6b55b4971a2"
+}

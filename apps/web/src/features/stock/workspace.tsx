@@ -1642,22 +1642,27 @@ function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolb
         </div>
       }
     >
-      <Button
-        ref={triggerRef}
-        size="small"
-        icon={<SaveOutlined />}
-        aria-label="保存视图"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-testid="stock-views-open"
-        onKeyDown={(event) => {
-          if (!open || event.key !== 'Tab') return;
-          const items = viewPopoverFocusables(panelRef.current);
-          if (!items.length) return;
-          event.preventDefault();
-          (event.shiftKey ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
-        }}
-      />
+      {/* Popover 需要单一触发子元素；Tooltip 只挂在按钮上，保留按钮 ref/键盘焦点与可访问名。 */}
+      <span style={{ display: 'inline-flex' }}>
+        <Tooltip title="保存视图" trigger={['hover', 'focus']}>
+          <Button
+            ref={triggerRef}
+            size="small"
+            icon={<SaveOutlined />}
+            aria-label="保存视图"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            data-testid="stock-views-open"
+            onKeyDown={(event) => {
+              if (!open || event.key !== 'Tab') return;
+              const items = viewPopoverFocusables(panelRef.current);
+              if (!items.length) return;
+              event.preventDefault();
+              (event.shiftKey ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
+            }}
+          />
+        </Tooltip>
+      </span>
     </Popover>
   );
 }

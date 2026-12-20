@@ -80,6 +80,12 @@ async function expectModalFits(
           scrollWidth: table.scrollWidth,
           clientWidth: table.clientWidth,
           overflowX: getComputedStyle(table).overflowX,
+          scrollbarColor: getComputedStyle(table).scrollbarColor,
+          scrollbarWidth: getComputedStyle(table).scrollbarWidth,
+          hbar: table.offsetHeight - table.clientHeight,
+          webkitWidth: getComputedStyle(table, '::-webkit-scrollbar').width,
+          thumb: getComputedStyle(table, '::-webkit-scrollbar-thumb').backgroundColor,
+          track: getComputedStyle(table, '::-webkit-scrollbar-track').backgroundColor,
         })),
       };
     });
@@ -97,7 +103,17 @@ async function expectModalFits(
     if (options.tableScroll) {
       expect(metrics.tables.length).toBeGreaterThan(0);
       expect(metrics.tables.some((table) => table.scrollWidth > table.clientWidth)).toBeTruthy();
-      for (const table of metrics.tables) expect(table.overflowX).toBe('auto');
+      for (const table of metrics.tables) {
+        expect(table.overflowX).toBe('auto');
+        // 关账弹窗内 .ant-table-content 同样不被 antd 继承 scrollbar-color 覆盖：运行时 6px/token、轨道透明。
+        expect(table.scrollbarColor).toBe('auto');
+        expect(table.scrollbarWidth).toBe('auto');
+        expect(table.webkitWidth).toBe('6px');
+        expect(table.thumb).toBe('rgb(216, 224, 229)');
+        expect(table.track).toBe('rgba(0, 0, 0, 0)');
+        // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
+        if (table.hbar > 0) expect(table.hbar).toBe(6);
+      }
     }
     console.log(`G1_MODAL_FIT ${width}x${height} ${JSON.stringify(metrics)}`);
   }

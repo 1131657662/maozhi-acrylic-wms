@@ -23,6 +23,8 @@ import { guardAggregateKeyDown, preflightAggregateKey } from './aggregate-key-mi
 import { guardStockViewDown, preflightStockViewDrop } from './stock-view-migration.ts';
 import { guardP5_0Down, preflightP5_0Up } from './p50-migration.ts';
 import { guardP5_1Down, preflightP5_1Up } from './p51-migration.ts';
+import { guardPrintDown } from './print-migration.ts';
+import { guardBillingDown } from './billing-migration.ts';
 import { preflightP5_2Up } from './statement-migration.ts';
 import { guardCapabilityDown, guardCatalogOwnerDown } from './p53-migration.ts';
 import {
@@ -233,6 +235,10 @@ const migrations = [
   { id: '061_outbound_trip_container_no', guardedTables: [] },
   // P24 多货主条码目录：10 张新表 + 既有表可空列/默认列扩展；down 守卫由 p24-migration 负责。
   { id: '062_p24_barcode_catalog', guardedTables: [] },
+  // B9-1 打印：打印配置/模板发布版本/别名/任务/子项/尝试/短期快照；down 守卫由 print-migration 负责。
+  { id: '063_print', guardedTables: [] },
+  // 计费：唯一 064；业务表清空/柜型为空的 down 守卫由 billing-migration 负责。
+  { id: '064_billing', guardedTables: [] },
 ] as const;
 
 function migrationSql(id: string, direction: 'up' | 'down'): string {
@@ -378,6 +384,8 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '060_display_scheme') await guardDisplaySchemeDown(connection);
         if (migration.id === '061_outbound_trip_container_no') await guardP21Down(connection);
         if (migration.id === '062_p24_barcode_catalog') await guardP24CatalogDown(connection);
+        if (migration.id === '063_print') await guardPrintDown(connection);
+        if (migration.id === '064_billing') await guardBillingDown(connection);
         if (
           migration.id === '037_custom_fields_values' &&
           (await connection.get(`SELECT 1 AS hit FROM inbound_receipts WHERE JSON_LENGTH(custom_fields)>0

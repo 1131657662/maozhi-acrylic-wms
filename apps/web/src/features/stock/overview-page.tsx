@@ -5,6 +5,7 @@ import { Button, Segmented, Skeleton, Space, Tooltip, theme } from 'antd';
 import type { StockOverview } from '@wms/contracts';
 import { PageShell } from '../../components/ui';
 import { RequestError } from '../../components/RequestError';
+import { HintIconButton } from '../../components/HintIconButton';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { OverviewAlerts, OverviewGapNotice, OverviewPendingRow } from './overview-alerts';
 import { OverviewComposition, OverviewComposeDrawer } from './overview-composition';
@@ -68,7 +69,7 @@ export function StockOverviewPage() {
 function OverviewActions({ refreshing, reload }: { refreshing: boolean; reload: () => void }) {
   return (
     <Space size={spacing[8]}>
-      <Button icon={<ReloadOutlined />} loading={refreshing} onClick={reload} aria-label={overviewCopy.refresh} />
+      <HintIconButton icon={<ReloadOutlined />} loading={refreshing} onClick={reload} aria-label={overviewCopy.refresh} />
       <Link to="/stock/as-of">
         <Button>{overviewCopy.asOf}</Button>
       </Link>

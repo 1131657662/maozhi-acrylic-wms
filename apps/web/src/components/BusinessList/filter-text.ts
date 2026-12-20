@@ -15,8 +15,10 @@ export const filterText = {
   dateEnd: '止',
   inboundDate: '登记时间',
   outboundDate: '建单时间',
-  inboundKeyword: '单号 / 柜号',
-  outboundKeyword: '关键字',
+  /** 旧合并 keyword 条件在两页统一显示的 chip 文案（仅旧 URL/旧视图出现；UI 已无合并输入框）。 */
+  keywordChip: '单号 / 柜号',
+  inboundDocumentNo: '入库单号',
+  outboundDocumentNo: '出库单号',
   inboundCreator: '登记人',
   outboundCreator: '建单人',
   rawStatus: '原始状态',
@@ -26,6 +28,7 @@ export const filterText = {
   groups: { document: '单据', product: '商品', party: '往来', other: '其他' },
   fields: {
     keyword: '单号',
+    documentNo: '单号',
     owner: '货主',
     customer: '客户',
     warehouse: '仓库',

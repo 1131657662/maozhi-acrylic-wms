@@ -111,6 +111,7 @@ export function TripsSection({ order, editable }: Props) {
       {current ? (
         <CurrentTripCard
           trip={current}
+          order={order}
           editable={editable}
           onChangeVehicle={() => setVehicleOpen(true)}
           onCancel={() => setCancelOpen(true)}
@@ -121,6 +122,7 @@ export function TripsSection({ order, editable }: Props) {
 
       <TripHistory
         trips={trips.data.items.filter((trip) => trip.id !== current?.id)}
+        order={order}
         onCorrectDate={admin ? setCorrectingTrip : undefined}
       />
       <VehicleHistory items={vehicleChanges.data?.items ?? []} />

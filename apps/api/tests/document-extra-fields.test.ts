@@ -136,6 +136,8 @@ test('B4e 类型默认值、非法类型 422、列表筛选和导出投影一致
       key: randomUUID(),
       actor,
       lines: [{ lineId: edited.lines[0]!.id, actualPackages: 1, actualWeightGrams: 200000 }],
+      // 064：本趟有实际柜号（柜-03）时必须显式选择实际柜型，不默认大柜。
+      containerType: 'large',
     });
     assert.equal(confirmed.actualPackages, 1);
     assert.deepEqual(

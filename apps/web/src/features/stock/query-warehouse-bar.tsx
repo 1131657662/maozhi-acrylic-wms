@@ -33,7 +33,10 @@ export function StockWarehouseBar({
       >
         全部
       </Tag>
-      <div style={{ display: 'flex', gap: spacing[8], minWidth: 0, overflowX: 'auto', whiteSpace: 'nowrap' }}>
+      <div
+        className="stock-warehouse-facets"
+        style={{ display: 'flex', gap: spacing[8], minWidth: 0, overflowX: 'auto', whiteSpace: 'nowrap' }}
+      >
         {inline.map((facet) => (
           <Tag
             key={facet.warehouseCode}

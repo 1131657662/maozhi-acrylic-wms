@@ -64,6 +64,63 @@
 | GET | /api/v1/statements/{id} | web | 月单版本详情：头、合计、参考期初/期末、事实/更正行、差额区与版本链 |
 | POST | /api/v1/statements/generate | web | 生成原版/更正版月单：单货主、货主列表或本月有数据货主；更正版必须有原因且与上一版有差异 |
 | POST | /api/v1/statements/{id}/print | web | 按该版本存储快照重印并记打印审计；不重算、不联当前主数据、不改月单 |
+| GET | /api/v1/print/settings | web | 管理员读取打印设置：工作台 HTTPS 地址、超时、默认份数、密钥已配置布尔状态与最近四类检查摘要；不返回内部导出地址、Token 或只读账号 |
+| PUT | /api/v1/print/settings | web | 管理员更新工作台 HTTPS 地址、超时、默认份数、降级开关并写脱敏审计；不接受 Token、内部导出地址、只读账号 |
+| POST | /api/v1/print/settings/test | web | 连接检查分开返回四类结果（WMS→积木、积木→只读数据源、浏览器→工作台、中文字段目录）；不创建正式打印任务 |
+| GET | /api/v1/print/buttons | web | 13 个打印入口注册表：中文用途、动作、目标类型、可用状态与已启用模板数；不返回预留计费入口 |
+| GET | /api/v1/print/catalog | web | 数据与字段说明：按入库、本次出库、月度对账、报表模板导出、公共信息分组的中文字段目录；不展示内部数据集代号/snapshot key/UUID/货主编码 |
+| GET | /api/v1/print/templates | web | 按入口/货主读取模板；业务视图仅启用已发布模板，管理员 manage 视图含停用模板；不返回内部连接地址或 Token |
+| POST | /api/v1/print/templates/validate | web | 管理员检查并预览模板：目标数值 reportId 存在、中文字段、格式、纸张、图片依赖；无发布、无正式任务 |
+| POST | /api/v1/print/templates | web | 管理员保存停用模板；用途必须在 13 入口注册表内，货主显式选择或明确通用；写脱敏审计 |
+| PUT | /api/v1/print/templates/{id} | web | 管理员编辑未发布模板或停用/启用已发布模板；已发布模板绑定字段不可原地修改（返回中文 409） |
+| POST | /api/v1/print/templates/{id}/publish | web | 管理员检查通过后发布版本：冻结 reportId、数据合同版本、格式/纸张、模板指纹、图片依赖 hash 并启用；已发布模板不原地改版 |
+| POST | /api/v1/print/jobs | web | 创建打印任务（document_print/report_template_export/statement_reprint；预留计费类型拒绝）；必须带幂等键；1–2 张单据 PDF 同步返回文件（200 + X-Print-Job-Id），其余 202 返回 jobId；先落任务/子项/快照/审计 |
+| GET | /api/v1/print/jobs | web | 打印记录：按任务（默认）或按单据聚合两视图；admin 查看全部，operator 仅本人任务；支持类型/状态/格式/货主/关键字筛选 |
+| GET | /api/v1/print/jobs/{id} | web | 打印任务详情：中文总状态、子项进度、失败原因、文件过期时间；按角色过滤可见记录 |
+| GET | /api/v1/print/jobs/{id}/file | web | 下载未过期的成功文件；读取原件不重算；校验权限、类型签名与过期；过期返回中文「文件已过期」 |
+| POST | /api/v1/print/jobs/{id}/retry | web | 只重试失败子项：复用原任务、原快照与原模板发布版本，写新 attempt；成功项不重复生成，不计补打；202 返回 jobId |
+| POST | /api/v1/print/jobs/{id}/reprints | web | 补打：新建关联任务（parent_job_id），原因必填，复用原业务快照/别名/模板发布版本；单据 1–2 张同步返回文件，其余 202 返回 jobId |
+| POST | /api/v1/print/jobs/{id}/cancel | web | 请求停止后续子项（cancel_requested），当前积木请求完成后停止，已生成项保留可下载 |
+| GET | /api/v1/print/aliases | web | 按货主/对象类型读取打印别名；同一货主同一对象唯一记录 |
+| POST | /api/v1/print/aliases | web | 管理员新增打印别名；同一货主同一对象已存在时返回中文 409；写审计 |
+| PUT | /api/v1/print/aliases | web | 管理员编辑/启停已有打印别名；同一货主同一对象不新增第二行；写审计 |
+| POST | /api/v1/print/aliases/import/preview | web | 管理员全表校验别名导入：返回行号与中文问题，不写生效别名；返回预览指纹与一次性令牌 |
+| POST | /api/v1/print/aliases/import/commit | web | 管理员带预览指纹一次性提交：整批原子写入并审计；指纹失效/过期/已使用返回中文原因，失败整版不生效 |
+| GET | /api/v1/print/aliases/template | web | 下载打印别名导入模板（XLSX） |
+| GET | /api/v1/billing/settings | web | 读取货主计费设置聚合（默认/优先仓/协议/价格/规则/附加费/开线基线摘要） |
+| PUT | /api/v1/billing/settings/owners/{ownerCode} | web | 保存货主默认与收费仓优先顺序（admin，revision CAS，审计） |
+| PUT | /api/v1/billing/settings/owners/{ownerCode}/warehouses/{warehouseCode}/months/{month} | web | 设置货主仓月计费方式 ton_day/package（admin，revision CAS，审计） |
+| GET | /api/v1/billing/price-versions | web | 列出费率版本（只读） |
+| POST | /api/v1/billing/price-versions | web | 新增费率版本（admin，零价须依据，重叠拒绝，幂等） |
+| PUT | /api/v1/billing/price-versions/{id} | web | 启用/停用费率版本；金额/范围/有效期不可原地修改（admin） |
+| GET | /api/v1/billing/package-agreements | web | 列出包库协议（只读） |
+| POST | /api/v1/billing/package-agreements | web | 新增包库协议（admin，同仓生效覆盖月不重叠，幂等） |
+| PUT | /api/v1/billing/package-agreements/{id} | web | 修改或停用包库协议；已被账单引用不得改商业字段（admin） |
+| GET | /api/v1/billing/surcharge-items | web | 列出附加费档案及适用价格（只读） |
+| POST | /api/v1/billing/surcharge-items | web | 新增附加费档案及价格版本（admin，幂等） |
+| PUT | /api/v1/billing/surcharge-items/{id} | web | 修改/停用附加费档案并追加新有效期价格（admin） |
+| GET | /api/v1/billing/change-log | web | 计费设置与档案变更记录（中文动作/摘要，operator 可读） |
+| GET | /api/v1/billing/opening-baselines | web | 列出货主仓开账基线版本、行明细与系统账面参考核对 |
+| GET | /api/v1/billing/opening-baselines/reference | web | 只读读取系统账面库存作为基线草稿参考（不确认、不写库存） |
+| POST | /api/v1/billing/opening-baselines | web | 新建受控开账基线草稿（admin，首日不早于 2027-01-01，幂等） |
+| PUT | /api/v1/billing/opening-baselines/{id} | web | 编辑开账基线草稿（admin，revision CAS） |
+| POST | /api/v1/billing/opening-baselines/{id}/confirm | web | 确认受控开账基线（admin，二次确认，差异须说明，确认后不可变） |
+| POST | /api/v1/billing/opening-baselines/{id}/replace | web | 替换未使用的已确认基线（admin，新版本草稿，原因必填） |
+| GET | /api/v1/billing/fee-events | web | 费用事件分页/状态/日期/归属月筛选（全部/待定价/待入账/已转下期/已入账） |
+| GET | /api/v1/billing/fee-events/{id} | web | 费用事件详情与转期链 |
+| POST | /api/v1/billing/fee-events | web | 登记费用事件（admin/operator；待定价 receivable=null，来源/独立同一 API，幂等） |
+| PATCH | /api/v1/billing/fee-events/{id} | web | 编辑未入账事件；operator 禁改计价/归属/补价/转期（403），admin 可 |
+| POST | /api/v1/billing/fee-events/{id}/price | web | 待定价补价（admin，version CAS，幂等，审计） |
+| POST | /api/v1/billing/fee-events/{id}/transfer | web | 转期到更晚归属月（admin，原因必填，发生日不变，幂等） |
+| GET | /api/v1/billing/container-charges | web | 实时归集柜费计费单元：参与趟次/仓、柜型异常、收费仓、价格、占用 |
+| POST | /api/v1/billing/container-charges/{id}/assign-warehouse | web | 临时指定柜费收费仓（admin，仅未占用且实际参与仓，幂等） |
+| POST | /api/v1/billing/settlement/preview | web | 只读试算（两版对比、舍入/差额、异常定位、基线覆盖、previewDigest；不占源） |
+| POST | /api/v1/billing/invoices/confirm | web | 确认出账（admin，事务重算+digest+唯一占用，分仓/合并，幂等） |
+| GET | /api/v1/billing/invoices | web | 费用单版本列表（当前/历史/原版/更正版筛选，分页） |
+| GET | /api/v1/billing/invoices/{id} | web | 费用单版本详情（内部冻结快照、版本链、来源、审计摘要） |
+| GET | /api/v1/billing/invoices/{id}/preview | web | 公开预览：仅返回冻结 public_snapshot_json 白名单，不含内部备注/内部 ID |
+| POST | /api/v1/billing/invoices/{id}/correct | web | 原期更正生成新版本并迁移占用（admin，expectedCurrentVersionId，幂等） |
+| GET | /api/v1/billing/invoices/{id}/export.xlsx | web | 导出公式核对 Excel（ExcelJS 直出受控模板、冻结缓存不重算、审计、同版本等价；失败中文） |
 | GET | /api/v1/outbound/{id}/bucket-options | any | 按件重行返回只读实桶候选（当前仓库/货主/商品/行批号等级、is_shadow=0、pieces>0），Web 与 pda/miniapp 在线渠道同口径；不写表、不锁库存、不新增离线选桶 |
 | GET | /api/v1/outbound/{id}/shipments | web | 本单全部发货记录、待发与结单信息 |
 | POST | /api/v1/outbound/{id}/shipments | web | 确认本次实发；可选 containerNo 只保存本次确认趟的实际柜号（未传保持、null/空清空、非空覆盖；旧库非空 409）；发满自动结单，否则部分发货；库存、发货记录和审计同事务 |
@@ -263,8 +320,8 @@
 | POST | /api/v1/outbound/{id}/reverse | web | 原流水反向补偿；保留原单与事实，不涉及实物退货 |
 | POST | /api/v1/outbound/{id}/void | web | 仅可证未入账且无现场下发风险单据作废；原号不复用 |
 | POST | /api/v1/web/lifecycle/batch-preview | web | 一次返回 1–50 单的撤销资格/数量/原业务日/阻断原因；只读，不写库存/审计 |
-| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；P21 keyword 匹配单号或表头柜号、新增 containerNo 包含筛选；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
-| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；keyword 匹配单号/计划柜号/任意趟柜号，containerNo 包含筛选（EXISTS 去重）；返回全量 summary/statusCounts 与未知状态计数 |
+| GET | /api/v1/web/lists/inbound | web | Web 入库分页；登记时间、原始状态与入账状态独立筛选；UIC-3 documentNo 仅匹配入库单号（receipt_no 包含）、containerNo 匹配表头柜号（包含，二者 AND）；旧 keyword 仍兼容（单号或表头柜号合并口径）；返回当前查询全量 summary 与排除状态 facet 的 statusCounts |
+| GET | /api/v1/web/lists/outbound | web | Web 出库分页；计划与扫码实绩分别汇总；P21 行带全部 trips[]（含取消，逐趟车号/柜号）与 tripVehicleSummary/tripContainerSummary（有效趟次=非取消、去重计数）；UIC-3 documentNo 仅匹配出库单号（order_no 包含）；containerNo 包含筛选（计划柜号或任意趟次柜号，EXISTS 去重，p61Ready=false 仅计划）；旧 keyword 仍兼容（单号/计划柜号/任意趟柜号合并口径）；返回全量 summary/statusCounts 与未知状态计数 |
 | GET | /api/v1/web/lists/stock | web | Web 库存分页、全筛选在库小计/汇总与仓库条、本页待发/可发/FIFO 库龄、商品规格与最近变动；统一读取快照；P19 新增精确 cells（≤200，响应 selection 命中/缺失/零库存）、综合搜索 searchText+searchField+searchExact（NFKC/分组/字段权限）、分行取消单货主单商品限制（全部层聚合行归「未记录/未分批」）、列表按有效可见字段补品类/包装/颜色/单位/动态属性；P20：cells 支持对象数组与精确层/批号/等级/件重身份（旧三元组整格兼容），对象 cells 严格校验未知额外键、类型/件重上限、跨字段矛盾（P20-24）；selection 增 outOfScope（筛选外/不可见）并与 missing（无当前库存）区分；非法/未知码/未知额外键/超限/跨字段或层矛盾 422 STOCK_CELLS_INVALID/STOCK_QUERY_INVALID；行/汇总增 pendingUnknown/availableUnknown 未知标记与 identityKey，结果回显 layer（N07/S01/S03/S09/N03） |
 | GET | /api/v1/web/stock/customer-image | web | P19 客户图只读数据：单货主；入参 warehouseCodes/productCodes/精确 cells、layer、split=product|warehouse|batch|grade|batch-grade|pieceWeight、stockBasis=onHand|available、fields（externalCode/categoryCode/packageType/packageColor/strapColor/unit/cf:<key>，按有效货主 visible && exportable 裁剪，显式请求关闭字段 422）；返回全量分组行（rowCount/total，不 200 截断）、asOf/watermark；按批号/等级/逐桶无可发分配依据时 available=null + unallocated + batchWarning；不生成图片、不写库；P20：cells 支持精确层/批号/等级/件重身份，结果级增 hasGap/gap/blocked/blockReason（stockBasis=available 且任一仓×品格存在计划缺口或待发未知时 blocked，禁止可发图），行级增 gap/gapWarehouseCount/identityKey/pendingUnknown；selected/list 保留 layer 与精确桶身份（S01/S02/S03/S09/N09） |
 | GET | /api/v1/web/lists/audit | web | 近 7 天统一安全记录分页；不读取原始 JSON；P22 服务端 category=business|identity|configuration（按 audit-registry 动作映射，未登记/历史归 business）与 actor（操作人，trim 精确匹配）在完整查询范围过滤；统计/时间线/导出同谓词同水位 |

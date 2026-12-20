@@ -14,6 +14,9 @@ import {
   cycleCountScopeLabels,
   cycleCountStatusLabels,
   exceptionPackageStatusLabels,
+  printJobStatusLabels,
+  printJobTypeLabels,
+  printAliasObjectTypeLabels,
 } from '@wms/contracts';
 import { auditObject } from './input-summary.ts';
 import { businessText } from './projection.ts';
@@ -99,6 +102,33 @@ const fields: Record<string, { label: string; unit: string }> = {
   grade: { label: '等级', unit: '' },
   pieceWeightGrams: { label: '具体件重', unit: '克' },
   updatedAt: { label: '更新时间', unit: '' },
+  workbenchUrl: { label: '工作台地址', unit: '' },
+  timeoutSeconds: { label: '超时（秒）', unit: '秒' },
+  defaultCopies: { label: '默认份数', unit: '份' },
+  fallbackEnabled: { label: '允许简易打印', unit: '' },
+  jimu: { label: 'WMS→积木', unit: '' },
+  reader: { label: '只读数据源', unit: '' },
+  workbench: { label: '浏览器→工作台', unit: '' },
+  catalog: { label: '中文字段目录', unit: '' },
+  purpose: { label: '用途与入口', unit: '' },
+  reportId: { label: '报表 ID', unit: '' },
+  outputFormat: { label: '输出格式', unit: '' },
+  paper: { label: '纸张', unit: '' },
+  enabled: { label: '启用状态', unit: '' },
+  fingerprint: { label: '模板指纹', unit: '' },
+  alias: { label: '对外叫法', unit: '' },
+  objectName: { label: '内部对象', unit: '' },
+  applied: { label: '写入条数', unit: '条' },
+  created: { label: '新增', unit: '条' },
+  updated: { label: '更新', unit: '条' },
+  jobType: { label: '任务类型', unit: '' },
+  buttonLabel: { label: '打印入口', unit: '' },
+  format: { label: '格式', unit: '' },
+  itemCount: { label: '单据/项数', unit: '项' },
+  succeeded: { label: '成功', unit: '项' },
+  failed: { label: '失败', unit: '项' },
+  cancelled: { label: '已取消', unit: '项' },
+  reprintNo: { label: '补打次数', unit: '次' },
 };
 const customFieldProjectionFields = ['objectType', 'fieldKey', 'dataType', 'options', 'description'];
 const stocktakeStates = new Map([
@@ -160,6 +190,14 @@ function display(field: string, value: unknown, kind: string): string {
     return accountingPeriodStatusLabels[value as keyof typeof accountingPeriodStatusLabels] ?? '未识别';
   if (field === 'status' && kind === 'stock' && Object.hasOwn(bucketSwitchStatusLabels, String(value)))
     return bucketSwitchStatusLabels[value as keyof typeof bucketSwitchStatusLabels];
+  if (field === 'status' && kind === 'print-job')
+    return printJobStatusLabels[value as keyof typeof printJobStatusLabels] ?? '未识别';
+  if (field === 'jobType') return printJobTypeLabels[String(value)] ?? '未识别';
+  if (field === 'format') return value === 'pdf' ? 'PDF' : value === 'xlsx' ? 'XLSX' : '未识别';
+  if (field === 'objectType' && kind === 'print')
+    return printAliasObjectTypeLabels[value as keyof typeof printAliasObjectTypeLabels] ?? '未识别';
+  if (field === 'enabled')
+    return value === true || value === 1 ? '启用' : value === false || value === 0 ? '停用' : '未识别';
   if (field === 'status') return statusText(String(value), kind === 'inbound' ? 'inbound' : 'outbound');
   if (field === 'postingState')
     return Object.hasOwn(postingText, String(value)) ? postingText[value as keyof typeof postingText] : '未识别';

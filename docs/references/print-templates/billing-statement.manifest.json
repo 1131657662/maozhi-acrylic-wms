@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "billing-statement-print-template-1",
+  "generatedAt": "2026-12-19",
+  "status": "计费账单 B9 扩展受控模板/数据合同（本机隔离 Jimu 2.3.0 真 PDF/补打已验证；独立验证与 B9-0/生产/实体套打仍待门禁，不写通过）",
+  "buttonKey": "billing.statement.print",
+  "jobType": "billing_statement",
+  "outputFormat": "pdf",
+  "allowedFormats": [
+    "pdf"
+  ],
+  "dataContractVersion": "billing_statement.v1",
+  "ownerBinding": "generic-controlled-template（货主专用版本可由受控发布流程另建；不在此清单伪造）",
+  "template": {
+    "file": "billing-statement.adapted.json",
+    "sha256": "5fee677249398f9c2368eec931f02fecb177f379824fcd02106d7f8a7acc4dcb",
+    "bytes": 24361,
+    "schemaVersion": "b9-5-billing-template-1"
+  },
+  "readonlyViews": {
+    "file": "billing-statement.readonly-views.sql",
+    "sha256": "d1b749323b5b75f1c9f4813d0b91fe9df20308c8aa412a57700a19b38262e7c7",
+    "bytes": 5940,
+    "note": "部署方执行；只读账号仅授视图 SELECT；不复用或修改既有 v_print_* 定义"
+  },
+  "datasets": [
+    {
+      "code": "WMS_PRINT_BILLING_HEADER",
+      "cn": "计费账单信息",
+      "view": "v_print_billing_header",
+      "fields": [
+        "费用单号",
+        "版本号",
+        "版本状态",
+        "存货方",
+        "仓库范围",
+        "计费月份范围",
+        "算法版本",
+        "精度",
+        "分合仓",
+        "可见分项合计",
+        "最终舍入差额",
+        "最终应收",
+        "原应收",
+        "本次差额",
+        "更正原因",
+        "确认时间"
+      ]
+    },
+    {
+      "code": "WMS_PRINT_BILLING_SUMMARY",
+      "cn": "计费账单汇总",
+      "view": "v_print_billing_summary",
+      "fields": [
+        "仓库名称",
+        "月份",
+        "费用分项",
+        "数量",
+        "单位",
+        "单价",
+        "金额"
+      ]
+    },
+    {
+      "code": "WMS_PRINT_BILLING_DETAIL",
+      "cn": "计费账单核对明细",
+      "view": "v_print_billing_detail",
+      "fields": [
+        "仓库名称",
+        "月份",
+        "业务日期",
+        "明细类型",
+        "项目",
+        "单据编号",
+        "数量",
+        "单位",
+        "单价",
+        "金额",
+        "说明"
+      ]
+    },
+    {
+      "code": "WMS_PRINT_BILLING_EXTRA",
+      "cn": "计费账单附加费",
+      "view": "v_print_billing_extra",
+      "fields": [
+        "原发生日",
+        "归属月",
+        "名称",
+        "对外说明",
+        "金额"
+      ]
+    },
+    {
+      "code": "WMS_PRINT_BILLING_WAREHOUSES",
+      "cn": "计费账单仓库小计",
+      "view": "v_print_billing_warehouses",
+      "fields": [
+        "仓库名称",
+        "小计金额"
+      ]
+    },
+    {
+      "code": "WMS_PRINT_PUBLIC",
+      "cn": "打印信息",
+      "view": "v_print_public",
+      "fields": [
+        "打印时间",
+        "打印人显示名",
+        "补打标记",
+        "补打次数",
+        "补打原因",
+        "水印文案",
+        "显示货主名称",
+        "显示收货方名称"
+      ]
+    }
+  ],
+  "formulaExcel": {
+    "notThisTemplate": true,
+    "key": "billing-check-standard-monthly",
+    "version": "1.1.0",
+    "file": "docs/references/billing-templates/templates/billing-check-standard-monthly-v1.1.0.xlsx",
+    "sha256": "3e4b3f869f1ff91da3b13a61e8e7f25ff6ff33c29167f256feb466e6ac659ca6",
+    "note": "公式核对 Excel 与 B9 PDF 为两个独立输出，不互代。"
+  },
+  "validation": {
+    "engine": "B9 print_job/template/snapshot/retry/reprint pipeline",
+    "staticChecks": [
+      "模板 JSON 可解析且 buttonKey/outputFormat=pdf",
+      "SQL 仅SELECT受限视图且带 snapshot_key 过滤",
+      "字段合同与 packages/contracts/src/print.ts 计费目录/快照投影一致",
+      "公开快照禁止内部备注/内部UUID/内部价格版本",
+      "jimuReport 绑定 6 个数据集字段（含 EXTRA 5 字段与 WAREHOUSES 2 字段）"
+    ],
+    "localJimu": {
+      "status": "passed-in-isolated-local-jimu-2.3.0",
+      "evidence": [
+        ".local/evidence/billing-print/billing-print-results.json",
+        ".local/evidence/billing-print/billing-statement-real-jimu.pdf",
+        ".local/evidence/billing-print/billing-statement-reprint.pdf"
+      ],
+      "observed": {
+        "fieldsPassed": "41/41",
+        "templateValidation": "passed",
+        "publish": "200 OK (version v1, data contract billing_statement.v1 persisted)",
+        "taskType": "billing_statement",
+        "firstRealPdf": "58,766 bytes / 2 pages / %PDF- / invoiceNo+397.00+计费账单 title present / forbidden internal note 0",
+        "reprint": "202, succeeded, parent_job_id original, reprint_no 1, same template version; 58,930 bytes / 2 pages / forbidden 0",
+        "datasetsFrozen": 6
+      },
+      "note": "t9 旧验证脚本的 B6/B13/B16 断言按旧发布响应结构/旧数据集数/旧文件 sha 字段，实际 200/成功/6 数据集已观察；B21-24 旧脚本假设 Jimu 停机时仍 202 建任务，而当前产品按指纹检查返回 502 不建任务，未改产品语义。正式门禁由验证组独立重跑。"
+    }
+  },
+  "remainingBoundaries": [
+    "Jimu 外部只读库视图由部署方执行，本仓库不自动建视图",
+    "真实生产部署/登录/模板录入与实体套打不在本批通过范围",
+    "B9-0 仍未通过"
+  ]
+}

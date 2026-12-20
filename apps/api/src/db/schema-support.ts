@@ -20,6 +20,7 @@ const p6_2 = new WeakMap<object, { version: number; ready: boolean }>();
 const p11Config = new WeakMap<object, { version: number; ready: boolean }>();
 const wechatBindings = new WeakMap<object, { version: number; ready: boolean }>();
 const p24Catalog = new WeakMap<object, { version: number; ready: boolean }>();
+const print = new WeakMap<object, { version: number; ready: boolean }>();
 const aggregateTables = new WeakMap<object, { version: number; ready: boolean }>();
 export async function stockBucketsReady(db: Database): Promise<boolean> {
   if (buckets.has(db.readCacheClock)) return true;
@@ -234,5 +235,31 @@ export async function p24CatalogReady(db: Database): Promise<boolean> {
       (await db.get("SHOW COLUMNS FROM scan_fact_context LIKE 'catalog_product_id'")),
   );
   p24Catalog.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
+}
+
+// 063（B9-1）：打印配置/模板发布版本/别名/任务/子项/尝试/短期快照。旧库（未应用 063）打印接口 fail closed 409；
+// 既有业务写链、库存与报表读取不受影响。
+export async function printReady(db: Database): Promise<boolean> {
+  const cached = print.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  let ready = true;
+  for (const table of [
+    'print_settings',
+    'print_templates',
+    'print_template_versions',
+    'print_aliases',
+    'print_alias_import_previews',
+    'print_jobs',
+    'print_job_items',
+    'print_job_attempts',
+    'print_job_snapshots',
+  ]) {
+    if (!(await db.get(`SHOW TABLES LIKE '${table}'`))) {
+      ready = false;
+      break;
+    }
+  }
+  print.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
   return ready;
 }

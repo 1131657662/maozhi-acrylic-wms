@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { e2eDatabase, inventoryCell, post } from './inventory-helpers';
@@ -65,6 +66,42 @@ test('P10 设为默认：默认 key 与视图 key 分离，首屏一次请求即
   await page.goto('/inbound');
   await expect(bar(page)).toBeVisible();
   await expect(page.getByTestId('default-view-name')).toHaveText('W01 常用');
+  // UI-CONSISTENCY：名称未截断不弹 Tooltip（无原生 title）；只有真实截断（scrollWidth > clientWidth）才弹。
+  const name = page.getByTestId('default-view-name');
+  const nameTip = page.getByRole('tooltip');
+  expect(await name.getAttribute('title')).toBeNull();
+  await name.hover();
+  await expect(nameTip).toHaveCount(0);
+  await name.evaluate((element) => {
+    (element as HTMLElement).style.width = '32px';
+  });
+  await page.mouse.move(0, 0);
+  await name.hover();
+  await expect(nameTip).toHaveText('W01 常用');
+  await page.mouse.move(0, 0);
+  await name.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await name.hover();
+  await expect(nameTip).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  // 清除按钮 Tooltip 与 aria-label 一致；focus 显示、blur/Esc 关闭（F-02：trigger 含 focus）。
+  const clearDefault = bar(page).getByRole('button', { name: '清除默认视图筛选' });
+  await clearDefault.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  expect(await clearDefault.getAttribute('title')).toBeNull();
+  await clearDefault.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await clearDefault.blur();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await clearDefault.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('清除默认视图筛选');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await clearDefault.blur();
+  await page.mouse.move(0, 0);
   await expect(rows(page)).toHaveCount(10);
   // 首屏首个列表请求就带默认条件：没有「先全部、再默认」的二次请求。
   expect(requests[0]).toContain('keyword=WL-RK-00000');
@@ -197,6 +234,20 @@ test('P10 默认视图引用已不存在的货主：忽略该条件、保留其�
   await expect(bar(page)).toBeVisible();
   await expect(page.getByTestId('default-view-notice')).toContainText('已不存在');
   await expect(page.getByTestId('default-view-notice')).toContainText('货主');
+  // UI-CONSISTENCY：提示条不再始终弹 Tooltip，未截断不弹；真实截断才显示全文。
+  const noticeLine = page.getByTestId('default-view-notice').locator('.ellipsis');
+  await expect(noticeLine).toHaveCount(1);
+  await noticeLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await noticeLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await noticeLine.hover();
+  await expect(page.getByRole('tooltip')).toContainText('已不存在');
+  await expect(page.getByRole('tooltip')).toContainText('货主');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(10);
   // 不改写用户视图，也不取消默认。
   const view = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!)[0], VIEWS);
@@ -257,6 +308,31 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   const trigger = toolbar.getByTestId('report-view-trigger');
   await expect(trigger).toBeVisible();
   await expect(toolbar.getByTestId('report-view-current')).toContainText('当前：全部');
+  // F-01：报表工具条「当前：…」名称改用测量式 OverflowText：未截断不弹、真实截断才显示全文、无原生 title。
+  const currentState = toolbar.getByTestId('report-view-current');
+  const currentLine = currentState.locator('.ellipsis');
+  await expect(currentLine).toHaveText('当前：全部');
+  expect(await currentLine.getAttribute('title')).toBeNull();
+  expect(await currentState.getAttribute('title')).toBeNull();
+  await page.mouse.move(0, 0);
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await currentLine.focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await currentLine.blur();
+  await currentLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('当前：全部');
+  await page.mouse.move(0, 0);
+  await currentLine.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await currentLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.mouse.move(0, 0);
   // V08 方案 A：保存当前视图（紧凑「视图 ▾」菜单 + 名称弹窗），原整行工具条不再出现。
   await trigger.click();
   await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
@@ -268,6 +344,31 @@ test('P10 报表壳工具条：设为默认后顶部条在筛选后、KPI 前，
   await page.getByRole('menuitem', { name: '设为默认视图' }).click();
   await expect(page.getByText('已将「报表常用」设为默认视图')).toBeVisible();
   await expect(toolbar.getByTestId('report-view-default')).toContainText('默认：报表常用');
+  // F-01：「默认：…」名称同样只在真实截断时显示全文；未截断 hover/focus 不弹、无原生 title。
+  const defaultState = toolbar.getByTestId('report-view-default');
+  const defaultLine = defaultState.locator('.ellipsis');
+  await expect(defaultLine).toHaveText('默认：报表常用');
+  expect(await defaultLine.getAttribute('title')).toBeNull();
+  expect(await defaultState.getAttribute('title')).toBeNull();
+  await page.mouse.move(0, 0);
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await defaultLine.focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await defaultLine.blur();
+  await defaultLine.evaluate((element) => {
+    (element as HTMLElement).style.width = '40px';
+  });
+  await page.mouse.move(0, 0);
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('默认：报表常用');
+  await page.mouse.move(0, 0);
+  await defaultLine.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty('width');
+  });
+  await defaultLine.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.mouse.move(0, 0);
 
   requests.length = 0;
   await page.goto('/reports/details');
@@ -572,4 +673,85 @@ test('P10 存储不可写：默认只落会话内存、中文失败提示、刷�
   await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(50);
   await expect(bar(page)).toHaveCount(0);
   console.log('P10_SESSION_DEFAULT toast=1 not_persisted=1 in_session=1 after_reload=0');
+});
+
+test('UIC-3 含 documentNo/containerNo 的保存/默认视图：首请求生效、输入与 chips 回填、× 与重置清除', async ({ page }) => {
+  test.setTimeout(120000);
+  const containerNo = `UIC3-DV-${randomUUID().slice(0, 8)}`;
+  const db = e2eDatabase();
+  try {
+    await db.run("UPDATE inbound_receipts SET container_no=? WHERE receipt_no='WL-RK-000001'", [containerNo]);
+  } finally {
+    await db.close();
+  }
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/web/lists/inbound?')) requests.push(request.url());
+  });
+  const docInput = () => page.getByTestId('list-filters').getByRole('searchbox', { name: '搜索入库单号' });
+  const containerInput = () => page.getByTestId('list-filters').getByRole('textbox', { name: '搜索柜号' });
+  const chips = page.getByRole('group', { name: '已用筛选条件' });
+
+  await page.goto(`/inbound?documentNo=WL-RK-000001&containerNo=${containerNo}`);
+  await expect(rows(page)).toHaveCount(1);
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '保存当前视图…' }).click();
+  await page.getByRole('textbox', { name: '视图名称' }).fill('W02 拆分');
+  await page.getByRole('button', { name: /确\s*定/ }).click();
+  await trigger(page).click();
+  await page.getByRole('menuitem', { name: '设为默认视图' }).click();
+  await expect(page.getByText('已将「W02 拆分」设为默认视图')).toBeVisible();
+  const stored = await page.evaluate(
+    ([viewsKey, defaultKey]) => ({
+      views: JSON.parse(localStorage.getItem(viewsKey) ?? 'null'),
+      defaultValue: JSON.parse(localStorage.getItem(defaultKey) ?? 'null'),
+    }),
+    [VIEWS, DEFAULT] as const,
+  );
+  expect(stored.defaultValue).toEqual({ name: 'W02 拆分' });
+  expect(stored.views[0]).toMatchObject({
+    name: 'W02 拆分',
+    params: { documentNo: 'WL-RK-000001', containerNo },
+  });
+  expect(stored.views[0].params).not.toHaveProperty('keyword');
+
+  // 默认视图进入首屏一次请求即带 documentNo + containerNo（先全部再过滤为零次）。
+  requests.length = 0;
+  await page.goto('/inbound');
+  await expect(bar(page)).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  expect(requests[0]).toContain('documentNo=WL-RK-000001');
+  expect(requests[0]).toContain(`containerNo=${containerNo}`);
+  expect(requests.filter((url) => !url.includes('documentNo=WL-RK-000001'))).toEqual([]);
+  expect(await page.evaluate(() => location.search)).toBe('');
+  await expect(docInput()).toHaveValue('WL-RK-000001');
+  await expect(containerInput()).toHaveValue(containerNo);
+  await expect(chips).toContainText('入库单号：WL-RK-000001');
+  await expect(chips).toContainText(`柜号：${containerNo}`);
+
+  // 默认条 ×：清除含新字段在内的业务筛选（含退出默认态）。
+  await bar(page).getByRole('button', { name: '清除默认视图筛选' }).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  await expect(docInput()).toHaveValue('');
+  await expect(containerInput()).toHaveValue('');
+  await expect(chips).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('documentNo')).toBe(false);
+  expect(new URL(page.url()).searchParams.has('containerNo')).toBe(false);
+
+  // 重置：清空两输入与 chips、URL 回默认，且不整页刷新（SPA 标记保留）。
+  await page.goto(`/inbound?documentNo=WL-RK-000001&containerNo=${containerNo}`);
+  await expect(rows(page)).toHaveCount(1);
+  await page.evaluate(() => {
+    (window as unknown as { __resetMarker?: string }).__resetMarker = 'kept';
+  });
+  await page.getByTestId('list-filters').getByRole('button', { name: /重\s*置/ }).click();
+  await expect(docInput()).toHaveValue('');
+  await expect(containerInput()).toHaveValue('');
+  await expect(chips).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  expect(new URL(page.url()).searchParams.has('documentNo')).toBe(false);
+  expect(new URL(page.url()).searchParams.has('containerNo')).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __resetMarker?: string }).__resetMarker)).toBe('kept');
+  console.log('UIC3_VIEW default_first_request=documentNo+containerNo inputs=1 chips=1 clear=1 reset=1');
 });

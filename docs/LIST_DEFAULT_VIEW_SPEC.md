@@ -9,6 +9,8 @@
 
 > **2026-12-16 P21 修订指针（2026-12-17 requirements 已确认；实现/独立验证/评审/视觉完成（T7 L2 pass t34、T9 视觉 pass t37、T8 终审 pass t39）；L3 未执行；未合并/未推送）**：P21 在入/出库列表新增独立列 `containerNo`（并新增查询参数 `containerNo`），要求**已有保存列设置/默认视图自动补入新列并保留原设置**；补充规则见本文 §12 与 [`P21_SPEC.md`](P21_SPEC.md) §6.4。**不改 P10 的 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`/默认视图优先级/菜单动作/本地存储规则**；P10 历史结论保留。P21 实现/独立验证/评审/视觉完成；L3 未执行；未最终验收；用户 2026-12-17 已确认 D1–D7 全部按建议；实现/独立验证/评审/视觉完成；L3 未执行；未合并/未推送。
 
+> **2026-12-19 UI-CONSISTENCY 修订指针（用户 2026-12-19 确认方案）**：§5.2 默认视图名称与 §5.3 失效/忽略条件提示条改为**仅在真实截断时用 antd `Tooltip` 展示全文（测量式，不使用原生 `title`）**，取代旧「`title` 全名」「以 `title` 展开」表述；其余 P10 规则（key/结构/schemaVersion、优先级、菜单动作、清除语义、本地存储与不变量）不变。见 `VISUAL_SPEC` §6、`WEB_UX_SPEC` §9.2/§14.15、[UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md)。
+
 ---
 
 ## 1. 一句需求与边界
@@ -182,7 +184,7 @@ onEnter:
 ```
 
 - 单行 32px 高，左右与筛选卡对齐，浅主色/中性底 + 下边线（只用 theme token），**不换行、不挤压工具栏**；工具栏 88px 限制只算工具栏本身，不含该条；
-- 名称超长省略并带 `title` 全名；`×` 有中文 `aria-label`「清除默认视图筛选」+ tooltip；「查看全部」为文字按钮（次操作，不作 primary）；
+- 名称超长省略，**仅在真实截断时**用 antd `Tooltip` 展示全名（测量式，未截断不弹；不使用原生 `title`；UI-CONSISTENCY 2026-12-19 生效）；`×` 有中文 `aria-label`「清除默认视图筛选」+ 一致的 tooltip；「查看全部」为文字按钮（次操作，不作 primary）；
 - `×` 与「查看全部」等价：清空业务筛选（URL 回到页面默认，保留 `fixed`）、保留列设置/列宽/固定/页大小、回第 1 页、退出默认态、顶部条消失；
 - 清除后本次页面会话不再套默认；刷新且 URL 无业务筛选时**会再次套用默认**（显式默认的正确语义，文档与文案不得写成“永久关闭默认”）；
 - **带页面内置日期默认的页面**（操作记录 `/audit`、6 张报表）：`×`/「查看全部」把 URL 恢复成该页的页面默认（含 `from`/`to`、`fromDay`/`toDay` 等内置期间），因此清除后 URL **即含这些默认日期**、刷新按 URL（等价于保留页面默认期间，不再套默认视图）；这是预期语义，不按缺陷处理，也不为区分“用户显式日期/页面默认日期”增加额外实现；
@@ -199,7 +201,7 @@ onEnter:
 | `default` key JSON 非法/结构不符/schema 不符 | 删除该 key，回全部 | 同上 |
 | 视图 `params` 含该页不接受的键 / 参数整体无法识别 | 本次回全部；**保留**用户视图与默认标记（不自动改写） | 「默认视图已失效，已回到全部」 |
 | `localStorage` 不可用/清空 | 不崩，按无视图/无默认处理；工具条仍可用但刷新丢失（现有语义） | 不额外提示 |
-| 多值同时失效 | 逐项列出，`、` 连接，最多一行；超出省略并以 `title` 展开 | 例：「默认视图中的仓库「W02」、货主「某某」已停用，已忽略相应条件」 |
+| 多值同时失效 | 逐项列出，`、` 连接，最多一行；超出省略，**仅在真实截断时**以 antd `Tooltip` 展示全文（测量式；不使用原生 `title`） | 例：「默认视图中的仓库「W02」、货主「某某」已停用，已忽略相应条件」 |
 
 **不自动覆盖原则**：以上任何情况都**不得**改写用户的视图 `params`、不得自动重建默认、不得把“忽略后的条件”偷偷存回默认视图；只有用户再次「设为默认视图」或用同名视图覆盖保存时才更新。停用仓库/货主的“有效集合”以该页当前筛选选项为准（启用集合 + 停用标记）；无法判定时按“无法识别”整体回落，不静默带空条件。
 
@@ -373,6 +375,7 @@ onEnter:
 
 - 2026-12-10 P10 requirements 门禁通过（分支 `codex/p10-list-default-view`，基线 `master 6ade9c3b`）：把原“候选需求”升级为可执行规格——明确 10 页覆盖与不覆盖清单、每页一个显式默认、URL 优先与非筛选键、首次查询前应用且不改写 URL、退出默认态矩阵、菜单动作（含新增重命名）、顶部条与清除、停用仓库/货主忽略条件与无法识别回落、本地 key 与读写契约、无 API/迁移/权限/写链、38/14/22/7、P10 组级 L3/设计审计/closeout 冻结。只改文档，未写产品代码/测试/迁移，未合并/未 push。
 - 原候选需求（2026-12-10 之前，随 P10/P11 文档归集入 master）：一句需求、推荐范围、交互草案、存储草案、验收草案与“建议先观察两周”的发布节奏；其业务结论继续有效，已被上文细化取代的部分以本文件为准。
+- 2026-12-19 UI-CONSISTENCY UIC-3 用户增补 requirements（t11，docs-only）：新增 §13——`KIND_KEYS.inbound/outbound` 增 `documentNo`（保留 `keyword`/`containerNo`）；含 `documentNo`/`containerNo` 的保存/默认视图首查询生效、回填与重置；旧 `keyword` URL/视图兼容且 UI 不再生成；不改 10 页覆盖/key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`、无 API 写链/权限/路由变化；未改产品/测试/迁移，未跑测试/构建/E2E，未 L3/合并/推送。
 
 ## 12. P21 新列自动补入与旧视图兼容（2026-12-17 requirements 已确认；实现/独立验证/评审/视觉完成；L3 未执行；未合并/未推送）
 
@@ -390,3 +393,14 @@ onEnter:
 5. **视图/URL 兼容**：旧保存视图/默认视图（`columns` 无 `containerNo`）应用后自动补新列并保留原列设置；旧筛选键不含 `containerNo` 仍有效；`KIND_KEYS.inbound/outbound` 增 `containerNo` 以接受含柜号筛选的新保存/默认视图；`viewToken`/schema 结构不变；旧 URL 无 `containerNo` 正常。
 6. **验证**：按 `P21_ACCEPTANCE` D-03/D-04/D-10/UP-01…UP-08 与 `P21_ACCEPTANCE` §8 验证入/出库旧偏好（完整 order、部分 order、仅宽度、重排/隐藏/固定车号）、旧保存视图、旧默认视图、旧 URL、重置列设置/宽度、保存新视图、服务端偏好读写与幂等；并回归 audit/stock/6 报表等其他 kind 的旧偏好列序/显示不变。单测覆盖 `mergeColumns` 的 `kind` 边界与旧偏好。旧 P10 验收（A1–A26）作为回归，不因 P21 改写其历史结论。
 7. **边界**：不改 `LIST_DEFAULT_VIEW` 的默认视图定义/10 页覆盖/URL 优先/首次查询前应用/失效规则；不新增筛选控件拖动手柄/筛选宽度偏好保存；不把列自动补入做成自动持久化；不要求用户重置；不新增 UI 库/字体。**P21 实现/独立验证/评审/视觉完成；L3 未执行；未最终验收；用户 2026-12-17 已确认 D1–D7 与 P20+P21 组合 L3（P21-19/P21-20）；实现/独立验证/评审/视觉完成；L3 未执行；未合并/未推送。**
+
+## 13. UI-CONSISTENCY UIC-3 单号/柜号拆分搜索与视图兼容（2026-12-19，同批用户增补；requirements 已回写；待实现）
+
+> 依据 `DECISION_LOG` UIC-3、[UI_CONSISTENCY_PROPOSAL.md](UI_CONSISTENCY_PROPOSAL.md) §7、`WEB_UX_SPEC` §14.20（同一 UI-CONSISTENCY 批次，不单独开批）。入/出库顶部取消合并搜索框，新增 `documentNo`、复用 `containerNo`；本节只登记默认/保存视图与 URL 的兼容口径，不改 P10/P21 的 key/结构/`WEB_LIST_VIEW_SCHEMA_VERSION`/默认视图优先级/菜单动作/失效/存储规则。
+
+1. **接受键**：`view-entry.ts` 的 `KIND_KEYS.inbound/outbound` 增 `documentNo`；`containerNo`（P21 已加）与 `keyword`（旧合并条件）保留。含 `documentNo`/`containerNo` 的新视图/默认视图可被接受；旧视图（不含 `documentNo`）仍有效；含 `keyword` 的旧视图/旧默认视图仍有效（按旧合并口径查询，显示旧条件 chip，不自动改写）。
+2. **默认视图应用**：含 `documentNo`/`containerNo` 的默认视图在进入页面且 URL 无显式业务筛选时仍按 P10 口径首次查询前生效（一次请求、不先查全部、不改写 URL）；顶部单号/柜号输入与 chips 回填一致；URL 显式带 `documentNo`/`containerNo` 时按 URL 并退出默认态（既有优先级不变）。
+3. **保存视图**：当前生效条件含 `documentNo`/`containerNo` 时保存视图按现有 `viewParams` 捕获（除 `page`/`traceId` 外全部参数）；应用该视图时两个字段与新 UI 输入/chips 一致；旧保存视图无这两个键仍正常应用，不要求用户重置、不自动改写旧视图。
+4. **旧 `keyword`**：旧 URL/旧保存视图/旧默认视图中的 `keyword` 仍被接受和查询；UI 不提供合并输入框、新查询不生成 `keyword`（由新查询替换）；在旧 `keyword` 条件生效时保存视图按当前生效条件捕获（可含 `keyword`，仍被 `KIND_KEYS` 接受）；不删除历史视图/不改存储结构。
+5. **重置/清除/退出默认态**：`×`/「查看全部」/重置沿用既有语义：清除含 `documentNo`、`containerNo`、旧 `keyword` 在内的业务筛选、保留列设置/列宽/页大小、回第 1 页、退出默认态；`documentNo`/`containerNo` 不是非筛选键。
+6. **边界与验证**：不改 10 页覆盖、默认视图 key/值、`b6b-list-views`/`b6b-list-default-view` schema、服务端 `list-preferences`；无 API 写链/权限/路由变化（`documentNo` 仅列表查询参数）。E2E 回归/新增：`list-default-view.spec.ts` 与 `inbound-list-toolbar.spec.ts`（保存/默认视图含 `documentNo`/`containerNo`、首请求携带、输入与 chips 回填、旧 `keyword` 视图仍有效、重置/查看全部清除）；证据随 UIC-3 验收（`.local/evidence/ui-consistency-split-search/`，不进 Git）。

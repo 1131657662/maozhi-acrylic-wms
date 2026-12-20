@@ -178,8 +178,8 @@ for (const width of [1280, 1440]) {
       expect((await header(page).locator('.pro-brand-mark').boundingBox())!).toEqual(logoExpanded);
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'collapsed');
       // P12-6：64px 只保留六个分组图标与官方浮层，不再平铺 23 个选项图标。
-      await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(6);
-      await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(6);
+  await expect(side(page).locator('.ant-menu-submenu-title')).toHaveCount(7);
+  await expect(side(page).locator('.ant-pro-base-menu-vertical-item-icon svg')).toHaveCount(7);
       await expect(side(page).locator('.ant-menu a:visible')).toHaveCount(0);
       if (path === '/inbound')
         await page.screenshot({ path: evidence + 'collapsed-' + width + '.png', animations: 'disabled' });

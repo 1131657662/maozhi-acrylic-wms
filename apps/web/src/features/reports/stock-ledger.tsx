@@ -20,6 +20,7 @@ import { reportPageCopy } from './report-page-copy';
 import { detailDirectionParams } from './report-params';
 import { useReportState } from './use-report-state';
 import type { ListParams } from '../web-lists/keys';
+import { ReportTemplateExportTrigger, reportTemplateExportContext } from '../print/report-export';
 
 /**
  * 库存流水 KPI/相关链接到报表目标：只带目标 schema 支持的条件（N13 保留 asOf，S10/N05 保留精确仓库/商品），
@@ -84,6 +85,17 @@ export function ReportStockLedger() {
           icon: <SwapOutlined />,
           layout: ReportShell,
           exportInHeader: true,
+          selectionActions: (selection) => (
+            <ReportTemplateExportTrigger
+              context={reportTemplateExportContext({
+                buttonKey: 'reports.stock-ledger.template-export',
+                reportLabel: '库存流水',
+                params: state.params,
+                data: query.data,
+                selection,
+              })}
+            />
+          ),
           columns,
           ownerBar: <ReportOwnerBar state={state} />,
           description: reportPageCopy.stockLedgerBasis,
