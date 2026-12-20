@@ -327,3 +327,14 @@
 - **设计复验**：fs-designer t6 初次 needs_revision 仅 S2FS-D-01（stock 拒绝态 Vant 按钮内层溢出/重叠）→ fs-stock 27dc1034 改原生 view/堆叠 → t8 复验 S2FS-D-01 CLOSED（390 334×44、320 264×44 纵向，像素右缘360.2/290.2在卡内，16 次真实点按命中）→ t9–t11 错误态44px 补丁 cca7d809 → t12 最终定向抽查 pass（390/320 各18张+rect+14次真实点按；错误态44px；stock抽查ready/9组/258包/71件不变；t6历史保留）。报告 `s2fs-design-review/review-report.md`。
 - **独立功能验证（fs-verifier）**：最终冻结 cca7d809 **PASS**，无未关闭 must-fix；`s2fs-verify-report.md`：preflight0/build0；miniapp **302/302**；P13 API **30/30**（6文件，427s）；隔离真实后端 **7/7**（快照并发/超限/规模+单据批量）；页面/纯函数探针 **43/43 + 27/27 + 27/27**；核心 R6.1 **28/28**；文案原始命中45均数据层/映射键（用户可见内部词0）；范围32文件/protected 0/core 0/deps 0/迁移126-065零改。
 - **环境与边界**：验收副本已 sync cca7d809：592 非本地配置源文件 diff=0；AppID/auto.device/API base 4336 保留；4336 为加载新只读 API 同库重载一次：listener **34328**/launcher 6412，health 200，未 reset/清库；DevTools 390/320 复验后已还原 390 发货列表已登录。验收库 pre/post 仅 `notification_scan_state` 哈希变；114 表业务/02 空会话/审计/通知/operation_attempts 40→40 保持；后台 backup_failed 通知等透明记录。D6 真机/真实微信与 B9 文件阻塞单列；E2E/完整 test/最终 L3 未跑（边界不写通过）；用户实际体验状态不代签；不授权/未执行合并、推送、上传、发布、预览重建、业务库迁移、最终 L3；待用户指定全栈总审复核关闭证据。
+
+## 17. WX-15 S2FS 外部全栈总审复审 R1 整改矩阵（S2-FS-R1…R3，2026-12-20，进行中）
+
+> 来源：`s2-review/recheck-cca7d809/total-review-r1.md`（needs_revision）与 `r1-response.md`；合同 `P13_WX_SPEC` §13.8 / `P13WX-25`。仅修复现有 S2，不扩范围；原 review/closure 历史保留；本轮关闭前不把 S2 总审记为通过。下表完成后回填。
+
+| ID | 验收判据 | 证据要求 | 状态 |
+|---|---|---|---|
+| WX15-A | **S2-FS-R1 P1**：仓库 picker 保留 code，选择具体仓传 `warehouseCode` 精确过滤；列表/页首 summary/明细/标签/返回刷新全程精确；同名不同 code 可辨；自由文本 `warehouse` substring 语义保留；无匹配空态不退回全仓 | 合成/隔离：一号库/十一号库（名称子串）、同名不同 code；断言返回行 warehouseCode/两层/summary/明细/标签/刷新范围一致；旧自由文本兼容；页面/API/真实隔离证据 | 待实施/待验证 |
+| WX15-B | **S2-FS-R2 P1**：列表与明细同一标签匹配谓词（明细窄快照带原 label/pieceWeight，由服务端同快照 labelMatch 主导；本地回退严格等价、不删 mm/dtex、空规范化不全匹配）；MM-01 列表=明细=2 件、MM=2 非12；覆盖单位/全角/大小写/多词/缺字段/跨仓/列表→明细/刷新；三分类闭合；只读 | 合成页面探针同快照对照、列表→点击→明细；API labelMatch 字段/版本；缺字段/跨仓/刷新；回归旧 stock 27/27 或新增；真实隔离必要时 | 待实施/待验证 |
+| WX15-C | **S2-FS-R3 P2**：复核展示只允许安全纯业务中文；任何 ASCII 机器码/API code/DB/SQL 标识/HTML/栈/换行等一律固定业务 fallback；load/action/context/replace/toast 与 `recoveryResult.message` 旁路均安全；原始错误保留诊断；安全/重试语义不变；覆盖纯码、中文夹码 ERR_S2FS_UNKNOWN/WORK_LIST_CONFLICT、常见 API code、DB/SQL、HTML/栈、仅删词、正常中文、空消息 | 纯函数+真实页面 onLoad/applyPatch/toast/WXML；`recoveryResult.message` 审计；旧 43/43+ 扩展；截图/可见态；设计复验 | 待实施/待验证 |
+| WX15-D | **边界/回归/交付**：仅必要 miniapp/tests/docs；保留批量单据读模型、库存一致快照并发/性能、320/390 布局触控、R6.1 与历史证据；不扩功能/迁移/写链/Web/PDA/四组/依赖/核心安全；preflight/build/定向 miniapp/相关 API/隔离真实验证按改动；设计 390/320 复验；新 SHA、逐项原始数字、关闭证据 `s2-review/closure-r1.md`；4336/验收库不 reset/清库/停服、AppID/320 设备保留；D6/B9/实际体验未代签；不跑完整 E2E/L3；不合并/推送/发布/迁移/最终 L3 | 报告/日志/证据/新 SHA/副本哈希/环境快照 | 待实施/待验证 |

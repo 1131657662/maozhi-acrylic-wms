@@ -1797,3 +1797,7 @@ B4d 出库手工实发
 - 最终代码 `cca7d809`（父 `27dc1034`←`a6b4860a`←`a5c17837`）；仅修复现有 S2，不扩范围；S2-FS-01…06 全部 CLOSED；设计复验新增 S2FS-D-01 已由 `27dc1034` 关闭。关闭证据 `.local/evidence/p13-wx/s2-review/closure.md`（原 review.md 保留）。
 - 独立功能 fs-verifier 最终冻结 cca7d809 **PASS**：preflight0/build0；miniapp 302/302；API 30/30（6文件427s）；隔离真实后端 7/7；页面/纯函数探针 43/43+27/27+27/27；核心 R6.1 28/28；文案原始45均数据层/映射键、用户可见内部词0；范围 `a5c17837..cca7d809` 32 files仅授权、protected/core/deps/migrations126-065零改。设计 fs-designer t6 needs_revision（唯一 S2FS-D-01）→t8 27dc1034 CLOSED→t9–t11 cca7d809→t12 最终抽查 pass（390/320实拍/rect/真实点按、错误态44px、t6历史保留）。性能/并发/规模/错误/触控原始数字见报告与 closure；4336 PID34328 health200、验收副本 sync 592 diff0、DB业务/02空会话一致（仅后台通知扫描哈希变）、DevTools 390已登录。
 - 待用户指定独立全栈总审复核关闭证据；不授权/未执行合并/推送/上传/发布/预览重建/业务库迁移/最终L3；完整test/E2E/L3未跑（边界不写通过）；D6/B9分列；实际体验不代签；主工作区 `dbf1cb7b` 非本团队操作、未改主工作区。
+### P13-WX S2FS-R1 复审整改（2026-12-20，进行中）
+
+- 外部全栈总审复审 `s2-review/recheck-cca7d809/total-review-r1.md` needs_revision：S2-FS-R1 P1 仓库 picker 名称包含混仓→传 warehouseCode 精确；S2-FS-R2 P1 列表服务端 labelMatch vs 明细本地 normalizeToken 不一致→明细窄查询带原 label/件重并采用同快照服务端 labelMatch，本地回退严格等价/空规范化不全匹配；S2-FS-R3 P2 复核中文夹错误码→仅安全纯业务中文，否则固定 fallback，含 recoveryResult.message 旁路。合同 `P13_WX_SPEC` §13.8、`P13_WX_ACCEPTANCE` §17 WX-15、P13WX-25。
+- 仅现有 S2 定向修复，不扩范围；保留一致快照/批量单据/布局触控/R6.1/历史证据；不改 Web/PDA/写链/确认链/库存扣减/审计/迁移065/四组/依赖/核心安全；不跑完整 E2E/L3；验收 4336/DB/AppID/320 设备保护不 reset/清库/停服；隔离临时库自证；新团队、独立功能+设计复验、新 SHA、关闭证据 `s2-review/closure-r1.md`；D6/B9/实际体验未代签；不授权合并/推送/发布/预览重建/业务库迁移/最终 L3。

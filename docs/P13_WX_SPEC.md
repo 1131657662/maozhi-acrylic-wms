@@ -596,3 +596,30 @@
 - 仅修复 S2-FS-01…06 与必要兼容只读查询/批量读模型/前端/测试/文档；不改 Web/PDA 语义/写链、库存写链、确认链、库存扣减、审计、迁移065、四组、依赖、核心六视图安全；不新增外部能力/D6/B9/合并。
 - 必须同步更新 `P13_WX_SPEC`/契约/OpenAPI/定向测试；独立验证（含并发库存变动夹具、规模性能原始数字、错误兜底纯函数+页面、触控实测、320/390 实拍）与完整原型设计复验；提交新 SHA、逐项关闭证据到共享工作区 `.local/evidence/p13-wx/s2-review/closure.md` 并通知用户/总审；保留原 review.md/历史。
 - 当前不授权合并/推送/上传/发布/预览重建/业务库迁移/最终 L3；用户实际体验状态不代签；D6 真机/真实微信与 B9 文件分列；验收库已有数据/02空会话/后台通知/操作尝试透明保留，不 reset/停服；验证性写用隔离临时库。
+
+### 13.8 S2FS 外部全栈总审复审 R1 定向修复合同（2026-12-20；S2-FS-R1…R3）
+
+> 依据 `.local/evidence/p13-wx/s2-review/recheck-cca7d809/total-review-r1.md`（复审 needs_revision）与 `r1-response.md`。**三项均属现有 S2 范围，不扩功能**；保留已通过的库存时点一致快照/超时拒绝、批量单据读模型、R6.1 修复、历史证据与已通过布局；只修 R1–R3 及必要回归。原 `closure.md` 的“全部 finding 已关闭”在本轮关闭前不作为总审通过依据。
+
+#### 13.8.1 S2-FS-R1（P1）：仓库 picker 使用 code 精确过滤
+
+- 现状：`pages/stock/index.js` `prefetchWarehouses/applyWarehouseOptions` 丢弃 warehouseCode；picker 把展示名写入 `warehouse`，`snapshotParams` 传 `warehouse` 文本，后端按 code/name LIKE 包含，导致选“一号库”混入“十一号库”或同名不同代码仓。
+- 修复：仓库候选保留显示名+稳定 code；picker 选中具体仓时传 `warehouseCode` **精确过滤**（不再以名称替代），列表/页首汇总/按标签找货/明细/返回列表刷新全程带同一精确范围；同名不同 code 的 picker 显示应可辨（如名称+编码辅助）；兼容保留旧 `warehouse` 自由文本 substring 搜索（与 picker 选择清晰区分；当前页若无自由输入控件仍保留 handler/字段语义）。货主/仓库选项与服务端 `/miniapp/stock/warehouses`、snapshot 响应已有 code 字段；不得用更长模糊名称冒充精确筛选。
+- 回归（隔离/合成）：(a) 仓库名是另一仓名子串（一号库/十一号库）；(b) 两仓同名不同 code；覆盖两层库存行、页首 summary、明细、标签查询、返回列表刷新，断言所有返回行 `warehouseCode` 仅来自所选仓、汇总/文案与范围一致；自由文本 `warehouse` 旧语义兼容；当前无匹配时明确空态，不退回全仓。
+
+#### 13.8.2 S2-FS-R2（P1）：列表与明细统一严格标签匹配谓词
+
+- 现状：列表单标签/件重走服务端 `labelMatch`（SQL 精确 LIKE 包含），明细窄查询不带 label 后本地 `normalizeToken` 删除 `mm/dtex/空白` 等再匹配，导致 `MM-01` 明细把 `JC-01` 算入（列表2件→明细5件）、`MM` 明细把 12 件全算匹配。
+- 修复：列表与明细必须使用**同一业务匹配定义/同一服务端同快照 labelMatch**；明细窄查询带原 label/pieceWeight 条件（且保留原 ownerCode/productCode/精确 warehouseCode/当前 keyword 范围），服务端返回该明细窄快照的 labelMatch 与 snapshotVersion，明细以该 labelMatch 的 items/summary 作为已知匹配（与列表同样的服务端规则），其余行按同一分类口径；不再保留“列表服务端精确 LIKE、明细本地归一更宽松”两套口径。若保留本地回退，它必须严格等价于服务端规则且不得删除 `mm/dtex` 造成跨批误匹配；规范化为空的查询不得匹配全部行（显式无效/无匹配状态，不能当全部已知）。
+- 回归（同一快照、隔离/合成页面探针）：`MM-01`→列表与明细均 2 件（不额外含 JC-01）；`MM`→均仅 MM 匹配（不把 12 件全判已知）；覆盖单位后缀/大小写/全角字符、多词查询、缺字段资料不足、同商品跨仓、列表命中→点击商品→明细、返回列表/刷新；已知+不匹配+资料不足闭合，不重不漏；`snapshotVersion` 同快照有效；非法/空条件行为明确；只读/无写链/无迁移。
+
+#### 13.8.3 S2-FS-R3（P2）：复核错误展示稳健移除中文夹杂内部错误码
+
+- 现状：`readableBusinessText` 只检查是否含一个汉字；`加载失败（ERR_S2FS_UNKNOWN），请重试`、`本趟记录已变化（WORK_LIST_CONFLICT），请刷新` 等混合错误码仍进入 `errorText`/toast；`recoveryResult.message` 等旁路动态错误文案需一并审计。
+- 修复：用户可见复核错误只显示安全业务短句。展示层应对机器错误码/实现标识做稳健清理，或对不能确认纯业务文案的错误使用各场景固定 fallback（load/action/context/replace 等）；具体：删除/拒绝任何 ASCII 机器码、API 错误码、DB/SQL 标识、HTML/栈/换行/反斜线等技术片段；含任一 ASCII 字母的错误文本默认不可直接展示，改为对应固定业务 fallback（纯业务中文无 ASCII 才保留）；清理后为空/未知码/空消息同样固定 fallback；原始错误只保留数据层/诊断日志供安全判定，不改重试/待确认/撤回/换包/原趟/恢复判定。对 `recoveryResult.message`（及 `actionError`/toast 派生）统一应用安全展示过滤/fallback；`recoveryResult.title` 等固定业务标题可保留。
+- 回归：纯函数+真实页面 onLoad/applyPatch/toast/WXML 渲染：纯码、中英夹码（`ERR_S2FS_UNKNOWN`、`WORK_LIST_CONFLICT`）、常见 API code、DB/SQL 类标识、HTML/栈信息、仅被删词、正常可读中文、空消息；用户可见字段非空可读、无内部码/技术词；诊断/安全状态保持；`recoveryResult.message` 旁路无动态服务错误文案；旧 43/43+ 复核安全/功能测试通过（新增案例扩展）。
+
+#### 13.8.4 范围/证据/边界
+
+- 只修 R1–R3 与必要兼容前端/测试：不新增功能/迁移/写接口；不改 Web/PDA/写链/确认链/库存扣减/审计/四组/依赖/核心安全；保留批量单据查询、一致库存快照并发/性能、320/390 布局触控已通过项。允许必要的 `apps/miniapp`/tests 与正式文档更新；无需改后端/契约时保持零改。
+- 新团队按“一批一队”执行；独立功能验证需覆盖上述合成/隔离夹具，针对改动跑定向 L2（preflight/build/miniapp 定向/API 相关/真实隔离验证按需），不跑完整 E2E/L3；设计复验 390×844/P13-WX 320x568 受影响状态；提交新代码 SHA、关闭证据到 `.local/evidence/p13-wx/s2-review/closure-r1.md`（保留原 review/closure 历史）；更新正式 spec/decision/plan/acceptance/README；4336 验收环境保护、AppID/320 设备保留、验收库不 reset/清库/停服；测试写入用隔离临时库自清。D6/B9/实际体验未代签；未授权合并/推送/上传/发布/预览重建/业务库迁移/最终 L3。
