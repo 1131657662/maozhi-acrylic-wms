@@ -1995,9 +1995,42 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   assert.ok(stockWxml.includes('wx:elif="{{snapshotBlocked}}"'));
   assert.ok(stockWxml.includes('{{snapshotBlockedTitle}}'));
   assert.ok(stockWxml.includes('{{snapshotBlockedText}}'));
-  assert.ok(stockWxml.includes('bind:click="retry">刷新重试'));
-  assert.ok(stockWxml.includes('bind:click="openFilterPanel">缩小范围'));
-  assert.ok(stockWxml.includes('bind:click="resetFilters">清除筛选'));
+  // S2FS-D-01：拒绝态与错误卡动作统一用本页原生 view 按钮（.btn-outline/.btn-primary），不再用会溢出的 Vant 内层按钮；
+  // 三个拒绝态动作纵向堆叠（320 不一行均分三枚），两动作卡 flex 等分且 min-width:0，390/320 不溢出、不重叠。
+  assert.ok(stockWxml.includes('<view class="state-actions">'));
+  assert.ok(stockWxml.includes('class="btn-outline state-action-btn" bindtap="resetFilters">清除筛选'));
+  assert.ok(stockWxml.includes('class="btn-outline state-action-btn" bindtap="openFilterPanel">缩小范围'));
+  assert.ok(stockWxml.includes('class="btn-primary state-action-btn" bindtap="retry">刷新重试'));
+  assert.ok(stockWxml.includes('class="btn-outline btn-block" bindtap="clearLabelFilter">清除条件'));
+  assert.ok(stockWxml.includes('class="btn-outline btn-grow" bindtap="clearLabelFilter">清除条件'));
+  assert.ok(stockWxml.includes('class="btn-primary btn-grow" bindtap="retryLabelSearch">重试'));
+  assert.ok(stockWxml.includes('class="btn-outline btn-grow" bindtap="closeDetail">返回库存'));
+  assert.ok(stockWxml.includes('class="btn-primary btn-grow" bindtap="retryDetail">重试'));
+  const blockedBlock = stockWxml.slice(
+    stockWxml.indexOf('wx:elif="{{snapshotBlocked}}"'),
+    stockWxml.indexOf('<view wx:elif="{{labelActive && labelInvalid}}"'),
+  );
+  assert.ok(blockedBlock.length > 0);
+  assert.equal(blockedBlock.includes('<van-button'), false, '拒绝态动作不得再用 Vant 内层按钮');
+  const labelErrorBlock = stockWxml.slice(
+    stockWxml.indexOf('wx:elif="{{labelActive && labelError}}"'),
+    stockWxml.indexOf('<block wx:elif="{{labelActive && labelResult}}">'),
+  );
+  assert.ok(labelErrorBlock.length > 0);
+  assert.equal(labelErrorBlock.includes('<van-button'), false, '标签错误卡动作改用原生 view 按钮');
+  const detailErrorBlock = stockWxml.slice(
+    stockWxml.indexOf('wx:elif="{{detailError}}"'),
+    stockWxml.indexOf('<block wx:elif="{{detail}}">'),
+  );
+  assert.ok(detailErrorBlock.length > 0);
+  assert.equal(detailErrorBlock.includes('<van-button'), false, '明细错误卡动作改用原生 view 按钮');
+  // 拒绝态按钮仍具备可点 handler（页面方法存在）。
+  ['resetFilters', 'openFilterPanel', 'retry', 'clearLabelFilter', 'retryLabelSearch', 'closeDetail', 'retryDetail'].forEach(
+    (handler) => {
+      assert.ok(stockWxml.includes(`bindtap="${handler}"`), `拒绝/错误态缺可点处理：${handler}`);
+      assert.ok(stockJs.includes(`${handler}(`), `库存页缺处理方法：${handler}`);
+    },
+  );
   assert.equal(stockWxml.includes('bindtap="loadMore"'), false, '不再提供逐页追加的加载更多入口');
   assert.equal(stockWxml.includes('加载更多…'), false);
   assert.equal(stockWxml.includes('hasMore && listHasRows'), false);
@@ -2032,7 +2065,16 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(stockWxss), false, '库存页样式不应出现裸色值');
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(catalogWxss), false, '条码资料页样式不应出现裸色值');
   assert.equal(/@font-face|font-family\s*:/.test(stockWxss + catalogWxss), false);
-  assert.ok(stockWxss.includes('.state-actions .btn-grow'));
+  assert.ok(stockWxss.includes('.state-actions {'));
+  assert.ok(stockWxss.includes('flex-direction: column;'));
+  assert.ok(stockWxss.includes('gap: var(--space-4);'));
+  assert.ok(stockWxss.includes('.state-action-btn {'));
+  assert.ok(stockWxss.includes('width: 100%;'));
+  assert.ok(stockWxss.includes('min-height: var(--control-height);'));
+  assert.ok(stockWxss.includes('.state-card-actions .btn-grow {'));
+  assert.ok(stockWxss.includes('flex: 1 1 0;'));
+  assert.ok(stockWxss.includes('min-width: 0;'));
+  assert.equal(stockWxss.includes('.state-actions .btn-grow'), false, '旧均分三枚的溢出样式已移除');
   assert.ok(stockWxss.includes('min-height: var(--touch-target)'));
   const stockJson = JSON.parse(readPage('pages/stock/index.json'));
   const catalogJson = JSON.parse(readPage('pages/catalog/index.json'));

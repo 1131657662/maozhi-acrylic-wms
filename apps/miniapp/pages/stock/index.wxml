@@ -104,16 +104,16 @@
       <view wx:elif="{{snapshotBlocked}}" class="card state-card snapshot-blocked">
         <view class="state-title">{{snapshotBlockedTitle}}</view>
         <view class="state-text">{{snapshotBlockedText}}</view>
-        <view class="btn-row state-actions">
-          <van-button wx:if="{{clearableEmpty}}" plain class="btn-grow" bind:click="resetFilters">清除筛选</van-button>
-          <van-button plain class="btn-grow" bind:click="openFilterPanel">缩小范围</van-button>
-          <van-button type="primary" class="btn-grow" bind:click="retry">刷新重试</van-button>
+        <view class="state-actions">
+          <view wx:if="{{clearableEmpty}}" class="btn-outline state-action-btn" bindtap="resetFilters">清除筛选</view>
+          <view class="btn-outline state-action-btn" bindtap="openFilterPanel">缩小范围</view>
+          <view class="btn-primary state-action-btn" bindtap="retry">刷新重试</view>
         </view>
       </view>
       <view wx:elif="{{labelActive && labelInvalid}}" class="card state-card">
         <view class="error-box">{{labelInvalidText}}</view>
         <view class="btn-row">
-          <van-button size="small" plain block bind:click="clearLabelFilter">清除条件</van-button>
+          <view class="btn-outline btn-block" bindtap="clearLabelFilter">清除条件</view>
         </view>
       </view>
       <view wx:elif="{{labelActive && labelLoading && !labelResult}}" class="state-box">
@@ -121,9 +121,9 @@
       </view>
       <view wx:elif="{{labelActive && labelError}}" class="card state-card">
         <view class="error-box">{{labelError}}</view>
-        <view class="btn-row">
-          <van-button size="small" plain class="btn-grow" bind:click="clearLabelFilter">清除条件</van-button>
-          <van-button size="small" type="primary" class="btn-grow" bind:click="retryLabelSearch">重试</van-button>
+        <view class="btn-row state-card-actions">
+          <view class="btn-outline btn-grow" bindtap="clearLabelFilter">清除条件</view>
+          <view class="btn-primary btn-grow" bindtap="retryLabelSearch">重试</view>
         </view>
       </view>
 
@@ -249,9 +249,9 @@
       </view>
       <view wx:elif="{{detailError}}" class="card state-card">
         <view class="error-box">{{detailError}}</view>
-        <view class="btn-row">
-          <van-button size="small" plain class="btn-grow" bind:click="closeDetail">返回库存</van-button>
-          <van-button size="small" type="primary" class="btn-grow" bind:click="retryDetail">重试</van-button>
+        <view class="btn-row state-card-actions">
+          <view class="btn-outline btn-grow" bindtap="closeDetail">返回库存</view>
+          <view class="btn-primary btn-grow" bindtap="retryDetail">重试</view>
         </view>
       </view>
 
