@@ -147,7 +147,7 @@
 
 1. 前置校验沿用 `prepareCorrection`：原单存在且 `source_id IS NULL`、`confirmed` 且未撤销、`corrections.allowed`、revision/previous id 匹配、原确认证据完整、前序更正证据完整、货主/仓库解析、盘点锁仓/关账/归属日。
 2. **原桶键集合** = 该行（`source_line_id = 本行 id`）原确认桶行按完整桶键分组；**before(键)** = 该行原确认 + 该行前序更正该键 `pieces` 累加；**after(键)** = 请求 `pieces`；`delta = after - before`，只保留 `delta≠0` 的键。**不得把同单同商品其他行共享同一桶键的件数并入本行 before/after**。
-3. 行级 `before/after/delta` = Σ键（1 件 = 1 包；折吨 = Σ pieces × grams）。同一入库行只有单一批次/等级，桶键之间只差具体件重；任何键件数变化都会改变行级件数或折吨，行级差额非零，故仍满足 `document_correction_lines` 的非零 CHECK。
+3. 行级 `before/after/delta` = Σ键（1 件 = 1 包；折吨 = Σ pieces × grams）。同一入库行只有单一批次/等级，桶键之间只差具体件重；任何键件数变化都会改变行级件数或折吨，行级差额非零，故仍满足 `document_correction_lines` 的非零 CHECK。**【已废弃：本句“任何键件数变化都会改变行级件数或折吨、必满足非零 CHECK”被 R1-10/迁移 068 取代——逐桶可相互抵消致行级包/吨差为 0（如 299/300/301kg 各 2→1/4/1），净零行仍必须写行级汇总与桶证据；真正无变化才 422 `CORRECTION_NO_CHANGE`。R1-10 为生效口径，旧文保留为历史。】**
 4. 再校验：每个待写键存在实桶行（`pieces` 可为 0，行保留）→ 否则 409 `BUCKET_ROW_MISSING`；`after ≥ 0`；`after ≤ 2_147_483_647`；请求桶键不得跨行/跨商品；整笔所有行均无变化 → 422 `CORRECTION_NO_CHANGE`。
 5. 服务端不使用客户端 `before`；`after` 只取绝对件数，避免差额伪造。
 

@@ -6,8 +6,8 @@
 
 1. **8MB 只是暂定，实测不成立**：原底稿的 `bucketSelections`/`bucketCounts` 只传 `[件重克, 件数]`，由服务端从计划行派生批号/等级。该方案在 R1 被**废弃**：它丢失实际库存的批号/等级身份，同件重不同批号/等级会碰撞，而且把计划行限制误当实际库存归属，不符合 P13-WX D3。
 2. **F17 采用分组完整身份载荷 `bucketGroups`**：每行显式提交 `{ batchId, grade, amounts: [[pieceWeightGrams, pieces], …] }` 列表；`batchId/grade/pieceWeightGrams` 共同构成完整实际库存身份，**不由计划行推导**。确认与更正均使用该形状（计量语义不同：确认是本次实发正件数；更正是对原确认桶键的绝对件数、未列出=0）。
-3. **真实合法最大请求体远大于 8MB**：按现行契约上限（50 行、单行 10,000 个实际桶、批号 UUID、等级 ≤32 字符、件重 ≤2,000,000 克、件数 ≤2,147,483,647）构造，含完整身份的最坏请求体——契约字段保守上界 **143,755,751 B（约 137.1 MiB；backend-c 独立复核在剔除 shipped 行非法 `notShippedReason` 并拉满车牌/柜号后为 143,663,495 B）**，更正同口径保守上界约 **143.6MB**；**满足行合计约束的合法最大构造**为确认 **141,163,345 B（134.62 MiB）**、更正 **140,013,462 B（133.53 MiB）**；等级为 32 个中文字符时约 **91.3 MiB**；共享同一批号/等级的常见分组形状在合法行合计下约 **8,176,645 B（7.798 MiB，仍距 8MiB 仅约 212KB，且独立身份形状远超 8MB）**。因此 `bucketCommand` 上限定为 **192 MiB（201,326,592 B）**，以覆盖合法最大载荷并留有余量（约 55MiB）。
-4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划最坏 3,543,016 B，入库最坏 7,518,830 B。出库计划上限从旧 256KiB 提升为 **8 MiB**；入库创建维持 **8 MiB**。原 256KiB/10KB 与“分批提交”口径被取代。
+3. **真实合法请求体远超 8MB（以契约字段保守上界证明）**：按现行契约字段上限（50 行、单行 10,000 个实际桶、批号 UUID、等级 ≤32 字符、件重 ≤2,000,000 克、件数 ≤2,147,483,647）构造的**契约字段保守上界**为确认 **143,755,751 B（约 137.1 MiB；backend-c 剔除 shipped 行非法 `notShippedReason` 后 143,663,495 B）**、更正 **143,594,501 B（backend-c 同口径 143,513,512 B）**；这些构造可能含不满足业务合计的字段组合，只作为字节上限证明（**192 MiB = 201,326,592 B > 143.6MB，留约 55MiB 余量**）。backend-c 独立复核另给出**满足行合计约束的一个合法构造（未证明为最大）**：确认 **141,163,345 B（134.62 MiB）**、更正 **140,013,462 B（133.53 MiB）**；等级为 32 个中文字符时约 **91.3 MiB**；共享同一批号/等级的常见分组形状在该合法构造下约 **8,176,645 B（7.798 MiB，仍距 8MiB 仅约 212KB，且不能覆盖独立身份形状）**。因此 `bucketCommand` 上限定为 **192 MiB（201,326,592 B）**。
+4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划保守构造 3,543,016 B，入库保守构造 7,518,830 B。出库计划创建/编辑（含 `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`、**`POST /outbound/{id}/plan-changes`**）上限从旧 256KiB/10KiB 提升为 **8 MiB**（plan-changes 50 条 `add_line` 控制字符最坏构造 200,416B、中文 94,923B、ASCII 44,923B，均 > normal 10KiB、<<8MiB）；入库创建维持 **8 MiB**。work-list 写路径为 P13-WX D3 合并兼容预留 **1 MiB**（合法 200 条 `replace` 全控制字符最坏构造 519,393B、verifier 同口径 454,837B，1MiB 足够覆盖）。原 256KiB/10KB 与“分批提交”口径被取代。
 5. **不采用分段传输、不新增暂存表、不降业务能力**：一次请求、一次确认/一次入账、失败完整回滚的现有事务语义不变。若评审要求把 `bucketCommand` 压回 ≤8MB，则必须另行批准分段/暂存设计并保持整单一次确认、一次入账、失败完整回滚；R1 不得自行降上限。
 6. **D3 兼容**：计划行明确指定批号/等级时该维度精确限制；未指定时该维度通配，允许选择符合其余条件的实际库存（不是只选未分批/未分级）。R1 在共享 API/Web/契约中的确认、更正、候选与选择器必须按此实现，服务端始终以实际库存桶键校验；不要求 P13-WX/小程序回退 D3，不修改 P13-WX 的 065。
 
@@ -21,7 +21,7 @@ export const JSON_BODY_BYTES = {
   plan: 8 * 1024 * 1024,
   inboundCreate: 8 * 1024 * 1024,
   bucketCommand: 192 * 1024 * 1024,
-  workList: 256 * 1024,
+  workList: 1 * 1024 * 1024,
   bulk: 256 * 1024,
   exports: 6 * 1024 * 1024,
   stockPeek: 256 * 1024,
@@ -33,10 +33,10 @@ export const JSON_BODY_BYTES = {
 | 方法与路径（`/api/v1` 之后） | class | 字节上限 | 说明 |
 |---|---|---:|---|
 | `POST /inbound` | `inboundCreate` | 8,388,608 | 50 行 × 10,000 件件重 + 备注 + 自定义字段 |
-| `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan` | `plan` | 8,388,608 | 50 行计划（含备注/自定义字段）；旧 256KiB 不足 |
+| `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`、**`POST /outbound/{id}/plan-changes`** | `plan` | 8,388,608 | 50 行计划/50 条计划变更（含长备注/合同号/原因/自定义字段）；旧 256KiB/10KiB 均不足 |
 | `POST /outbound/{id}/confirm`、`POST /outbound/{id}/shipments` | `bucketCommand` | 201,326,592 | 确认实发（D3 完整身份桶） |
 | `POST /inbound/{id}/corrections`、`POST /outbound/{id}/corrections` | `bucketCommand` | 201,326,592 | 更正（完整身份桶绝对件数） |
-| `POST /outbound/{id}/work-sessions`、`…/items`、`…/items/{itemId}/replace`、`…/save` | `workList` | 262,144 | P13-WX D3 作业项/整单保存兼容；200 个含桶 add 操作最坏 170,230 B |
+| `POST /outbound/{id}/work-sessions`、`…/items`、`…/items/{itemId}/replace`、`…/save` | `workList` | 1,048,576 | P13-WX D3 作业项/整单保存合并兼容预留；200 条合法 `replace`（含完整实际桶+原因/备注）控制字符最坏 519,393B（verifier 同口径 454,837B）；R1 基线尚无 P13 work-list D3 字段，上限按 P13 实际契约上界取值 |
 | `POST /outbound/{id}/scan-records/batch`；`POST /{master,master-data}/options/legacy/{preview,apply}` 四条 | `bulk` | 262,144 | 保留 P23-24 / 既有 256KB 口径 |
 | `POST /web/exports` | `exports` | 6,291,456 | 保留原值 |
 | `POST /stock/peek` | `stockPeek` | 262,144 | 保留 `STOCK_PEEK_BODY_LIMIT_BYTES` 原值 |
@@ -45,6 +45,7 @@ export const JSON_BODY_BYTES = {
 - `app.ts` 不再用零散 `app.post([...])` 设 `res.locals.bulkJson` 作为上限来源；统一调用 `jsonBodyLimitBytes(req.method, req.path)`。非 JSON/文件上传（目录原始字节上传、模板 `File`/`FormData`）不经过该 JSON 上限，保持各自既有文件上限。
 - `payloadTooLargeMessage(limitClass, actualBytes?, limitBytes?)` 与 `PAYLOAD_TOO_LARGE_MESSAGE` 同源导出；新文案见 §5。
 - 真实 HTTP 边界与纯 helper 断言都必须覆盖：每个 class 的边界、未知路由保持 10KiB、超额拒绝前后数据库/库存/流水/幂等零写入。
+- **plan-changes**：`POST /api/v1/outbound/{id}/plan-changes`（`change-router.ts`）必须归 `plan` 8MiB；不存在的“create-plan”路由名不得写入规格/实现映射。**workList 1MiB 为合并兼容预留**：R1 基线 work-list schema 尚无 P13 的 D3 `bucket`/guard 字段，R1 不改 P13-WX；实现 `jsonBodyLimitBytes` 时就按 1MiB 配置，P13 合并后必须用其真实 `workListSaveInputSchema`（200 条 replace/add/remove）验证不 413。
 
 ## 3. 输入自定义字段的定界（闭合 size proof）
 
@@ -135,9 +136,9 @@ export const bucketGroupSchema = z.strictObject({
 - Web 客户端 `ApiError` 必须保留服务端顶层 `code`（`body.code`）；413/预检映射到同一稳定业务码与呈现。F25/F26 的三分结果、稳定码、未知结果引导与文案白名单在 R1-18 统一定义，本规格的 413/预检文案是其中一部分。
 - 413 发生在路由/事务之前：不写业务表、不写库存/流水、不产生幂等记录或审计失败尝试；验收断言拒绝前后计数/指纹一致。
 
-## 6. 合法最大请求体 size proof（可复算）
+## 6. 请求体 size proof（保守上界 + 合法构造实测，可复算）
 
-测量脚本：`.local/review-rectification/r1-w0/size-proof.mjs`（只读本地构造，`JSON.stringify` 后 `Buffer.byteLength(...,'utf8')`）；输出 `.local/review-rectification/r1-w0/size-proof-output.txt`，`master@35fb6f29` + W0 拟定契约上限，2026-12-20 实测：
+测量脚本：`.local/review-rectification/r1-w0/size-proof.mjs`（只读本地构造，`JSON.stringify` 后 `Buffer.byteLength(...,'utf8')`；其中确认 `notShippedReason`、入库合计等越界字段组合是**保守上界，可能不满足业务合计校验、不是可提交请求**）；t26 修订另见 `.local/review-rectification/r1-w0/w0-fix-size.mjs` / `w0-fix-size-output.txt` 与 verifier 独立脚本 `.local/review-rectification/w0-verify/w0-size-independent.mjs`，`master@35fb6f29` + W0 拟定契约上限，2026-12-20 实测：
 
 | 载荷（合法上限构造） | 实测字节 | 约 | 上限 | 结论 |
 |---|---:|---:|---:|---|
@@ -145,30 +146,35 @@ export const bucketGroupSchema = z.strictObject({
 | 入库创建 50 行 × 10,000 件（件重 2,000,000）× 7 位 + 行备注最坏转义 + 51×64KiB `customFields` | 7,518,830 | 7.17 MiB | inboundCreate 8 MiB | 通过，余量约 0.85 MiB |
 | 确认 1 行 × 10,000 桶：每桶独立 UUID + 等级 32 控制字符 + 件重 7 位 + 件数 10 位 | 2,876,586 | 2.74 MiB | — | 单行 |
 | 确认 50 行 × 10,000 桶，独立批号/等级，等级 32 控制字符（**契约字段保守上界**；backend-c 剔除 shipped 非法字段后 143,663,495） | 143,755,751 | 137.10 MiB | bucketCommand 192 MiB | 通过，余量约 55 MiB |
-| 确认 50 行 × 10,000 桶，独立批号/等级，**满足行合计约束的合法最大构造**（backend-c 独立复核） | 141,163,345 | 134.62 MiB | bucketCommand 192 MiB | 通过 |
+| 确认 50 行 × 10,000 桶，独立批号/等级，**满足行合计约束的一个合法构造（未证明为最大）**（backend-c 独立复核） | 141,163,345 | 134.62 MiB | bucketCommand 192 MiB | 通过（192MiB 由保守上界 143,755,751B 证明） |
 | 确认 50 行 × 10,000 桶，独立批号/等级，等级 32 中文字符（现实最坏） | 95,755,751 | 91.32 MiB | bucketCommand 192 MiB | 通过 |
 | 确认 50 行 × 10,000 桶，同一批号/等级分组、32 中文字符、**合法行合计**（backend-c 独立复核） | 8,176,645 | 7.798 MiB | bucketCommand 192 MiB | 距 8MiB 仅约 212KB；**不能覆盖独立批号/等级形状** |
 | 更正 50 行 × 10,000 桶，独立批号/等级，等级 32 控制字符（保守上界；合法构造 140,013,462） | 143,594,501 | 136.94 MiB | bucketCommand 192 MiB | 通过 |
 | 旧对象 `buckets` 50 行 × 200（UUID + 32 控制字符等级 + 10 位件数） | 3,322,493 | 3.17 MiB | bucketCommand 192 MiB | 保留兼容 |
-| work-list 整单保存 200 个含 D3 完整桶的 add 操作 | 170,230 | 166.2 KiB | workList 256 KiB | 通过（现行 normal 10KiB 会 413） |
+| `POST /outbound/{id}/plan-changes` 50 条 `add_line`：原因 500 控制字符 + `memo` 500 控制字符 + `contractNo` 80 控制字符（本稿构造） | 200,416 | 195.7 KiB | plan 8 MiB | 通过；verifier 独立构造中文 94,923B / ASCII 44,923B / 控制 189,923B，旧 normal 10KiB 均 413 |
+| P13-WX work-list 整单保存 200 条合法 `replace`：选择桶（实际 `batchId`+`grade`+件重）、`unitWeightGrams=pieceWeightGrams`、无 barcode、`reason` 200 控制字符、`clientKey` 80 控制字符、`grade` 32 控制字符（本稿构造） | 519,393 | 507.2 KiB | workList 1 MiB（1,048,576B） | 通过；verifier 同口径 454,837B（444.2 KiB）也 > 旧 256KiB；旧 W0 的 170,230B 构造不合法已废弃 |
 
 推导要点：
 
 - JSON 字符串最坏转义为 6 字节/UTF-16 码元（如 `\u0001`）；UUID 固定 36 ASCII；等级 `max(32)` 最坏 192 字节；件重 ≤2,000,000（7 位）；件数 ≤2,147,483,647（10 位）；`bucketGroups` 每桶独立分组时对象/键名/引号/逗号开销 32 字节量级，故每桶约 287 字节，10,000 桶/行 ≈2.87MB，50 行 ≈143.8MB。
 - 自定义字段：每对象 65,536B × 51 = 3,342,336B；入库主体 50×10,000×8B（`2000000,`）=4,000,000B + 结构/备注 ≈0.18MB；合计 7.52MB。出库计划主体仅备注/字段，合计 3.54MB。
-- 旧底稿的 5.45MB/50×10,000 基于仅 `[克,件数]` 且假设较短件数/空批号等级，既不是完整身份也不是可证明最大值；已废弃。初版 W0 脚本曾把共享分组每桶件数取 10 位构造出 10.27MiB，该构造违反行合计约束，已由 backend-c 独立复核纠正为合法 7.798MiB；独立身份形状与合法最大 134.62MiB 的结论不变。复算脚本 `.local/review-rectification/r1-w0/backend-c-size-crosscheck.mjs` 与报告 `backend-c-f16-f17-size-review.md` 一并留档。
-- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法最大 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），其余保持 normal/既定分类，不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
+- 旧底稿的 5.45MB/50×10,000 基于仅 `[克,件数]` 且假设较短件数/空批号等级，既不是完整身份也不是可证明上界；已废弃。初版 W0 脚本曾把共享分组每桶件数取 10 位构造出 10.27MiB，该构造违反行合计约束，已纠正为满足合计的一个合法构造 8,176,645B（7.798MiB，未证明为最大）；独立身份形状的契约字段保守上界 143.75MB 与 192MiB 结论不变。复算脚本 `.local/review-rectification/r1-w0/backend-c-size-crosscheck.mjs` 与报告 `backend-c-f16-f17-size-review.md` 一并留档。
+- **plan-changes 上界**：契约 `planChangeInputSchema` 为 `reason`（≤500）+ `changes`≤50；每条 `add_line` 含 `productCode`≤64、`plannedPackages`≤1,000,000、`plannedWeightGrams`≤1,000,000,000、`contractNo`≤80、`memo`≤500、可空 `batchId`/`grade`≤32。控制字符最坏构造 200,416B（50 条）远小于 plan 8MiB；无需放 customFields（契约无该字段）。`POST /outbound/{id}/plan-changes` 必须与计划写同归 `plan`，否则 normal 10,240B 会拒绝上表全部合法构造。
+- **work-list 上界（按 P13-WX 实际 schema）**：`workListSaveInputSchema` 最多 200 操作；`replace={itemId,reason≤200,item}`；`item` 在 `entryMethod='select'` 时必填 `bucket{batchId,grade,pieceWeightGrams}`、无 barcode、`unitWeightGrams=bucket.pieceWeightGrams`、`clientKey`≤80、`lineId`≤64；`expectedTripId`/`expectedTripVehicleNo`（≤80）在 save 顶层（成对 guard），不在 item。最坏 200 条 replace 全控制字符构造 519,393B（verifier 同口径 454,837B），均 >256KiB、<1MiB；故 `workList=1MiB`。R1 基线尚无这些字段，这是合并兼容预留，不改 P13 契约/工作区。
+- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法构造 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），`plan` 8MiB 仅 4 条计划写路由，`workList` 1MiB 仅 work-list 写路由，其余保持 normal/既定分类，不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
 - 若提高自定义字段单对象上界、或要求旧对象形状也支持 10,000、或未来 065 合并后新增桶维度，必须重做本表并更新上限；任何合法载荷超过上限时停下报告（U-03 第 7 条），不得静默降能力。
 
 ## 7. 全生命周期验收矩阵
 
 1. **入库**：199/200/201/10,000 种不同件重（含重复重量）建单/确认成功；50 行 × 10,000 件请求体在上限内可提交；桶层/流水/摘要完整；入库更正/撤销/查询沿用既有链路。
-2. **出库 D3 选择/提交/确认**：计划未限制批号/等级时可跨批号、跨等级选择实际库存；仅限制批号/仅限制等级/两者都限制时精确过滤；同件重不同批号或等级各自独立显示、选择、提交、确认并扣到各自实际桶，互不串桶；计划行批号/等级与实际桶不同且计划未限制时成功，且流水归实际桶。
+2. **出库 D3 选择/提交/确认（按 R1 独立层 / 065 合并后集成层分层验收）**：
+   - **R1 独立层（R1 测试库无 065、042 出库 CHECK 仍在）**：(a) 计划行无批号无等级（两维都通配）可跨批号、跨等级选择/提交/确认/更正/撤销并只动各自实际桶，同件重不同批号或等级互不串桶；(b) 计划行指定批号、等级留空（批号精确、等级通配）在同批多等级下只选该批各等级、不得串到其他批号；(c) 计划行指定批号+等级（两维精确）只允许该批该级；(d) **“仅指定等级”（`planBatchId=null && planGrade!=null`）规则用纯函数/注入 line meta 的单元测试覆盖**：服务端确认校验、`bucket-options` 过滤、Web 选择器/合计/提交规则均须做到等级精确、批号不限（任意实际批号/未分批均可），且实际库存桶仍拒绝“无批号有等级”。R1 独立测试库**不得**通过改 042/删 CHECK/伪造绕过创建真实仅等级计划行；真实仅等级计划行属于 065 提供的能力。
+   - **065 合并后集成层（必过回归，R1 不写成已通过）**：P13-WX 065 合入并注册后，用真实 API/E2E 创建“仅指定等级”出库计划行（含无批号有等级），覆盖计划→跨批实际库存候选→选择→确认→更正→撤销→查询全生命周期与同重不同批/等级独立；由 P13-WX/合并验证责任方执行并留证。若队长另行要求 R1 独立端到端验证，只能在一次性临时测试库按既有 065 up/down SQL 作合规夹具（不注册进 R1 `migrate.ts`、不改 P13 文件），需队长明确批准；默认不做，不得绕过 042 CHECK。
 3. **更正/撤销**：对上述实际桶做更正、置零、连续更正、撤销、再更正；同件重不同批/级只改目标桶；未列出原桶=0 语义保持；净零逐桶更正按 R1-10 保存行级汇总与完整证据链；撤销由服务端按原/有效桶反向，不依赖客户端桶列表。
 4. **容量**：确认与更正 `bucketGroups` 199/200/201/10,000/10,001（前五档中前四通过、10,001 拒绝）；旧 `buckets` 200 通过、201 拒绝并明确为旧形状限制；同一行同时传两种形状 422；重复/不存在/换桶/加桶/改批级/合计不符 422 且零写入；50 行 × 10,000 桶（功能上至少单行 10,000 + 多行/字节构造，按测试预算记录边界）一次请求一次入账、失败完整回滚。
-5. **请求边界**：各 class 上限/临界/超限 HTTP 与 Web 预检（UTF-8 中文/控制字符/自定义字段/长备注）；超限不发请求、保留草稿与 key、无写入；normal 路由仍 10KiB；work-list 含桶 200 操作通过。
+5. **请求边界**：各 class 上限/临界/超限 HTTP 与 Web 预检（UTF-8 中文/控制字符/自定义字段/长备注）；超限不发请求、保留草稿与 key、无写入；normal 路由仍 10KiB；`POST /outbound/{id}/plan-changes` 合法 50 条带长备注/合同号/原因成功（不 413）、超 8MiB 413 零写入；work-list 合并后 200 条合法 `replace`/`add`（含 D3 完整桶与原因）成功不 413、超 1MiB 413 零写入；R1 实现 `jsonBodyLimitBytes` 单测覆盖该四类 plan 路径与四条 work-list 写路径。
 6. **UI**：10,000 桶表格分页/虚拟可定位全部、不丢输入、不截断；批号/等级/件重显示正确，不显示 UUID；1440/1280 既有布局不回退。
-7. **兼容回归**：P13-WX D3 规则/字段（`workListItemInputSchema.bucket`、`bucket-options` 实际桶、更正 `batchNo`）语义一致；B9 打印/计费/月单只读回归不受写链影响；旧对象桶幂等重放通过。
+7. **兼容回归**：P13-WX D3 规则/字段（`workListItemInputSchema.bucket`、`bucket-options` 实际桶、更正 `batchNo`）语义一致；workList=1MiB 按 P13 实际 schema 的合并兼容预留，P13 合并后以 200 条合法 replace 回归；仅等级真实计划行 API/E2E 按上条 065 合并后集成回归；B9 打印/计费/月单只读回归不受写链影响；旧对象桶幂等重放通过。
 8. **证据与边界**：只跑定向 API/Web/受影响 E2E/迁移演练（本项无迁移）；不跑完整 `npm test`/E2E/L3；规格/契约/OpenAPI 同步；`git diff --check` 通过。
 
 ## 8. 明确不做 / 风险

@@ -18,7 +18,7 @@
 | F10 更正后仍显示原业务日 | R1-06；`P5_2_SPEC`/`PRINT_SPEC`/`BILLING_SPEC`/`REPORTS_PAGE_SPEC` R1 | 无迁移；`businessDate`+`effectiveBusinessDate`，趟/发货/打印新内容取 F02 同源有效日；历史重印用原快照；计费最终验收前置 | 规格生效，实现/验证待 R1-W2 |
 | F11 默认视图跳转丢失货主仓库 | R1-13；`P19_SPEC`/`LIST_DEFAULT_VIEW_SPEC`/`WEB_UX_SPEC` R1 | 无迁移；生效查询生成 as-of 链接，不能承接时提示 | 规格生效，实现/验证待 R1-W3 |
 | F12 列表选中项跨业务串选 | R1-13；`WEB_UX_SPEC` R1 | 无迁移；按用户+列表+真实业务范围隔离，排序/分页/清空/导出一致 | 规格生效，实现/验证待 R1-W3 |
-| F16 契约合法单据被 413 | R1-14；`REQUEST_LIMITS_SPEC` §2–§3/§5 | 无迁移；按端点上限（normal 10KiB、plan 8MiB、inboundCreate 8MiB、bucketCommand 192MiB、workList 256KiB、bulk 256KiB、exports 6MiB、stockPeek 原值）、Web UTF-8 预检、customFields 64KiB/对象、新 413 文案 | 规格生效，实现/验证待 R1-W3 |
+| F16 契约合法单据被 413 | R1-14；`REQUEST_LIMITS_SPEC` §2–§3/§5 | 无迁移；按端点上限（normal 10KiB、plan 8MiB **含 `POST /outbound/{id}/plan-changes`**、inboundCreate 8MiB、bucketCommand 192MiB、workList **1MiB 合并兼容预留**、bulk 256KiB、exports 6MiB、stockPeek 原值）、Web UTF-8 预检、customFields 64KiB/对象、新 413 文案；旧 256KiB/work-list 170,230B 构造废弃 | 规格生效（t26 修订），实现/验证待 R1-W3 |
 | F17 201 种件重后续无法更正/10,000 桶 | R1-15；`REQUEST_LIMITS_SPEC` §4/§6/§7；`P3_3B2A_SPEC`/`P3_3B2C_SPEC` R1 | 无迁移；`bucketGroups` 完整实际库存身份（batchId+grade+件重+数量），确认/更正/撤销/查询全生命周期 10,000 桶/行；旧对象桶 200 仅兼容；D3 跨批号/等级 | 规格生效，实现/验证（含真实最大/常见载荷、内存解析风险）待 R1-W3 |
 | F18 开趟/存草稿/换车未 await 状态检查 | R1-16；`WEB_UX_SPEC`/`P5_1_SPEC` R1 | 无迁移；后续处理前 await，保留版本/趟检查 | 规格生效，实现/验证待 R1-W3 |
 | F25 未收到结果却称未保存可重试 | R1-18；`UX_STANDARDS`/`WEB_UX_SPEC` R1 | 无迁移；三分结果，未知引导查看单据/发货/操作记录，禁止承诺未保存/不重复 | 规格生效，实现/验证待 R1-W4 |
