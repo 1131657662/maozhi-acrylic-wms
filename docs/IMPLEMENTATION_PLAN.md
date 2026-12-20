@@ -1801,3 +1801,9 @@ B4d 出库手工实发
 
 - 外部全栈总审复审 `s2-review/recheck-cca7d809/total-review-r1.md` needs_revision：S2-FS-R1 P1 仓库 picker 名称包含混仓→传 warehouseCode 精确；S2-FS-R2 P1 列表服务端 labelMatch vs 明细本地 normalizeToken 不一致→明细窄查询带原 label/件重并采用同快照服务端 labelMatch，本地回退严格等价/空规范化不全匹配；S2-FS-R3 P2 复核中文夹错误码→仅安全纯业务中文，否则固定 fallback，含 recoveryResult.message 旁路。合同 `P13_WX_SPEC` §13.8、`P13_WX_ACCEPTANCE` §17 WX-15、P13WX-25。
 - 仅现有 S2 定向修复，不扩范围；保留一致快照/批量单据/布局触控/R6.1/历史证据；不改 Web/PDA/写链/确认链/库存扣减/审计/迁移065/四组/依赖/核心安全；不跑完整 E2E/L3；验收 4336/DB/AppID/320 设备保护不 reset/清库/停服；隔离临时库自证；新团队、独立功能+设计复验、新 SHA、关闭证据 `s2-review/closure-r1.md`；D6/B9/实际体验未代签；不授权合并/推送/发布/预览重建/业务库迁移/最终 L3。
+### P13-WX S2FS-R1 整改关闭（2026-12-20，待外部总审 R1 复核）
+
+- 最终代码 e6d36cc1（父 0259f482）；相对父 7 files 全 apps/miniapp，WXML/WXSS 零改、API/契约/后端/迁移/写链/Web/PDA/四组/依赖/核心安全零改；范围不扩。R1–R3 全部 CLOSED；关闭证据 `s2-review/closure-r1.md`（保留原 review/closure/recheck/S2 历史）。
+- 独立功能 fs-r1-verifier PASS（`s2fs-r1-verify-report.md`）：R1 66/66、R2 391/391、R3 118/118；旧探针 43+27+27；隔离真实 MySQL 新增 2/2+旧 7/7；miniapp 314/314；API 30/30；核心 R6.1 28/28；preflight0/build0；范围 protected/core/deps/migrations 零改；4336 PID34328/health200未重载/未reset；业务/02空会话/通知/工作sessions一致。设计 fs-r1-designer pass（`s2fs-r1-design-review/review-report.md`）：162张390/320实拍、982rect/0越界、可见内部词0；low R1-O1（同名仓卡底/明细scope仅名称无code，数据精确）不阻断。
+- 透明：既有miniapp会话20:18:35自然过期，经captain批准在DevTools用`.local/demo-access.txt` owner尝试失败1次（INVALID_CREDENTIALS，无会话）后，用验收账号 p13wx_keeper 经开发入口成功登录1次；DB仅 sessions42→1（清理41过期+新1）、operation_log54→55（auth.login）、operation_attempts40→45（4过期自动失败+1误试，均not_applied）、notification_scan_state；业务表/02空会话/通知6/工作sessions5 SHA一致；未退出/解绑/写业务；DevTools恢复390发货列表已登录。验收副本sync e6d36cc1（7文件SHA一致，整体592diff0）。
+- 边界：D6/B9分列；完整 test/E2E/L3 未跑（不写通过）；实际体验不代签；待外部独立全栈总审复核；不授权/未执行合并、推送、上传、发布、预览重建、业务库迁移、最终 L3。
