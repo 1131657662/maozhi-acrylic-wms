@@ -990,23 +990,23 @@
   margin: -6px auto 0;
 }
 
-/* 320×568 有效空态首开可见「清除筛选」：窄屏压缩留白与插图高度，390 保持原样。 */
+/* 320 有效空态首开可见「清除筛选」（可见窗高 446）：窄屏进一步压缩留白与插图，390 保持原样。 */
 @media (max-width: 340px) {
   .empty-wrap {
-    padding-top: var(--space-4);
+    padding-top: var(--space-2);
   }
 
   .empty-wrap .van-empty {
-    padding: var(--space-4) 0 var(--space-2);
+    padding: var(--space-2) 0;
   }
 
   .empty-wrap .van-empty__image {
-    width: 72px;
-    height: 72px;
+    width: 40px;
+    height: 40px;
   }
 
   .empty-wrap .van-empty__description {
-    margin-top: var(--space-2);
+    margin-top: var(--space-1);
     padding: 0 var(--space-5);
     line-height: 1.4;
   }

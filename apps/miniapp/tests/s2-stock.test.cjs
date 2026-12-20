@@ -3423,7 +3423,7 @@ test('S2P-2/S2P-3 静态检查：320 空态窄屏压缩保留真实文案与清�
     ),
   );
 
-  // S2P-2：320×568 有效空态首开可见「清除筛选」：仅窄屏（≤340px）压缩 van-empty 留白/插图/底部槽，
+  // S2P-2：320 有效空态首开可见「清除筛选」：仅窄屏（≤340px）压缩 van-empty 留白/插图/底部槽，
   // 390 不命中媒体查询保持原样；真实空态文案、clearableEmpty 条件与 clearAllFilters 清除逻辑不变。
   assert.ok(stockWxml.includes('<van-empty description="没有符合条件的库存" />'));
   assert.ok(
@@ -3441,12 +3441,21 @@ test('S2P-2/S2P-3 静态检查：320 空态窄屏压缩保留真实文案与清�
     '空态压缩仅作用于窄屏，390 不回归',
   );
   const narrowCss = narrow[1];
-  assert.match(narrowCss, /\.empty-wrap\s*\{[\s\S]*?padding-top:\s*var\(--space-4\);/);
-  assert.match(narrowCss, /\.empty-wrap \.van-empty\s*\{[\s\S]*?padding:\s*var\(--space-4\) 0 var\(--space-2\);/);
-  assert.match(narrowCss, /\.empty-wrap \.van-empty__image\s*\{[\s\S]*?width:\s*72px;[\s\S]*?height:\s*72px;/);
-  assert.match(narrowCss, /\.empty-wrap \.van-empty__description\s*\{[\s\S]*?margin-top:\s*var\(--space-2\);/);
+  assert.match(narrowCss, /\.empty-wrap\s*\{[\s\S]*?padding-top:\s*var\(--space-2\);/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty\s*\{[\s\S]*?padding:\s*var\(--space-2\) 0;/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty__image\s*\{[\s\S]*?width:\s*40px;[\s\S]*?height:\s*40px;/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty__description\s*\{[\s\S]*?margin-top:\s*var\(--space-1\);/);
   assert.match(narrowCss, /\.empty-wrap \.van-empty__bottom\s*\{[\s\S]*?margin-top:\s*0;/);
   assert.match(narrowCss, /\.empty-reset\s*\{[\s\S]*?margin-top:\s*0;/);
+  // 回归（3a948aff 实测）：320 自定义设备可见窗高 windowHeight=446（非全屏 568），空态卡顶 t=305.5；
+  // 旧窄屏预算 wrap=159.6 → 清除按钮 bottom=465.1 超出 19.1px 被底部截断。
+  // 现预算：wrap 4+(4+40+2+14*1.4+4)+44=117.6 → 按钮 bottom=423.1 ≤430，距可见窗底 22.9px 余量。
+  const compactWrapHeight = 4 + (4 + 40 + 2 + 14 * 1.4 + 4) + 44;
+  const compactActionBottom = 305.5 + compactWrapHeight;
+  assert.ok(compactActionBottom <= 430, `320 首开清除按钮 bottom=${compactActionBottom} 需 ≤430`);
+  assert.ok(446 - compactActionBottom >= 16, '320 可见窗底须保留 ≥16px 余量');
+  // 390 不命中媒体查询：默认空态 wrap 334px（t 305.5 → bottom 639.5），仍完整位于其 windowHeight=671 内。
+  assert.ok(305.5 + 334 <= 671);
   // 空态压缩只是高度收紧：不加固定层/内滚，保持页面自然流式布局。
   assert.equal(stockWxml.includes('<scroll-view'), false);
   assert.equal(narrowCss.includes('position: fixed'), false);
