@@ -800,6 +800,8 @@ test('B9 出库趟次送货单与月单重印：明确趟次、版本快照、st
     assert.equal(tripHeader['趟次序号'], 1);
     assert.equal(tripHeader['本趟柜号'], '—');
     assert.equal(tripHeader['趟次状态'], '已确认');
+    assert.equal(tripHeader['本次业务日期'], '2026-12-19', 'R1 SR02 新生成趟单初始有效日=原业务日');
+    assert.equal(tripHeader['原业务日期'], undefined, 'R1 SR02 不新增打印合同必填字段');
     const tripLines = tripSnapshot.data.WMS_PRINT_OUTBOUND_TRIP_LINES!;
     assert.equal(tripLines.length, 1);
     assert.equal(tripLines[0]!['实发包数'], 3);
@@ -825,6 +827,11 @@ test('B9 出库趟次送货单与月单重印：明确趟次、版本快照、st
     assert.equal(orderLine['已确认实发包数'], 3);
     assert.equal(orderLine['计划重量（吨）'], 0.9);
     assert.equal(orderLine['已确认实发重量（吨）'], 0.9);
+    assert.equal(
+      orderSnapshot.data.WMS_PRINT_OUTBOUND_ORDER_HEADER![0]!['业务日期'],
+      '2026-12-19',
+      'R1 SR02 新生成订单单初始有效日=原业务日',
+    );
 
     // 月单：生成 v1 后改名主数据/加别名；重印仍读版本快照。
     const generated = await c.send(c.admin, '/statements/generate', {
@@ -905,7 +912,148 @@ test('B9 出库趟次送货单与月单重印：明确趟次、版本快照、st
     assert.equal(wrongVersion.status, 422);
     assert.equal(wrongVersion.body.code, 'PRINT_STATEMENT_VERSION');
 
+    // R1 SR02/F10：趟级改期后新生成打印取有效业务日；既有打印任务快照保持不变（历史证据不覆盖）。
+    const tripCorrection = await c.send(
+      c.admin,
+      `/outbound/${fact.orderId}/trips/${fact.tripId}/date-corrections`,
+      { businessDate: '2026-12-05', reason: 'R1 SR02 打印有效日改期' },
+    );
+    assert.equal(tripCorrection.status, 200, JSON.stringify(tripCorrection.body));
+    const newTripJobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'outbound.trip.delivery-note.print',
+        templateId: tripTemplate.id,
+        documentIds: [fact.orderId],
+        tripId: fact.tripId,
+        format: 'pdf',
+      });
+    assert.equal(newTripJobRes.status, 200, JSON.stringify(newTripJobRes.body));
+    const newTripJobId = String(newTripJobRes.headers['x-print-job-id']);
+    const newTripJob = await waitJob(c.admin, newTripJobId);
+    assert.equal(newTripJob.status, 'succeeded');
+    const newTripSnapshot = await snapshotOf(c, newTripJobId);
+    assert.equal(
+      newTripSnapshot.data.WMS_PRINT_OUTBOUND_TRIP_HEADER![0]!['本次业务日期'],
+      '2026-12-05',
+      'R1 SR02 新生成趟单“本次业务日期”取趟有效日（不是原值 12-19）',
+    );
+    assert.equal(
+      newTripSnapshot.data.WMS_PRINT_OUTBOUND_TRIP_HEADER![0]!['原业务日期'],
+      undefined,
+      '不新增打印数据合同必填字段/不升版本',
+    );
+    // 既有趟单任务快照不随之后的更正重算/覆盖。
+    const oldTripSnapshotAgain = await snapshotOf(c, tripJobId);
+    assert.deepEqual(oldTripSnapshotAgain.data, tripSnapshot.data, '既有趟单任务快照逐字段不变');
+    assert.equal(oldTripSnapshotAgain.data.WMS_PRINT_OUTBOUND_TRIP_HEADER![0]!['本次业务日期'], '2026-12-19');
+    // 订单单新生成打印取最新已确认趟统一有效日；既有订单单任务快照保持原内容。
+    const newOrderJobRes = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'document_print',
+        buttonKey: 'outbound.detail.print',
+        templateId: orderTemplate.id,
+        documentIds: [fact.orderId],
+        format: 'pdf',
+      });
+    assert.equal(newOrderJobRes.status, 200, JSON.stringify(newOrderJobRes.body));
+    const newOrderJobId = String(newOrderJobRes.headers['x-print-job-id']);
+    const newOrderJob = await waitJob(c.admin, newOrderJobId);
+    assert.equal(newOrderJob.status, 'succeeded');
+    const newOrderSnapshot = await snapshotOf(c, newOrderJobId);
+    assert.equal(
+      newOrderSnapshot.data.WMS_PRINT_OUTBOUND_ORDER_HEADER![0]!['业务日期'],
+      '2026-12-05',
+      'R1 SR02 新生成订单单“业务日期”取订单级有效日（最新已确认趟统一有效日）',
+    );
+    const oldOrderSnapshotAgain = await snapshotOf(c, orderJobId);
+    assert.deepEqual(oldOrderSnapshotAgain.data, orderSnapshot.data, '既有订单单任务快照逐字段不变');
+    assert.equal(oldOrderSnapshotAgain.data.WMS_PRINT_OUTBOUND_ORDER_HEADER![0]!['业务日期'], '2026-12-19');
+
+    // R1 F09：生成更正版 v2 后，再次请求原版仍返回 v1；B9 月单重印按 statementId+statementVersion 读取对应版本快照。
+    const v2Res = await c.send(c.admin, '/statements/generate', {
+      period: '2026-12',
+      ownerCode: 'DEMO-SUPPLIER',
+      mode: 'correction',
+      reason: 'R1 F09 打印重印版本来源回归',
+      expectedLatestVersion: 1,
+    });
+    assert.equal(v2Res.status, 200, JSON.stringify(v2Res.body));
+    const v2StatementId = statementGenerateResponseSchema.parse(v2Res.body.data).items[0]!.statementId!;
+    assert.notEqual(v2StatementId, statementId);
+    const originalAgain = await c.send(c.admin, '/statements/generate', {
+      period: '2026-12',
+      ownerCode: 'DEMO-SUPPLIER',
+      mode: 'original',
+    });
+    assert.equal(originalAgain.status, 200, JSON.stringify(originalAgain.body));
+    const originalOutcome = statementGenerateResponseSchema.parse(originalAgain.body.data).items[0]!;
+    assert.equal(originalOutcome.result, 'unchanged');
+    assert.equal(originalOutcome.version, 1, '已有 v2 时再次原版请求仍返回 v1');
+    assert.equal(originalOutcome.statementId, statementId, '原版请求返回 v1 statementId，不返回 v2');
+    const reprintV1Res = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'statement_reprint',
+        buttonKey: 'statements.detail.reprint',
+        templateId: statementTemplate.id,
+        statementId,
+        statementVersion: 1,
+        format: 'pdf',
+        reason: 'R1 F09 重印原版 v1',
+      });
+    assert.equal(reprintV1Res.status, 202, JSON.stringify(reprintV1Res.body));
+    const reprintV1Job = await waitJob(c.admin, (reprintV1Res.body.data as PrintJobAccepted).jobId);
+    assert.equal(reprintV1Job.status, 'succeeded');
+    const reprintV1Snapshot = await snapshotOf(c, (reprintV1Res.body.data as PrintJobAccepted).jobId);
+    const reprintV1Header = reprintV1Snapshot.data.WMS_PRINT_STATEMENT_HEADER![0]!;
+    assert.equal(reprintV1Header['版本号'], 1, 'v2 存在后重印 v1 仍读 version=1 快照');
+    assert.equal(reprintV1Header['月单号'], statementDetailBefore.statementNo);
+    assert.deepEqual(
+      reprintV1Snapshot.data.WMS_PRINT_STATEMENT_LINES,
+      statementSnapshot.data.WMS_PRINT_STATEMENT_LINES,
+      'v1 重印快照行与首次 v1 重印一致',
+    );
+    const reprintV2Res = await c.admin
+      .post('/api/v1/print/jobs')
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        jobType: 'statement_reprint',
+        buttonKey: 'statements.detail.reprint',
+        templateId: statementTemplate.id,
+        statementId: v2StatementId,
+        statementVersion: 2,
+        format: 'pdf',
+        reason: 'R1 F09 重印更正版 v2',
+      });
+    assert.equal(reprintV2Res.status, 202, JSON.stringify(reprintV2Res.body));
+    const reprintV2Job = await waitJob(c.admin, (reprintV2Res.body.data as PrintJobAccepted).jobId);
+    assert.equal(reprintV2Job.status, 'succeeded');
+    const reprintV2Snapshot = await snapshotOf(c, (reprintV2Res.body.data as PrintJobAccepted).jobId);
+    assert.equal(reprintV2Snapshot.data.WMS_PRINT_STATEMENT_HEADER![0]!['版本号'], 2, 'v2 重印仍读 v2 快照');
+    const v1WithV2Version = await c.send(c.admin, '/print/jobs', {
+      jobType: 'statement_reprint',
+      buttonKey: 'statements.detail.reprint',
+      templateId: statementTemplate.id,
+      statementId,
+      statementVersion: 2,
+      format: 'pdf',
+      reason: 'R1 F09 v1 id 配 v2 版本应拒绝',
+    });
+    assert.equal(v1WithV2Version.status, 422);
+    assert.equal(v1WithV2Version.body.code, 'PRINT_STATEMENT_VERSION');
+
     console.log('PRINT_B9 trip_delivery=ok outbound_order=ok statement_reprint=ok version_snapshot=ok');
+    console.log('R1_B9_EFFECTIVE trip_print=2026-12-05 order_print=2026-12-05 old_snapshots_kept original=v1 reprint_v1/v2=ok');
   } finally {
     await c.dispose();
   }

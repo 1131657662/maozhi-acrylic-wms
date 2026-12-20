@@ -2,9 +2,10 @@ import { normalizeContainerNo, type Detail } from '@wms/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
-import { p51Ready, p61Ready } from '../../db/schema-support.ts';
+import { p51Ready, p52Ready, p61Ready } from '../../db/schema-support.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import type { Actor } from '../../shared/audit.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 
 export interface TripRow {
   id: string;
@@ -15,6 +16,8 @@ export interface TripRow {
   containerNo: string | null;
   vehicleId: string | null;
   businessDate: string | null;
+  /** R1 F10：统一趟有效业务日（最新趟级更正 > 仅当时已确认趟的历史整单兼容 > 趟原始业务日；未 054 旧库=原值）。 */
+  effectiveBusinessDate: string | null;
   openedBy: string;
   openedAt: string;
   closedBy: string | null;
@@ -24,10 +27,12 @@ export interface TripRow {
 }
 
 /** P21：未 061 的旧库不选 container_no 列，读路径统一降级为 NULL。 */
-export function tripSelect(containerReady: boolean): string {
+export function tripSelect(containerReady: boolean, tripDatesReady = false): string {
   return `SELECT t.id,t.order_id AS orderId,t.trip_no AS tripNo,t.status,t.vehicle_no AS vehicleNo,
   ${containerReady ? 't.container_no' : 'NULL'} AS containerNo,
-  t.vehicle_id AS vehicleId,t.business_date AS businessDate,t.opened_by AS openedBy,t.opened_at AS openedAt,
+  t.vehicle_id AS vehicleId,t.business_date AS businessDate,
+  ${tripDatesReady ? outboundTripBusinessDateSql('t') : 't.business_date'} AS effectiveBusinessDate,
+  t.opened_by AS openedBy,t.opened_at AS openedAt,
   t.closed_by AS closedBy,t.closed_at AS closedAt,t.cancel_reason AS cancelReason,s.id AS shipmentId
   FROM outbound_trips t LEFT JOIN outbound_shipments s ON s.trip_id=t.id`;
 }
@@ -41,6 +46,7 @@ export function tripRowFromDb(row: Record<string, unknown>): TripRow {
     containerNo: row.containerNo == null ? null : String(row.containerNo),
     vehicleId: row.vehicleId == null ? null : String(row.vehicleId),
     businessDate: row.businessDate == null ? null : String(row.businessDate),
+    effectiveBusinessDate: row.effectiveBusinessDate == null ? null : String(row.effectiveBusinessDate),
     openedBy: String(row.openedBy),
     openedAt: String(row.openedAt),
     closedBy: row.closedBy == null ? null : String(row.closedBy),
@@ -100,8 +106,9 @@ export async function loadTrip(
   lock = false,
 ): Promise<TripRow> {
   const containerReady = await p61Ready(db);
+  const tripDatesReady = await p52Ready(db);
   const row = await db.get(
-    `${tripSelect(containerReady)} WHERE t.id=? AND t.order_id=?${lock ? ' FOR UPDATE' : ''}`,
+    `${tripSelect(containerReady, tripDatesReady)} WHERE t.id=? AND t.order_id=?${lock ? ' FOR UPDATE' : ''}`,
     [tripId, orderId],
   );
   if (!row) throw new AppError('TRIP_NOT_FOUND', '趟次不存在或不属于本出库单', 404);
@@ -110,8 +117,9 @@ export async function loadTrip(
 
 export async function activeTrip(db: Database, orderId: string, lock = false): Promise<TripRow | null> {
   const containerReady = await p61Ready(db);
+  const tripDatesReady = await p52Ready(db);
   const row = await db.get(
-    `${tripSelect(containerReady)} WHERE t.order_id=? AND t.status IN ('loading','weight_pending')${lock ? ' FOR UPDATE' : ''}`,
+    `${tripSelect(containerReady, tripDatesReady)} WHERE t.order_id=? AND t.status IN ('loading','weight_pending')${lock ? ' FOR UPDATE' : ''}`,
     [orderId],
   );
   if (!row) return null;

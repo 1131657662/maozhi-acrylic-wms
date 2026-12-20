@@ -8,11 +8,13 @@ import {
   type ListField,
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { p52Ready } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { readStatementDetail } from '../statements/read.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 import { exportReader, type ExportPage } from '../web-exports/read.ts';
 import { rowToken } from '../web-lists/query.ts';
 import type { ExportCursor } from '../web-exports/keyset.ts';
@@ -227,7 +229,9 @@ export async function buildOutboundOrderSnapshot(
     车号: textOrDash(order.vehicleNo),
     计划柜号: textOrDash(order.containerNo),
     单据状态: outboundStatusLabels[order.status] ?? textOrDash(order.status),
-    业务日期: dateOnly(order.businessDate),
+    // R1 SR02/F10：订单级打印取有效业务日（有已确认趟取最新已确认趟统一有效日，否则单据级投影）= order.effectiveBusinessDate。
+    // 原始业务日期保留在 outbound_orders.business_date 与 API businessDate 字段，不新增打印合同字段/不升数据合同版本。
+    业务日期: dateOnly(order.effectiveBusinessDate ?? order.businessDate),
     备注: textOrDash(order.memo),
   };
   let plannedPackages = 0;
@@ -293,9 +297,11 @@ export async function buildOutboundTripSnapshot(
   tripId: string,
 ): Promise<BuiltSnapshot> {
   const order = await getOrder(db, orderId);
+  const tripDatesReady = await p52Ready(db);
   const trip = await db.get(
-    `SELECT id,order_id,trip_no,status,vehicle_no,container_no,business_date,closed_at
-     FROM outbound_trips WHERE id=? AND order_id=?`,
+    `SELECT t.id,t.order_id,t.trip_no,t.status,t.vehicle_no,t.container_no,t.business_date,t.closed_at,
+       ${tripDatesReady ? `${outboundTripBusinessDateSql('t')} AS effective_business_date` : 't.business_date AS effective_business_date'}
+     FROM outbound_trips t WHERE t.id=? AND t.order_id=?`,
     [tripId, orderId],
   );
   if (!trip) throw new AppError('PRINT_TRIP_MISMATCH', PRINT_TEXT.tripMismatch, 422);
@@ -364,7 +370,8 @@ export async function buildOutboundTripSnapshot(
     收货地址: textOrDash(order.shipToAddress),
     仓库显示名称: warehouseName,
     趟次序号: Number(trip.trip_no),
-    本次业务日期: dateOnly(trip.business_date),
+    // R1 SR02/F10：新生成趟单取该趟统一有效业务日；历史打印任务/月单重印仍读各自冻结快照，不重算/不覆盖。
+    本次业务日期: dateOnly(trip.effective_business_date ?? trip.business_date),
     车号: textOrDash(trip.vehicle_no ?? shipment.vehicle_no),
     本趟柜号: textOrDash(trip.container_no),
     趟次状态: tripStatusLabels[String(trip.status)] ?? textOrDash(trip.status),

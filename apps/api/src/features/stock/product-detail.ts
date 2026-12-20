@@ -9,7 +9,7 @@ import {
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { hash } from '../../shared/hash.ts';
-import { stockBucketsReady } from '../../db/schema-support.ts';
+import { p52Ready, stockBucketsReady } from '../../db/schema-support.ts';
 import { cellBalances, type CellBalance } from './balance.ts';
 import { agingStock, type AgingCell } from './aging.ts';
 import { lastMovementAtByPair } from './last-movement.ts';
@@ -27,6 +27,7 @@ import {
 import { legacyConfirmationFrom } from '../outbound/original-actual.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { AppError } from '../../shared/errors.ts';
+import { outboundOrderEffectiveBusinessDateSql } from '../date-corrections/projection.ts';
 
 function pairKey(warehouseCode: unknown, ownerCode: unknown, productCode: unknown) {
   return JSON.stringify([warehouseCode, ownerCode, productCode]);
@@ -58,6 +59,7 @@ interface ProductPendingRow {
   customerName: string;
   status: string;
   businessDate: string | null;
+  effectiveBusinessDate: string | null;
   warehouseCode: string;
   ownerCode: string;
   planned: Quantity;
@@ -192,6 +194,7 @@ export async function readStockProductDetail(
         customerName: row.customerName,
         status: row.status,
         businessDate: row.businessDate,
+        effectiveBusinessDate: row.effectiveBusinessDate,
         planned: row.planned,
         shipped: row.shipped,
         pending: row.pending,
@@ -369,12 +372,15 @@ async function readPendingRows(
     parts.values.push(query.warehouse);
   }
   ownerScopeFilter(parts, 'o.owner_code', owners);
+  const tripDatesReady = await p52Ready(db);
+  const effectiveDateSql = outboundOrderEffectiveBusinessDateSql('o', tripDatesReady);
   const rows = await db.all(
     `/* stock-product-pending */ WITH selected AS (
       SELECT l.id AS line_id,l.order_id AS order_id,o.owner_code AS owner_code,o.warehouse_code AS warehouse_code,
         l.product_code AS product_code,l.planned_packages AS planned_packages,
         l.planned_weight_tonnes AS planned_tonnes,o.id AS id,o.order_no AS order_no,
         o.customer_name AS customer_name,o.status AS status,o.business_date AS business_date,
+        ${effectiveDateSql} AS effective_business_date,
         o.created_at AS created_at
       FROM outbound_orders o JOIN outbound_lines l ON l.order_id=o.id AND l.source_del_flag=0
       WHERE o.source_del_flag=0 AND o.status IN ('open','partially_shipped') AND l.product_code=?${parts.sql}
@@ -394,7 +400,8 @@ async function readPendingRows(
       GROUP BY lj.order_id,lj.product_code
     )
     SELECT sel.id,sel.order_no AS number,sel.customer_name AS customerName,sel.status,
-      sel.business_date AS businessDate,sel.warehouse_code AS warehouseCode,sel.owner_code AS ownerCode,
+      sel.business_date AS businessDate,sel.effective_business_date AS effectiveBusinessDate,
+      sel.warehouse_code AS warehouseCode,sel.owner_code AS ownerCode,
       CAST(sel.planned_packages AS SIGNED) AS plannedPackages,
       CAST(sel.planned_tonnes*1000000 AS SIGNED) AS plannedGrams,
       CAST(COALESCE(sh.packages,0)+COALESCE(cr.packages,0)+COALESCE(op.packages,0) AS SIGNED) AS shippedPackages,
@@ -418,6 +425,7 @@ function pendingRow(row: Row): ProductPendingRow {
     customerName: String(row.customerName),
     status: String(row.status),
     businessDate: row.businessDate == null ? null : String(row.businessDate),
+    effectiveBusinessDate: row.effectiveBusinessDate == null ? null : String(row.effectiveBusinessDate),
     warehouseCode: String(row.warehouseCode),
     ownerCode: String(row.ownerCode),
     planned,

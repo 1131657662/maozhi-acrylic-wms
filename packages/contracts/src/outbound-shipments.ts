@@ -49,7 +49,10 @@ export const shipmentSchema = z.object({
   containerNo: z.string().nullable().default(null),
   containerType: z.enum(['large', 'small']).nullable().default(null),
   shippedAt: z.string(),
+  /** 原始业务日期（永不因趟级/整单日期更正回写）。 */
   businessDate: z.string(),
+  /** R1 F10：有效业务日期=该趟最新趟级更正 > 仅当时已确认趟的历史整单兼容 > 发货/趟原始业务日；无更正=原值。 */
+  effectiveBusinessDate: z.string(),
   operator: z.string(),
   packages: z.number().int(),
   weightGrams: z.number().int(),

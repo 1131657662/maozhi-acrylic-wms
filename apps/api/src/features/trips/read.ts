@@ -9,7 +9,7 @@ import {
 import type { Database } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
 import { getOrder } from '../outbound/repository.ts';
-import { p61Ready } from '../../db/schema-support.ts';
+import { p52Ready, p61Ready } from '../../db/schema-support.ts';
 import { activeTrip, loadTrip, requireP51, tripRowFromDb, tripSelect, type TripRow } from './policy.ts';
 import { p24TableReady } from '../scan/p24.ts';
 import { pendingReviewMap } from '../scan/review.ts';
@@ -44,6 +44,7 @@ function tripFromRow(
     containerNo: row.containerNo,
     vehicleId: row.vehicleId,
     businessDate: row.businessDate,
+    effectiveBusinessDate: row.effectiveBusinessDate,
     openedBy: row.openedBy,
     openedAt: isoDate(row.openedAt),
     closedBy: row.closedBy,
@@ -187,8 +188,9 @@ export async function tripList(db: Database, orderId: string) {
   await requireP51(db);
   const order = await getOrder(db, orderId);
   const containerReady = await p61Ready(db);
+  const tripDatesReady = await p52Ready(db);
   const rows = await db.all(
-    `${tripSelect(containerReady)} WHERE t.order_id=? ORDER BY t.trip_no`,
+    `${tripSelect(containerReady, tripDatesReady)} WHERE t.order_id=? ORDER BY t.trip_no`,
     [orderId],
   );
   const ids = rows.map((row) => String(row.id));

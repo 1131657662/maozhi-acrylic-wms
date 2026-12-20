@@ -107,6 +107,8 @@ export const stockProductPendingRowSchema = z.strictObject({
   customerName: z.string(),
   status: z.string(),
   businessDate: z.string().nullable(),
+  /** R1 F10：订单级有效业务日显示口径（有已确认趟取最新已确认趟统一有效日，否则单据级投影；原始 businessDate 保留）。 */
+  effectiveBusinessDate: z.string().nullable(),
   planned: webStockQuantitySchema,
   shipped: webStockQuantitySchema,
   pending: webStockQuantitySchema,

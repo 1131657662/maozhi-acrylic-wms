@@ -1,5 +1,6 @@
 import type { Database, Row } from '../../../db/mysql.ts';
 import { effectiveBusinessDateSql } from '../../date-corrections/projection.ts';
+import { outboundTripBusinessDateSql } from '../../inventory/effective-date.ts';
 import { enrichEvents } from '../events/read.ts';
 import { collectContainerUnits, type BuiltUnit } from '../containers/collect.ts';
 import { parseDec, type Dec } from '../decimal.ts';
@@ -11,8 +12,6 @@ export interface HandlingFact {
   documentNo: string; sourceNo: string; productCode: string; weight: Dec;
   sourceId: string;
 }
-const tripDate = (alias = 't') =>
-  `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c WHERE c.trip_id=${alias}.id ORDER BY c.seq DESC LIMIT 1),${alias}.business_date)`;
 const correctionDate = `COALESCE((SELECT MIN(j.effective_date) FROM stock_journal j WHERE j.operation_id=dc.operation_id AND j.source_del_flag=0),DATE(dc.created_at + INTERVAL 8 HOUR))`;
 
 export async function loadMeta(tx: Database, ownerCode: string) {
@@ -56,7 +55,8 @@ export async function loadHandlingFacts(tx: Database, ownerCode: string, fromDat
     documentNo: String(row.documentNo), sourceNo: String(row.correctionNo), productCode: String(row.productCode),
     weight: parseDec(String(row.weight)), sourceId: String(row.correctionId),
   });
-  const outDate = tripDate('t');
+  // R1 F02/SR01/SR02：计费取数与确认/月单/报表/打印共用同一趟有效业务日 helper（含历史整单兼容）。
+  const outDate = outboundTripBusinessDateSql('t');
   const outbound = await tx.all(
     `SELECT sl.id AS shipmentLineId,o.order_no AS documentNo,o.warehouse_code AS warehouseCode,
        ${outDate} AS effectiveDate,ol.product_code AS productCode,sl.weight_grams AS weightGrams

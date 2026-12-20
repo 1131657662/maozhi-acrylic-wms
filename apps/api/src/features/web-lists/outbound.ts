@@ -11,7 +11,7 @@ import {
 } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { isoDate, sqlDate } from '../../db/dates.ts';
-import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
+import { outboundOrderEffectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import {
   aggregateGrams,
   dateFilter,
@@ -22,16 +22,17 @@ import {
   textFilter,
   type ListReadQuery,
 } from './query.ts';
-import { p51Ready, p61Ready } from '../../db/schema-support.ts';
+import { p51Ready, p52Ready, p61Ready } from '../../db/schema-support.ts';
 import { outboundMatchedTotals } from './outbound-matched-totals.ts';
 import { reverseSummaryCache } from './reverse-summary-cache.ts';
 import { listFacets, nullStatusCount, outboundSummaryFor, statusCountsFor } from './summary.ts';
 import { ownerScopeFilter, resolveOwnerScope, type OwnerScope } from '../master-data/owner-filter.ts';
 import { resolveCustomFieldFilters, type CustomFieldPredicate } from '../custom-fields/filter.ts';
 
-const fields = `o.id,o.order_no AS orderNo,o.customer_name AS customerName,o.warehouse_code AS warehouseCode,
+/** R1 F10：订单级有效业务日显示口径（有已确认趟取最新已确认趟统一有效日，否则单据级投影；旧库回退单据级）。 */
+const outboundListFields = (tripDatesReady: boolean) => `o.id,o.order_no AS orderNo,o.customer_name AS customerName,o.warehouse_code AS warehouseCode,
   o.owner_code AS ownerCode,COALESCE(NULLIF(o.owner_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-  o.business_date AS businessDate,${effectiveBusinessDateSql('outbound', 'o')} AS effectiveBusinessDate,
+  o.business_date AS businessDate,${outboundOrderEffectiveBusinessDateSql('o', tripDatesReady)} AS effectiveBusinessDate,
   COALESCE(NULLIF(o.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,o.ship_to_name AS shipToName,o.ship_to_phone AS shipToPhone,o.ship_to_address AS shipToAddress,
   o.bill_type AS billType,o.container_no AS containerNo,o.vehicle_no AS vehicleNo,o.status,o.created_at AS createdAt,${outboundListMetadata}`;
 const sortColumns = {
@@ -252,7 +253,7 @@ export async function listWebOutbound(db: Database, query: ListReadQuery<WebOutb
     const page = await readPage(
       tx,
       {
-        fields,
+        fields: outboundListFields(await p52Ready(tx)),
         predicate,
         keys: [
           query.sortBy === 'warehouseName'

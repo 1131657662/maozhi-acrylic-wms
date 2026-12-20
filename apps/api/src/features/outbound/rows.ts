@@ -3,7 +3,7 @@ import { orderSchema, lineSchema, factSchema } from '@wms/contracts';
 import { decimalToGrams } from '../../db/weight.ts';
 import { isoDate } from '../../db/dates.ts';
 import { originalActualSql } from './original-actual.ts';
-import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
+import { outboundOrderEffectiveBusinessDateSql } from '../date-corrections/projection.ts';
 
 export const headerSchema = orderSchema
   .omit({
@@ -36,13 +36,16 @@ export const rawFactSchema = factSchema.extend({
   receivedAt: z.string().transform(isoDate),
   planVersion: z.coerce.number().pipe(z.literal(1)),
 });
-export const headerSql = `SELECT id,order_no AS orderNo,customer_name AS customerName,customer_code AS customerCode,owner_code AS ownerCode,
+/** R1 F10：订单级 effectiveBusinessDate 显示口径随库是否已应用 054（tripDatesReady）选择统一趟有效日或旧单据级投影。 */
+export function headerSql(tripDatesReady: boolean): string {
+  return `SELECT id,order_no AS orderNo,customer_name AS customerName,customer_code AS customerCode,owner_code AS ownerCode,
   owner_name_snapshot AS ownerName,warehouse_code AS warehouseCode,
   warehouse_name_snapshot AS warehouseName,contact_id AS contactId,vehicle_id AS vehicleId,
   ship_to_name AS shipToName,ship_to_phone AS shipToPhone,ship_to_address AS shipToAddress,bill_type AS billType,container_no AS containerNo,
   vehicle_no AS vehicleNo,memo,status,scan_closed_at AS scanClosedAt,revision,1 AS planVersion,created_at AS createdAt,
-  business_date AS businessDate,${effectiveBusinessDateSql('outbound', 'outbound_orders')} AS effectiveBusinessDate,
-  COALESCE(custom_fields,JSON_OBJECT()) AS customFields FROM outbound_orders`;
+  business_date AS businessDate,${outboundOrderEffectiveBusinessDateSql('o', tripDatesReady)} AS effectiveBusinessDate,
+  COALESCE(custom_fields,JSON_OBJECT()) AS customFields FROM outbound_orders o`;
+}
 const original = originalActualSql({
   orderId: 'outbound_lines.order_id',
   lineId: 'outbound_lines.id',

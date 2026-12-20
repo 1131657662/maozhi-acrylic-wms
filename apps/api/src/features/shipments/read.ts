@@ -6,7 +6,8 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
-import { correctionBucketLinesReady, p51Ready, p61Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { correctionBucketLinesReady, p51Ready, p52Ready, p61Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -16,15 +17,18 @@ export async function shipmentList(db: Database, id: string) {
       basis.map((sh) => [sh.shipmentLineId, effectiveShipment(sh, order.corrections?.records ?? [])]),
     );
     const tripReady = await p51Ready(tx);
+    const tripDatesReady = tripReady && (await p52Ready(tx));
     const containerReady = tripReady && (await p61Ready(tx));
     const containerTypeReady = containerReady && Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
     const headers = await tx.all(
       tripReady
         ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status,
             ${containerReady ? 't.container_no' : 'NULL'} AS trip_container_no,
-            ${containerTypeReady ? 't.container_type' : 'NULL'} AS trip_container_type FROM outbound_shipments s
+            ${containerTypeReady ? 't.container_type' : 'NULL'} AS trip_container_type,
+            ${tripDatesReady ? `COALESCE(${outboundTripBusinessDateSql('t')},s.business_date)` : 'COALESCE(t.business_date,s.business_date)'} AS effective_business_date
+            FROM outbound_shipments s
            LEFT JOIN outbound_trips t ON t.id=s.trip_id WHERE s.order_id=? ORDER BY s.seq`
-        : 'SELECT *,NULL AS trip_container_no,NULL AS trip_container_type FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+        : 'SELECT s.*,NULL AS trip_container_no,NULL AS trip_container_type,s.business_date AS effective_business_date FROM outbound_shipments s WHERE s.order_id=? ORDER BY s.seq',
       [id],
     );
     const lines = await tx.all(
@@ -168,6 +172,7 @@ export async function shipmentList(db: Database, id: string) {
  containerType: row.trip_container_type === 'large' || row.trip_container_type === 'small' ? row.trip_container_type : null,
         shippedAt: isoDate(row.shipped_at),
         businessDate: row.business_date,
+        effectiveBusinessDate: String(row.effective_business_date ?? row.business_date),
         operator: row.operator,
         packages: lines
           .filter((line) => line.shipment_id === row.id)
