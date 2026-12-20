@@ -19,8 +19,19 @@ function normalizeGrade(grade: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-function same(value: string | null, expected: string | null): boolean {
-  return value === expected;
+/** R1-15/D3：实际桶自身不变量（无批号=无等级）+ 计划维度限制（明确指定精确、未指定通配）。 */
+export function bucketMatchesPlanLimit(
+  bucket: { batchId: string | null; grade: string | null | undefined },
+  plan: { batchId: string | null; grade: string | null | undefined },
+): boolean {
+  const actualBatchId = bucket.batchId ?? null;
+  const actualGrade = normalizeGrade(bucket.grade);
+  const planBatchId = plan.batchId ?? null;
+  const planGrade = normalizeGrade(plan.grade);
+  if (actualBatchId === null && actualGrade !== null) return false;
+  if (planBatchId != null && actualBatchId !== planBatchId) return false;
+  if (planGrade != null && actualGrade !== planGrade) return false;
+  return true;
 }
 
 /** 一次确认所需的服务端行身份：计量模式 + 商品 UUID + 行批次/等级（仓库/货主来自单头）。 */
@@ -51,8 +62,9 @@ export async function outboundBucketLineMeta(
 }
 
 /**
- * P3-3b2a 确认校验：件重行必须按行批次/等级选具体桶，合计与行实发一致；
- * 包/吨行不得带桶。失败抛中文 422，事务由调用方回滚（零写入）。
+ * R1-15/D3 确认校验：件重行必须选具体实际桶；计划行明确指定的批次/等级必须精确相等，
+ * 未指定维度通配（不是“只选未分批/未分级”）；实际身份只来自请求的 bucketGroups（或旧 buckets），
+ * 绝不用计划行批次/等级回填。包/吨行不得带桶；合计与行实发一致。失败中文 422/409 零写入。
  */
 export function validateBucketActuals(
   _order: Detail,
@@ -81,8 +93,10 @@ export function validateBucketActuals(
     for (const bucket of line.buckets) {
       const batchId = bucket.batchId ?? null;
       const grade = normalizeGrade(bucket.grade);
-      if (!same(batchId, row.batchId) || !same(grade, row.grade))
-        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级与该行计划不一致', 422);
+      if (batchId === null && grade !== null)
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级组合无效', 422);
+      if (!bucketMatchesPlanLimit({ batchId, grade }, { batchId: row.batchId, grade: row.grade }))
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级与该行计划限制不一致', 422);
       const key = `${batchId ?? ''}\u0000${grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
       if (keys.has(key)) throw new AppError('BUCKET_KEY_INVALID', '同一行内不能重复选择同一个件重桶', 422);
       keys.add(key);

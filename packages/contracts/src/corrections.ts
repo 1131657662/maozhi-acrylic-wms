@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessDateSchema, effectiveDateBasisSchema } from './business-date.ts';
 import { lineGradeSchema, lineMeasureModeSchema, pieceWeightGramsSchema } from './line-measure.ts';
+import { bucketGroupsSchema } from './bucket-groups.ts';
 
 export const correctionKindSchema = z.enum(['inbound', 'outbound']);
 export const correctionCopy = {
@@ -22,6 +23,8 @@ export const correctionBucketSchema = z.strictObject({
 });
 const bucketQuantity = z.object({
   batchId: z.string().nullable(),
+  /** 实际业务批号（product_batches.batch_no）；无批次或旧数据缺批号时为 null，绝不回显 UUID。 */
+  batchNo: z.string().nullable().default(null),
   grade: z.string().nullable(),
   pieceWeightGrams: z.number().int().positive(),
   before: quantity,
@@ -43,6 +46,8 @@ export const correctionInputSchema = z.strictObject({
         weightGrams: z.number().int().min(0).max(99_999_999_999_900).multipleOf(100),
         // 件重行必填、按包/吨行禁止；与发货确认同桶键。
         buckets: z.array(correctionBucketSchema).max(200).optional(),
+        // R1-15：完整实际库存身份分组（绝对件数，允许 0；未列出原桶按 0）。
+        bucketGroups: bucketGroupsSchema.optional(),
       }),
     )
     .min(1)
@@ -111,6 +116,7 @@ export const correctionSummarySchema = z.object({
               .array(
                 z.object({
                   batchId: z.string().nullable(),
+                  batchNo: z.string().nullable().default(null),
                   grade: z.string().nullable(),
                   pieceWeightGrams: z.number().int().positive(),
                   original: quantity,
@@ -127,9 +133,10 @@ export const correctionSummarySchema = z.object({
       delta: quantity,
       buckets: z
         .array(
-          z.object({
-            batchId: z.string().nullable(),
-            grade: z.string().nullable(),
+            z.object({
+              batchId: z.string().nullable(),
+              batchNo: z.string().nullable().default(null),
+              grade: z.string().nullable(),
             pieceWeightGrams: z.number().int().positive(),
             original: quantity,
             effective: quantity,

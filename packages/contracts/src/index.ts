@@ -8,6 +8,7 @@ import { accountRoleSchema } from './identity.ts';
 import { lineMeasureResponseShape } from './line-measure.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
+export * from './bucket-groups.ts';
 export * from './outbound-shipments.ts';
 export * from './business-date.ts';
 export * from './date-corrections.ts';

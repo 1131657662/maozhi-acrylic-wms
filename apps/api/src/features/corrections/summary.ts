@@ -7,7 +7,7 @@ import {
   documentJournalEffectiveDates,
   resolveCorrectionEffectiveDate,
 } from '../inventory/effective-date.ts';
-import { readCorrections } from './read.ts';
+import { loadBatchNos, readCorrections } from './read.ts';
 import { shipmentBasis } from './shipment-basis.ts';
 import { effectiveLine, effectiveShipment } from './effective.ts';
 import { shipmentBucketStates, type ShipmentBucketState } from './bucket-state.ts';
@@ -67,6 +67,16 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
   // P3-3b2c：入库件重行按原确认桶键返回原单/有效件数；桶明细同样来自桶流水。
   const inboundStates: Map<string, InboundBucketState> =
     input.kind === 'inbound' ? await inboundBucketStates(db, input.id, records) : new Map();
+  // R1-15：桶摘要取实际业务批号（product_batches.batch_no）；无批次/缺批号旧数据保持 null。
+  const batchNos = await loadBatchNos(db, [
+    ...[...bucketStates.values()].flatMap((state) =>
+      [...state.original, ...state.effective].map((bucket) => bucket.batchId),
+    ),
+    ...[...inboundStates.values()].flatMap((state) =>
+      [...state.original, ...state.effective].map((bucket) => bucket.batchId),
+    ),
+  ]);
+  const batchNoOf = (batchId: string | null) => (batchId == null ? null : (batchNos.get(batchId) ?? null));
   const mergedBuckets = (
     originals: Array<{ batchId: string | null; grade: string | null; pieceWeightGrams: number; pieces: number }>,
     effectives: Array<{ batchId: string | null; grade: string | null; pieceWeightGrams: number; pieces: number }>,
@@ -99,6 +109,7 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
     }
     return [...merged.values()].map((item) => ({
       batchId: item.batchId,
+      batchNo: batchNoOf(item.batchId),
       grade: item.grade,
       pieceWeightGrams: item.pieceWeightGrams,
       original: { packages: item.original, weightGrams: item.original * item.pieceWeightGrams },
@@ -150,6 +161,7 @@ export async function correctionSummary(db: Database, input: SummaryInput) {
                   );
                   return {
                     batchId: bucket.batchId,
+                    batchNo: batchNoOf(bucket.batchId),
                     grade: bucket.grade,
                     pieceWeightGrams: bucket.pieceWeightGrams,
                     original: { packages: original?.pieces ?? 0, weightGrams: original?.weightGrams ?? 0 },

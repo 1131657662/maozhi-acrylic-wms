@@ -22,13 +22,27 @@ function line(row: Row, shipment?: Row) {
   };
 }
 /** 046 只记录发生变化的桶；行级 before/after 由 document_correction_lines 汇总。 */
-function bucketQuantities(rows: Row[]) {
+export async function loadBatchNos(
+  db: Database,
+  batchIds: Array<string | null | undefined>,
+): Promise<Map<string, string | null>> {
+  const ids = [...new Set(batchIds.filter((id): id is string => typeof id === 'string' && id.length > 0))];
+  if (!ids.length) return new Map();
+  const rows = await db.all(
+    `SELECT id,batch_no AS batchNo FROM product_batches WHERE id IN (${ids.map(() => '?').join(',')})`,
+    ids,
+  );
+  return new Map(rows.map((row) => [String(row.id), row.batchNo == null ? null : String(row.batchNo)]));
+}
+function bucketQuantities(rows: Row[], batchNos: Map<string, string | null>) {
   return rows
     .sort((a, b) => Number(a.piece_weight_grams) - Number(b.piece_weight_grams))
     .map((row) => {
       const grams = Number(row.piece_weight_grams);
+      const batchId = row.batch_id == null ? null : String(row.batch_id);
       return {
-        batchId: row.batch_id == null ? null : String(row.batch_id),
+        batchId,
+        batchNo: batchId == null ? null : (batchNos.get(batchId) ?? null),
         grade: row.grade == null ? null : String(row.grade),
         pieceWeightGrams: grams,
         before: { packages: Number(row.pieces_before), weightGrams: Number(row.pieces_before) * grams },
@@ -85,6 +99,11 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
       )
     : [];
   const byShipment = new Map(shipments.map((row) => [String(row.id), row]));
+  // R1-15：桶证据展示实际业务批号（来自批次表，不回显 UUID）；无批次/缺批号旧数据为 null。
+  const batchNos = await loadBatchNos(db, [
+    ...bucketRows.map((row) => (row.batch_id == null ? null : String(row.batch_id))),
+    ...inboundBucketRows.map((row) => (row.batch_id == null ? null : String(row.batch_id))),
+  ]);
   // P5-0 A6：行合计不变、仅逐桶分布变化的更正没有 document_correction_lines 行
   // （DB 约束 correction_line_nonzero 拒绝 0 差额）；由 046 桶证据合成只读明细。
   const bucketOnly = new Map<string, { correctionId: string; lineId: string; shipmentLineId: string; productCode: string; rows: Row[] }>();
@@ -116,7 +135,7 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
     [...bucketOnly.values()]
       .filter((group) => group.correctionId === correctionId)
       .map((group) => {
-        const buckets = bucketQuantities(group.rows);
+        const buckets = bucketQuantities(group.rows, batchNos);
         const total = (side: 'before' | 'after' | 'delta') =>
           buckets.reduce(
             (sum, bucket) => ({
@@ -172,11 +191,13 @@ async function records(db: Database, headers: Row[]): Promise<Correction[]> {
                       inboundBucketRows.filter(
                         (bucket) => bucket.correction_id === h.id && bucket.source_line_id === row.inbound_line_id,
                       ),
+                      batchNos,
                     )
                   : bucketQuantities(
                       bucketRows.filter(
                         (bucket) => bucket.correction_id === h.id && bucket.outbound_line_id === row.outbound_line_id,
                       ),
+                      batchNos,
                     )
             : [],
           })),
