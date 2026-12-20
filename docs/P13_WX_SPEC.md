@@ -641,3 +641,31 @@
 - **S2P-3 O-3（low，触控）**：stock `.filter-trigger`（默认 42×44）与 applied-line `.btn-link`（清除 42×44）实测宽度补到 ≥44×44（CSS token/min-width/布局，保持视觉不突变）；其他本轮触及控件不降 44px；390/320 实际 rect。
 - **S2P-4 环境配置/上线参数一致性（只读审计+必须时最小配置修复）**：核对小程序 `config.js` 环境选择（develop/trial/release；trial/release 缺失明确错误、禁止回环/非 HTTPS，不回落 localhost）、请求/鉴权/开发兼容门禁、AppID/项目配置/API base 与验收副本本地差异、API 契约/迁移基线/候选 SHA 一致性；记录“上线只替换环境配置/部署参数、不改业务代码”的参数清单与门禁（真实 wx.login/合法域名/真机/HTTPS 仍 D6/生产外部条件，不宣称完成）；若 config.js 有问题才最小修，否则不改业务代码，产出环境准备清单/验证日志（不存放凭据/密钥）。
 - **范围/边界**：仅 `apps/miniapp` 相关 stock/helpers/tests/配置（如需）+ 正式 docs；不改 API/契约/后端/Web/PDA/写链/确认链/库存扣减/审计/迁移065/四组/依赖/核心安全；不扩新功能/D5/B9/D6；不改变 R1 已验证语义（warehouseCode 精确、labelMatch 统一、错误安全）；验收副本/4336/DB/AppID/320 设备保护不 reset/清库/停服；新团队独立功能验证（含 config 校验）+设计复验 390/320，提交新 SHA/原始数字/关闭证据 `s2-review/closure-s2p.md`；D6/B9/真实体验/最终 L3/合并/推送/发布/迁移不代签。
+
+## 14. P13-WX 本地 Web/API/小程序受控联动验收合同（2026-12-20 外部复审 next-step；用户已授权后续团队负责）
+
+> 依据外部复审 `s2-review/recheck-s2p-b30a4312/external-review.md` 与 `next-step.md`：R1/S2P 已通过独立复核；下一项先做隔离的本地 Web/API/小程序共库联动验收（L2），不是真实微信/trial/真机/生产/最终 L3。**不修改验收服务 4336 或 maozhi_p13wx_accept；不合并 master；不推送/发布/预览重建/迁移共享库。** 不扩 D5 目录；S2P-4 loopback 守卫 low 观察保留为 trial/release 构建前加固项，不阻塞本地合成联动。
+
+### 14.1 代码组合与迁移基线（只读审计先行；隔离 worktree）
+
+- 审计结论：P13 worktree branch `codex/P13-WX` 代码 `b30a4312` / docs `3c0b9ee6`；master `35fb6f29`（merge 本地 Web/print/billing）；merge-base `4873d5b3`；P13 有 065（outbound_line_grade_only）无 063/064，master 有 063_print/064_billing 无 065。不得直接把两边各自 PASS 当成组合运行证据。
+- **隔离组合方案**：新团队在**独立 worktree/分支**（如 `.local/p13-wx-link-work` / `integration/p13-wx-local`；不动 P13 worktree 用户本地 project.config、不动 master 分支），以 master `35fb6f29` 为 Web/API 基线合入 P13-WX 的 `b30a4312`/`3c0b9ee6`（或等价受控组合），形成 local-only synthetic integration candidate；解决冲突，记录 integration SHA、两端源 SHA、完整工作目录、全部变更/冲突解决文件。**不得合并、推送或改 master/P13 分支；该 integration SHA 不称最终合并候选。** 若冲突/迁移组合无法安全解释地跑通，先回报具体技术阻塞与可行替代方案，不伪造证据。
+- **迁移集合**：须为同一临时 DB 应用完整连续基线，至少包含 master 063_print、064_billing 与 P13 065_outbound_line_grade_only；记录最终 migrations 文件数/版本/实际 applied 列表与临时 DB 名；用隔离临时库（专用账号/独立库，命名如 `maozhi_p13wx_link_*`），结束后按合同清理并保留创建/清理日志；不得连接/写 maozhi_p13wx_accept 或生产库。
+- **运行实例**：隔离 API/Web 本地实例（独立端口，如 API 4346/Web 5184；端口以实际为准），均指向同一临时库；小程序指向同一临时 API（独立小程序运行副本/DevTools 临时配置或等价受控运行方式，不改验收副本 4336 或用户配置）；实际 Web 浏览器、实际 API、实际 miniapp 运行均走同一 DB/API。记录 API PID/port、Web URL、miniapp 运行方式、DB 名、连接配置指纹（不输出密钥）。4336 只读健康前后对比/验收库不写。
+- 若受控环境下无法真实运行某一端，须如实标明证据边界/替代方式与未证明部分，不能用单元测试冒充联动完成。
+
+### 14.2 必须覆盖的场景（同一临时 API/DB；合成数据）
+
+1. **Web 建立合成出库订单/趟次**：通过实际 Web 操作（浏览器 Playwright/真实 Web 运行）建立合成订单和趟次（或等价实际 Web 运行链路）；小程序实际连接到同一 API/DB，读到**相同**订单与原行（单号/行/货主仓库/计划量等一致）。记录 Web 创建前/后 IDs/版本/数据库行与两端读取结果。
+2. **小程序登记作业**：小程序实际执行扫码/手输/选件重（可在该临时 DB 的合成商品/批次上按现行接口与页面/等价真实 runtime）只登记本趟 work-list 作业项；Web 刷新读到同一趟/同一原行的结果（记录作业项/事件/版本/数量）。不确认、不扣库存、不新增写库存接口。
+3. **Web 变更/确认后的刷新**：Web 变更趟次（如换趟/新趟/取消/改品适用项）与确认实发后，小程序刷新正确呈现当前趟与历史结果（不恢复旧回传/计划变更/未装/回传回执等废弃流程）；记录两端状态对比。
+4. **库存只由 Web 确认改变**：在 Web 确认前后核对 `stock_buckets`、`stock_journal`（及库存聚合/发货/流水相关表）全量行/哈希；确认前→确认后仅 Web 确认链路改变库存并写流水/审计；小程序自身操作前后库存桶/流水不变；记录小程序 HTTP 调用清单证明无库存写入/确认请求。Web 确认链路按现行生产代码/接口执行，不改它来迁就测试。
+5. **关键边界隔离验证**：幂等重放（同键同正文重放只回原结果/不重复登记）、版本冲突（过期版本/并发冲突返回可解释，不静默覆盖）、取消（作业取消/作废语义现行）、订单改品（改变后两端按现行接口刷新）、跨批同重（批号/等级/件重桶在选件重与显示中正确区分）在隔离数据上验证；不改变既有安全/写链。
+6. **显示口径一致**：Web 与小程序对相同库存、订单、货主、仓库、趟次、作业记录/历史、状态/数量显示口径一致（允许各自设计密度/布局，但数据口径/服务端 summary/双层分列不硬加/只读限制一致）；列出差异并分类（非缺陷/设计差异/缺陷）。
+- 记录所有 HTTP 调用/关键请求响应/DB 指纹/原始结果；独立验证员复核场景不通过或代码组合不可解释时给 needs_revision/blocked，并说明具体证据。允许在 integration worktree 修复仅集成组合/迁移衔接/测试驱动问题；若发现 S2 产品代码缺陷，回 P13 修复→新 SHA→重新组合/回归，不能只在集成分支掩盖。
+
+### 14.3 交付/L2 边界
+
+- 交付：integration 组合方案/真实 SHA、迁移基线/实际 DB applied、隔离服务/DB 创建清理日志、Web/API/miniapp 端到端场景原始结果与 HTTP/DB 证据、独立 verifier 报告、`.local/evidence/p13-wx/link-verify-report.md`、`s2-review/closure-link.md`；正式 docs 更新（spec/decision/acceptance/plan/gov/PM）。
+- **仅本地 L2 synthetic integration evidence**：不写成真实微信/trial 域名/真机/生产验收/最终 L3；不启动最终 L3/完整 E2E；不合并 master、不推送、不上传/发布、不重建预览、不迁移共享/生产库；不写 4336/验收库/用户配置；D6/B9/实际体验仍单列；S2P-4-O1 loopback guard 作为首次 trial/release 地址配置/候选包前加固项保留（本批可先不修，但不得宣称已完整支持回环拦截）。
+- 测试完成后再决定是否进入 HTTPS 体验环境准备；trial/release API base 仍为空，正式域名/合法域名/隐私/相机/平台材料/真机仍 D6 外部门禁。

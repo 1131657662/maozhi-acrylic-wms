@@ -1821,3 +1821,8 @@ B4d 出库手工实发
 - 验证：S2P-1 64/64；S2P-2/3 34/34；S2P-4 102/102；旧 R1 66/66、R2 391/391、R3 118/118；旧探针 43+27+27；隔离真实 2/2 + 旧 7/7；miniapp 317/317；API 30/30；核心 28/28；preflight0/build0；设计 pass（133张实拍、1360rect/0越界、copy同R1基线、无新增可见内部词）。S2P-2 首轮 3a948aff 因真实 320 窗高446下 empty-reset bottom465.1 超19.1px 被 verifier 判未满足，t4 整改 b30a4312 后复验通过（reset 379.1..423.1 68×44，余量22.9px；390不变）。
 - 环境：4336 PID34328 health200 未动；验收副本 sync；DB pre/post 仅 notification_scan_state 7→7，业务/02空会话一致（sessions1/oplog55/attempts45/notifications6不变）；DevTools 390发货列表已登录。环境核验无 config 缺陷需修（config/env 102/102，环境准备清单10项）；low S2P-4-O1 回环正则范围不阻断。
 - 边界：内部功能 PASS+设计 pass 不代替外部总审；R1 外部复审结果待返回；D5 扩面未确认未做；D6 真实微信/域名/真机/HTTPS、B9 文件、生产联调/Web确认扣库存、用户实际体验、最终L3、合并/推送/上传/发布/预览重建/业务库迁移仍按各自门禁未完成不提前声称；完整test/E2E/L3未跑。
+### P13-WX 本地 Web/API/小程序受控联动验收（L2，2026-12-20 外部 next-step，进行中）
+
+- 外部复审 R1+S2P 通过，保留 S2P-4-O1 loopback 守卫缺口（首次 trial/release 前收紧）与本地共库无实际运行证据缺口。合同 `P13_WX_SPEC` §14 / `P13_WX_ACCEPTANCE` §19 WX-17 / P13WX-30。
+- 方案：独立 integration worktree/分支由 master 35fb6f29（Web/API，063/064）合 P13 b30a4312/3c0b9ee6（065）；解决冲突并记录 local-only integration SHA；临时 DB 应用 001–065；独立 API/Web 端口 + miniapp 实际运行均指向同一临时 API/DB；不碰 4336/验收库、不合并 master/P13、不推送/发布/预览重建/迁移共享库、不扩 D5。
+- 必测六类：Web 建合成出库订单/趟次→miniapp 读同单原行；miniapp 扫码/手输/选件重仅登记 work-list→Web 读同趟原行；Web 变更趟次/确认后 miniapp 刷新正确；stock_buckets/stock_journal 仅 Web 确认链改变、miniapp 零库存写/确认请求；幂等重放/版本冲突/取消/订单改品/跨批同重隔离验证；两端显示口径一致。记录两端 SHA/工作目录/API/DB 指纹/迁移版本/全部 HTTP/原始结果/创建清理日志；独立 verifier 报告 `link-verify-report.md` + `s2-review/closure-link.md`。若组合不能安全跑通先报具体技术阻塞/可行替代，不伪造。仅 L2 本地合成，不写真实微信/trial/真机/生产/最终L3；D6/B9/实际体验/最终L3不代签。

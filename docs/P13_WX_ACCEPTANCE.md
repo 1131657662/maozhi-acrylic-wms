@@ -374,3 +374,16 @@
 - **最终验证（b30a4312）**：S2P-1 64/64；S2P-2/3 34/34；S2P-4 102/102；旧 R1 66/66、R2 391/391、R3 118/118；旧 review-fallback 43/43、stock-snapshot 27/27、docs 27/27；隔离真实 MySQL R1/R2 2/2 + 旧回归 7/7；miniapp 全量 **317/317**（27 文件）；定向 API **30/30**；核心 R6.1 **28/28**；preflight **exit0**；build **exit0**；范围 4 files 全 miniapp、protected/core/deps/migrations零改。设计复验 **pass**（最终133张实拍、1360 rect/0越界、copy-scan 1181串 HARD9/SOFT37/CORE32/OTHER0 同 R1 基线、无新增可见内部词、static仅4files、analysis191/191）。
 - **环境**：4336 health **200→200**，PID34328 未动；验收副本 sync 94/94（S2P）；DB pre→post 仅 `notification_scan_state` 7→7 哈希变；业务表逐行 SHA 全等、02空会话一致；sessions1、operation_log55、operation_attempts45、notifications6 不变；无本 run `maozhi_test_*` 残留；DevTools 已恢复 390 `pages/outbound/index` 已登录。
 - **结论/边界**：S2P-1/2/3/4 关闭；独立功能 **PASS** + 设计 **pass**，无未关闭 must-fix；F-01（3a948aff 的 S2P-2）已由 b30a4312 关闭。此内部关闭不代替外部全栈总审复核；R1 外部复审结果尚未返回，本 S2P 关闭证据与 R1 closure-r1.md 一并交外部全栈总审。D5 扩面未确认未做；D6 真实微信/域名/真机/HTTPS、B9 文件、生产联调/Web 确认扣库存、用户实际体验、最终 L3、合并/推送/上传/发布/预览重建/业务库迁移仍按各自门禁未完成、不提前声称；主工作区未由本团队修改。
+
+## 19. WX-17 P13-WX 本地 Web/API/小程序受控联动验收（L2，2026-12-20，进行中）
+
+> 依据外部复审 `recheck-s2p-b30a4312/{external-review.md,next-step.md}` 与 `P13_WX_SPEC` §14 / `P13WX-30`。R1/S2P 已通过外部复核；本批仅本地隔离合成联动，不改 4336/验收库、不合并 master、不推送/发布/预览重建/迁移共享库、不扩 D5。完成后回填。
+
+| ID | 验收判据 | 证据要求 | 状态 |
+|---|---|---|---|
+| WX17-A | **组合/迁移基线**：独立 integration worktree/分支由 master `35fb6f29` 合 P13 `b30a4312`/`3c0b9ee6`（不碰 master/P13工作树）；解决冲突并记录 local-only integration SHA、两端源 SHA、完整工作目录；临时 DB 应用 001–065（含 063_print/064_billing/065_outbound_line_grade_only），实际 applied/文件数/DB 指纹记录；不可安全组合时先报具体阻塞/替代 | integration SHA/冲突文件/merge 方案；迁移文件与 applied；临时库名/清理日志；不写 4336 | 待实施/待验证 |
+| WX17-B | **运行实例**：独立 API/Web 实例（独立端口）与 miniapp 实际运行均指向同一临时 API/DB；Web 真实浏览器/实际 Web 运行，API 实际进程，miniapp 实际运行（DevTools 隔离副本或等价受控运行），记录 PID/port/URL/DB/运行方式；4336 只读健康前后对比/验收库零写；不假称某端未证明部分 | 服务启动/健康/DB 连接指纹/进程记录；miniapp 运行证据；4336 pre/post | 待实施/待验证 |
+| WX17-C | **场景1–2**：Web 建合成出库订单/趟次→miniapp 读同单与原行；miniapp 扫码/手输/选件重只登记 work-list→Web 刷新读同趟/原行结果；记录 IDs/版本/数量/事件/两端读取 | 两端实际调用截图/HTTP/DB 记录；Web Web UI 操作证据；miniapp 实际运行；同单/趟/原行对照 | 待实施/待验证 |
+| WX17-D | **场景3–4**：Web 变更趟次/确认实发后 miniapp 刷新正确呈现当前趟与历史；Web 确认前后 stock_buckets/stock_journal 等库存只由 Web 确认链改变并写流水/审计；miniapp 操作前后库存不变、请求清单无库存写/确认；旧回传/计划变更/未装不恢复 | 确认前后全行/哈希、流水/审计、HTTP 方法清单、两端状态对比；库存正确性证据 | 待实施/待验证 |
+| WX17-E | **场景5**：幂等重放、版本冲突、取消、订单改品、跨批同重隔离验证；现行安全语义不变；若发现产品缺陷回 P13 新 SHA 重组合/回归 | 每场景隔离数据/请求响应/DB 结果；产品缺陷记录/修复 SHA（如有） | 待实施/待验证 |
+| WX17-F | **场景6/交付**：Web/miniapp 同库存/订单/货主/仓库/趟次显示口径一致；差异分类；原始 HTTP/DB/两端 SHA/工作目录全部索引；独立 verifier 报告与 `closure-link.md`；docs/README 更新；仅 L2 本地合成，不写真实微信/trial/真机/生产/最终L3；D6/B9/实际体验分列；不合并/推送/发布/迁移 | link-verify-report.md、closure-link.md、原始日志/证据/指纹/清理日志 | 待实施/待验证 |
