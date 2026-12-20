@@ -273,6 +273,93 @@ function rowMatchesScope(row, scope) {
 }
 
 // ---------------------------------------------------------------------------
+// 仓库显示标签：同名不同 code 时显示「名称（code）」；非同名仓保持原名。
+// 仅影响展示文案；仓库身份仍按 warehouseCode（无 code 时退回名称），
+// 不改变任何查询参数、两层行、汇总口径或仓库精确过滤语义。
+// ---------------------------------------------------------------------------
+
+function warehouseCodeOf(row) {
+  return plainText(row && row.warehouseCode);
+}
+
+function warehouseRawNameOf(row) {
+  return plainText(row && row.warehouseName);
+}
+
+/**
+ * 构造仓库显示标签解析器。
+ * - rowLists 为当前可见的全部两层行，用于自动识别同名仓；
+ * - warehouseOptions 为页面已有的仓库候选项（{code,name,label}），窄查询（明细/标签）
+ *   只返回所选仓行时仍能依据候选识别同名仓并显示「名称（code）」。
+ */
+function createWarehouseLabeler(warehouseOptions, rowLists) {
+  const codesByName = new Map();
+  const register = (code, name) => {
+    if (!name) return;
+    if (!codesByName.has(name)) codesByName.set(name, new Set());
+    if (code) codesByName.get(name).add(code);
+  };
+  (Array.isArray(warehouseOptions) ? warehouseOptions : []).forEach((item) => {
+    if (!item) return;
+    register(plainText(item.code || item.warehouseCode), plainText(item.name || item.warehouseName));
+  });
+  (rowLists || []).forEach((rows) => {
+    (rows || []).forEach((row) => register(warehouseCodeOf(row), warehouseRawNameOf(row)));
+  });
+  const isDuplicateName = (name) => {
+    const codes = codesByName.get(name);
+    return Boolean(codes && codes.size > 1);
+  };
+  return {
+    isDuplicateName,
+    labelOf(code, rawName) {
+      const name = displayName(rawName, '仓库待确认');
+      if (rawName && code && isDuplicateName(rawName)) return `${rawName}（${code}）`;
+      return name;
+    },
+  };
+}
+
+function asWarehouseLabeler(warehouseOptionsOrLabeler, rowLists) {
+  if (warehouseOptionsOrLabeler && typeof warehouseOptionsOrLabeler.labelOf === 'function') {
+    return warehouseOptionsOrLabeler;
+  }
+  return createWarehouseLabeler(warehouseOptionsOrLabeler, rowLists);
+}
+
+function warehouseDisplayLabel(labeler, row) {
+  return labeler.labelOf(warehouseCodeOf(row), warehouseRawNameOf(row));
+}
+
+function warehouseIdentityKey(labeler, row) {
+  const code = warehouseCodeOf(row);
+  if (code) return `code:${code}`;
+  return `name:${labeler.labelOf('', warehouseRawNameOf(row))}`;
+}
+
+/** 当前组内按仓库身份（code 优先，缺 code 退回名称）去重后的显示条目，保持原有出现顺序。 */
+function warehouseEntries(group, warehouseOptionsOrLabeler) {
+  const labeler = asWarehouseLabeler(warehouseOptionsOrLabeler, [
+    group && group.aggregateRows,
+    group && group.bucketRows,
+  ]);
+  const entries = [];
+  const seen = new Set();
+  const push = (row) => {
+    if (!row) return;
+    const code = warehouseCodeOf(row);
+    const rawName = warehouseRawNameOf(row);
+    const key = code ? `code:${code}` : `name:${labeler.labelOf('', rawName)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push({ key, code, name: labeler.labelOf(code, rawName) });
+  };
+  ((group && group.aggregateRows) || []).forEach(push);
+  ((group && group.bucketRows) || []).forEach(push);
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
 // 汇总与分组
 // ---------------------------------------------------------------------------
 
@@ -302,14 +389,12 @@ function groupRawKey(ownerCode, productCode) {
   return `${ownerCode || ''}\u0001${productCode || ''}`;
 }
 
-function groupWarehouses(group) {
+function groupWarehouses(group, warehouseOptions) {
   const names = [];
-  const push = (row) => {
-    const name = displayName(row && row.warehouseName, '仓库待确认');
+  warehouseEntries(group, warehouseOptions).forEach((entry) => {
+    const name = entry.name;
     if (names.indexOf(name) < 0) names.push(name);
-  };
-  (group.aggregateRows || []).forEach(push);
-  (group.bucketRows || []).forEach(push);
+  });
   return names;
 }
 
@@ -358,8 +443,8 @@ function buildGroups(aggregateRows, bucketRows) {
   return groups;
 }
 
-function groupDisplay(group, index) {
-  const warehouses = groupWarehouses(group);
+function groupDisplay(group, index, warehouseOptions) {
+  const warehouses = groupWarehouses(group, warehouseOptions);
   const aggregateSum = group.aggregateRows.length ? sumAggregateRows(group.aggregateRows) : null;
   const bucketSum = group.bucketRows.length ? sumRows(group.bucketRows) : null;
   const warehouseText =
@@ -419,9 +504,14 @@ function buildOverview(input) {
       },
     };
   }
+  const rowLists = [];
+  groups.forEach((group) => {
+    rowLists.push(group.aggregateRows || [], group.bucketRows || []);
+  });
+  const labeler = createWarehouseLabeler(input && input.warehouseOptions, rowLists);
   const warehouseSet = [];
   groups.forEach((group) => {
-    groupWarehouses(group).forEach((name) => {
+    groupWarehouses(group, labeler).forEach((name) => {
       if (warehouseSet.indexOf(name) < 0) warehouseSet.push(name);
     });
   });
@@ -439,7 +529,7 @@ function buildOverview(input) {
     blocked: false,
     countText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
     fullCountText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
-    groups: groups.map((group, index) => groupDisplay(group, index)),
+    groups: groups.map((group, index) => groupDisplay(group, index, labeler)),
     warehouseCount: warehouseSet.length,
     summary: {
       aggregate,
@@ -516,7 +606,8 @@ function buildDetail(group, filter, options) {
   const bucketRows = (group.bucketRows || []).slice();
   const aggregateSum = sumAggregateRows(aggregateRows);
   const bucketSum = sumRows(bucketRows);
-  const warehouseNames = groupWarehouses(group);
+  const labeler = createWarehouseLabeler(options && options.warehouseOptions, [aggregateRows, bucketRows]);
+  const whEntries = warehouseEntries(group, labeler);
 
   // 服务端同快照 labelMatch 主导已知匹配：其 items 的 key 即已知匹配行，summary 即已知匹配合计；
   // 其余行仍按同一（严格等价服务端的）谓词区分 unknown/other，本地命中的行也强制归 other，三分类闭合。
@@ -552,12 +643,17 @@ function buildDetail(group, filter, options) {
         weightText: formatTonnesText(aggregateSum.weightGrams),
         warehouses: aggregateRows
           .slice()
-          .sort((left, right) =>
-            displayName(left.warehouseName, '').localeCompare(displayName(right.warehouseName, ''), 'zh-Hans-CN'),
-          )
+          .sort((left, right) => {
+            const byName = warehouseDisplayLabel(labeler, left).localeCompare(
+              warehouseDisplayLabel(labeler, right),
+              'zh-Hans-CN',
+            );
+            if (byName !== 0) return byName;
+            return warehouseCodeOf(left).localeCompare(warehouseCodeOf(right));
+          })
           .map((row, index) => ({
             key: `agw-${index}`,
-            name: displayName(row.warehouseName, '仓库待确认'),
+            name: warehouseDisplayLabel(labeler, row),
             text: `${toCount(row.packages)} 包 / ${formatTonnesText(row.weightGrams)}`,
           })),
         pendingText: validActive
@@ -568,10 +664,9 @@ function buildDetail(group, filter, options) {
 
   const blocks = [];
   if (bucketRows.length) {
-    warehouseNames.forEach((name, whIndex) => {
-      const allRows = bucketRows.filter(
-        (row) => displayName(row.warehouseName, '仓库待确认') === name,
-      );
+    whEntries.forEach((entry, whIndex) => {
+      const name = entry.name;
+      const allRows = bucketRows.filter((row) => warehouseIdentityKey(labeler, row) === entry.key);
       if (!allRows.length) return;
       const whKnown = validActive ? allRows.filter((row) => stateOf.get(row) === 'known') : active ? [] : allRows;
       const whUnknown = validActive ? allRows.filter((row) => stateOf.get(row) === 'unknown') : [];
@@ -675,7 +770,7 @@ function buildDetail(group, filter, options) {
     productModel: group.productModel,
     subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
     scopeText: `${group.ownerName} · ${
-      warehouseNames.length === 1 ? warehouseNames[0] : `${warehouseNames.length} 个仓库合计`
+      whEntries.length === 1 ? whEntries[0].name : `${whEntries.length} 个仓库合计`
     }`,
     aggregateLayer,
     bucketLayer: bucketRows.length
@@ -724,6 +819,11 @@ function buildLabelResult(input) {
   const override = Array.isArray(overrideKnown) ? overrideKnown : null;
   const bucketSummary = (input && input.bucketSummary) || null;
   const aggregateSummary = (input && input.aggregateSummary) || null;
+  const rowLists = [];
+  groups.forEach((group) => {
+    rowLists.push(group.aggregateRows || [], group.bucketRows || []);
+  });
+  const labeler = createWarehouseLabeler(input && input.warehouseOptions, rowLists);
 
   const knownKeySet = override ? new Set(override.map((row) => stockRowKey(row, 'bucket'))) : null;
   const classified = classifyGroups(groups, filter, knownKeySet);
@@ -766,21 +866,29 @@ function buildLabelResult(input) {
     if (hit.ownerName === '货主待确认' && plainText(row.ownerName)) hit.ownerName = plainText(row.ownerName);
     if (hit.productName === '商品名称待确认' && plainText(row.productName)) hit.productName = plainText(row.productName);
     if (!hit.productModel && plainText(row.productModel)) hit.productModel = plainText(row.productModel);
-    const warehouseName = displayName(row.warehouseName, '仓库待确认');
+    const warehouseKey = warehouseIdentityKey(labeler, row);
+    const warehouseName = warehouseDisplayLabel(labeler, row);
+    const warehouseCode = warehouseCodeOf(row);
     const pieces = toCount(row.pieces);
     const weightGrams = toGrams(row.weightGrams);
-    const warehouse = hit.warehouses.get(warehouseName) || { name: warehouseName, pieces: 0 };
+    const warehouse = hit.warehouses.get(warehouseKey) || {
+      name: warehouseName,
+      code: warehouseCode,
+      pieces: 0,
+    };
     warehouse.pieces += pieces;
-    hit.warehouses.set(warehouseName, warehouse);
+    hit.warehouses.set(warehouseKey, warehouse);
     hit.pieces += pieces;
     hit.weightGrams += weightGrams;
   });
   const hits = hitOrder
     .map((key, index) => {
       const hit = hitMap.get(key);
-      const warehouses = Array.from(hit.warehouses.values()).sort((left, right) =>
-        left.name.localeCompare(right.name, 'zh-Hans-CN'),
-      );
+      const warehouses = Array.from(hit.warehouses.values()).sort((left, right) => {
+        const byName = left.name.localeCompare(right.name, 'zh-Hans-CN');
+        if (byName !== 0) return byName;
+        return left.code.localeCompare(right.code);
+      });
       return {
         key: `hit-${index}`,
         index: groupIndexByKey.has(key) ? groupIndexByKey.get(key) : -1,
@@ -806,19 +914,23 @@ function buildLabelResult(input) {
     (group.bucketRows || []).forEach((row) => {
       if (knownKeySet && knownKeySet.has(stockRowKey(row, 'bucket'))) return;
       if (classifyBucketRow(row, filter) !== 'unknown') return;
-      const warehouseName = displayName(row.warehouseName, '仓库待确认');
-      const item = warehouseUnknown.get(warehouseName) || { pieces: 0, weightGrams: 0 };
+      const warehouseKey = warehouseIdentityKey(labeler, row);
+      const item = warehouseUnknown.get(warehouseKey) || {
+        name: warehouseDisplayLabel(labeler, row),
+        pieces: 0,
+        weightGrams: 0,
+      };
       item.pieces += toCount(row.pieces);
       item.weightGrams += toGrams(row.weightGrams);
-      warehouseUnknown.set(warehouseName, item);
+      warehouseUnknown.set(warehouseKey, item);
     });
-    warehouseUnknown.forEach((value, warehouseName) => {
+    warehouseUnknown.forEach((value, warehouseKey) => {
       if (value.pieces <= 0) return;
       unresolved.push({
-        key: `unknown-b-${index}-${warehouseName}`,
+        key: `unknown-b-${index}-${warehouseKey}`,
         index,
         kind: 'bucket',
-        scopeLine: `${group.ownerName} · ${warehouseName}`,
+        scopeLine: `${group.ownerName} · ${value.name}`,
         productName: group.productName,
         subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
         text: `资料不足 ${value.pieces} 件 / ${formatTonnesText(value.weightGrams)}`,
@@ -827,19 +939,23 @@ function buildLabelResult(input) {
     const warehouseAggregate = new Map();
     (group.aggregateRows || []).forEach((row) => {
       if (toCount(row.packages) <= 0) return;
-      const warehouseName = displayName(row.warehouseName, '仓库待确认');
-      const item = warehouseAggregate.get(warehouseName) || { packages: 0, weightGrams: 0 };
+      const warehouseKey = warehouseIdentityKey(labeler, row);
+      const item = warehouseAggregate.get(warehouseKey) || {
+        name: warehouseDisplayLabel(labeler, row),
+        packages: 0,
+        weightGrams: 0,
+      };
       item.packages += toCount(row.packages);
       item.weightGrams += toGrams(row.weightGrams);
-      warehouseAggregate.set(warehouseName, item);
+      warehouseAggregate.set(warehouseKey, item);
     });
-    warehouseAggregate.forEach((value, warehouseName) => {
+    warehouseAggregate.forEach((value, warehouseKey) => {
       if (value.packages <= 0) return;
       unresolved.push({
-        key: `unknown-a-${index}-${warehouseName}`,
+        key: `unknown-a-${index}-${warehouseKey}`,
         index,
         kind: 'aggregate',
-        scopeLine: `${group.ownerName} · ${warehouseName}`,
+        scopeLine: `${group.ownerName} · ${value.name}`,
         productName: group.productName,
         subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
         text: `按包/吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,

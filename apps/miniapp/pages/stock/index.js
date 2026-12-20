@@ -677,6 +677,7 @@ Page(
           aggregateSummary: snapshot.aggregate.summary,
           bucketSummary: snapshot.buckets.summary,
           asOf: snapshot.asOf,
+          warehouseOptions: this.data.warehouseOptions,
         });
         const compat = presentStockLayers({
           asOf: snapshot.asOf,
@@ -874,10 +875,11 @@ Page(
             return;
           }
           const snapshot = checked.snapshot;
+          // 先合并仓库候选（含同名不同 code 的显示标签），再投影列表 scope/汇总仓库数。
+          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
           const patch = this.buildListPatch(snapshot);
           this.setData(patch);
           this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
-          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
           if (labelRequested) {
             if (checked.labelProblem) {
               this.applyLabelProblem(checked.labelProblem);
@@ -1092,6 +1094,7 @@ Page(
           {
             expandedKeys: this._expandedBatch,
             labelMatch: this._detailSnapshot ? this._detailSnapshot.labelMatch : null,
+            warehouseOptions: this.data.warehouseOptions,
           },
         );
         this.setData({ detail });
@@ -1224,6 +1227,7 @@ Page(
             knownSummary: labelMatch.summary,
             bucketSummary: snapshot.buckets.summary,
             aggregateSummary: snapshot.aggregate.summary,
+            warehouseOptions: this.data.warehouseOptions,
           });
         }
         return stockView.buildLabelResult({
@@ -1231,6 +1235,7 @@ Page(
           filter,
           bucketSummary: snapshot.buckets.summary,
           aggregateSummary: snapshot.aggregate.summary,
+          warehouseOptions: this.data.warehouseOptions,
         });
       },
 
@@ -1281,6 +1286,7 @@ Page(
             return;
           }
           const snapshot = checked.snapshot;
+          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
           const patch = this.buildListPatch(snapshot);
           if (checked.labelProblem) {
             this.applyLabelProblem(checked.labelProblem);
@@ -1298,7 +1304,6 @@ Page(
             }),
           );
           this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
-          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
           this.updateFilterMeta();
         } catch (error) {
           if (isCancelled(error)) {

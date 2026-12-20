@@ -56,8 +56,11 @@
 .filter-trigger {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  min-width: var(--touch-target);
   min-height: var(--touch-target);
   padding: 0 2px 0 4px;
   color: var(--color-text-secondary);
@@ -152,6 +155,12 @@
 
 .applied-text {
   min-width: 0;
+}
+
+/* 触控补漏：库存页文字链（含 applied-line「清除」）真实命中盒 ≥44×44。 */
+.stock-page .btn-link {
+  box-sizing: border-box;
+  min-width: var(--touch-target);
 }
 
 /* ============ 两类库存服务端汇总（分列，不相加） ============ */
@@ -979,6 +988,36 @@
 
 .empty-reset {
   margin: -6px auto 0;
+}
+
+/* 320×568 有效空态首开可见「清除筛选」：窄屏压缩留白与插图高度，390 保持原样。 */
+@media (max-width: 340px) {
+  .empty-wrap {
+    padding-top: var(--space-4);
+  }
+
+  .empty-wrap .van-empty {
+    padding: var(--space-4) 0 var(--space-2);
+  }
+
+  .empty-wrap .van-empty__image {
+    width: 72px;
+    height: 72px;
+  }
+
+  .empty-wrap .van-empty__description {
+    margin-top: var(--space-2);
+    padding: 0 var(--space-5);
+    line-height: 1.4;
+  }
+
+  .empty-wrap .van-empty__bottom {
+    margin-top: 0;
+  }
+
+  .empty-reset {
+    margin-top: 0;
+  }
 }
 
 .load-more,

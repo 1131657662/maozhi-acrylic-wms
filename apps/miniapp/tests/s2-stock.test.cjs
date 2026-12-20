@@ -1100,6 +1100,154 @@ test('S2-STOCK 纯函数：buildDetail 以服务端同快照 labelMatch 主导�
   assert.equal(fullWidth.reconciliation.balanced, true);
 });
 
+test('S2P-1 纯函数：同名不同 code 仓库在列表 scope/仓库数、明细 scope、聚合行、件重块与标签结果显示 名称（code）；非同名仓保持原名', () => {
+  const sameOptions = [
+    { code: 'W03', name: '一号库', label: '一号库（W03）' },
+    { code: 'W04', name: '一号库', label: '一号库（W04）' },
+  ];
+  const sameGroups = stockView.buildGroups(R1_SAME_AGGREGATE, R1_SAME_BUCKETS);
+
+  // 列表：同名异码按两个仓库计数；多仓卡仍显示“2 个仓库”，不拼接具体仓名。
+  const sameOverview = stockView.buildOverview({
+    groups: sameGroups,
+    complete: true,
+    aggregateSummary: { packages: 7, weightGrams: 2240000, productCount: 1 },
+    bucketSummary: { pieces: 7, weightGrams: 2100000, productCount: 1 },
+    asOf: AS_OF,
+    warehouseOptions: sameOptions,
+  });
+  assert.equal(sameOverview.countText, '1 项商品 · 2 个仓库');
+  assert.equal(sameOverview.groups[0].warehouseCount, 2);
+  assert.equal(sameOverview.groups[0].scopeText, `${JC} · 2 个仓库`);
+  // 无候选时也能从同一快照两层行识别同名异码。
+  const autoOverview = stockView.buildOverview({
+    groups: sameGroups,
+    complete: true,
+    aggregateSummary: { packages: 7, weightGrams: 2240000, productCount: 1 },
+    bucketSummary: { pieces: 7, weightGrams: 2100000, productCount: 1 },
+    asOf: AS_OF,
+  });
+  assert.equal(autoOverview.countText, '1 项商品 · 2 个仓库');
+
+  // 明细（未限定仓）：头 scope 为多仓；聚合行与件重块按 code 分行并显示 名称（code）。
+  const bothDetail = stockView.buildDetail(
+    sameGroups[0],
+    { batch: '', kg: '' },
+    { expandedKeys: {}, warehouseOptions: sameOptions },
+  );
+  assert.equal(bothDetail.scopeText, `${JC} · 2 个仓库合计`);
+  assert.equal(bothDetail.aggregateLayer.totalText, '7 包 / 2.2400 吨');
+  assert.equal(bothDetail.bucketLayer.totalText, '7 件 / 2.1000 吨');
+  assert.deepEqual(
+    bothDetail.aggregateLayer.warehouses.map((item) => [item.name, item.text]),
+    [
+      ['一号库（W03）', '3 包 / 0.9600 吨'],
+      ['一号库（W04）', '4 包 / 1.2800 吨'],
+    ],
+  );
+  assert.deepEqual(
+    bothDetail.bucketLayer.warehouses.map((item) => [item.name, item.totalText]),
+    [
+      ['一号库（W03）', '3 件 / 0.9000 吨'],
+      ['一号库（W04）', '4 件 / 1.2000 吨'],
+    ],
+  );
+  assert.equal(bothDetail.bucketLayer.warehouses[0].batchGroups[0].piecesText, '3 件');
+  assert.equal(bothDetail.bucketLayer.warehouses[1].batchGroups[0].piecesText, '4 件');
+  assert.notEqual(
+    bothDetail.bucketLayer.warehouses[0].batchGroups[0].toggleKey,
+    bothDetail.bucketLayer.warehouses[1].batchGroups[0].toggleKey,
+  );
+
+  // 精确选 W04 后只返回 W04 行：仍借助候选映射在明细头、聚合行、件重块显示 一号库（W04）。
+  const w04Group = stockView.buildGroups(
+    R1_SAME_AGGREGATE.filter((row) => row.warehouseCode === 'W04'),
+    R1_SAME_BUCKETS.filter((row) => row.warehouseCode === 'W04'),
+  )[0];
+  const w04Detail = stockView.buildDetail(
+    w04Group,
+    { batch: '', kg: '' },
+    { expandedKeys: {}, warehouseOptions: sameOptions },
+  );
+  assert.equal(w04Detail.scopeText, `${JC} · 一号库（W04）`);
+  assert.deepEqual(w04Detail.aggregateLayer.warehouses.map((item) => item.name), ['一号库（W04）']);
+  assert.deepEqual(w04Detail.bucketLayer.warehouses.map((item) => item.name), ['一号库（W04）']);
+  assert.equal(w04Detail.bucketLayer.totalText, '4 件 / 1.2000 吨');
+
+  // 非同名仓保持原名，不追加 code。
+  const subOptions = [
+    { code: 'W01', name: '一号库', label: '一号库' },
+    { code: 'W02', name: '十一号库', label: '十一号库' },
+  ];
+  const subGroups = stockView.buildGroups(R1_SUB_AGGREGATE, R1_SUB_BUCKETS);
+  const subOverview = stockView.buildOverview({
+    groups: subGroups,
+    complete: true,
+    aggregateSummary: { packages: 12, weightGrams: 3840000, productCount: 1 },
+    bucketSummary: { pieces: 12, weightGrams: 3600000, productCount: 1 },
+    asOf: AS_OF,
+    warehouseOptions: subOptions,
+  });
+  assert.equal(subOverview.groups[0].scopeText, `${JC} · 2 个仓库`);
+  const w01Group = stockView.buildGroups(
+    R1_SUB_AGGREGATE.filter((row) => row.warehouseCode === 'W01'),
+    R1_SUB_BUCKETS.filter((row) => row.warehouseCode === 'W01'),
+  )[0];
+  const w01Detail = stockView.buildDetail(
+    w01Group,
+    { batch: '', kg: '' },
+    { expandedKeys: {}, warehouseOptions: subOptions },
+  );
+  assert.equal(w01Detail.scopeText, `${JC} · 一号库`);
+  assert.deepEqual(w01Detail.aggregateLayer.warehouses.map((item) => item.name), ['一号库']);
+  assert.deepEqual(w01Detail.bucketLayer.warehouses.map((item) => item.name), ['一号库']);
+
+  // 标签结果：同一次命中的分仓明细按 code 分行显示；只命中 W04 时显示 一号库（W04）。
+  const bothHit = stockView.buildLabelResult({
+    groups: sameGroups,
+    filter: { batch: 'MM-01', kg: '' },
+    warehouseOptions: sameOptions,
+  });
+  assert.equal(bothHit.hits.length, 1);
+  assert.equal(bothHit.hits[0].breakdownText, '一号库（W03） 3 件 · 一号库（W04） 4 件');
+  assert.equal(bothHit.knownPieces, 7);
+  assert.equal(bothHit.reconciliation.balanced, true);
+  const w04Hit = stockView.buildLabelResult({
+    groups: [w04Group],
+    filter: { batch: 'MM-01', kg: '' },
+    warehouseOptions: sameOptions,
+  });
+  assert.equal(w04Hit.hits[0].breakdownText, '一号库（W04） 4 件');
+  assert.equal(w04Hit.knownPieces, 4);
+
+  // 资料不足（按包/吨聚合行与缺批号等级的件重行）同样按仓库身份拆分并显示 名称（code）。
+  const aggregateOnly = stockView.buildLabelResult({
+    groups: stockView.buildGroups(R1_SAME_AGGREGATE, []),
+    filter: { batch: 'MM-01', kg: '' },
+    warehouseOptions: sameOptions,
+  });
+  assert.deepEqual(
+    aggregateOnly.unresolved.map((item) => [item.kind, item.scopeLine]),
+    [
+      ['aggregate', `${JC} · 一号库（W03）`],
+      ['aggregate', `${JC} · 一号库（W04）`],
+    ],
+  );
+  const missingBatch = R1_SAME_BUCKETS.map((row) => Object.assign({}, row, { batchNo: null, grade: null }));
+  const bucketUnknown = stockView.buildLabelResult({
+    groups: stockView.buildGroups([], missingBatch),
+    filter: { batch: 'MM-01', kg: '' },
+    warehouseOptions: sameOptions,
+  });
+  assert.deepEqual(
+    bucketUnknown.unresolved.map((item) => [item.kind, item.scopeLine]),
+    [
+      ['bucket', `${JC} · 一号库（W03）`],
+      ['bucket', `${JC} · 一号库（W04）`],
+    ],
+  );
+});
+
 // ---------------------------------------------------------------------------
 // 三、pages/stock：列表 / 明细窄查询 / 按标签找货 / 超限失败状态 / 并发变更
 // ---------------------------------------------------------------------------
@@ -2174,6 +2322,8 @@ test('S2FS-R1 库存页：同名不同 code 的 picker 用名称+code 可辨；�
   );
   assert.deepEqual(page.data.warehouseNames, ['全部仓库', '一号库（W03）', '一号库（W04）']);
   assert.equal(page.data.overviewBucketPiecesText, '7 件');
+  assert.equal(page.data.groupCountText, '1 项商品 · 2 个仓库');
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 2 个仓库`);
 
   page.toggleFilters();
   const w04Index = page.data.warehouseNames.indexOf('一号库（W04）');
@@ -2193,7 +2343,7 @@ test('S2FS-R1 库存页：同名不同 code 的 picker 用名称+code 可辨；�
   assert.match(exactUrl, /warehouseCode=W04/);
   assert.equal(exactUrl.includes('warehouse='), false);
   assert.equal(page.data.groups.length, 1);
-  assert.equal(page.data.groups[0].scopeText, `${JC} · 一号库`);
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 一号库（W04）`);
   assert.equal(page.data.groups[0].aggregate.text, '4 包 · 1.2800 吨');
   assert.equal(page.data.groups[0].buckets.text, '4 件 · 1.2000 吨');
   assert.equal(page.data.overviewAggregatePackagesText, '4 包');
@@ -2210,11 +2360,12 @@ test('S2FS-R1 库存页：同名不同 code 的 picker 用名称+code 可辨；�
   assert.match(detailUrl, /ownerCode=S0001/);
   assert.match(detailUrl, /productCode=ACR-WH-TEST/);
   assert.equal(page.data.detailError, '');
-  assert.equal(page.data.detail.scopeText, `${JC} · 一号库`);
+  assert.equal(page.data.detail.scopeText, `${JC} · 一号库（W04）`);
   assert.equal(page.data.detail.aggregateLayer.totalText, '4 包 / 1.2800 吨');
   assert.equal(page.data.detail.bucketLayer.totalText, '4 件 / 1.2000 吨');
   assert.equal(page.data.detail.bucketLayer.warehouses.length, 1);
-  assert.equal(page.data.detail.bucketLayer.warehouses[0].name, '一号库');
+  assert.equal(page.data.detail.aggregateLayer.warehouses[0].name, '一号库（W04）');
+  assert.equal(page.data.detail.bucketLayer.warehouses[0].name, '一号库（W04）');
   assert.equal(page.data.detail.bucketLayer.warehouses[0].batchGroups.length, 1);
   assert.equal(page.data.detail.bucketLayer.warehouses[0].batchGroups[0].label, 'MM-01 · 一等品');
   assert.deepEqual(
@@ -2245,7 +2396,7 @@ test('S2FS-R1 库存页：同名不同 code 的 picker 用名称+code 可辨；�
   assert.match(labelUrl, /label=MM-01/);
   assert.equal(labelUrl.includes('warehouse='), false);
   assert.equal(page.data.labelResult.knownPieces, 4);
-  assert.equal(page.data.labelResult.hits[0].breakdownText, '一号库 4 件');
+  assert.equal(page.data.labelResult.hits[0].breakdownText, '一号库（W04） 4 件');
   assert.equal(page.data.labelResult.reconciliation.knownText, '已知匹配 4 件 / 1.2000 吨');
   assert.equal(page.data.labelResult.reconciliation.balanced, true);
   assert.equal(env.lastSnapshotResponse.labelMatch.items.every((row) => row.warehouseCode === 'W04'), true);
@@ -2287,6 +2438,8 @@ test('S2FS-R1 库存页：同名不同 code 的 picker 用名称+code 可辨；�
   assert.equal(page.data.warehouse, '');
   assert.equal(page.data.warehouseDisplayName, '全部仓库');
   assert.equal(page.data.overviewBucketPiecesText, '7 件');
+  assert.equal(page.data.groupCountText, '1 项商品 · 2 个仓库');
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 2 个仓库`);
   assert.deepEqual(page.data.warehouseNames, ['全部仓库', '一号库（W03）', '一号库（W04）']);
   assert.equal(env.unexpected.length, 0);
   const requests = env.calls.filter((call) => call.kind === 'request');
@@ -2337,10 +2490,95 @@ test('S2FS-R1 库存页：超限拒绝后 prefetchWarehouses 保留 warehouseCod
   assert.equal(page.data.snapshotReady, true);
   assert.equal(page.data.snapshotComplete, true);
   assert.equal(page.data.groups.length, 1);
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 一号库（W04）`);
   assert.equal(page.data.groups[0].aggregate.text, '4 包 · 1.2800 吨');
   assert.equal(page.data.groups[0].buckets.text, '4 件 · 1.2000 吨');
   assert.equal(page.data.overviewBucketPiecesText, '4 件');
   assert.equal(env.unexpected.length, 0);
+});
+
+test('S2P-1 库存页：同名不同 code 未筛选时列表/明细头/聚合行/件重块/标签结果均按 名称（code）可辨，数据与精确范围不变', async () => {
+  const env = createEnv({
+    aggregate: R1_SAME_AGGREGATE,
+    buckets: R1_SAME_BUCKETS,
+    warehousesResponse: R1_SAME_WAREHOUSES_RESPONSE,
+  });
+  const page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush();
+  assert.equal(env.unexpected.length, 0);
+  assert.equal(page.data.groupCountText, '1 项商品 · 2 个仓库');
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 2 个仓库`);
+  assert.equal(page.data.groups[0].aggregate.text, '7 包 · 2.2400 吨');
+  assert.equal(page.data.groups[0].buckets.text, '7 件 · 2.1000 吨');
+
+  // 全量标签：一次命中的分仓明细按 名称（code）显示，合计仍为 7 件。
+  page.openLabelDialog();
+  page.labelDraftBatchChanged({ detail: 'MM-01' });
+  await page.submitLabelFind();
+  await flush(160);
+  assert.equal(page.data.labelResult.knownPieces, 7);
+  assert.equal(page.data.labelResult.hits.length, 1);
+  assert.equal(page.data.labelResult.hits[0].breakdownText, '一号库（W03） 3 件 · 一号库（W04） 4 件');
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
+  const labelCall = snapshotUrlCalls(env).pop();
+  assert.match(labelCall, /label=MM-01/);
+  assert.equal(labelCall.includes('warehouseCode='), false);
+  assert.equal(labelCall.includes('warehouse='), false);
+
+  // 从标签命中卡进入明细（未限定仓）：聚合行与件重块按 code 分立，标题显示 名称（code）。
+  page.openGroup({ currentTarget: { dataset: { index: page.data.labelResult.hits[0].index } } });
+  await flush(120);
+  const detailCall = snapshotUrlCalls(env).pop();
+  assert.match(detailCall, /ownerCode=S0001/);
+  assert.match(detailCall, /productCode=ACR-WH-TEST/);
+  assert.equal(detailCall.includes('warehouseCode='), false);
+  assert.equal(page.data.detailError, '');
+  assert.equal(page.data.detail.scopeText, `${JC} · 2 个仓库合计`);
+  assert.deepEqual(
+    page.data.detail.aggregateLayer.warehouses.map((item) => [item.name, item.text]),
+    [
+      ['一号库（W03）', '3 包 / 0.9600 吨'],
+      ['一号库（W04）', '4 包 / 1.2800 吨'],
+    ],
+  );
+  assert.deepEqual(
+    page.data.detail.bucketLayer.warehouses.map((item) => [item.name, item.totalText]),
+    [
+      ['一号库（W03）', '3 件 / 0.9000 吨'],
+      ['一号库（W04）', '4 件 / 1.2000 吨'],
+    ],
+  );
+  assert.equal(page.data.detail.bucketLayer.totalText, '7 件 / 2.1000 吨');
+  assert.equal(page.data.detail.matchText, '已知匹配 2 组 · 7 件 / 2.1000 吨；按包/吨库存 7 包待核对');
+  assert.equal(page.data.detail.reconciliation.knownText, '已知匹配 7 件 / 2.1000 吨');
+  assert.equal(page.data.detail.reconciliation.balanced, true);
+
+  // 两组批号的展开键不同：切换 W03 不影响 W04。
+  const wBlocks = page.data.detail.bucketLayer.warehouses;
+  const w03Key = wBlocks[0].batchGroups[0].toggleKey;
+  const w04Key = wBlocks[1].batchGroups[0].toggleKey;
+  assert.notEqual(w03Key, w04Key);
+  assert.equal(wBlocks[0].batchGroups[0].expanded, true);
+  page.toggleBatch({ currentTarget: { dataset: { key: w03Key } } });
+  assert.equal(page.data.detail.bucketLayer.warehouses[0].batchGroups[0].expanded, false);
+  assert.equal(page.data.detail.bucketLayer.warehouses[1].batchGroups[0].expanded, true);
+
+  // 返回列表刷新：标签结果、仓库数与卡底 scope 仍一致，全程仅 GET 快照。
+  page.closeDetail();
+  await flush(160);
+  const backCall = snapshotUrlCalls(env).pop();
+  assert.match(backCall, /label=MM-01/);
+  assert.equal(backCall.includes('warehouseCode='), false);
+  assert.equal(page.data.labelResult.knownPieces, 7);
+  assert.equal(page.data.labelResult.hits[0].breakdownText, '一号库（W03） 3 件 · 一号库（W04） 4 件');
+  assert.equal(page.data.groupCountText, '1 项商品 · 2 个仓库');
+  assert.equal(page.data.groups[0].scopeText, `${JC} · 2 个仓库`);
+  assert.equal(env.unexpected.length, 0);
+  const requests = env.calls.filter((call) => call.kind === 'request');
+  assert.equal(requests.every((call) => !call.method || call.method === 'GET'), true);
+  assert.equal(requests.every((call) => /\/miniapp\/stock\/snapshot(\?|$)/.test(call.url)), true);
 });
 
 test('S2FS-R2 库存页：MM-01/MM 列表与明细同服务端同快照 labelMatch（不误含 JC-01、不全 12），覆盖后缀/大小写/全角/多词/件重/跨仓/刷新', async () => {
@@ -3150,4 +3388,66 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   });
   assert.ok(catalogPanelSource.includes('listCatalogOwners'));
   assert.ok(catalogPanelSource.includes('catalogLookup'));
+});
+
+test('S2P-2/S2P-3 静态检查：320 空态窄屏压缩保留真实文案与清除入口；filter-trigger 与文字链触控 ≥44px', () => {
+  const stockWxml = readPage('pages/stock/index.wxml');
+  const stockWxss = readPage('pages/stock/index.wxss');
+  const appWxss = readPage('app.wxss');
+  const cssRule = (source, selector) => {
+    const start = source.indexOf(`${selector} {`);
+    if (start < 0) return '';
+    const end = source.indexOf('}', start);
+    return end < 0 ? '' : source.slice(start, end + 1);
+  };
+
+  // S2P-3：stock filter-trigger（默认「筛选」）真实命中盒补到 44×44；applied-line「清除」沿用全局
+  // .btn-link 的 44px 高，并在库存页内补足 44px 最小宽（文字本来就居中，视觉仅两侧各 +1px）。
+  assert.ok(appWxss.includes('--touch-target: 44px;'));
+  const filterTrigger = cssRule(stockWxss, '.filter-trigger');
+  assert.ok(filterTrigger.length > 0);
+  assert.match(filterTrigger, /box-sizing:\s*border-box;/);
+  assert.match(filterTrigger, /min-width:\s*var\(--touch-target\);/);
+  assert.match(filterTrigger, /min-height:\s*var\(--touch-target\);/);
+  assert.match(filterTrigger, /justify-content:\s*center;/);
+  const stockLink = cssRule(stockWxss, '.stock-page .btn-link');
+  assert.ok(stockLink.length > 0);
+  assert.match(stockLink, /box-sizing:\s*border-box;/);
+  assert.match(stockLink, /min-width:\s*var\(--touch-target\);/);
+  const globalLink = cssRule(appWxss, '.btn-link');
+  assert.match(globalLink, /min-height:\s*var\(--touch-target\);/);
+  assert.ok(stockWxml.includes('<text class="btn-link" bindtap="resetFilters">清除</text>'));
+  assert.ok(
+    stockWxml.includes(
+      '<view class="filter-trigger {{activeFilterCount > 0 ? \'is-applied\' : \'\'}}" bindtap="toggleFilters">',
+    ),
+  );
+
+  // S2P-2：320×568 有效空态首开可见「清除筛选」：仅窄屏（≤340px）压缩 van-empty 留白/插图/底部槽，
+  // 390 不命中媒体查询保持原样；真实空态文案、clearableEmpty 条件与 clearAllFilters 清除逻辑不变。
+  assert.ok(stockWxml.includes('<van-empty description="没有符合条件的库存" />'));
+  assert.ok(
+    stockWxml.includes(
+      '<view wx:if="{{clearableEmpty}}" class="btn-link empty-reset" bindtap="clearAllFilters">清除筛选</view>',
+    ),
+  );
+  assert.ok(stockWxml.includes('wx:if="{{!listHasRows && !loading}}" class="empty-wrap"'));
+  const narrow = /@media \(max-width: 340px\)\s*\{([\s\S]*?)\n\}/.exec(stockWxss);
+  assert.ok(narrow, '缺少 320 窄屏空态压缩媒体查询');
+  assert.equal((stockWxss.match(/@media \(max-width: 340px\)/g) || []).length, 1);
+  assert.equal(
+    (stockWxss.match(/\.empty-wrap \.van-empty__image\s*\{/g) || []).length,
+    1,
+    '空态压缩仅作用于窄屏，390 不回归',
+  );
+  const narrowCss = narrow[1];
+  assert.match(narrowCss, /\.empty-wrap\s*\{[\s\S]*?padding-top:\s*var\(--space-4\);/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty\s*\{[\s\S]*?padding:\s*var\(--space-4\) 0 var\(--space-2\);/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty__image\s*\{[\s\S]*?width:\s*72px;[\s\S]*?height:\s*72px;/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty__description\s*\{[\s\S]*?margin-top:\s*var\(--space-2\);/);
+  assert.match(narrowCss, /\.empty-wrap \.van-empty__bottom\s*\{[\s\S]*?margin-top:\s*0;/);
+  assert.match(narrowCss, /\.empty-reset\s*\{[\s\S]*?margin-top:\s*0;/);
+  // 空态压缩只是高度收紧：不加固定层/内滚，保持页面自然流式布局。
+  assert.equal(stockWxml.includes('<scroll-view'), false);
+  assert.equal(narrowCss.includes('position: fixed'), false);
 });
