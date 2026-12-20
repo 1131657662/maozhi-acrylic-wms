@@ -1761,3 +1761,8 @@ B4d 出库手工实发
 - 范围仅六核心视图：outbound/detail/scan/manual/bucket/line-record；阶段2（login/stock/docs/mine/review/inbound-detail/history/catalog）待用户实际验收核心后再确认；不改四组/065；不启动最终 L3/合并/推送/上传/发布/预览重建/业务库迁移。
 - 已确认 R6 合同：`P13_WX_SPEC` §12、`P13_WX_ACCEPTANCE` §13 WX-11、`DECISION_LOG` P13WX-17、`TEAM_TEST_GOVERNANCE` §31.9；G-01/G-03 逐件减少+桶聚合+他人确认、D-01 320 首屏≥2条/尽量3条、D-02 缓、D-03 选重同车切换、D-04 不加候选进度、D-05 扫/手输货主仓库、G-06/07/08 及 G-04 异常文案；单行详情自动展开。
 - 数据/验收：验收 4336/DB 保持运行不 reset/不改已有用户数据；1/3 行证据用隔离临时库/夹具；完整原型 vs 实现同数据 390×844/320×568 并排，覆盖 1/3/15 行、三合同、同车两家、跨批同重、减少/总数/他人确认/换趟/409/超时/返回原行；preflight/build/定向 API+小程序/受影响 E2E；非实现者完整原型 UI/UX 审查；用户实际验收后停。
+### P13-WX R6 完成（2026-12-20，待用户实际验收）
+
+- 代码 `3f61f3ff`（39 files，全 apps/miniapp；docs 合同 `9446aea2`；docs 收口随后）；六核心视图 G-01/G-02/G-03/G-04/G-06/G-07/G-08、D-01/D-03/D-05 完成；D-02 缓/D-04 未加；未恢复旧流程。
+- 开发自测 preflight/build 0、miniapp 171/171、文案0；独立功能 verifier **PASS**（真实后端/隔离夹具/320/390写链/1-3-15）；非实现者设计 t4 needs_revision → t5 → **t6 pass（F-01/F-02 CLOSED）**。E2E 受影响=无（apps/miniapp 无 Playwright E2E）；可选 outbound-work-list 受 root 并发 L3 环境未跑通、不计通过；R5 历史5/5保留；未跑完整 test/E2E/L3。
+- 环境/副作用：4336 PID5352 health200、验收库未 reset/未停；02 多出空 session/空趟（0 items，已有 order/line/items/库存不改，counts仍6/4/1/1，未回滚）；1/3/15 隔离夹具已清理；DevTools 390 outbound 已登录。**待用户实际操作验收六核心；阶段2/最终L3/合并/推送/上传/发布/预览重建/业务库迁移均未启动。** 证据 `.local/evidence/p13-wx/r6-verify-report.md`、`r6-design-review/review-report.md`、`r6-impl/`。
