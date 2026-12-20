@@ -248,6 +248,87 @@ test('P9-3 盘点差异：默认只看差异、准确率分母可见、行跳盘
   }
 });
 
+test('F12 盘点差异：改排序保留选择，盘盈/盘亏切换清空选择，导出模板只认当前方向选中', async ({ page }) => {
+  test.setTimeout(180000);
+  // 独立单跑时先等应用完成首次编译/加载，后续夹具写入经页面同源代理进入 API。
+  await page.goto('/inbound');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120000 });
+  const db = e2eDatabase();
+  const cell = await varianceCell(db).finally(() => db.close());
+  const created = await post(page, '/stocktakes', { warehouseCode: cell.warehouseCode, mode: 'blind' });
+  expect(created.status()).toBe(200);
+  const take = (await created.json()).data as { id: string; number: string; revision: number };
+  // A：盘亏 1 包；B：盘盈 1 包（账面各 6 包 → A 实盘 5 包、B 实盘 7 包）。
+  await readLine(page, take.id, cell.productA, 0, 5, 1_523_100);
+  await readLine(page, take.id, cell.productB, 0, 7, 2_100_000);
+  const day = today();
+  const query = `fromDay=${day}&toDay=${day}&warehouse=${encodeURIComponent(cell.warehouseCode)}`;
+  try {
+    const firstLoad = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/web/reports/count-variance') && response.status() === 200,
+    );
+    await page.goto('/reports/count-variance?' + query);
+    const data = (await (await firstLoad).json()).data;
+    // 默认只看差异（scope=diff）：盘亏 + 盘盈两行都在本次差异范围内。
+    expect(data.items).toHaveLength(2);
+    expect(data.total).toBe(2);
+    await expect(rows(page)).toHaveCount(2, { timeout: 20000 });
+    await expect(rows(page).filter({ hasText: cell.productA })).toContainText('盘亏');
+    await expect(rows(page).filter({ hasText: cell.productB })).toContainText('盘盈');
+
+    const table = page.getByTestId('report-count-variance-list');
+    await rows(page).first().getByRole('checkbox').check();
+    await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+    // B9 导出模板入口消费同一选择：改排序前「选中行 · 1 条」可用。
+    await page.getByTestId('report-template-export').click();
+    const selectedOne = page.getByRole('radio', { name: '选中行 · 1 条' });
+    await expect(selectedOne).toBeVisible();
+    await expect(selectedOne).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(selectedOne).toHaveCount(0);
+
+    // 盘点差异改排序：排序键 sortBy + 排序方向 sortDirection 变化不影响选择作用域。
+    // 该报表可排序列为盘点日期/盘点单号/仓库/商品名称（productCode）；点“商品名称”列头切换排序。
+    const sorted = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/web/reports/count-variance') &&
+        new URL(response.url()).searchParams.get('sortBy') === 'productCode' &&
+        response.status() === 200,
+    );
+    // 商品名称列（列 key=productName）的排序字段是 productCode。
+    await table.locator('thead th[data-column-key="productName"]').click();
+    await sorted;
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+
+    // 盘盈/盘亏切换：差异方向 direction 是业务条件 → 选择作用域变化 → 清空旧选择。
+    const surplus = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/web/reports/count-variance') &&
+        new URL(response.url()).searchParams.get('direction') === 'surplus' &&
+        response.status() === 200,
+    );
+    await page.getByTestId('report-filter-section').getByText('盘盈', { exact: true }).click();
+    const surplusData = (await (await surplus).json()).data;
+    expect(surplusData.items).toHaveLength(1);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText(cell.productB);
+    await expect(page.getByText('已选 1 条', { exact: true })).toHaveCount(0);
+    // 导出模板不再拿到上一方向（盘亏/全部）的选中行：选中行计数归零且不可选。
+    await page.getByTestId('report-template-export').click();
+    const selectedNone = page.getByRole('radio', { name: '选中行 · 0 条' });
+    await expect(selectedNone).toBeVisible();
+    await expect(selectedNone).toBeDisabled();
+    await expect(page.getByRole('radio', { name: '当前页 · 1 条' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(selectedNone).toHaveCount(0);
+    console.log('F12_VARIANCE sort_kept_selection=1 direction_surplus_cleared=1 export_selected=0');
+  } finally {
+    await cleanupTake(page, take.id);
+  }
+});
+
 test('P9-3 盘点差异：没有盘点行时准确率不可计算，不显示 0% 或 100%', async ({ page }) => {
   const day = today(),
     pending = page.waitForResponse(

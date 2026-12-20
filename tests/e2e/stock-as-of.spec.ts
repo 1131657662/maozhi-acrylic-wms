@@ -10,6 +10,7 @@ import {
   STOCK_AS_OF_PRODUCT_HEADERS,
   STOCK_AS_OF_RECONCILIATION_HEADERS,
   STOCK_AS_OF_WAREHOUSE_HEADERS,
+  WEB_LIST_VIEW_SCHEMA_VERSION,
 } from '@wms/contracts';
 import type { Database } from '../../apps/api/src/db/mysql';
 import { STOCK_AS_OF_SOURCE_NOTE } from '../../apps/api/src/features/stock/as-of-export';
@@ -2226,6 +2227,148 @@ test('P19 查询→截止真实来源链路：保留货主/仓库/关键词并�
     const cleanupDb = e2eDatabase();
     try {
       await cleanupDb.run(`DELETE FROM ${await stockTable(cleanupDb)} WHERE product_code=?`, [productCode]);
+    } finally {
+      await cleanupDb.close();
+    }
+    await cleanupSeed(context);
+  }
+});
+
+test('P10×F11 库存默认视图 → 查截止携带生效货主/仓库，范围不被扩大（含预览/导出文件回读）', async ({ page }) => {
+  test.setTimeout(180000);
+  const today = shanghaiToday();
+  const mid = shiftDay(previousMonthEnd(today), -21);
+  const suffix = randomUUID().slice(0, 6);
+  const ownerA: SeedOwner = { code: 'ASOF-F11-A', name: '截止默认货主甲' };
+  const ownerB: SeedOwner = { code: 'ASOF-F11-B', name: '截止范围外货主乙' };
+  const whB = 'ASOF-F11-WH2';
+  const keyword = '默认视图内';
+  const productAName = `${keyword}商品-${suffix}`;
+  const productBName = `范围外商品-${suffix}`;
+  const context = await seedAndClose([
+    {
+      name: productAName,
+      packages: 2,
+      tonnes: '0.6050',
+      effectiveDate: mid,
+      ownerCode: ownerA.code,
+      ownerName: ownerA.name,
+    },
+    {
+      name: productBName,
+      packages: 3,
+      tonnes: '0.9000',
+      effectiveDate: mid,
+      ownerCode: ownerB.code,
+      ownerName: ownerB.name,
+      warehouseCode: whB,
+      warehouseName: '截止范围外仓',
+    },
+  ]);
+  const productA = context.products[0]!.code;
+  const productB = context.products[1]!.code;
+  // 查询页读当前库存表（stock_aggregate/stock），截止页读已入账流水，两者都要造数才是真实来源链路。
+  const seedDb = e2eDatabase();
+  try {
+    await insertStockCell(seedDb, {
+      warehouseCode: 'DEMO-WH',
+      ownerCode: ownerA.code,
+      productCode: productA,
+      packages: 2,
+      tonnes: '0.6050',
+    });
+    await insertStockCell(seedDb, {
+      warehouseCode: whB,
+      ownerCode: ownerB.code,
+      productCode: productB,
+      packages: 3,
+      tonnes: '0.9000',
+    });
+  } finally {
+    await seedDb.close();
+  }
+  // 用户显式默认视图（不写 URL）：只保存货主甲 + 仓库 + 关键词，模拟“进入页面即生效”的默认态。
+  await page.addInitScript(
+    ([viewsKey, defaultKey, view]) => {
+      localStorage.setItem(viewsKey, JSON.stringify([view]));
+      localStorage.setItem(defaultKey, JSON.stringify({ name: view.name }));
+    },
+    [
+      `b6b-list-views:owner:stock:v${WEB_LIST_VIEW_SCHEMA_VERSION}`,
+      `b6b-list-default-view:owner:stock:v${WEB_LIST_VIEW_SCHEMA_VERSION}`,
+      {
+        schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
+        name: 'F11 截止范围',
+        params: { owner: ownerA.code, warehouseCodes: 'DEMO-WH', keyword },
+        columns: {},
+      },
+    ] as const,
+  );
+  try {
+    // 独立单跑时先等应用完成首次编译/加载，避免冷启动期间等待首个列表请求超时。
+    await page.goto('/inbound');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120000 });
+    const listResponse = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === '/api/v1/web/lists/stock' && res.status() === 200;
+    });
+    await page.goto('/stock/query');
+    const listUrl = new URL((await listResponse).url());
+    expect(listUrl.searchParams.get('owner')).toBe(ownerA.code);
+    expect(listUrl.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(listUrl.searchParams.get('keyword')).toBe(keyword);
+    expect(await page.evaluate(() => location.search)).toBe('');
+    await expect(page.getByTestId('default-view-bar')).toBeVisible();
+    await expect(page.getByTestId('default-view-name')).toHaveText('F11 截止范围');
+    await expect(page.getByTestId('stock-list')).toContainText(productAName);
+    await expect(page.getByTestId('stock-list')).not.toContainText(productBName);
+
+    // 入口链接必须读取与列表请求同一份生效参数，而不是原始 URL。
+    const link = page.getByTestId('stock-as-of-link');
+    await expect(link).toBeVisible();
+    const href = new URL((await link.getAttribute('href')) ?? '', 'http://e2e.local');
+    expect(href.pathname).toBe('/stock/as-of');
+    expect(href.searchParams.get('ownerCodes')).toBe(ownerA.code);
+    expect(href.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(href.searchParams.get('keyword')).toBe(keyword);
+    expect(href.searchParams.get('from')).toBeNull();
+
+    const response = page.waitForResponse((res) => isAsOf(res.url()));
+    await link.click();
+    const requested = new URL((await response).url());
+    expect(new URL(page.url()).pathname).toBe('/stock/as-of');
+    expect(requested.searchParams.get('owner') ?? requested.searchParams.get('ownerCodes')).toBe(ownerA.code);
+    expect(requested.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+    expect(requested.searchParams.get('keyword')).toBe(keyword);
+    await expect(page.getByTestId('stock-as-of')).toBeVisible();
+    await headerLabel(page, 1, 1);
+    await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
+    await expect(page.getByTestId('as-of-table')).toContainText(productAName);
+    await expect(page.getByTestId('as-of-table')).not.toContainText(productBName);
+    await expect(page.getByTestId('as-of-export-dialog')).toHaveCount(0);
+    // 目标页范围不含范围外货主/仓库；摘要只列货主甲。
+    await expect(page.getByTestId('as-of-summary-table')).toContainText(ownerA.name);
+    await expect(page.getByTestId('as-of-summary-table')).not.toContainText(ownerB.name);
+
+    // 预览与导出文件与屏幕同一范围：范围外货主/商品不进入文件。
+    const dialog = await openDialog(page);
+    await expect(dialog.getByTestId('as-of-export-counts')).toContainText('1 行');
+    await expect(dialog.getByTestId('as-of-export-scope')).toContainText('当前筛选全部（1 家）');
+    await expect(dialog.getByTestId('as-of-export-scope')).not.toContainText(ownerB.name);
+    const exported = await download(page, () => page.getByTestId('as-of-export-download').click());
+    const book = await workbook(exported.path);
+    const text = allCellText(book);
+    expect(text).toContain(ownerA.name);
+    expect(text).toContain(productAName);
+    expect(text).not.toContain(ownerB.name);
+    expect(text).not.toContain(productBName);
+  } finally {
+    const cleanupDb = e2eDatabase();
+    try {
+      await cleanupDb.run(`DELETE FROM ${await stockTable(cleanupDb)} WHERE product_code IN (?,?)`, [
+        productA,
+        productB,
+      ]);
     } finally {
       await cleanupDb.close();
     }

@@ -11,6 +11,7 @@ import type { ListData } from './table';
 import type { ListState } from './use-list-state';
 import { useDefaultViewValidity } from './use-default-view-validity';
 import { useListSelection } from './use-list-selection';
+import { listSelectionScopeKey } from './selection-scope';
 import { useListColumns } from './use-list-columns';
 import { useListViews } from './use-list-views';
 import type { ListTableSummary } from './table-summary';
@@ -58,7 +59,9 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
     { token } = theme.useToken(),
     identity = session?.username ?? 'anonymous',
     scopeKey = listScopeKey(state),
-    internalSelection = useListSelection(scopeKey, query.data?.rowTokens),
+    // R1/F12：选中项按“用户 + 列表种类 + 生效业务筛选”隔离；筛选工具栏的 key 仍用原 scopeKey。
+    selectionScope = listSelectionScopeKey(config.name, identity, state.params),
+    internalSelection = useListSelection(selectionScope, query.data?.rowTokens),
     externalSelection = props.selection,
     selection = externalSelection
       ? {
