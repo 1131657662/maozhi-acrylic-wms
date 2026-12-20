@@ -60,6 +60,7 @@
       <view class="caption mt-4">{{context.warehouseName}} · {{context.ownerName}}</view>
       <view class="row gap-8 wrap mt-8">
         <text class="line-chip">{{context.lineChip}}</text>
+        <text class="chip chip-info">{{context.tripLabel}}</text>
         <text class="chip chip-info">{{context.measureModeLabel}}</text>
       </view>
       <view class="sub-title mt-8">{{context.productName}}</view>

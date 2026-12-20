@@ -63,7 +63,10 @@ function classifyRecoveredItem(action, list) {
 }
 
 /**
- * R5 整单保存（saveWorkList）恢复判定：按原 version + operations 逐项核对最新清单。
+ * R5 整单保存（saveWorkList）快照核对纯函数（仅保留兼容/纯函数测试）。
+ * 注意：R6.1 起 saveWorkList 结果未知后的“核对/重试”不得先用本函数按 GET 快照决定
+ * applied/conflict 而跳过原 key replay-first；必须直接重放原 save，由权威结果收口。
+ * 以下语义仅为历史快照判定：
  * - 所有操作都已体现（新增项/撤回目标/替换链）→ applied（saved=true）；
  * - 全部尚未体现 → not_applied（可同键重放原请求）；
  * - 部分体现或与预期不符 → conflict（不自动覆盖，保留 pending 交人工核对）。

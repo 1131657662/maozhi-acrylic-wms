@@ -27,6 +27,7 @@ const {
   presentSiteContext,
   presentFrozenSiteContext,
   describeContextChange,
+  sourceNavigationQuery,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
 
@@ -478,7 +479,10 @@ Page({
   goLineRecord() {
     this._refreshOnShow = true;
     wx.navigateTo({
-      url: `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}&lineId=${encodeURIComponent(this.data.lineId)}&from=bucket`,
+      url:
+        `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}` +
+        `&lineId=${encodeURIComponent(this.data.lineId)}&from=bucket` +
+        sourceNavigationQuery(this._frozen),
     });
   },
 

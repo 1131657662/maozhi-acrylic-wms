@@ -731,7 +731,11 @@ test('R5 扫码：真实扫码成功即直接登记一包（原 key/guard）；�
   page.goBucket();
   assert.match(env.calls.filter((c) => c.kind === 'redirectTo').pop().opts.url, /^\/pages\/bucket\/index\?orderId=order-1&lineId=line-1$/);
   page.goLineRecord();
-  assert.match(env.calls.filter((c) => c.kind === 'navigateTo').pop().opts.url, /^\/pages\/line-record\/index\?orderId=order-1&lineId=line-1&from=scan&sessionId=sess-1$/);
+  assert.equal(
+    env.calls.filter((c) => c.kind === 'navigateTo').pop().opts.url,
+    '/pages/line-record/index?orderId=order-1&lineId=line-1&from=scan&sessionId=sess-1&tripId=trip-1&tripNo=1&tripVehicleNo=%E6%B5%99B%C2%B761752',
+    'F-R6-01：扫码进入本行记录统一携带冻结来源身份 sessionId/tripId/tripNo/tripVehicleNo',
+  );
 });
 
 test('R5 手输：保留前导零/大小写；成功后清空输入留原行可连续输入并更新进度/最近码；错误保留原文', async () => {
@@ -791,7 +795,11 @@ test('R5 手输：保留前导零/大小写；成功后清空输入留原行可�
   page.goScan();
   assert.match(env.calls.filter((c) => c.kind === 'redirectTo').pop().opts.url, /^\/pages\/scan\/index\?orderId=order-1&lineId=line-1$/);
   page.goLineRecord();
-  assert.match(env.calls.filter((c) => c.kind === 'navigateTo').pop().opts.url, /from=manual&sessionId=sess-1$/);
+  assert.equal(
+    env.calls.filter((c) => c.kind === 'navigateTo').pop().opts.url,
+    '/pages/line-record/index?orderId=order-1&lineId=line-1&from=manual&sessionId=sess-1&tripId=trip-1&tripNo=1&tripVehicleNo=%E6%B5%99B%C2%B761752',
+    'F-R6-01：手输进入本行记录统一携带冻结来源身份 sessionId/tripId/tripNo/tripVehicleNo',
+  );
 
   // 按包/吨行：选件重不适用（短提示，不跳转）。
   const other = createServer();
@@ -1249,6 +1257,10 @@ test('R5 本行记录：只当前单/趟/原行；有效选件重按桶聚合、
     orderId: 'order-1',
     lineId: 'line-1',
     from: 'scan',
+    sessionId: 'sess-1',
+    tripId: 'trip-1',
+    tripNo: '1',
+    tripVehicleNo: '浙B·61752',
   });
   await flush(120);
   assert.equal(page.data.error, '');
@@ -1402,7 +1414,10 @@ test('R5 本行记录：只当前单/趟/原行；有效选件重按桶聚合、
 
   // 返回来源标签：detail/manual/bucket（放在最后，避免覆盖前面页面使用的全局 wx 替身）。
   for (const [from, label] of [['detail', '返回详情'], ['manual', '返回手输'], ['bucket', '返回选件重']]) {
-    const temp = setupPage('pages/line-record/index', createServer(), { orderId: 'order-1', lineId: 'line-1', from });
+    const temp = setupPage('pages/line-record/index', createServer(), Object.assign(
+      { orderId: 'order-1', lineId: 'line-1', from },
+      from === 'detail' ? {} : { sessionId: 'sess-1', tripId: 'trip-1', tripNo: '1', tripVehicleNo: '浙B·61752' },
+    ));
     await flush(100);
     assert.equal(temp.page.data.backLabel, label);
   }
@@ -1772,6 +1787,10 @@ test('R6 G-01/G-02/G-03 本行记录：同桶聚合、展开成员、2件→1件
     orderId: 'order-1',
     lineId: 'line-1',
     from: 'bucket',
+    sessionId: 'sess-1',
+    tripId: 'trip-1',
+    tripNo: '1',
+    tripVehicleNo: '浙B·61752',
   });
   await flush(140);
   assert.equal(page.data.error, '');
@@ -2003,6 +2022,10 @@ test('R6 G-01 本行记录他人记录/缺失操作人：显示原操作人/数�
     orderId: 'order-1',
     lineId: 'line-1',
     from: 'bucket',
+    sessionId: 'sess-1',
+    tripId: 'trip-1',
+    tripNo: '1',
+    tripVehicleNo: '浙B·61752',
   });
   await flush(140);
   const group = page.data.validItems[0];
@@ -2070,6 +2093,10 @@ test('R6 G-01 缺失原操作人或当前账号：停止撤回并提示核对，
     orderId: 'order-1',
     lineId: 'line-1',
     from: 'bucket',
+    sessionId: 'sess-1',
+    tripId: 'trip-1',
+    tripNo: '1',
+    tripVehicleNo: '浙B·61752',
   });
   await flush(140);
   const group = page.data.validItems[0];
@@ -2091,7 +2118,7 @@ test('R6 G-01 缺失原操作人或当前账号：停止撤回并提示核对，
   const third = setupPage(
     'pages/line-record/index',
     server3,
-    { orderId: 'order-1', lineId: 'line-1', from: 'bucket' },
+    { orderId: 'order-1', lineId: 'line-1', from: 'bucket', sessionId: 'sess-1', tripId: 'trip-1', tripNo: '1', tripVehicleNo: '浙B·61752' },
     { storage: { [STORAGE_KEYS.sessionMeta]: { username: '', role: 'operator' } } },
   );
   await flush(140);
@@ -2112,6 +2139,10 @@ test('R6 G-01 原子性与恢复：409 零变更提示核对；超时保留原 k
     orderId: 'order-1',
     lineId: 'line-1',
     from: 'bucket',
+    sessionId: 'sess-1',
+    tripId: 'trip-1',
+    tripNo: '1',
+    tripVehicleNo: '浙B·61752',
   });
   await flush(140);
   const initial = page.data.validItems[0];

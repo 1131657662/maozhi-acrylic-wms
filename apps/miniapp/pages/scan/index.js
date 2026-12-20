@@ -16,6 +16,7 @@ const {
   presentFrozenSiteContext,
   describeContextChange,
   frozenIdentitiesDiffer,
+  sourceNavigationQuery,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
 
@@ -229,7 +230,7 @@ Page({
       url:
         `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}` +
         `&lineId=${encodeURIComponent(this.data.lineId)}&from=scan` +
-        (this._frozen && this._frozen.sessionId ? `&sessionId=${encodeURIComponent(this._frozen.sessionId)}` : ''),
+        sourceNavigationQuery(this._frozen),
     });
   },
 

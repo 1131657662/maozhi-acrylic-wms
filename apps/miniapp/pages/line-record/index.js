@@ -19,9 +19,15 @@ const {
   presentSiteContext,
   presentFrozenSiteContext,
   describeContextChange,
+  describeSourceContextChange,
   frozenIdentitiesDiffer,
+  parseSourceIdentity,
+  evaluateSourceContext,
+  evaluateFrozenContext,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
+
+const SOURCE_ENTRIES = ['scan', 'manual', 'bucket'];
 
 const SOURCE_LABELS = {
   scan: '返回扫码',
@@ -58,6 +64,87 @@ function currentActor() {
   return meta && typeof meta.username === 'string' ? meta.username : '';
 }
 
+/** 来源会话清单未能读取时的安全占位：只保留原冻结身份，不拿最新趟记录冒充来源记录。 */
+function emptyFrozenWorkList(latestList, frozen) {
+  const base = latestList && typeof latestList === 'object' ? latestList : {};
+  const baseSession = base.session && typeof base.session === 'object' ? base.session : {};
+  return {
+    order: base.order || null,
+    lines: base.lines || [],
+    context: base.context,
+    session: {
+      id: frozen.sessionId,
+      orderId: baseSession.orderId || '',
+      tripId: frozen.tripId,
+      tripNo: frozen.tripNo,
+      tripVehicleNo: frozen.tripVehicleNo,
+      status: 'closed',
+    },
+    items: [],
+    events: [],
+    summary: {
+      itemCount: 0,
+      packages: 0,
+      weightGrams: 0,
+      pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 },
+    },
+    confirmed: base.confirmed || { matched: false, packages: null, weightGrams: null, lines: [] },
+  };
+}
+
+/** F-R6-01 显式重新确认的二次确认文案：列明原趟与当前现场，说明取消/确认的影响。 */
+function buildReconfirmConfirmText(frozen, latestSite) {
+  const beforeTrip = frozen && frozen.tripNo ? `第 ${frozen.tripNo} 趟` : '原趟';
+  const beforeVehicle = frozen && frozen.tripVehicleNo ? ` · 车号 ${frozen.tripVehicleNo}` : '';
+  let after = '当前现场（确认后重新读取）';
+  if (latestSite) {
+    if (latestSite.tripLabel === '当前没有活动趟') after = '当前没有活动趟';
+    else after = `${latestSite.tripLabel || '趟号待确认'} · 车号 ${latestSite.vehicleNo || '车号待确认'}`;
+  }
+  const intro =
+    frozen && frozen.sessionId
+      ? `进入本页时的原趟为 ${beforeTrip}${beforeVehicle}；当前现场为 ${after}。`
+      : `进入本页时未能核对原趟信息；当前现场为 ${after}。`;
+  return (
+    `${intro}\n` +
+    '重新确认后将按当前现场重新读取本趟记录；若已换趟或换车号，原趟的条码、手输、件重选择和换包草稿不会带到新趟，需要重新扫码、输入或选择。\n' +
+    '取消将保留原趟记录展示、变化提示与当前输入，不会改变任何记录。'
+  );
+}
+
+/** 三来源入口未携带可核对的冻结身份时的安全占位：不展示最新趟记录冒充来源记录。 */
+function emptyUnboundWorkList(latestList) {
+  const base = latestList && typeof latestList === 'object' ? latestList : {};
+  return {
+    order: base.order || null,
+    lines: base.lines || [],
+    context: base.context,
+    session: null,
+    items: [],
+    events: [],
+    summary: {
+      itemCount: 0,
+      packages: 0,
+      weightGrams: 0,
+      pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 },
+    },
+    confirmed: base.confirmed || { matched: false, packages: null, weightGrams: null, lines: [] },
+  };
+}
+
+/** 三来源入口未携带冻结身份：fail-closed，明确提示原趟无法核对并禁止提交（不默认绑定最新趟）。 */
+function describeMissingSourceContext(latestSite) {
+  let after = '当前现场待确认';
+  if (latestSite) {
+    if (latestSite.tripLabel === '当前没有活动趟') after = '当前没有活动趟';
+    else after = `${latestSite.tripLabel || '趟号待确认'} · 车号 ${latestSite.vehicleNo || '车号待确认'}`;
+  }
+  return (
+    `原趟已变化：未能核对进入本页时的原趟信息，已禁止提交并保留重新确认入口。当前现场为 ${after}。` +
+    '请核对最新车号、收货方后重新确认当前现场；系统不会把上一笔未确认操作自动改挂新趟。'
+  );
+}
+
 Page({
   data: {
     orderId: '',
@@ -90,6 +177,12 @@ Page({
     const lineId = options && options.lineId ? decodeURIComponent(options.lineId) : '';
     const from = options && options.from ? decodeURIComponent(String(options.from)) : '';
     this._expandedGroups = {};
+    // F-R6-01：扫码/手输/选件重进入时携带的冻结来源身份；无来源（如 from=detail）保持既定首次进入行为。
+    this._sourceIdentity = parseSourceIdentity(options);
+    // 三入口未携带任何冻结来源身份时不得默认绑定最新活动趟；仅 detail/无来源 review 保留既定首次进入行为。
+    this._sourceRequired = !this._sourceIdentity && SOURCE_ENTRIES.includes(from);
+    this._contextBlocked = false;
+    this._contextBlockedMessage = '';
     this.setData(
       Object.assign(
         {
@@ -164,22 +257,102 @@ Page({
     if (this.data.loading) return;
     if (!silent) this.setData({ loading: true, error: '' });
     try {
-      const [order, initialList] = await Promise.all([
+      const [order, latestList] = await Promise.all([
         api.getOrder(this.data.orderId, { taskKey: 'line-record-order' }),
         api.getWorkList(this.data.orderId, undefined, { taskKey: 'line-record-work-list' }),
       ]);
       this._order = order;
-      let workList = initialList;
+      let workList = latestList;
       let binding = null;
-      if (!this._frozen) {
-        binding = await contextSync.bindContextFromList(this.data.orderId, initialList, {
+      let contextChanged = '';
+      let latestSite = null;
+      const sourceIdentity = !this._reconfirmMode ? this._sourceIdentity : null;
+      const sourceRequired = !this._reconfirmMode && !sourceIdentity && this._sourceRequired;
+      let sourceResolved = false;
+      if (sourceIdentity) {
+        // 有来源身份时不得先 bindContextFromList 默认绑定最新活动趟；
+        // 先按来源 sessionId 读取来源会话清单，再核对 session/trip/车号/趟号。
+        let sourceList = null;
+        try {
+          const fetched = await api.getWorkList(this.data.orderId, sourceIdentity.frozen.sessionId, {
+            taskKey: 'line-record-source-list',
+          });
+          if (fetched && typeof fetched === 'object') sourceList = fetched;
+        } catch (error) {
+          if (isCancelled(error)) return;
+          sourceList = null;
+        }
+        sourceResolved = true;
+        this._frozen = sourceIdentity.frozen;
+        const evaluation = evaluateSourceContext(sourceIdentity, sourceList, latestList);
+        if (evaluation.ok) {
+          this._contextBlocked = false;
+          this._contextBlockedMessage = '';
+          workList = sourceList;
+        } else {
+          const info = describeSourceContextChange(sourceIdentity.frozen, latestList, evaluation.reason);
+          contextChanged = info.message;
+          this._contextBlocked = true;
+          this._contextBlockedMessage = contextChanged;
+          latestSite = latestList ? presentSiteContext(order, latestList) : null;
+          // 保留原冻结身份/来源记录展示；来源清单读取失败时保留已有来源记录或空展示，不拿最新趟记录冒充。
+          workList = sourceList || this._workList || emptyFrozenWorkList(latestList, sourceIdentity.frozen);
+        }
+      } else if (sourceRequired) {
+        // 扫码/手输/选件重进入却未携带冻结来源身份（如来源页当时无活动趟）：不得静默绑定最新趟。
+        this._frozen = null;
+        latestSite = latestList ? presentSiteContext(order, latestList) : null;
+        contextChanged = describeMissingSourceContext(latestSite);
+        this._contextBlocked = true;
+        this._contextBlockedMessage = contextChanged;
+        workList = emptyUnboundWorkList(latestList);
+        sourceResolved = true;
+      } else if (!this._frozen) {
+        binding = await contextSync.bindContextFromList(this.data.orderId, latestList, {
           mode: this._reconfirmMode ? 'reconfirm' : 'entry',
           taskKey: 'line-record-context-bind',
         });
-        workList = binding.list || initialList;
+        workList = binding.list || latestList;
         if (binding.frozen) this._frozen = binding.frozen;
+        if (!this._frozen && binding && (binding.noActiveTrip || binding.contextMissing)) {
+          contextChanged = contextSync.noActiveTripMessage();
+          latestSite = presentSiteContext(order, workList);
+          this._contextBlocked = true;
+          this._contextBlockedMessage = contextChanged;
+        } else if (this._frozen) {
+          const evaluation = evaluateFrozenContext(this._frozen, workList);
+          if (!evaluation.ok) {
+            const info = describeSourceContextChange(this._frozen, workList, evaluation.reason);
+            contextChanged = info.message;
+            latestSite = presentSiteContext(order, workList);
+            this._contextBlocked = true;
+            this._contextBlockedMessage = contextChanged;
+          } else {
+            this._contextBlocked = false;
+            this._contextBlockedMessage = '';
+          }
+        }
+      } else {
+        // 已冻结（无来源或显式重新确认后）：每次 reload 都按最新清单核对，不静默改绑最新趟。
+        const evaluation = evaluateFrozenContext(this._frozen, latestList);
+        if (!evaluation.ok) {
+          const info = describeSourceContextChange(this._frozen, latestList, evaluation.reason);
+          contextChanged = info.message;
+          latestSite = presentSiteContext(order, latestList);
+          this._contextBlocked = true;
+          this._contextBlockedMessage = contextChanged;
+        } else {
+          this._contextBlocked = false;
+          this._contextBlockedMessage = '';
+        }
       }
-      if (this._frozen && workList && workList.session && workList.session.id !== this._frozen.sessionId) {
+      if (
+        !sourceResolved &&
+        this._frozen &&
+        workList &&
+        workList.session &&
+        workList.session.id !== this._frozen.sessionId
+      ) {
         // 冻结的原趟会话仍是展示/操作对象：读取原会话清单，避免把最新其他趟作业混入本行记录。
         try {
           const frozenList = await api.getWorkList(this.data.orderId, this._frozen.sessionId, {
@@ -197,12 +370,6 @@ Page({
       }
       this._workList = shownList;
       this.applyListView(view);
-      let contextChanged = '';
-      let latestSite = null;
-      if (!this._frozen && binding && (binding.noActiveTrip || binding.contextMissing)) {
-        contextChanged = contextSync.noActiveTripMessage();
-        latestSite = presentSiteContext(order, workList);
-      }
       this.setData(
         Object.assign({ loading: false, error: '', contextChanged, latestSite }, pendingView()),
       );
@@ -243,6 +410,9 @@ Page({
   /** 当前是否仍可写入：活动趟存在且与入页冻结身份一致（不改变原趟 guard 语义）。 */
   writableGuard() {
     const frozen = this._frozen;
+    if (this._contextBlocked) {
+      return '原趟已变化，不能继续操作；请重新确认当前现场后再操作。';
+    }
     if (!frozen || !frozen.sessionId) {
       return '当前没有可用的进行中本趟，请先重新读取并按当前现场确认后再操作。';
     }
@@ -320,7 +490,7 @@ Page({
     const count = Number(raw.pieceCount) || 0;
     const qtyLabel = `${count} ${unit}`;
     const lines = [
-      `${ctx.customerName || '收货方待确认'} · ${ctx.orderNo || '单号待确认'} · ${ctx.lineLabel || `第 ${ctx.lineNo || 0} 行`}`,
+      `${ctx.customerName || '收货方待确认'} · ${ctx.orderNo || '单号待确认'} · ${ctx.lineLabel || `第 ${ctx.lineNo || 0} 行`} · ${ctx.tripLabel || '趟号待确认'}`,
       `方式：${entry.entryMethodLabel} · 条码 ${entry.headline} · 单${unit} ${formatKg(raw.unitWeightGrams)}`,
       `数量：${entry.quantityText} · ${entry.weightText}`,
       count === 1
@@ -422,7 +592,7 @@ Page({
     const groupTotal = Number(entry.totalPieces) || plan.currentTotal;
     const afterTotal = plan.targetTotal;
     const lines = [
-      `${ctx.customerName || '收货方待确认'} · ${ctx.orderNo || '单号待确认'} · ${ctx.lineLabel || `第 ${ctx.lineNo || 0} 行`}`,
+      `${ctx.customerName || '收货方待确认'} · ${ctx.orderNo || '单号待确认'} · ${ctx.lineLabel || `第 ${ctx.lineNo || 0} 行`} · ${ctx.tripLabel || '趟号待确认'}`,
       `方式：选件重 · 批号 ${entry.batchNoText} · 等级 ${entry.gradeText} · 单件 ${formatKg(entry.pieceWeightGrams)}`,
       `目标记录：原操作人 ${owner} · ${targetCount} 件 · ${formatTonnesText(target.weightGrams)} · ${formatDateTime(target.recordedAt)}`,
     ];
@@ -478,6 +648,18 @@ Page({
     this._workList = shownList;
     const view = this.buildView(shownList);
     if (view) this.applyListView(view);
+    this.noteFrozenOutcomeContext(outcome.list);
+  },
+
+  /** 写结果刷新后若最新现场已不再是冻结的本趟，立即回到禁止提交并提示重新确认（不自动改绑）。 */
+  noteFrozenOutcomeContext(list) {
+    if (!this._frozen || !list || this._contextBlocked) return;
+    const evaluation = evaluateFrozenContext(this._frozen, list);
+    if (evaluation.ok) return;
+    const info = describeSourceContextChange(this._frozen, list, evaluation.reason);
+    this._contextBlocked = true;
+    this._contextBlockedMessage = info.message;
+    this.setData({ contextChanged: info.message, latestSite: presentSiteContext(this._order, list) });
   },
 
   async applyRevokeOutcome(outcome, meta) {
@@ -747,6 +929,7 @@ Page({
           : presentSiteContext(order, shownList),
       });
       if (view) this.applyListView(view);
+      this.noteFrozenOutcomeContext(outcome.list);
     }
     if (outcome && outcome.state === 'applied') {
       this.setData({ replaceDialog: emptyReplaceDialog(), result: null });
@@ -811,6 +994,8 @@ Page({
     const info = describeContextChange(this._frozen, latestList);
     const message = latestList ? info.message : '原趟已变化，请核对当前现场后重新确认。';
     const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
+    this._contextBlocked = true;
+    this._contextBlockedMessage = message;
     this.setData(
       Object.assign(
         {
@@ -827,10 +1012,37 @@ Page({
     wx.showToast({ title: '原趟已变化，请核对后重新确认', icon: 'none' });
   },
 
+  showReconfirmConfirm() {
+    const content = buildReconfirmConfirmText(this._frozen, this.data.latestSite);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(Boolean(value));
+      };
+      try {
+        wx.showModal({
+          title: '重新确认当前现场',
+          content,
+          confirmText: '确认重新确认',
+          cancelText: '取消',
+          success: (res) => finish(res && res.confirm),
+          fail: () => finish(false),
+        });
+      } catch (error) {
+        finish(false);
+      }
+    });
+  },
+
   async reconfirmContext() {
-    if (this.data.loading) return;
-    this.setData({ actionError: '', actionErrorCode: '' });
+    if (this.data.loading || this._reconfirmBusy) return;
+    this._reconfirmBusy = true;
     try {
+      // F-R6-01：变化后的显式重新确认先经二次确认；取消不改变任何状态、不发任何请求。
+      const proceed = await this.showReconfirmConfirm();
+      if (!proceed) return;
       const beforeFrozen = this._frozen || null;
       const clearance = await pendingRelease.reconcilePendingForReconfirm();
       if (!clearance.cleared) {
@@ -854,16 +1066,25 @@ Page({
       }
       const recovery = clearance.recoveryResult || null;
       this._frozen = null;
+      this._sourceIdentity = null;
+      this._sourceRequired = false;
+      this._contextBlocked = false;
+      this._contextBlockedMessage = '';
       this._replaceDraft = null;
-      this.setData({
-        contextChanged: '',
-        latestSite: null,
-        result: null,
-        unknown: false,
-        actionError: '',
-        actionErrorCode: '',
-        replaceDialog: emptyReplaceDialog(),
-      });
+      this.setData(
+        Object.assign(
+          {
+            contextChanged: '',
+            latestSite: null,
+            result: null,
+            unknown: false,
+            actionError: '',
+            actionErrorCode: '',
+            replaceDialog: emptyReplaceDialog(),
+          },
+          pendingView(),
+        ),
+      );
       this._reconfirmMode = true;
       try {
         await this.load();
@@ -888,6 +1109,8 @@ Page({
         Object.assign({ actionError: errorText(error), actionErrorCode: error.code || '' }, pendingView()),
       );
       wx.showToast({ title: errorText(error), icon: 'none' });
+    } finally {
+      this._reconfirmBusy = false;
     }
   },
 
@@ -1005,6 +1228,10 @@ Page({
   async refreshAfterSessionRecovery(result) {
     const beforeFrozen = this._frozen || null;
     this._frozen = null;
+    this._sourceIdentity = null;
+    this._sourceRequired = false;
+    this._contextBlocked = false;
+    this._contextBlockedMessage = '';
     this._replaceDraft = null;
     this._reconfirmMode = true;
     try {

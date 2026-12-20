@@ -37,7 +37,9 @@ function describeRecoveryResult(result) {
       return {
         tone: 'success',
         title: '数量调整已保存',
-        message: '本行选件重数量已保存；撤回或替换的记录保留历史，实发仍以网页端确认为准。',
+        message: result.replayed
+          ? '已核对原保存已生效：本行选件重数量已保存；撤回或替换的记录保留历史，实发仍以网页端确认为准。'
+          : '本行选件重数量已保存；撤回或替换的记录保留历史，实发仍以网页端确认为准。',
       };
     }
     return {
@@ -97,6 +99,13 @@ function describeRecoveryResult(result) {
     };
   }
   if (state === 'rejected') {
+    if (result && result.reason === 'VERSION_CONFLICT') {
+      return {
+        tone: 'danger',
+        title: '原保存未执行',
+        message: '原保存未执行，本趟记录或目标已被其他操作更新，请刷新核对后重新调整。',
+      };
+    }
     return {
       tone: 'danger',
       title: '上一笔操作未通过',

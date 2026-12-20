@@ -334,37 +334,121 @@ async function finalizeReplace(action, result) {
 }
 
 /**
- * R5 整单保存结果核对：只认最新清单体现的终态；事务语义为全成/全不成。
- * - applied：所有操作已在清单体现 → 清 pending 并返回最新清单；
- * - conflict：清单与预期部分/不一致 → 保留 pending 交人工核对，不自动覆盖；
- * - 其他：结果未确认，沿用原 key/原正文/原 guard 重试。
+ * R6.1 整单保存结果收口（权威优先）：只认原 save 请求（或原 key 重放）的 2xx 明确结果。
+ * - 2xx outcome='applied'：原保存已生效（或本次同键重放成功执行）→ 先按原账号/原 key 清该条
+ *   pending，再刷新最新清单仅供展示；后续快照变化不反过来误判成功为冲突/他人已处理；
+ * - 2xx 但无明确 applied：结果仍未确认，保留原 pending；不得用 GET 快照推断。
+ * 版本冲突/原趟变化/同键异正文/持续超时由 replaySavePending 的 catch 分支处理。
  */
 async function finalizeSave(action, result) {
-  if (!result || !result.list || !Array.isArray(result.list.items)) throw makeUnknownResultError(action);
-  const refreshed = await refreshList(action.orderId, action.sessionId, result.list);
-  const list = refreshed.list;
-  if (!list) throw makeUnknownResultError(action);
-  const check = recovery.verifyActionFromList(action, list);
-  if (check.state === 'applied') {
-    resolvePending(action);
-    return {
-      state: 'applied',
-      saved: true,
-      appliedCount: check.appliedCount || 0,
-      list,
-      outcome: result.outcome,
-      refreshFailed: refreshed.refreshFailed,
-    };
-  }
-  if (check.state === 'conflict') {
-    throw createAppError('WORK_LIST_CONFLICT', check.message || '本趟记录已变化，请刷新核对后再保存', {
+  if (!result || result.outcome !== 'applied') {
+    throw createAppError('RESULT_UNCONFIRMED', '数量调整结果暂未确认，请保留待确认提示并再次核对或重试上一笔操作', {
+      outcomeUnknown: true,
       keepPending: true,
-      pendingConflict: true,
       pendingAction: action,
-      list,
     });
   }
-  throw makeUnknownResultError(action);
+  resolvePending(action);
+  const originalList = result.list && Array.isArray(result.list.items) ? result.list : null;
+  const refreshed = await refreshList(action.orderId, action.sessionId, originalList);
+  const list = refreshed.list;
+  return {
+    state: 'applied',
+    saved: true,
+    appliedCount: Array.isArray(action.operations) ? action.operations.length : 0,
+    list,
+    originalList,
+    outcome: result.outcome,
+    refreshFailed: refreshed.refreshFailed,
+  };
+}
+
+const SAVE_VERSION_CONFLICT_MESSAGE =
+  '原保存未执行，本趟记录或目标已被其他操作更新，请刷新核对后重新调整';
+
+/**
+ * R6.1 saveWorkList 结果未知后的权威恢复：核对（verify）与重试（retry）共用。
+ * 必须用原账号、原 idempotencyKey、原 body（原 version/operations/guard）直接重放既有 save，
+ * 由服务端 replay-first 决定：返回原成功结果、同键异正文 409、原趟未执行 409 或版本冲突 409。
+ * 不得先 GET 快照 classifySaveOperations 跳过重放；不换 key、不改原正文、不清缓存。
+ */
+async function replaySavePending(action) {
+  let result;
+  try {
+    result = await api.saveWorkList(action.orderId, action.sessionId, action.body, action.idempotencyKey);
+  } catch (error) {
+    if (isTripChangedError(error)) {
+      if (tripGuardEvidenceFromError(error)) recordTripGuardEvidence(action, error);
+      const pendingNow = getPendingAction();
+      if (pendingNow && pendingNow.idempotencyKey === action.idempotencyKey && hasValidTripGuardEvidence(pendingNow)) {
+        return {
+          state: 'needs_confirmation',
+          action: pendingNow,
+          keepPending: true,
+          evidence: pendingNow.tripGuardEvidence,
+          message: '已核对：原趟已变化，上一笔操作未执行；待确认提示仍保留，需二次确认后才能解除。',
+        };
+      }
+      return {
+        state: 'blocked',
+        action: pendingNow || action,
+        keepPending: true,
+        code: error && error.code,
+        message: '原趟已变化，但尚未取得上一笔未执行的明确结果，已保留待确认提示；请核对本趟记录或重试上一笔操作。',
+      };
+    }
+    if (error && error.code === 'IDEMPOTENCY_CONFLICT') {
+      return {
+        state: 'conflict',
+        code: 'IDEMPOTENCY_CONFLICT',
+        action: getPendingAction() || action,
+        keepPending: true,
+        message: '这次提交与已有内容不一致，未解除；请核对上一笔操作与本趟记录。',
+      };
+    }
+    if (error && error.code === 'WORK_LIST_CONFLICT' && Number(error.status) === 409) {
+      // replay-first 未命中后版本不符：原请求未执行；仅按原账号/原 key 清理该条 pending。
+      resolvePending(action);
+      return {
+        state: 'rejected',
+        reason: 'VERSION_CONFLICT',
+        action,
+        code: 'WORK_LIST_CONFLICT',
+        status: 409,
+        message: SAVE_VERSION_CONFLICT_MESSAGE,
+      };
+    }
+    if (isOutcomeUnknown(error) || (error && error.outcomeUnknown)) {
+      return {
+        state: 'unconfirmed',
+        action: getPendingAction() || action,
+        keepPending: true,
+        outcomeUnknown: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    if (error && error.keepPending) {
+      return {
+        state: 'unconfirmed',
+        action: getPendingAction() || action,
+        keepPending: true,
+        code: error && error.code,
+        message: errorText(error),
+      };
+    }
+    // 其他明确 4xx：服务端明确拒绝原请求（非解除），按原账号/原 key 清理该条 pending。
+    resolvePending(action);
+    return {
+      state: 'rejected',
+      action,
+      code: error && error.code,
+      status: error && error.status,
+      message: errorText(error),
+    };
+  }
+  const outcome = await finalizeSave(action, result);
+  return Object.assign({}, outcome, { action, replayed: true });
 }
 
 async function ensureSession(orderId, frozen) {
@@ -783,7 +867,9 @@ async function verifyPendingAction() {
   if (!action) return { state: 'none' };
   assertPendingActor(action);
   if (action.type === 'createSession') return verifyCreateSession(action);
-  if (!['addItem', 'revoke', 'replace', 'saveWorkList'].includes(action.type)) return { state: 'none' };
+  // R6.1：saveWorkList 结果未知必须以原 key 直接重放原 save，不能先 GET 快照推断。
+  if (action.type === 'saveWorkList') return replaySavePending(action);
+  if (!['addItem', 'revoke', 'replace'].includes(action.type)) return { state: 'none' };
 
   let list = null;
   try {
@@ -900,6 +986,8 @@ async function retryPendingAction() {
   if (!action) return { state: 'none' };
   assertPendingActor(action);
   if (action.type === 'createSession') return retryCreateSession(action);
+  // R6.1：saveWorkList 的重试入口同样直接原 key 重放原 save（不先 GET 快照分类）。
+  if (action.type === 'saveWorkList') return replaySavePending(action);
   if (action.type === 'addItem') {
     const list = await api.getWorkList(action.orderId, action.sessionId);
     const check = recovery.classifyRecoveredItem(action, list);
@@ -941,22 +1029,6 @@ async function retryPendingAction() {
     }
     if (checked.state === 'conflict') {
       return { state: 'conflict', item: checked.item, oldItem: checked.oldItem, action, list: before, message: checked.message };
-    }
-    try {
-      return await replayPendingWrite(action);
-    } catch (error) {
-      return rethrowWriteError(error, action);
-    }
-  }
-  if (action.type === 'saveWorkList') {
-    const before = await api.getWorkList(action.orderId, action.sessionId);
-    const checked = recovery.verifyActionFromList(action, before);
-    if (checked.state === 'applied') {
-      resolvePending(action);
-      return Object.assign({}, checked, { action, list: before });
-    }
-    if (checked.state === 'conflict') {
-      return Object.assign({}, checked, { action, list: before, keepPending: true });
     }
     try {
       return await replayPendingWrite(action);
