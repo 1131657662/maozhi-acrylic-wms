@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { e2eDatabase } from './inventory-helpers';
 import { test } from './list-test';
 
 const product = (page: Page) => page.locator('.receipt-line').first().getByRole('combobox').first();
@@ -319,4 +320,230 @@ test('入库表单：最多 50 行', async ({ page }) => {
   const last = page.locator('.receipt-line').last();
   await expect(last.getByRole('rowheader')).toHaveText('50');
   await expect(last.getByRole('button', { name: '复制第 50 行' })).toBeDisabled();
+});
+
+/** 行内新建抽屉：填写后点取消并确认“放弃修改”，离开时把草稿保存在本机（不提交商品/批次）。 */
+async function leaveDrawerKeepingDraft(page: Page, drawer: Locator) {
+  await drawer.getByRole('button', { name: /^取\s*消$/ }).click();
+  const leave = page.getByRole('dialog').filter({ hasText: '有未保存的修改' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: '放弃修改', exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
+/** 行内新建抽屉内按字段中文标签定位（选择器的可访问名带必填星号，不用 getByLabel 精确匹配）。 */
+function formItemOf(drawer: Locator, label: string) {
+  return drawer.locator('.ant-form-item').filter({ hasText: label }).first();
+}
+
+async function openInlineProductDrawer(page: Page) {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  await product(page).click();
+  await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建商品档案' }).click();
+  const drawer = page.getByRole('dialog').filter({ hasText: '新增商品' });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+test('R03 行内新建商品草稿按锁定货主隔离：乙货主不出现甲草稿；恢复强制锁定值、提交不改锁定货主', async ({ page }) => {
+  test.setTimeout(180000);
+  const suffix = randomUUID().slice(0, 6);
+  const ownerAName = `R03甲货主${suffix}`;
+  const ownerBName = `R03乙货主${suffix}`;
+  const ownerA = await createOwner(page, ownerAName);
+  const ownerB = await createOwner(page, ownerBName);
+  const draftName = `R03甲草稿商品${suffix}`;
+  const normalBName = `R03乙正常商品${suffix}`;
+  await page.goto('/inbound/new');
+  await choose(page, '货主', ownerAName, ownerAName);
+  // 甲货主单据行内新建商品：填写后离开（只保存本机草稿，不提交商品）。
+  let drawer = await openInlineProductDrawer(page);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerAName);
+  await expect(formItemOf(drawer, '货主').getByRole('combobox')).toBeDisabled();
+  await drawer.getByLabel('品名', { exact: true }).fill(draftName);
+  await drawer.getByLabel('规格', { exact: true }).fill('R03规格');
+  await leaveDrawerKeepingDraft(page, drawer);
+  // 甲货主草稿槽 = 场景 + 锁定货主。
+  const draftKeyA = await page.evaluate((owner) => {
+    const slot = encodeURIComponent(`new:document:${owner}`);
+    return Object.keys(localStorage).find((key) => key.includes(':master-products:') && key.split(':').pop() === slot) ?? null;
+  }, ownerA);
+  expect(draftKeyA).toBeTruthy();
+  // 模拟旧草稿被改成错误货主（乙）：恢复时必须被当前锁定货主覆盖，提交时再校验。
+  await page.evaluate(
+    ([key, wrongOwner]) => {
+      const record = JSON.parse(localStorage.getItem(key)!);
+      const values = JSON.parse(record.values);
+      values.ownerCode = wrongOwner;
+      record.values = JSON.stringify(values);
+      localStorage.setItem(key, JSON.stringify(record));
+    },
+    [draftKeyA!, ownerB],
+  );
+
+  // 切到乙货主：其行内新建不使用甲的槽，不出现甲草稿恢复，也不残留甲填写的品名。
+  await choose(page, '货主', ownerBName, ownerBName);
+  drawer = await openInlineProductDrawer(page);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerBName);
+  await expect(formItemOf(drawer, '货主').getByRole('combobox')).toBeDisabled();
+  await expect(drawer.getByLabel('品名', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('dialog').filter({ hasText: '发现未提交的草稿' })).toHaveCount(0);
+  await drawer.getByLabel('品名', { exact: true }).fill(normalBName);
+  await drawer.getByLabel('规格', { exact: true }).fill('R03规格');
+  await drawer.getByRole('button', { name: /^保\s*存$/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.receipt-line').first()).toContainText(normalBName);
+
+  // 切回甲货主：出现甲自己的草稿；恢复后被篡改的乙货主被当前锁定货主覆盖，保存仍归甲。
+  await choose(page, '货主', ownerAName, ownerAName);
+  const switchOwner = page.getByRole('dialog').filter({ hasText: '切换货主？' });
+  await expect(switchOwner).toBeVisible();
+  await switchOwner.getByRole('button', { name: '切换并清空', exact: true }).click();
+  await expect(switchOwner).toHaveCount(0);
+  drawer = await openInlineProductDrawer(page);
+  const restore = page.getByRole('dialog').filter({ hasText: '发现未提交的草稿' });
+  await expect(restore).toBeVisible({ timeout: 15000 });
+  await restore.getByRole('button', { name: /^恢\s*复$/ }).click();
+  await expect(restore).toHaveCount(0);
+  await expect(drawer.getByLabel('品名', { exact: true })).toHaveValue(draftName);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerAName);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).not.toContainText(ownerBName);
+  await drawer.getByRole('button', { name: /^保\s*存$/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.receipt-line').first()).toContainText(draftName);
+
+  const db = e2eDatabase();
+  try {
+    const savedB = await db.get('SELECT owner_code FROM master_products WHERE name=?', [normalBName]);
+    expect(String(savedB?.owner_code)).toBe(ownerB);
+    const savedA = await db.get('SELECT owner_code FROM master_products WHERE name=?', [draftName]);
+    expect(String(savedA?.owner_code)).toBe(ownerA);
+    const wrong = await db.get('SELECT COUNT(*) AS n FROM master_products WHERE name=? AND owner_code=?', [draftName, ownerB]);
+    expect(Number(wrong?.n ?? 0)).toBe(0);
+  } finally {
+    await db.close();
+  }
+});
+
+test('R03 行内新建批次草稿按场景+货主+商品隔离：甲/乙草稿互不串，恢复与提交双检锁定值', async ({ page }) => {
+  test.setTimeout(240000);
+  const suffix = randomUUID().slice(0, 6);
+  const ownerAName = `R03批甲货主${suffix}`;
+  const ownerBName = `R03批乙货主${suffix}`;
+  const ownerA = await createOwner(page, ownerAName);
+  const ownerB = await createOwner(page, ownerBName);
+  const prodAName = `R03批甲商品${suffix}`;
+  const prodBName = `R03批乙商品${suffix}`;
+  const prodA = await createProduct(page, ownerA, prodAName);
+  const prodB = await createProduct(page, ownerB, prodBName);
+  const db = e2eDatabase();
+  let prodAId = '';
+  let prodBId = '';
+  try {
+    prodAId = String((await db.get('SELECT id FROM master_products WHERE code=?', [prodA]))?.id ?? '');
+    prodBId = String((await db.get('SELECT id FROM master_products WHERE code=?', [prodB]))?.id ?? '');
+  } finally {
+    await db.close();
+  }
+  expect(prodAId).not.toBe('');
+  expect(prodBId).not.toBe('');
+  const batchA = `R03-A-${suffix}`;
+  const batchB = `R03-B-${suffix}`;
+
+  async function pickProduct(code: string, name: string) {
+    await expect(product(page)).toBeEnabled();
+    await product(page).fill(code);
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: name }).first().click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  }
+  async function openNewBatchDrawer() {
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    await page.locator('.receipt-line-group').first().getByLabel('批次', { exact: true }).click();
+    await page.locator('.ant-select-dropdown:visible').getByRole('button', { name: '新建批次' }).first().click();
+    const drawer = page.getByRole('dialog').filter({ hasText: '新增批次' });
+    await expect(drawer).toBeVisible();
+    return drawer;
+  }
+  async function confirmOwnerSwitch() {
+    const confirm = page.getByRole('dialog').filter({ hasText: '切换货主？' });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: '切换并清空', exact: true }).click();
+    await expect(confirm).toHaveCount(0);
+  }
+
+  await page.goto('/inbound/new');
+  await choose(page, '货主', ownerAName, ownerAName);
+  await pickProduct(prodA, prodAName);
+  // 甲+甲商品：新建批次填批号后离开（只保存草稿，不提交批次）。
+  let drawer = await openNewBatchDrawer();
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerAName);
+  await expect(formItemOf(drawer, '商品').locator('.ant-select-content')).toContainText(prodAName);
+  await drawer.getByLabel('批号', { exact: true }).fill(batchA);
+  await leaveDrawerKeepingDraft(page, drawer);
+  // 草稿槽按场景 + 锁定货主 + 锁定商品隔离。
+  const draftKeyA = await page.evaluate(
+    ([owner, productId]) => {
+      const slot = encodeURIComponent(`new:document:${owner}:${productId}`);
+      return Object.keys(localStorage).find((key) => key.includes(':product-batches:') && key.split(':').pop() === slot) ?? null;
+    },
+    [ownerA, prodAId],
+  );
+  expect(draftKeyA).toBeTruthy();
+  // 模拟草稿内容被篡改为乙/乙：恢复时必须被当前锁定值覆盖，提交时再次校验。
+  await page.evaluate(
+    ([key, wrongOwner, wrongProduct]) => {
+      const record = JSON.parse(localStorage.getItem(key)!);
+      const values = JSON.parse(record.values);
+      values.ownerCode = wrongOwner;
+      values.productId = wrongProduct;
+      record.values = JSON.stringify(values);
+      localStorage.setItem(key, JSON.stringify(record));
+    },
+    [draftKeyA!, ownerB, prodBId],
+  );
+
+  // 切到乙货主 + 乙商品：不出现甲的草稿；新建乙批次保存后归属乙/乙。
+  await choose(page, '货主', ownerBName, ownerBName);
+  await confirmOwnerSwitch();
+  await pickProduct(prodB, prodBName);
+  drawer = await openNewBatchDrawer();
+  await expect(page.getByRole('dialog').filter({ hasText: '发现未提交的草稿' })).toHaveCount(0);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerBName);
+  await expect(formItemOf(drawer, '商品').locator('.ant-select-content')).toContainText(prodBName);
+  await expect(drawer.getByLabel('批号', { exact: true })).toHaveValue('');
+  await drawer.getByLabel('批号', { exact: true }).fill(batchB);
+  await drawer.getByRole('button', { name: /^保\s*存$/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.receipt-line-group').first().locator('.line-batch-select')).toContainText(batchB);
+
+  // 切回甲货主 + 甲商品：出现甲草稿；恢复后锁定值覆盖被篡改的乙/乙，保存仍归甲/甲。
+  await choose(page, '货主', ownerAName, ownerAName);
+  await confirmOwnerSwitch();
+  await pickProduct(prodA, prodAName);
+  drawer = await openNewBatchDrawer();
+  const restore = page.getByRole('dialog').filter({ hasText: '发现未提交的草稿' });
+  await expect(restore).toBeVisible({ timeout: 15000 });
+  await restore.getByRole('button', { name: /^恢\s*复$/ }).click();
+  await expect(restore).toHaveCount(0);
+  await expect(drawer.getByLabel('批号', { exact: true })).toHaveValue(batchA);
+  await expect(formItemOf(drawer, '货主').locator('.ant-select-content')).toContainText(ownerAName);
+  await expect(formItemOf(drawer, '商品').locator('.ant-select-content')).toContainText(prodAName);
+  await expect(formItemOf(drawer, '商品').locator('.ant-select-content')).not.toContainText(prodBName);
+  await drawer.getByRole('button', { name: /^保\s*存$/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.receipt-line-group').first().locator('.line-batch-select')).toContainText(batchA);
+
+  const check = e2eDatabase();
+  try {
+    const savedB = await check.get('SELECT owner_code, product_id FROM product_batches WHERE batch_no=?', [batchB]);
+    expect(String(savedB?.owner_code)).toBe(ownerB);
+    expect(String(savedB?.product_id)).toBe(prodBId);
+    const savedA = await check.get('SELECT owner_code, product_id FROM product_batches WHERE batch_no=?', [batchA]);
+    expect(String(savedA?.owner_code)).toBe(ownerA);
+    expect(String(savedA?.product_id)).toBe(prodAId);
+    const wrong = await check.get('SELECT COUNT(*) AS n FROM product_batches WHERE batch_no=? AND (owner_code<>? OR product_id<>?)', [batchA, ownerA, prodAId]);
+    expect(Number(wrong?.n ?? 0)).toBe(0);
+  } finally {
+    await check.close();
+  }
 });

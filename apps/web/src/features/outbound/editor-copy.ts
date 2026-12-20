@@ -80,3 +80,51 @@ export const planEditorCopy = {
   stockEmpty: '该商品在所选仓库暂无可用库存',
   retry: '重试',
 } as const;
+
+/** R02：编辑草稿与当前单据版本不一致时的显式比对/合并文案（不显示内部标识）。 */
+export const planDraftCopy = {
+  conflictTitle: '草稿与当前单据不一致',
+  conflictIntro:
+    '这份草稿基于较早的单据版本保存，当前单据已被修改。请核对差异，勾选要采用的草稿内容；未勾选的项目保持当前单据的值。',
+  legacyTitle: '旧版本草稿无法自动恢复',
+  legacyIntro:
+    '这份草稿缺少保存时的单据版本信息，无法判断哪些内容与当前单据冲突。为避免覆盖他人修改，草稿不会自动恢复，请放弃后重新填写。',
+  columnItem: '项目',
+  columnDraft: '上次草稿',
+  columnCurrent: '当前单据',
+  columnAdopt: '采用草稿',
+  keepCurrentHint: '当前单据已修改，草稿未涉及，保留当前值。',
+  currentOnlyTag: '保留当前值',
+  emptyValue: '（空）',
+  customCount: (count: number) => `已填 ${count} 项`,
+  batchSelected: '已选批次',
+  batchUnselected: '未选批次',
+  measurePieceWeight: '按件重',
+  measurePackageTonne: '按包/吨',
+  headerSection: '单据信息',
+  headerLabels: {
+    vehicleNo: '车号',
+    memo: '单据备注',
+    billType: '单据类型',
+    containerNo: '柜号',
+    customFields: '自定义字段',
+  },
+  lineLabels: {
+    plannedPackages: '计划包数',
+    plannedWeightTonnes: '计划吨数',
+    contractNo: '合同号',
+    memo: '行备注',
+    measureMode: '计量方式',
+    batchId: '批次',
+    grade: '等级',
+    customFields: '自定义字段',
+  },
+  rowLabel: (lineNo: number, label: string) => `第 ${lineNo} 行 · ${label}`,
+  removedLines: (count: number) => `草稿中有 ${count} 行在当前单据中已不存在，不能应用。`,
+  discard: '放弃草稿',
+  merge: '合并所选修改',
+  applyBlocked: '请先勾选至少一项要采用的草稿内容',
+  merged: (count: number) => `已采用 ${count} 项草稿内容，请核对后保存。`,
+  adoptLabel: (item: string) => `采用草稿：${item}`,
+  discarded: '已放弃旧草稿，当前单据内容保持不变。',
+} as const;

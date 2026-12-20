@@ -33,6 +33,8 @@ export class DocumentDraftSession {
     private form: FormInstance,
     private keys: SlotKeys | null,
     private sourceNo?: string,
+    /** 用户明确放弃草稿或建单成功清槽时同步清除未决提交身份（R01）。 */
+    private onDiscard?: () => void,
   ) {
     this.origin = sourceNo ? { source: 'copy', sourceNo } : { source: 'new' };
   }
@@ -139,6 +141,11 @@ export class DocumentDraftSession {
     clearTimeout(this.timer);
     this.pending = null;
     this.update(emptyView);
+    try {
+      this.onDiscard?.();
+    } catch {
+      /* 未决提交记录清理失败不阻断草稿清空 */
+    }
     return true;
   };
   submitted = () => {

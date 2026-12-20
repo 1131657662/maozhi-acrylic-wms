@@ -9,7 +9,9 @@ import { PageDataSkeleton } from '../../components/loading/page-data-skeleton';
 import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
+import { clearPending } from '../../components/form-protection/pending-submission';
 import { DocumentDraftPanel } from '../../components/form-protection/DocumentDraftPanel';
+import { useSession } from '../auth/use-session';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
 import { tonnesToGrams } from '../../lib/weight-input';
@@ -33,7 +35,11 @@ function useReceiptEditor(sourceNo?: string) {
   const navigate = useNavigate();
   const create = useCreateReceipt();
   const [form] = Form.useForm<ReceiptFormValues>();
-  const draft = useDocumentDraft(form, 'inbound', sourceNo);
+  const username = useSession().data?.username;
+  const draft = useDocumentDraft(form, 'inbound', sourceNo, () => {
+    // R01：重新开始/清空草稿即放弃原未决请求，下一次提交使用新身份。
+    if (username) clearPending('inbound', username);
+  });
   const lock = useSubmitLock();
   const confirmBackdate = useBackdateConfirmation();
   useFormErrors(create.error, form);

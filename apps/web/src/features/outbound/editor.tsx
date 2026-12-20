@@ -1,9 +1,14 @@
-import { planEditorCopy as text } from './editor-copy';
-import { useState, type ReactNode, type FocusEventHandler } from 'react';
+import { planDraftCopy, planEditorCopy as text } from './editor-copy';
+import { useMemo, useState, type ReactNode, type FocusEventHandler } from 'react';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { parseValues, serializeValues, type FormDraftBaseInput, type FormDraftRecord } from '../../components/form-protection/draft-storage';
+import { DraftConflictModal } from './draft-conflict';
+import { mergePlanDraft, planDraftBinding, snapshotFromFormValues } from './draft-merge';
 import { useDocumentDraft } from '../../components/form-protection/use-document-draft';
+import { clearPending } from '../../components/form-protection/pending-submission';
 import { DocumentDraftPanel } from '../../components/form-protection/DocumentDraftPanel';
+import { useSession } from '../auth/use-session';
 import { PlanFrame, PlanFooter } from './editor-frame';
 import { PlanPartyFields, PlanSupplement } from './editor-information';
 import { useFormErrors } from '../../components/use-form-errors';
@@ -61,17 +66,61 @@ export function OutboundPlanEditor() {
 }
 function ExistingPlanEditor({ order }: { order: Detail }) {
   const [form] = Form.useForm<PlanFormValues>();
-  const draft = useFormDraft(form, 'outbound', order.id);
+  // R02：草稿绑定进入本页时的单据基线（revision + digest + 行身份 + 基线表单值），不随后续查询刷新漂移。
+  const [initial] = useState(order);
+  const binding = useMemo(() => planDraftBinding(initial), [initial]);
+  const [conflict, setConflict] = useState<{ saved: FormDraftRecord; current: FormDraftBaseInput } | null>(null);
+  const draft = useFormDraft(form, 'outbound', initial.id, {
+    binding,
+    onBaseConflict: (saved, current) => setConflict({ saved, current }),
+  });
   const { message } = App.useApp();
   const saveDraft = () => {
     draft.flush();
     void message.success(text.draftSaved);
   };
-  return <LoadedPlanEditor id={order.id} order={order} form={form} draft={draft} onSaveDraft={saveDraft} />;
+  const discardConflict = () => {
+    draft.discardSaved();
+    setConflict(null);
+    void message.info(planDraftCopy.discarded);
+  };
+  const mergeConflict = (selectedKeys: string[]) => {
+    if (!conflict) return;
+    const { saved, current } = conflict;
+    const savedBase = saved.base;
+    if (!savedBase) return;
+    const base = snapshotFromFormValues(parseValues(savedBase.values), savedBase.lineIds);
+    const savedValues = snapshotFromFormValues(parseValues(saved.values), savedBase.lineIds);
+    const currentValues = snapshotFromFormValues(parseValues(current.baseValues), current.lineIds);
+    const merged = mergePlanDraft(parseValues(current.baseValues), base, savedValues, currentValues, selectedKeys);
+    form.setFieldsValue(merged as Partial<PlanFormValues>);
+    // 合并结果以最新单据版本为新基线继续编辑/保存草稿；旧 base 草稿被覆盖为新 base 的草稿。
+    draft.rebase({ binding: current, baselineValues: current.baseValues, values: serializeValues(merged) });
+    setConflict(null);
+    void message.success(planDraftCopy.merged(selectedKeys.length));
+  };
+  return (
+    <>
+      <LoadedPlanEditor id={initial.id} order={order} form={form} draft={draft} onSaveDraft={saveDraft} />
+      {conflict && (
+        <DraftConflictModal
+          key={`${conflict.saved.time}:${conflict.current.revision}:${conflict.current.digest}`}
+          saved={conflict.saved}
+          current={conflict.current}
+          onDiscard={discardConflict}
+          onMerge={mergeConflict}
+        />
+      )}
+    </>
+  );
 }
 function NewPlanEditor() {
   const [form] = Form.useForm<PlanFormValues>();
-  const draft = useDocumentDraft(form, 'outbound');
+  const username = useSession().data?.username;
+  const draft = useDocumentDraft(form, 'outbound', undefined, () => {
+    // R01：重新开始/清空草稿即放弃原未决请求，下一次提交使用新身份。
+    if (username) clearPending('outbound-create', username);
+  });
   const { message } = App.useApp();
   const saveDraft = () => {
     if (draft.session.flush()) void message.success(text.draftSaved);

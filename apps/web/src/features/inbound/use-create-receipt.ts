@@ -1,25 +1,34 @@
-import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
+import { App } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createInboundSchema, inboundReceiptSchema, type CreateInbound } from '@wms/contracts';
+import { formCopy } from '../../components/form-protection/copy';
+import { beginPending, clearPending } from '../../components/form-protection/pending-submission';
 import { request } from '../../api/client';
+import { useSession } from '../auth/use-session';
 import { stockKeys } from '../stock/keys';
 import { inboundKeys } from './keys';
 import { webListKeys } from '../web-lists/keys';
 
 export function useCreateReceipt() {
   const client = useQueryClient();
-  const intent = useSubmissionKey();
+  const { message } = App.useApp();
+  const username = useSession().data?.username;
   return useMutation({
     mutationFn: (input: CreateInbound) => {
       const body = JSON.stringify(createInboundSchema.parse(input));
+      // R01：刷新/重挂载后沿用未决提交的原幂等键与正文，避免响应丢失后重提生成第二张待确认单。
+      const pending = username
+        ? beginPending('inbound', username, body)
+        : { key: crypto.randomUUID(), body, persisted: true, reused: false, changed: false };
+      if (!pending.persisted && !pending.reused) void message.warning(formCopy.pendingUnavailable);
       return request('/inbound', inboundReceiptSchema, {
         method: 'POST',
-        headers: { 'Idempotency-Key': intent.value() },
-        body,
+        headers: { 'Idempotency-Key': pending.key },
+        body: pending.body,
       });
     },
     onSuccess: () => {
-      intent.clear();
+      if (username) clearPending('inbound', username);
       void client.invalidateQueries({ queryKey: inboundKeys._def });
       void client.invalidateQueries({ queryKey: stockKeys._def });
       void client.invalidateQueries({ queryKey: webListKeys._def });

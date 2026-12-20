@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Space, Table, Typography, Upload } from 'antd';
 import { CloudUploadOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -21,6 +21,17 @@ import { catalogQueryCopy } from './query-copy';
 import { catalogProductDisplayText } from './product-display';
 import { CandidateRebuild } from './candidate-rebuild';
 import { useIsAdmin } from '../auth/role-gate';
+import {
+  canCommitValidation,
+  createValidationEpoch,
+  invalidateValidationContext,
+  isValidationTicketCurrent,
+  selectValidationFile,
+  startValidationTicket,
+  templateContextKey,
+  type ValidationEpoch,
+  type ValidationTicket,
+} from './template-validation-binding';
 
 export function CatalogTemplateSection({
   ownerCode,
@@ -41,9 +52,12 @@ export function CatalogTemplateSection({
   const modal = useLockedConfirm();
   const admin = useIsAdmin();
   const [file, setFile] = useState<File | null>(null);
+  const fileRef = useRef<File | null>(null);
   const [validation, setValidation] = useState<CatalogTemplateValidation | null>(null);
+  const [validationTicket, setValidationTicket] = useState<ValidationTicket | null>(null);
   const [applied, setApplied] = useState<{ groups: number; barcodes: number; errors: number } | null>(null);
   const [errorFile, setErrorFile] = useState<'xlsx' | 'csv' | null>(null);
+  const [invalidated, setInvalidated] = useState(false);
   const candidate = useQuery({
     ...catalogP24Keys.candidate(versionId ?? 0),
     enabled: Boolean(versionId),
@@ -66,6 +80,63 @@ export function CatalogTemplateSection({
       applyTemplate(versionId!, input.templateId, { runId: input.runId, expectedBaseRevision: input.expectedBaseRevision }, key),
     { invalidate: true },
   );
+  const generate = useCatalogP24Command(
+    (input: { scope: 'pending'; format: 'xlsx' | 'csv' }, key: string) =>
+      createTemplate(versionId!, input, key),
+    { invalidate: true },
+  );
+
+  const currentRevision = candidate.data?.candidateRevision;
+  const stale = candidate.data?.workflowStage === 'stale';
+  // R04：模板硬上下文键不含候选修订；修订变化仍按原方式提示“候选修订已变化，请重新预览检查”（保留旧摘要用于提示）。
+  const contextKey = templateContextKey({
+    versionId: versionId ?? null,
+    ownerCode,
+    templateId: template?.templateId,
+    templateVersion: template?.templateVersion,
+    sourceSnapshotSha256: template?.sourceSnapshotSha256,
+    sourceKeyDefSha256: template?.sourceKeyDefSha256,
+  });
+  const [epoch, setEpoch] = useState<ValidationEpoch>(() => createValidationEpoch(contextKey));
+  const epochRef = useRef(epoch);
+  const contextKeyRef = useRef(contextKey);
+  contextKeyRef.current = contextKey;
+  const templateRef = useRef(template);
+  templateRef.current = template;
+  const validationRef = useRef(validation);
+  validationRef.current = validation;
+  const ticketRef = useRef(validationTicket);
+  ticketRef.current = validationTicket;
+  /** 在途校验的票：用于判断换/删文件时是否有旧结果（含未返回的请求）需要提示已失效。 */
+  const pendingTicketRef = useRef<ValidationTicket | null>(null);
+  const appliedContextRef = useRef(contextKey);
+
+  const applyEpoch = (next: ValidationEpoch) => {
+    epochRef.current = next;
+    setEpoch(next);
+  };
+  const clearValidationState = () => {
+    setValidation(null);
+    setValidationTicket(null);
+    setApplied(null);
+    setErrorFile(null);
+    setInvalidated(false);
+  };
+  const invalidateForContext = (nextContextKey: string) => {
+    const hadResult = Boolean(validationRef.current) || ticketRef.current !== null || pendingTicketRef.current !== null;
+    pendingTicketRef.current = null;
+    applyEpoch(invalidateValidationContext(epochRef.current, nextContextKey));
+    clearValidationState();
+    if (hadResult) setInvalidated(true);
+    validate.reset();
+  };
+  // 模板/版本/货主上下文变化：旧校验结果立即失效（不得显示/下载/应用）。
+  useEffect(() => {
+    if (appliedContextRef.current === contextKey) return;
+    appliedContextRef.current = contextKey;
+    invalidateForContext(contextKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextKey]);
 
   if (!versionId) {
     return (
@@ -77,45 +148,86 @@ export function CatalogTemplateSection({
     );
   }
 
-  const currentRevision = candidate.data?.candidateRevision;
-  const stale = candidate.data?.workflowStage === 'stale';
+  const boundValidation =
+    validation &&
+    validationTicket &&
+    isValidationTicketCurrent(epoch, validationTicket) &&
+    epoch.contextKey === contextKey
+      ? validation
+      : null;
   const revisionMatches = Boolean(
-    validation && currentRevision !== undefined && validation.baseRevision === currentRevision,
+    boundValidation && currentRevision !== undefined && boundValidation.baseRevision === currentRevision,
   );
   const hardContextMatches = Boolean(
     template &&
-      validation &&
-      template.sourceSnapshotSha256 === validation.sourceSnapshotSha256 &&
-      template.sourceKeyDefSha256 === validation.sourceKeyDefSha256 &&
-      template.templateVersion === validation.templateVersion,
+      boundValidation &&
+      template.sourceSnapshotSha256 === boundValidation.sourceSnapshotSha256 &&
+      template.sourceKeyDefSha256 === boundValidation.sourceKeyDefSha256 &&
+      template.templateVersion === boundValidation.templateVersion,
   );
-  const canApply = Boolean(validation?.canApply && revisionMatches && hardContextMatches && !stale);
+  const canApply = Boolean(boundValidation?.canApply && revisionMatches && hardContextMatches && !stale);
   const contextState = (same: boolean | null) =>
     same === null ? copy.templateStatePending : same ? copy.templateStateChecked : copy.templateStateChanged;
-  const snapshotSame = validation && template ? template.sourceSnapshotSha256 === validation.sourceSnapshotSha256 : null;
-  const keyDefSame = validation && template ? template.sourceKeyDefSha256 === validation.sourceKeyDefSha256 : null;
-  const versionSame = validation && template ? template.templateVersion === validation.templateVersion : null;
+  const snapshotSame = boundValidation && template ? template.sourceSnapshotSha256 === boundValidation.sourceSnapshotSha256 : null;
+  const keyDefSame = boundValidation && template ? template.sourceKeyDefSha256 === boundValidation.sourceKeyDefSha256 : null;
+  const versionSame = boundValidation && template ? template.templateVersion === boundValidation.templateVersion : null;
   const ownerLabel = ownerName?.trim() || copy.templateOwnerFallback;
 
+  function chooseFile(next: File | null) {
+    // 已有校验结果或在途校验都算旧结果：换/删文件后提示“上次检查结果已失效”。
+    const hadResult = Boolean(validationRef.current) || ticketRef.current !== null || pendingTicketRef.current !== null;
+    pendingTicketRef.current = null;
+    fileRef.current = next;
+    setFile(next);
+    // 换/删文件立即作废在途与既有校验结果（请求序号推进）；仅当确有旧结果时提示已失效。
+    applyEpoch(selectValidationFile(epochRef.current, next));
+    clearValidationState();
+    if (hadResult) setInvalidated(true);
+    validate.reset();
+  }
   async function runValidate() {
-    if (!template || !file) return;
-    setApplied(null);
+    const currentTemplate = templateRef.current;
+    const selectedFile = fileRef.current;
+    if (!currentTemplate || !selectedFile) return;
+    const started = startValidationTicket(epochRef.current);
+    if (!started.ticket) return;
+    const ticket = started.ticket;
+    applyEpoch(started.epoch);
+    clearValidationState();
+    pendingTicketRef.current = ticket;
     try {
       const result = await validate.mutateAsync({
-        templateId: template.templateId,
-        fileName: file.name,
-        size: file.size,
-        lastModified: file.lastModified,
-        file,
+        templateId: currentTemplate.templateId,
+        fileName: selectedFile.name,
+        size: selectedFile.size,
+        lastModified: selectedFile.lastModified,
+        file: selectedFile,
       });
+      // 迟到响应：已换/删文件、模板上下文变化或已发起新校验 → 丢弃，不写入页面、不可应用。
+      if (!isValidationTicketCurrent(epochRef.current, ticket)) return;
+      if (pendingTicketRef.current === ticket) pendingTicketRef.current = null;
       setValidation(result);
+      setValidationTicket(ticket);
     } catch {
-      setValidation(null);
+      if (pendingTicketRef.current === ticket) pendingTicketRef.current = null;
+      if (isValidationTicketCurrent(epochRef.current, ticket)) {
+        setValidation(null);
+        setValidationTicket(null);
+      }
     }
   }
   function confirmApply() {
-    if (!template || !validation || stale) return;
-    const { summary } = validation;
+    const currentTemplate = template;
+    const bound = boundValidation;
+    const ticket = validationTicket;
+    if (!currentTemplate || !bound || !ticket || stale) return;
+    const captured = {
+      ticket,
+      runId: bound.runId,
+      baseRevision: bound.baseRevision,
+      templateId: currentTemplate.templateId,
+    };
+    const { summary } = bound;
     modal.confirm({
       title: copy.templateApplyTitle,
       content: (
@@ -129,11 +241,22 @@ export function CatalogTemplateSection({
       okText: copy.templateApplyConfirm,
       cancelText: copy.confirmCancel,
       onOk: async () => {
+        // R04：点击确认前复检——弹窗打开后若换/删文件、换模板或重新校验，则不发送应用请求。
+        const live = epochRef.current;
+        if (
+          !canCommitValidation(live, captured.ticket) ||
+          live.contextKey !== contextKeyRef.current ||
+          templateRef.current?.templateId !== captured.templateId ||
+          ticketRef.current !== captured.ticket
+        ) {
+          void message.warning(copy.templateApplyInvalidated);
+          return;
+        }
         try {
           const result = await apply.mutateAsync({
-            templateId: template.templateId,
-            runId: validation.runId,
-            expectedBaseRevision: validation.baseRevision,
+            templateId: captured.templateId,
+            runId: captured.runId,
+            expectedBaseRevision: captured.baseRevision,
           });
           setApplied({ groups: result.appliedGroups, barcodes: result.appliedBarcodes, errors: result.errorGroups });
           void message.success(copy.savedMapping(result.appliedGroups, result.appliedBarcodes));
@@ -144,10 +267,12 @@ export function CatalogTemplateSection({
     });
   }
   async function downloadErrors(format: 'xlsx' | 'csv') {
-    if (!versionId || !validation) return;
+    const bound = boundValidation;
+    const ticket = validationTicket;
+    if (!versionId || !bound || !ticket || !isValidationTicketCurrent(epochRef.current, ticket)) return;
     setErrorFile(format);
     try {
-      const path = `${catalogP24Paths.templateErrors(versionId, validation.runId)}?format=${format}`;
+      const path = `${catalogP24Paths.templateErrors(versionId, bound.runId)}?format=${format}`;
       await downloadCatalogFile(path, templateErrorDownloadNames[format]);
     } catch {
       /* 错误由下方 RequestError 展示 */
@@ -166,11 +291,6 @@ export function CatalogTemplateSection({
       /* RequestError 展示 */
     }
   }
-  const generate = useCatalogP24Command(
-    (input: { scope: 'pending'; format: 'xlsx' | 'csv' }, key: string) =>
-      createTemplate(versionId!, input, key),
-    { invalidate: true },
-  );
 
   return (
     <section data-testid="catalog-section-template">
@@ -244,16 +364,11 @@ export function CatalogTemplateSection({
                     maxCount={1}
                     fileList={file ? [{ uid: 'template-file', name: file.name, status: 'done' }] : []}
                     beforeUpload={(next) => {
-                      setFile(next);
-                      setValidation(null);
-                      setApplied(null);
-                      validate.reset();
+                      chooseFile(next);
                       return false;
                     }}
                     onRemove={() => {
-                      setFile(null);
-                      setValidation(null);
-                      setApplied(null);
+                      chooseFile(null);
                     }}
                   >
                     <Button icon={<CloudUploadOutlined />}>{copy.templateUpload}</Button>
@@ -292,6 +407,14 @@ export function CatalogTemplateSection({
                 }
               />
             )}
+            {!boundValidation && invalidated && (
+              <Alert
+                data-testid="catalog-template-invalidated"
+                type="warning"
+                showIcon
+                title={copy.templateResultInvalidated}
+              />
+            )}
             {applied && (
               <Alert
                 type="success"
@@ -300,15 +423,15 @@ export function CatalogTemplateSection({
                 description={`错误 ${applied.errors} 组仍保留在错误清单；来源条码未删除。候选修订已增加，请重新预览检查后再应用补丁。`}
               />
             )}
-            {validation && (
+            {boundValidation && (
               <>
                 <Space wrap size={spacing[8]} data-testid="catalog-template-summary">
-                  <StatusTag status={`${copy.templateRows}：${validation.summary.totalRows} 行`} type="default" />
-                  <StatusTag status={`${copy.templatePassed}：${validation.summary.passedGroups} 组 / ${validation.summary.passedBarcodes} 条码`} type="success" />
-                  <StatusTag status={`${copy.templateConflict}：${validation.summary.conflictGroups} 组 / ${validation.summary.conflictBarcodes} 条码`} type="warning" />
-                  <StatusTag status={`${copy.templateError}：${validation.summary.errorGroups} 组 / ${validation.summary.errorBarcodes} 条码`} type="error" />
-                  {validation.summary.duplicateRows > 0 && (
-                    <StatusTag status={`重复行 ${validation.summary.duplicateRows} 行（合并一次）`} type="processing" />
+                  <StatusTag status={`${copy.templateRows}：${boundValidation.summary.totalRows} 行`} type="default" />
+                  <StatusTag status={`${copy.templatePassed}：${boundValidation.summary.passedGroups} 组 / ${boundValidation.summary.passedBarcodes} 条码`} type="success" />
+                  <StatusTag status={`${copy.templateConflict}：${boundValidation.summary.conflictGroups} 组 / ${boundValidation.summary.conflictBarcodes} 条码`} type="warning" />
+                  <StatusTag status={`${copy.templateError}：${boundValidation.summary.errorGroups} 组 / ${boundValidation.summary.errorBarcodes} 条码`} type="error" />
+                  {boundValidation.summary.duplicateRows > 0 && (
+                    <StatusTag status={`重复行 ${boundValidation.summary.duplicateRows} 行（合并一次）`} type="processing" />
                   )}
                 </Space>
                 <Alert
@@ -321,14 +444,14 @@ export function CatalogTemplateSection({
                   }
                   description={
                     revisionMatches
-                      ? `${copy.templateRunRevision}：${validation.baseRevision}；${hardContextMatches ? copy.templateContextOk : copy.templateContextChanged}`
-                      : `${copy.templateRevisionChanged}（本次检查候选修订 ${validation.baseRevision}，当前 ${currentRevision ?? '待核实'}）`
+                      ? `${copy.templateRunRevision}：${boundValidation.baseRevision}；${hardContextMatches ? copy.templateContextOk : copy.templateContextChanged}`
+                      : `${copy.templateRevisionChanged}（本次检查候选修订 ${boundValidation.baseRevision}，当前 ${currentRevision ?? '待核实'}）`
                   }
                 />
                 {!hardContextMatches && (
                   <Alert type="error" showIcon title={copy.templateStaleHard} />
                 )}
-                {(validation.conflicts.length > 0 || validation.errors.length > 0) && (
+                {(boundValidation.conflicts.length > 0 || boundValidation.errors.length > 0) && (
                   <Space wrap size={spacing[8]}>
                     <Button
                       icon={<DownloadOutlined />}
@@ -346,12 +469,12 @@ export function CatalogTemplateSection({
                     </Button>
                   </Space>
                 )}
-                {validation.conflicts.length > 0 && (
+                {boundValidation.conflicts.length > 0 && (
                   <Table
                     size="small"
                     rowKey={(_, index) => String(index)}
                     pagination={false}
-                    dataSource={validation.conflicts}
+                    dataSource={boundValidation.conflicts}
                     scroll={{ x: 1080 }}
                     columns={[
                       {
@@ -379,12 +502,12 @@ export function CatalogTemplateSection({
                     ]}
                   />
                 )}
-                {validation.errors.length > 0 && (
+                {boundValidation.errors.length > 0 && (
                   <Table
                     size="small"
                     rowKey={(row, index) => `${row.row ?? 'x'}-${row.code}-${index}`}
                     pagination={false}
-                    dataSource={validation.errors}
+                    dataSource={boundValidation.errors}
                     scroll={{ x: 900 }}
                     columns={[
                       { title: copy.templateRowNo, dataIndex: 'row', width: 80 },
@@ -409,7 +532,7 @@ export function CatalogTemplateSection({
                     ]}
                   />
                 )}
-                {validation.errorsTruncated && (
+                {boundValidation.errorsTruncated && (
                   <Typography.Text type="secondary">{catalogQueryCopy.notRecorded}</Typography.Text>
                 )}
                 <Space wrap size={spacing[8]}>
@@ -421,7 +544,7 @@ export function CatalogTemplateSection({
                   >
                     {copy.templateApply}
                   </Button>
-                  {!validation.canApply && (
+                  {!boundValidation.canApply && (
                     <Typography.Text type="secondary">{copy.templateNoPassed}</Typography.Text>
                   )}
                   {stale && <Typography.Text type="secondary">{copy.staleReadonly}</Typography.Text>}

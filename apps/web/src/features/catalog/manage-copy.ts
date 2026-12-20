@@ -287,6 +287,8 @@ export const catalogTemplateCopy = {
   templateApplyConfirm: '确认应用通过项',
   templateNoPassed: '没有可应用的通过项',
   templateErrors: '下载错误组',
+  templateResultInvalidated: '文件或模板已更换，上次检查结果已失效，请重新预览检查后再应用。',
+  templateApplyInvalidated: '文件或模板已更换，请重新预览检查后再应用。',
   confirmCancel: '返回核对',
   savedMapping: (groups: number, barcodes: number) =>
     `已应用通过项：${groups} 组、影响 ${barcodes} 条码；仍需核对与发布。`,

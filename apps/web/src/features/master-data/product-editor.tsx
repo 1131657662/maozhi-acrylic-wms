@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
+import { productDraftId, productDraftLocked } from '../../components/form-protection/draft-scope';
 import { formCopy } from '../../components/form-protection/copy';
 import { notifyError } from '../../api/error-events';
 import { errorMessage } from '../../api/errors';
@@ -108,7 +109,14 @@ export function ProductEditor({
   const [optionForm] = Form.useForm<StepValues>();
   const [step, setStep] = useState<Step | null>(null);
   const closing = useRef(false);
-  const draft = useFormDraft(form, 'master-products', editing?.code ?? 'new');
+  // R03：行内新建商品草稿按锁定货主隔离；编辑草稿绑定已建档货主；恢复时锁定字段最后覆盖。
+  const draftLocked = productDraftLocked({ editingOwnerCode: editing?.ownerCode, lockOwnerCode });
+  const draft = useFormDraft(
+    form,
+    'master-products',
+    productDraftId({ editingCode: editing?.code, lockOwnerCode }),
+    { locked: draftLocked },
+  );
   const lock = useSubmitLock();
   const stepLock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
@@ -131,8 +139,21 @@ export function ProductEditor({
     }));
   const stepError = step?.kind === 'category' ? createCategory.error : createOption.error;
   async function save(values: ProductFormValues): Promise<boolean> {
+    // R03 提交双检：不信任表单/草稿里的货主值，必须等于当前入口锁定值，否则不发请求。
+    if (editing && values.ownerCode !== editing.ownerCode) {
+      void message.error(t.ownerLockedChanged);
+      return false;
+    }
+    if (!editing && lockOwnerCode && values.ownerCode !== lockOwnerCode) {
+      void message.error(t.ownerLockedChanged);
+      return false;
+    }
     try {
-      const body = { ...values, customFields: customFieldPayload(values.customFields) };
+      const body = {
+        ...values,
+        ownerCode: editing ? editing.ownerCode : (lockOwnerCode ?? values.ownerCode),
+        customFields: customFieldPayload(values.customFields),
+      };
       const saved = editing
         ? await update.mutateAsync({ catalog: 'products', code: editing.code, ...body })
         : await create.mutateAsync({ catalog: 'products', ...body });

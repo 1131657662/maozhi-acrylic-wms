@@ -394,12 +394,13 @@ export function BatchTable({
           </Typography.Paragraph>
         </section>
       )}
-      {(creating || editing) && (
+      {/* R03：商品行新建批次须等商品上下文核实后再挂载，避免锁定上下文晚到导致草稿槽 key 翻转。 */}
+      {(creating || editing) && (editing || !productId || product.data) && (
         <BatchEditor
           editing={editing}
           initialOwnerCode={productId ? product.data?.ownerCode : undefined}
           initialProductId={productId}
-          lockParties={Boolean(productId && product.data)}
+          lockParties={Boolean(productId && (editing || product.data))}
           lockSource={productId ? 'product' : 'document'}
           onClose={() => {
             setCreating(false);

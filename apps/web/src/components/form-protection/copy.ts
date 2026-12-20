@@ -8,6 +8,7 @@ export const formCopy = {
   found: '发现未提交的草稿',
   local: '草稿只保存在本机，恢复后请核对再提交。',
   unavailable: '本机草稿暂时无法保存，请勿关闭页面',
+  pendingUnavailable: '本机暂时无法保存这次提交记录，刷新页面后可能无法核对是否已生成单据，请先在单据列表核对。',
   submitting: '提交中…',
 };
 export const DRAFT_DELAY_MS = 2_000;

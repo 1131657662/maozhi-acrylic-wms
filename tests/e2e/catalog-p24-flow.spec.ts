@@ -661,3 +661,169 @@ test('P24 F-05 规则来源键变化：只读预演安全/冲突、默认不迁�
   ).toBe(1);
   await catalogShot(page, 'p24-key-migration');
 });
+
+test('R04 模板校验结果绑定当前文件：在途换/删文件旧结果失效，乱序不覆盖，应用前复检', async ({ page, catalogDb }) => {
+  test.setTimeout(240000);
+  await loginCatalog(page);
+  const suffix = randomUUID().slice(0, 6);
+  const nameA = `R04模板商品A-${suffix}`;
+  const nameB = `R04模板商品B-${suffix}`;
+  const extA = `R04-A-${suffix}`;
+  const extB = `R04-B-${suffix}`;
+  await createProduct(page, nameA, '1.5D', extA);
+  await createProduct(page, nameB, '2.2D', extB);
+  await createRule(page, { sheetName: '目录', columns: {}, fields: ['productCode'] });
+  const barcodeA = `005${suffix}1`;
+  const barcodeB = `005${suffix}2`;
+  await openCatalogSection(page, 'import');
+  await page.getByTestId('catalog-section-upload').getByRole('radio', { name: '完整目录' }).check();
+  await uploadCatalogFile(page, {
+    name: 'r04-template.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: await workbookBuffer([
+      ['描述A', '品名A', barcodeA, 300.5, extA],
+      ['描述B', '品名B', barcodeB, 60.5, extB],
+    ]),
+  });
+  await expect(page).toHaveURL(/section=publish/);
+  const versionId = Number(
+    (
+      await catalogDb.get('SELECT version_id FROM catalog_versions WHERE owner_code=? ORDER BY version_id DESC LIMIT 1', [
+        CATALOG_OWNER_CODE,
+      ])
+    )?.version_id,
+  );
+  expect(versionId).toBeGreaterThan(0);
+  const revisionNow = async () =>
+    Number((await catalogDb.get('SELECT candidate_revision FROM catalog_versions WHERE version_id=?', [versionId]))?.candidate_revision);
+  expect(await revisionNow()).toBe(0);
+
+  // 下载全部待处理模板（XLSX），据此准备两份合法文件：
+  // A：两行都填对应外部编码（2 组通过）；B：只填 A 行、B 行留空（1 组通过 / 1 组错误）。
+  await openCatalogSection(page, 'groups');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: /下载全部待处理模板/ }).click();
+  const templatePath = await (await downloading).path();
+  expect(templatePath).toBeTruthy();
+  const wbA = new ExcelJS.Workbook();
+  await wbA.xlsx.readFile(templatePath!);
+  const wbB = new ExcelJS.Workbook();
+  await wbB.xlsx.readFile(templatePath!);
+  const sheetA = wbA.worksheets[0]!;
+  const sheetB = wbB.worksheets[0]!;
+  const headers = sheetA.getRow(1).values as unknown[];
+  const sourceIndex = headers.indexOf('来源编码');
+  const targetIndex = headers.indexOf('商品外部编码');
+  expect(sourceIndex).toBeGreaterThan(0);
+  expect(targetIndex).toBeGreaterThan(0);
+  for (let row = 2; row <= sheetA.rowCount; row += 1) {
+    const sourceCode = String(sheetA.getRow(row).getCell(sourceIndex).value ?? '');
+    if (sourceCode === extA) {
+      sheetA.getRow(row).getCell(targetIndex).value = extA;
+      sheetB.getRow(row).getCell(targetIndex).value = extA;
+    }
+    if (sourceCode === extB) sheetA.getRow(row).getCell(targetIndex).value = extB;
+  }
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const bufferA = Buffer.from(await wbA.xlsx.writeBuffer());
+  const bufferB = Buffer.from(await wbB.xlsx.writeBuffer());
+
+  await openCatalogSection(page, 'template');
+  await expect(page.getByTestId('catalog-template-context')).toBeVisible();
+  const section = page.getByTestId('catalog-section-template');
+  const input = section.locator('input[type=file]');
+  const summary = page.getByTestId('catalog-template-summary');
+  const invalidatedNotice = page.getByTestId('catalog-template-invalidated');
+  const validateRequests: string[] = [];
+  let holdA: Promise<void> | null = null;
+  let applyRequests = 0;
+  await page.route(/\/api\/v1\/catalog\/candidates\/\d+\/templates\/[^/]+\/validate(\?|$)/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const fileName = new URL(route.request().url()).searchParams.get('fileName') ?? '';
+    validateRequests.push(fileName);
+    if (fileName === 'R04-A-filled.xlsx' && holdA) {
+      // 服务器已返回 A 的校验结果，但响应暂不交付页面（模拟慢请求/迟到响应）。
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      const wait = holdA;
+      holdA = null;
+      await wait;
+      return route.fulfill({ response });
+    }
+    return route.continue();
+  });
+  await page.route(/\/api\/v1\/catalog\/candidates\/\d+\/templates\/[^/]+\/apply(\?|$)/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    applyRequests += 1;
+    return route.continue();
+  });
+
+  // ── 场景 1：A 校验在途 → 换 B → B 快速校验完成（乱序：A 后返回） ──
+  const releaseA = Promise.withResolvers<void>();
+  holdA = releaseA.promise;
+  await input.setInputFiles({ name: 'R04-A-filled.xlsx', mimeType: mime, buffer: bufferA });
+  await page.getByRole('button', { name: '预览检查', exact: true }).click();
+  await expect.poll(() => validateRequests.length).toBe(1);
+  await expect(summary).toHaveCount(0);
+  await input.setInputFiles({ name: 'R04-B-filled.xlsx', mimeType: mime, buffer: bufferB });
+  await page.getByRole('button', { name: '预览检查', exact: true }).click();
+  await expect(summary).toContainText('通过：1 组 / 1 条码');
+  await expect(summary).toContainText('错误：1 组 / 1 条码');
+  const aDelivered = page.waitForResponse(
+    (response) => response.url().includes('fileName=R04-A-filled.xlsx') && response.request().method() === 'POST',
+  );
+  releaseA.resolve();
+  await aDelivered;
+  // A 的迟到响应不得把摘要覆盖为 A 的 2 组通过；页面仍是 B 的结果（应用后应为 1 组）。
+  await expect(summary).toContainText('通过：1 组 / 1 条码');
+  await expect(summary).not.toContainText('通过：2 组');
+  expect(validateRequests.slice(0, 2)).toEqual(['R04-A-filled.xlsx', 'R04-B-filled.xlsx']);
+  await expect(page.getByRole('button', { name: '应用通过项', exact: true })).toBeEnabled();
+
+  // ── 场景 2：应用确认弹窗打开后换文件 → 点击确认不发 apply、候选修订不变 ──
+  await page.getByRole('button', { name: '应用通过项', exact: true }).click();
+  const applyDialog = page.getByRole('dialog').filter({ hasText: '确认应用通过项到当前候选？' });
+  await expect(applyDialog).toBeVisible();
+  await input.setInputFiles({ name: 'R04-A-filled.xlsx', mimeType: mime, buffer: bufferA });
+  await expect(invalidatedNotice).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  await applyDialog.getByRole('button', { name: '确认应用通过项', exact: true }).click();
+  await expect(applyDialog).toHaveCount(0);
+  await expect(page.getByText('文件或模板已更换，请重新预览检查后再应用。').first()).toBeVisible();
+  expect(applyRequests).toBe(0);
+  expect(await revisionNow()).toBe(0);
+
+  // ── 场景 3：重新选当前文件 A 并校验（2 组通过）→ 正常应用成功（验证正常路径未回退） ──
+  await page.getByRole('button', { name: '预览检查', exact: true }).click();
+  await expect(summary).toContainText('通过：2 组 / 2 条码');
+  await expect(summary).toContainText('错误：0 组 / 0 条码');
+  await page.getByRole('button', { name: '应用通过项', exact: true }).click();
+  const applyDialog2 = page.getByRole('dialog').filter({ hasText: '确认应用通过项到当前候选？' });
+  await expect(applyDialog2).toBeVisible();
+  await applyDialog2.getByRole('button', { name: '确认应用通过项', exact: true }).click();
+  await expect(page.getByText('已应用通过项：2 组、影响 2 条码').first()).toBeVisible();
+  expect(applyRequests).toBe(1);
+  expect(await revisionNow()).toBe(1);
+
+  // ── 场景 4：A 校验在途 → 移除文件 → 迟到 A 响应不复活；不可应用 ──
+  const releaseA2 = Promise.withResolvers<void>();
+  holdA = releaseA2.promise;
+  const beforeRemoval = validateRequests.length;
+  await page.getByRole('button', { name: '预览检查', exact: true }).click();
+  await expect.poll(() => validateRequests.length).toBe(beforeRemoval + 1);
+  expect(validateRequests[beforeRemoval]).toBe('R04-A-filled.xlsx');
+  await section.locator('.ant-upload-list-item-action').first().click();
+  await expect(invalidatedNotice).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  const a2Delivered = page.waitForResponse(
+    (response) => response.url().includes('fileName=R04-A-filled.xlsx') && response.request().method() === 'POST',
+  );
+  releaseA2.resolve();
+  await a2Delivered;
+  await expect(summary).toHaveCount(0);
+  // 旧结果不再绑定当前文件：摘要与“应用通过项”入口都不得出现/生效。
+  await expect(page.getByRole('button', { name: '应用通过项', exact: true })).toHaveCount(0);
+  expect(applyRequests).toBe(1);
+  expect(await revisionNow()).toBe(1);
+  await catalogShot(page, 'r04-template-validation-binding');
+});

@@ -41,6 +41,7 @@ export const batchCopy = {
   productRequired: '请选择商品',
   ownerLocked: '批次建档后所属货主不可修改',
   productLocked: '批次建档后所属商品不可修改',
+  lockedChanged: '货主或商品已由当前入口锁定，不能按草稿修改；请重新填写或放弃草稿。',
   productKeyword: '商品品名或规格',
   confirmDisable: '确认停用该批次？',
   confirmEnable: '确认启用该批次？',
