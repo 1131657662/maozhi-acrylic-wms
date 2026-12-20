@@ -1,5 +1,18 @@
 # 四端重建 / 第一里程碑
 
+## R1 正确性与业务闭环（2026-12-20 用户确认并补充；W0 规格落库完成，W1–W4 待执行；**不执行完整 L3/合并/推送/预览重建/业务库迁移**）
+
+> 基线 `master@35fb6f29`（四组统一 L3 R6 合并；迁移 128 文件/64 组/最新 064）；分支 `codex/review-rectification-r1`、独立 worktree `.local/r1-review-rectification-work`；P13-WX 工作区只读，不改其分支/065。派发合同与《本批理解》：`.local/review-rectification/22-R1-DISPATCH-CONTRACT.md`、`21-R1-BATCH-UNDERSTANDING.md`；W0 交付：`.local/review-rectification/26-R1-W0-DELIVERY.md`。生效决定：`DECISION_LOG` R1-01…R1-20；请求/桶契约：[REQUEST_LIMITS_SPEC.md](REQUEST_LIMITS_SPEC.md)。
+
+- **范围**：全部 P0（F01/F02）+ 全部 P1（F03–F12、F16–F18、F25–F27）+ R01–R04（先复现再判定）+ **SR01/SR02 纳入 R1-W2**；R2（F13–F15、F19–F24、F28–F30、R05、U-10 桌面布局与全站存量文案）不在 R1。R1 不改现有布局/体验，不新增路由/侧栏/权限点/角色/UI 库/字体，不自动改历史。
+- **迁移安排（W0 只读核对完成）**：**065 保留 P13-WX**；**066=F01**（盘点快照货主）、**067=F05**（结束行修订链）、**068=F07**（放宽零差额 CHECK）；R1 在 064 后注册 066/067/068（跳过 065 预留缺口），独立 up/down/再 up；P13-WX 后续合并时 065 插入 064 与 066 之间。P13-WX 不提前合并，R1 独立开发验证。详见 `.local/review-rectification/24-R1-W0-MIGRATION-AND-REGISTRATION-CHECK.md`。
+- **R1-W0（本提交，docs-only）**：规格/决策/验收回写、迁移编号与注册核对、P13-WX D3/065/共享实现只读核对、F16/F17 完整身份与请求体实测修订、错误/文案规范、W0 记录。未改产品/正式测试/迁移；未跑完整 test/E2E/L3。
+- **R1-W1（优先）**：F01（066）+ F02 实现与只读存量审计（`scripts/f01-owner-audit.sql`、`f02-effective-date-audit.sql`、`run-readonly-audit.mjs`；只读隔离库，不写库/不改历史）；更新 F02 旧断言 `inventory-booking-date.test.ts`；独立验证/评审。
+- **R1-W2**：F03–F10 + SR01/SR02（F05=067、F07=068；F03 无迁移；F09/F10 见 R1-06/R1-12）；B9/月单/计费/打印交叉回归；F01/F02/F10 为计费最终业务验收前置（U-09）。
+- **R1-W3**：F11/F12、F16/F17（`REQUEST_LIMITS_SPEC`：端点 192MiB/8MiB/10KiB 等、Web UTF-8 预检、`bucketGroups` 完整实际库存身份、10,000 桶生命周期、D3 兼容）、F18、R01–R04 先复现后修复；OpenAPI/契约同步。
+- **R1-W4**：F25/F26 全站三分结果/稳定码/统一呈现与文案合规；F27 导出范围说明与回读；覆盖打印/计费/导入/导出已合并模块。
+- **验证与收口**：只有定向 L0/L1/L2（`check:preflight`、`build`、定向 API/Web 单测、受影响 E2E、迁移演练、B9/计费/月单/打印核对、1440×960/1280×800 兼容）；禁止完整 `npm run test`/`test:e2e` 全量；证据 `.local/evidence/review-rectification/r1/`、台账 `.local/review-rectification/r1-test-ledger.md`；实现/验证/评审分离；最终候选含 closeout docs，**完整 L3、合并、推送、预览重建、业务库迁移、正式发布均待用户另行授权**。
+
 > **2026-12-17 合并与预览状态**：P20+P21 组合候选 `8a6fbf65` 经用户批准以 `--no-ff` 合并 master（merge **`1c05015c`**）并 push，master=origin/master；组合 L3 R2 通过（完整 test 1149/1149、E2E 主 717/717 + 目录 22/22、exit 0、无重试/无 flaky）；常驻预览已重建于 master `1c05015c`，库 `maozhi_preview_ee33f6c8441a55c0` 已应用迁移 061（历史 trips 柜号保持 NULL）；FL-05 关闭、FL-09/FL-20 保持 OPEN；P20/P21 用户验收仍待定；资料与配置组/系统管理组未启动；计费不做。
 >
 ## UI 一致性（UI-CONSISTENCY，2026-12-19 **用户确认方案；原 UI 部分 requirements 完成（t1 `c2cf894e`）、实现完成（`92a8315a` + `c43ab544`/`9f1b721d`/`fb77cf94`）、t10 @`fb77cf94` L2+aligned、t9 pass、t5 收口 `2216fa01`；UIC-3 同批增补（单号/柜号拆分搜索）requirements `80d9db3d`、实现 `22c55bc3`、独立验证 t13 @`22c55bc3` L2/视觉通过、独立评审 t14 @`22c55bc3` pass、t15 收口 docs；用户视觉验收通过（仅界面视觉）；`stock-details` 测试漂移已由 `c42e1ca2` 修复（13/13，非 L3）；FL-05 仍 OPEN；用户指示 L3 不再各组单独执行、待四组 L2 完成后统一；**当前 L3 未执行、未合并/推送、未授权整体/生产验收**）

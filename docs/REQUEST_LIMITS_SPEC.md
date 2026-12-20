@@ -1,0 +1,179 @@
+# 请求体上限与件重桶提交契约（R1-W0，生效）
+
+> 适用范围：R1（正确性与业务闭环，分支 `codex/review-rectification-r1`，基线 `master@35fb6f29`）。本规格由 R1-W0 依据用户 2026-12-19 的 U-03 与 2026-12-20 的补充要求制定，覆盖 F16（表单/契约允许的单据被请求体上限拒绝）与 F17（件重桶全生命周期、完整实际库存身份）。与旧技术底稿 `13-R1-P1-LISTS-CONTRACTS-RISKS.md` §3–§4 冲突处，以本规格与 `DECISION_LOG` R1-14/R1-15 为准；底稿保留为历史。**本规格不改变任何业务数量上限，不新增迁移，不改变确认/更正的事务、权限、幂等与库存口径。**
+
+## 1. 结论摘要
+
+1. **8MB 只是暂定，实测不成立**：原底稿的 `bucketSelections`/`bucketCounts` 只传 `[件重克, 件数]`，由服务端从计划行派生批号/等级。该方案在 R1 被**废弃**：它丢失实际库存的批号/等级身份，同件重不同批号/等级会碰撞，而且把计划行限制误当实际库存归属，不符合 P13-WX D3。
+2. **F17 采用分组完整身份载荷 `bucketGroups`**：每行显式提交 `{ batchId, grade, amounts: [[pieceWeightGrams, pieces], …] }` 列表；`batchId/grade/pieceWeightGrams` 共同构成完整实际库存身份，**不由计划行推导**。确认与更正均使用该形状（计量语义不同：确认是本次实发正件数；更正是对原确认桶键的绝对件数、未列出=0）。
+3. **真实合法最大请求体远大于 8MB**：按现行契约上限（50 行、单行 10,000 个实际桶、批号 UUID、等级 ≤32 字符、件重 ≤2,000,000 克、件数 ≤2,147,483,647）构造，含完整身份的最坏请求体——契约字段保守上界 **143,755,751 B（约 137.1 MiB；backend-c 独立复核在剔除 shipped 行非法 `notShippedReason` 并拉满车牌/柜号后为 143,663,495 B）**，更正同口径保守上界约 **143.6MB**；**满足行合计约束的合法最大构造**为确认 **141,163,345 B（134.62 MiB）**、更正 **140,013,462 B（133.53 MiB）**；等级为 32 个中文字符时约 **91.3 MiB**；共享同一批号/等级的常见分组形状在合法行合计下约 **8,176,645 B（7.798 MiB，仍距 8MiB 仅约 212KB，且独立身份形状远超 8MB）**。因此 `bucketCommand` 上限定为 **192 MiB（201,326,592 B）**，以覆盖合法最大载荷并留有余量（约 55MiB）。
+4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划最坏 3,543,016 B，入库最坏 7,518,830 B。出库计划上限从旧 256KiB 提升为 **8 MiB**；入库创建维持 **8 MiB**。原 256KiB/10KB 与“分批提交”口径被取代。
+5. **不采用分段传输、不新增暂存表、不降业务能力**：一次请求、一次确认/一次入账、失败完整回滚的现有事务语义不变。若评审要求把 `bucketCommand` 压回 ≤8MB，则必须另行批准分段/暂存设计并保持整单一次确认、一次入账、失败完整回滚；R1 不得自行降上限。
+6. **D3 兼容**：计划行明确指定批号/等级时该维度精确限制；未指定时该维度通配，允许选择符合其余条件的实际库存（不是只选未分批/未分级）。R1 在共享 API/Web/契约中的确认、更正、候选与选择器必须按此实现，服务端始终以实际库存桶键校验；不要求 P13-WX/小程序回退 D3，不修改 P13-WX 的 065。
+
+## 2. 请求上限分类与端点表（单一事实源）
+
+`packages/contracts/src/request-limits.ts` 为唯一常量与路径判定来源（Web/API 共用，不允许各自复制数值）。
+
+```ts
+export const JSON_BODY_BYTES = {
+  normal: 10 * 1024,
+  plan: 8 * 1024 * 1024,
+  inboundCreate: 8 * 1024 * 1024,
+  bucketCommand: 192 * 1024 * 1024,
+  workList: 256 * 1024,
+  bulk: 256 * 1024,
+  exports: 6 * 1024 * 1024,
+  stockPeek: 256 * 1024,
+} as const;
+```
+
+`jsonBodyLimitClass(method, path)` / `jsonBodyLimitBytes(method, path)` 按“去掉 `/api/v1` 前缀后的路径”显式白名单，方法不匹配或未列路径一律 `normal`：
+
+| 方法与路径（`/api/v1` 之后） | class | 字节上限 | 说明 |
+|---|---|---:|---|
+| `POST /inbound` | `inboundCreate` | 8,388,608 | 50 行 × 10,000 件件重 + 备注 + 自定义字段 |
+| `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan` | `plan` | 8,388,608 | 50 行计划（含备注/自定义字段）；旧 256KiB 不足 |
+| `POST /outbound/{id}/confirm`、`POST /outbound/{id}/shipments` | `bucketCommand` | 201,326,592 | 确认实发（D3 完整身份桶） |
+| `POST /inbound/{id}/corrections`、`POST /outbound/{id}/corrections` | `bucketCommand` | 201,326,592 | 更正（完整身份桶绝对件数） |
+| `POST /outbound/{id}/work-sessions`、`…/items`、`…/items/{itemId}/replace`、`…/save` | `workList` | 262,144 | P13-WX D3 作业项/整单保存兼容；200 个含桶 add 操作最坏 170,230 B |
+| `POST /outbound/{id}/scan-records/batch`；`POST /{master,master-data}/options/legacy/{preview,apply}` 四条 | `bulk` | 262,144 | 保留 P23-24 / 既有 256KB 口径 |
+| `POST /web/exports` | `exports` | 6,291,456 | 保留原值 |
+| `POST /stock/peek` | `stockPeek` | 262,144 | 保留 `STOCK_PEEK_BODY_LIMIT_BYTES` 原值 |
+| 其他任何路径（含未知路由、`/outbound/{id}/complete`、`/short-close`、`/confirm` 以外的写路由） | `normal` | 10,240 | **未知路由绝不自动放大** |
+
+- `app.ts` 不再用零散 `app.post([...])` 设 `res.locals.bulkJson` 作为上限来源；统一调用 `jsonBodyLimitBytes(req.method, req.path)`。非 JSON/文件上传（目录原始字节上传、模板 `File`/`FormData`）不经过该 JSON 上限，保持各自既有文件上限。
+- `payloadTooLargeMessage(limitClass, actualBytes?, limitBytes?)` 与 `PAYLOAD_TOO_LARGE_MESSAGE` 同源导出；新文案见 §5。
+- 真实 HTTP 边界与纯 helper 断言都必须覆盖：每个 class 的边界、未知路由保持 10KiB、超额拒绝前后数据库/库存/流水/幂等零写入。
+
+## 3. 输入自定义字段的定界（闭合 size proof）
+
+现行 `customFieldsInputSchema` 是无键数/长度上界的 `z.record`，服务层只按当前启用的字段定义校验（未知键拒绝、文本 ≤500 字符）。为使任何端点上限都是有限、可证明的上界，R1 在**请求契约**上增加输入上界（只约束新请求，不改已存数据、不回填、不截断历史值）：
+
+```ts
+export const CUSTOM_FIELDS_INPUT_LIMITS = {
+  maxKeys: 200,
+  maxSerializedBytes: 64 * 1024, // JSON.stringify(customFields) 的 UTF-8 字节数
+  keyPattern: /^[a-z][a-z0-9_]{1,39}$/, // 与字段定义键 CUSTOM_FIELD_KEY_PATTERN 一致
+  maxTextLength: 500, // 与 CUSTOM_FIELD_VALUE_TEXT_MAX 一致
+} as const;
+```
+
+- 每个对象（单据表头、每条明细行）的 `customFields` 值单独满足：键数 ≤200；序列化 UTF-8 字节 ≤65,536；键匹配既有定义键格式；字符串值 ≤500 个 UTF-16 码元；数字为有限值；布尔为标准布尔。服务端仍按启用的字段定义做必填/停用/类型/选项校验，未知键仍拒绝。
+- 超限为明确未提交的 422/413 业务错误（中文提示，不带技术词），零写入；不得静默截断或丢弃字段。
+- 证明：单对象上界 65,536 B；51 个对象（表头 + 50 行）最多 3,342,336 B。
+
+## 4. F17 完整实际库存身份与 `bucketGroups`
+
+### 4.1 身份定义（不得省略、不得由计划行推导）
+
+实际库存桶身份 = 仓库 + 货主 + 商品 UUID + **实际 `batchId`（可空）** + **实际 `grade`（可空）** + **具体单件重量 `pieceWeightGrams`（整数克）**（`stock_buckets` 实桶 `is_shadow=0`）。同一订单行内仓库/货主/商品由行/单头固定，因此请求中每个桶必须带齐 `(batchId, grade, pieceWeightGrams)` 三项及数量。
+
+- 批号与等级是**实际库存桶自己的归属**；出库计划行的批号/等级只是限制条件，不得复制到实际桶或用来替代实际身份。
+- 实际桶数据不变量：`batchId=null` 时 `grade` 必须为 `null`（无批号=无等级）。即使 P13-WX 的 065 允许出库**计划行**仅指定等级，实际库存桶仍不允许“无批号有等级”。
+- 批号以 UUID 传输只作内部键；界面显示批号文本（`batchNo`，来自批次表），不显示 UUID。批号缺失的旧桶显示“批号缺失/未分批”，不伪造。
+
+### 4.2 规范载荷（确认与更正共用形状）
+
+```ts
+export const PIECE_WEIGHT_BUCKETS_MAX_PER_LINE = 10_000; // 与 LINE_MEASURE_LIMITS.pieceWeightsMax 对齐
+export const bucketAmountSchema = z.tuple([
+  pieceWeightGramsSchema, // 100 克整数倍，>0，≤2,000,000
+  z.number().int().nonnegative().max(2_147_483_647),
+]);
+export const bucketGroupSchema = z.strictObject({
+  batchId: z.uuid().nullable(), // 实际桶批号；null=未分批
+  grade: lineGradeSchema.nullable(), // 实际桶等级；null=未分级
+  amounts: z.array(bucketAmountSchema).min(1).max(10_000), // [具体件重克, 件数]
+});
+```
+
+- **出库确认** `confirmOutboundSchema`（及 `shipmentInputSchema` 继承）每行新增可选 `bucketGroups: z.array(bucketGroupSchema).min(1).max(10_000)`；共享基础 `bucketAmountSchema` 的件数 schema 为 `nonnegative`（更正允许 0），**确认侧必须额外拒绝 0 件条目**（每桶 `pieces` 必须为正整数，本次实发）。
+- **数量更正** `correctionInputSchema.lines[]` 每行新增可选 `bucketGroups: z.array(bucketGroupSchema).min(1).max(10_000)`；`pieces` 是该原桶键的**更正后绝对件数**，允许 0。
+- **整行不变量（契约/共享 refine + 服务端双重校验，不能只靠单条 amounts schema）**：组数 ≤10,000，且所有组 `amounts` 扁平后总桶数 ≤10,000（10,001 拒绝）；确认侧所有条目件数 >0；同一行内 `(batchId, grade, pieceWeightGrams)` 必须唯一（重复 → 422 `BUCKET_KEY_INVALID`）；同一 `(batchId, grade)` 不得拆成多个 `bucketGroups` 组（跨 amount 约束 → 422；按扁平完整键做唯一性兜底，防止重复身份/合计数绕过）；`grade` 去首尾空白后空串按 `null`；`batchId=null` 且非空 `grade` → 422（`BUCKET_GRADE_REQUIRES_BATCH`/`BUCKET_SCOPE_MISMATCH`，沿用现有稳定码并纳入错误映射）。
+- **旧兼容** `buckets: [{batchId, grade, pieceWeightGrams, pieces}]` 保留，每行最多 **200**（`OUTBOUND_MAX_BUCKETS_PER_LINE=200`），仅供旧请求/旧客户端/幂等重放兼容；**不是业务能力上限**。同一行 `buckets` 与 `bucketGroups` 同时出现 → 422；件重行有实发/更正数量时两者都无 → 422（确认 `BUCKET_REQUIRED`；更正沿用原字段校验）；`not_shipped`/零实发行、按包/吨行带任一 → 422（`BUCKET_QUANTITY_MISMATCH`/`BUCKET_NOT_ALLOWED`）。按 `buckets` 语义：确认 `pieces>0`；更正允许 `pieces≥0` 全量绝对件数，未列出的原桶键按 0（**不改为“未列出=不变”**）。
+- **Web 只发 `bucketGroups`**，不再把旧对象数组作为产品路径；旧对象 200 只作兼容测试/重放。`bucketSelections`/`bucketCounts`（仅传 `[克,件数]`、由计划行派生批号/等级）为**已废弃底稿方案，不实现**。
+- 请求形态改变只影响运输编码；幂等键/正文指纹仍由服务端对规范化后的请求计算，旧对象重放仍返回原结果；不引入新表/列/迁移。
+
+### 4.3 服务端校验（唯一权威在 Web 确认/更正事务）
+
+**出库确认（`POST /outbound/{id}/confirm` 与 `/shipments` 同一命令）**
+
+1. 契约解析与 §4.2 结构校验（键唯一、二选一、数量非负/正、合计上限）。
+2. 服务端读取行元数据：仓库/货主/商品 UUID、计量模式、计划限制 `(planBatchId, planGrade)`；**实际桶身份只能来自请求的 `bucketGroups` 并经数据库匹配校验**，不得用 `planBatchId/planGrade` 回填实际桶。
+3. D3 限制校验：`planBatchId` 非空时要求实际 `batchId === planBatchId`；`planGrade` 非空时要求实际 `grade === planGrade`；计划维度为空表示不限（可为任意实际批号/等级，包括未分批/未分级）；实际桶自身仍满足“无批号=无等级”。
+4. 同一事务内对每个实际桶键按“单据仓库 + 货主 + 行商品 UUID + 实际 batchId + 实际 grade + 件重、`is_shadow=0`”加锁重验：桶必须存在且可用件数足额（不足 409 `INSUFFICIENT_BUCKET_STOCK`；候选过期/键不存在同类 409，输入保留）；校验 `Σ pieces = actualPackages`、`Σ pieces×grams = actualWeightGrams`；行级 `planned` 不参与实际桶身份推导。
+5. 扣减只按通过校验的完整实际桶键写桶流水并回原桶；包/吨聚合层与既有行级口径不变；任一行/任一桶失败整笔回滚（零写入）。`lineDisposition='not_shipped'`/未发行不得带桶。
+
+**更正（`POST /{inbound|outbound}/{id}/corrections`）**
+
+1. 契约解析同上。件重行必须提交 `bucketGroups` 或旧 `buckets`（二选一）；按包/吨行禁止；理由等现有约束不变。
+2. 可更正桶键集合 = 该行**原确认形成的实际桶键**（出库按所选发货批次/发货行的原桶状态；入库按原确认写入的实际桶，其批号/等级来自原入库行/确认时写入的桶，而非当前主档或计划行）。`bucketGroups` 的完整身份必须逐项命中该集合；不存在、换桶、加桶、改件重/批号/等级 → 422 `CORRECTION_BUCKET_INVALID`（或既有稳定码），零写入。
+3. 绝对件数语义：命中的原桶键按提交件数作为 after；**未列出的原确认桶键按 0 件**；前后差额生成桶流水与 046 桶证据（`delta=0` 键不写流水/046），行级 `packages/weightGrams` 必须等于提交桶件数汇总；逐桶可相互抵消为净零行，按 F07（R1-10）保留行级汇总证据与完整追溯链。
+4. 后续更正/连续链以当前有效桶状态为 before；撤销仍由服务端按有效桶/原桶键反向，不依赖客户端桶列表。关账/日期/权限/幂等/审计守卫全部保留。
+
+**候选与读模型**
+
+- `GET /outbound/{id}/bucket-options`：按单据仓库/货主/商品返回 `is_shadow=0 AND pieces>0` 的全部实桶；D3 过滤（明确维度精确、未指定通配）；每个候选桶返回**自己的** `batchId/batchNo/grade/pieceWeightGrams/pieces/weightGrams` 与稳定 `id`（含行 + 实际完整桶键，跨批同重不碰撞）；行级 `batchId/batchNo/grade` 仍表示计划限制，不得当作候选桶身份。返回全部候选，不截断。
+- 更正摘要/记录/发货记录返回实际桶身份与业务批号 `batchNo`；不得回显 UUID 给用户。
+- R1 在 master 基线独立实现上述 D3 共享口径（确认、更正、候选、Web 选择器），与 P13-WX 的 `P13WX-3/10/11/12` 同义；后续合并只做语义等价整合，不回退任一方。
+
+### 4.4 Web 交互与性能（不降能力）
+
+- 出库确认选择器 `bucket-picker`：每个候选桶一行/一格，显示实际批号、等级、具体单件重量、可用件数；表单键与合计使用稳定完整桶键（`bucket.id` 或等价完整键），不得只用 `pieceWeightGrams`。提交取每个候选桶自己的 `batchId/grade/pieceWeightGrams` 组成 `bucketGroups`。
+- 更正页桶表格：行键与输入键使用完整实际桶键（如 `JSON.stringify([batchId, grade, pieceWeightGrams])`），不得只用件重；显示实际批号（无批“未分批”、缺批号“批号缺失”）、等级（无级“未分级”）；所有原桶可定位、可填 0、可置零。大桶数（至 10,000 桶/行）使用分页或虚拟表格，显示总桶数并可定位全部桶，不截断数据、不丢输入、不冻结页面；提交仍为全量绝对件数（含 0/未列出=0 语义）。不新增路由/权限点/UI 库。
+- 既有页面布局、密度、操作次序与反馈方式不得因本项回退（R2 全站布局另行治理）。
+
+## 5. 413、Web 预检与错误/文案
+
+- **Web 预检**：`apps/web/src/api/client.ts` 的 `request()` 在 `fetch` 前，对“字符串 body + JSON Content-Type”用 `TextEncoder` 按实际 UTF-8 字节数比较 `jsonBodyLimitBytes(method, '/api/v1'+path)`；File/FormData/二进制上传跳过。超限不调用 `fetch`、不进入 `onSuccess`、不清草稿/表单、不生成或消耗新的提交幂等键（`useSubmissionKey` 在请求层之前不换 key）；输入与焦点保留，用户可删减后重提。直接调用 `request` 的打印/计费/导入等 JSON 写请求同样受保护。
+- **服务端 413**：`code='PAYLOAD_TOO_LARGE'`（目录文件保留 `CATALOG_FILE_TOO_LARGE`）；HTTP 413；`message` 使用统一业务文案。旧文案“提交内容过大，请分批提交”**已废弃**（本方案无分批流程，禁止误导）。R1 新文案（F25/F26 统一呈现同源使用）：
+
+  > **本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。**
+
+  预检与服务端同一句；如能可靠拿到实际/上限数字可另作辅助说明，拿不到不猜、不显示技术字段。413 与预检属于“明确未提交”，不得显示为“结果未知/可能已保存”。
+- Web 客户端 `ApiError` 必须保留服务端顶层 `code`（`body.code`）；413/预检映射到同一稳定业务码与呈现。F25/F26 的三分结果、稳定码、未知结果引导与文案白名单在 R1-18 统一定义，本规格的 413/预检文案是其中一部分。
+- 413 发生在路由/事务之前：不写业务表、不写库存/流水、不产生幂等记录或审计失败尝试；验收断言拒绝前后计数/指纹一致。
+
+## 6. 合法最大请求体 size proof（可复算）
+
+测量脚本：`.local/review-rectification/r1-w0/size-proof.mjs`（只读本地构造，`JSON.stringify` 后 `Buffer.byteLength(...,'utf8')`）；输出 `.local/review-rectification/r1-w0/size-proof-output.txt`，`master@35fb6f29` + W0 拟定契约上限，2026-12-20 实测：
+
+| 载荷（合法上限构造） | 实测字节 | 约 | 上限 | 结论 |
+|---|---:|---:|---:|---|
+| 出库计划 50 行：行备注 500 控制字符（转义 6B/码元）、合同号 80 控制字符、每对象 `customFields` 64KiB | 3,543,016 | 3.38 MiB | plan 8 MiB | 通过，余量 4.8 MiB |
+| 入库创建 50 行 × 10,000 件（件重 2,000,000）× 7 位 + 行备注最坏转义 + 51×64KiB `customFields` | 7,518,830 | 7.17 MiB | inboundCreate 8 MiB | 通过，余量约 0.85 MiB |
+| 确认 1 行 × 10,000 桶：每桶独立 UUID + 等级 32 控制字符 + 件重 7 位 + 件数 10 位 | 2,876,586 | 2.74 MiB | — | 单行 |
+| 确认 50 行 × 10,000 桶，独立批号/等级，等级 32 控制字符（**契约字段保守上界**；backend-c 剔除 shipped 非法字段后 143,663,495） | 143,755,751 | 137.10 MiB | bucketCommand 192 MiB | 通过，余量约 55 MiB |
+| 确认 50 行 × 10,000 桶，独立批号/等级，**满足行合计约束的合法最大构造**（backend-c 独立复核） | 141,163,345 | 134.62 MiB | bucketCommand 192 MiB | 通过 |
+| 确认 50 行 × 10,000 桶，独立批号/等级，等级 32 中文字符（现实最坏） | 95,755,751 | 91.32 MiB | bucketCommand 192 MiB | 通过 |
+| 确认 50 行 × 10,000 桶，同一批号/等级分组、32 中文字符、**合法行合计**（backend-c 独立复核） | 8,176,645 | 7.798 MiB | bucketCommand 192 MiB | 距 8MiB 仅约 212KB；**不能覆盖独立批号/等级形状** |
+| 更正 50 行 × 10,000 桶，独立批号/等级，等级 32 控制字符（保守上界；合法构造 140,013,462） | 143,594,501 | 136.94 MiB | bucketCommand 192 MiB | 通过 |
+| 旧对象 `buckets` 50 行 × 200（UUID + 32 控制字符等级 + 10 位件数） | 3,322,493 | 3.17 MiB | bucketCommand 192 MiB | 保留兼容 |
+| work-list 整单保存 200 个含 D3 完整桶的 add 操作 | 170,230 | 166.2 KiB | workList 256 KiB | 通过（现行 normal 10KiB 会 413） |
+
+推导要点：
+
+- JSON 字符串最坏转义为 6 字节/UTF-16 码元（如 `\u0001`）；UUID 固定 36 ASCII；等级 `max(32)` 最坏 192 字节；件重 ≤2,000,000（7 位）；件数 ≤2,147,483,647（10 位）；`bucketGroups` 每桶独立分组时对象/键名/引号/逗号开销 32 字节量级，故每桶约 287 字节，10,000 桶/行 ≈2.87MB，50 行 ≈143.8MB。
+- 自定义字段：每对象 65,536B × 51 = 3,342,336B；入库主体 50×10,000×8B（`2000000,`）=4,000,000B + 结构/备注 ≈0.18MB；合计 7.52MB。出库计划主体仅备注/字段，合计 3.54MB。
+- 旧底稿的 5.45MB/50×10,000 基于仅 `[克,件数]` 且假设较短件数/空批号等级，既不是完整身份也不是可证明最大值；已废弃。初版 W0 脚本曾把共享分组每桶件数取 10 位构造出 10.27MiB，该构造违反行合计约束，已由 backend-c 独立复核纠正为合法 7.798MiB；独立身份形状与合法最大 134.62MiB 的结论不变。复算脚本 `.local/review-rectification/r1-w0/backend-c-size-crosscheck.mjs` 与报告 `backend-c-f16-f17-size-review.md` 一并留档。
+- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法最大 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），其余保持 normal/既定分类，不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
+- 若提高自定义字段单对象上界、或要求旧对象形状也支持 10,000、或未来 065 合并后新增桶维度，必须重做本表并更新上限；任何合法载荷超过上限时停下报告（U-03 第 7 条），不得静默降能力。
+
+## 7. 全生命周期验收矩阵
+
+1. **入库**：199/200/201/10,000 种不同件重（含重复重量）建单/确认成功；50 行 × 10,000 件请求体在上限内可提交；桶层/流水/摘要完整；入库更正/撤销/查询沿用既有链路。
+2. **出库 D3 选择/提交/确认**：计划未限制批号/等级时可跨批号、跨等级选择实际库存；仅限制批号/仅限制等级/两者都限制时精确过滤；同件重不同批号或等级各自独立显示、选择、提交、确认并扣到各自实际桶，互不串桶；计划行批号/等级与实际桶不同且计划未限制时成功，且流水归实际桶。
+3. **更正/撤销**：对上述实际桶做更正、置零、连续更正、撤销、再更正；同件重不同批/级只改目标桶；未列出原桶=0 语义保持；净零逐桶更正按 R1-10 保存行级汇总与完整证据链；撤销由服务端按原/有效桶反向，不依赖客户端桶列表。
+4. **容量**：确认与更正 `bucketGroups` 199/200/201/10,000/10,001（前五档中前四通过、10,001 拒绝）；旧 `buckets` 200 通过、201 拒绝并明确为旧形状限制；同一行同时传两种形状 422；重复/不存在/换桶/加桶/改批级/合计不符 422 且零写入；50 行 × 10,000 桶（功能上至少单行 10,000 + 多行/字节构造，按测试预算记录边界）一次请求一次入账、失败完整回滚。
+5. **请求边界**：各 class 上限/临界/超限 HTTP 与 Web 预检（UTF-8 中文/控制字符/自定义字段/长备注）；超限不发请求、保留草稿与 key、无写入；normal 路由仍 10KiB；work-list 含桶 200 操作通过。
+6. **UI**：10,000 桶表格分页/虚拟可定位全部、不丢输入、不截断；批号/等级/件重显示正确，不显示 UUID；1440/1280 既有布局不回退。
+7. **兼容回归**：P13-WX D3 规则/字段（`workListItemInputSchema.bucket`、`bucket-options` 实际桶、更正 `batchNo`）语义一致；B9 打印/计费/月单只读回归不受写链影响；旧对象桶幂等重放通过。
+8. **证据与边界**：只跑定向 API/Web/受影响 E2E/迁移演练（本项无迁移）；不跑完整 `npm test`/E2E/L3；规格/契约/OpenAPI 同步；`git diff --check` 通过。
+
+## 8. 明确不做 / 风险
+
+- 不做分段上传、不做暂存表/草稿服务端持久化、不新增路由/权限点、不改确认/更正事务边界、不改业务上限（50 行/单行 10,000 件/每行 10,000 实际桶）、不降低 D3、不修改 P13-WX 分支/工作区/065。
+- 192MiB 的 `bucketCommand` 只在四个业务写路由生效；其余保持 normal 10KiB。当前 Express JSON 解析位于鉴权中间件之前，超大请求的内存/CPU 成本是保留业务能力的代价；R1 不通过降上限规避。若后续安全评审要求压低，应与用户确认分段/暂存方案（仍须整单一次确认、一次入账、失败完整回滚）。压测若显示无法接受，按 U-03 第 7 条停下报告，不自行改上限。
+- 大桶数响应（bucket-options/更正摘要）本就不受请求体上限约束，但 Web 必须分页/虚拟化处理，避免 10,000 行 DOM 导致页面冻结。
+- 旧对象形状上限 200 不作为业务能力验收；产品能力一律以 `bucketGroups` 10,000 验收。
