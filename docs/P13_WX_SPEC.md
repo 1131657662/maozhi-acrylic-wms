@@ -496,3 +496,9 @@
 - 不改 Web/PDA/API 契约/迁移/四组候选；预计无需 API/迁移变更；如需改契约/后端先停下报告并按用户要求更新合同。保留迁移 065；不改 4336 验收库已有订单/作业/用户数据；02 空 session/空趟及审计保留并继续标注；不 reset/不停服；验证写链使用隔离临时库；保护 AppID/本地配置。
 - 验收：`check:preflight`、`build`、定向小程序/API 测试、隔离真实后端（F-R6-02 写链/历史/库存流水不变）、独立复核原 probe 场景与新增测试；受影响 E2E 按真实 impact-map（`apps/miniapp/` 无 Playwright E2E → 无；不把历史通过/环境启动失败计本轮通过；避开四组重负载）；不启动完整 test/完整 E2E/L3、阶段2、合并、推送、上传、发布、预览重建、业务库迁移。D6 真机/真实微信联调与 B9 文件接口继续分别列边界。
 - 新 SHA 交付逐项关闭证据、原始测试数字、独立复核结论及可直接操作的验收环境，再交用户实际操作验收。
+
+### 12.8.4 R6.1 实施/验证结果（2026-12-20，待用户实际操作验收）
+
+- **新代码**：`d265d21a`（父 `89938c38`；12 files 全 `apps/miniapp/**`；未改 API/契约/Web/PDA/迁移/四组/065）。F-R6-01/F-R6-02 已关闭；R6 已通过界面证据/逐件/聚合/历史保持。
+- 独立功能 verifier **PASS**（`.local/evidence/p13-wx/r6.1-verify-report.md`）：F-R6-01 三入口 28/28；F-R6-02 隔离真实后端 A–J 全 PASS；preflight0、build0、miniapp **203/203**、定向 API **16/16**、文案 hardHits0/softCore0；4336/验收库 pre/post 一致、02 空会话保留。独立复核 fix-reviewer **PASS**（`.local/evidence/p13-wx/r6.1-review-report.md`）：F-R6-01/F-R6-02 CLOSED，must-fix 0；navigation 45/45、recovery 21/21；残余 L-01…L-05 为 low/信息级（详见 `P13_WX_ACCEPTANCE` §14.1）。
+- 验收副本已 sync 最终代码（582 非本地配置源文件一致；保留 AppID/urlConfig/auto.device/API base 4336）；受影响 E2E 无（`apps/miniapp` impact-map）；未跑完整 test/E2E/L3；未合并/推送/上传/发布/预览重建/业务库迁移；D6/B9 分别列。待用户实际操作验收核心六视图；阶段2 仍待核心验收后确认。

@@ -1771,3 +1771,8 @@ B4d 出库手工实发
 - 依据 `.local/evidence/p13-wx-advice/r6-review/review.md`：F-R6-01（三来源进入本行记录忽略来源会话/原趟/车号，同车换趟可自动绑定新趟）与 F-R6-02（saveWorkList 超时后并发撤回被快照冲突挡住原键重放；全部被他人撤回被误报已保存）。
 - 合同：`P13_WX_SPEC` §12.8、`P13_WX_ACCEPTANCE` §14 WX-12、`DECISION_LOG` P13WX-19、`TEAM_TEST_GOVERNANCE` §31.10。仅六核心最小修复；R6 界面/逐件/聚合/历史保留；不改 API/契约/迁移/四组/Web/PDA/065；不改 4336/DB 已有数据、02 空会话/审计保留、验证写链用隔离库。
 - 验收：preflight/build/定向小程序+API/必要隔离真实后端/独立复核；受影响 E2E 按真实映射；不启动完整 test/E2E/L3/阶段2/合并/推送/上传/发布/预览重建/业务库迁移。D6/B9 分别列。完成后新 SHA 交用户实际操作验收。
+### P13-WX R6.1 完成（2026-12-20，待用户实际操作验收）
+
+- 代码 `d265d21a`（12 files 全 apps/miniapp；父 docs 合同 `89938c38`）；F-R6-01/F-R6-02 CLOSED；R6 已通过界面/逐件/聚合/历史保留；未改 API/契约/Web/PDA/迁移/四组/065。
+- 独立功能 verifier PASS（`r6.1-verify-report.md`）：F-R6-01 28/28；F-R6-02 隔离真实后端 A–J 全 PASS；preflight0/build0；miniapp **203/203**；定向 API **16/16**；文案 hardHits0/softCore0。独立复核 reviewer PASS（`r6.1-review-report.md`）：45/45 navigation、21/21 recovery；F-R6-01/F-R6-02 CLOSED，must-fix 0；残余 L-01…L-05 low/信息级。
+- 验收环境：4336 PID5352 health200、验收库 pre/post 一致（02 空会话/空趟/审计保留未回滚）；验收副本 sync 后 582 文件一致、DevTools 已 refresh；受影响 E2E 无；未跑完整 test/E2E/L3；未合并/推送/上传/发布/预览重建/业务库迁移；D6/B9 分别列。**等待用户实际操作验收核心六视图；阶段2 需用户验收后确认。**

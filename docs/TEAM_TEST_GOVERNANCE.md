@@ -1071,3 +1071,8 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - **F-R6-01**：scan/manual/bucket → line-record 统一携带并核对来源 `sessionId/tripId/tripNo/tripVehicleNo`；来源会话关闭/最新会话变化/无活动趟/换趟/换车/无法核对时保留来源上下文、提示核对、禁止任何写新趟；未经显式二次确认不得绑定新现场，取消全保留，确认清旧输入；无来源详情入口原行为；reload/onShow 不静默改绑；三入口+取消/确认测试。
 - **F-R6-02**：saveWorkList 超时后 verify/retry 均以原账号/key/body(version+operations)/guard 调 replay-first；权威成功清原 pending；409 版本拒绝（原未执行）提示原保存未执行/目标或清单被其他操作更新，不误报已保存；同键异正文 conflict 保留；原趟变化 tripGuardEvidence+统一二次确认；持续超时/500 unconfirmed 保留；不得清缓存/删 pending/换 key/改正文/自动重算覆盖；历史/原操作人时间/库存流水/单条 revoke/replace 语义保持。
 - 边界：不改 API/契约/Web/PDA/迁移/四组/065；不改 4336/DB 已有数据、不 reset、02 空会话/审计保留；验证写链隔离库；preflight/build/定向 API+小程序/独立复核；受影响 E2E 按真实映射；不启动完整 test/E2E/L3、阶段2、合并、推送、上传、发布、预览重建、业务库迁移；D6/B9 分别列。
+#### 31.10.1 R6.1 完成状态（2026-12-20，待用户实际操作验收）
+
+- 代码 `d265d21a`（父 `89938c38`；12 files 全 `apps/miniapp/**`；未改 API/契约/Web/PDA/迁移/四组/065）；F-R6-01（三入口来源身份/原趟/车号核对、禁止静默绑定新趟）与 F-R6-02（saveWorkList 超时后 verify/retry 原 key replay-first 权威恢复）均 CLOSED；R6 界面/逐件/聚合/历史保留。
+- 验证数字：preflight 0；build 0；miniapp **203/203**；定向 API **16/16**；文案 hardHits0/softCore0；独立功能 fix-verifier PASS（F-R6-01 28/28；F-R6-02 隔离真实后端 A–J 全 PASS）；独立复核 fix-reviewer PASS（navigation 45/45、recovery 21/21；must-fix 0；残余 L-01…L-05 low/信息级，详见 ACCEPTANCE §14.1）；R6 compare-manifest 51/51 未改。
+- 数据/边界：4336 PID5352 health200，验收库 pre/post 一致（6单/27行/5作业次/6项/12事件/20桶/0流水/2发货/7趟/54日志；02 空会话/空趟/审计保留未回滚）；验收副本 sync 最终代码 582 文件一致（保留 AppID/auto.device/4336）；受影响 E2E 无（apps/miniapp 无 Playwright E2E）；未跑完整 test/E2E/L3、未合并/推送/上传/发布/预览重建/业务库迁移；D6/B9 分别列；待用户实际操作验收六核心；阶段2 后置。
