@@ -140,10 +140,10 @@ test('界面不出现内部编码/供应商/模拟登录文案，文件能力明
   }
   const docsJs = read('pages/docs/index.js');
   const docsWxml = read('pages/docs/index.wxml');
-  assert.equal(docsWxml.includes('文件预览 / 转发（暂不可用）'), true);
+  // P13-WX S2：B9 文件接口仍阻塞。单据页不再展示文件/排期占位卡片或假按钮；交付清单单列 B9。
+  assert.equal(docsWxml.includes('文件预览 / 转发（暂不可用）'), false);
+  assert.equal(/file-card|B9|明细 Excel|单据 PDF|文件预览|排期|暂不可用/.test(docsWxml), false);
   assert.equal(/openDocument|shareFileMessage|downloadFile|saveFile/.test(docsJs), false);
-  const fileCard = docsWxml.slice(docsWxml.indexOf('file-card'));
-  assert.equal(/van-button|bindtap|bind:click/.test(fileCard), false);
   assert.equal(/jsPDF|xlsx|exceljs|writeFile|FileSystemManager/i.test(productFiles.map(read).join('\n')), false);
 });
 

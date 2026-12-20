@@ -63,6 +63,13 @@ export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Pr
     parts.sql += ' AND b.piece_weight_grams=?';
     parts.values.push(query.pieceWeightGrams);
   }
+  if (query.hasStock === '1') parts.sql += ' AND b.pieces>0';
+  if (query.label) {
+    // 按标签找货：批号/等级单框，忽略大小写包含匹配（与小程序综合搜索同口径）。
+    const pattern = contains(query.label.toLowerCase());
+    parts.sql += " AND (LOWER(COALESCE(pb.batch_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(b.grade,'')) LIKE ? ESCAPE '!')";
+    parts.values.push(pattern, pattern);
+  }
   ownerScopeFilter(parts, 'b.owner_code', owners);
   return parts;
 }

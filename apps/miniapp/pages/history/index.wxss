@@ -1,19 +1,221 @@
-.result-line {
-  padding: 0 8rpx 12rpx;
+.history-page {
+  padding-bottom: calc(20px + constant(safe-area-inset-bottom));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.history-head {
+  margin-bottom: var(--space-card);
+}
+
+.history-title {
+  font-size: var(--font-display);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  line-height: var(--line-tight);
+}
+
+.history-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.history-stat {
+  font-size: var(--font-desc);
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.history-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  margin: -12px -6px;
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+.history-empty {
+  text-align: center;
+}
+
+.history-empty-tip {
+  margin-bottom: var(--space-4);
+}
+
+.history-result {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+/* —— 日期分组 —— */
+.history-day {
+  margin-bottom: var(--space-2);
+}
+
+.history-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-2) var(--space-3);
+}
+
+.history-day-label {
+  font-size: var(--font-body);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  line-height: 1.35;
+}
+
+.history-day-count {
+  font-size: var(--font-small);
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+/* —— 单/趟 分组卡 —— */
+.history-group {
+  padding: 0;
+  overflow: hidden;
+  margin-bottom: var(--space-card);
+}
+
+.history-group-head {
+  padding: 10px var(--space-card-inner) 8px;
+  background: var(--color-info-soft);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+}
+
+.history-group-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.history-order {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  line-height: 1.35;
+}
+
+.history-group-sub {
+  margin-top: 2px;
+  font-size: var(--font-desc);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+/* —— 紧凑时间线 —— */
+.history-timeline {
+  padding: 2px var(--space-card-inner) 0;
 }
 
 .history-item {
-  padding: 12rpx 0;
-  border-bottom: 1rpx solid var(--color-border);
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  padding: 8px 0;
 }
 
-.history-item:last-child {
-  border-bottom: none;
+.history-item + .history-item {
+  border-top: var(--border-width) solid var(--color-border-soft);
 }
 
-.review-box {
-  margin-top: 8rpx;
-  padding: 8rpx 12rpx;
+.history-rail {
+  flex: none;
+  width: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding-top: 1px;
+}
+
+.history-time {
+  font-size: var(--font-small);
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-dot {
+  width: 6px;
+  height: 6px;
+  margin-right: 1px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.history-item-body {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--space-4);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.history-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.history-item-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.history-item-line {
+  margin-top: 2px;
+  font-size: var(--font-desc);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.history-item-meta {
+  margin-top: 2px;
+  font-size: var(--font-small);
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.history-review {
+  margin-top: 6px;
+  padding: 6px 8px;
   background: var(--color-warning-soft);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-control);
+}
+
+.history-review-title {
+  font-size: var(--font-small);
+  font-weight: var(--weight-semibold);
+  color: var(--color-warning);
+  line-height: 1.45;
+}
+
+.history-review-line {
+  font-size: var(--font-desc);
+  color: var(--color-warning);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.history-group-foot {
+  padding: 4px var(--space-card-inner) 12px;
 }

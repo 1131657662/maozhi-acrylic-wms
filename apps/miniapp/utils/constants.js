@@ -13,7 +13,7 @@ const REQUEST = {
   ownerPageSize: 50,
   inboundPageSize: 10,
   historyPageSize: 20,
-  recentLimit: 6,
+  recentLimit: 8,
   barcodeMaxLength: 80,
 };
 

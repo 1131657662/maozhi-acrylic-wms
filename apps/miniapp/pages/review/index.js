@@ -4,6 +4,7 @@ const { createAppError, errorText, isCancelled, isOutcomeUnknown } = require('..
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { presentReview } = require('../../utils/present');
+const { buildReviewView, businessCopy } = require('../../utils/review-view');
 const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
@@ -17,6 +18,7 @@ const {
   presentSiteContext,
   presentFrozenSiteContext,
   describeContextChange,
+  sourceNavigationQuery,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
 
@@ -27,13 +29,19 @@ Page({
     lineId: '',
     barcodeMaxLength: REQUEST.barcodeMaxLength,
     view: null,
+    rv: null,
+    filter: 'all',
+    eventsExpanded: false,
     loading: false,
     refreshing: false,
     error: '',
+    errorText: '',
     pendingNotice: null,
     recoveryResult: null,
     actionError: '',
+    actionErrorText: '',
     contextChanged: '',
+    contextChangedText: '',
     latestSite: null,
     busyItemId: '',
     replaceDialog: {
@@ -46,17 +54,22 @@ Page({
       reason: '',
       submitting: false,
       error: '',
+      errorText: '',
     },
   },
 
   onLoad(options) {
     this.gate = createRequestGate();
+    this._expandedOverrides = {};
+    this._filter = 'all';
+    this._eventsExpanded = false;
+    this._shownList = null;
     const orderId = options && options.orderId ? decodeURIComponent(options.orderId) : '';
     const sessionId = options && options.sessionId ? decodeURIComponent(options.sessionId) : '';
     const lineId = options && options.lineId ? decodeURIComponent(options.lineId) : '';
-    this.setData(Object.assign({ orderId, sessionId, lineId }, pendingView()));
+    this.applyPatch(Object.assign({ orderId, sessionId, lineId }, pendingView()));
     if (!orderId) {
-      this.setData({ error: '缺少出库单引用，请返回发货列表重新进入' });
+      this.applyPatch({ error: '缺少出库单引用，请返回发货列表重新进入' });
       return;
     }
     this.load(false);
@@ -64,7 +77,7 @@ Page({
 
   onShow() {
     if (!this.data.orderId) return;
-    this.setData(pendingView());
+    this.applyPatch(pendingView());
     if (this._loadedOnce && !this.data.loading) this.load(true);
   },
 
@@ -76,6 +89,88 @@ Page({
     if (this.gate) this.gate.invalidate();
   },
 
+  /** 统一写入 data，并为界面生成业务语展示字段（数据层保留既有安全校验语义）。 */
+  applyPatch(patch) {
+    const next = Object.assign({}, patch);
+    if (Object.prototype.hasOwnProperty.call(next, 'actionError')) {
+      next.actionErrorText = businessCopy(next.actionError || '');
+    }
+    if (Object.prototype.hasOwnProperty.call(next, 'error')) {
+      next.errorText = businessCopy(next.error || '');
+    }
+    if (Object.prototype.hasOwnProperty.call(next, 'contextChanged')) {
+      next.contextChangedText = businessCopy(next.contextChanged || '');
+    }
+    this.setData(next);
+  },
+
+  refreshReviewView() {
+    const view = this.data.view;
+    if (!view) {
+      this.setData({ rv: null });
+      return;
+    }
+    const rv = buildReviewView(view, this._shownList || null, {
+      filter: this._filter || 'all',
+      expanded: this._expandedOverrides || {},
+      selectedLineId: this.data.lineId || '',
+      eventsExpanded: Boolean(this._eventsExpanded),
+    });
+    this.setData({
+      rv,
+      filter: (rv && rv.filter) || 'all',
+      eventsExpanded: Boolean(rv && rv.eventsExpanded),
+    });
+  },
+
+  toggleLine(event) {
+    const key = event && event.currentTarget && event.currentTarget.dataset ? event.currentTarget.dataset.key : '';
+    if (!key || !this.data.rv) return;
+    const line = (this.data.rv.lines || []).find((item) => item.key === key);
+    if (!line) return;
+    if (!this._expandedOverrides) this._expandedOverrides = {};
+    this._expandedOverrides[key] = !line.expanded;
+    this.refreshReviewView();
+  },
+
+  selectFilter(event) {
+    const key = event && event.currentTarget && event.currentTarget.dataset ? event.currentTarget.dataset.key : '';
+    if (!['all', 'pending', 'history'].includes(key) || key === (this._filter || 'all')) return;
+    this._filter = key;
+    this.refreshReviewView();
+  },
+
+  toggleEvents() {
+    this._eventsExpanded = !this._eventsExpanded;
+    this.refreshReviewView();
+  },
+
+  openLineRecord(event) {
+    const dataset = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    const lineId = dataset.lineId ? String(dataset.lineId) : '';
+    if (!lineId || !this.data.orderId) {
+      wx.showToast({ title: '缺少原行信息，请刷新后重试', icon: 'none' });
+      return;
+    }
+    const frozen = this._frozen || null;
+    const completeSource = Boolean(
+      frozen &&
+        frozen.sessionId &&
+        frozen.tripId &&
+        frozen.tripNo !== null &&
+        frozen.tripNo !== undefined &&
+        frozen.tripVehicleNo !== undefined &&
+        frozen.tripVehicleNo !== null,
+    );
+    // 只有冻结身份完整时才携带来源身份，让本行记录按来源趟核对；不完整时沿用无来源进入路径，不伪造来源。
+    const sourceQuery = completeSource ? sourceNavigationQuery(frozen) : '';
+    wx.navigateTo({
+      url:
+        `/pages/line-record/index?orderId=${encodeURIComponent(this.data.orderId)}` +
+        `&lineId=${encodeURIComponent(lineId)}&from=review${sourceQuery}`,
+    });
+  },
+
   retry() {
     this.load(false);
   },
@@ -83,8 +178,8 @@ Page({
   async load(silent) {
     if (this.data.loading && !silent) return;
     const ticket = this.gate.begin();
-    if (silent) this.setData({ refreshing: true, error: '' });
-    else this.setData({ loading: true, error: '', refreshing: false });
+    if (silent) this.applyPatch({ refreshing: true, error: '' });
+    else this.applyPatch({ loading: true, error: '', refreshing: false });
     try {
       const workRequest = this.data.sessionId
         ? api.getWorkSession(this.data.orderId, this.data.sessionId, { taskKey: 'review-work-list' })
@@ -95,7 +190,7 @@ Page({
       ]);
       if (!this.gate.isCurrent(ticket)) return;
       if (!workList || !Array.isArray(workList.items) || !Array.isArray(workList.events)) {
-        throw createAppError('INVALID_RESPONSE', '作业清单响应格式异常，请重试');
+        throw createAppError('INVALID_RESPONSE', '本趟记录响应格式异常，请重试');
       }
       this._order = order;
       let workingList = workList;
@@ -110,7 +205,7 @@ Page({
         if (!this.gate.isCurrent(ticket)) return;
         workingList = binding.list || workList;
         if (!workingList || !Array.isArray(workingList.items) || !Array.isArray(workingList.events)) {
-          throw createAppError('INVALID_RESPONSE', '作业清单响应格式异常，请重试');
+          throw createAppError('INVALID_RESPONSE', '本趟记录响应格式异常，请重试');
         }
         this._frozen = binding.frozen || null;
         this._activeTrip = activeTripFromWorkList(workingList) || null;
@@ -134,8 +229,9 @@ Page({
         ? presentFrozenSiteContext(order, this._frozen, workingList)
         : presentSiteContext(order, workingList);
       const view = presentReview(order, workingList, this.data.lineId, site);
+      this._shownList = workingList;
       const nextSessionId = this._frozen && this._frozen.sessionId ? this._frozen.sessionId : '';
-      this.setData(
+      this.applyPatch(
         Object.assign(
           {
             view,
@@ -150,34 +246,39 @@ Page({
           pendingView(),
         ),
       );
+      this.refreshReviewView();
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
-        this.setData(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));
+        this.applyPatch(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));
         wx.showToast({ title: message.title, icon: 'none' });
       }
       this._loadedOnce = true;
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
-      this.setData({ loading: false, refreshing: false, error: message });
-      if (!silent) wx.showToast({ title: message, icon: 'none' });
+      this.applyPatch({ loading: false, refreshing: false, error: message });
+      if (!silent) wx.showToast({ title: businessCopy(message), icon: 'none' });
     } finally {
       if (this.gate.isCurrent(ticket)) wx.stopPullDownRefresh();
     }
   },
 
   updateReplaceDialog(patch) {
-    this.setData({ replaceDialog: Object.assign({}, this.data.replaceDialog, patch) });
+    const nextDialog = Object.assign({}, this.data.replaceDialog, patch);
+    if (Object.prototype.hasOwnProperty.call(patch, 'error')) {
+      nextDialog.errorText = businessCopy(patch.error || '');
+    }
+    this.setData({ replaceDialog: nextDialog });
   },
 
   async applyRecoveryOutcome(result) {
     if (!result || result.state === 'none') {
-      this.setData(Object.assign({ recoveryResult: null }, pendingView()));
+      this.applyPatch(Object.assign({ recoveryResult: null }, pendingView()));
       return false;
     }
     const message = describeRecoveryResult(result);
     const resolved = ['received', 'history', 'resolved', 'applied'].includes(result.state);
-    this.setData(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));
+    this.applyPatch(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));
     if (resolved) {
       wx.showToast({ title: message.title, icon: 'none' });
       await this.load(true);
@@ -188,16 +289,16 @@ Page({
   async verifyPending() {
     if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
     if (!getPendingAction()) {
-      this.setData(Object.assign({ recoveryResult: null }, pendingView()));
+      this.applyPatch(Object.assign({ recoveryResult: null }, pendingView()));
       return;
     }
-    this.setData({ busyItemId: 'pending', actionError: '' });
+    this.applyPatch({ busyItemId: 'pending', actionError: '' });
     try {
       const result = await workClient.recoverPendingAction();
       await this.applyRecoveryOutcome(result);
     } catch (error) {
       if (isCancelled(error)) return;
-      this.setData(
+      this.applyPatch(
         Object.assign(
           { busyItemId: '', actionError: errorText(error) },
           pendingView(),
@@ -209,10 +310,10 @@ Page({
   async retryPending() {
     if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
     if (!getPendingAction()) {
-      this.setData(Object.assign({ recoveryResult: null }, pendingView()));
+      this.applyPatch(Object.assign({ recoveryResult: null }, pendingView()));
       return;
     }
-    this.setData({ busyItemId: 'pending', actionError: '' });
+    this.applyPatch({ busyItemId: 'pending', actionError: '' });
     try {
       const result = await workClient.retryPendingAction();
       await this.applyRecoveryOutcome(result);
@@ -223,7 +324,7 @@ Page({
         return;
       }
       if (isOutcomeUnknown(error)) {
-        this.setData(
+        this.applyPatch(
           Object.assign(
             {
               busyItemId: '',
@@ -237,7 +338,7 @@ Page({
           ),
         );
       } else {
-        this.setData(
+        this.applyPatch(
           Object.assign(
             { busyItemId: '', actionError: errorText(error) },
             pendingView(),
@@ -251,7 +352,7 @@ Page({
     if (!getPendingAction()) return;
     wx.showModal({
       title: '隐藏未确认提示',
-      content: '隐藏只收起本机提示，不会清除待确认请求或服务端记录；原请求编号、正文与原趟身份仍保留，可随时重新打开核对。',
+      content: '隐藏只收起本机提示，不会清除未确认记录；提示保留期间仍会阻止新的登记，可随时重新打开核对。',
       confirmText: '仅隐藏提示',
       cancelText: '继续核对',
       success: (res) => {
@@ -259,10 +360,10 @@ Page({
         try {
           workClient.hidePendingAction();
         } catch (error) {
-          this.setData({ actionError: errorText(error) });
-          wx.showToast({ title: errorText(error), icon: 'none' });
+          this.applyPatch({ actionError: errorText(error) });
+          wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
         }
-        this.setData(pendingView());
+        this.applyPatch(pendingView());
       },
     });
   },
@@ -271,10 +372,10 @@ Page({
     try {
       workClient.reopenPendingAction();
     } catch (error) {
-      this.setData({ actionError: errorText(error) });
-      wx.showToast({ title: errorText(error), icon: 'none' });
+      this.applyPatch({ actionError: errorText(error) });
+      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
     }
-    this.setData(pendingView());
+    this.applyPatch(pendingView());
   },
 
   async refreshChangedContext(error) {
@@ -287,7 +388,7 @@ Page({
     const info = describeContextChange(this._frozen, latestList);
     const message = latestList ? info.message : (error && error.message) || info.message;
     const latestSite = latestList ? presentSiteContext(this._order, latestList) : null;
-    this.setData(
+    this.applyPatch(
       Object.assign(
         {
           actionError: message,
@@ -298,28 +399,28 @@ Page({
         pendingView(),
       ),
     );
-    wx.showToast({ title: '原作业趟次已变化，请核对后重新确认', icon: 'none' });
+    wx.showToast({ title: '原趟已变化，请核对后重新确认', icon: 'none' });
   },
 
   async reconfirmContext() {
     if (this.data.busyItemId || this.data.replaceDialog.submitting || this.data.loading) return;
-    this.setData({ busyItemId: 'pending', actionError: '' });
+    this.applyPatch({ busyItemId: 'pending', actionError: '' });
     try {
       const beforeFrozen = this._frozen || null;
       const clearance = await pendingRelease.reconcilePendingForReconfirm();
       if (!clearance.cleared) {
-        this.setData(
+        this.applyPatch(
           Object.assign(
             {
               busyItemId: '',
-              actionError: clearance.message || '无法解除原请求，待确认记录已保留',
+              actionError: clearance.message || '无法解除上一笔，未确认记录已保留',
               ...(clearance.cancelled ? { actionErrorCode: 'PENDING_RELEASE_CANCELLED' } : {}),
             },
             pendingView(),
           ),
         );
         if (!clearance.cancelled) {
-          wx.showToast({ title: clearance.message || '无法解除原请求，已保留', icon: 'none' });
+          wx.showToast({ title: businessCopy(clearance.message || '无法解除上一笔，已保留'), icon: 'none' });
         }
         return;
       }
@@ -327,6 +428,8 @@ Page({
       this._frozen = null;
       this._activeTrip = null;
       this._replaceDraft = null;
+      this._expandedOverrides = {};
+      this._filter = 'all';
       this.updateReplaceDialog({
         show: false,
         itemId: '',
@@ -338,7 +441,7 @@ Page({
         submitting: false,
         error: '',
       });
-      this.setData({
+      this.applyPatch({
         contextChanged: '',
         latestSite: null,
         actionError: '',
@@ -366,12 +469,12 @@ Page({
           submitting: false,
           error: '',
         });
-        this.setData({ recoveryResult: null, actionError: '' });
+        this.applyPatch({ recoveryResult: null, actionError: '' });
       }
       if (recovery) {
         const message = describeRecoveryResult(recovery);
         const settled = ['received', 'history', 'resolved', 'applied', 'rejected'].includes(recovery.state);
-        this.setData(
+        this.applyPatch(
           Object.assign(
             {
               recoveryResult: message,
@@ -383,56 +486,56 @@ Page({
         );
         if (settled) wx.showToast({ title: message.title, icon: 'none' });
       } else if (clearance.releaseResult && clearance.releaseResult.released) {
-        this.setData({ busyItemId: '' });
-        wx.showToast({ title: '已核对原请求并重新确认当前现场', icon: 'none' });
+        this.applyPatch({ busyItemId: '' });
+        wx.showToast({ title: '已核对上一笔并重新确认当前现场', icon: 'none' });
       } else {
-        this.setData(Object.assign({ busyItemId: '' }, pendingView()));
+        this.applyPatch(Object.assign({ busyItemId: '' }, pendingView()));
       }
     } catch (error) {
       if (isCancelled(error)) {
-        this.setData({ busyItemId: '' });
+        this.applyPatch({ busyItemId: '' });
         return;
       }
-      this.setData(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
-      wx.showToast({ title: errorText(error), icon: 'none' });
+      this.applyPatch(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
+      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
     }
   },
 
   async releasePending() {
     if (this.data.busyItemId || this.data.replaceDialog.submitting || this.data.loading) return;
     if (!getPendingAction()) {
-      this.setData(pendingView());
+      this.applyPatch(pendingView());
       return;
     }
-    this.setData({ busyItemId: 'pending', actionError: '' });
+    this.applyPatch({ busyItemId: 'pending', actionError: '' });
     try {
       const result = await pendingRelease.releasePendingConfirmed();
       await this.applyPendingReleaseResult(result);
     } catch (error) {
       if (isCancelled(error)) {
-        this.setData({ busyItemId: '' });
+        this.applyPatch({ busyItemId: '' });
         return;
       }
-      this.setData(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
-      wx.showToast({ title: errorText(error), icon: 'none' });
+      this.applyPatch(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
+      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
     }
   },
 
   async applyPendingReleaseResult(result) {
     if (!result || result.state === 'none') {
-      this.setData(Object.assign({ busyItemId: '' }, pendingView()));
+      this.applyPatch(Object.assign({ busyItemId: '' }, pendingView()));
       return;
     }
     if (result.cancelled || result.state === 'cancelled') {
-      this.setData(Object.assign({ busyItemId: '', actionError: '' }, pendingView()));
+      this.applyPatch(Object.assign({ busyItemId: '', actionError: '' }, pendingView()));
       return;
     }
     if (result.blocked || result.state === 'blocked') {
-      this.setData(
+      this.applyPatch(
         Object.assign(
           {
             busyItemId: '',
-            actionError: result.message || '无法解除原请求，待确认记录已保留',
+            actionError: result.message || '无法解除上一笔，未确认记录已保留',
           },
           pendingView(),
         ),
@@ -441,22 +544,22 @@ Page({
     }
     if (result.released) {
       this._replaceDraft = null;
-      this.setData(
+      this.applyPatch(
         Object.assign(
           {
             busyItemId: '',
             recoveryResult: {
               tone: 'success',
-              title: '原请求已核对未提交并解除',
+              title: '上一笔已核对未生效并解除',
               message:
-                '服务端已核对确认原趟已变化且原请求未执行；本机待确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
+                '已核对确认原趟已变化、上一笔未生效，本机未确认记录已解除。请点击“重新读取并按当前现场确认”后继续。',
             },
             actionError: '',
           },
           pendingView(),
         ),
       );
-      wx.showToast({ title: '已核对未提交并解除原请求', icon: 'none' });
+      wx.showToast({ title: '已核对未生效并解除上一笔', icon: 'none' });
       return;
     }
     if (['received', 'history', 'applied', 'resolved', 'rejected'].includes(result.state)) {
@@ -465,7 +568,7 @@ Page({
     }
     if (result.state === 'conflict') {
       const message = describeRecoveryResult(result);
-      this.setData(
+      this.applyPatch(
         Object.assign(
           {
             busyItemId: '',
@@ -477,7 +580,7 @@ Page({
       );
       return;
     }
-    this.setData(Object.assign({ busyItemId: '' }, pendingView()));
+    this.applyPatch(Object.assign({ busyItemId: '' }, pendingView()));
   },
 
   findValidItem(itemId) {
@@ -488,45 +591,46 @@ Page({
     if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
     if (getPendingAction()) {
       wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
-      this.setData(pendingView());
+      this.applyPatch(pendingView());
       return;
     }
     if (!this._frozen || !this._frozen.sessionId) {
-      this.setData({
+      this.applyPatch({
         actionError: '当前没有可用的活动趟作业身份，请重新读取并按当前现场确认后再操作',
       });
-      wx.showToast({ title: '当前没有可用的活动趟，不能提交', icon: 'none' });
+      wx.showToast({ title: '当前没有可用的活动趟，不能撤回', icon: 'none' });
       return;
     }
     const item = this.findValidItem(event.currentTarget.dataset.id);
     if (!item) return;
+    const itemLabel = item.isSelect ? item.bucketText || '选件重' : item.barcodeText || '条码待确认';
     wx.showModal({
-      title: '撤回作业项',
-      content: `确认撤回第 ${item.lineNo} 行（${item.barcodeText}，${item.quantityText}）？原记录保留为已撤回历史，不计入已登记作业量；Web 已确认实发与库存不因此改变。`,
+      title: '撤回本条记录',
+      content: `确认撤回第 ${item.lineNo} 行（${itemLabel}，${item.quantityText} / ${item.weightText}）？原记录保留为已撤回历史，不计入本趟已记；实发与库存以网页端确认为准。`,
       confirmText: '确认撤回',
       cancelText: '取消',
       success: async (res) => {
         if (!res.confirm) return;
-        this.setData({ busyItemId: item.id, actionError: '', recoveryResult: null });
+        this.applyPatch({ busyItemId: item.id, actionError: '', recoveryResult: null });
         try {
           const outcome = await workClient.revokeItem(this.data.orderId, item.sessionId, item.id, this._frozen);
           await this.applyRecoveryOutcome(outcome);
         } catch (error) {
           if (isCancelled(error)) return;
           if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
-            this.setData({ busyItemId: '' });
+            this.applyPatch({ busyItemId: '' });
             await this.refreshChangedContext(error);
             return;
           }
           if (isOutcomeUnknown(error)) {
-            this.setData(
+            this.applyPatch(
               Object.assign(
                 {
                   busyItemId: '',
                   recoveryResult: {
                     tone: 'warning',
                     title: '撤回结果未确认',
-                    message: `${errorText(error)}。请先核对清单，必要时使用原请求编号重试。`,
+                    message: `${businessCopy(errorText(error))}。请先核对本趟记录，必要时重试上一笔。`,
                   },
                 },
                 pendingView(),
@@ -534,13 +638,13 @@ Page({
             );
             return;
           }
-          this.setData(
+          this.applyPatch(
             Object.assign(
               { busyItemId: '', actionError: errorText(error) },
               pendingView(),
             ),
           );
-          wx.showToast({ title: errorText(error), icon: 'none' });
+          wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
         }
       },
     });
@@ -568,15 +672,15 @@ Page({
     if (this.data.busyItemId || this.data.replaceDialog.submitting) return;
     if (getPendingAction()) {
       wx.showToast({ title: workClient.PENDING_MESSAGE, icon: 'none' });
-      this.setData(pendingView());
+      this.applyPatch(pendingView());
       return;
     }
     const item = this.findValidItem(event.currentTarget.dataset.id);
     if (!item) return;
     const guardMessage = this.replaceGuard(item);
     if (guardMessage) {
-      this.setData({ actionError: guardMessage });
-      wx.showToast({ title: guardMessage, icon: 'none' });
+      this.applyPatch({ actionError: guardMessage });
+      wx.showToast({ title: businessCopy(guardMessage), icon: 'none' });
       return;
     }
     if (item.isSelect) {
@@ -628,12 +732,12 @@ Page({
     }
     if (getPendingAction()) {
       this.updateReplaceDialog({ error: workClient.PENDING_MESSAGE });
-      this.setData(pendingView());
+      this.applyPatch(pendingView());
       return;
     }
     if (!this._frozen || !this._frozen.sessionId) {
       this.updateReplaceDialog({ error: '当前没有可用的活动趟作业身份，请重新确认当前现场后再操作' });
-      this.setData({
+      this.applyPatch({
         actionError: '当前没有可用的活动趟作业身份，请重新读取并按当前现场确认后再操作',
       });
       return;
@@ -642,7 +746,7 @@ Page({
     if (guardMessage || String(dialog.sessionId) !== String(this._frozen.sessionId)) {
       const message = guardMessage || '换包目标不属于当前作业次，不能挂到当前趟；请关闭后重新选择。';
       this.updateReplaceDialog({ error: message });
-      this.setData({ actionError: message });
+      this.applyPatch({ actionError: message });
       return;
     }
     this.updateReplaceDialog({ submitting: true, error: '' });
@@ -673,7 +777,7 @@ Page({
         return;
       }
       this.updateReplaceDialog({ submitting: false, error: message.message });
-      this.setData(Object.assign({ recoveryResult: message }, pendingView()));
+      this.applyPatch(Object.assign({ recoveryResult: message }, pendingView()));
     } catch (error) {
       if (isCancelled(error)) return;
       if (error && (error.tripChanged || error.code === 'WORK_TRIP_CHANGED')) {
@@ -683,13 +787,13 @@ Page({
       }
       if (isOutcomeUnknown(error)) {
         this.updateReplaceDialog({ show: false, submitting: false, error: '' });
-        this.setData(
+        this.applyPatch(
           Object.assign(
             {
               recoveryResult: {
                 tone: 'warning',
                 title: '换包结果未确认',
-                message: `${errorText(error)}。请先核对清单，必要时使用原请求编号重试。`,
+                message: `${businessCopy(errorText(error))}。请先核对本趟记录，必要时重试上一笔。`,
               },
             },
             pendingView(),

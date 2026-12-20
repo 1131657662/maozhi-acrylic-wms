@@ -3,6 +3,7 @@ import {
   miniappCatalogOwnersQuerySchema,
   miniappCatalogLookupQuerySchema,
   miniappCatalogLookupSchema,
+  miniappDocsQuerySchema,
   miniappMeSchema,
   miniappStockQuerySchema,
   miniappWorkHistoryItemSchema,
@@ -16,7 +17,8 @@ import { ok, requireAuth, requireChannel } from '../../middleware/http.ts';
 import { lookupCatalogBarcode } from '../catalog/query.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { listPublishedCatalogOwners } from './catalog-owners.ts';
-import { readMiniappStock } from './stock.ts';
+import { listMiniappDocsInbound, listMiniappDocsOutbound } from './docs.ts';
+import { readMiniappStock, readMiniappStockWarehouses } from './stock.ts';
 
 /**
  * P13-WX（D1/D5）：小程序专属只读接口。
@@ -172,6 +174,21 @@ export function miniappReadRouter(db: Database): Router {
   router.get('/stock', ...miniappOnly, async (req, res) => {
     const query = miniappStockQuerySchema.parse(req.query);
     ok(res, await readMiniappStock(db, query));
+  });
+
+  // S2：按仓双层只读汇总（mine 仓库概览 / stock 仓库候选）；服务端汇总，两层不相加；仅 miniapp 会话。
+  router.get('/stock/warehouses', ...miniappOnly, async (_req, res) => {
+    ok(res, await readMiniappStockWarehouses(db));
+  });
+
+  // S2：单据只读查询（出库/入库）；综合搜索/筛选/日期/行命中；不改旧 /outbound、/inbound 语义。
+  router.get('/docs/outbound', ...miniappOnly, async (req, res) => {
+    const query = miniappDocsQuerySchema.parse(req.query);
+    ok(res, await listMiniappDocsOutbound(db, query));
+  });
+  router.get('/docs/inbound', ...miniappOnly, async (req, res) => {
+    const query = miniappDocsQuerySchema.parse(req.query);
+    ok(res, await listMiniappDocsInbound(db, query));
   });
 
   // R3 §9.6：已发布目录的货主候选（只读，含无库存无出库的已发布目录货主）；仅 miniapp 会话。

@@ -109,6 +109,8 @@ function listStockBuckets(params, options) {
     batchNo: params && params.batchNo,
     grade: params && params.grade,
     pieceWeightGrams: params && params.pieceWeightGrams,
+    hasStock: params && params.hasStock,
+    label: params && params.label,
     sortBy: params && params.sortBy,
     direction: params && params.direction,
   });
@@ -126,6 +128,43 @@ function listMiniappStock(params, options) {
     keyword: params && params.keyword,
   });
   return request(`/miniapp/stock${query}`, options);
+}
+
+/** P13-WX S2：按仓双层只读汇总（服务端 summary；包吨聚合层与件重实桶层分列，不相加）。 */
+function getMiniappStockWarehouses(options) {
+  return request('/miniapp/stock/warehouses', options);
+}
+
+/** P13-WX S2：单据只读查询（出库）。keyword 综合搜索；owner 为逗号分隔货主编码；dateField=business|created。 */
+function listDocOrders(params, options) {
+  const query = toQuery({
+    page: params && params.page,
+    pageSize: params && params.pageSize,
+    keyword: params && params.keyword,
+    owner: params && params.owner,
+    warehouse: params && params.warehouse,
+    status: params && params.status,
+    dateField: params && params.dateField,
+    dateFrom: params && params.dateFrom,
+    dateTo: params && params.dateTo,
+  });
+  return request(`/miniapp/docs/outbound${query}`, options);
+}
+
+/** P13-WX S2：单据只读查询（入库）。参数/响应结构与出库同构（items 字段按入库语义）。 */
+function listDocInbounds(params, options) {
+  const query = toQuery({
+    page: params && params.page,
+    pageSize: params && params.pageSize,
+    keyword: params && params.keyword,
+    owner: params && params.owner,
+    warehouse: params && params.warehouse,
+    status: params && params.status,
+    dateField: params && params.dateField,
+    dateFrom: params && params.dateFrom,
+    dateTo: params && params.dateTo,
+  });
+  return request(`/miniapp/docs/inbound${query}`, options);
 }
 
 function listInbound(params, options) {
@@ -224,7 +263,10 @@ module.exports = {
   // 只读查询
   listStockBuckets,
   listMiniappStock,
+  getMiniappStockWarehouses,
   listCatalogOwners,
+  listDocOrders,
+  listDocInbounds,
   listInbound,
   getInbound,
   catalogLookup,

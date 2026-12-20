@@ -3,9 +3,13 @@ import {
   miniappCatalogOwnersSchema,
   miniappCatalogLookupQuerySchema,
   miniappCatalogLookupSchema,
+  miniappDocsInboundListSchema,
+  miniappDocsOutboundListSchema,
+  miniappDocsQuerySchema,
   miniappMeSchema,
   miniappStockQuerySchema,
   miniappStockSchema,
+  miniappStockWarehousesSchema,
   miniappWorkHistoryQuerySchema,
   miniappWorkHistorySchema,
 } from '@wms/contracts';
@@ -52,5 +56,31 @@ export const miniappReadOperations: Operation[] = [
     query: miniappCatalogOwnersQuerySchema,
     response: miniappCatalogOwnersSchema,
     summary: '已发布目录的货主候选（只读）：含无库存/无出库单的已发布目录货主；不含未发布/无目录货主；只返回 ownerCode/ownerName',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/stock/warehouses',
+    channel: 'miniapp',
+    response: miniappStockWarehousesSchema,
+    summary:
+      '小程序按仓双层只读汇总：aggregate（按包/吨）与 buckets（is_shadow=0 且 pieces>0）分别按仓汇总并给服务端总计，两层不相加；仅列有库存仓库',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/docs/outbound',
+    channel: 'miniapp',
+    query: miniappDocsQuerySchema,
+    response: miniappDocsOutboundListSchema,
+    summary:
+      '小程序出库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；无计划日期字段，不返回 planDate',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/docs/inbound',
+    channel: 'miniapp',
+    query: miniappDocsQuerySchema,
+    response: miniappDocsInboundListSchema,
+    summary:
+      '小程序入库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；不改旧 /inbound 前缀搜索语义',
   },
 ];

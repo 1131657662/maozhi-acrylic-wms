@@ -572,6 +572,51 @@ function createHarness({
         }
         return { abort() {} };
       }
+      if (/\/miniapp\/docs\/outbound(\?|$)/.test(url)) {
+        const items = orders.map((order, index) => Object.assign({}, order, {
+          ownerName: order.ownerName || '来货方甲',
+          warehouseName: order.warehouseName || '上海一号仓',
+          businessDate: '2026-12-19',
+          effectiveBusinessDate: '2026-12-19',
+          lineCount: 1,
+          lines: [{
+            lineId: `${order.id}-line-1`, lineNo: 1, productCode: 'P1', productName: '腈纶短纤', productModel: '3D',
+            contractNo: 'HT-01', measureMode: 'package_tonne', batchNo: null, grade: null, packageType: null,
+            plannedPackages: order.plannedPackages || 5, plannedWeightGrams: order.plannedWeightGrams || 125000,
+            scanPackages: null, scanWeightGrams: null, actualPackages: 0, actualWeightGrams: 0,
+            remainingPackages: order.plannedPackages || 5, remainingWeightGrams: order.plannedWeightGrams || 125000,
+            cancelledPackages: 0, cancelledWeightGrams: 0,
+          }],
+          matchedLines: [],
+        }));
+        reply({
+          items,
+          total: items.length,
+          page: 1,
+          pageSize: 10,
+          facets: {
+            owners: [{ ownerCode: 'S0001', ownerName: '来货方甲' }],
+            warehouses: [{ warehouseCode: 'WH1', warehouseName: '上海一号仓' }],
+            statuses: ['open'],
+          },
+        });
+        return { abort() {} };
+      }
+      if (/\/miniapp\/docs\/inbound(\?|$)/.test(url)) {
+        const items = inboundItems.map((item) => Object.assign({}, item, { lineCount: item.lines.length, matchedLines: [] }));
+        reply({
+          items,
+          total: items.length,
+          page: 1,
+          pageSize: 10,
+          facets: {
+            owners: [{ ownerCode: 'S0001', ownerName: '来货方甲' }],
+            warehouses: [{ warehouseCode: 'WH1', warehouseName: '上海一号仓' }],
+            statuses: ['confirmed'],
+          },
+        });
+        return { abort() {} };
+      }
       if (/\/inbound\/in-1$/.test(url)) {
         reply(receipt);
         return { abort() {} };
@@ -732,10 +777,11 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
     } },
     { pagePath: 'pages/docs/index', options: {}, check: (data) => {
       assert.equal(data.error, '');
+      assert.equal(data.mode, 'outbound');
       assert.equal(data.itemCount, 2);
-      assert.deepEqual(data.items.map((item) => item.id), ['in-1', 'in-2']);
-      assert.equal(data.items[0].receiptNo, 'IN-001');
-      assert.equal(data.items[1].receiptNo, 'IN-002');
+      assert.deepEqual(data.cards.map((card) => card.id), ['order-1', 'order-2']);
+      assert.equal(data.cards[0].titleRaw, '沪A12345');
+      assert.equal(data.cards[0].statusLabel, '计划中');
     } },
     { pagePath: 'pages/inbound-detail/index', options: { id: 'in-1' }, check: (data) => {
       assert.equal(data.error, '');
@@ -986,6 +1032,8 @@ test('F-02 入库单据列表保留 id 与多条记录，点击可跳转入库�
   page.onLoad({});
   await flush(20);
   page.onShow();
+  await flush(20);
+  page.selectMode({ currentTarget: { dataset: { value: 'inbound' } } });
   await flush(20);
   assert.equal(page.data.error, '');
   assert.equal(page.data.itemCount, 2);

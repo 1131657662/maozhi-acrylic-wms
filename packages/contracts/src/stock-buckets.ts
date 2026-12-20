@@ -16,6 +16,10 @@ export const stockBucketQuerySchema = z.strictObject({
   batchNo: text(64),
   grade: text(32),
   pieceWeightGrams: z.coerce.number().int().min(100).max(9_999_999_999).optional(),
+  /** P13-WX S2：仅看有库存实桶（pieces>0）；旧调用不传时行为不变（仍含零库存行）。 */
+  hasStock: z.literal('1').optional(),
+  /** P13-WX S2：按标签找货单框（批号或等级包含匹配）；与 batchNo/grade/pieceWeightGrams 等 AND。 */
+  label: text(64),
   sortBy: z
     .enum(['warehouseCode', 'ownerCode', 'productCode', 'batchNo', 'grade', 'pieceWeightGrams', 'pieces'])
     .default('warehouseCode'),

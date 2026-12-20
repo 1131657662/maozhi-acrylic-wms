@@ -1,0 +1,857 @@
+/**
+ * P13-WX S2 实际库存只读视图投影（纯函数：不访问 wx / 网络 / 存储，不写任何库存）。
+ *
+ * 口径（与 GET /miniapp/stock 双层只读返回一致）：
+ * - 按包/吨（包吨聚合层）与按件重（件重实桶层）是两类独立来源，分列展示、分别汇总，绝不相加；
+ * - 只有件重实桶行带有批号/等级/单包件重，才能参与“按标签找货 / 查件重明细”的已知匹配判断；
+ * - 包吨聚合行没有这些明细：任何标签/件重条件下都列为“资料不足待核对”，不能当作 0 匹配；
+ * - 件重实桶行：所需字段齐全且与条件不符 → 已知不匹配；字段缺失无法判断 → 资料不足；匹配 → 已知匹配。
+ */
+const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
+
+const STOCK_VIEW = {
+  snapshotPageSize: 100,
+  labelPageSize: 200,
+  maxSnapshotPages: 80,
+  maxLabelPages: 40,
+  tabs: [
+    { value: 'inventory', label: '实际库存' },
+    { value: 'catalog', label: '条码资料' },
+  ],
+};
+
+const INVALID_WEIGHT_TEXT = '件重须为正数，精确到 0.1 千克。';
+const LABEL_REQUIRED_TEXT = '请填写批号、等级或件重中的一项。';
+const LABEL_WEIGHT_INVALID_TEXT = '请输入大于零的千克数，最多一位小数。';
+const CHECK_NOTE = '两类库存分别核对、不相加；资料不足不等于零。';
+
+function plainText(value) {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function displayName(value, missing) {
+  return plainText(value) || missing || '待确认';
+}
+
+function nfkc(value) {
+  const source = value === null || value === undefined ? '' : String(value);
+  try {
+    return source.normalize('NFKC');
+  } catch (error) {
+    return source;
+  }
+}
+
+function toGrams(value) {
+  const number = toFiniteNumber(value);
+  return number === null ? 0 : Math.round(number);
+}
+
+function toCount(value) {
+  const number = toFiniteNumber(value);
+  return number === null ? 0 : Math.round(number);
+}
+
+// ---------------------------------------------------------------------------
+// 筛选条件与件重解析
+// ---------------------------------------------------------------------------
+
+function normalizeFilter(filter) {
+  const source = filter || {};
+  const rawKg = source.kg === undefined || source.kg === null ? '' : String(source.kg);
+  return { batch: plainText(source.batch), kg: rawKg.trim() };
+}
+
+function filterActive(filter) {
+  const f = normalizeFilter(filter);
+  return Boolean(f.batch || f.kg);
+}
+
+/**
+ * 件重（千克）文本解析：允许全角数字/句号、末尾“千克/千克/kg”，最多一位小数，必须为正数。
+ * 返回：空输入 → null；合法 → 整数克；非法 → NaN。
+ */
+function parseWeightKg(input) {
+  const raw = nfkc(input).trim();
+  if (!raw) return null;
+  const value = raw.replace('。', '.').replace(/\s*(?:千克|kg)$/i, '').trim();
+  if (!value) return NaN;
+  if (!/^\d+(?:\.\d?)?$/.test(value)) return NaN;
+  const pieces = value.split('.');
+  const whole = Number(pieces[0]);
+  const decimal = Number(pieces[1] || '0');
+  const grams = whole * 1000 + decimal * 100;
+  if (!Number.isSafeInteger(grams) || grams < 100) return NaN;
+  return grams;
+}
+
+function filterInvalid(filter) {
+  return Number.isNaN(parseWeightKg(normalizeFilter(filter).kg));
+}
+
+function filterCaption(filter) {
+  const f = normalizeFilter(filter);
+  const parts = [];
+  if (f.batch) parts.push(f.batch);
+  const grams = parseWeightKg(f.kg);
+  if (grams !== null && !Number.isNaN(grams)) parts.push(`${(grams / 1000).toFixed(1)} 千克`);
+  return parts.join(' · ');
+}
+
+/** 传给 /stock/buckets?label= 的单框文本：全角/半角归一（与页面输入校验后的展示值一致）。 */
+function serverLabelText(value) {
+  return nfkc(value).trim();
+}
+
+// ---------------------------------------------------------------------------
+// 批号/等级/件重匹配（与完整原型 stockLabel 判定一致）
+// ---------------------------------------------------------------------------
+
+function normalizeToken(value) {
+  return nfkc(value)
+    .toLowerCase()
+    .replace(/dtex|mm|\s|[·•]/g, '')
+    .replace(/[×x*]/g, '*');
+}
+
+function matchesWords(query, values) {
+  const terms = nfkc(query)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(normalizeToken)
+    .filter(Boolean);
+  if (!terms.length) return true;
+  const fields = (values || [])
+    .map((value) => plainText(value))
+    .filter(Boolean)
+    .map(normalizeToken);
+  return terms.every((term) => fields.some((field) => field.indexOf(term) >= 0));
+}
+
+/** 批号或等级文本匹配：yes 已知匹配 / no 已知不匹配 / unknown 字段不全、资料不足。 */
+function bucketBatchState(row, batchQuery) {
+  if (!plainText(batchQuery)) return 'yes';
+  const fields = [plainText(row && row.batchNo), plainText(row && row.grade)].filter(Boolean);
+  if (matchesWords(batchQuery, fields)) return 'yes';
+  return fields.length === 2 ? 'no' : 'unknown';
+}
+
+/** 对一条件重实桶行按当前条件归类：known / other / unknown。 */
+function classifyBucketRow(row, filter) {
+  const f = normalizeFilter(filter);
+  if (!filterActive(f)) return 'known';
+  const grams = parseWeightKg(f.kg);
+  if (Number.isNaN(grams)) return 'unknown';
+  const state = bucketBatchState(row, f.batch);
+  if (state === 'no') return 'other';
+  if (grams !== null && toCount(row && row.pieceWeightGrams) !== grams) return 'other';
+  if (state === 'unknown') return 'unknown';
+  return 'known';
+}
+
+// ---------------------------------------------------------------------------
+// 行归并
+// ---------------------------------------------------------------------------
+
+function stockRowKey(row, layer) {
+  if (!row) return '';
+  if (row.key) return String(row.key);
+  if (row.id) return String(row.id);
+  if (layer === 'aggregate') {
+    return ['a', row.warehouseCode, row.ownerCode, row.productCode].join('|');
+  }
+  return [
+    'b',
+    row.warehouseCode,
+    row.ownerCode,
+    row.productCode,
+    row.batchNo || '',
+    row.grade || '',
+    row.pieceWeightGrams,
+  ].join('|');
+}
+
+function appendUniqueRows(target, incoming, layer) {
+  const list = target || [];
+  const seen = new Set(list.map((row) => stockRowKey(row, layer)));
+  let added = 0;
+  (incoming || []).forEach((row) => {
+    if (!row) return;
+    const key = stockRowKey(row, layer);
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push(row);
+    added += 1;
+  });
+  return added;
+}
+
+/** /stock/buckets 行补齐稳定 key，字段与 /miniapp/stock 件重实桶行同名。 */
+function canonicalBucketRow(row) {
+  if (!row) return row;
+  const key = row.key || `sb-${stockRowKey(row, 'bucket')}`;
+  return Object.assign({}, row, { key });
+}
+
+function isLayersResponse(result) {
+  return Boolean(
+    result &&
+      result.aggregate &&
+      result.buckets &&
+      Array.isArray(result.aggregate.items) &&
+      Array.isArray(result.buckets.items) &&
+      typeof result.aggregate.total === 'number' &&
+      typeof result.buckets.total === 'number' &&
+      result.aggregate.summary &&
+      typeof result.aggregate.summary === 'object' &&
+      result.buckets.summary &&
+      typeof result.buckets.summary === 'object',
+  );
+}
+
+function rowMatchesKeyword(row, keyword) {
+  const q = plainText(keyword).toLowerCase();
+  if (!q) return true;
+  const fields = [
+    row.ownerName,
+    row.warehouseName,
+    row.productCode,
+    row.productName,
+    row.productModel,
+    row.batchNo,
+  ];
+  return fields.some((value) => plainText(value).toLowerCase().indexOf(q) >= 0);
+}
+
+function rowMatchesProduct(row, product) {
+  const q = plainText(product).toLowerCase();
+  if (!q) return true;
+  return [row.productCode, row.productName].some(
+    (value) => plainText(value).toLowerCase().indexOf(q) >= 0,
+  );
+}
+
+function rowMatchesScope(row, scope) {
+  const value = scope || {};
+  return rowMatchesKeyword(row, value.keyword) && rowMatchesProduct(row, value.product);
+}
+
+// ---------------------------------------------------------------------------
+// 汇总与分组
+// ---------------------------------------------------------------------------
+
+function sumRows(rows) {
+  let pieces = 0;
+  let weightGrams = 0;
+  (rows || []).forEach((row) => {
+    if (!row) return;
+    pieces += toCount(row.pieces);
+    weightGrams += toGrams(row.weightGrams);
+  });
+  return { pieces, weightGrams };
+}
+
+function sumAggregateRows(rows) {
+  let packages = 0;
+  let weightGrams = 0;
+  (rows || []).forEach((row) => {
+    if (!row) return;
+    packages += toCount(row.packages);
+    weightGrams += toGrams(row.weightGrams);
+  });
+  return { packages, weightGrams };
+}
+
+function groupRawKey(ownerCode, productCode) {
+  return `${ownerCode || ''}\u0001${productCode || ''}`;
+}
+
+function groupWarehouses(group) {
+  const names = [];
+  const push = (row) => {
+    const name = displayName(row && row.warehouseName, '仓库待确认');
+    if (names.indexOf(name) < 0) names.push(name);
+  };
+  (group.aggregateRows || []).forEach(push);
+  (group.bucketRows || []).forEach(push);
+  return names;
+}
+
+/**
+ * 将当前筛选范围内的聚合层行与件重实桶层行按 货主×商品 归并成商品卡原始模型。
+ * 两层分别挂在 aggregateRows / bucketRows，绝不合并数量。
+ */
+function buildGroups(aggregateRows, bucketRows) {
+  const map = new Map();
+  const ensure = (row) => {
+    const ownerCode = plainText(row.ownerCode);
+    const productCode = plainText(row.productCode);
+    const key = groupRawKey(ownerCode, productCode);
+    if (!map.has(key)) {
+      map.set(key, {
+        rawKey: key,
+        ownerCode,
+        ownerName: displayName(row.ownerName, '货主待确认'),
+        productCode,
+        productName: displayName(row.productName, '商品名称待确认'),
+        productModel: plainText(row.productModel),
+        aggregateRows: [],
+        bucketRows: [],
+      });
+    }
+    const group = map.get(key);
+    if (group.ownerName === '货主待确认' && plainText(row.ownerName)) group.ownerName = plainText(row.ownerName);
+    if (plainText(row.productName)) group.productName = plainText(row.productName);
+    if (!group.productModel && plainText(row.productModel)) group.productModel = plainText(row.productModel);
+    return group;
+  };
+  (aggregateRows || []).forEach((row) => {
+    if (row) ensure(row).aggregateRows.push(row);
+  });
+  (bucketRows || []).forEach((row) => {
+    if (row) ensure(row).bucketRows.push(row);
+  });
+  const groups = Array.from(map.values());
+  groups.sort((left, right) => {
+    const owner = left.ownerName.localeCompare(right.ownerName, 'zh-Hans-CN');
+    if (owner !== 0) return owner;
+    const name = left.productName.localeCompare(right.productName, 'zh-Hans-CN');
+    if (name !== 0) return name;
+    return left.productCode.localeCompare(right.productCode);
+  });
+  return groups;
+}
+
+function groupDisplay(group, index) {
+  const warehouses = groupWarehouses(group);
+  const aggregateSum = group.aggregateRows.length ? sumAggregateRows(group.aggregateRows) : null;
+  const bucketSum = group.bucketRows.length ? sumRows(group.bucketRows) : null;
+  const warehouseText =
+    warehouses.length === 1 ? warehouses[0] : `${warehouses.length} 个仓库`;
+  return {
+    key: `g-${index}`,
+    index,
+    ownerName: group.ownerName,
+    productName: group.productName,
+    productCode: group.productCode,
+    productModel: group.productModel,
+    subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+    aggregate: aggregateSum
+      ? {
+          packages: aggregateSum.packages,
+          weightGrams: aggregateSum.weightGrams,
+          packagesText: `${aggregateSum.packages} 包`,
+          weightText: formatTonnesText(aggregateSum.weightGrams),
+          text: `${aggregateSum.packages} 包 · ${formatTonnesText(aggregateSum.weightGrams)}`,
+        }
+      : null,
+    buckets: bucketSum
+      ? {
+          pieces: bucketSum.pieces,
+          weightGrams: bucketSum.weightGrams,
+          piecesText: `${bucketSum.pieces} 件`,
+          weightText: formatTonnesText(bucketSum.weightGrams),
+          text: `${bucketSum.pieces} 件 · ${formatTonnesText(bucketSum.weightGrams)}`,
+        }
+      : null,
+    warehouseCount: warehouses.length,
+    warehouseText,
+    scopeText: `${group.ownerName} · ${warehouseText}`,
+  };
+}
+
+/** 列表页头与两层服务端汇总（summary 原样取服务端口径，不在前端相加）。 */
+function buildOverview(input) {
+  const groups = (input && input.groups) || [];
+  const complete = Boolean(input && input.complete);
+  const aggregateSummary = (input && input.aggregateSummary) || {};
+  const bucketSummary = (input && input.bucketSummary) || {};
+  const warehouseSet = [];
+  groups.forEach((group) => {
+    groupWarehouses(group).forEach((name) => {
+      if (warehouseSet.indexOf(name) < 0) warehouseSet.push(name);
+    });
+  });
+  const aggregate = {
+    packagesText: `${toCount(aggregateSummary.packages)} 包`,
+    weightText: formatTonnesText(toGrams(aggregateSummary.weightGrams)),
+    productCountText: `${toCount(aggregateSummary.productCount)} 个商品`,
+  };
+  const buckets = {
+    piecesText: `${toCount(bucketSummary.pieces)} 件`,
+    weightText: formatTonnesText(toGrams(bucketSummary.weightGrams)),
+    productCountText: `${toCount(bucketSummary.productCount)} 个商品`,
+  };
+  return {
+    countText: `${complete ? '' : '已显示 '}${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
+    fullCountText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
+    groups: groups.map((group, index) => groupDisplay(group, index)),
+    warehouseCount: warehouseSet.length,
+    summary: {
+      aggregate,
+      buckets,
+      asOfText: formatDateTime(input && input.asOf),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 账面核对（已知匹配 / 已知不匹配 / 资料不足 / 账面合计）
+// ---------------------------------------------------------------------------
+
+function buildReconciliation(input) {
+  const known = input.known;
+  const other = input.other;
+  const unknown = input.unknown;
+  const bucketTotal = input.bucketTotal;
+  const aggregateBook = input.aggregateBook;
+  return {
+    bucketTitle: '件重实桶',
+    knownText: `已知匹配 ${known.pieces} 件 / ${formatTonnesText(known.weightGrams)}`,
+    otherText: `已知不匹配 ${other.pieces} 件 / ${formatTonnesText(other.weightGrams)}`,
+    unknownText: `资料不足 ${unknown.pieces} 件 / ${formatTonnesText(unknown.weightGrams)}`,
+    totalText: `实桶合计 ${bucketTotal.pieces} 件 / ${formatTonnesText(bucketTotal.weightGrams)}`,
+    aggregateTitle: '包吨库存（账面）',
+    aggregateText: `账面合计 ${aggregateBook.packages} 包 / ${formatTonnesText(aggregateBook.weightGrams)}`,
+    aggregateNote: '包吨库存无批号、等级、件重明细，不参与件重匹配，列为资料不足待核对。',
+    balanced: !input.difference,
+    differenceText: input.difference ? '明细与实桶合计有差异，请核对原始记录。' : '',
+    note: CHECK_NOTE,
+  };
+}
+
+function classifyGroups(groups, filter) {
+  const known = [];
+  const other = [];
+  const unknown = [];
+  const aggregateRows = [];
+  (groups || []).forEach((group) => {
+    (group.bucketRows || []).forEach((row) => {
+      const state = classifyBucketRow(row, filter);
+      if (state === 'known') known.push(row);
+      else if (state === 'other') other.push(row);
+      else unknown.push(row);
+    });
+    (group.aggregateRows || []).forEach((row) => aggregateRows.push(row));
+  });
+  return { known, other, unknown, aggregateRows };
+}
+
+// ---------------------------------------------------------------------------
+// 商品库存明细（含“查件重明细”即时筛选）
+// ---------------------------------------------------------------------------
+
+function buildDetail(group, filter, options) {
+  const f = normalizeFilter(filter);
+  const expandedKeys = (options && options.expandedKeys) || {};
+  const active = filterActive(f);
+  const grams = parseWeightKg(f.kg);
+  const invalid = Number.isNaN(grams);
+  const validActive = active && !invalid;
+
+  const aggregateRows = (group.aggregateRows || []).slice();
+  const bucketRows = (group.bucketRows || []).slice();
+  const aggregateSum = sumAggregateRows(aggregateRows);
+  const bucketSum = sumRows(bucketRows);
+  const warehouseNames = groupWarehouses(group);
+
+  const stateOf = new Map();
+  bucketRows.forEach((row) => {
+    stateOf.set(row, validActive ? classifyBucketRow(row, f) : 'known');
+  });
+  const pick = (state) => bucketRows.filter((row) => stateOf.get(row) === state);
+  const knownRows = pick('known');
+  const otherRows = pick('other');
+  const unknownRows = pick('unknown');
+
+  const aggregateLayer = aggregateRows.length
+    ? {
+        exists: true,
+        totalText: `${aggregateSum.packages} 包 / ${formatTonnesText(aggregateSum.weightGrams)}`,
+        packagesText: `${aggregateSum.packages} 包`,
+        weightText: formatTonnesText(aggregateSum.weightGrams),
+        warehouses: aggregateRows
+          .slice()
+          .sort((left, right) =>
+            displayName(left.warehouseName, '').localeCompare(displayName(right.warehouseName, ''), 'zh-Hans-CN'),
+          )
+          .map((row, index) => ({
+            key: `agw-${index}`,
+            name: displayName(row.warehouseName, '仓库待确认'),
+            text: `${toCount(row.packages)} 包 / ${formatTonnesText(row.weightGrams)}`,
+          })),
+        pendingText: validActive
+          ? '包吨库存没有批号、等级或件重明细，本次查询列为资料不足待核对。'
+          : '',
+      }
+    : null;
+
+  const blocks = [];
+  if (bucketRows.length) {
+    warehouseNames.forEach((name, whIndex) => {
+      const allRows = bucketRows.filter(
+        (row) => displayName(row.warehouseName, '仓库待确认') === name,
+      );
+      if (!allRows.length) return;
+      const whKnown = validActive ? allRows.filter((row) => stateOf.get(row) === 'known') : active ? [] : allRows;
+      const whUnknown = validActive ? allRows.filter((row) => stateOf.get(row) === 'unknown') : [];
+      const whOther = validActive ? allRows.filter((row) => stateOf.get(row) === 'other') : [];
+      if (validActive && whKnown.length === 0 && whUnknown.length === 0) return;
+      const batchMap = new Map();
+      whKnown.forEach((row) => {
+        const batchNo = plainText(row.batchNo);
+        const grade = plainText(row.grade);
+        const batchKey = `${batchNo}\u0001${grade}`;
+        if (!batchMap.has(batchKey)) {
+          batchMap.set(batchKey, { batchKey, batchNo, grade, rows: [] });
+        }
+        batchMap.get(batchKey).rows.push(row);
+      });
+      const batchGroups = Array.from(batchMap.values()).map((batch, batchIndex) => {
+        const rows = batch.rows
+          .slice()
+          .sort((left, right) => toCount(left.pieceWeightGrams) - toCount(right.pieceWeightGrams));
+        const pieces = rows.reduce((total, row) => total + toCount(row.pieces), 0);
+        const label = [batch.batchNo, batch.grade].filter(Boolean).join(' · ') || '未登记批号等级';
+        const toggleKey = `${name}|${batch.batchNo}|${batch.grade}`;
+        return {
+          key: `bg-${whIndex}-${batchIndex}`,
+          label,
+          piecesText: `${pieces} 件`,
+          toggleKey,
+          expanded:
+            expandedKeys[toggleKey] !== undefined
+              ? Boolean(expandedKeys[toggleKey])
+              : validActive,
+          weights: rows.map((row, weightIndex) => ({
+            key: `w-${whIndex}-${batchIndex}-${weightIndex}`,
+            weightText: formatKg(row.pieceWeightGrams),
+            piecesText: `${toCount(row.pieces)} 件`,
+          })),
+        };
+      });
+      const whSum = sumRows(allRows);
+      const whUnknownSum = sumRows(whUnknown);
+      const whOtherSum = sumRows(whOther);
+      blocks.push({
+        key: `wh-${whIndex}`,
+        name,
+        totalText: `${whSum.pieces} 件 / ${formatTonnesText(whSum.weightGrams)}`,
+        batchGroups,
+        hasKnown: batchGroups.length > 0,
+        emptyKnownText: validActive && batchGroups.length === 0 ? '此仓暂无已知匹配' : '',
+        unknownText:
+          validActive && whUnknownSum.pieces > 0
+            ? `其中 ${whUnknownSum.pieces} 件缺少本次查询所需资料，需核对实物或原始清单。`
+            : '',
+        otherText:
+          validActive && whOtherSum.pieces > 0
+            ? `已知不匹配 ${whOtherSum.pieces} 件 / ${formatTonnesText(whOtherSum.weightGrams)}`
+            : '',
+      });
+    });
+  }
+
+  const knownSum = sumRows(knownRows);
+  const otherSum = sumRows(otherRows);
+  const unknownSum = sumRows(unknownRows);
+  let knownGroupCount = 0;
+  blocks.forEach((block) => {
+    knownGroupCount += block.batchGroups.length;
+  });
+
+  let matchText = '';
+  if (validActive) {
+    const parts = [];
+    if (knownRows.length) {
+      parts.push(
+        `已知匹配 ${knownGroupCount} 组 · ${knownSum.pieces} 件 / ${formatTonnesText(knownSum.weightGrams)}`,
+      );
+    } else {
+      parts.push('尚无已知匹配');
+    }
+    if (otherSum.pieces > 0) parts.push(`已知不匹配 ${otherSum.pieces} 件`);
+    if (unknownSum.pieces > 0) parts.push(`另有 ${unknownSum.pieces} 件资料不足`);
+    if (aggregateSum.packages > 0) parts.push(`包吨库存 ${aggregateSum.packages} 包待核对`);
+    matchText = parts.join('；');
+  }
+
+  const difference =
+    knownSum.pieces + otherSum.pieces + unknownSum.pieces !== bucketSum.pieces ||
+    knownSum.weightGrams + otherSum.weightGrams + unknownSum.weightGrams !== bucketSum.weightGrams;
+
+  const detail = {
+    active,
+    invalid,
+    validActive,
+    invalidText: invalid ? INVALID_WEIGHT_TEXT : '',
+    ownerName: group.ownerName,
+    productName: group.productName,
+    productCode: group.productCode,
+    productModel: group.productModel,
+    subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+    scopeText: `${group.ownerName} · ${
+      warehouseNames.length === 1 ? warehouseNames[0] : `${warehouseNames.length} 个仓库合计`
+    }`,
+    aggregateLayer,
+    bucketLayer: bucketRows.length
+      ? {
+          exists: true,
+          totalText: `${bucketSum.pieces} 件 / ${formatTonnesText(bucketSum.weightGrams)}`,
+          piecesText: `${bucketSum.pieces} 件`,
+          weightText: formatTonnesText(bucketSum.weightGrams),
+          warehouses: blocks,
+        }
+      : { exists: false },
+    matchText,
+    clearVisible: active,
+    reconciliation: validActive
+      ? buildReconciliation({
+          known: knownSum,
+          other: otherSum,
+          unknown: unknownSum,
+          bucketTotal: bucketSum,
+          aggregateBook: aggregateSum,
+          difference,
+        })
+      : null,
+    noBucketNote: bucketRows.length ? '' : '此商品仅有包吨库存汇总，暂无件重实桶明细。',
+  };
+  return detail;
+}
+
+// ---------------------------------------------------------------------------
+// 按标签找货（列表级）
+// ---------------------------------------------------------------------------
+
+/**
+ * 输入：
+ * - groups：当前筛选范围内全部商品原始组（全量快照）；
+ * - filter：{batch, kg}；
+ * - knownRows：可选，/stock/buckets?hasStock=1 按服务端条件查到的已知匹配行；
+ *               未提供时用全量快照逐行判定（与明细“查件重明细”同一规则）；
+ * - knownSummary：可选，上述服务端查询返回的 summary（已知匹配数以服务端口径为准，不重数 items）；
+ * - bucketSummary / aggregateSummary：服务端 summary（两层分别使用，不相加）。
+ */
+function buildLabelResult(input) {
+  const groups = (input && input.groups) || [];
+  const filter = normalizeFilter(input && input.filter);
+  const overrideKnown = input && input.knownRows;
+  const bucketSummary = (input && input.bucketSummary) || null;
+  const aggregateSummary = (input && input.aggregateSummary) || null;
+
+  const classified = classifyGroups(groups, filter);
+  const knownRows = Array.isArray(overrideKnown) ? overrideKnown : classified.known;
+  const knownSummary = input && input.knownSummary;
+  const known =
+    knownSummary && typeof knownSummary.pieces === 'number'
+      ? { pieces: toCount(knownSummary.pieces), weightGrams: toGrams(knownSummary.weightGrams) }
+      : sumRows(knownRows);
+  const other = sumRows(classified.other);
+  const unknown = sumRows(classified.unknown);
+  const classifiedTotal = sumRows(classified.known.concat(classified.other, classified.unknown));
+
+  const groupIndexByKey = new Map();
+  groups.forEach((group, index) => groupIndexByKey.set(group.rawKey || groupRawKey(group.ownerCode, group.productCode), index));
+
+  // 已知匹配：按 货主×商品 聚合，附分仓件数
+  const hitMap = new Map();
+  const hitOrder = [];
+  knownRows.forEach((row) => {
+    const key = groupRawKey(plainText(row.ownerCode), plainText(row.productCode));
+    if (!hitMap.has(key)) {
+      hitMap.set(key, {
+        key,
+        ownerName: displayName(row.ownerName, '货主待确认'),
+        productName: displayName(row.productName, '商品名称待确认'),
+        productCode: plainText(row.productCode),
+        productModel: plainText(row.productModel),
+        warehouses: new Map(),
+        pieces: 0,
+        weightGrams: 0,
+      });
+      hitOrder.push(key);
+    }
+    const hit = hitMap.get(key);
+    if (hit.ownerName === '货主待确认' && plainText(row.ownerName)) hit.ownerName = plainText(row.ownerName);
+    if (hit.productName === '商品名称待确认' && plainText(row.productName)) hit.productName = plainText(row.productName);
+    if (!hit.productModel && plainText(row.productModel)) hit.productModel = plainText(row.productModel);
+    const warehouseName = displayName(row.warehouseName, '仓库待确认');
+    const pieces = toCount(row.pieces);
+    const weightGrams = toGrams(row.weightGrams);
+    const warehouse = hit.warehouses.get(warehouseName) || { name: warehouseName, pieces: 0 };
+    warehouse.pieces += pieces;
+    hit.warehouses.set(warehouseName, warehouse);
+    hit.pieces += pieces;
+    hit.weightGrams += weightGrams;
+  });
+  const hits = hitOrder
+    .map((key, index) => {
+      const hit = hitMap.get(key);
+      const warehouses = Array.from(hit.warehouses.values()).sort((left, right) =>
+        left.name.localeCompare(right.name, 'zh-Hans-CN'),
+      );
+      return {
+        key: `hit-${index}`,
+        index: groupIndexByKey.has(key) ? groupIndexByKey.get(key) : -1,
+        ownerName: hit.ownerName,
+        productName: hit.productName,
+        subTitle: [hit.productCode, hit.productModel].filter(Boolean).join(' · '),
+        breakdownText: warehouses.map((warehouse) => `${warehouse.name} ${warehouse.pieces} 件`).join(' · '),
+        knownText: `匹配 ${hit.pieces} 件 / ${formatTonnesText(hit.weightGrams)}`,
+        pieces: hit.pieces,
+        weightGrams: hit.weightGrams,
+      };
+    })
+    .sort((left, right) => {
+      const owner = left.ownerName.localeCompare(right.ownerName, 'zh-Hans-CN');
+      if (owner !== 0) return owner;
+      return left.productName.localeCompare(right.productName, 'zh-Hans-CN');
+    });
+
+  // 资料不足：件重实桶（缺批号/等级字段，无法判断）+ 包吨库存（天然无件重标签明细）
+  const unresolved = [];
+  groups.forEach((group, index) => {
+    const warehouseUnknown = new Map();
+    (group.bucketRows || []).forEach((row) => {
+      if (classifyBucketRow(row, filter) !== 'unknown') return;
+      const warehouseName = displayName(row.warehouseName, '仓库待确认');
+      const item = warehouseUnknown.get(warehouseName) || { pieces: 0, weightGrams: 0 };
+      item.pieces += toCount(row.pieces);
+      item.weightGrams += toGrams(row.weightGrams);
+      warehouseUnknown.set(warehouseName, item);
+    });
+    warehouseUnknown.forEach((value, warehouseName) => {
+      if (value.pieces <= 0) return;
+      unresolved.push({
+        key: `unknown-b-${index}-${warehouseName}`,
+        index,
+        kind: 'bucket',
+        scopeLine: `${group.ownerName} · ${warehouseName}`,
+        productName: group.productName,
+        subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+        text: `资料不足 ${value.pieces} 件 / ${formatTonnesText(value.weightGrams)}`,
+      });
+    });
+    const warehouseAggregate = new Map();
+    (group.aggregateRows || []).forEach((row) => {
+      if (toCount(row.packages) <= 0) return;
+      const warehouseName = displayName(row.warehouseName, '仓库待确认');
+      const item = warehouseAggregate.get(warehouseName) || { packages: 0, weightGrams: 0 };
+      item.packages += toCount(row.packages);
+      item.weightGrams += toGrams(row.weightGrams);
+      warehouseAggregate.set(warehouseName, item);
+    });
+    warehouseAggregate.forEach((value, warehouseName) => {
+      if (value.packages <= 0) return;
+      unresolved.push({
+        key: `unknown-a-${index}-${warehouseName}`,
+        index,
+        kind: 'aggregate',
+        scopeLine: `${group.ownerName} · ${warehouseName}`,
+        productName: group.productName,
+        subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+        text: `包吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
+      });
+    });
+  });
+
+  const bucketTotal =
+    bucketSummary && typeof bucketSummary.pieces === 'number'
+      ? { pieces: toCount(bucketSummary.pieces), weightGrams: toGrams(bucketSummary.weightGrams) }
+      : classifiedTotal;
+  const aggregateRowsSum = sumAggregateRows(classified.aggregateRows);
+  const aggregateBook =
+    aggregateSummary && typeof aggregateSummary.packages === 'number'
+      ? { packages: toCount(aggregateSummary.packages), weightGrams: toGrams(aggregateSummary.weightGrams) }
+      : aggregateRowsSum;
+
+  const hasUnknown = unknown.pieces > 0 || aggregateBook.packages > 0;
+  const unknownParts = [];
+  if (unknown.pieces > 0) unknownParts.push(`${unknown.pieces} 件`);
+  if (aggregateBook.packages > 0) unknownParts.push(`包吨库存 ${aggregateBook.packages} 包`);
+  const unknownTotalText = hasUnknown ? `资料不足 · ${unknownParts.join(' + ')}待核对` : '';
+  const matchText =
+    known.pieces > 0
+      ? `已知匹配 ${known.pieces} 件 / ${formatTonnesText(known.weightGrams)}`
+      : hasUnknown
+        ? '已知匹配 0 件；另有库存资料不足待核对'
+        : '已知匹配 0 件';
+  const emptyText =
+    hits.length === 0
+      ? hasUnknown
+        ? '已登记明细中暂无匹配，另有库存缺少核对资料，需核对实物或原始记录。'
+        : '当前查询范围内没有匹配的库存明细。'
+      : '';
+  const difference =
+    known.pieces + other.pieces + unknown.pieces !== bucketTotal.pieces ||
+    known.weightGrams + other.weightGrams + unknown.weightGrams !== bucketTotal.weightGrams;
+
+  return {
+    active: filterActive(filter),
+    caption: filterCaption(filter),
+    matchText,
+    hits,
+    hasHits: hits.length > 0,
+    unresolved,
+    hasUnresolved: unresolved.length > 0,
+    hasOther: other.pieces > 0,
+    unknownTotalText,
+    hasUnknown,
+    emptyText,
+    knownPieces: known.pieces,
+    knownWeightGrams: known.weightGrams,
+    otherPieces: other.pieces,
+    otherWeightGrams: other.weightGrams,
+    unknownPieces: unknown.pieces,
+    unknownWeightGrams: unknown.weightGrams,
+    aggregatePackages: aggregateBook.packages,
+    aggregateWeightGrams: aggregateBook.weightGrams,
+    reconciliation: buildReconciliation({
+      known,
+      other,
+      unknown,
+      bucketTotal,
+      aggregateBook,
+      difference,
+    }),
+  };
+}
+
+module.exports = {
+  STOCK_VIEW,
+  INVALID_WEIGHT_TEXT,
+  LABEL_REQUIRED_TEXT,
+  LABEL_WEIGHT_INVALID_TEXT,
+  CHECK_NOTE,
+  plainText,
+  displayName,
+  normalizeFilter,
+  filterActive,
+  filterInvalid,
+  filterCaption,
+  serverLabelText,
+  parseWeightKg,
+  normalizeToken,
+  matchesWords,
+  bucketBatchState,
+  classifyBucketRow,
+  stockRowKey,
+  appendUniqueRows,
+  canonicalBucketRow,
+  isLayersResponse,
+  rowMatchesKeyword,
+  rowMatchesProduct,
+  rowMatchesScope,
+  sumRows,
+  sumAggregateRows,
+  buildGroups,
+  groupWarehouses,
+  groupDisplay,
+  buildOverview,
+  buildDetail,
+  buildLabelResult,
+};

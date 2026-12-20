@@ -1,80 +1,391 @@
-<view class="page">
-  <view class="card">
-    <view class="row-between">
-      <view class="grow">
-        <view class="card-title">出库单</view>
-        <view class="description">出库单在「发货」入口查看原行、扫码/手输或选件重；实发确认与库存扣减只在网页端完成。</view>
+﻿<view class="page docs-page">
+  <block wx:if="{{!detailOpen}}">
+    <view class="doc-tabs">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="value"
+        class="doc-tab {{mode === item.value ? 'is-active' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="selectMode"
+      >
+        <text>{{item.label}}</text>
       </view>
     </view>
-    <view class="btn-row">
-      <van-button size="small" type="primary" plain bind:click="goOutbound">前往发货列表</van-button>
-    </view>
-  </view>
 
-  <view class="card">
-    <view class="card-title">入库单（只读）</view>
-    <view class="search-row">
-      <view class="grow">
+    <view class="doc-toolbar">
+      <view class="search-box doc-search">
         <van-search
-          value="{{keyword}}"
-          placeholder="入库单号前缀"
-          bind:change="keywordChanged"
+          value="{{searchText}}"
+          placeholder="{{searchPlaceholder}}"
+          maxlength="{{80}}"
+          clearable
+          bind:change="searchChanged"
           bind:search="searchNow"
           bind:clear="clearSearch"
         />
       </view>
-      <van-button size="small" type="primary" bind:click="searchNow">查询</van-button>
+      <view class="doc-filter-trigger {{filterCount > 0 ? 'is-active' : ''}}" bindtap="openFilter">
+        <van-icon name="filter-o" size="16px" />
+        <text class="doc-filter-text">筛选</text>
+        <text wx:if="{{filterCount > 0}}" class="doc-filter-count">{{filterCount}}</text>
+      </view>
     </view>
-    <view class="description">仅查询已存在入库单与原行明细；不在小程序创建、修改或确认入库。</view>
-  </view>
 
-  <view wx:if="{{error && itemCount > 0}}" class="banner banner-danger">
-    {{error}}
-    <text class="text-primary text-bold" bindtap="retry"> 重试</text>
-  </view>
-
-  <view wx:if="{{loading && itemCount === 0}}" class="state-box">
-    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
-  </view>
-  <view wx:elif="{{error && itemCount === 0}}" class="card state-card">
-    <view class="error-box">{{error}}</view>
-    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
-  </view>
-  <van-empty wx:elif="{{!loading && !error && itemCount === 0}}" description="没有符合条件的入库单" />
-
-  <view wx:if="{{itemCount > 0}}" class="description result-line">共 {{total}} 张入库单，已加载 {{itemCount}} 张。</view>
-
-  <view
-    wx:for="{{items}}"
-    wx:key="id"
-    class="card inbound-card"
-    data-id="{{item.id}}"
-    bindtap="openInbound"
-  >
-    <view class="row-between">
-      <text class="sub-title ellipsis grow">{{item.receiptNo}}</text>
-      <text class="chip chip-{{item.statusTone}}">{{item.statusLabel}}</text>
+    <view wx:if="{{chips.length}}" class="doc-chips">
+      <view
+        wx:for="{{chips}}"
+        wx:key="key"
+        class="doc-chip"
+        data-key="{{item.key}}"
+        bindtap="removeChip"
+      >
+        <text class="doc-chip-label">{{item.label}}</text>
+        <van-icon name="cross" size="11px" />
+      </view>
+      <view wx:if="{{chips.length > 1}}" class="doc-chip-clear" bindtap="clearAll">清除全部</view>
     </view>
-    <view class="description mt-8">货主：{{item.ownerName}} · 仓库：{{item.warehouseName}}</view>
-    <view class="description">车号：{{item.vehicleNo}} · 送货单号：{{item.deliveryNo}}</view>
-    <view class="kv-row"><text class="kv-label">合计</text><text class="kv-value number">{{item.packagesText}} / {{item.weightText}}</text></view>
-    <view class="row-between">
-      <text class="description">入库时间：{{item.createdAtText}}</text>
-      <text class="text-small text-primary">查看入库详情 →</text>
-    </view>
-  </view>
 
-  <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="32rpx" /><text>正在加载更多...</text></view>
-  <view wx:elif="{{hasMore && itemCount > 0}}" class="load-more">
-    <van-button size="small" plain type="primary" block bind:click="loadMore">加载更多</van-button>
-  </view>
-  <view wx:elif="{{itemCount > 0}}" class="list-end">已加载全部 {{total}} 张入库单</view>
-
-  <view class="card file-card">
-    <view class="card-title">文件预览 / 转发（暂不可用）</view>
-    <view class="banner banner-warning">
-      正式 PDF / Excel 文件接口尚未接入（等待 B9 文件接口稳定），当前不提供预览、下载、导出或转发按钮，也不在小程序本地生成或模拟正式文件。
+    <view wx:if="{{error && itemCount > 0}}" class="inline-error">
+      <text class="inline-error-text">{{error}}</text>
+      <text class="inline-error-action" bindtap="retry">重试</text>
     </view>
-    <view class="description">出库单的旧导出接口仅限网页端，不在小程序调用。文件能力待正式接口合同明确后另行对接与验收。</view>
-  </view>
+
+    <view wx:if="{{loading && itemCount === 0}}" class="state-box">
+      <view class="loading-row"><van-loading size="24px" /><text>正在加载{{modeTitle}}</text></view>
+    </view>
+    <view wx:elif="{{error && itemCount === 0}}" class="card state-card">
+      <view class="error-box">{{error}}</view>
+      <view class="btn-outline state-action" bindtap="retry">重试</view>
+    </view>
+    <view wx:elif="{{!loading && itemCount === 0}}" class="empty-wrap">
+      <van-empty description="没有符合条件的{{modeTitle}}" />
+      <view wx:if="{{keyword || filterCount > 0}}" class="btn-link empty-reset" bindtap="clearAll">清除搜索和筛选</view>
+    </view>
+
+    <block wx:else>
+      <view class="doc-result-line">{{resultSummary}}</view>
+
+      <block wx:for="{{groups}}" wx:for-item="group" wx:key="key">
+        <view wx:if="{{group.label}}" class="doc-group-head">
+          <text class="doc-group-label">{{group.label}}</text>
+          <text class="doc-group-count">{{group.count}} 张</text>
+        </view>
+
+        <view
+          wx:for="{{group.items}}"
+          wx:for-item="card"
+          wx:key="id"
+          class="card doc-card"
+          data-id="{{card.id}}"
+          data-line="{{card.matches.length ? card.matches[0].lineNo : 0}}"
+          bindtap="openCard"
+        >
+          <view class="doc-card-top">
+            <text class="doc-card-title ellipsis">
+              <text wx:for="{{card.titleSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </text>
+            <text class="status-pill status-pill-{{card.statusPillTone}}">{{card.statusLabel}}</text>
+          </view>
+
+          <view class="doc-card-party">
+            <text class="doc-key">{{card.partyLabel}}</text>
+            <text class="doc-card-party-value ellipsis">
+              <text wx:for="{{card.partySegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </text>
+          </view>
+
+          <view class="doc-card-qty">
+            <text class="doc-card-quantity">{{card.quantityText}}</text>
+            <text wx:if="{{card.actualText}}" class="doc-card-actual">{{card.actualText}}</text>
+            <text wx:if="{{card.lineCountText}}" class="doc-card-lines">{{card.lineCountText}}</text>
+          </view>
+
+          <view wx:if="{{card.searchActive}}" class="doc-card-date">{{card.dateLabel}}</view>
+
+          <view class="doc-card-foot">
+            <view class="doc-card-foot-left">
+              <block wx:if="{{card.kind === 'outbound'}}">
+                <text class="doc-card-meta ellipsis">
+                  <text wx:for="{{card.ownerSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                </text>
+                <text class="doc-sep">·</text>
+                <text class="doc-card-meta ellipsis">
+                  <text wx:for="{{card.warehouseSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                </text>
+              </block>
+              <text wx:elif="{{card.footLeftText}}" class="doc-card-meta ellipsis">
+                <text wx:for="{{card.footLeftSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+              </text>
+            </view>
+            <text class="doc-card-no">
+              <text wx:for="{{card.orderNoSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </text>
+          </view>
+
+          <view wx:if="{{card.matches.length}}" class="doc-hit-list">
+            <block wx:for="{{card.matches}}" wx:for-item="hit" wx:key="key">
+              <view
+                wx:if="{{index === 0 || index === 1 || card.expandedHits}}"
+                class="doc-hit"
+                data-id="{{card.id}}"
+                data-line="{{hit.lineNo}}"
+                catchtap="openHit"
+              >
+                <text class="doc-hit-no">{{hit.lineNoText}}</text>
+                <view class="doc-hit-main">
+                  <view class="doc-hit-product">
+                    <text wx:for="{{hit.productSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                  </view>
+                  <view wx:if="{{hit.hasMeta}}" class="doc-hit-meta">
+                    <text wx:for="{{hit.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                  </view>
+                </view>
+                <view class="chevron-right"></view>
+              </view>
+            </block>
+            <view wx:if="{{card.moreText}}" class="doc-hit-more" data-id="{{card.id}}" catchtap="toggleCardHits">
+              <text>{{card.expandedHits ? '收起匹配行' : card.moreText}}</text>
+              <view class="chevron {{card.expandedHits ? 'is-up' : ''}}"></view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="22px" /><text>正在加载更多…</text></view>
+      <view wx:elif="{{hasMore && itemCount > 0}}" class="load-more">
+        <view class="btn-outline load-more-btn" bindtap="loadMore">加载更多</view>
+      </view>
+      <view wx:elif="{{itemCount > 0}}" class="list-end">已显示全部 {{total}} 张{{modeTitle}}</view>
+    </block>
+
+    <van-popup
+      show="{{filterOpen}}"
+      position="bottom"
+      round
+      custom-class="doc-filter-popup"
+      bind:close="closeFilter"
+    >
+      <view class="doc-sheet">
+        <view class="doc-sheet-head">
+          <text class="doc-sheet-title">筛选{{modeTitle}}</text>
+          <view class="doc-sheet-close" bindtap="closeFilter"><van-icon name="cross" size="18px" /></view>
+        </view>
+        <scroll-view scroll-y class="doc-sheet-body">
+          <view class="doc-filter-pair">
+            <view class="doc-filter-cell">
+              <text class="doc-filter-label">货主</text>
+              <picker mode="selector" range="{{ownerPickerLabels}}" value="{{draftOwnerIndex}}" bindchange="draftOwnerChanged">
+                <view class="doc-pick">
+                  <text class="doc-pick-value ellipsis">{{ownerPickerLabels[draftOwnerIndex]}}</text>
+                  <view class="chevron-down"></view>
+                </view>
+              </picker>
+            </view>
+            <view class="doc-filter-cell">
+              <text class="doc-filter-label">仓库</text>
+              <picker mode="selector" range="{{warehousePickerLabels}}" value="{{draftWarehouseIndex}}" bindchange="draftWarehouseChanged">
+                <view class="doc-pick">
+                  <text class="doc-pick-value ellipsis">{{warehousePickerLabels[draftWarehouseIndex]}}</text>
+                  <view class="chevron-down"></view>
+                </view>
+              </picker>
+            </view>
+          </view>
+          <view class="doc-filter-cell">
+            <text class="doc-filter-label">单据状态</text>
+            <picker mode="selector" range="{{statusPickerLabels}}" value="{{draftStatusIndex}}" bindchange="draftStatusChanged">
+              <view class="doc-pick">
+                <text class="doc-pick-value ellipsis">{{statusPickerLabels[draftStatusIndex]}}</text>
+                <view class="chevron-down"></view>
+              </view>
+            </picker>
+          </view>
+          <view class="doc-filter-cell">
+            <text class="doc-filter-label">日期类型</text>
+            <picker mode="selector" range="{{dateFieldLabels}}" value="{{draftDateFieldIndex}}" bindchange="draftDateFieldChanged">
+              <view class="doc-pick">
+                <text class="doc-pick-value ellipsis">{{dateFieldLabels[draftDateFieldIndex]}}</text>
+                <view class="chevron-down"></view>
+              </view>
+            </picker>
+          </view>
+          <view class="doc-range">
+            <view class="doc-range-cell">
+              <text class="doc-filter-label">起始日期</text>
+              <picker mode="date" value="{{draft.dateFrom || today}}" bindchange="draftDateFromChanged">
+                <view class="doc-date-box {{dateError ? 'is-error' : ''}}">
+                  <text class="{{draft.dateFrom ? '' : 'doc-date-placeholder'}}">{{draft.dateFrom || '请选择'}}</text>
+                </view>
+              </picker>
+            </view>
+            <view class="doc-range-cell">
+              <text class="doc-filter-label">截止日期</text>
+              <picker mode="date" value="{{draft.dateTo || today}}" bindchange="draftDateToChanged">
+                <view class="doc-date-box {{dateError ? 'is-error' : ''}}">
+                  <text class="{{draft.dateTo ? '' : 'doc-date-placeholder'}}">{{draft.dateTo || '请选择'}}</text>
+                </view>
+              </picker>
+            </view>
+          </view>
+          <view wx:if="{{dateError}}" class="doc-date-error">{{dateError}}</view>
+          <view wx:if="{{draft.dateFrom || draft.dateTo}}" class="doc-date-clear" bindtap="clearDraftDates">清空日期</view>
+          <view class="doc-filter-hint">起止日期可单独填写，按所选日期类型筛选。</view>
+        </scroll-view>
+        <view class="doc-sheet-actions">
+          <view class="btn-outline btn-grow" bindtap="resetDraft">重置条件</view>
+          <view class="btn-primary btn-grow {{dateError ? 'is-disabled' : ''}}" bindtap="applyFilter">查看结果</view>
+        </view>
+        <view class="safe-bottom-pad"></view>
+      </view>
+    </van-popup>
+  </block>
+
+  <block wx:else>
+    <view class="doc-detail-nav">
+      <view class="doc-detail-back" bindtap="closeOutboundDetail">
+        <view class="chevron-left"></view>
+        <text>返回单据</text>
+      </view>
+      <text class="doc-detail-nav-title">出库单详情</text>
+      <view class="doc-detail-nav-pad"></view>
+    </view>
+
+    <view wx:if="{{detailLoading && !detail}}" class="state-box">
+      <view class="loading-row"><van-loading size="24px" /><text>正在加载单据详情</text></view>
+    </view>
+    <view wx:elif="{{detailError && !detail}}" class="card state-card">
+      <view class="error-box">{{detailError}}</view>
+      <view class="btn-outline state-action" bindtap="retryDetail">重试</view>
+    </view>
+
+    <block wx:elif="{{detail}}">
+      <view wx:if="{{detailError}}" class="inline-error">
+        <text class="inline-error-text">{{detailError}}</text>
+        <text class="inline-error-action" bindtap="retryDetail">重试</text>
+      </view>
+      <view wx:if="{{detailWorkListWarning}}" class="doc-inline-tip">本趟作业记录暂不可读，现场已记与确认实发先显示待确认；下拉可重试。</view>
+
+      <view class="card doc-detail-head">
+        <view class="doc-card-top">
+          <text class="doc-detail-title ellipsis">{{detail.titleRaw}}</text>
+          <text class="status-pill status-pill-{{detail.statusPillTone}}">{{detail.statusLabel}}</text>
+        </view>
+        <view class="doc-card-party">
+          <text class="doc-key">收货方</text>
+          <text class="doc-detail-party ellipsis">{{detail.customerName}}</text>
+        </view>
+        <view class="doc-detail-scope">
+          <text class="doc-key">货主</text>
+          <text class="doc-scope-value ellipsis">{{detail.ownerName}}</text>
+          <text class="doc-key doc-key-gap">仓库</text>
+          <text class="doc-scope-value ellipsis">{{detail.warehouseName}}</text>
+        </view>
+
+        <view class="doc-detail-metrics">
+          <view class="doc-detail-metric">
+            <view class="doc-metric-label">计划包数</view>
+            <view class="doc-metric-value">{{detail.metrics.plan.packagesText}}</view>
+          </view>
+          <view class="doc-detail-metric">
+            <view class="doc-metric-label">计划吨位</view>
+            <view class="doc-metric-value">{{detail.metrics.plan.weightText}}</view>
+          </view>
+        </view>
+
+        <view class="doc-reference" bindtap="toggleDetailDates">
+          <text class="doc-reference-no">{{detail.orderNo}}</text>
+          <view class="doc-reference-toggle">
+            <text>单据日期</text>
+            <view class="chevron {{detailDatesOpen ? 'is-up' : ''}}"></view>
+          </view>
+        </view>
+        <view wx:if="{{detailDatesOpen}}" class="doc-reference-body">
+          <view class="doc-date-line">
+            <text class="doc-date-key">计划日期</text>
+            <text class="doc-date-value">{{detail.planDateText}}</text>
+          </view>
+          <view class="doc-date-line">
+            <text class="doc-date-key">出库业务日期</text>
+            <text class="doc-date-value">{{detail.businessDateText}}</text>
+          </view>
+          <view class="doc-date-line">
+            <text class="doc-date-key">建单时间</text>
+            <text class="doc-date-value">{{detail.createdDateText}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="doc-lines-head">
+        <view class="doc-lines-title-row">
+          <text class="doc-lines-title">出库明细</text>
+          <text class="doc-lines-count">{{detailCountText}}</text>
+          <view wx:if="{{detailHasQuery}}" class="doc-lines-clear" bindtap="clearDetailQuery">查看全单</view>
+        </view>
+        <view class="doc-find-toggle {{detailSearchOpen ? 'is-active' : ''}}" bindtap="toggleDetailSearch">
+          <van-icon name="search" size="18px" />
+        </view>
+      </view>
+      <view wx:if="{{detailSearchOpen}}" class="search-box doc-find-box">
+        <van-search
+          value="{{detailQuery}}"
+          placeholder="在本单查品名、型号、合同或批号"
+          maxlength="{{80}}"
+          clearable
+          bind:change="detailQueryChanged"
+          bind:search="detailSearchNow"
+          bind:clear="clearDetailQuery"
+        />
+      </view>
+
+      <view wx:if="{{detailTotalCount === 0}}" class="card state-card">
+        <view class="description">该单据没有可显示的原行明细。</view>
+      </view>
+      <view wx:elif="{{detailVisibleCount === 0}}" class="card state-card doc-no-hit">
+        <view class="description">本单没有匹配的商品行</view>
+        <view class="btn-link doc-no-hit-action" bindtap="clearDetailQuery">清除搜索词</view>
+      </view>
+      <view wx:else class="doc-line-list">
+        <view wx:for="{{detailLines}}" wx:key="key" class="card doc-line" id="doc-line-{{item.lineNo}}">
+          <view class="doc-line-head" data-key="{{item.key}}" bindtap="toggleDetailLine">
+            <text class="doc-line-no">{{item.lineNo}}</text>
+            <view class="doc-line-main">
+              <view class="doc-line-name">
+                <text wx:for="{{item.nameSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+              </view>
+              <view wx:if="{{item.modelText}}" class="doc-line-model">
+                <text wx:for="{{item.modelSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+              </view>
+              <view class="doc-line-sub">
+                <text wx:for="{{item.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+              </view>
+              <view wx:if="{{!item.expanded}}" class="doc-line-qtyline">{{item.quantitySummary}}</view>
+            </view>
+            <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
+          </view>
+          <view wx:if="{{item.expanded}}" class="doc-line-body">
+            <view class="doc-qty-row">
+              <text class="doc-qty-label">计划</text>
+              <text class="doc-qty-value">{{item.metrics.plan.displayText}}</text>
+            </view>
+            <view class="doc-qty-row">
+              <text class="doc-qty-label">本趟现场已记</text>
+              <text class="doc-qty-value">{{item.metrics.registered.displayText}}</text>
+            </view>
+            <view class="doc-qty-row">
+              <text class="doc-qty-label">Web 确认实发</text>
+              <text class="doc-qty-value">{{item.metrics.actual.displayText}}</text>
+            </view>
+            <view class="doc-line-extra">
+              <text>计量方式：{{item.measureModeLabel}}</text>
+              <text wx:if="{{item.batchNoText}}"> · 批号 {{item.batchNoText}}</text>
+              <text wx:if="{{item.gradeText}}"> · 等级 {{item.gradeText}}</text>
+            </view>
+            <view wx:if="{{item.memoText}}" class="doc-line-extra">备注：{{item.memoText}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="doc-readonly-note">只读查看 · 不修改单据，实发确认与库存扣减仅在网页端完成</view>
+    </block>
+  </block>
 </view>

@@ -535,3 +535,13 @@
 - 测试：`check:preflight`、`build`、定向 API/小程序测试、隔离真实后端/API（新增只读接口/关键视图）、受影响 E2E 按真实 impact-map（`apps/miniapp/` 无 Playwright E2E；不把历史/环境失败计通过）、非实现者独立功能验证与完整原型设计审查；不跑完整 test/完整 E2E/最终 L3（未授权）；D6/B9 分列；阶段 2 完成并队长技术收口后按 §13.1 提供正式交接并进入独立全栈总审；用户实际体验状态不代签。
 
 — 本授权生效；此前 §11.1/§11.7/§12.1/§12.6/§12.8.3 中“阶段2须等用户实际验收核心/逐阶段等待用户确认”等旧推进条件对本次剩余范围由本节取代，历史保留，不作为本批等待依据。
+
+### 13.5 阶段 2 只读扩展合同（S2，兼容加性；2026-12-20）
+
+按 §13.4 授权，仅新增**只读**查询接口/可选参数，旧调用兼容；不改 Web/PDA 既有查询语义，不新增迁移（保留 065），不新增任何写链/确认链/库存扣减/审计。
+
+- **单据只读查询**（仅 miniapp 会话）：`GET /api/v1/miniapp/docs/outbound`、`GET /api/v1/miniapp/docs/inbound`。公共可选参数 `page`、`pageSize`(≤50)、`keyword`（综合包含匹配，忽略大小写；单头 OR 行字段）、`owner`（逗号分隔货主编码精确 IN）、`warehouse`（编码/名称包含）、`status`（原始业务状态精确）、`dateField=business|created`（`business` 默认：有效业务日期=日期更正后 `effectiveBusinessDate`，回退 `businessDate`；`created`：建单时间 Asia/Shanghai 自然日）、`dateFrom`/`dateTo`(YYYY-MM-DD 闭区间；非法日期或 from>to → 422)。响应 `{items,total,page,pageSize,facets:{owners,warehouses,statuses}}`；出库 item 含单头、`businessDate`/`effectiveBusinessDate`/`createdAt`、`lineCount`、计划/扫码已记/确认实发数量与 `lines[]`/`matchedLines[]`；入库 item 含单头、业务日期、`lineCount`、`packages`/`weightGrams` 与 `lines[]`/`matchedLines[]`。**出库无独立“计划日期”字段，不返回/不虚构 `planDate`**。详情继续复用 `GET /outbound/:id`、`GET /inbound/:id`（行 `lineId`/`lineNo`、原行身份与只读三组数量），不触发 `ensureSession`/写链。旧 `GET /inbound` 的 `keyword` 仍为入库单号前缀，旧 `GET /outbound` 的 `search` 语义不变。字段级契约见 `packages/contracts/src/miniapp.ts` 与 `docs/api/openapi.json`。
+- **库存按仓双层只读汇总**（仅 miniapp 会话）：`GET /api/v1/miniapp/stock/warehouses`。返回 `{asOf, aggregate:{packages,weightGrams,productCount}, buckets:{pieces,weightGrams,productCount}, warehouses:[{warehouseCode,warehouseName,aggregate,buckets}]}`；与 `/miniapp/stock` 同源同口径（aggregate=聚合库存表且 `inventory_eligible=1`；buckets=`stock_buckets` `is_shadow=0` 且 `pieces>0`），服务端按仓/总计分别汇总，**两层绝不相加**；只列至少一层有非零库存的仓库。用于 `mine` 仓库库存概览与 `stock` 仓库筛选候选。
+- **件重实桶标签找货兼容参数**：`GET /api/v1/stock/buckets` 新增可选 `hasStock=1`（仅 `pieces>0`，旧调用不传仍含零库存行）与 `label`（trim≤64，批号或等级忽略大小写包含匹配；与既有 `batchNo`/`grade`/`pieceWeightGrams`/`owner`/`warehouse`/`product` 等 AND 组合）。`/stock/buckets` 已对 miniapp 会话开放；Web 旧调用语义不变。
+- **口径不硬加**：`stock` 的“已知匹配”取件重桶查询 `summary`（服务端口径）；“资料不足/账面核对”取同范围 `/miniapp/stock` 的 `aggregate.summary`（包吨聚合层天然无批号/等级/件重明细，不当作 0）；整体汇总只用各层服务端 `summary`，不跨层相减/相加。`mine` 的仓库概览只用 `/miniapp/stock/warehouses` 服务端汇总。`catalog` 维持 D5 单码只读，不扩大整本目录/关联库存；B9 文件接口阻塞单列，不在页面放假按钮；D6 真机/微信联调单列。
+- 缺口、影响、字段级合同、拟改文件与不改项见 `.local/evidence/p13-wx/s2-readmodel/readonly-audit.md`；定向测试 `apps/api/tests/p13-wx-s2-readmodel.test.ts`；客户端函数在 `apps/miniapp/utils/api.js`（`listDocOrders`、`listDocInbounds`、`getMiniappStockWarehouses`，以及 `listStockBuckets` 透传 `hasStock`/`label`）。

@@ -91,6 +91,9 @@
 | GET | /api/v1/miniapp/catalog-lookup | miniapp | 独立条码资料查询：必填货主，当前货主当前发布目录单码；最小字段，无内部 UUID/来源组键 |
 | GET | /api/v1/miniapp/stock | miniapp | 小程序只读双层库存：聚合层 aggregate（按包/吨）+ 件重实桶层 buckets（is_shadow=0）；可按货主/仓库/商品/关键词筛选分页，两层各给 total 与 summary，不混层相加 |
 | GET | /api/v1/miniapp/catalog-owners | miniapp | 已发布目录的货主候选（只读）：含无库存/无出库单的已发布目录货主；不含未发布/无目录货主；只返回 ownerCode/ownerName |
+| GET | /api/v1/miniapp/stock/warehouses | miniapp | 小程序按仓双层只读汇总：aggregate（按包/吨）与 buckets（is_shadow=0 且 pieces>0）分别按仓汇总并给服务端总计，两层不相加；仅列有库存仓库 |
+| GET | /api/v1/miniapp/docs/outbound | miniapp | 小程序出库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；无计划日期字段，不返回 planDate |
+| GET | /api/v1/miniapp/docs/inbound | miniapp | 小程序入库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；不改旧 /inbound 前缀搜索语义 |
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |

@@ -1,52 +1,158 @@
-<view class="page safe-bottom">
+﻿<view class="page idoc-page">
   <view wx:if="{{loading && !receipt}}" class="state-box">
-    <view class="loading-row"><van-loading size="40rpx" /><text>加载中...</text></view>
+    <view class="loading-row"><van-loading size="24px" /><text>正在加载入库单详情</text></view>
   </view>
   <view wx:elif="{{error && !receipt}}" class="card state-card">
     <view class="error-box">{{error}}</view>
-    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+    <view class="btn-outline state-action" bindtap="retry">重试</view>
   </view>
   <van-empty wx:elif="{{!receipt}}" description="没有可显示的入库单详情" />
 
   <block wx:if="{{receipt}}">
-    <view wx:if="{{error}}" class="banner banner-danger">
-      {{error}}
-      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
-    </view>
-    <view class="card">
-      <view class="row-between">
-        <text class="title ellipsis grow">{{receipt.receiptNo}}</text>
-        <text class="chip chip-{{receipt.statusTone}}">{{receipt.statusLabel}}</text>
-      </view>
-      <view class="description mt-8">只读查看入库单与原行明细；不在小程序创建、修改或确认入库。</view>
-      <view class="kv-row"><text class="kv-label">货主</text><text class="kv-value">{{receipt.ownerName}}</text></view>
-      <view class="kv-row"><text class="kv-label">仓库</text><text class="kv-value">{{receipt.warehouseName}}</text></view>
-      <view class="kv-row"><text class="kv-label">车号</text><text class="kv-value">{{receipt.vehicleNo}}</text></view>
-      <view class="kv-row"><text class="kv-label">送货单号</text><text class="kv-value">{{receipt.deliveryNo}}</text></view>
-      <view class="kv-row"><text class="kv-label">单据类型</text><text class="kv-value">{{receipt.billTypeLabel}}</text></view>
-      <view class="kv-row"><text class="kv-label">业务日期</text><text class="kv-value">{{receipt.businessDateText}}</text></view>
-      <view class="kv-row"><text class="kv-label">入库时间</text><text class="kv-value">{{receipt.createdAtText}}</text></view>
-      <view class="kv-row"><text class="kv-label">合计</text><text class="kv-value number">{{receipt.packagesText}} / {{receipt.weightText}}</text></view>
-      <view wx:if="{{receipt.containerNo && receipt.containerNo !== '—'}}" class="kv-row"><text class="kv-label">柜号</text><text class="kv-value">{{receipt.containerNo}}</text></view>
-      <view wx:if="{{receipt.memoText}}" class="kv-row"><text class="kv-label">备注</text><text class="kv-value">{{receipt.memoText}}</text></view>
+    <view wx:if="{{error}}" class="inline-error">
+      <text class="inline-error-text">{{error}}</text>
+      <text class="inline-error-action" bindtap="retry">重试</text>
     </view>
 
-    <view class="section-title">入库明细（{{receipt.lines.length}} 行）</view>
-    <view wx:if="{{!receipt.lines.length}}" class="card state-card">
+    <view class="card idoc-head">
+      <view class="idoc-top">
+        <text class="idoc-title ellipsis">{{receipt.titleRaw}}</text>
+        <text class="status-pill status-pill-{{receipt.statusPillTone}}">{{receipt.statusLabel}}</text>
+      </view>
+      <view class="idoc-party">
+        <text class="idoc-key">仓库</text>
+        <text class="idoc-party-value ellipsis">{{receipt.warehouseName}}</text>
+      </view>
+
+      <view class="idoc-metrics">
+        <view class="idoc-metric">
+          <view class="idoc-metric-label">{{receipt.packagesLabel}}</view>
+          <view class="idoc-metric-value">{{receipt.packagesText}}</view>
+        </view>
+        <view class="idoc-metric">
+          <view class="idoc-metric-label">{{receipt.weightLabel}}</view>
+          <view class="idoc-metric-value">{{receipt.weightText}}</view>
+        </view>
+      </view>
+
+      <view class="idoc-reference" bindtap="toggleDates">
+        <text class="idoc-reference-no">{{receipt.receiptNo}}</text>
+        <view class="idoc-reference-toggle">
+          <text>单据日期</text>
+          <view class="chevron {{datesOpen ? 'is-up' : ''}}"></view>
+        </view>
+      </view>
+      <view wx:if="{{datesOpen}}" class="idoc-reference-body">
+        <view class="idoc-date-line">
+          <text class="idoc-date-key">入库业务日期</text>
+          <text class="idoc-date-value">{{receipt.businessDateText}}</text>
+        </view>
+        <view class="idoc-date-line">
+          <text class="idoc-date-key">登记时间</text>
+          <text class="idoc-date-value">{{receipt.createdDateText}}</text>
+        </view>
+        <view class="idoc-date-line">
+          <text class="idoc-date-key">单据类型</text>
+          <text class="idoc-date-value">{{receipt.billTypeText}}</text>
+        </view>
+        <view class="idoc-date-line">
+          <text class="idoc-date-key">车号</text>
+          <text class="idoc-date-value">{{receipt.vehicleNoText}}</text>
+        </view>
+        <view class="idoc-date-line">
+          <text class="idoc-date-key">送货单号</text>
+          <text class="idoc-date-value">{{receipt.deliveryNoText}}</text>
+        </view>
+        <view wx:if="{{receipt.containerNoText !== '—'}}" class="idoc-date-line">
+          <text class="idoc-date-key">柜号</text>
+          <text class="idoc-date-value">{{receipt.containerNoText}}</text>
+        </view>
+        <view wx:if="{{receipt.memoText}}" class="idoc-date-line">
+          <text class="idoc-date-key">备注</text>
+          <text class="idoc-date-value">{{receipt.memoText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="idoc-lines-head">
+      <view class="idoc-lines-title-row">
+        <text class="idoc-lines-title">入库明细</text>
+        <text class="idoc-lines-count">{{lineCountText}}</text>
+        <view wx:if="{{hasQuery}}" class="idoc-lines-clear" bindtap="clearLineQuery">查看全单</view>
+      </view>
+      <view class="idoc-find-toggle {{searchOpen ? 'is-active' : ''}}" bindtap="toggleSearch">
+        <van-icon name="search" size="18px" />
+      </view>
+    </view>
+    <view wx:if="{{searchOpen}}" class="search-box idoc-find-box">
+      <van-search
+        value="{{lineQuery}}"
+        placeholder="在本单查品名、型号、批号或等级"
+        maxlength="{{80}}"
+        clearable
+        bind:change="lineQueryChanged"
+        bind:search="lineSearchNow"
+        bind:clear="clearLineQuery"
+      />
+    </view>
+
+    <view wx:if="{{receipt.lines.length === 0}}" class="card state-card">
       <view class="description">该入库单没有可显示的原行明细。</view>
     </view>
-    <view wx:for="{{receipt.lines}}" wx:key="key" class="card">
-      <view class="row-between">
-        <text class="sub-title ellipsis grow">{{item.productLabel}}</text>
-        <text class="chip chip-primary">{{item.measureModeLabel}}</text>
-      </view>
-      <view class="kv-row"><text class="kv-label">批号 / 等级</text><text class="kv-value">{{item.batchNoText}} · {{item.gradeText}}</text></view>
-      <view class="kv-row"><text class="kv-label">包数 / 重量</text><text class="kv-value number">{{item.packagesText}} / {{item.weightText}}</text></view>
-      <view wx:if="{{item.measureModeLabel === '按件重'}}" class="kv-row">
-        <text class="kv-label">逐件重量</text>
-        <text class="kv-value text-small">{{item.pieceWeightsText}}</text>
-      </view>
-      <view wx:if="{{item.memoText}}" class="description">备注：{{item.memoText}}</view>
+    <view wx:elif="{{visibleLines.length === 0}}" class="card state-card idoc-no-hit">
+      <view class="description">本单没有匹配的商品行</view>
+      <view class="btn-link idoc-no-hit-action" bindtap="clearLineQuery">清除搜索词</view>
     </view>
+    <view wx:else class="idoc-line-list">
+      <view wx:for="{{visibleLines}}" wx:key="key" class="card idoc-line" id="doc-line-{{item.lineNo}}">
+        <view class="idoc-line-head" data-key="{{item.key}}" bindtap="toggleLine">
+          <text class="idoc-line-no">{{item.lineNo}}</text>
+          <view class="idoc-line-main">
+            <view class="idoc-line-name">
+              <text wx:for="{{item.nameSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'idoc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+            <view wx:if="{{item.modelText}}" class="idoc-line-model">
+              <text wx:for="{{item.modelSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'idoc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+            <view class="idoc-line-sub">
+              <text wx:for="{{item.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'idoc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+          </view>
+          <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
+        </view>
+        <view wx:if="{{item.expanded}}" class="idoc-line-body">
+          <view class="idoc-qty-row">
+            <text class="idoc-qty-label">{{receipt.quantityLabel}}</text>
+            <text class="idoc-qty-value">{{item.displayText}}</text>
+          </view>
+          <view class="idoc-qty-row">
+            <text class="idoc-qty-label">计量方式</text>
+            <text class="idoc-qty-value">{{item.measureModeLabel}}</text>
+          </view>
+          <view class="idoc-qty-row">
+            <text class="idoc-qty-label">批号 / 等级</text>
+            <text class="idoc-qty-value">{{item.batchNoText}} / {{item.gradeText}}</text>
+          </view>
+          <view wx:if="{{item.isPieceWeight}}" class="idoc-weights-block">
+            <view class="idoc-weights-title">逐包件重（{{item.pieceWeightCount}} 包）</view>
+            <view wx:if="{{item.pieceWeightCount}}" class="idoc-weights">
+              <block wx:for="{{item.pieceWeights}}" wx:for-item="weight" wx:key="key">
+                <view wx:if="{{weight.shown}}" class="idoc-weight-chip">{{weight.text}}</view>
+              </block>
+            </view>
+            <view wx:else class="idoc-weights-empty">未记录逐包件重</view>
+            <view
+              wx:if="{{item.hasMoreWeights}}"
+              class="idoc-weights-toggle"
+              data-key="{{item.key}}"
+              bindtap="toggleWeights"
+            >{{item.weightsToggleText}}</view>
+          </view>
+          <view wx:if="{{item.memoText}}" class="idoc-line-extra">备注：{{item.memoText}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="idoc-readonly-note">只读查看 · 不在小程序创建、修改或确认入库</view>
   </block>
 </view>

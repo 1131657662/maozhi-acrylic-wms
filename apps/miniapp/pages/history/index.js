@@ -2,7 +2,7 @@ const api = require('../../utils/api');
 const { REQUEST } = require('../../utils/constants');
 const { createAppError, errorText, isCancelled } = require('../../utils/errors');
 const { createRequestGate } = require('../../utils/request-sequence');
-const { presentWorkHistory } = require('../../utils/present');
+const mineView = require('../../utils/mine-view');
 
 function historyKey(item) {
   if (!item) return '';
@@ -21,8 +21,11 @@ function historyKey(item) {
 
 Page({
   data: {
+    timeline: [],
     groups: [],
     total: 0,
+    pendingCount: 0,
+    pendingText: '',
     page: 1,
     loadedCount: 0,
     groupCount: 0,
@@ -63,12 +66,19 @@ Page({
   },
 
   goDetail(event) {
-    const orderId = event.currentTarget.dataset.orderId;
-    const sessionId = event.currentTarget.dataset.sessionId;
-    if (!orderId || !sessionId) return;
+    const dataset = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    const orderId = dataset.orderId;
+    const sessionId = dataset.sessionId;
+    if (!orderId) return;
     wx.navigateTo({
-      url: `/pages/review/index?orderId=${encodeURIComponent(orderId)}&sessionId=${encodeURIComponent(sessionId)}`,
+      url:
+        `/pages/review/index?orderId=${encodeURIComponent(orderId)}` +
+        (sessionId ? `&sessionId=${encodeURIComponent(sessionId)}` : ''),
     });
+  },
+
+  goOutbound() {
+    wx.switchTab({ url: '/pages/outbound/index' });
   },
 
   async load(reset) {
@@ -85,7 +95,7 @@ Page({
       );
       if (!this.gate.isCurrent(ticket)) return;
       if (!result || !Array.isArray(result.items) || typeof result.total !== 'number') {
-        throw createAppError('INVALID_RESPONSE', '我的作业记录响应格式异常，请重试');
+        throw createAppError('INVALID_RESPONSE', '作业记录暂时无法读取，请重试');
       }
       const source = reset ? [] : this._rawItems || [];
       const seen = new Set();
@@ -96,19 +106,26 @@ Page({
         return true;
       });
       this._rawItems = mergedRaw;
-      const view = presentWorkHistory({
+      const view = mineView.presentWorkTimeline({
         items: mergedRaw,
         total: result.total,
         page,
         pageSize: result.pageSize || REQUEST.historyPageSize,
       });
+      const pendingCount = mergedRaw.filter(
+        (item) => item && item.status === 'active' && item.reviewStatus === 'pending',
+      ).length;
+      const hasMore = mergedRaw.length < view.total;
       this.setData({
+        timeline: view.timeline,
         groups: view.groups,
         total: view.total,
+        pendingCount,
+        pendingText: pendingCount > 0 ? `${hasMore ? '已加载中' : ''}待核对 ${pendingCount}` : '',
         page: page + 1,
         loadedCount: mergedRaw.length,
         groupCount: view.groups.length,
-        hasMore: mergedRaw.length < view.total,
+        hasMore,
         loading: false,
         loadingMore: false,
         error: '',

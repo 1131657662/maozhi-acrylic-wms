@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { catalogEntryMappingStatusSchema } from './catalog-p24-common.ts';
 import { accountRoleSchema } from './identity.ts';
+import { lineMeasureModeSchema } from './line-measure.ts';
 import { ownerCodesSchema } from './owner-filter.ts';
 import { workEntryMethodSchema, workItemStatusSchema, workSourceSchema } from './work-list.ts';
 
@@ -233,3 +234,191 @@ export const miniappCatalogOwnersSchema = z.strictObject({
   pageSize: z.number().int().positive(),
 });
 export type MiniappCatalogOwners = z.infer<typeof miniappCatalogOwnersSchema>;
+
+/**
+ * P13-WX S2（阶段 2）：按仓双层的服务端只读汇总 `GET /api/v1/miniapp/stock/warehouses`（仅 miniapp 会话）。
+ * 与 `/miniapp/stock` 同源同口径：aggregate = stockReadTable（旧库回退 stock），buckets = stock_buckets
+ * （is_shadow=0 且 pieces>0）；两层分别汇总、绝不相加。只返回至少一层有非零库存的仓库，按仓库编码排序。
+ */
+export const miniappStockAggregateSummarySchema = z.strictObject({
+  packages: z.number().int().safe(),
+  weightGrams: z.number().int().safe(),
+  productCount: nonnegativeInteger,
+});
+export const miniappStockBucketSummarySchema = z.strictObject({
+  pieces: z.number().int().safe(),
+  weightGrams: z.number().int().safe(),
+  productCount: nonnegativeInteger,
+});
+export const miniappStockWarehouseSchema = z.strictObject({
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+  aggregate: miniappStockAggregateSummarySchema,
+  buckets: miniappStockBucketSummarySchema,
+});
+export const miniappStockWarehousesSchema = z.strictObject({
+  asOf: z.iso.datetime(),
+  aggregate: miniappStockAggregateSummarySchema,
+  buckets: miniappStockBucketSummarySchema,
+  warehouses: z.array(miniappStockWarehouseSchema),
+});
+export type MiniappStockWarehouses = z.infer<typeof miniappStockWarehousesSchema>;
+
+/**
+ * P13-WX S2（阶段 2）：单据只读查询 `GET /api/v1/miniapp/docs/outbound|inbound`（仅 miniapp 会话）。
+ * - 独立 miniapp 只读投影：不改旧 `/outbound`、`/inbound` 或 Web/PDA 列表语义；
+ * - `keyword` 综合搜索：trim 后忽略大小写包含匹配（单头字段 OR 行字段），不搜 UUID/内部 ID/原始枚举；
+ * - `owner` 逗号分隔货主编码精确 IN；`warehouse` 编码/名称包含；`status` 原始业务状态精确；
+ * - `dateField=business`（默认）：业务日期 = effectiveBusinessDate（已含日期更正，回退 businessDate）；
+ *   `dateField=created`：建单时间的 Asia/Shanghai 自然日。`dateFrom`/`dateTo` 为闭区间 YYYY-MM-DD；
+ * - 出库无独立“计划日期”字段：不返回/不虚构 planDate，仅返回 businessDate/effectiveBusinessDate/createdAt；
+ * - `matchedLines` 为命中 keyword 的行（服务端判定，避免前后端归一化不一致）；keyword 为空或仅命中单头时为 []。
+ */
+export const MINIAPP_DOC_LIMITS = {
+  defaultPageSize: 10,
+  maxPageSize: 50,
+  maxPage: 10_000,
+  keywordMaxLength: 80,
+} as const;
+const miniappDocText = (max: number) => z.string().trim().max(max).default('');
+export const miniappDocsQuerySchema = z
+  .strictObject({
+    page: z.coerce.number().int().min(1).max(MINIAPP_DOC_LIMITS.maxPage).default(1),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MINIAPP_DOC_LIMITS.maxPageSize)
+      .default(MINIAPP_DOC_LIMITS.defaultPageSize),
+    keyword: miniappDocText(MINIAPP_DOC_LIMITS.keywordMaxLength),
+    owner: ownerCodesSchema,
+    warehouse: miniappDocText(80),
+    status: z.string().trim().min(1).max(32).optional(),
+    dateField: z.enum(['business', 'created']).default('business'),
+    dateFrom: z.iso.date().optional(),
+    dateTo: z.iso.date().optional(),
+  })
+  .refine((value) => !(value.dateFrom && value.dateTo && value.dateFrom > value.dateTo), {
+    message: '开始日期不能晚于结束日期',
+    path: ['dateTo'],
+  });
+export type MiniappDocsQuery = z.infer<typeof miniappDocsQuerySchema>;
+
+export const miniappDocOwnerFacetSchema = z.strictObject({
+  ownerCode: z.string(),
+  ownerName: z.string(),
+});
+export const miniappDocWarehouseFacetSchema = z.strictObject({
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+});
+export const miniappDocsFacetsSchema = z.strictObject({
+  owners: z.array(miniappDocOwnerFacetSchema),
+  warehouses: z.array(miniappDocWarehouseFacetSchema),
+  statuses: z.array(z.string()),
+});
+export type MiniappDocsFacets = z.infer<typeof miniappDocsFacetsSchema>;
+
+export const miniappDocOutboundLineSchema = z.strictObject({
+  lineId: z.string(),
+  lineNo: z.number().int().positive(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  contractNo: z.string().nullable(),
+  measureMode: lineMeasureModeSchema,
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  packageType: z.string().nullable(),
+  plannedPackages: z.number().int(),
+  plannedWeightGrams: z.number().int(),
+  scanPackages: z.number().int().nullable(),
+  scanWeightGrams: z.number().int().nullable(),
+  actualPackages: z.number().int(),
+  actualWeightGrams: z.number().int(),
+  remainingPackages: z.number().int(),
+  remainingWeightGrams: z.number().int(),
+  cancelledPackages: z.number().int(),
+  cancelledWeightGrams: z.number().int(),
+});
+export type MiniappDocOutboundLine = z.infer<typeof miniappDocOutboundLineSchema>;
+
+export const miniappDocOutboundItemSchema = z.strictObject({
+  id: z.string(),
+  orderNo: z.string(),
+  status: z.string(),
+  vehicleNo: z.string(),
+  customerName: z.string(),
+  ownerCode: z.string().nullable(),
+  ownerName: z.string().nullable(),
+  warehouseCode: z.string(),
+  warehouseName: z.string().nullable(),
+  businessDate: z.string().nullable(),
+  effectiveBusinessDate: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lineCount: nonnegativeInteger,
+  plannedPackages: z.number().int(),
+  plannedWeightGrams: z.number().int(),
+  scanPackages: z.number().int().nullable(),
+  scanWeightGrams: z.number().int().nullable(),
+  actualPackages: z.number().int(),
+  actualWeightGrams: z.number().int(),
+  lines: z.array(miniappDocOutboundLineSchema),
+  matchedLines: z.array(miniappDocOutboundLineSchema),
+});
+export type MiniappDocOutboundItem = z.infer<typeof miniappDocOutboundItemSchema>;
+
+export const miniappDocsOutboundListSchema = z.strictObject({
+  items: z.array(miniappDocOutboundItemSchema),
+  total: nonnegativeInteger,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  facets: miniappDocsFacetsSchema,
+});
+export type MiniappDocsOutboundList = z.infer<typeof miniappDocsOutboundListSchema>;
+
+export const miniappDocInboundLineSchema = z.strictObject({
+  lineId: z.string(),
+  lineNo: z.number().int().positive(),
+  productCode: z.string(),
+  productName: z.string(),
+  productModel: z.string().nullable(),
+  batchNo: z.string().nullable(),
+  grade: z.string().nullable(),
+  measureMode: lineMeasureModeSchema,
+  packageType: z.string().nullable(),
+  packages: z.number().int(),
+  weightGrams: z.number().int(),
+});
+export type MiniappDocInboundLine = z.infer<typeof miniappDocInboundLineSchema>;
+
+export const miniappDocInboundItemSchema = z.strictObject({
+  id: z.string(),
+  receiptNo: z.string(),
+  status: z.string().nullable(),
+  postingState: z.string(),
+  vehicleNo: z.string().nullable(),
+  deliveryNo: z.string().nullable(),
+  ownerCode: z.string(),
+  ownerName: z.string(),
+  warehouseCode: z.string(),
+  warehouseName: z.string(),
+  businessDate: z.string().nullable(),
+  effectiveBusinessDate: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  lineCount: nonnegativeInteger,
+  packages: z.number().int(),
+  weightGrams: z.number().int(),
+  lines: z.array(miniappDocInboundLineSchema),
+  matchedLines: z.array(miniappDocInboundLineSchema),
+});
+export type MiniappDocInboundItem = z.infer<typeof miniappDocInboundItemSchema>;
+
+export const miniappDocsInboundListSchema = z.strictObject({
+  items: z.array(miniappDocInboundItemSchema),
+  total: nonnegativeInteger,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  facets: miniappDocsFacetsSchema,
+});
+export type MiniappDocsInboundList = z.infer<typeof miniappDocsInboundListSchema>;

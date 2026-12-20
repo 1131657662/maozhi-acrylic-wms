@@ -1,104 +1,216 @@
-<view class="page">
+<view class="page mine-page">
   <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="banner banner-warning">
-    <view class="banner-title">有一笔结果未确认的作业</view>
-    <view>{{pendingNotice.text}}。请先到本趟复核核对或重试原请求，再退出登录或解绑当前微信。</view>
+    <view class="banner-title">有一笔登记结果未确认</view>
+    <view>{{pendingNotice.text}}。请先到本趟复核核对或重试，再退出登录或解绑当前微信。</view>
     <view class="btn-row">
       <van-button size="small" plain class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
       <van-button size="small" plain class="btn-grow" bind:click="clearPendingNotice">仅隐藏提示</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
-      <van-button size="small" plain block bind:click="releasePending">已核对未提交，解除原请求</van-button>
+      <van-button size="small" plain block bind:click="releasePending">已核对：上一笔未生效</van-button>
     </view>
   </view>
   <view wx:if="{{pendingNotice && pendingNotice.otherAccount}}" class="banner banner-warning">
-    <view class="banner-title">有其他账号的未确认作业</view>
-    <view>{{pendingNotice.text}}。当前账号不能核对、重试、隐藏或清除；请使用原账号登录后恢复处理。</view>
+    <view class="banner-title">有其他账号的未确认登记</view>
+    <view>{{pendingNotice.text}}。当前账号不能核对、重试、隐藏或解除；请使用原账号登录后处理。</view>
   </view>
   <view wx:if="{{pendingHidden && pendingCanRecover}}" class="banner banner-warning">
-    <view class="banner-title">有一笔已隐藏的未确认作业</view>
-    <view>{{pendingText}}。提示已隐藏，但原请求编号、正文与原账号记录仍保留；可随时重新打开核对。</view>
+    <view class="banner-title">有一笔已隐藏的未确认登记</view>
+    <view>{{pendingText}}。提示已隐藏，未确认的登记仍保留，可随时重新打开核对。</view>
     <view class="btn-row">
       <van-button size="small" type="primary" class="btn-grow" bind:click="reopenPending">重新打开未确认提示</van-button>
       <van-button size="small" class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
     </view>
   </view>
 
-  <view class="card account-card">
-    <view wx:if="{{meLoading && !me}}" class="loading-row"><van-loading size="32rpx" /><text>正在读取当前账号...</text></view>
-    <view wx:elif="{{meError && !me}}" class="state-card">
+  <!-- 身份紧凑条：显示名 / 角色 / 绑定状态；退出与解绑后置 -->
+  <view class="card mine-identity">
+    <view wx:if="{{meLoading && !me}}" class="loading-row mine-loading-flat">
+      <van-loading size="32rpx" /><text>正在读取当前账号...</text>
+    </view>
+    <view wx:elif="{{meError && !me}}" class="mine-inline-state">
       <view class="error-box">{{meError}}</view>
-      <van-button size="small" type="primary" bind:click="retryMe">重试</van-button>
+      <van-button size="small" plain type="primary" bind:click="retryMe">重试</van-button>
     </view>
     <block wx:elif="{{me}}">
-      <view class="row-between">
-        <view class="grow">
-          <view class="description">当前账号</view>
-          <view class="account-name ellipsis">{{me.displayName}}</view>
+      <view class="grow mine-identity-main">
+        <view class="mine-identity-line">
+          <text class="mine-name ellipsis">{{me.displayName}}</text>
+          <text class="chip chip-{{me.boundTone}}">{{me.boundLabel}}</text>
         </view>
-        <text class="chip chip-primary">{{me.roleLabel}}</text>
+        <view class="mine-identity-sub ellipsis">{{me.roleLabel}} · {{me.username}} · 上次登录 {{me.lastLoginText}}</view>
       </view>
-      <view wx:if="{{meError}}" class="banner banner-danger mt-12">
-        {{meError}}
-        <text class="text-primary text-bold" bindtap="retryMe"> 重试</text>
+      <view class="mine-head-link mine-identity-link" bindtap="goHistory">作业记录</view>
+    </block>
+  </view>
+  <view wx:if="{{me && meError}}" class="mine-inline-error mine-standalone-error">
+    {{meError}} <text class="mine-inline-link" bindtap="retryMe">重试</text>
+  </view>
+
+  <!-- 仓库库存概览：包吨聚合层与件重实桶层分列展示，总量以汇总为准，不相加 -->
+  <view class="card mine-card">
+    <view class="mine-section-head">
+      <view class="row-baseline grow">
+        <text class="mine-section-title">仓库库存</text>
+        <text class="mine-section-meta">只读</text>
       </view>
-      <view class="divider"></view>
-      <view class="kv-row"><text class="kv-label">账号</text><text class="kv-value">{{me.username}}</text></view>
-      <view class="kv-row"><text class="kv-label">角色</text><text class="kv-value">{{me.roleLabel}}</text></view>
-      <view class="kv-row">
-        <text class="kv-label">微信绑定</text>
-        <text class="kv-value"><text class="chip chip-{{me.boundTone}}">{{me.boundLabel}}</text></text>
+      <view class="mine-head-link" bindtap="goStock">库存明细</view>
+    </view>
+    <view wx:if="{{stockLoading && !stock}}" class="loading-row">
+      <van-loading size="32rpx" /><text>正在读取库存概览...</text>
+    </view>
+    <view wx:elif="{{stockError && !stock}}" class="mine-inline-state mine-inner-state">
+      <view class="error-box">{{stockError}}</view>
+      <van-button size="small" plain type="primary" bind:click="retryStock">重试</van-button>
+    </view>
+    <block wx:elif="{{stock}}">
+      <view wx:if="{{stock.isEmpty}}" class="mine-empty-line mine-empty-card">暂无库存记录</view>
+      <block wx:else>
+        <view class="mine-stock-grid">
+          <view class="mine-stock-layer">
+            <view class="mine-layer-label">包吨聚合层</view>
+            <view class="mine-layer-main">{{stock.aggregate.packagesText}}</view>
+            <view class="mine-layer-sub">{{stock.aggregate.weightText}}</view>
+            <view class="mine-layer-meta">{{stock.aggregate.productCountText}}</view>
+          </view>
+          <view class="mine-stock-layer">
+            <view class="mine-layer-label">件重实桶层</view>
+            <view class="mine-layer-main">{{stock.buckets.piecesText}}</view>
+            <view class="mine-layer-sub">{{stock.buckets.weightText}}</view>
+            <view class="mine-layer-meta">{{stock.buckets.productCountText}}</view>
+          </view>
+        </view>
+        <view class="mine-stock-note">包吨汇总与件重明细分列展示，不相加。</view>
+        <view wx:if="{{stock.warehouseRows.length}}" class="mine-wh-list">
+          <view class="mine-wh-head">
+            <text>分仓{{stock.partial ? '（部分）' : ''}}</text>
+            <text>包吨层 / 件重层</text>
+          </view>
+          <view wx:for="{{stock.warehouseRows}}" wx:key="key" class="mine-wh-row">
+            <text class="mine-wh-name ellipsis">{{item.warehouseName}}</text>
+            <view class="mine-wh-figures">
+              <text class="mine-wh-figure">包吨 {{item.aggregateText}}</text>
+              <text class="mine-wh-figure">件重 {{item.bucketText}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{stock.partial}}" class="mine-stock-note">分仓明细仅据已返回记录归并，完整明细见库存页。</view>
+        <view class="mine-stock-foot">
+          <text class="mine-stamp">库存快照 {{stock.asOfText}}</text>
+          <text wx:if="{{stockError}}" class="mine-inline-link" bindtap="retryStock">重试</text>
+        </view>
+        <view wx:if="{{stockError}}" class="mine-inline-error">{{stockError}}</view>
+      </block>
+      <view wx:if="{{stock.isEmpty && stockError}}" class="mine-inline-error">
+        {{stockError}} <text class="mine-inline-link" bindtap="retryStock">重试</text>
       </view>
-      <view class="kv-row"><text class="kv-label">最近小程序登录</text><text class="kv-value">{{me.lastLoginText}}</text></view>
-      <view class="description mt-8">账号、显示名、角色与绑定状态来自服务端当前账号读取；界面不显示 OpenID、AppID 或会话令牌，也不采集昵称、头像、手机号。</view>
     </block>
   </view>
 
-  <view class="card">
-    <view class="card-title">我的工作入口</view>
-    <view class="actions-stack mine-actions">
-      <van-button type="primary" block bind:click="goHistory">我的作业与回执</van-button>
-      <van-button block plain bind:click="goStock">分仓库存（只读，复用库存页）</van-button>
-      <van-button block plain bind:click="goCatalog">条码资料查询（当前货主目录）</van-button>
-    </view>
-    <view class="description mt-8">我的作业只读取当前登录账号本人登记的作业项，不显示他人记录；分仓库存只读，不提供端侧库存调整。</view>
-  </view>
-
-  <view class="card">
-    <view class="row-between">
-      <text class="card-title">最近查看</text>
-      <van-button size="small" plain bind:click="retryRecent" loading="{{recentLoading}}" disabled="{{recentLoading}}">刷新</van-button>
-    </view>
-    <view class="description">仅在本机保存最近查看的订单引用与时间，不缓存旧单据内容；展示前会重新读取服务端最新数据，已删除、不可用或无权查看的引用会移除。</view>
-    <view wx:if="{{recentLoading}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新最近查看...</text></view>
-    <view wx:if="{{recentNotice}}" class="banner mt-12">{{recentNotice}}</view>
-    <view wx:if="{{recentError}}" class="banner banner-warning mt-12">{{recentError}}</view>
-    <view wx:if="{{!recentLoading && !recentItems.length && !recentError}}" class="description mt-12">暂无最近查看的出库单。</view>
-    <view
-      wx:for="{{recentItems}}"
-      wx:key="id"
-      wx:for-item="order"
-      class="recent-row"
-      data-id="{{order.id}}"
-      bindtap="openRecent"
-    >
-      <view class="row-between">
-        <text class="sub-title ellipsis grow">{{order.orderNo}}</text>
-        <text class="chip chip-{{order.statusTone}}">{{order.statusLabel}}</text>
+  <!-- 我的作业：仅本人登记的作业，按单/趟聚合；最多 2 单，其余在作业记录 -->
+  <view class="card mine-card">
+    <view class="mine-section-head">
+      <view class="row-baseline grow">
+        <text class="mine-section-title">我的作业</text>
+        <text wx:if="{{work && work.activeCount > 0}}" class="mine-section-meta">{{work.activeCount}} 单进行中</text>
       </view>
-      <view class="description mt-8">{{order.customerName}} · {{order.vehicleNo}} · 货主：{{order.ownerName}}</view>
-      <view class="description">仓库：{{order.warehouseName}} · 查看时间：{{order.viewedAtText}}</view>
-      <view class="description">计划量 {{order.metrics.plan.displayText}} · Web 确认实发 {{order.metrics.actual.displayText}}</view>
+      <view class="mine-head-link" bindtap="goHistory">{{work ? work.linkText : '作业记录'}}</view>
     </view>
+    <view wx:if="{{workLoading && !work}}" class="loading-row">
+      <van-loading size="32rpx" /><text>正在读取我的作业...</text>
+    </view>
+    <view wx:elif="{{workError && !work}}" class="mine-inline-state mine-inner-state">
+      <view class="error-box">{{workError}}</view>
+      <van-button size="small" plain type="primary" bind:click="retryWork">重试</van-button>
+    </view>
+    <block wx:elif="{{work}}">
+      <view wx:if="{{work.activeGroups.length}}" class="mine-work-list">
+        <view
+          wx:for="{{work.activeGroups}}"
+          wx:key="key"
+          class="mine-work-row"
+          data-order-id="{{item.orderId}}"
+          data-session-id="{{item.sessionId}}"
+          bindtap="openWork"
+        >
+          <view class="mine-work-top">
+            <text class="mine-work-title ellipsis">{{item.orderNo}}</text>
+            <text class="chip chip-{{item.statusTone}}">{{item.statusText}}</text>
+          </view>
+          <view class="mine-work-line ellipsis">收货方 {{item.customerName}} · 货主 {{item.ownerName}}</view>
+          <view class="mine-work-foot">{{item.tripText}} · {{item.totalText}}</view>
+        </view>
+        <view wx:if="{{work.moreActiveCount > 0}}" class="mine-empty-line mine-empty-card">
+          另有 {{work.moreActiveCount}} 单进行中，请到作业记录查看。
+        </view>
+      </view>
+      <view wx:elif="{{work.hasAny}}" class="mine-empty-line mine-empty-card">
+        暂无进行中的本人作业；已登记的 {{work.total}} 条记录见作业记录。
+      </view>
+      <view wx:else class="mine-empty-row mine-empty-card">
+        <text class="mine-empty-line">暂无本人作业记录</text>
+        <van-button size="small" plain bind:click="goOutbound">去发货</van-button>
+      </view>
+      <view wx:if="{{work.partial}}" class="mine-stock-note mine-note-bottom">已读取最近 {{work.loadedCount}} 条记录，更多见作业记录。</view>
+      <view wx:if="{{workError}}" class="mine-inline-error">{{workError}} <text class="mine-inline-link" bindtap="retryWork">重试</text></view>
+    </block>
   </view>
 
-  <view class="card">
-    <view class="card-title">账号操作</view>
-    <view class="banner banner-warning">退出登录与解绑微信是不同操作：退出只撤销当前登录会话；解绑会解除微信绑定并撤销本小程序会话，需再次输入账号密码绑定。两者都不影响网页端或手持终端会话。</view>
-    <view class="actions-stack">
+  <!-- 最近查看：本机只存单据引用，读取时重新获取最新内容；首页最多 2 张 -->
+  <view class="card mine-card">
+    <view class="mine-section-head">
+      <view class="row-baseline grow">
+        <text class="mine-section-title">最近查看</text>
+        <text wx:if="{{recentRefCount > 0}}" class="mine-section-meta">{{recentRefCount}} 张</text>
+        <text wx:elif="{{recentHasRefs && !recentLoading}}" class="mine-section-meta">暂时无法读取</text>
+      </view>
+      <view wx:if="{{recentItems.length > 2}}" class="mine-head-link" bindtap="toggleRecentExpanded">{{recentExpanded ? '收起' : '查看全部'}}</view>
+    </view>
+    <view wx:if="{{recentLoading}}" class="loading-row">
+      <van-loading size="32rpx" /><text>正在读取最近查看...</text>
+    </view>
+    <view wx:if="{{recentNotice}}" class="mine-inline-note">{{recentNotice}}</view>
+    <view wx:if="{{recentError}}" class="mine-inline-error">{{recentError}} <text class="mine-inline-link" bindtap="retryRecent">重试</text></view>
+    <block wx:if="{{!recentLoading}}">
+      <view wx:if="{{recentVisible.length}}" class="mine-doc-list">
+        <view
+          wx:for="{{recentVisible}}"
+          wx:key="key"
+          class="mine-doc-row"
+          data-type="{{item.type}}"
+          data-id="{{item.id}}"
+          bindtap="openRecent"
+        >
+          <view class="mine-doc-top">
+            <text class="mine-doc-title ellipsis">{{item.typeLabel}} · {{item.noText}}</text>
+            <text class="chip chip-{{item.tone}}">{{item.statusLabel}}</text>
+          </view>
+          <view class="mine-doc-line">{{item.partyText}}</view>
+          <view class="mine-doc-line ellipsis">{{item.metaText}}</view>
+          <view class="mine-doc-foot">查看于 {{item.viewedAtText}}</view>
+        </view>
+      </view>
+      <view wx:elif="{{!recentHasRefs}}" class="mine-empty-row mine-empty-card">
+        <text class="mine-empty-line">暂无最近查看</text>
+        <van-button size="small" plain bind:click="goDocs">查单据</van-button>
+      </view>
+      <view wx:if="{{recentHasRefs}}" class="mine-recent-foot">
+        <text class="mine-inline-link" bindtap="clearRecent">清空最近查看</text>
+      </view>
+    </block>
+  </view>
+
+  <!-- 账号操作后置：退出/解绑均保留二次确认与未确认登记保护 -->
+  <view class="card mine-card">
+    <view class="mine-section-head">
+      <text class="mine-section-title">账号与安全</text>
+    </view>
+    <view class="mine-account-note">
+      退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。
+    </view>
+    <view class="mine-account-actions">
       <van-button block loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
-      <van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信（需二次确认）</van-button>
+      <van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>
     </view>
   </view>
-
-  <view class="notice">茂智云仓 · 腈纶仓储管理系统 小程序作业端。PDF / Excel 文件能力等待 B9 正式接口稳定后另行对接，当前不提供模拟预览、下载或本地生成。</view>
 </view>

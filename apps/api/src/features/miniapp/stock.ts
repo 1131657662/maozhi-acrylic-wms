@@ -1,8 +1,10 @@
 import {
   SNAPSHOT_MISSING_TEXT,
   miniappStockSchema,
+  miniappStockWarehousesSchema,
   type MiniappStock,
   type MiniappStockQuery,
+  type MiniappStockWarehouses,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
@@ -29,6 +31,109 @@ export async function readMiniappStock(db: Database, query: MiniappStockQuery): 
     const aggregate = await aggregateLayer(tx, query);
     const buckets = await bucketLayer(tx, query);
     return miniappStockSchema.parse({ asOf, aggregate, buckets });
+  });
+}
+
+/**
+ * P13-WX S2：小程序按仓双层只读汇总 `GET /api/v1/miniapp/stock/warehouses`（仅 miniapp 会话）。
+ * - 与 `/miniapp/stock` 同源同口径；两层分别汇总、绝不相加；
+ * - 顶层 aggregate/buckets 为全部仓库服务端总计（非前端相加）；
+ * - 只列出至少一层为非零库存的仓库，按仓库编码排序。
+ */
+export async function readMiniappStockWarehouses(db: Database): Promise<MiniappStockWarehouses> {
+  return db.readSnapshot(async (tx) => {
+    const asOf = isoDate((await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf'))?.asOf);
+    const table = await stockReadTable(tx);
+    const aggregateFrom = `FROM ${table} s
+      JOIN master_products p ON p.code=s.product_code
+      LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
+      WHERE s.source_del_flag=0 AND p.inventory_eligible=1`;
+    const bucketFrom = `FROM stock_buckets b
+      JOIN master_products p ON p.id=b.product_id
+      LEFT JOIN master_warehouses w ON w.code=b.warehouse_code
+      WHERE b.is_shadow=0 AND b.pieces>0 AND p.inventory_eligible=1`;
+    const aggregateTotal = await tx.get(
+      `SELECT COALESCE(SUM(s.packages),0) AS packages,
+        CAST(COALESCE(SUM(s.weight_tonnes),0) AS CHAR) AS weightTonnes,
+        COUNT(DISTINCT s.product_code) AS productCount ${aggregateFrom}`,
+    );
+    const bucketTotal = await tx.get(
+      `SELECT COALESCE(SUM(b.pieces),0) AS pieces,
+        COALESCE(SUM(b.pieces*b.piece_weight_grams),0) AS weightGrams,
+        COUNT(DISTINCT p.code) AS productCount ${bucketFrom}`,
+    );
+    const aggregateRows = await tx.all(
+      `SELECT s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
+        COALESCE(SUM(s.packages),0) AS packages,
+        CAST(COALESCE(SUM(s.weight_tonnes),0) AS CHAR) AS weightTonnes,
+        COUNT(DISTINCT s.product_code) AS productCount ${aggregateFrom}
+       GROUP BY s.warehouse_code,w.name ORDER BY s.warehouse_code`,
+    );
+    const bucketRows = await tx.all(
+      `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
+        COALESCE(SUM(b.pieces),0) AS pieces,
+        COALESCE(SUM(b.pieces*b.piece_weight_grams),0) AS weightGrams,
+        COUNT(DISTINCT p.code) AS productCount ${bucketFrom}
+       GROUP BY b.warehouse_code,w.name ORDER BY b.warehouse_code`,
+    );
+    type WarehouseEntry = {
+      warehouseCode: string;
+      warehouseName: string;
+      aggregate: { packages: number; weightGrams: number; productCount: number };
+      buckets: { pieces: number; weightGrams: number; productCount: number };
+    };
+    const merged = new Map<string, WarehouseEntry>();
+    for (const row of aggregateRows) {
+      const warehouseCode = String(row.warehouseCode);
+      merged.set(warehouseCode, {
+        warehouseCode,
+        warehouseName: String(row.warehouseName),
+        aggregate: {
+          packages: Number(row.packages),
+          weightGrams: decimalSumToGrams(String(row.weightTonnes ?? '0.0000')),
+          productCount: Number(row.productCount),
+        },
+        buckets: { pieces: 0, weightGrams: 0, productCount: 0 },
+      });
+    }
+    for (const row of bucketRows) {
+      const warehouseCode = String(row.warehouseCode);
+      const existing = merged.get(warehouseCode) ?? {
+        warehouseCode,
+        warehouseName: String(row.warehouseName),
+        aggregate: { packages: 0, weightGrams: 0, productCount: 0 },
+        buckets: { pieces: 0, weightGrams: 0, productCount: 0 },
+      };
+      existing.buckets = {
+        pieces: Number(row.pieces),
+        weightGrams: Number(row.weightGrams),
+        productCount: Number(row.productCount),
+      };
+      merged.set(warehouseCode, existing);
+    }
+    const warehouses = [...merged.values()]
+      .filter(
+        (entry) =>
+          entry.aggregate.packages !== 0 ||
+          entry.aggregate.weightGrams !== 0 ||
+          entry.buckets.pieces !== 0 ||
+          entry.buckets.weightGrams !== 0,
+      )
+      .sort((left, right) => left.warehouseCode.localeCompare(right.warehouseCode));
+    return miniappStockWarehousesSchema.parse({
+      asOf,
+      aggregate: {
+        packages: Number(aggregateTotal?.packages ?? 0),
+        weightGrams: decimalSumToGrams(String(aggregateTotal?.weightTonnes ?? '0.0000')),
+        productCount: Number(aggregateTotal?.productCount ?? 0),
+      },
+      buckets: {
+        pieces: Number(bucketTotal?.pieces ?? 0),
+        weightGrams: Number(bucketTotal?.weightGrams ?? 0),
+        productCount: Number(bucketTotal?.productCount ?? 0),
+      },
+      warehouses,
+    });
   });
 }
 

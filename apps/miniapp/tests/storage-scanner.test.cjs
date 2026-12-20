@@ -18,7 +18,7 @@ afterEach(() => {
   delete global.wx;
 });
 
-test('最近查看只在本机保存订单引用 id + viewedAt，去重、排序、限量且可移除', () => {
+test('最近查看只在本机保存单据引用 type + id + viewedAt，旧调用按出库单处理，去重、排序、限量且可移除', () => {
   const env = installWx();
   recordRecent('order-1');
   recordRecent('order-2');
@@ -26,10 +26,12 @@ test('最近查看只在本机保存订单引用 id + viewedAt，去重、排序
   let list = readRecent();
   assert.deepEqual(list.map((entry) => entry.id), ['order-1', 'order-2']);
   for (const entry of list) {
-    assert.deepEqual(Object.keys(entry).sort(), ['id', 'viewedAt']);
+    assert.deepEqual(Object.keys(entry).sort(), ['id', 'type', 'viewedAt']);
+    assert.equal(entry.type, 'outbound');
     assert.equal(typeof entry.viewedAt, 'string');
   }
   assert.equal(JSON.stringify(list).includes('orderNo'), false);
+  assert.equal(REQUEST.recentLimit, 8);
   for (let i = 0; i < REQUEST.recentLimit + 4; i += 1) recordRecent(`extra-${i}`);
   list = readRecent();
   assert.equal(list.length, REQUEST.recentLimit);

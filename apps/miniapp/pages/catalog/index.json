@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "条码资料查询"
+  "navigationBarTitleText": "条码资料",
+  "enablePullDownRefresh": true
 }
