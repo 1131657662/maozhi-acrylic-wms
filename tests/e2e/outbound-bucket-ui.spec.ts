@@ -809,9 +809,14 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
   expect(confirmed.ok(), await confirmed.text()).toBe(true);
 
   await page.goto(`/outbound/${order.id}`);
-  await expect(page.getByTestId('shipment-records')).toBeVisible();
+  // R24-M1：该单已有 10,000 个实际桶的确认记录，详情首屏（含更正摘要）在开发模式冷加载可超过默认 5s。
+  // 显式给足首屏加载预算，并等“数量更正”入口可见且可点击后再进入；不给后续断言/分页口径设更宽的阈值。
+  await expect(page.getByTestId('shipment-records')).toBeVisible({ timeout: 30_000 });
   await openDetailMore(page);
-  await page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' }).click();
+  const correctButton = page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' });
+  await expect(correctButton).toBeVisible({ timeout: 30_000 });
+  await expect(correctButton).toBeEnabled({ timeout: 30_000 });
+  await correctButton.click();
   const drawer = page.getByRole('dialog', { name: /数量更正/ });
   const table = drawer.getByTestId('correction-buckets');
   // antd v6 的 data-testid 落在内层 .ant-table 上，分页条在外层 wrapper；分页断言/翻页用分页条定位。
