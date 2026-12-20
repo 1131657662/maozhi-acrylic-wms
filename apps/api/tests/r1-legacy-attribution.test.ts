@@ -140,6 +140,55 @@ test('R1-F08 legacy 确认行更正恢复：2包/600000g 读模型不变，delta
     assert.equal(illegalBuckets.status, 422, JSON.stringify(illegalBuckets.body));
     assert.equal(illegalBuckets.body.code, 'BUCKET_NOT_ALLOWED');
     assert.deepEqual(await businessFingerprint(c.db), beforeNoChange);
+    // t39/R38-M1：legacy 包/吨行必须与入库/现代/未发货包吨分支使用同一 hasRequestedBuckets 判据——
+    // 携带 ≥1 个有效 bucketGroups（F16/F17 完整实际库存身份）同样 422 BUCKET_NOT_ALLOWED，且 businessFingerprint 零写入。
+    const validGroups = [{ batchId: null, grade: null, amounts: [[300000, 1]] as Array<[number, number]> }];
+    const illegalGroups = await c.post({
+      ...(await c.input({ packages: -1, weightGrams: -300_000 })),
+      lines: [
+        {
+          originalLineId: lineId,
+          packages: 1,
+          weightGrams: 300_000,
+          bucketGroups: validGroups,
+        },
+      ],
+    });
+    assert.equal(illegalGroups.status, 422, JSON.stringify(illegalGroups.body));
+    assert.equal(illegalGroups.body.code, 'BUCKET_NOT_ALLOWED');
+    assert.match(String(illegalGroups.body.message), /按包\/吨行不接受件重桶更正/);
+    assert.deepEqual(await businessFingerprint(c.db), beforeNoChange);
+    // buckets 与 bucketGroups 并存（两者各为合法形态）同样被统一判据拒绝为 BUCKET_NOT_ALLOWED，零写入。
+    const coexist = await c.post({
+      ...(await c.input({ packages: -1, weightGrams: -300_000 })),
+      lines: [
+        {
+          originalLineId: lineId,
+          packages: 1,
+          weightGrams: 300_000,
+          buckets: [{ batchId: null, grade: null, pieceWeightGrams: 300000, pieces: 1 }],
+          bucketGroups: validGroups,
+        },
+      ],
+    });
+    assert.equal(coexist.status, 422, JSON.stringify(coexist.body));
+    assert.equal(coexist.body.code, 'BUCKET_NOT_ALLOWED');
+    assert.deepEqual(await businessFingerprint(c.db), beforeNoChange);
+    // bucketGroups: [] 在契约层即被 bucketGroupsSchema.min(1) 拒绝（422 VALIDATION_ERROR，零写入，不会静默接受）。
+    const emptyGroups = await c.post({
+      ...(await c.input({ packages: -1, weightGrams: -300_000 })),
+      lines: [
+        {
+          originalLineId: lineId,
+          packages: 1,
+          weightGrams: 300_000,
+          bucketGroups: [],
+        },
+      ],
+    });
+    assert.equal(emptyGroups.status, 422, JSON.stringify(emptyGroups.body));
+    assert.equal(emptyGroups.body.code, 'VALIDATION_ERROR');
+    assert.deepEqual(await businessFingerprint(c.db), beforeNoChange);
   } finally {
     await c.dispose();
   }

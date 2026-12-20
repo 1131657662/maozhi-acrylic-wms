@@ -265,6 +265,8 @@ export async function correctionLines(
           // 但已通过 legacy 确认流水真实入账（读模型 original = 实际已发 > 0）。这类行按既有 legacy 校正路径
           // （shipmentLineId=null，前后值以当前有效实发为基准）处理，不属于“尚未发货行”。
           // 真正的未发货新增行 original 实发为 0/0，仍走下方完整校验 + no-op/422 规则。
+          // 收口边界（t39）：legacy 兼容仅针对整单纯 pre-016 legacy lineage（prepare.legacyOutbound===true）；
+          // 混合 lineage（legacy 确认 + 现代发货/更正）的 legacy-only 行更正不在本批已验证范围，如产品需要另行立项。
           const legacyConfirmed =
             context.legacyOutbound === true && (original.original.packages > 0 || original.original.weightGrams > 0);
           if (legacyConfirmed) {
@@ -278,7 +280,8 @@ export async function correctionLines(
                 );
               return bucketLine(requested, original, undefined, undefined);
             }
-            if (requested.buckets) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+            // t39/R38-M1：与入库/现代/未发货包吨分支一致，buckets 与 bucketGroups 任一形式（含空/并存）都拒绝。
+            if (hasRequestedBuckets(requested)) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
             const legacyBefore = original.effective;
             const legacyAfter = { packages: requested.packages, weightGrams: requested.weightGrams };
             if (
