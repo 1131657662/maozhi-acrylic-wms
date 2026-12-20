@@ -112,6 +112,8 @@ test('042 空库 up/down/up 结构一致，存量行回填 package_tonne、批�
     const structureUp = await lineStructure(context.db);
     // down：无批次/等级/件重数据时允许回退并恢复结构，再 up 后表定义完全一致。
     // 047（桶层盘点）、046（桶更正证据）、045/044（桶层/行身份）与 043（作业清单）在 042 之上，先逐个回退再验证 042。
+    await migrateDown(context.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(context.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(context.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(context.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(context.db); // 063 B9 print (empty)
@@ -179,6 +181,8 @@ test('042 单据行已有批次/等级/件重时拒绝回退并保留全部结�
     );
     const before = await structuralCounts(context.db);
     // 047/046/045/044/043 在 042 之上，先回退空表迁移，再验证 042 的 down 守卫。
+    await migrateDown(context.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(context.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(context.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(context.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(context.db); // 063 B9 print (empty)

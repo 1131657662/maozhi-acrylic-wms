@@ -132,6 +132,8 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
     const tablesBefore = await db.all(
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME",
     );
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(db); // 066 R1-F01 盘点快照货主（空证据，结构回退）
     await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(db); // 063 B9 打印（结构回退）
@@ -154,6 +156,8 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
 
     // 任一打印表有数据（设置/任务历史/模板/别名）都拒绝回退。
     await db.run("INSERT INTO print_settings(id,updated_at) VALUES(1,UTC_TIMESTAMP(3))");
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(db); // 066 R1-F01 盘点快照货主（空证据，结构回退）
     await migrateDown(db); // 064 计费为空时先回退；063 打印守卫仍在下一步拒绝
     await assert.rejects(() => migrateDown(db), /拒绝回退：打印配置、模板、别名或打印任务已有数据/);

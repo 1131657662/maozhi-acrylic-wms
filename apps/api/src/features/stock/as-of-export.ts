@@ -154,6 +154,7 @@ export async function previewStockAsOf(
     owners,
     range: data.range,
     basis: data.basis,
+    basisReason: data.basisReason,
     closeVersion: data.closeVersion,
     versionToken: data.versionToken,
     generatedAt: shanghaiIsoNow(),
@@ -267,9 +268,11 @@ function hintOf(row: StockAsOfRow, duplicates: Set<string>): string {
 }
 
 function basisLabel(data: StockAsOf): string {
-  return data.basis === 'close_snapshot'
-    ? `${stockAsOfCopy.basisClose} v${data.closeVersion}（快照）`
-    : `${stockAsOfCopy.basisRecalc}（重算结果，非关账原件）`;
+  if (data.basis === 'close_snapshot') return `${stockAsOfCopy.basisClose} v${data.closeVersion}（快照）`;
+  // R1-F03：单层自动重算必须明确标注「单层按流水重算、非关账原件」，与查询 range/页面口径一致。
+  if (data.basisReason === 'layer_scope')
+    return `${stockAsOfCopy.basisRecalc}（${stockAsOfCopy.layerScopeRecalc}；关账记录仅保存合并库存，非关账原件）`;
+  return `${stockAsOfCopy.basisRecalc}（重算结果，非关账原件）`;
 }
 
 /* ------------------------------------------------------------------ *

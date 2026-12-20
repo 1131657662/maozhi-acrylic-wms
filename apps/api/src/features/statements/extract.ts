@@ -285,6 +285,7 @@ async function readOutboundCorrections(
     LEFT JOIN product_batches b ON b.id=ol.batch_id
     WHERE dc.offset_operation_id IS NULL AND o.status NOT IN ('cancelled','voided')
       AND o.source_del_flag=0 AND o.owner_code=? AND ${date} BETWEEN ? AND ?
+      AND (cl.packages_delta<>0 OR cl.tonnes_delta<>0)
     ORDER BY businessDate,o.order_no,dc.revision,cl.original_line_id`,
     [ownerCode, from, to],
   );
@@ -339,6 +340,7 @@ async function readInboundCorrections(
     LEFT JOIN product_batches b ON b.id=il.batch_id
     WHERE dc.offset_operation_id IS NULL AND r.posting_state='confirmed' AND r.status='confirmed'
       AND r.source_del_flag=0 AND r.owner_code=? AND ${date} BETWEEN ? AND ?
+      AND (cl.packages_delta<>0 OR cl.tonnes_delta<>0)
     ORDER BY businessDate,r.receipt_no,dc.revision,cl.original_line_id`,
     [ownerCode, from, to],
   );

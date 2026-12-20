@@ -14,7 +14,7 @@ interface Data {
   products: Map<string, string>;
   lineMeta?: Map<
     string,
-    { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }
+    { origin: 'plan' | 'added'; closureId?: string | null; cancelledPackages: number; cancelledWeightGrams: number }
   >;
   /** P24：待核对标记（只追加，不改写原事实；待核对事实不计入有效扫码统计）。 */
   reviews?: Map<string, PendingReviewState>;
@@ -71,7 +71,12 @@ function projectLine(
   header: Header,
   facts: Fact[],
   bindings: Map<string, string>,
-  meta?: { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number },
+  meta?: {
+    origin: 'plan' | 'added';
+    closureId?: string | null;
+    cancelledPackages: number;
+    cancelledWeightGrams: number;
+  },
 ) {
   const legacy = ['confirmed', 'cancelled'].includes(header.status) && line.actualPackages === null;
   const old = legacy ? facts.filter((fact) => bindings.get(fact.id) === line.id) : [];
@@ -87,7 +92,8 @@ function projectLine(
     actualWeightGrams,
     cancelledPackages,
     cancelledWeightGrams,
-    pendingClosed: cancelledPackages > 0 || cancelledWeightGrams > 0,
+    // R1-F05：是否已结束以关闭行存在为准（有效结束量可随更正降为 0/0，仍保持结束）；旧库无关闭行时仍为 false。
+    pendingClosed: Boolean(meta?.closureId),
     origin: meta?.origin ?? 'plan',
     remainingPackages: Math.max(0, line.plannedPackages - actualPackages - cancelledPackages),
     remainingWeightGrams: Math.max(0, line.plannedWeightGrams - actualWeightGrams - cancelledWeightGrams),

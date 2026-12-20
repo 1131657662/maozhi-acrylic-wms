@@ -160,6 +160,7 @@ export async function readStockAsOfModelOptions(
       date,
       layer: query.layer,
       basis: asOf.basis,
+      basisReason: asOf.basisReason,
       closeVersion: asOf.closeVersion,
       options: options.slice(start, start + query.pageSize),
       total,

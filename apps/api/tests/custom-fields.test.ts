@@ -154,6 +154,8 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
     // 042（单据行批次/计量）、041（基础多用户）
     // 040（会计期间）、039（归属日派生列）、038（索引/回填表）、037（值列），最后才轮到 036；
     // 有定义时拒绝，定义是配置历史，禁止随迁移静默删除。
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(db); // 063 B9 print (empty)

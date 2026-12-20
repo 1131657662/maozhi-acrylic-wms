@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { endPendingInputSchema, endPendingResultSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { sqlDate } from '../../db/dates.ts';
@@ -9,6 +8,7 @@ import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
 import { getOrder } from './repository.ts';
+import { createLineClosure } from './line-closure-store.ts';
 import { addChangeLine, insertChangeHeader, loadedByLine } from './plan-changes.ts';
 import { markLineCancelledImpact } from '../scan/review.ts';
 
@@ -91,22 +91,17 @@ export async function endPendingLine(
       cancelledWeightGrams: remainingWeightGrams,
       reason: input.reason,
     });
-    const closureId = randomUUID();
-    await tx.run(
-      `INSERT INTO outbound_line_closures(id,order_id,line_id,plan_change_id,cancelled_packages,
-        cancelled_weight_grams,reason,closed_by,closed_at) VALUES(?,?,?,?,?,?,?,?,?)`,
-      [
-        closureId,
-        orderId,
-        line.id,
-        change.id,
-        remainingPackages,
-        remainingWeightGrams,
-        input.reason,
-        actor.username,
-        sqlDate(new Date().toISOString()),
-      ],
-    );
+    // R1-F05：关闭行与 seq=1 原始结束记录同事务写入（当前库 067）；原始量/原因/操作人/时间不随后续更正覆盖。
+    const closureId = await createLineClosure(tx, {
+      orderId,
+      lineId: line.id,
+      planChangeId: change.id,
+      packages: remainingPackages,
+      weightGrams: remainingWeightGrams,
+      reason: input.reason,
+      actor: actor.username,
+      closedAt: sqlDate(new Date().toISOString()),
+    });
     if (before.ownerCode)
       await markLineCancelledImpact(tx, {
         orderId,

@@ -79,8 +79,10 @@ test('P24 独立演练 M-01/M-02/M-03/M-05/M-06：061 旧库未迁移 409；062 
     await migrateUp(c.db);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '066_stocktake_owner',
+      '068_correction_net_zero',
     );
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); keep 062 applied for assertions below
@@ -201,6 +203,8 @@ test('P24 独立演练 M-04：down 守卫含 scan_fact_context 5 个快照列；
   try {
     await migrateUp(c.db);
     const before = await oldFingerprint(c.db);
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); 062 guard exercised below

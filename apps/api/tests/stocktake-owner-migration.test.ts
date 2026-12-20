@@ -45,7 +45,8 @@ test('F01 迁移 066 up：旧库历史快照保持 NULL 不回填，加可空列
     const legacyId = randomUUID();
     await legacyTakeWithNullSnapshot(c.db, legacyId, 'PD-F01-MIG-UP');
     const before = await c.db.all('SELECT stocktake_id,product_code,product_name,packages,weight_tonnes FROM stocktake_snapshots ORDER BY stocktake_id,product_code');
-    await migrateUp(c.db);
+    // 067/068 注册后仍只升到 066，确保本用例验证的是 066 自身的 up/down 守卫（其他 R1 迁移由各自专项测试覆盖）。
+    await migrateUp(c.db, '066_stocktake_owner');
     const col = await ownerColumn(c.db);
     assert.ok(col);
     assert.equal(col?.nullable, 'YES');
@@ -113,7 +114,7 @@ test('F01 迁移 066 down/再 up：仅历史 NULL 快照时允许结构回退；
   try {
     const legacyId = randomUUID();
     await legacyTakeWithNullSnapshot(c.db, legacyId, 'PD-F01-MIG-DOWN');
-    await migrateUp(c.db);
+    await migrateUp(c.db, '066_stocktake_owner');
     assert.ok(await ownerColumn(c.db));
     // 仅 NULL 历史快照：down 成功，列/索引/FK 移除、快照数量与触发器保留。
     await migrateDown(c.db);
@@ -127,7 +128,7 @@ test('F01 迁移 066 down/再 up：仅历史 NULL 快照时允许结构回退；
     );
     assert.deepEqual(triggers.map((row) => String(row.name)), ['stocktake_snapshot_no_delete', 'stocktake_snapshot_no_update']);
     // 再 up：列恢复，历史行仍为 NULL（绝不自动回填默认货主）。
-    await migrateUp(c.db);
+    await migrateUp(c.db, '066_stocktake_owner');
     assert.ok(await ownerColumn(c.db));
     assert.equal((await c.db.get('SELECT owner_code FROM stocktake_snapshots WHERE stocktake_id=?', [legacyId]))?.owner_code, null);
     // 历史 NULL 快照在新代码下仍被阻断入账（不猜货主）。
@@ -141,7 +142,7 @@ test('F01 迁移 066 down/再 up：仅历史 NULL 快照时允许结构回退；
 });
 
 test('F01 迁移 066 down 守卫：新冻结货主快照（新盘点）存在时拒绝回退并保留证据', async () => {
-  const c = await fixture();
+  const c = await fixture('066_stocktake_owner');
   try {
     assert.ok(await ownerColumn(c.db));
     await c.db.run(

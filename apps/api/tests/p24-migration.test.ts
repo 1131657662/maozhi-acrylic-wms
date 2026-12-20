@@ -58,7 +58,7 @@ test('P24 062 up：10 张新表 + 既有表可空/默认扩展存在；旧版本
     assert.equal(await p24CatalogReady(c.db), true);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '066_stocktake_owner',
+      '068_correction_net_zero',
     );
     for (const table of P24_TABLES) assert.ok(await c.db.get(`SHOW TABLES LIKE '${table}'`), `${table} 必须存在`);
 
@@ -194,6 +194,8 @@ test('P24 062 down 守卫：任一 P24 新表行或 catalog_versions/entries/sca
   try {
     await migrateUp(c.db);
     const before = await oldFingerprint(c.db);
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); 062 guard tested below

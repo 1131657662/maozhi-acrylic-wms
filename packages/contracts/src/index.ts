@@ -50,6 +50,7 @@ export * from './inbound.ts';
 export * from './outbound-plan.ts';
 export * from './outbound-actual.ts';
 export * from './outbound-trips.ts';
+export * from './outbound-settle.ts';
 export * from './outbound-plan-changes.ts';
 export * from './outbound-pending-items.ts';
 export * from './outbound-buckets.ts';
@@ -100,6 +101,35 @@ export const lineSchema = z.object({
   cancelledPackages: z.number().int().nonnegative().default(0),
   cancelledWeightGrams: z.number().int().nonnegative().default(0),
   pendingClosed: z.boolean().default(false),
+  /**
+   * R1-F05：结束待发/短关的只读证据（原始结束量、当前有效结束量、原因/操作人/时间与修订链）。
+   * 旧库/未结束行为 null 或省略；pendingClosed 以关闭行存在为准（有效结束量可为 0/0）。
+   */
+  closure: z
+    .object({
+      closureId: z.string(),
+      kind: z.enum(['end_pending', 'short_close']),
+      original: z.object({ packages: z.number().int().nonnegative(), weightGrams: z.number().int().nonnegative() }),
+      effective: z.object({ packages: z.number().int().nonnegative(), weightGrams: z.number().int().nonnegative() }),
+      reason: z.string(),
+      closedBy: z.string(),
+      closedAt: z.string(),
+      revisions: z.array(
+        z.object({
+          seq: z.number().int().positive(),
+          packages: z.number().int().nonnegative(),
+          weightGrams: z.number().int().nonnegative(),
+          beforePackages: z.number().int().nonnegative(),
+          beforeWeightGrams: z.number().int().nonnegative(),
+          reason: z.string(),
+          actor: z.string(),
+          createdAt: z.string(),
+          correctionId: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
   origin: z.enum(['plan', 'added']).default('plan'),
 });
 export const factInputSchema = z.strictObject({

@@ -125,7 +125,16 @@ export const shipmentListSchema = z.object({
   remainingWeightGrams: z.number().int(),
   completedAt: z.string().nullable(),
   shortClosure: z
-    .object({ at: z.string(), reason: z.string(), packages: z.number().int(), weightGrams: z.number().int() })
+    .object({
+      at: z.string(),
+      reason: z.string(),
+      /** 当前有效短关量（按短关关闭行有效值汇总；更正后可变化）。 */
+      packages: z.number().int(),
+      weightGrams: z.number().int(),
+      /** R1-F05：原始短关记录（首次短关写入的单头原值，不随更正覆盖）。 */
+      originalPackages: z.number().int().nonnegative(),
+      originalWeightGrams: z.number().int().nonnegative(),
+    })
     .nullable(),
 });
 /** 确认请求输入类型（允许空白/null 由服务端归一；解析后的输出由内部 z.infer 使用）。 */

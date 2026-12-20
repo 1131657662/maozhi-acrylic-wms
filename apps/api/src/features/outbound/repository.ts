@@ -7,6 +7,7 @@ import { assembleOrders } from './assemble.ts';
 import { correctionSummary } from '../corrections/summary.ts';
 import { headerSql, lineSql, factSql, headerSchema, rawLineSchema, rawFactSchema } from './rows.ts';
 import { p51Ready } from '../../db/schema-support.ts';
+import { readClosureEvidence } from './line-closure-store.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 
 async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): Promise<Detail[]> {
@@ -34,11 +35,14 @@ async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): 
     facts.map((fact) => fact.id),
   );
   let lineMeta:
-    | Map<string, { origin: 'plan' | 'added'; cancelledPackages: number; cancelledWeightGrams: number }>
+    | Map<
+        string,
+        { origin: 'plan' | 'added'; closureId: string | null; cancelledPackages: number; cancelledWeightGrams: number }
+      >
     | undefined;
   if (await p51Ready(db)) {
     const metaRows = await db.all(
-      `SELECT l.id,l.origin,c.cancelled_packages AS cancelledPackages,
+      `SELECT l.id,l.origin,c.id AS closureId,c.cancelled_packages AS cancelledPackages,
         c.cancelled_weight_grams AS cancelledWeightGrams
        FROM outbound_lines l LEFT JOIN outbound_line_closures c ON c.line_id=l.id
        WHERE l.order_id IN (${slots}) AND l.source_del_flag=0`,
@@ -49,6 +53,7 @@ async function assemble(db: Database, headers: z.infer<typeof headerSchema>[]): 
         String(row.id),
         {
           origin: String(row.origin) === 'added' ? 'added' : 'plan',
+          closureId: row.closureId == null ? null : String(row.closureId),
           cancelledPackages: Number(row.cancelledPackages ?? 0),
           cancelledWeightGrams: Number(row.cancelledWeightGrams ?? 0),
         },
@@ -84,12 +89,14 @@ export async function getOrder(db: Database, id: string): Promise<Detail> {
         measureMode: l.measureMode,
       })),
     });
+    const closureEvidence = await readClosureEvidence(tx, id);
     const lines = detail.lines.map((line) => {
       const effective = corrections.lines.find((item) => item.originalLineId === line.id)?.effective;
       const actualPackages = effective?.packages ?? line.actualPackages;
       const actualWeightGrams = effective?.weightGrams ?? line.actualWeightGrams;
       return {
         ...line,
+        closure: closureEvidence.get(line.id) ?? null,
         remainingPackages: Math.max(0, line.plannedPackages - actualPackages - line.cancelledPackages),
         remainingWeightGrams: Math.max(0, line.plannedWeightGrams - actualWeightGrams - line.cancelledWeightGrams),
       };

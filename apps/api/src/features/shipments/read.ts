@@ -125,6 +125,21 @@ export async function shipmentList(db: Database, id: string) {
       'SELECT short_closed_at,short_close_reason,short_closed_packages,short_closed_grams FROM outbound_orders WHERE id=?',
       [id],
     );
+    // R1-F05：单头 short_closed_packages/grams 保留为首次短关的原始记录（不随后续更正覆盖）；
+    // 当前有效短关量由短关关闭行（plan_change_id IS NULL）有效值汇总得出；旧库（未 053）沿用单头原值。
+    const originalShort = {
+      packages: Number(closed?.short_closed_packages ?? 0),
+      weightGrams: Number(closed?.short_closed_grams ?? 0),
+    };
+    let effectiveShort = originalShort;
+    if (closed?.short_closed_at && tripReady) {
+      const sums = await tx.get(
+        `SELECT COALESCE(SUM(cancelled_packages),0) AS packages,COALESCE(SUM(cancelled_weight_grams),0) AS weightGrams
+         FROM outbound_line_closures WHERE order_id=? AND plan_change_id IS NULL`,
+        [id],
+      );
+      effectiveShort = { packages: Number(sums?.packages ?? 0), weightGrams: Number(sums?.weightGrams ?? 0) };
+    }
     const complete = await tx.get(
       `SELECT created_at FROM operation_log WHERE target_id=? AND (action='outbound.complete' OR
         (action IN ('outbound.confirm','outbound.correction') AND JSON_VALID(after_json)
@@ -203,8 +218,10 @@ export async function shipmentList(db: Database, id: string) {
         ? {
             at: isoDate(closed.short_closed_at),
             reason: closed.short_close_reason,
-            packages: Number(closed.short_closed_packages),
-            weightGrams: Number(closed.short_closed_grams),
+            packages: effectiveShort.packages,
+            weightGrams: effectiveShort.weightGrams,
+            originalPackages: originalShort.packages,
+            originalWeightGrams: originalShort.weightGrams,
           }
         : null,
     });

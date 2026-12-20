@@ -115,6 +115,8 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
     assert.equal(listed.items[0]?.productModelSnapshot, '057回填规格');
 
     // down：只删列，不删台账行；再 up 重新回填。
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
