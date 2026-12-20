@@ -545,3 +545,11 @@
 - **件重实桶标签找货兼容参数**：`GET /api/v1/stock/buckets` 新增可选 `hasStock=1`（仅 `pieces>0`，旧调用不传仍含零库存行）与 `label`（trim≤64，批号或等级忽略大小写包含匹配；与既有 `batchNo`/`grade`/`pieceWeightGrams`/`owner`/`warehouse`/`product` 等 AND 组合）。`/stock/buckets` 已对 miniapp 会话开放；Web 旧调用语义不变。
 - **口径不硬加**：`stock` 的“已知匹配”取件重桶查询 `summary`（服务端口径）；“资料不足/账面核对”取同范围 `/miniapp/stock` 的 `aggregate.summary`（包吨聚合层天然无批号/等级/件重明细，不当作 0）；整体汇总只用各层服务端 `summary`，不跨层相减/相加。`mine` 的仓库概览只用 `/miniapp/stock/warehouses` 服务端汇总。`catalog` 维持 D5 单码只读，不扩大整本目录/关联库存；B9 文件接口阻塞单列，不在页面放假按钮；D6 真机/微信联调单列。
 - 缺口、影响、字段级合同、拟改文件与不改项见 `.local/evidence/p13-wx/s2-readmodel/readonly-audit.md`；定向测试 `apps/api/tests/p13-wx-s2-readmodel.test.ts`；客户端函数在 `apps/miniapp/utils/api.js`（`listDocOrders`、`listDocInbounds`、`getMiniappStockWarehouses`，以及 `listStockBuckets` 透传 `hasStock`/`label`）。
+
+### 13.6 S2 实施/验证/收口结果（2026-12-20，正式交接，待独立全栈总审）
+
+- 最终代码 `ec41a2ef`（父 `24c27d4e`，父 `7d09d82e` 授权；分支 `codex/P13-WX`；docs 收口见本节所在提交/交接文档）；8 路由全部实现；只读兼容 API/契约（§13.5）已入；核心六视图与安全 utils 零改；无 Web/PDA/写链/迁移/065/四组/依赖改动；旧流程/假按钮未恢复。
+- 独立功能 s2-verifier **PASS**（`.local/evidence/p13-wx/s2-verify-report.md`）：ec41a2ef preflight0/build0；miniapp 291/291；P13 API 27/27（首跑外部并发清理临时库环境失败后恢复重试全过，原始日志保留）；隔离真实后端3/3；页面探针45/45+43/43；核心R6.1 28/28；用户可见内部词0；4336 PID30568/DB 02空会话业务表一致（后台 `backup_failed` 通知+1、设计走查 operation_attempts+5 透明未回滚）。
+- 独立设计 s2-designer：t7 needs_revision（F-01 mine/stock 建模术语；F-02 320 复核 KPI 数字拆行）→ t8/t9/t10 修复 → ec41a2ef → t11 **F-01/F-02 CLOSED，最终 verdict=pass**（390/320 实拍、复扫、快照；保留 t7 历史）；L-01/L-02/L-03/L-05、O-01/O-02/O-06 为 low/info 已知不阻断；L-04/L-06 已改善。
+- 验收副本 sync 最终代码（591 非本地配置源文件 diff=0；AppID/urlCheck/libVersion/auto.device/API base 4336 保留）；4336 为加载新只读 API 同库重载一次（PID 30568/launcher 10576 health200；未 reset/清库；DevTools 390 发货列表已登录）。D6 真实微信/真机阻塞、B9 文件接口阻塞分别单列；B9 页面无假按钮/排期/模拟文件。
+- 正式交接 `.local/evidence/p13-wx/s2-handoff.md`（最终 SHA/范围/文件清单/原始数字/证据索引/已知问题/可操作环境）。用户实际体验状态不代签（R6.1 核心体验未签、S2 实际体验未完成）；待用户指定独立全栈总审（审查意见落共享工作区文件、开发组直接修复/提交关闭证据）。未授权/未执行合并、推送、上传、发布、预览重建、业务库迁移、最终 L3；完整 test/E2E/L3 未跑（边界不写成通过）。
