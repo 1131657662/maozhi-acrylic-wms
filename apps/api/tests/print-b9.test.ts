@@ -12,6 +12,7 @@ import {
   printJobListSchema,
   printJobSchema,
   reportDetailsSchema,
+  shanghaiToday,
   statementGenerateResponseSchema,
   type PrintButtonKey,
   type PrintJob,
@@ -913,6 +914,9 @@ test('B9 出库趟次送货单与月单重印：明确趟次、版本快照、st
 test('B9 报表模板导出：六报表入口/范围/字段权限/跨货主多值/单份 XLSX/视图变化', async () => {
   const c = await setup();
   try {
+    // 明细报表默认 posted 口径按流水入账日（运行时确认的上海自然日）筛选；夹具单据在运行时确认，
+    // 查询区间取运行时上海自然日，不能写死 2026-12-19（否则跨过本地午夜后确认日变为次日会查不到记录）。
+    const fromDay = shanghaiToday();
     await addSecondOwner(c);
     await createInbound(c);
     await createOutboundFact(c);
@@ -926,8 +930,8 @@ test('B9 报表模板导出：六报表入口/范围/字段权限/跨货主多�
     });
     const query = {
       scope: 'inventory',
-      fromDay: '2026-12-01',
-      toDay: '2026-12-19',
+      fromDay,
+      toDay: shanghaiToday(),
       owner: 'DEMO-SUPPLIER,OWNER-B',
     };
     const page = await c.admin.get('/api/v1/web/reports/details').query(query).expect(200);
@@ -1689,6 +1693,8 @@ test('B9 repair V-01/V-02/V-03：UTC TTL 边界、持久业务快照、超 24h �
 test('B9 repair V-04/V-06：多货主报表导出按行 owner 应用别名；模板列表未传 ownerCode 仅通用', async () => {
   const c = await setup();
   try {
+    // 同 B9 报表模板导出：单据在运行时确认，报表 posted 口径按运行时上海入账日筛选，不能写死历史日期。
+    const fromDay = shanghaiToday();
     await addSecondOwner(c);
     await createInbound(c);
     await createInbound(c, { ownerCode: 'OWNER-B', productCode: 'B-PROD' });
@@ -1718,8 +1724,8 @@ test('B9 repair V-04/V-06：多货主报表导出按行 owner 应用别名；模
     });
     const query = {
       scope: 'inventory',
-      fromDay: '2026-12-19',
-      toDay: '2026-12-19',
+      fromDay,
+      toDay: shanghaiToday(),
       owner: 'DEMO-SUPPLIER,OWNER-B',
     };
     const page = await c.admin.get('/api/v1/web/reports/details').query(query).expect(200);
