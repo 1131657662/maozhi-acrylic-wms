@@ -33,6 +33,7 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id LIKE '065_%'").then((r) => Number(r?.n)), 0);
     assert.deepEqual(await fingerprint(c.db), before);
     const columnsAfterUp = await c.db.all("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db);
     assert.equal(await billingReady(c.db), false);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"), undefined);
@@ -44,6 +45,7 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await billingReady(c.db), true);
     const columnsAgain = await c.db.all("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
     assert.deepEqual(columnsAgain, columnsAfterUp);
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）；064 仍为最新，继续验证计费守卫
     await c.db.run("INSERT INTO billing_number_sequences(kind,last_no) VALUES('test',1)");
     await assert.rejects(() => migrateDown(c.db), /拒绝回退：计费设置、基线、事件、费用单、快照或占用已有数据/);
     assert.equal(await billingReady(c.db), true);

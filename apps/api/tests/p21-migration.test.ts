@@ -68,7 +68,7 @@ test('P21 061 迁移：up 加可空列/零回填/无唯一无索引；down 空�
     assert.equal(await p61Ready(c.db), true);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '064_billing',
+      '066_stocktake_owner',
     );
     const column = await c.db.get(
       `SELECT COLUMN_NAME AS name,COLUMN_TYPE AS type,IS_NULLABLE AS nullable,COLUMN_DEFAULT AS defaultValue
@@ -112,6 +112,7 @@ test('P21 061 迁移：up 加可空列/零回填/无唯一无索引；down 空�
     assert.deepEqual(await c.db.get('SELECT COUNT(*) AS n FROM stock_journal'), fingerprintBefore.journal);
 
     // down（空柜号）：列回退，其它数据不损坏；再 up 恢复且仍为空。
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
@@ -139,6 +140,7 @@ test('P21 061 迁移：up 加可空列/零回填/无唯一无索引；down 空�
       .expect(200);
     const secondId = String(second.body.data.current.id);
     assert.equal(second.body.data.current.containerNo, 'T-061');
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）

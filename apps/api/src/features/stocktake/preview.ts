@@ -5,19 +5,21 @@ import { getStocktake } from './read-model.ts';
 import { unpostedDocuments } from './unposted.ts';
 import { journalWatermark } from './window.ts';
 import { isBlindHidden } from './visibility.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
 import { discoveryState } from './discovery-validation.ts';
-import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
-import { stockReadTable } from '../../db/schema-support.ts';
+import { assertStocktakeOwnerUnique } from './owner-guard.ts';
+import { assertSnapshotOwnersPostable, STOCKTAKE_OWNER_SCHEMA_MESSAGE } from './snapshot-owner.ts';
+import { stockReadTable, stocktakeSnapshotOwnerReady } from '../../db/schema-support.ts';
 
 export async function balanceMismatches(db: Database, id: string, warehouse: string): Promise<number> {
-  const table = await stockReadTable(db);
+  // R1-F01：漂移比较只对快照冻结货主自己的聚合库存行；历史 NULL 行由 assertSnapshotOwnersPostable 报未知，不当作 drift。
   const row = await db.get(
     `SELECT COUNT(*) AS n FROM stocktake_snapshots s
-    LEFT JOIN ${table} b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
-      AND b.owner_code=${resolvedOwnerSql('?', 's.product_code', table)}
-    WHERE s.stocktake_id=? AND (s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
-    [warehouse, warehouse, id],
+    LEFT JOIN stock_aggregate b ON b.warehouse_code=? AND b.product_code=s.product_code AND b.source_del_flag=0
+      AND b.owner_code=s.owner_code
+    WHERE s.stocktake_id=? AND s.owner_code IS NOT NULL
+      AND (s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
+    [warehouse, id],
   );
   return Number(row?.n ?? 0);
 }
@@ -116,8 +118,15 @@ export async function stocktakePreview(db: Database, id: string) {
   const take = await getStocktake(db, id);
   ensure(!isBlindHidden(take), 'STOCKTAKE_NOT_REVEALED', stocktakeCopy.revealFirst);
   if (take.inventoryLayer === 'bucket') return bucketPreview(db, take);
+  // R1-F01：未应用 066 的旧库聚合盘点 fail closed（不再走默认货主回退的旧解析）。
+  if (!(await stocktakeSnapshotOwnerReady(db)))
+    throw new AppError('SCHEMA_NOT_MIGRATED', STOCKTAKE_OWNER_SCHEMA_MESSAGE, 409);
   // G1 blocks continuing/writing an ambiguous count, but a completed/voided count stays viewable.
-  if (take.status === 'counting') await assertStocktakeOwnerUnique(db, take.warehouseCode, await countedProducts(db, id));
+  if (take.status === 'counting') {
+    await assertStocktakeOwnerUnique(db, take.warehouseCode, await countedProducts(db, id));
+    // 历史快照未冻结货主（NULL）或冻结货主与当前库存/商品主档冲突 → 422 阻断；不读取默认货主猜测。
+    await assertSnapshotOwnersPostable(db, id, take.warehouseCode);
+  }
   const unposted = await unpostedDocuments(db, take);
   const watermark = await journalWatermark(db, take.warehouseCode);
   const original = await db.get('SELECT journal_watermark FROM stocktakes WHERE id=?', [id]);

@@ -7,6 +7,7 @@ const buckets = new WeakSet<object>();
 const layers = new WeakSet<object>();
 const correctionBuckets = new WeakSet<object>();
 const stocktakeLayers = new WeakSet<object>();
+const stocktakeSnapshotOwners = new WeakMap<object, { version: number; ready: boolean }>();
 const bucketSwitches = new WeakSet<object>();
 const p3_0e = new WeakSet<object>();
 const shipmentDispositions = new WeakSet<object>();
@@ -74,6 +75,18 @@ export async function stocktakeLayersReady(db: Database): Promise<boolean> {
   if (!(await db.get("SHOW TABLES LIKE 'stocktake_bucket_readings'"))) return false;
   stocktakeLayers.add(db.readCacheClock);
   return true;
+}
+// 066 (R1-F01) 盘点聚合快照货主列。旧库（未应用 066）聚合盘点创建/预览/回写 fail closed 409，不回退默认货主。
+export async function stocktakeSnapshotOwnerReady(db: Database): Promise<boolean> {
+  const cached = stocktakeSnapshotOwners.get(db.readCacheClock);
+  if (cached && cached.version === db.readCacheClock.version) return cached.ready;
+  const row = await db.get(
+    `SELECT 1 AS ok FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='stocktake_snapshots' AND COLUMN_NAME='owner_code'`,
+  );
+  const ready = Boolean(row);
+  stocktakeSnapshotOwners.set(db.readCacheClock, { version: db.readCacheClock.version, ready });
+  return ready;
 }
 // 049 P3-0e：异常包/粗位置/循环盘点。旧库（未应用 049）三组接口 fail closed，写入守卫 no-op。
 export async function p3_0eReady(db: Database): Promise<boolean> {

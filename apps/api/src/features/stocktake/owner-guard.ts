@@ -28,7 +28,9 @@ interface Cell {
 }
 
 /** Resolves the owner of one stock cell as SQL: the sole owner that holds stock, else the only
- *  remaining stock-row owner, else the default owner for cells without any stock row. */
+ *  remaining stock-row owner, else the default owner for cells without any stock row.
+ *  R1-F01（066）起：聚合盘点创建/预览/回写全链改用快照冻结的 owner_code，禁止调用本函数回退默认货主；
+ *  仅保留给未应用 052 的旧库盘盈发现行兼容分支（discovery-posting），新代码不得使用。 */
 export function resolvedOwnerSql(
   warehouseExpression: string,
   productExpression: string,

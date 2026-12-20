@@ -79,8 +79,9 @@ test('P24 独立演练 M-01/M-02/M-03/M-05/M-06：061 旧库未迁移 409；062 
     await migrateUp(c.db);
     assert.equal(
       (await c.db.get("SELECT MAX(id) AS latest FROM schema_migrations WHERE state='applied'"))?.latest,
-      '064_billing',
+      '066_stocktake_owner',
     );
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); keep 062 applied for assertions below
     assert.equal(await p24CatalogReady(c.db), true);
@@ -200,6 +201,7 @@ test('P24 独立演练 M-04：down 守卫含 scan_fact_context 5 个快照列；
   try {
     await migrateUp(c.db);
     const before = await oldFingerprint(c.db);
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); 062 guard exercised below
     const factEntry = (await c.db.get(
