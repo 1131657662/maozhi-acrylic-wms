@@ -7,7 +7,7 @@
 1. **8MB 只是暂定，实测不成立**：原底稿的 `bucketSelections`/`bucketCounts` 只传 `[件重克, 件数]`，由服务端从计划行派生批号/等级。该方案在 R1 被**废弃**：它丢失实际库存的批号/等级身份，同件重不同批号/等级会碰撞，而且把计划行限制误当实际库存归属，不符合 P13-WX D3。
 2. **F17 采用分组完整身份载荷 `bucketGroups`**：每行显式提交 `{ batchId, grade, amounts: [[pieceWeightGrams, pieces], …] }` 列表；`batchId/grade/pieceWeightGrams` 共同构成完整实际库存身份，**不由计划行推导**。确认与更正均使用该形状（计量语义不同：确认是本次实发正件数；更正是对原确认桶键的绝对件数、未列出=0）。
 3. **真实合法请求体远超 8MB（以契约字段保守上界证明）**：按现行契约字段上限（50 行、单行 10,000 个实际桶、批号 UUID、等级 ≤32 字符、件重 ≤2,000,000 克、件数 ≤2,147,483,647）构造的**契约字段保守上界**为确认 **143,755,751 B（约 137.1 MiB；backend-c 剔除 shipped 行非法 `notShippedReason` 后 143,663,495 B）**、更正 **143,594,501 B（backend-c 同口径 143,513,512 B）**；这些构造可能含不满足业务合计的字段组合，只作为字节上限证明（**192 MiB = 201,326,592 B > 143.6MB，留约 55MiB 余量**）。backend-c 独立复核另给出**满足行合计约束的一个合法构造（未证明为最大）**：确认 **141,163,345 B（134.62 MiB）**、更正 **140,013,462 B（133.53 MiB）**；等级为 32 个中文字符时约 **91.3 MiB**；共享同一批号/等级的常见分组形状在该合法构造下约 **8,176,645 B（7.798 MiB，仍距 8MiB 仅约 212KB，且不能覆盖独立身份形状）**。因此 `bucketCommand` 上限定为 **192 MiB（201,326,592 B）**。
-4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划保守构造 3,543,016 B，入库保守构造 7,518,830 B。出库计划创建/编辑（含 `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`、**`POST /outbound/{id}/plan-changes`**）上限从旧 256KiB/10KiB 提升为 **8 MiB**（plan-changes 50 条 `add_line` 控制字符最坏构造 200,416B、中文 94,923B、ASCII 44,923B，均 > normal 10KiB、<<8MiB）；入库创建维持 **8 MiB**。work-list 写路径为 P13-WX D3 合并兼容预留 **1 MiB**（合法 200 条 `replace` 全控制字符最坏构造 519,393B、verifier 同口径 454,837B，1MiB 足够覆盖）。原 256KiB/10KB 与“分批提交”口径被取代。
+4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划保守构造 3,543,016 B，入库保守构造 7,518,830 B。出库计划创建/编辑（`POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`，可含备注/`customFields`）与计划变更（**`POST /outbound/{id}/plan-changes`**，≤50 条变更含 `reason`≤500 与 `add_line` 的 `memo`≤500/`contractNo`≤80，**无 `customFields`**）上限从旧 256KiB/10KiB 提升为 **8 MiB**（plan-changes 50 条 `add_line` 控制字符最坏构造 200,416B、中文 94,923B、ASCII 44,923B，均 > normal 10KiB、<<8MiB）；入库创建维持 **8 MiB**。work-list 写路径为 P13-WX D3 合并兼容预留 **1 MiB**（合法 200 条 `replace` 全控制字符最坏构造 519,393B、verifier 同口径 454,837B，1MiB 足够覆盖）。原 256KiB/10KB 与“分批提交”口径被取代。
 5. **不采用分段传输、不新增暂存表、不降业务能力**：一次请求、一次确认/一次入账、失败完整回滚的现有事务语义不变。若评审要求把 `bucketCommand` 压回 ≤8MB，则必须另行批准分段/暂存设计并保持整单一次确认、一次入账、失败完整回滚；R1 不得自行降上限。
 6. **D3 兼容**：计划行明确指定批号/等级时该维度精确限制；未指定时该维度通配，允许选择符合其余条件的实际库存（不是只选未分批/未分级）。R1 在共享 API/Web/契约中的确认、更正、候选与选择器必须按此实现，服务端始终以实际库存桶键校验；不要求 P13-WX/小程序回退 D3，不修改 P13-WX 的 065。
 
@@ -33,7 +33,8 @@ export const JSON_BODY_BYTES = {
 | 方法与路径（`/api/v1` 之后） | class | 字节上限 | 说明 |
 |---|---|---:|---|
 | `POST /inbound` | `inboundCreate` | 8,388,608 | 50 行 × 10,000 件件重 + 备注 + 自定义字段 |
-| `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`、**`POST /outbound/{id}/plan-changes`** | `plan` | 8,388,608 | 50 行计划/50 条计划变更（含长备注/合同号/原因/自定义字段）；旧 256KiB/10KiB 均不足 |
+| `POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan` | `plan` | 8,388,608 | 50 行计划创建/编辑（含备注/合同号/`customFields`）；旧 256KiB 不足 |
+| **`POST /outbound/{id}/plan-changes`** | `plan` | 8,388,608 | ≤50 条计划变更（`reason`≤500；`add_line` 的 `memo`≤500/`contractNo`≤80；**无 `customFields`**）；旧 normal 10KiB 会拒绝合法请求 |
 | `POST /outbound/{id}/confirm`、`POST /outbound/{id}/shipments` | `bucketCommand` | 201,326,592 | 确认实发（D3 完整身份桶） |
 | `POST /inbound/{id}/corrections`、`POST /outbound/{id}/corrections` | `bucketCommand` | 201,326,592 | 更正（完整身份桶绝对件数） |
 | `POST /outbound/{id}/work-sessions`、`…/items`、`…/items/{itemId}/replace`、`…/save` | `workList` | 1,048,576 | P13-WX D3 作业项/整单保存合并兼容预留；200 条合法 `replace`（含完整实际桶+原因/备注）控制字符最坏 519,393B（verifier 同口径 454,837B）；R1 基线尚无 P13 work-list D3 字段，上限按 P13 实际契约上界取值 |
@@ -140,7 +141,7 @@ export const bucketGroupSchema = z.strictObject({
 
 测量脚本：`.local/review-rectification/r1-w0/size-proof.mjs`（只读本地构造，`JSON.stringify` 后 `Buffer.byteLength(...,'utf8')`；其中确认 `notShippedReason`、入库合计等越界字段组合是**保守上界，可能不满足业务合计校验、不是可提交请求**）；t26 修订另见 `.local/review-rectification/r1-w0/w0-fix-size.mjs` / `w0-fix-size-output.txt` 与 verifier 独立脚本 `.local/review-rectification/w0-verify/w0-size-independent.mjs`，`master@35fb6f29` + W0 拟定契约上限，2026-12-20 实测：
 
-| 载荷（合法上限构造） | 实测字节 | 约 | 上限 | 结论 |
+| 载荷（契约字段保守上界或满足合计的一个合法构造） | 实测字节 | 约 | 上限 | 结论 |
 |---|---:|---:|---:|---|
 | 出库计划 50 行：行备注 500 控制字符（转义 6B/码元）、合同号 80 控制字符、每对象 `customFields` 64KiB | 3,543,016 | 3.38 MiB | plan 8 MiB | 通过，余量 4.8 MiB |
 | 入库创建 50 行 × 10,000 件（件重 2,000,000）× 7 位 + 行备注最坏转义 + 51×64KiB `customFields` | 7,518,830 | 7.17 MiB | inboundCreate 8 MiB | 通过，余量约 0.85 MiB |
@@ -161,7 +162,7 @@ export const bucketGroupSchema = z.strictObject({
 - 旧底稿的 5.45MB/50×10,000 基于仅 `[克,件数]` 且假设较短件数/空批号等级，既不是完整身份也不是可证明上界；已废弃。初版 W0 脚本曾把共享分组每桶件数取 10 位构造出 10.27MiB，该构造违反行合计约束，已纠正为满足合计的一个合法构造 8,176,645B（7.798MiB，未证明为最大）；独立身份形状的契约字段保守上界 143.75MB 与 192MiB 结论不变。复算脚本 `.local/review-rectification/r1-w0/backend-c-size-crosscheck.mjs` 与报告 `backend-c-f16-f17-size-review.md` 一并留档。
 - **plan-changes 上界**：契约 `planChangeInputSchema` 为 `reason`（≤500）+ `changes`≤50；每条 `add_line` 含 `productCode`≤64、`plannedPackages`≤1,000,000、`plannedWeightGrams`≤1,000,000,000、`contractNo`≤80、`memo`≤500、可空 `batchId`/`grade`≤32。控制字符最坏构造 200,416B（50 条）远小于 plan 8MiB；无需放 customFields（契约无该字段）。`POST /outbound/{id}/plan-changes` 必须与计划写同归 `plan`，否则 normal 10,240B 会拒绝上表全部合法构造。
 - **work-list 上界（按 P13-WX 实际 schema）**：`workListSaveInputSchema` 最多 200 操作；`replace={itemId,reason≤200,item}`；`item` 在 `entryMethod='select'` 时必填 `bucket{batchId,grade,pieceWeightGrams}`、无 barcode、`unitWeightGrams=bucket.pieceWeightGrams`、`clientKey`≤80、`lineId`≤64；`expectedTripId`/`expectedTripVehicleNo`（≤80）在 save 顶层（成对 guard），不在 item。最坏 200 条 replace 全控制字符构造 519,393B（verifier 同口径 454,837B），均 >256KiB、<1MiB；故 `workList=1MiB`。R1 基线尚无这些字段，这是合并兼容预留，不改 P13 契约/工作区。
-- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法构造 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），`plan` 8MiB 仅 4 条计划写路由，`workList` 1MiB 仅 work-list 写路由，其余保持 normal/既定分类，不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
+- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法构造 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），`plan` 8MiB 仅 4 条计划写路由，`workList` 1MiB 仅 work-list 写路由，其余按 §2 各自分类（未列/未知路由 normal 10KiB），不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
 - 若提高自定义字段单对象上界、或要求旧对象形状也支持 10,000、或未来 065 合并后新增桶维度，必须重做本表并更新上限；任何合法载荷超过上限时停下报告（U-03 第 7 条），不得静默降能力。
 
 ## 7. 全生命周期验收矩阵
@@ -180,6 +181,6 @@ export const bucketGroupSchema = z.strictObject({
 ## 8. 明确不做 / 风险
 
 - 不做分段上传、不做暂存表/草稿服务端持久化、不新增路由/权限点、不改确认/更正事务边界、不改业务上限（50 行/单行 10,000 件/每行 10,000 实际桶）、不降低 D3、不修改 P13-WX 分支/工作区/065。
-- 192MiB 的 `bucketCommand` 只在四个业务写路由生效；其余保持 normal 10KiB。当前 Express JSON 解析位于鉴权中间件之前，超大请求的内存/CPU 成本是保留业务能力的代价；R1 不通过降上限规避。若后续安全评审要求压低，应与用户确认分段/暂存方案（仍须整单一次确认、一次入账、失败完整回滚）。压测若显示无法接受，按 U-03 第 7 条停下报告，不自行改上限。
+- 192MiB 的 `bucketCommand` 只在四个业务写路由生效；其余按 §2 各自分类（`plan` 8MiB、`inboundCreate` 8MiB、`workList` 1MiB、`bulk`/`stockPeek` 256KiB、`exports` 6MiB、未列/未知路由 `normal` 10KiB），不全局放大。当前 Express JSON 解析位于鉴权中间件之前，超大请求的内存/CPU 成本是保留业务能力的代价；R1 不通过降上限规避。若后续安全评审要求压低，应与用户确认分段/暂存方案（仍须整单一次确认、一次入账、失败完整回滚）。压测若显示无法接受，按 U-03 第 7 条停下报告，不自行改上限。
 - 大桶数响应（bucket-options/更正摘要）本就不受请求体上限约束，但 Web 必须分页/虚拟化处理，避免 10,000 行 DOM 导致页面冻结。
 - 旧对象形状上限 200 不作为业务能力验收；产品能力一律以 `bucketGroups` 10,000 验收。
