@@ -1755,3 +1755,9 @@ B4d 出库手工实发
 - 代码 `e52b6442`；docs 合同 `097f4ed4`。范围：6 视图（发货列表/详情/扫码/手输/选件重/共享本行记录）；主题 token/加性 list 查询/逐包原子数量/current-trip gating；未改 Web/PDA/迁移/四组；`apps/miniapp/project.config.json` 既有本地修改未提交。
 - 验证：t8 独立设计复验 **pass，F-01…F-05 CLOSED**；t5 功能独立验证 **PASS**，V-01 CLOSED；preflight 0；miniapp **156/156**；R5 API **9/9**；R4 API **5/5**；R4 三恢复用例 3/3；独立真实后端写链 1/1；真实 4336 只读 42/42；定向 E2E outbound-work-list 5/5；文案扫描 0；390/320 同数据原图/实现并排见 `.local/evidence/p13-wx/r5-core-implementation/compare.html`。
 - 当前阻塞/下一步：仅待**用户实际查看/操作六视图**的现场验收；阶段 2 未开始；不启动最终 L3/合并/推送/上传/发布/业务库迁移；验收环境 4336/DB 保持运行未 reset；真机/D6/B9 另列。
+## P13-WX R6 完整原型复核与六核心视图整改（2026-12-20 用户确认）
+
+- 用户确认《本批理解》与完整原型基线 `D:\maozhi-acrylic-wms\.local\evidence\wechat-full-prototype\WECHAT_FULL_PREVIEW.html`（SHA `935E...073C38`）；R5 设计结论仅限原对照范围，验收文档 §12.2 已追加；R4/R5 代码/测试/截图/历史保留。
+- 范围仅六核心视图：outbound/detail/scan/manual/bucket/line-record；阶段2（login/stock/docs/mine/review/inbound-detail/history/catalog）待用户实际验收核心后再确认；不改四组/065；不启动最终 L3/合并/推送/上传/发布/预览重建/业务库迁移。
+- 已确认 R6 合同：`P13_WX_SPEC` §12、`P13_WX_ACCEPTANCE` §13 WX-11、`DECISION_LOG` P13WX-17、`TEAM_TEST_GOVERNANCE` §31.9；G-01/G-03 逐件减少+桶聚合+他人确认、D-01 320 首屏≥2条/尽量3条、D-02 缓、D-03 选重同车切换、D-04 不加候选进度、D-05 扫/手输货主仓库、G-06/07/08 及 G-04 异常文案；单行详情自动展开。
+- 数据/验收：验收 4336/DB 保持运行不 reset/不改已有用户数据；1/3 行证据用隔离临时库/夹具；完整原型 vs 实现同数据 390×844/320×568 并排，覆盖 1/3/15 行、三合同、同车两家、跨批同重、减少/总数/他人确认/换趟/409/超时/返回原行；preflight/build/定向 API+小程序/受影响 E2E；非实现者完整原型 UI/UX 审查；用户实际验收后停。
