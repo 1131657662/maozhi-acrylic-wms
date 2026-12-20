@@ -66,6 +66,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
+  min-width: var(--touch-target);
   min-height: var(--touch-target);
   padding: 0 2px 0 4px;
   color: var(--color-primary);
@@ -98,16 +99,30 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 2px 14px 8px;
+  gap: 0 6px;
+  padding: 0 14px 2px;
   background: var(--color-surface);
   border-bottom: var(--border-width) solid var(--color-border-soft);
 }
 
+/* 可移除条件 chip：整枚 44px 命中盒，内部 28px 视觉胶囊保持原样。 */
 .doc-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  box-sizing: border-box;
+  padding: 0;
+  background: transparent;
+}
+
+.doc-chip-body {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
   min-height: 28px;
@@ -129,8 +144,10 @@
 .doc-chip-clear {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 6px;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 8px;
   color: var(--color-text-secondary);
   font-size: var(--font-small);
   text-decoration: underline;
@@ -189,10 +206,12 @@
 
 .inline-error-action {
   flex-shrink: 0;
-  min-height: 32px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   display: flex;
   align-items: center;
-  padding: 0 4px;
+  justify-content: center;
+  padding: 0 6px;
   font-weight: var(--weight-semibold);
 }
 
@@ -310,6 +329,20 @@
   margin-top: 7px;
   padding-top: 6px;
   border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+/* 出库卡底行：320 下货主·仓库与单号放不进一行时整行换行，避免货主/仓库同时被截断。 */
+.doc-card-foot-wrap {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.doc-card-foot-wrap .doc-card-foot-left {
+  flex: 1 1 auto;
+}
+
+.doc-card-foot-wrap .doc-card-no {
+  margin-left: auto;
 }
 
 .doc-card-foot-left {
@@ -459,7 +492,7 @@
 .doc-sheet {
   display: flex;
   flex-direction: column;
-  max-height: 82vh;
+  max-height: 90vh;
   background: var(--color-surface);
 }
 
@@ -490,8 +523,8 @@
 
 .doc-sheet-body {
   box-sizing: border-box;
-  padding: 4px 14px 4px;
-  max-height: 54vh;
+  padding: 2px 14px 2px;
+  max-height: 60vh;
 }
 
 .doc-filter-pair {
@@ -505,12 +538,12 @@
 }
 
 .doc-filter-cell {
-  margin-bottom: 8px;
+  margin-bottom: 3px;
 }
 
 .doc-filter-label {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   color: var(--color-text-secondary);
   font-size: var(--font-small);
   line-height: 1.4;
@@ -580,14 +613,17 @@
 .doc-date-clear {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 6px;
   color: var(--color-primary);
   font-size: var(--font-small);
   text-decoration: underline;
 }
 
 .doc-filter-hint {
-  margin-top: 2px;
+  margin-top: 8px;
   color: var(--color-text-muted);
   font-size: var(--font-small);
   line-height: 1.45;
@@ -804,8 +840,10 @@
 .doc-lines-clear {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 2px;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 6px;
   color: var(--color-primary);
   font-size: var(--font-small);
   font-weight: var(--weight-semibold);

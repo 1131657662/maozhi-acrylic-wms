@@ -18,7 +18,11 @@ const { businessCodeOf, cleanText, presentDetail, presentInboundDetail } = requi
  * 单据（出库单 / 入库单）只读视图投影：纯函数，不做网络请求、不写存储。
  * 数据口径：
  * - 出库列表来自 GET /miniapp/docs/outbound（只读）；入库列表来自 GET /miniapp/docs/inbound（只读）。
- * - 行命中 matchedLines 由服务端按 keyword 返回，本模块只负责展示分段高亮，不自行重算命中范围。
+ * - 列表是服务端批量摘要投影（P13-WX S2-FS-05）：列表项只含单头/数量/日期/lineCount/facets 与命中行摘要
+ *   matchedLines，不含完整 lines；本模块的列表投影只读这些摘要字段，不读取、不推断完整行。
+ *   完整行仅由 /outbound/:id、/inbound/:id 只读详情接口提供（presentOutboundDocDetail / presentInboundDocDetail）。
+ * - 行命中 matchedLines 由服务端按 keyword 返回（保留旧行字段的命中行摘要），本模块只负责展示分段高亮，
+ *   不自行重算命中范围；无 keyword 或仅命中单头时 matchedLines 为空数组。
  * - 数量：出库列表只展示计划量与已确认状态下的实发量；未确认单不把投影 0 当实发。
  *   出库详情三组数量复用 present.presentDetail 的 metrics（计划 / 有效作业 / Web 确认实发）。
  * - 日期：出库没有独立计划日期字段时显示“待确认”，不造字段；业务日期取 effectiveBusinessDate 回退 businessDate。
@@ -392,6 +396,7 @@ function presentOutboundDocCard(order, query) {
     toFiniteNumber(source.actualPackages) !== null &&
     toFiniteNumber(source.actualWeightGrams) !== null;
   const lineCount = toFiniteNumber(source.lineCount);
+  // 批量列表投影没有 lines：仅使用摘要字段与 matchedLines 命中行摘要。
   const matched = Array.isArray(source.matchedLines) ? source.matchedLines : [];
   const vehicleRaw = cleanText(source.vehicleNo, '车号待确认');
   const customerRaw = cleanText(source.customerName, '收货方待确认');
@@ -436,6 +441,7 @@ function presentInboundDocCard(receipt, query) {
   const source = receipt || {};
   const q = trimText(query);
   const lineCount = toFiniteNumber(source.lineCount);
+  // 批量列表投影没有 lines：仅使用摘要字段与 matchedLines 命中行摘要。
   const matched = Array.isArray(source.matchedLines) ? source.matchedLines : [];
   const ownerRaw = cleanText(source.ownerName, '货主待确认');
   const warehouseRaw = cleanText(source.warehouseName, '仓库待确认');

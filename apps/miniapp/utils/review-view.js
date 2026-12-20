@@ -62,6 +62,33 @@ function businessCopy(text) {
   return out.replace(/ {2,}/g, ' ').trim();
 }
 
+/** 复核错误/提示派生展示的固定业务兜底；原始错误仍在数据层保留（安全判定/旧测试兼容），界面只绑定派生字段。 */
+const ERROR_FALLBACK = {
+  load: '加载失败，请稍后重试',
+  action: '操作未完成，请核对当前现场后再试',
+  context: '当前现场已变化，请重新读取并按当前现场确认后再操作',
+  replace: '换包未完成，请核对当前现场后再试',
+};
+
+/** 只把可读的业务中文短句当作界面文案；纯英文编码、空白或空串一律视为不可展示。 */
+function readableBusinessText(text) {
+  const value = typeof text === 'string' ? text.trim() : '';
+  if (!value) return '';
+  if (!/[\u4e00-\u9fff]/.test(value)) return '';
+  return value;
+}
+
+/**
+ * 错误/提示的界面派生文案：先做业务语清理；清理后为空（仅被删词/空白/未知码/非业务串）时返回固定可操作业务提示。
+ * 始终返回非空可读业务短句；原始文本只保留在数据层，不修改重试/取消/待确认/恢复/撤回/换包的安全语义。
+ */
+function errorDisplayText(text, fallback) {
+  const readable = readableBusinessText(businessCopy(text));
+  if (readable) return readable;
+  const fallbackText = readableBusinessText(businessCopy(fallback));
+  return fallbackText || ERROR_FALLBACK.action;
+}
+
 function cleanText(value, fallback) {
   if (typeof value === 'string' && value.trim()) return value.trim();
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -471,5 +498,7 @@ function buildReviewView(view, raw, state) {
 
 module.exports = {
   businessCopy,
+  errorDisplayText,
+  ERROR_FALLBACK,
   buildReviewView,
 };

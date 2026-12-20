@@ -39,8 +39,10 @@
         data-key="{{item.key}}"
         bindtap="removeChip"
       >
-        <text class="doc-chip-label">{{item.label}}</text>
-        <van-icon name="cross" size="11px" />
+        <view class="doc-chip-body">
+          <text class="doc-chip-label">{{item.label}}</text>
+          <van-icon name="cross" size="11px" />
+        </view>
       </view>
       <view wx:if="{{chips.length > 1}}" class="doc-chip-clear" bindtap="clearAll">清除全部</view>
     </view>
@@ -102,7 +104,7 @@
 
           <view wx:if="{{card.searchActive}}" class="doc-card-date">{{card.dateLabel}}</view>
 
-          <view class="doc-card-foot">
+          <view class="doc-card-foot {{card.kind === 'outbound' ? 'doc-card-foot-wrap' : ''}}">
             <view class="doc-card-foot-left">
               <block wx:if="{{card.kind === 'outbound'}}">
                 <text class="doc-card-meta ellipsis">
@@ -170,7 +172,12 @@
           <text class="doc-sheet-title">筛选{{modeTitle}}</text>
           <view class="doc-sheet-close" bindtap="closeFilter"><van-icon name="cross" size="18px" /></view>
         </view>
-        <scroll-view scroll-y class="doc-sheet-body">
+        <scroll-view
+          scroll-y
+          scroll-with-animation
+          scroll-into-view="{{filterScrollIntoView}}"
+          class="doc-sheet-body"
+        >
           <view class="doc-filter-pair">
             <view class="doc-filter-cell">
               <text class="doc-filter-label">货主</text>
@@ -227,7 +234,7 @@
               </picker>
             </view>
           </view>
-          <view wx:if="{{dateError}}" class="doc-date-error">{{dateError}}</view>
+          <view wx:if="{{dateError}}" id="doc-date-error" class="doc-date-error">{{dateError}}</view>
           <view wx:if="{{draft.dateFrom || draft.dateTo}}" class="doc-date-clear" bindtap="clearDraftDates">清空日期</view>
           <view class="doc-filter-hint">起止日期可单独填写，按所选日期类型筛选。</view>
         </scroll-view>

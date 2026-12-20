@@ -12,6 +12,14 @@ function read(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
+/** 新版批量列表投影：条目只含摘要/matchedLines，不含完整 lines（S2-FS-05）。 */
+function listProjection(source, matchedLines) {
+  const copy = Object.assign({}, source);
+  delete copy.lines;
+  copy.matchedLines = Array.isArray(matchedLines) ? matchedLines : [];
+  return copy;
+}
+
 afterEach(() => {
   delete global.wx;
   delete global.Page;
@@ -528,7 +536,7 @@ function createEnv(config = {}) {
             return task;
           }
           ok({
-            items: [docOutboundFrozen, docOutboundConfirmed, docOutboundUndated],
+            items: [docOutboundFrozen, docOutboundConfirmed, docOutboundUndated].map((item) => listProjection(item)),
             total: 3,
             page: 1,
             pageSize: 10,
@@ -536,9 +544,11 @@ function createEnv(config = {}) {
           });
           return task;
         }
+        const inboundItems =
+          config.inboundItems || [docInboundConfirmed, docInboundPending].map((item) => listProjection(item));
         ok({
-          items: config.inboundItems || [docInboundConfirmed, docInboundPending],
-          total: (config.inboundItems || [docInboundConfirmed, docInboundPending]).length,
+          items: inboundItems,
+          total: inboundItems.length,
           page: 1,
           pageSize: 10,
           facets: inboundFacetsFixture,
@@ -797,9 +807,11 @@ test('入库卡片：货主主标题、仓库行、确认入库/待入账口径�
 });
 
 test('命中行提示：服务端 matchedLines 展示原行号/商品/合同与批号，并高亮关键词', () => {
-  const order = Object.assign({}, docOutboundFrozen, {
-    matchedLines: [docOutboundFrozen.lines[0], docOutboundFrozen.lines[1], docOutboundFrozen.lines[2]],
-  });
+  const order = listProjection(docOutboundFrozen, [
+    docOutboundFrozen.lines[0],
+    docOutboundFrozen.lines[1],
+    docOutboundFrozen.lines[2],
+  ]);
   const card = docsView.presentOutboundDocCard(order, 'S611');
   assert.equal(card.searchActive, true);
   assert.equal(card.hitTotal, 3);
@@ -812,9 +824,7 @@ test('命中行提示：服务端 matchedLines 展示原行号/商品/合同与�
   assert.equal(card.matches[1].metaSegments.map((s) => s.text).join(''), '按件重');
   assert.ok(card.moreText.includes('3'));
 
-  const receipt = Object.assign({}, docInboundConfirmed, {
-    matchedLines: [docInboundConfirmed.lines[0]],
-  });
+  const receipt = listProjection(docInboundConfirmed, [docInboundConfirmed.lines[0]]);
   const inbound = docsView.presentInboundDocCard(receipt, 'S611');
   assert.equal(inbound.matches.length, 1);
   assert.equal(inbound.matches[0].lineNoText, '第 1 行');
@@ -825,7 +835,7 @@ test('命中行提示：服务端 matchedLines 展示原行号/商品/合同与�
 
 test('日期分组：无搜索按有效业务日期分组并保留待确认组；搜索态不分组', () => {
   const cards = [docOutboundFrozen, docOutboundConfirmed, docOutboundUndated].map((item) =>
-    docsView.presentOutboundDocCard(item, ''),
+    docsView.presentOutboundDocCard(listProjection(item), ''),
   );
   const groups = docsView.groupCards(cards, 'outbound', '');
   assert.equal(groups.length, 3);
@@ -837,8 +847,8 @@ test('日期分组：无搜索按有效业务日期分组并保留待确认组�
 
   const sameDay = docsView.groupCards(
     [
-      docsView.presentInboundDocCard(docInboundConfirmed, ''),
-      docsView.presentInboundDocCard(docInboundConfirmed, ''),
+      docsView.presentInboundDocCard(listProjection(docInboundConfirmed), ''),
+      docsView.presentInboundDocCard(listProjection(docInboundConfirmed), ''),
     ],
     'inbound',
     '',
@@ -1036,6 +1046,106 @@ test('单据页默认出库 tab：只发只读 GET，渲染分组卡片与 facet
   assert.equal(listCalls.every((call) => call.method === 'GET'), true);
 });
 
+test('批量列表投影：列表项无 lines 仍渲染摘要与命中行摘要，列表阶段不逐单拉详情，完整行只从详情接口读取', async () => {
+  // 服务端 matchedLines 是命中行摘要（保留旧行字段）；列表项本身没有 lines。
+  const matchedSummary = [
+    Object.assign({}, docOutboundFrozen.lines[0]),
+  ];
+  const projection = listProjection(docOutboundFrozen, matchedSummary);
+  assert.equal('lines' in projection, false);
+  const { env, page } = await openDocsPage({
+    listResponder(kind, url) {
+      if (kind !== 'outbound') return undefined;
+      const params = parseQuery(url);
+      if (params.keyword === 'ZX-01') {
+        return {
+          items: [projection],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+          facets: facetsFixture,
+        };
+      }
+      return undefined;
+    },
+  });
+
+  // 列表阶段：只请求一次列表接口；没有逐单 /outbound/:id 或 work-list 往返。
+  assert.equal(requests(env).length, 1);
+  assert.match(requests(env)[0].url, /\/miniapp\/docs\/outbound\?page=1&pageSize=10$/);
+  assert.equal(page.data.cards.length, 3);
+  const card = page.data.cards[0];
+  assert.equal(card.lineCountText, '3 行商品');
+  assert.equal(card.quantityText, '计划 27 包 / 9.1550 吨');
+  assert.equal(card.actualText, '');
+  assert.equal(card.ownerRaw, '加成');
+  assert.equal(card.warehouseRaw, '二号库');
+  assert.equal(card.matches.length, 0);
+  assert.equal('lines' in card, false, '卡片投影不应携带完整行');
+  assert.equal('lines' in page.data.items[0], false, '新版列表投影不应含 lines');
+
+  // 即使旧响应误带完整 lines，卡片投影也只取摘要/matchedLines，不把完整行放进卡片。
+  const withLegacyLines = docsView.presentOutboundDocCard(
+    Object.assign({}, docOutboundFrozen, { matchedLines: matchedSummary }),
+    'ZX-01',
+  );
+  assert.equal('lines' in withLegacyLines, false);
+  assert.equal(withLegacyLines.lineCountText, '3 行商品');
+  assert.equal(withLegacyLines.matches.length, 1);
+  assert.equal(withLegacyLines.matches[0].lineNo, 1);
+  assert.equal(withLegacyLines.matches[0].lineId, 'order-1-line-1');
+  assert.equal(withLegacyLines.matches[0].productSegments.map((seg) => seg.text).join(''), '半光 S611 · 6.67 × 102');
+  assert.equal(
+    withLegacyLines.matches[0].metaSegments.map((seg) => seg.text).join(''),
+    '合同 ZX-01 · 批号 B1 · 等级 A · 按包/吨',
+  );
+
+  // 关键词搜索命中行：只显示 matchedLines 摘要，仍然不请求详情。
+  page.searchChanged({ detail: { value: 'ZX-01' } });
+  page.searchNow();
+  await flush();
+  assert.equal(page.data.keyword, 'ZX-01');
+  assert.equal(page.data.cards.length, 1);
+  assert.equal(page.data.cards[0].matches.length, 1);
+  assert.equal(page.data.cards[0].matches[0].lineNo, 1);
+  assert.equal(page.data.cards[0].searchActive, true);
+  assert.equal(requests(env).length, 2);
+  assert.equal(requests(env).filter((call) => /\/outbound\/order-1|\/work-sessions/.test(call.url)).length, 0);
+
+  // 命中行直达：此时才从 /outbound/:id + 共享清单读取完整行，并定位回原行。
+  page.openHit({ currentTarget: { dataset: { id: 'order-1', line: 1 } } });
+  await flush();
+  assert.equal(page.data.detailOpen, true);
+  assert.equal(page.data.detailQuery, 'ZX-01');
+  assert.equal(page.data.detailLines.length, 1);
+  assert.equal(page.data.detailLines[0].lineNo, 1);
+  assert.equal(page.data.detailLines[0].expanded, true);
+  assert.equal(page.data.detailTotalCount, 3);
+  assert.equal(page.data.detailCountText, '匹配 1 / 3 行');
+  const detailCalls = requests(env).filter((call) => /\/outbound\/order-1/.test(call.url));
+  assert.equal(detailCalls.length, 2);
+  assert.equal(detailCalls.every((call) => call.method === 'GET'), true);
+  assert.equal(detailCalls.some((call) => /\/outbound\/order-1\/work-sessions/.test(call.url)), false);
+  const scroll = env.calls.filter((call) => call.kind === 'pageScrollTo').pop();
+  assert.equal(scroll.opts.selector, '#doc-line-1');
+
+  // 入库列表同样只吃摘要投影：无 lines 也能渲染卡片，列表阶段不拉入库详情。
+  const inbound = await openDocsPage({
+    inboundItems: [listProjection(docInboundConfirmed, [docInboundConfirmed.lines[0]])],
+  });
+  inbound.page.selectMode({ currentTarget: { dataset: { value: 'inbound' } } });
+  await flush();
+  assert.equal(inbound.page.data.cards.length, 1);
+  assert.equal(inbound.page.data.cards[0].titleRaw, '加成');
+  assert.equal(inbound.page.data.cards[0].lineCountText, '2 行商品');
+  assert.equal(inbound.page.data.cards[0].quantityText, '确认入库 8 包 / 2.5630 吨');
+  assert.equal('lines' in inbound.page.data.cards[0], false);
+  assert.equal('lines' in inbound.page.data.items[0], false);
+  assert.equal(requests(inbound.env).length, 2);
+  assert.equal(requests(inbound.env).every((call) => call.method === 'GET'), true);
+  assert.equal(requests(inbound.env).some((call) => /\/inbound\/in-1$/.test(call.url)), false);
+});
+
 test('单据页：搜索防抖/立即搜索/清除，命中行只显示匹配并可在卡片内展开全部匹配行', async () => {
   let matched = false;
   const { env, page } = await openDocsPage({
@@ -1045,9 +1155,13 @@ test('单据页：搜索防抖/立即搜索/清除，命中行只显示匹配并
       if (params.keyword === 'S611') {
         matched = true;
         return {
-          items: [Object.assign({}, docOutboundFrozen, {
-            matchedLines: [docOutboundFrozen.lines[0], docOutboundFrozen.lines[1], docOutboundFrozen.lines[2]],
-          })],
+          items: [
+            listProjection(docOutboundFrozen, [
+              docOutboundFrozen.lines[0],
+              docOutboundFrozen.lines[1],
+              docOutboundFrozen.lines[2],
+            ]),
+          ],
           total: 1,
           page: 1,
           pageSize: 10,
@@ -1174,12 +1288,15 @@ test('单据页：非法日期（起止倒置/格式错误/不存在日期）阻
   const { env, page } = await openDocsPage();
   const requestsBefore = requests(env).length;
   page.openFilter();
+  assert.equal(page.data.filterScrollIntoView, '');
   page.draftDateFromChanged({ detail: { value: '2026-12-05' } });
   page.draftDateToChanged({ detail: { value: '2026-12-04' } });
   assert.equal(page.data.dateError, '截止日期须等于或晚于起始日期');
+  assert.equal(page.data.filterScrollIntoView, 'doc-date-error');
   page.applyFilter();
   await flush();
   assert.equal(page.data.filterOpen, true);
+  assert.equal(page.data.filterScrollIntoView, 'doc-date-error');
   assert.equal(requests(env).length, requestsBefore);
   assert.equal(page.data.chips.length, 0);
 
@@ -1195,6 +1312,7 @@ test('单据页：非法日期（起止倒置/格式错误/不存在日期）阻
 
   page.clearDraftDates();
   assert.equal(page.data.dateError, '');
+  assert.equal(page.data.filterScrollIntoView, '');
   assert.equal(page.data.draft.dateFrom, '');
   assert.equal(page.data.draft.dateTo, '');
 
@@ -1209,22 +1327,30 @@ test('单据页：非法日期（起止倒置/格式错误/不存在日期）阻
 
   page.draftDateFromChanged({ detail: { value: '2026-12-05' } });
   page.draftDateToChanged({ detail: { value: '2026-12-04' } });
+  assert.equal(page.data.filterScrollIntoView, 'doc-date-error');
   page.closeFilter();
   assert.equal(page.data.filterOpen, false);
   assert.equal(page.data.dateError, '');
+  assert.equal(page.data.filterScrollIntoView, '');
   assert.equal(requests(env).length, requestsBefore);
 });
 
 test('单据页：分页加载更多合并去重；空态与错误重试', async () => {
   let page2Calls = 0;
-  const list = [docOutboundFrozen, docOutboundConfirmed, docOutboundUndated];
+  const list = [docOutboundFrozen, docOutboundConfirmed, docOutboundUndated].map((item) => listProjection(item));
   const { env, page } = await openDocsPage({
     listResponder(kind, url) {
       if (kind !== 'outbound') return undefined;
       const params = parseQuery(url);
       if (params.page === '2') {
         page2Calls += 1;
-        return { items: [docOutboundUndated, docOutboundConfirmed], total: 4, page: 2, pageSize: 2, facets: facetsFixture };
+        return {
+          items: [listProjection(docOutboundUndated), listProjection(docOutboundConfirmed)],
+          total: 4,
+          page: 2,
+          pageSize: 2,
+          facets: facetsFixture,
+        };
       }
       return { items: list.slice(0, 2), total: 4, page: 1, pageSize: 2, facets: facetsFixture };
     },
@@ -1402,7 +1528,7 @@ test('出库只读详情：从命中行直达定位原行并带入搜索词；�
       const params = parseQuery(url);
       if (params.keyword === 'ZX-01') {
         return {
-          items: [Object.assign({}, docOutboundFrozen, { matchedLines: [docOutboundFrozen.lines[0]] })],
+          items: [listProjection(docOutboundFrozen, [docOutboundFrozen.lines[0]])],
           total: 1,
           page: 1,
           pageSize: 10,
@@ -1446,7 +1572,7 @@ test('出库只读详情：仅命中单头（无匹配行）时点卡打开全�
       const params = parseQuery(url);
       if (params.keyword === '浙B·31268') {
         return {
-          items: [Object.assign({}, docOutboundFrozen, { matchedLines: [] })],
+          items: [listProjection(docOutboundFrozen, [])],
           total: 1,
           page: 1,
           pageSize: 10,
@@ -1538,9 +1664,9 @@ test('出库只读详情：单据读取失败显示错误态可重试，不写�
 test('单据页入库 tab：点卡跳转入库详情；带搜索词/命中行时携带原行与关键词参数', async () => {
   let env;
   let page;
-  ({ env, page } = await openDocsPage({ inboundItems: [Object.assign({}, docInboundConfirmed, {
-    matchedLines: [docInboundConfirmed.lines[0]],
-  })] }));
+  ({ env, page } = await openDocsPage({
+    inboundItems: [listProjection(docInboundConfirmed, [docInboundConfirmed.lines[0]])],
+  }));
   page.selectMode({ currentTarget: { dataset: { value: 'inbound' } } });
   await flush();
   page.openCard({ currentTarget: { dataset: { id: 'in-1', line: 0 } } });
@@ -1775,6 +1901,55 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
     const closeBlocks = (text.match(/<\/block>/g) || []).length;
     assert.equal(openBlocks, closeBlocks, 'block 标签应配对');
   }
+
+  // S2-FS-04 / 06：触控命中盒、筛选弹层首见与出库卡底行换行（静态守卫，实测量测见证据目录）。
+  const cssRule = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+    assert.ok(match, `WXSS 缺少规则 ${selector}`);
+    return match[1];
+  };
+  const chipRule = cssRule(docsWxss, '.doc-chip');
+  assert.match(chipRule, /min-height:\s*var\(--touch-target\)/);
+  assert.match(chipRule, /min-width:\s*var\(--touch-target\)/);
+  assert.match(chipRule, /padding:\s*0;/);
+  assert.match(chipRule, /background:\s*transparent/);
+  assert.match(cssRule(docsWxss, '.doc-chip-body'), /min-height:\s*28px/);
+  for (const selector of ['.doc-chip-clear', '.inline-error-action', '.doc-date-clear', '.doc-lines-clear']) {
+    const rule = cssRule(docsWxss, selector);
+    assert.match(rule, /min-height:\s*var\(--touch-target\)/, `${selector} 实际最小高度应为 44px`);
+    assert.match(rule, /min-width:\s*var\(--touch-target\)/, `${selector} 实际最小宽度应为 44px`);
+  }
+  for (const selector of [
+    '.doc-filter-trigger',
+    '.doc-hit-more',
+    '.doc-hit',
+    '.doc-reference',
+    '.doc-tab',
+    '.doc-detail-back',
+    '.doc-line-head',
+    '.doc-pick',
+    '.doc-date-box',
+  ]) {
+    assert.match(
+      cssRule(docsWxss, selector),
+      /min-height:\s*var\(--(touch-target|control-height)\)/,
+      `${selector} 实际最小高度应为 44px`,
+    );
+  }
+  for (const selector of ['.doc-find-toggle', '.doc-sheet-close']) {
+    const rule = cssRule(docsWxss, selector);
+    assert.match(rule, /width:\s*var\(--touch-target\)/, `${selector} 宽度应为 44px`);
+    assert.match(rule, /height:\s*var\(--touch-target\)/, `${selector} 高度应为 44px`);
+  }
+  assert.match(cssRule(docsWxss, '.doc-card-foot-wrap'), /flex-wrap:\s*wrap/);
+  assert.match(cssRule(docsWxss, '.doc-card-foot-wrap .doc-card-foot-left'), /flex:\s*1 1 auto/);
+  assert.match(cssRule(docsWxss, '.doc-sheet'), /max-height:\s*90vh/);
+  assert.match(cssRule(docsWxss, '.doc-sheet-body'), /max-height:\s*60vh/);
+  assert.match(docsWxml, /scroll-into-view="\{\{filterScrollIntoView\}\}"/);
+  assert.match(docsWxml, /id="doc-date-error"/);
+  assert.match(docsWxml, /class="doc-chip-body"/);
+  assert.match(docsWxml, /class="doc-card-foot \{\{card\.kind === 'outbound' \? 'doc-card-foot-wrap' : ''\}\}"/);
 
   // 页面 json 注册 van-icon，且保持路由/配置不变
   const docsJson = JSON.parse(read('pages/docs/index.json'));

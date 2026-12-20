@@ -1,6 +1,7 @@
 const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { REQUEST, STORAGE_KEYS } = require('../utils/constants');
 const { clearPendingAction, getPendingAction, savePendingAction } = require('../utils/pending-action');
 
@@ -298,6 +299,69 @@ const stockLayersResult = {
     summary: { pieces: 3, weightGrams: 75000, productCount: 1 },
   },
 };
+
+// P13-WX S2FS：新一致快照（单请求、同快照两层行/汇总 + snapshotVersion）。旧库存夹具可转为合法完整快照。
+function snapshotStableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(snapshotStableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${snapshotStableStringify(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function snapshotFromLayers(spec) {
+  if (spec && typeof spec === 'object' && typeof spec.snapshotVersion === 'string') return spec;
+  const source = spec || {};
+  const aggregate = source.aggregate || {};
+  const buckets = source.buckets || {};
+  const aggItems = Array.isArray(aggregate.items) ? aggregate.items : [];
+  const bucItems = Array.isArray(buckets.items) ? buckets.items : [];
+  const aggTotal = typeof aggregate.total === 'number' ? aggregate.total : aggItems.length;
+  const bucTotal = typeof buckets.total === 'number' ? buckets.total : bucItems.length;
+  const aggSummary = aggregate.summary || {
+    packages: aggItems.reduce((sum, row) => sum + Number(row.packages || 0), 0),
+    weightGrams: aggItems.reduce((sum, row) => sum + Number(row.weightGrams || 0), 0),
+    productCount: new Set(aggItems.map((row) => row.productCode)).size,
+  };
+  const bucSummary = buckets.summary || {
+    pieces: bucItems.reduce((sum, row) => sum + Number(row.pieces || 0), 0),
+    weightGrams: bucItems.reduce((sum, row) => sum + Number(row.weightGrams || 0), 0),
+    productCount: new Set(bucItems.map((row) => row.productCode)).size,
+  };
+  const aggComplete = aggregate.complete !== false && aggTotal <= 200 && aggItems.length >= aggTotal;
+  const bucComplete = buckets.complete !== false && bucTotal <= 200 && bucItems.length >= bucTotal;
+  const complete = aggComplete && bucComplete;
+  const payload = {
+    complete,
+    limits: { aggregateRows: 200, bucketRows: 200, labelRows: 200 },
+    aggregate: {
+      items: complete ? aggItems : [],
+      total: aggTotal,
+      complete: aggComplete,
+      summary: aggSummary,
+    },
+    buckets: {
+      items: complete ? bucItems : [],
+      total: bucTotal,
+      complete: bucComplete,
+      summary: bucSummary,
+    },
+    labelMatch: null,
+  };
+  return Object.assign(
+    {
+      asOf: source.asOf || '2026-12-19T10:30:00.000Z',
+      snapshotVersion: `sha256:${crypto
+        .createHash('sha256')
+        .update(snapshotStableStringify(payload), 'utf8')
+        .digest('hex')}`,
+    },
+    payload,
+  );
+}
 const catalogOwnersResult = {
   items: [{ ownerCode: 'S0001', ownerName: '来货方甲' }],
   total: 1,
@@ -537,6 +601,22 @@ function createHarness({
         reply({ items: orders, total: orders.length, page: 1, pageSize: 10 });
         return { abort() {} };
       }
+      if (/\/miniapp\/stock\/snapshot(\?|$)/.test(url)) {
+        const spec =
+          typeof miniappStockData === 'function' ? miniappStockData(url, opts) : miniappStockData;
+        if (spec && spec.error) {
+          opts.success({
+            statusCode: spec.error.status || 500,
+            data: {
+              code: spec.error.code || 'INTERNAL_ERROR',
+              message: spec.error.message || '库存查询失败',
+            },
+          });
+        } else {
+          reply(snapshotFromLayers(spec));
+        }
+        return { abort() {} };
+      }
       if (/\/miniapp\/stock(\?|$)/.test(url)) {
         const spec =
           typeof miniappStockData === 'function' ? miniappStockData(url, opts) : miniappStockData;
@@ -579,14 +659,6 @@ function createHarness({
           businessDate: '2026-12-19',
           effectiveBusinessDate: '2026-12-19',
           lineCount: 1,
-          lines: [{
-            lineId: `${order.id}-line-1`, lineNo: 1, productCode: 'P1', productName: '腈纶短纤', productModel: '3D',
-            contractNo: 'HT-01', measureMode: 'package_tonne', batchNo: null, grade: null, packageType: null,
-            plannedPackages: order.plannedPackages || 5, plannedWeightGrams: order.plannedWeightGrams || 125000,
-            scanPackages: null, scanWeightGrams: null, actualPackages: 0, actualWeightGrams: 0,
-            remainingPackages: order.plannedPackages || 5, remainingWeightGrams: order.plannedWeightGrams || 125000,
-            cancelledPackages: 0, cancelledWeightGrams: 0,
-          }],
           matchedLines: [],
         }));
         reply({
@@ -603,7 +675,14 @@ function createHarness({
         return { abort() {} };
       }
       if (/\/miniapp\/docs\/inbound(\?|$)/.test(url)) {
-        const items = inboundItems.map((item) => Object.assign({}, item, { lineCount: item.lines.length, matchedLines: [] }));
+        const items = inboundItems.map((item) => {
+          const copy = Object.assign({}, item, {
+            lineCount: Array.isArray(item.lines) ? item.lines.length : item.lineCount || 2,
+            matchedLines: [],
+          });
+          delete copy.lines;
+          return copy;
+        });
         reply({
           items,
           total: items.length,
@@ -1333,29 +1412,38 @@ test('A 页面数量口径：详情/复核展示 confirmed 同趟 effective 与�
   assert.equal(unmatchedDetail.data.order.metrics.source.confirmedMatched, false);
 });
 
-test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端汇总与总数、筛选分页、加载/空/错/重试', async () => {
-  const mixed = JSON.parse(JSON.stringify(stockLayersResult));
-  mixed.aggregate.total = 3;
-  mixed.aggregate.summary = { packages: 21, weightGrams: 525000, productCount: 2 };
-  mixed.buckets.total = 2;
-  mixed.buckets.summary = { pieces: 5, weightGrams: 125000, productCount: 2 };
+test('B 双层库存页：一致快照单请求——包吨+件重分列、仅包吨/仅件重、空、服务端汇总与总数、筛选、加载/错/重试', async () => {
+  const aggRow = stockLayersResult.aggregate.items[0];
+  const bucRow = stockLayersResult.buckets.items[0];
+  const aggSummary = { packages: 20, weightGrams: 500000, productCount: 1 };
+  const bucSummary = { pieces: 3, weightGrams: 75000, productCount: 1 };
+  const mixed = snapshotFromLayers({
+    asOf: '2026-12-19T10:30:00.000Z',
+    aggregate: { items: [aggRow], total: 1, summary: aggSummary },
+    buckets: { items: [bucRow], total: 1, summary: bucSummary },
+  });
   let env = createHarness({ miniappStockData: mixed });
   let page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush(30);
   assert.equal(page.data.error, '');
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.snapshotVersion, mixed.snapshotVersion);
   assert.equal(page.data.aggregateCount, 1);
   assert.equal(page.data.bucketCount, 1);
-  assert.equal(page.data.aggregateTotal, 3);
-  assert.equal(page.data.bucketTotal, 2);
-  assert.equal(page.data.aggregateSummaryPackagesText, '21 包');
-  assert.equal(page.data.aggregateSummaryWeightText, '0.5250 吨');
-  assert.equal(page.data.aggregateSummaryProductCountText, '2 个商品');
-  assert.equal(page.data.bucketSummaryPiecesText, '5 件');
-  assert.equal(page.data.bucketSummaryWeightText, '0.1250 吨');
-  assert.equal(page.data.bucketSummaryProductCountText, '2 个商品');
-  assert.equal(page.data.hasMore, true);
+  assert.equal(page.data.aggregateTotal, 1);
+  assert.equal(page.data.bucketTotal, 1);
+  assert.equal(page.data.aggregateSummaryPackagesText, '20 包');
+  assert.equal(page.data.aggregateSummaryWeightText, '0.5000 吨');
+  assert.equal(page.data.aggregateSummaryProductCountText, '1 个商品');
+  assert.equal(page.data.bucketSummaryPiecesText, '3 件');
+  assert.equal(page.data.bucketSummaryWeightText, '0.0750 吨');
+  assert.equal(page.data.bucketSummaryProductCountText, '1 个商品');
+  assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.loadingMore, false);
   assert.equal(page.data.aggregateItems[0].productLabel, '腈纶短纤 · 3D');
   assert.equal(page.data.bucketItems[0].productLabel, '腈纶短纤 · 3D');
   assert.equal(page.data.aggregateItems[0].layerLabel, '包吨聚合层');
@@ -1363,12 +1451,17 @@ test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端�
   const rowsJson = JSON.stringify(page.data.aggregateItems.concat(page.data.bucketItems));
   assert.equal(rowsJson.includes('WH1'), false);
   assert.equal(rowsJson.includes('S0001'), false);
+  assert.equal(page.data.groupCountText, '1 项商品 · 1 个仓库');
+  assert.equal(page.data.groups.length, 1);
+  assert.equal(page.data.groups[0].aggregate.text, '20 包 · 0.5000 吨');
+  assert.equal(page.data.groups[0].buckets.text, '3 件 · 0.0750 吨');
 
   // 仅包吨
-  const onlyAggregate = {
-    ...stockLayersResult,
-    buckets: { items: [], total: 0, page: 1, pageSize: 20, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
-  };
+  const onlyAggregate = snapshotFromLayers({
+    asOf: '2026-12-19T10:30:00.000Z',
+    aggregate: { items: [aggRow], total: 1, summary: aggSummary },
+    buckets: { items: [], total: 0, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
+  });
   env = createHarness({ miniappStockData: onlyAggregate });
   page = instantiate('pages/stock/index');
   page.onLoad({});
@@ -1379,12 +1472,16 @@ test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端�
   assert.equal(page.data.bucketCount, 0);
   assert.equal(page.data.bucketTotal, 0);
   assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.groups.length, 1);
+  assert.equal(page.data.groups[0].buckets, null);
 
   // 仅件重
-  const onlyBuckets = {
-    ...stockLayersResult,
-    aggregate: { items: [], total: 0, page: 1, pageSize: 20, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
-  };
+  const onlyBuckets = snapshotFromLayers({
+    asOf: '2026-12-19T10:30:00.000Z',
+    aggregate: { items: [], total: 0, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
+    buckets: { items: [bucRow], total: 1, summary: bucSummary },
+  });
   env = createHarness({ miniappStockData: onlyBuckets });
   page = instantiate('pages/stock/index');
   page.onLoad({});
@@ -1395,13 +1492,16 @@ test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端�
   assert.equal(page.data.aggregateTotal, 0);
   assert.equal(page.data.bucketCount, 1);
   assert.equal(page.data.bucketTotal, 1);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.groups.length, 1);
+  assert.equal(page.data.groups[0].aggregate, null);
 
   // 空
-  const empty = {
+  const empty = snapshotFromLayers({
     asOf: '2026-12-19T10:30:00.000Z',
-    aggregate: { items: [], total: 0, page: 1, pageSize: 20, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
-    buckets: { items: [], total: 0, page: 1, pageSize: 20, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
-  };
+    aggregate: { items: [], total: 0, summary: { packages: 0, weightGrams: 0, productCount: 0 } },
+    buckets: { items: [], total: 0, summary: { pieces: 0, weightGrams: 0, productCount: 0 } },
+  });
   env = createHarness({ miniappStockData: empty });
   page = instantiate('pages/stock/index');
   page.onLoad({});
@@ -1411,12 +1511,16 @@ test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端�
   assert.equal(page.data.aggregateCount, 0);
   assert.equal(page.data.bucketCount, 0);
   assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.listHasRows, false);
+  assert.equal(page.data.groupCountText, '0 项商品 · 0 个仓库');
 
-  // 加载/错/重试
+  // 加载/错/重试：失败不显示 0 或旧/完整数据；重试后恢复同一完整快照。
   let fail = true;
   env = createHarness({
     miniappStockData: () =>
-      fail ? { error: { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' } } : stockLayersResult,
+      fail ? { error: { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' } } : mixed,
   });
   page = instantiate('pages/stock/index');
   page.onLoad({});
@@ -1426,97 +1530,55 @@ test('B 双层库存页：包吨+件重分列、仅包吨/仅件重、服务端�
   assert.equal(page.data.error, '库存读取失败');
   assert.equal(page.data.loading, false);
   assert.equal(page.data.aggregateCount, 0);
+  assert.equal(page.data.groups.length, 0);
+  assert.equal(page.data.snapshotReady, false);
+  assert.equal(page.data.groupCountText, '—');
+  assert.equal(page.data.overviewAggregatePackagesText, '—');
+  assert.equal(page.data.aggregateSummaryPackagesText, '—');
   fail = false;
   page.retry();
   await flush(30);
   assert.equal(page.data.error, '');
   assert.equal(page.data.aggregateCount, 1);
   assert.equal(page.data.bucketCount, 1);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.snapshotVersion, mixed.snapshotVersion);
 
-  // 筛选与分页：单请求同时取两层下一页，总数/汇总以服务端为准，不前端加总。
+  // 筛选：单请求一致快照带 owner/warehouse/product/keyword；无 page 参数、无逐页追加。
   const seenUrls = [];
-  const pageData = (pageNo) => ({
-    asOf: `2026-12-19T10:3${pageNo}:00.000Z`,
-    aggregate: {
-      items: [
-        {
-          ...stockLayersResult.aggregate.items[0],
-          key: `agg-p${pageNo}`,
-          packages: pageNo === 1 ? 10 : 11,
-          weightGrams: pageNo === 1 ? 250000 : 275000,
-        },
-      ],
-      total: 2,
-      page: pageNo,
-      pageSize: 20,
-      summary: {
-        packages: pageNo === 1 ? 10 : 21,
-        weightGrams: pageNo === 1 ? 250000 : 525000,
-        productCount: 2,
-      },
-    },
-    buckets: {
-      items: [
-        {
-          ...stockLayersResult.buckets.items[0],
-          key: `bucket-p${pageNo}`,
-          pieces: pageNo === 1 ? 1 : 2,
-          weightGrams: pageNo === 1 ? 25000 : 50000,
-        },
-      ],
-      total: 2,
-      page: pageNo,
-      pageSize: 20,
-      summary: {
-        pieces: pageNo === 1 ? 1 : 3,
-        weightGrams: pageNo === 1 ? 25000 : 75000,
-        productCount: 2,
-      },
-    },
-  });
   env = createHarness({
     miniappStockData: (url) => {
       seenUrls.push(url);
-      const match = /[?&]page=(\d+)/.exec(url);
-      return pageData(Number(match ? match[1] : 1));
+      return mixed;
     },
   });
   page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush(30);
-  assert.equal(page.data.aggregateCount, 1);
-  assert.equal(page.data.bucketCount, 1);
-  assert.equal(page.data.hasMore, true);
-  assert.match(seenUrls[0], /\/miniapp\/stock\?page=1&pageSize=20$/);
-
+  assert.equal(seenUrls.length, 1);
+  assert.match(seenUrls[0], /\/miniapp\/stock\/snapshot$/);
+  assert.equal(seenUrls[0].includes('page='), false);
   page.warehouseChanged({ detail: '上海' });
   page.productChanged({ detail: '腈纶' });
   page.keywordChanged({ detail: 'B1' });
   page.ownerChange({ detail: { value: 1 } });
   await flush(30);
+  assert.equal(seenUrls.length, 2);
   const ownerUrl = seenUrls[seenUrls.length - 1];
-  assert.match(ownerUrl, /\/miniapp\/stock\?page=1&pageSize=20&owner=S0001&warehouse=/);
+  assert.match(ownerUrl, /\/miniapp\/stock\/snapshot\?owner=S0001&warehouse=/);
   assert.match(ownerUrl, /product=/);
   assert.match(ownerUrl, /keyword=B1/);
-  assert.equal(ownerUrl.includes('batchNo'), false);
-  assert.equal(ownerUrl.includes('grade'), false);
+  assert.equal(ownerUrl.includes('page='), false);
   assert.equal(page.data.aggregateCount, 1);
-  assert.equal(page.data.hasMore, true);
-
-  await page.loadMore();
-  await flush(30);
-  assert.equal(page.data.page, 3);
-  assert.equal(page.data.aggregateCount, 2);
-  assert.equal(page.data.bucketCount, 2);
-  assert.equal(page.data.aggregateTotal, 2);
-  assert.equal(page.data.bucketTotal, 2);
-  assert.equal(page.data.aggregateSummaryPackagesText, '21 包');
-  assert.equal(page.data.aggregateSummaryWeightText, '0.5250 吨');
-  assert.equal(page.data.bucketSummaryPiecesText, '3 件');
-  assert.equal(page.data.bucketSummaryWeightText, '0.0750 吨');
+  assert.equal(page.data.bucketCount, 1);
   assert.equal(page.data.hasMore, false);
-  assert.equal(seenUrls[seenUrls.length - 1].includes('page=2'), true);
+  assert.equal(page.data.loadingMore, false);
+  await page.loadMore();
+  await flush(20);
+  assert.equal(seenUrls.length, 2, '一致快照无分页追加，不再逐页请求');
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.groups.length, 1);
 });
 
 test('E 货主候选：仅用已发布目录接口（含无库存/无出库货主）、仅显示名称、关键词、空/错/重试、分片加载与查询', async () => {

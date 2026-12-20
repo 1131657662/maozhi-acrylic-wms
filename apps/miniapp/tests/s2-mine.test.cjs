@@ -1288,3 +1288,59 @@ test('F-01 我的库存概览使用业务词（按包/吨、按件重），不�
   assert.equal(view.warehouseRows[0].bucketText, '3 件 · 0.0750 吨');
   assert.equal(JSON.stringify(view).includes('43 包'), false);
 });
+
+test('S2-FS-04 我的热区：清空最近查看/行内重试用真实 view 盒 44×44，不再用 <text> 声明点击；按钮/整行保持', () => {
+  const wxml = read('pages/mine/index.wxml');
+  const wxss = stripComments(read('pages/mine/index.wxss'));
+  const appCss = read('app.wxss');
+  // 原生 <text> 不保证 min-height/盒模型：旧量测“清空最近查看”仅 24 高；全部改为真实 view 盒。
+  assert.equal(/<text[^>]*\bbind(?:tap|:click)=/.test(wxml), false, '我的页不得用 <text> 直接绑定点击');
+  assert.ok(wxml.includes('<view class="mine-inline-link" bindtap="clearRecent">清空最近查看</view>'));
+  for (const handler of ['retryMe', 'retryStock', 'retryWork', 'retryRecent']) {
+    assert.ok(
+      wxml.includes(`<view class="mine-inline-link" bindtap="${handler}">重试</view>`),
+      `${handler} 应为真实 view 盒`,
+    );
+  }
+  assert.ok(wxml.includes('<view wx:if="{{stockError}}" class="mine-inline-link" bindtap="retryStock">重试</view>'));
+  assert.equal(
+    (wxml.match(/class="mine-inline-link"/g) || []).length,
+    6,
+    '行内重试 5 处 + 清空最近查看 1 处均为 view 盒',
+  );
+  assert.ok(wxml.includes('<view class="mine-inline-error-text">{{meError}}</view>'));
+  assert.ok(wxml.includes('<view class="mine-inline-error-text">{{stockError}}</view>'));
+  assert.ok(wxml.includes('<view class="mine-inline-error-text">{{workError}}</view>'));
+  assert.ok(wxml.includes('<view class="mine-inline-error-text">{{recentError}}</view>'));
+  function block(selector) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(escaped + '\\s*\\{([^}]*)\\}').exec(wxss);
+    assert.ok(match, `缺少样式块 ${selector}`);
+    return match[1];
+  }
+  const inlineLink = block('.mine-inline-link');
+  assert.ok(inlineLink.includes('display: flex'));
+  assert.ok(inlineLink.includes('min-height: var(--touch-target)'));
+  assert.ok(inlineLink.includes('min-width: var(--touch-target)'));
+  assert.equal(/margin:\s*-/.test(inlineLink), false, '不得再用负外边距伪装热区');
+  const headLink = block('.mine-head-link');
+  assert.ok(headLink.includes('min-height: var(--touch-target)'));
+  assert.ok(headLink.includes('min-width: var(--touch-target)'), '收起/查看全部/库存明细等文字链宽度同样 ≥44');
+  const errorRow = block('.mine-inline-error');
+  assert.ok(errorRow.includes('display: flex'));
+  assert.ok(errorRow.includes('align-items: center'));
+  assert.ok(block('.mine-inline-error-text').includes('flex: 1'));
+  // 整行可点：作业/最近查看卡片行本身已是整行 ≥44 的块，不重复拆小热区。
+  assert.ok(block('.mine-work-row').includes('min-height: var(--touch-target)'));
+  assert.ok(block('.mine-doc-row').includes('min-height: var(--touch-target)'));
+  // Vant 小号按钮/block 走全局 44 高 token，安全确认与禁用态不变。
+  assert.ok(appCss.includes('--touch-target: 44px;'));
+  assert.ok(appCss.includes('--control-height: 44px;'));
+  assert.ok(appCss.includes('--button-small-height: var(--control-height);'));
+  assert.ok(wxml.includes('<van-button size="small" plain bind:click="goDocs">查单据</van-button>'));
+  assert.ok(wxml.includes('<van-button size="small" plain bind:click="goOutbound">去发货</van-button>'));
+  assert.ok(wxml.includes('<van-button block loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>'));
+  assert.ok(wxml.includes('<van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>'));
+  // 清空最近查看的二次确认逻辑未改（仍走 clearRecent → wx.showModal）。
+  assert.ok(read('pages/mine/index.js').includes("title: '清空最近查看'"));
+});

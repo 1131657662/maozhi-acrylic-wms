@@ -2,8 +2,8 @@
   <view wx:if="{{loading && !rv}}" class="state-box">
     <view class="loading-row"><van-loading size="40rpx" /><text>正在读取本趟记录…</text></view>
   </view>
-  <view wx:elif="{{error && !rv}}" class="card state-card">
-    <view class="error-box">{{errorText || error}}</view>
+  <view wx:elif="{{errorText && !rv}}" class="card state-card">
+    <view class="error-box">{{errorText}}</view>
     <view class="btn-row"><van-button size="small" type="primary" bind:click="retry">重试</van-button></view>
   </view>
   <van-empty wx:elif="{{!rv}}" description="暂无可显示的本趟记录" />
@@ -37,9 +37,9 @@
       <van-button size="small" type="primary" block bind:click="reopenPending">重新打开未确认提示</van-button>
     </view>
   </view>
-  <view wx:if="{{contextChanged}}" class="banner banner-warning">
+  <view wx:if="{{contextChangedText}}" class="banner banner-warning">
     <view class="banner-title">原趟已变化，请重新确认</view>
-    <view>{{contextChangedText || contextChanged}}</view>
+    <view>{{contextChangedText}}</view>
     <view wx:if="{{latestSite}}" class="mt-8">
       当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 货主 {{latestSite.ownerName}} · 仓库 {{latestSite.warehouseName}}
     </view>
@@ -50,17 +50,17 @@
 
   <block wx:if="{{rv}}">
     <view wx:if="{{refreshing}}" class="loading-row"><van-loading size="32rpx" /><text>正在刷新…</text></view>
-    <view wx:if="{{error}}" class="banner banner-danger">
-      {{errorText || error}}
-      <text class="text-primary text-bold" bindtap="retry"> 重试</text>
+    <view wx:if="{{errorText}}" class="banner banner-danger rv-error-banner">
+      <view class="rv-error-text">{{errorText}}</view>
+      <view class="rv-banner-retry" bindtap="retry">重试</view>
     </view>
     <view wx:if="{{recoveryResult}}" class="banner banner-{{recoveryResult.tone}}">
       <view class="banner-title">{{recoveryResult.title}}</view>
       <view>{{recoveryResult.message}}</view>
     </view>
-    <view wx:if="{{actionError}}" class="banner banner-danger">
+    <view wx:if="{{actionErrorText}}" class="banner banner-danger">
       <view class="banner-title">本次未完成</view>
-      <view>{{actionErrorText || actionError}}</view>
+      <view>{{actionErrorText}}</view>
     </view>
 
     <view class="card rv-head">
@@ -304,11 +304,17 @@
           value="{{replaceDialog.barcode}}"
           maxlength="{{barcodeMaxLength}}"
           placeholder="输入新的完整条码，保留前导零"
-          clearable
           cursor-spacing="24"
           disabled="{{replaceDialog.submitting}}"
           bind:change="replaceBarcodeChanged"
-        />
+        >
+          <view
+            wx:if="{{replaceDialog.barcode && !replaceDialog.submitting}}"
+            slot="button"
+            class="rv-field-clear"
+            catchtap="clearReplaceBarcode"
+          >清除</view>
+        </van-field>
         <van-field
           label="换包原因"
           value="{{replaceDialog.reason}}"
@@ -318,7 +324,7 @@
           bind:change="replaceReasonChanged"
         />
       </van-cell-group>
-      <view wx:if="{{replaceDialog.error}}" class="error-box mt-8">{{replaceDialog.errorText || replaceDialog.error}}</view>
+      <view wx:if="{{replaceDialog.errorText}}" class="error-box mt-8">{{replaceDialog.errorText}}</view>
       <view class="btn-row">
         <van-button size="small" plain class="btn-grow" disabled="{{replaceDialog.submitting}}" bind:click="closeReplace">取消</van-button>
         <van-button size="small" type="primary" class="btn-grow" loading="{{replaceDialog.submitting}}" disabled="{{replaceDialog.submitting}}" bind:click="submitReplace">确认换包</van-button>

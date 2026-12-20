@@ -930,6 +930,29 @@
   padding-top: 40px;
 }
 
+.state-title {
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.state-text {
+  margin-top: var(--space-3);
+  font-size: var(--font-small);
+  line-height: var(--line-desc);
+  color: var(--color-text-secondary);
+}
+
+.state-actions {
+  margin-top: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.state-actions .btn-grow {
+  min-height: var(--touch-target);
+}
+
 .state-action {
   width: 144px;
   margin: 8px auto 0;

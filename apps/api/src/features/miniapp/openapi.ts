@@ -9,6 +9,8 @@ import {
   miniappMeSchema,
   miniappStockQuerySchema,
   miniappStockSchema,
+  miniappStockSnapshotQuerySchema,
+  miniappStockSnapshotSchema,
   miniappStockWarehousesSchema,
   miniappWorkHistoryQuerySchema,
   miniappWorkHistorySchema,
@@ -59,6 +61,15 @@ export const miniappReadOperations: Operation[] = [
   },
   {
     method: 'get',
+    path: '/miniapp/stock/snapshot',
+    channel: 'miniapp',
+    query: miniappStockSnapshotQuerySchema,
+    response: miniappStockSnapshotSchema,
+    summary:
+      '小程序库存一致快照（只读）：单 DB readSnapshot 内返回 aggregate（按包/吨）与 buckets（件重实桶）完整有界行/汇总（每层≤200行）、同快照标签匹配 labelMatch（带 label/pieceWeightGrams 时）与 sha256 规范哈希 snapshotVersion；超上限 complete=false 且 items 全为空（不返回部分行）；明细窄查询 ownerCode/productCode/warehouseCode；旧 /miniapp/stock 不变',
+  },
+  {
+    method: 'get',
     path: '/miniapp/stock/warehouses',
     channel: 'miniapp',
     response: miniappStockWarehousesSchema,
@@ -72,7 +83,7 @@ export const miniappReadOperations: Operation[] = [
     query: miniappDocsQuerySchema,
     response: miniappDocsOutboundListSchema,
     summary:
-      '小程序出库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；无计划日期字段，不返回 planDate',
+      '小程序出库单只读列表（批量读模型）：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头摘要/数量/日期/状态/lineCount、关键词命中行 matchedLines 与 facets；不返回全部 lines（完整行走 /outbound/:id）；无计划日期字段，不返回 planDate',
   },
   {
     method: 'get',
@@ -81,6 +92,6 @@ export const miniappReadOperations: Operation[] = [
     query: miniappDocsQuerySchema,
     response: miniappDocsInboundListSchema,
     summary:
-      '小程序入库单只读列表：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头、紧凑行、命中行 matchedLines 与筛选候选 facets；不改旧 /inbound 前缀搜索语义',
+      '小程序入库单只读列表（批量读模型）：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头摘要/数量/日期/状态/lineCount、关键词命中行 matchedLines 与 facets；不返回全部 lines（完整行走 /inbound/:id）；不改旧 /inbound 前缀搜索语义',
   },
 ];

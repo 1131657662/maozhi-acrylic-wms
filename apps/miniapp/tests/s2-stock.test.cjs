@@ -1,22 +1,27 @@
 /**
- * P13-WX S2 库存 + 条码资料定向测试（只读）。
+ * P13-WX S2 / S2FS 库存 + 条码资料定向测试（只读）。
  *
  * 覆盖：
  * 1) utils/stock-view.js 纯函数：件重解析/非法校验、批号或等级匹配、已知匹配/已知不匹配/资料不足分类、
- *    两类库存分列不混层、账面核对、商品明细与按标签找货投影；
- * 2) pages/stock：搜索优先 + 实际库存/条码资料双 tab、货主/仓库筛选、空态/清除、两层服务端汇总、
- *    全量快照分页、商品明细、查件重明细、按标签找货（/stock/buckets?hasStock=1&label=…）、资料不足与账面核对、
- *    加载/错/重试/禁用；
- * 3) pages/catalog：兼容路由复用 D5 单码只读（已发布货主候选 + 完整条码精确查询），不碰库存/出库接口；
- * 4) 文案与结构静态检查：无内部词、无模拟扫码/整本目录、保留 loading/空/错/重试/disabled。
+ *    两类库存分列不混层、账面核对、商品明细与按标签找货投影、完整快照才可投影；
+ * 2) utils/stock-snapshot.js 纯函数：单请求一致快照参数、complete/snapshotVersion/上限/行=total=summary 校验、
+ *    标签匹配块校验与明确拒绝；
+ * 3) pages/stock：统一 GET /miniapp/stock/snapshot 单请求（列表/明细窄查询/按标签找货），
+ *    请求数不随原分页数增长；不出现多快照混拼；超限/不完整/失败/校验不通过不显示 0/完整/错误余额，可刷新/缩小范围；
+ *    双击变更夹具下标签已知匹配/资料不足/账面核对来自同一快照且刷新可解释；
+ *    搜索优先 + 双 tab、货主/仓库筛选、空态/清除、双层汇总、商品明细、查件重明细、加载/错/重试/禁用；
+ * 4) pages/catalog：兼容路由复用 D5 单码只读（已发布货主候选 + 完整条码精确查询），不碰库存/出库接口；
+ * 5) 文案与结构静态检查：无内部词、无模拟扫码/整本目录、保留 loading/空/错/重试/disabled、无旧串行扫描调用。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const { STORAGE_KEYS } = require('../utils/constants');
 const stockView = require('../utils/stock-view');
+const stockSnapshot = require('../utils/stock-snapshot');
 
 // ---------------------------------------------------------------------------
 // 夹具：两层真实形状（aggregate = 仓库×货主×商品；bucket = 仓库×货主×商品×批号×等级×件重）
@@ -128,7 +133,7 @@ const WAREHOUSES_RESPONSE = {
 };
 
 // ---------------------------------------------------------------------------
-// 请求路由模拟（按真实只读合同计算筛选/分页/汇总）
+// 一致快照模拟服务（按 fs-readmodel 契约：单请求、同快照两层行/汇总 + labelMatch + snapshotVersion）
 // ---------------------------------------------------------------------------
 
 function includesText(value, needle) {
@@ -154,8 +159,39 @@ function parseQuery(url) {
   return query;
 }
 
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function versionOf(payload) {
+  return `sha256:${crypto.createHash('sha256').update(stableStringify(payload), 'utf8').digest('hex')}`;
+}
+
 function sumBy(rows, field) {
   return rows.reduce((total, row) => total + Number(row[field] || 0), 0);
+}
+
+function aggregateSummary(rows) {
+  return {
+    packages: sumBy(rows, 'packages'),
+    weightGrams: sumBy(rows, 'weightGrams'),
+    productCount: new Set(rows.map((row) => row.productCode)).size,
+  };
+}
+
+function bucketSummary(rows) {
+  return {
+    pieces: sumBy(rows, 'pieces'),
+    weightGrams: sumBy(rows, 'weightGrams'),
+    productCount: new Set(rows.map((row) => row.productCode)).size,
+  };
 }
 
 function queryOwners(query) {
@@ -172,111 +208,54 @@ function matchProduct(row, product) {
   return includesText(row.productCode, product) || includesText(row.productName, product);
 }
 
-function filterMiniappStock(query) {
+function rowInScope(row, query, isBucket) {
   const owners = queryOwners(query);
-  const aggregate = AGGREGATE_FIXTURE.filter((row) => {
-    if (owners.length && owners.indexOf(row.ownerCode) < 0) return false;
-    if (!matchWarehouse(row, query.warehouse)) return false;
-    if (!matchProduct(row, query.product)) return false;
-    if (query.keyword) {
-      const fields = [row.ownerName, row.warehouseName, row.productCode, row.productName, row.productModel];
-      if (!fields.some((value) => includesText(value, query.keyword))) return false;
-    }
-    return true;
-  });
-  const buckets = BUCKET_FIXTURE.filter((row) => {
-    if (owners.length && owners.indexOf(row.ownerCode) < 0) return false;
-    if (!matchWarehouse(row, query.warehouse)) return false;
-    if (!matchProduct(row, query.product)) return false;
-    if (query.keyword) {
-      const fields = [row.ownerName, row.warehouseName, row.productCode, row.productName, row.productModel, row.batchNo];
-      if (!fields.some((value) => includesText(value, query.keyword))) return false;
-    }
-    return true;
-  });
-  return { aggregate, buckets };
-}
-
-function stockLayerResponse(query, maxItems) {
-  const filtered = filterMiniappStock(query);
-  const page = Math.max(1, Number(query.page) || 1);
-  const pageSize = Math.max(1, Number(query.pageSize) || 20);
-  const size = maxItems ? Math.min(pageSize, maxItems) : pageSize;
-  const slice = (rows) => rows.slice((page - 1) * size, (page - 1) * size + size);
-  return {
-    asOf: AS_OF,
-    aggregate: {
-      items: slice(filtered.aggregate),
-      total: filtered.aggregate.length,
-      page,
-      pageSize,
-      summary: {
-        packages: sumBy(filtered.aggregate, 'packages'),
-        weightGrams: sumBy(filtered.aggregate, 'weightGrams'),
-        productCount: new Set(filtered.aggregate.map((row) => row.productCode)).size,
-      },
-    },
-    buckets: {
-      items: slice(filtered.buckets),
-      total: filtered.buckets.length,
-      page,
-      pageSize,
-      summary: {
-        pieces: sumBy(filtered.buckets, 'pieces'),
-        weightGrams: sumBy(filtered.buckets, 'weightGrams'),
-        productCount: new Set(filtered.buckets.map((row) => row.productCode)).size,
-      },
-    },
-  };
-}
-
-function filterStockBuckets(query) {
-  const owners = queryOwners(query);
-  return BUCKET_FIXTURE.filter((row) => {
-    if (owners.length && owners.indexOf(row.ownerCode) < 0) return false;
-    if (!matchWarehouse(row, query.warehouse)) return false;
-    if (!matchProduct(row, query.product)) return false;
-    if (query.label) {
-      if (!includesText(row.batchNo, query.label) && !includesText(row.grade, query.label)) return false;
-    }
-    if (query.pieceWeightGrams !== undefined && Number(row.pieceWeightGrams) !== Number(query.pieceWeightGrams)) {
-      return false;
-    }
-    return true;
-  });
-}
-
-function stockBucketsResponse(query, maxItems) {
-  const matched = query.hasStock === '1' ? filterStockBuckets(query) : BUCKET_FIXTURE.slice();
-  const page = Math.max(1, Number(query.page) || 1);
-  const pageSize = Math.max(1, Number(query.pageSize) || 50);
-  const size = maxItems ? Math.min(pageSize, maxItems) : pageSize;
-  const items = matched
-    .slice((page - 1) * size, (page - 1) * size + size)
-    .map((row) => Object.assign({}, row, { id: row.key, batchId: null, lastInboundAt: null }));
-  return {
-    items,
-    total: matched.length,
-    page,
-    pageSize,
-    summary: { pieces: sumBy(matched, 'pieces'), weightGrams: sumBy(matched, 'weightGrams') },
-    asOf: AS_OF,
-  };
+  if (owners.length && owners.indexOf(row.ownerCode) < 0) return false;
+  if (query.ownerCode && row.ownerCode !== query.ownerCode) return false;
+  if (query.warehouseCode && row.warehouseCode !== query.warehouseCode) return false;
+  if (query.productCode && row.productCode !== query.productCode) return false;
+  if (!matchWarehouse(row, query.warehouse)) return false;
+  if (!matchProduct(row, query.product)) return false;
+  if (query.keyword) {
+    const fields = [row.ownerName, row.warehouseName, row.productCode, row.productName, row.productModel];
+    if (isBucket) fields.push(row.batchNo);
+    if (!fields.some((value) => includesText(value, query.keyword))) return false;
+  }
+  return true;
 }
 
 function createEnv(options = {}) {
   const calls = [];
   const store = new Map([[STORAGE_KEYS.token, 'fixture-token']]);
-  const maxItems = options.maxItems || 0;
-  const faults = {
-    stock: null,
-    snapshot: null,
-    label: null,
-    owners: null,
-    lookup: null,
-    warehouses: null,
+  const state = {
+    asOf: options.asOf || AS_OF,
+    aggregate: JSON.parse(JSON.stringify(options.aggregate || AGGREGATE_FIXTURE)),
+    buckets: JSON.parse(JSON.stringify(options.buckets || BUCKET_FIXTURE)),
   };
-  const env = { calls, faults, unexpected: [] };
+  const limits = Object.assign(
+    { aggregateRows: 200, bucketRows: 200, labelRows: 200 },
+    options.limits || {},
+  );
+  const faults = {
+    snapshot: null,
+    owners: null,
+    warehouses: null,
+    lookup: null,
+  };
+  const env = {
+    calls,
+    faults,
+    limits,
+    state,
+    unexpected: [],
+    snapshotCalls: [],
+    ownerDirectoryCalls: [],
+    snapshotResponses: [],
+    lastSnapshotResponse: null,
+    lastSnapshotVersion: '',
+    tamper: null,
+    forceIncomplete: false,
+  };
 
   const replyOk = (opts, data) => opts.success({ statusCode: 200, data: { code: 'OK', message: 'OK', data } });
   const replyError = (opts, fault) => {
@@ -286,24 +265,103 @@ function createEnv(options = {}) {
     });
   };
 
+  env.snapshot = (rawQuery) => {
+    const query = rawQuery || {};
+    const aggregateRows = state.aggregate.filter((row) => rowInScope(row, query, false));
+    const bucketRows = state.buckets.filter((row) => rowInScope(row, query, true));
+    const labelText = query.label ? String(query.label) : '';
+    const hasWeight = query.pieceWeightGrams !== undefined && query.pieceWeightGrams !== '';
+    const labelRequested = Boolean(labelText) || hasWeight;
+    let matched = [];
+    if (labelRequested) {
+      matched = bucketRows.filter((row) => {
+        if (labelText && !(includesText(row.batchNo, labelText) || includesText(row.grade, labelText))) return false;
+        if (hasWeight && Number(row.pieceWeightGrams) !== Number(query.pieceWeightGrams)) return false;
+        return true;
+      });
+    }
+    const aggregateComplete = aggregateRows.length <= limits.aggregateRows;
+    const bucketComplete = bucketRows.length <= limits.bucketRows;
+    const labelComplete = !labelRequested || matched.length <= limits.labelRows;
+    let complete = aggregateComplete && bucketComplete && labelComplete;
+    if (env.forceIncomplete) complete = false;
+    const payload = {
+      complete,
+      limits: Object.assign({}, limits),
+      aggregate: {
+        items: complete ? aggregateRows : [],
+        total: aggregateRows.length,
+        complete: aggregateComplete,
+        summary: aggregateSummary(aggregateRows),
+      },
+      buckets: {
+        items: complete ? bucketRows : [],
+        total: bucketRows.length,
+        complete: bucketComplete,
+        summary: bucketSummary(bucketRows),
+      },
+      labelMatch: labelRequested
+        ? {
+            label: labelText || null,
+            pieceWeightGrams: hasWeight ? Number(query.pieceWeightGrams) : null,
+            items: complete ? matched : [],
+            total: matched.length,
+            complete: labelComplete,
+            summary: bucketSummary(matched),
+          }
+        : null,
+    };
+    if (typeof env.tamper === 'function') env.tamper(payload);
+    const result = Object.assign(
+      { asOf: state.asOf, snapshotVersion: versionOf(payload) },
+      payload,
+    );
+    env.lastSnapshotResponse = result;
+    env.lastSnapshotVersion = result.snapshotVersion;
+    env.snapshotResponses.push(result);
+    return result;
+  };
+
+  env.mutate = (updater) => {
+    updater(state);
+  };
+
   env.request = (opts) => {
     calls.push({ kind: 'request', method: opts.method || 'GET', url: opts.url, data: opts.data });
     const url = opts.url;
     const query = parseQuery(url);
 
+    if (/\/miniapp\/stock\/snapshot(\?|$)/.test(url)) {
+      env.snapshotCalls.push(url);
+      if (faults.snapshot) return replyError(opts, faults.snapshot);
+      return replyOk(opts, env.snapshot(query));
+    }
     if (/\/miniapp\/stock\/warehouses(\?|$)/.test(url)) {
       if (faults.warehouses) return replyError(opts, faults.warehouses);
       return replyOk(opts, WAREHOUSES_RESPONSE);
     }
     if (/\/miniapp\/stock(\?|$)/.test(url)) {
-      const isSnapshot = Number(query.pageSize) >= stockView.STOCK_VIEW.snapshotPageSize;
-      if (isSnapshot && faults.snapshot) return replyError(opts, faults.snapshot);
-      if (!isSnapshot && faults.stock) return replyError(opts, faults.stock);
-      return replyOk(opts, stockLayerResponse(query, maxItems));
+      env.unexpected.push(url);
+      return replyError(opts, { status: 599, message: `不应再调用旧的库存分页接口：${url}` });
     }
     if (/\/stock\/buckets(\?|$)/.test(url)) {
-      if (query.hasStock === '1' && faults.label) return replyError(opts, faults.label);
-      return replyOk(opts, stockBucketsResponse(query, maxItems));
+      if (query.hasStock || query.label || query.pieceWeightGrams !== undefined) {
+        env.unexpected.push(url);
+        return replyError(opts, { status: 599, message: `不应再调用旧的标签/件重查询：${url}` });
+      }
+      env.ownerDirectoryCalls.push(url);
+      if (faults.owners) return replyError(opts, faults.owners);
+      const page = Math.max(1, Number(query.page) || 1);
+      const pageSize = Math.max(1, Number(query.pageSize) || 20);
+      const allRows = state.buckets.map((row) => Object.assign({}, row, { id: row.key, batchId: null, lastInboundAt: null }));
+      return replyOk(opts, {
+        items: allRows.slice((page - 1) * pageSize, page * pageSize),
+        total: allRows.length,
+        page,
+        pageSize,
+        summary: bucketSummary(state.buckets),
+        asOf: state.asOf,
+      });
     }
     if (/\/miniapp\/catalog-owners(\?|$)/.test(url)) {
       if (faults.owners) return replyError(opts, faults.owners);
@@ -319,8 +377,7 @@ function createEnv(options = {}) {
     }
     if (/\/miniapp\/catalog-lookup(\?|$)/.test(url)) {
       if (faults.lookup) return replyError(opts, faults.lookup);
-      const hit =
-        query.barcode === CATALOG_BARCODE.barcode && query.ownerCode === CATALOG_BARCODE.ownerCode;
+      const hit = query.barcode === CATALOG_BARCODE.barcode && query.ownerCode === CATALOG_BARCODE.ownerCode;
       return replyOk(
         opts,
         hit
@@ -383,6 +440,10 @@ function createEnv(options = {}) {
   return env;
 }
 
+function snapshotUrlCalls(env) {
+  return env.calls.filter((call) => call.kind === 'request' && /\/miniapp\/stock\/snapshot(\?|$)/.test(call.url)).map((call) => call.url);
+}
+
 function instantiate(pagePath) {
   let captured = null;
   global.Page = (config) => {
@@ -421,6 +482,25 @@ function tap(label) {
   return { currentTarget: { dataset: { tab: label } } };
 }
 
+/** 断言页面不显示零、不显示部分/完整余额、不残留旧结果。 */
+function assertNoInventoryShown(page) {
+  assert.equal(page.data.groups.length, 0);
+  assert.equal(page.data.listHasRows, false);
+  assert.equal(page.data.snapshotReady, false);
+  assert.equal(page.data.snapshotVersion, '');
+  assert.equal(page.data.groupCountText, '—');
+  assert.equal(page.data.overviewAggregatePackagesText, '—');
+  assert.equal(page.data.overviewAggregateWeightText, '—');
+  assert.equal(page.data.overviewAggregateProductCountText, '—');
+  assert.equal(page.data.overviewBucketPiecesText, '—');
+  assert.equal(page.data.overviewBucketWeightText, '—');
+  assert.equal(page.data.overviewBucketProductCountText, '—');
+  assert.equal(page.data.overviewAsOfText, '—');
+  assert.equal(page.data.aggregateSummaryPackagesText, '—');
+  assert.equal(page.data.bucketSummaryPiecesText, '—');
+  assert.equal(page.data.labelResult, null);
+}
+
 // ---------------------------------------------------------------------------
 // 一、纯函数：件重解析与批号/等级匹配
 // ---------------------------------------------------------------------------
@@ -454,21 +534,16 @@ test('S2-STOCK 纯函数：批号或等级匹配遵循原型三段判定（已�
   const both = { batchNo: 'JC260312A', grade: '一等品' };
   const gradeOnly = { batchNo: null, grade: '优等品' };
   const none = { batchNo: null, grade: null };
-  // 无条件 → 全部已知匹配
   assert.equal(stockView.bucketBatchState(both, ''), 'yes');
-  // 批号/等级任一命中 → 已知匹配（大小写、全角、空格不敏感）
   assert.equal(stockView.bucketBatchState(both, 'jc260312a'), 'yes');
   assert.equal(stockView.bucketBatchState(both, '一等'), 'yes');
   assert.equal(stockView.bucketBatchState(both, 'ＪＣ２６０３１２Ａ'), 'yes');
   assert.equal(stockView.bucketBatchState(both, 'JC 260312'), 'yes');
-  // 批号与等级都存在且都不命中 → 已知不匹配
   assert.equal(stockView.bucketBatchState(both, 'JC260318B'), 'no');
   assert.equal(stockView.bucketBatchState(both, '合格品'), 'no');
-  // 字段不全：无法断言不匹配 → 资料不足（不能当 0）
   assert.equal(stockView.bucketBatchState(gradeOnly, 'JC260312A'), 'unknown');
   assert.equal(stockView.bucketBatchState(gradeOnly, '优等'), 'yes');
   assert.equal(stockView.bucketBatchState(none, '一等品'), 'unknown');
-  // 多词：每个词都要在批号或等级中找到
   assert.equal(stockView.bucketBatchState(both, 'JC260312A 一等品'), 'yes');
   assert.equal(stockView.bucketBatchState(both, 'JC260312A 优等品'), 'no');
 });
@@ -477,27 +552,115 @@ test('S2-STOCK 纯函数：按件重库存行分类与“资料不足不当 0”
   const row = { batchNo: 'JC260312A', grade: '一等品', pieceWeightGrams: 344300, pieces: 3 };
   const missing = { batchNo: null, grade: null, pieceWeightGrams: 344300, pieces: 1 };
   const other = { batchNo: 'JC260318B', grade: '二等品', pieceWeightGrams: 320000, pieces: 5 };
-  // 无条件
   assert.equal(stockView.classifyBucketRow(row, { batch: '', kg: '' }), 'known');
-  // 批号命中
   assert.equal(stockView.classifyBucketRow(row, { batch: 'JC260312A', kg: '' }), 'known');
-  // 件重命中
   assert.equal(stockView.classifyBucketRow(row, { batch: '', kg: '344.3' }), 'known');
-  // 件重不符 → 已知不匹配（即使该行批号字段缺失、批号条件无法判断）
   assert.equal(stockView.classifyBucketRow(missing, { batch: 'JC260312A', kg: '320.0' }), 'other');
-  // 件重相符但批号/等级字段不全 → 资料不足
   assert.equal(stockView.classifyBucketRow(missing, { batch: 'JC260312A', kg: '344.3' }), 'unknown');
-  // 批号等级都已知但不符 → 已知不匹配
   assert.equal(stockView.classifyBucketRow(other, { batch: 'JC260312A', kg: '' }), 'other');
-  // 仅批号条件，字段齐全且批号相符（件重不参与）→ 已知匹配
   assert.equal(stockView.classifyBucketRow(other, { batch: 'JC260318B', kg: '' }), 'known');
 });
 
 // ---------------------------------------------------------------------------
-// 二、纯函数：分组、两层分列、详情、标签找货
+// 二、纯函数：一致快照校验与请求参数
 // ---------------------------------------------------------------------------
 
-test('S2-STOCK 纯函数：商品分组两层分列、不混层相加、汇总取服务端口径', () => {
+test('S2-STOCK 快照校验：完整通过；超限/缺版本/部分行/汇总不一致/标签不一致全部拒绝', () => {
+  const env = createEnv();
+  const valid = env.snapshot({});
+  const ok = stockSnapshot.validateSnapshot(valid);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.labelProblem, null);
+  assert.equal(ok.snapshot.snapshotVersion, valid.snapshotVersion);
+  assert.match(ok.snapshot.snapshotVersion, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(ok.snapshot.aggregate.items.length, 4);
+  assert.equal(ok.snapshot.buckets.items.length, 13);
+
+  // 顶层 complete=false（超限）：拒绝，明确为 incomplete。
+  const over = stockSnapshot.validateSnapshot(Object.assign({}, valid, { complete: false }));
+  assert.equal(over.ok, false);
+  assert.equal(over.kind, 'incomplete');
+
+  // 缺 snapshotVersion / 非法版本 → invalid。
+  assert.equal(stockSnapshot.validateSnapshot(Object.assign({}, valid, { snapshotVersion: '' })).ok, false);
+  assert.equal(stockSnapshot.validateSnapshot(Object.assign({}, valid, { snapshotVersion: 'v1' })).kind, 'invalid');
+
+  // 汇总与行不一致（错误余额）→ invalid。
+  const wrongSummary = JSON.parse(JSON.stringify(valid));
+  wrongSummary.aggregate.summary.packages += 1;
+  const badAgg = stockSnapshot.validateSnapshot(wrongSummary);
+  assert.equal(badAgg.ok, false);
+  assert.equal(badAgg.kind, 'invalid');
+  const wrongBucket = JSON.parse(JSON.stringify(valid));
+  wrongBucket.buckets.summary.weightGrams += 100;
+  assert.equal(stockSnapshot.validateSnapshot(wrongBucket).kind, 'invalid');
+
+  // 有 total 但行被截断 → 不完整拒绝；行多于 total → 不一致拒绝。
+  const partial = JSON.parse(JSON.stringify(valid));
+  partial.aggregate.items = partial.aggregate.items.slice(0, 2);
+  const partialCheck = stockSnapshot.validateSnapshot(partial);
+  assert.equal(partialCheck.ok, false);
+  assert.equal(partialCheck.kind, 'incomplete');
+  const extra = JSON.parse(JSON.stringify(valid));
+  extra.buckets.total -= 1;
+  assert.equal(stockSnapshot.validateSnapshot(extra).kind, 'invalid');
+
+  // 层 complete=false 而顶层谎称为 true → 拒绝。
+  const layerLie = JSON.parse(JSON.stringify(valid));
+  layerLie.buckets.complete = false;
+  assert.equal(stockSnapshot.validateSnapshot(layerLie).kind, 'incomplete');
+
+  // 单层 total 超 limits → 拒绝（即使 complete=true）。
+  const tooMany = JSON.parse(JSON.stringify(valid));
+  tooMany.buckets.complete = true;
+  tooMany.limits.bucketRows = 5;
+  assert.equal(stockSnapshot.validateSnapshot(tooMany).kind, 'incomplete');
+
+  // 标签匹配块：超限/不一致单独拒绝（基础两层仍完整）；不返回部分已知匹配。
+  const labelValid = env.snapshot({ label: 'JC260312A' });
+  const labelOk = stockSnapshot.validateSnapshot(labelValid);
+  assert.equal(labelOk.ok, true);
+  assert.equal(labelOk.labelProblem, null);
+  assert.equal(labelOk.snapshot.labelMatch.total, 6);
+  assert.equal(labelOk.snapshot.labelMatch.summary.pieces, 21);
+  const labelBad = JSON.parse(JSON.stringify(labelValid));
+  labelBad.labelMatch.summary.pieces = 99;
+  const labelBadCheck = stockSnapshot.validateSnapshot(labelBad);
+  assert.equal(labelBadCheck.ok, true);
+  assert.equal(labelBadCheck.labelProblem.kind, 'invalid');
+  assert.equal(labelBadCheck.labelProblem.message, stockSnapshot.SNAPSHOT_TEXT.labelInvalidText);
+  assert.equal(labelBadCheck.snapshot.labelMatch, null, '不一致的标签匹配不得透传给页面');
+  const labelPartial = JSON.parse(JSON.stringify(labelValid));
+  labelPartial.labelMatch.complete = false;
+  labelPartial.labelMatch.items = [];
+  const labelPartialCheck = stockSnapshot.validateSnapshot(labelPartial);
+  assert.equal(labelPartialCheck.labelProblem.kind, 'incomplete');
+  assert.equal(labelPartialCheck.labelProblem.message, stockSnapshot.SNAPSHOT_TEXT.labelBlockedText);
+
+  // 标签匹配判定：单词批号/等级或仅件重由服务端同快照结果主导；多词回退同快照本地分类。
+  assert.equal(stockSnapshot.useServerLabelMatch({ batch: 'JC260312A', kg: '' }, labelValid.labelMatch), true);
+  assert.equal(stockSnapshot.useServerLabelMatch({ batch: '', kg: '344.3' }, labelValid.labelMatch), true);
+  assert.equal(stockSnapshot.useServerLabelMatch({ batch: 'JC260312A 一等品', kg: '' }, labelValid.labelMatch), false);
+  assert.equal(stockSnapshot.useServerLabelMatch({ batch: 'JC260312A', kg: '' }, null), false);
+
+  // 请求参数：去掉空值；仅合法正整数克；明细窄查询参数透传。
+  assert.deepEqual(
+    stockSnapshot.buildSnapshotQuery({
+      owner: 'S0001',
+      warehouse: '',
+      product: ' ACR ',
+      keyword: '',
+      ownerCode: 'S0001',
+      productCode: 'ACR-H815D-22',
+      label: ' JC ',
+      pieceWeightGrams: 344300,
+    }),
+    { owner: 'S0001', product: 'ACR', ownerCode: 'S0001', productCode: 'ACR-H815D-22', label: 'JC', pieceWeightGrams: 344300 },
+  );
+  assert.deepEqual(stockSnapshot.buildSnapshotQuery({ pieceWeightGrams: 0, label: '   ' }), {});
+});
+
+test('S2-STOCK 纯函数：商品分组两层分列、不混层相加、汇总取服务端口径；不完整不投影', () => {
   const groups = stockView.buildGroups(AGGREGATE_FIXTURE, BUCKET_FIXTURE);
   assert.equal(groups.length, 4);
   const overview = stockView.buildOverview({
@@ -507,6 +670,7 @@ test('S2-STOCK 纯函数：商品分组两层分列、不混层相加、汇总�
     bucketSummary: { pieces: 38, weightGrams: 12224000, productCount: 2 },
     asOf: AS_OF,
   });
+  assert.equal(overview.blocked, false);
   assert.equal(overview.countText, '4 项商品 · 2 个仓库');
   assert.equal(overview.summary.aggregate.packagesText, '85 包');
   assert.equal(overview.summary.aggregate.weightText, '27.2000 吨');
@@ -514,7 +678,8 @@ test('S2-STOCK 纯函数：商品分组两层分列、不混层相加、汇总�
   assert.equal(overview.summary.buckets.piecesText, '38 件');
   assert.equal(overview.summary.buckets.weightText, '12.2240 吨');
   assert.equal(overview.summary.buckets.productCountText, '2 个商品');
-  // 服务端汇总即使与已加载行不一致也原样展示（不以已加载行重算覆盖服务端 summary）
+
+  // 不完整/超限绝不投影部分行、“已显示”式结论或 0 余额。
   const partial = stockView.buildOverview({
     groups,
     complete: false,
@@ -522,14 +687,18 @@ test('S2-STOCK 纯函数：商品分组两层分列、不混层相加、汇总�
     bucketSummary: { pieces: 5, weightGrams: 12224000, productCount: 2 },
     asOf: AS_OF,
   });
-  assert.equal(partial.countText, '已显示 4 项商品 · 2 个仓库');
-  assert.equal(partial.summary.aggregate.packagesText, '999 包');
-  assert.equal(partial.summary.buckets.piecesText, '5 件');
+  assert.equal(partial.blocked, true);
+  assert.deepEqual(partial.groups, []);
+  assert.equal(partial.countText, '');
+  assert.equal(partial.summary.aggregate.packagesText, '—');
+  assert.equal(partial.summary.buckets.piecesText, '—');
+  assert.equal(JSON.stringify(partial).includes('已显示'), false);
+  assert.equal(JSON.stringify(partial).includes('0 包'), false);
+  assert.equal(JSON.stringify(partial).includes('0 件'), false);
 
   const mixed = overview.groups.find((item) => item.productCode === 'ACR-H815D-22');
   assert.equal(mixed.ownerName, JC);
   assert.equal(mixed.subTitle, 'ACR-H815D-22 · H815D 2.2D×51mm');
-  // 包吨层 15 包/4.8000 吨；件重层 35 件/11.3235 吨 —— 各算各的，不出现 15+35 或 4.8+11.3235
   assert.equal(mixed.aggregate.text, '15 包 · 4.8000 吨');
   assert.equal(mixed.buckets.text, '35 件 · 11.3235 吨');
   assert.equal(mixed.scopeText, `${JC} · 2 个仓库`);
@@ -554,7 +723,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.equal(all.aggregateLayer.warehouses.length, 2);
   assert.equal(all.bucketLayer.totalText, '35 件 / 11.3235 吨');
   assert.equal(all.bucketLayer.warehouses.length, 2);
-  // 无筛选时展示全部批号组（默认收起）；包含缺批号/等级的行（未登记批号等级）
   const labels = [];
   all.bucketLayer.warehouses.forEach((warehouse) => {
     warehouse.batchGroups.forEach((group) => {
@@ -567,7 +735,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.ok(labels.includes('未登记批号等级'));
   assert.equal(all.reconciliation, null);
 
-  // 非法件重：提示文案 + 清空明细结果（不显示任何 0 匹配结论）
   const invalid = stockView.buildDetail(mixed, { batch: '', kg: '1.23' }, { expandedKeys: {} });
   assert.equal(invalid.invalid, true);
   assert.equal(invalid.invalidText, '件重须为正数，精确到 0.1 千克。');
@@ -575,7 +742,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.equal(invalid.reconciliation, null);
   assert.equal(invalid.matchText, '');
 
-  // 件重 344.3：已知匹配 2 组（5 件/1.7215 吨）；其余 30 件已知不匹配；包吨 15 包资料不足待核对
   const weighted = stockView.buildDetail(mixed, { batch: '', kg: '344.3' }, { expandedKeys: {} });
   assert.equal(weighted.validActive, true);
   assert.equal(weighted.matchText, '已知匹配 2 组 · 5 件 / 1.7215 吨；已知不匹配 30 件；按包/吨库存 15 包待核对');
@@ -587,7 +753,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.equal(weighted.reconciliation.balanced, true);
   assert.equal(weighted.reconciliation.aggregateNote.includes('列为资料不足待核对'), true);
   assert.equal(weighted.aggregateLayer.pendingText.includes('资料不足待核对'), true);
-  // 仅展示已知匹配的 344.3 公斤桶；不把不匹配/资料不足当 0 隐藏
   const weightedWeights = [];
   weighted.bucketLayer.warehouses.forEach((warehouse) => {
     warehouse.batchGroups.forEach((group) => {
@@ -597,7 +762,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.deepEqual(weightedWeights.sort(), ['344.3 千克', '344.3 千克']);
   assert.ok(weighted.bucketLayer.warehouses[0].otherText.includes('已知不匹配'));
 
-  // 批号 JC260312A：已知匹配 4 组 21 件/6.7949 吨；另有 1 件资料不足（缺批号/等级字段）；13 件已知不匹配
   const byBatch = stockView.buildDetail(mixed, { batch: 'JC260312A', kg: '' }, { expandedKeys: {} });
   assert.equal(byBatch.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
   assert.equal(byBatch.reconciliation.knownText, '已知匹配 21 件 / 6.7949 吨');
@@ -605,14 +769,12 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.equal(byBatch.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
   assert.equal(byBatch.reconciliation.balanced, true);
 
-  // 无任何已知匹配：不写“0 匹配”了事，明确另有资料不足
   const noMatch = stockView.buildDetail(mixed, { batch: '不存在的批次', kg: '' }, { expandedKeys: {} });
   assert.equal(noMatch.matchText, '尚无已知匹配；已知不匹配 34 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
   assert.equal(noMatch.reconciliation.knownText, '已知匹配 0 件 / 0.0000 吨');
   assert.equal(noMatch.reconciliation.otherText, '已知不匹配 34 件 / 11.0035 吨');
   assert.equal(noMatch.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
 
-  // 展开态与切换：显式 expandedKeys 生效，未指定的在筛选态默认展开
   const expanded = stockView.buildDetail(
     mixed,
     { batch: 'JC260312A', kg: '' },
@@ -627,7 +789,6 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.deepEqual(batchA.weights.map((item) => item.piecesText), ['6 件', '4 件', '3 件']);
   assert.deepEqual(batchB.weights.map((item) => item.weightText), ['320.0 千克']);
 
-  // 仅按包/吨库存的商品：明确没有按件重库存明细，包吨层仍列为资料不足待核对
   const aggregateOnly = groups.find((group) => group.productCode === 'ACR-H815B-28');
   const aggDetail = stockView.buildDetail(aggregateOnly, { batch: 'JC260312A', kg: '' }, { expandedKeys: {} });
   assert.equal(aggDetail.bucketLayer.exists, false);
@@ -638,20 +799,19 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.equal(aggDetail.noBucketNote, '此商品仅有按包/吨库存汇总，暂无按件重库存明细。');
 });
 
-test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细、资料不足分列、账面核对不相加）', () => {
+test('S2-STOCK 纯函数：按标签找货（同快照已知匹配、资料不足分列、账面核对不重不漏不相加）', () => {
   const groups = stockView.buildGroups(AGGREGATE_FIXTURE, BUCKET_FIXTURE);
   const filter = { batch: 'JC260312A', kg: '' };
-  const knownRows = stockView
-    .canonicalBucketRow
-    .length
-    ? filterStockBuckets({ hasStock: '1', label: 'JC260312A' }).map((row) =>
-        stockView.canonicalBucketRow(Object.assign({}, row, { id: row.key })),
-      )
-    : [];
+  const knownRows = BUCKET_FIXTURE.filter(
+    (row) =>
+      (includesText(row.batchNo, 'JC260312A') || includesText(row.grade, 'JC260312A')) &&
+      true,
+  ).map((row) => stockView.canonicalBucketRow(row));
   const result = stockView.buildLabelResult({
     groups,
     filter,
     knownRows,
+    knownSummary: bucketSummary(knownRows),
     bucketSummary: { pieces: 38, weightGrams: 12224000, productCount: 2 },
     aggregateSummary: { packages: 85, weightGrams: 27200000, productCount: 3 },
   });
@@ -662,14 +822,14 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(result.hits[0].subTitle, 'ACR-H815D-22 · H815D 2.2D×51mm');
   assert.equal(result.hits[0].breakdownText, '二号库 6 件 · 龙山库 15 件');
   assert.equal(result.hits[0].knownText, '匹配 21 件 / 6.7949 吨');
-  // 资料不足：按件重库存缺失字段 1 件 + 按包/吨库存 85 包（P1 两仓、P2、P4），不是 0
   assert.equal(result.unknownPieces, 1);
   assert.equal(result.aggregatePackages, 85);
   assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(result.unresolved.length, 5);
   assert.ok(result.unresolved.some((item) => item.text === '资料不足 1 件 / 0.3200 吨'));
   assert.ok(result.unresolved.some((item) => item.text === '按包/吨库存 60 包 / 19.2000 吨，无件重标签明细'));
-  // 账面核对：两类分别列出，不相加（21+16+1=38；包吨 85 包单独列）
+  assert.equal(result.knownPieces + result.otherPieces + result.unknownPieces, 38);
+  assert.equal(result.knownWeightGrams + result.otherWeightGrams + result.unknownWeightGrams, 12224000);
   assert.equal(result.reconciliation.knownText, '已知匹配 21 件 / 6.7949 吨');
   assert.equal(result.reconciliation.otherText, '已知不匹配 16 件 / 5.1091 吨');
   assert.equal(result.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
@@ -679,7 +839,8 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(result.reconciliation.note, '两类库存分别核对、不相加；资料不足不等于零。');
   assert.equal(result.emptyText, '');
   assert.equal(result.caption, 'JC260312A');
-  // 已知匹配数以服务端 summary 为准（不重数已加载 items；此处故意给不同 summary 验证优先取服务端口径）
+
+  // 服务端 summary 与已知行同一快照：故意给不同 summary 验证优先取快照汇总并能识别差异，不静默标平衡。
   const serverSummary = stockView.buildLabelResult({
     groups,
     filter,
@@ -693,9 +854,7 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(serverSummary.reconciliation.balanced, false);
   assert.equal(serverSummary.reconciliation.differenceText, '明细与按件重合计有差异，请核对原始记录。');
   assert.equal(serverSummary.hasOther, true);
-  assert.equal(result.hasOther, true);
 
-  // 已登记明细无匹配但存在资料不足：不得只显示 0 匹配
   const miss = stockView.buildLabelResult({
     groups,
     filter: { batch: '不存在', kg: '' },
@@ -704,19 +863,20 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   });
   assert.equal(miss.hasHits, false);
   assert.equal(miss.matchText, '已知匹配 0 件；另有库存资料不足待核对');
-  // 批号/等级字段缺失的 1 件按件重库存仍是资料不足（不能判为不匹配）+ 按包/吨库存 85 包
   assert.equal(miss.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(miss.emptyText, '已登记明细中暂无匹配，另有库存缺少核对资料，需核对实物或原始记录。');
   assert.equal(miss.hits.length, 0);
 
-  // 件重 + 批号组合（批号 JC260312A 且件重 344.3 → 仅该批 344.3 的 3 件；其余归已知不匹配）
-  const comboRows = filterStockBuckets({ hasStock: '1', label: 'JC260312A', pieceWeightGrams: 344300 }).map(
-    (row) => stockView.canonicalBucketRow(Object.assign({}, row, { id: row.key })),
-  );
+  const comboRows = BUCKET_FIXTURE.filter(
+    (row) =>
+      (includesText(row.batchNo, 'JC260312A') || includesText(row.grade, 'JC260312A')) &&
+      Number(row.pieceWeightGrams) === 344300,
+  ).map((row) => stockView.canonicalBucketRow(row));
   const combo = stockView.buildLabelResult({
     groups,
     filter: { batch: 'JC260312A', kg: '344.3' },
     knownRows: comboRows,
+    knownSummary: bucketSummary(comboRows),
     bucketSummary: { pieces: 38, weightGrams: 12224000, productCount: 2 },
     aggregateSummary: { packages: 85, weightGrams: 27200000, productCount: 3 },
   });
@@ -726,7 +886,6 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(combo.unknownPieces, 0);
   assert.equal(combo.reconciliation.balanced, true);
 
-  // 仅件重条件：缺批号/等级字段不再算资料不足（件重可直接判定）
   const weightOnly = stockView.buildLabelResult({
     groups,
     filter: { batch: '', kg: '320.0' },
@@ -740,10 +899,10 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
 });
 
 // ---------------------------------------------------------------------------
-// 三、pages/stock：列表/筛选/明细/标签找货/双 tab
+// 三、pages/stock：列表 / 明细窄查询 / 按标签找货 / 超限失败状态 / 并发变更
 // ---------------------------------------------------------------------------
 
-test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服务端口径、两层分列）', async () => {
+test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（单请求一致快照、服务端口径、两层分列）', async () => {
   const env = createEnv();
   const page = instantiate('pages/stock/index');
   page.onLoad({});
@@ -755,9 +914,23 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   assert.equal(page.data.view, 'list');
   assert.equal(page.data.error, '');
   assert.equal(page.data.loading, false);
-  // 首屏：搜索框 + 筛选 + 双 tab 数据都在
+  // 首屏库存数据只发一次一致快照请求，不带分页参数、不调旧接口。
+  assert.equal(snapshotUrlCalls(env).length, 1);
+  assert.match(snapshotUrlCalls(env)[0], /\/miniapp\/stock\/snapshot$/);
+  assert.equal(snapshotUrlCalls(env)[0].includes('page='), false);
+  assert.equal(
+    env.calls.filter((call) => call.kind === 'request').length,
+    1,
+    '常规首屏只发 1 次一致快照请求（不预拉旧库存分页/标签接口）',
+  );
+  assert.equal(env.ownerDirectoryCalls.length, 0);
+  assert.match(page.data.snapshotVersion, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(env.calls.some((call) => call.kind === 'request' && /\/miniapp\/stock\?/.test(call.url)), false);
+
   assert.deepEqual(page.data.tabs.map((item) => item.label), ['实际库存', '条码资料']);
-  // 两层服务端汇总原样展示（不在前端把包吨与件重相加）
   assert.equal(page.data.overviewAggregatePackagesText, '85 包');
   assert.equal(page.data.overviewAggregateWeightText, '27.2000 吨');
   assert.equal(page.data.overviewAggregateProductCountText, '3 个商品');
@@ -766,9 +939,7 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   assert.equal(page.data.overviewBucketProductCountText, '2 个商品');
   assert.equal(page.data.overviewAsOfText.length > 0, true);
   assert.notEqual(page.data.overviewAsOfText, '—');
-  // 兼容数据层的旧来源说明也不含内部词（页面不渲染旧来源字段；新界面渲染 stock-view 投影）
   assert.equal(page.data.bucketItems[0].sourceLabel.includes('非影子桶'), false);
-  // 商品卡：4 个商品 · 2 个仓库（两层都加载完 → 不带“已显示”）
   assert.equal(page.data.groupCountText, '4 项商品 · 2 个仓库');
   assert.equal(page.data.groups.length, 4);
   const mixed = groupByCode(page, 'ACR-H815D-22');
@@ -779,18 +950,16 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   const aggOnly = groupByCode(page, 'ACR-H815B-28');
   assert.equal(aggOnly.aggregate.text, '60 包 · 19.2000 吨');
   assert.equal(aggOnly.buckets, null);
-  // 内部编码不出现在商品卡渲染数据里
   const groupJson = JSON.stringify(page.data.groups);
   assert.equal(groupJson.includes('WH1'), false);
   assert.equal(groupJson.includes('WH2'), false);
   assert.equal(groupJson.includes('S0001'), false);
   assert.equal(groupJson.includes('S0002'), false);
-  // 货主 / 仓库候选来自真实返回：2 个货主、2 个仓库
   assert.deepEqual(page.data.ownerNames, ['全部货主', JC, JL]);
   assert.deepEqual(page.data.warehouseNames, ['全部仓库', '龙山库', '二号库']);
   assert.equal(page.data.filterButtonText, '筛选');
 
-  // 搜索：关键字 → 重查两层（同一筛选），只留命中商品
+  // 搜索：关键字 → 新筛选单请求一致快照，只留命中商品。
   page.keywordChanged({ detail: 'H815B' });
   assert.equal(page.data.keyword, 'H815B');
   page.searchNow();
@@ -799,10 +968,11 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   assert.equal(page.data.groups.length, 1);
   assert.equal(page.data.groups[0].productCode, 'ACR-H815B-28');
   assert.equal(page.data.groupCountText, '1 项商品 · 1 个仓库');
-  const searchCall = env.calls.filter((call) => call.kind === 'request').pop();
-  assert.match(searchCall.url, /\/miniapp\/stock\?page=1&pageSize=20&(.*)keyword=H815B$/);
+  let snapshots = snapshotUrlCalls(env);
+  assert.equal(snapshots.length, 2);
+  assert.match(snapshots[1], /\/miniapp\/stock\/snapshot\?keyword=H815B$/);
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
 
-  // 搜索不存在 → 空态 + 可清除
   page.keywordChanged({ detail: '不存在的商品' });
   page.searchNow();
   await flush();
@@ -810,8 +980,10 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   assert.equal(page.data.listHasRows, false);
   assert.equal(page.data.clearableEmpty, true);
   assert.equal(page.data.error, '');
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.groupCountText, '0 项商品 · 0 个仓库');
 
-  // 清除全部条件 → 恢复全量
   page.clearAllFilters();
   await flush();
   assert.equal(page.data.keyword, '');
@@ -820,16 +992,17 @@ test('S2-STOCK 库存页：搜索优先 + 双层汇总 + 商品卡分组（服�
   assert.equal(page.data.groups.length, 4);
   assert.equal(page.data.groupCountText, '4 项商品 · 2 个仓库');
   assert.equal(page.data.clearableEmpty, false);
+  assert.equal(snapshotUrlCalls(env).length, 4);
+  assert.equal(env.unexpected.length, 0);
 });
 
-test('S2-STOCK 库存页：货主/仓库筛选与空态清除（owner/warehouse 参数、AND 过滤）', async () => {
+test('S2-STOCK 库存页：货主/仓库筛选与空态清除（同筛选单请求、AND 过滤）', async () => {
   const env = createEnv();
   const page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush();
 
-  // 货主筛选：加成（第 1 个货主选项）→ 3 个商品
   page.ownerChange({ detail: { value: 1 } });
   await flush();
   assert.equal(page.data.ownerCode, 'S0001');
@@ -838,14 +1011,12 @@ test('S2-STOCK 库存页：货主/仓库筛选与空态清除（owner/warehouse 
   assert.equal(page.data.appliedFilterText, JC);
   assert.equal(page.data.groups.length, 3);
   assert.equal(page.data.groups.some((item) => item.productCode === 'JL-H815D-22'), false);
-  let last = env.calls.filter((call) => call.kind === 'request').pop();
-  assert.match(last.url, /\/miniapp\/stock\?page=1&pageSize=20&owner=S0001$/);
-  // 货主筛选后汇总取服务端同筛选口径：加成 = 75 包 / 24.0000 吨 / 3 商品；件重 38 件 / 12.2240 吨
+  let last = snapshotUrlCalls(env).pop();
+  assert.match(last, /\/miniapp\/stock\/snapshot\?owner=S0001$/);
   assert.equal(page.data.overviewAggregatePackagesText, '75 包');
   assert.equal(page.data.overviewAggregateWeightText, '24.0000 吨');
   assert.equal(page.data.overviewBucketPiecesText, '38 件');
 
-  // 展开筛选并选仓库：二号库（options: 龙山库、二号库 → picker index 2）
   page.toggleFilters();
   assert.equal(page.data.filtersOpen, true);
   page.warehousePicked({ detail: { value: 2 } });
@@ -854,9 +1025,8 @@ test('S2-STOCK 库存页：货主/仓库筛选与空态清除（owner/warehouse 
   assert.equal(page.data.warehouseDisplayName, '二号库');
   assert.equal(page.data.filtersOpen, false);
   assert.equal(page.data.filterButtonText, '筛选 2');
-  last = env.calls.filter((call) => call.kind === 'request').pop();
-  assert.match(last.url, /owner=S0001&warehouse=%E4%BA%8C%E5%8F%B7%E5%BA%93/);
-  // 二号库 + 加成 → 仅 P1：包吨 5 包/1.6000 吨；件重 9 件/2.8800 吨；1 个仓库
+  last = snapshotUrlCalls(env).pop();
+  assert.match(last, /owner=S0001&warehouse=%E4%BA%8C%E5%8F%B7%E5%BA%93/);
   assert.equal(page.data.groups.length, 1);
   assert.equal(page.data.groups[0].aggregate.text, '5 包 · 1.6000 吨');
   assert.equal(page.data.groups[0].buckets.text, '9 件 · 2.8800 吨');
@@ -865,7 +1035,6 @@ test('S2-STOCK 库存页：货主/仓库筛选与空态清除（owner/warehouse 
   assert.equal(page.data.overviewAggregatePackagesText, '5 包');
   assert.equal(page.data.overviewBucketPiecesText, '9 件');
 
-  // 再叠加不存在关键字 → 空态，可清除
   page.keywordChanged({ detail: '没有这个' });
   page.applyFilters();
   await flush();
@@ -880,10 +1049,10 @@ test('S2-STOCK 库存页：货主/仓库筛选与空态清除（owner/warehouse 
   assert.equal(env.unexpected.length, 0);
 });
 
-test('S2-STOCK 库存页：加载失败/重试与全量快照分页（加载更多/打开明细自动翻页）', async () => {
-  // 1) 首屏失败：显示错误与重试，不展示 0 库存结论
+test('S2-STOCK 库存页：失败/校验不通过不显示零或完整余额，重试恢复；超限明确拒绝并可缩小范围', async () => {
+  // 1) 首屏网络/业务失败：错误 + 重试，不展示 0/旧数据。
   let env = createEnv();
-  env.faults.stock = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
+  env.faults.snapshot = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
   let page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
@@ -891,72 +1060,108 @@ test('S2-STOCK 库存页：加载失败/重试与全量快照分页（加载更�
   await flush();
   assert.equal(page.data.loading, false);
   assert.equal(page.data.error, '库存读取失败');
-  assert.equal(page.data.listHasRows, false);
-  env.faults.stock = null;
+  assert.equal(page.data.snapshotBlocked, false);
+  assertNoInventoryShown(page);
+  env.faults.snapshot = null;
   page.retry();
   await flush();
   assert.equal(page.data.error, '');
   assert.equal(page.data.groups.length, 4);
+  assert.equal(page.data.snapshotReady, true);
   assert.equal(page.data.groupCountText, '4 项商品 · 2 个仓库');
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
+  assert.equal(snapshotUrlCalls(env).length, 2);
 
-  // 2) 每页最多 5 行（服务端 total 仍为全量）：首屏“已显示 …”，逐页加载更多后合并
-  env = createEnv({ maxItems: 5 });
+  // 2) 行与汇总不一致（错误余额）：校验不通过，明确拒绝展示，不显示零/部分/完整。
+  env.tamper = (payload) => {
+    payload.aggregate.summary.packages += 1;
+  };
+  page.searchNow();
+  await flush();
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.snapshotBlocked, true);
+  assert.equal(page.data.snapshotBlockedKind, 'invalid');
+  assert.equal(page.data.snapshotBlockedTitle, stockSnapshot.SNAPSHOT_TEXT.invalidTitle);
+  assert.equal(page.data.snapshotBlockedText, stockSnapshot.SNAPSHOT_TEXT.invalidText);
+  assertNoInventoryShown(page);
+  // 刷新重试仍失败保持拒绝；去掉篡改后恢复完整快照。
+  env.tamper = null;
+  page.retry();
+  await flush();
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.groups.length, 4);
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
+
+  // 3) 被截断的部分行（total>items 却声称 complete）：按不完整拒绝。
+  env.tamper = (payload) => {
+    payload.buckets.items = payload.buckets.items.slice(0, 3);
+  };
+  page.retry();
+  await flush();
+  assert.equal(page.data.snapshotBlocked, true);
+  assert.equal(page.data.snapshotBlockedKind, 'incomplete');
+  assert.equal(page.data.snapshotBlockedTitle, stockSnapshot.SNAPSHOT_TEXT.blockedTitle);
+  assertNoInventoryShown(page);
+  env.tamper = null;
+  page.retry();
+  await flush();
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.groups.length, 4);
+
+  // 4) 超上限：范围桶层 205 行 > 200 → complete=false、items=[]，页面拒绝并提示缩小范围；选货主后恢复。
+  env = createEnv();
+  for (let i = 0; i < 192; i += 1) {
+    env.state.buckets.push(
+      bucketRow(`bulk-${i}`, 'WH2', '二号库', 'S0002', JL, 'JL-H815D-22', H22_NAME, H22_MODEL, 'JL-BATCH', '优等品', 320000, 1),
+    );
+  }
   page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush();
+  assert.equal(env.snapshot({}).complete, false);
+  assert.equal(env.snapshot({}).buckets.items.length, 0);
   assert.equal(page.data.error, '');
-  assert.equal(page.data.hasMore, true);
-  assert.equal(page.data.groupCountText.indexOf('已显示 '), 0);
-  assert.equal(page.data.aggregateCount, 4);
-  assert.equal(page.data.bucketCount, 5);
+  assert.equal(page.data.loading, false);
+  assert.equal(page.data.snapshotBlocked, true);
+  assert.equal(page.data.snapshotBlockedKind, 'incomplete');
+  assert.equal(page.data.snapshotBlockedTitle, stockSnapshot.SNAPSHOT_TEXT.blockedTitle);
+  assert.equal(page.data.snapshotBlockedText.includes('缩小范围'), true);
+  assert.equal(page.data.snapshotBlockedText.includes('刷新'), true);
+  assertNoInventoryShown(page);
+  const beforeShrink = snapshotUrlCalls(env).length;
+  // 缩小范围：选择货主「加成新材料有限公司」→ 3 包吨行 + 13 桶行，完整快照可展示。
+  page.ownerChange({ detail: { value: 1 } });
+  await flush();
+  assert.equal(snapshotUrlCalls(env).length, beforeShrink + 1);
+  assert.match(snapshotUrlCalls(env).pop(), /\/miniapp\/stock\/snapshot\?owner=S0001$/);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.snapshotReady, true);
   assert.equal(page.data.groups.length, 3);
-  await page.loadMore();
-  await flush();
-  assert.equal(page.data.bucketCount, 10);
-  assert.equal(page.data.hasMore, true);
-  await page.loadMore();
-  await flush();
-  assert.equal(page.data.bucketCount, 13);
-  assert.equal(page.data.hasMore, false);
-  assert.equal(page.data.groupCountText, '4 项商品 · 2 个仓库');
-  assert.equal(page.data.groups.length, 4);
-  // 两层汇总始终是服务端全量 summary，不随已加载行变化
-  assert.equal(page.data.overviewAggregatePackagesText, '85 包');
+  assert.equal(page.data.overviewAggregatePackagesText, '75 包');
   assert.equal(page.data.overviewBucketPiecesText, '38 件');
-
-  // 3) 打开商品明细时按 total 翻页拉全量快照（pageSize=100，每页被限 5 行 → 3 页）
-  const snapshotCalls = [];
-  const before = env.calls.filter((call) => call.kind === 'request').length;
-  page.openGroup({ currentTarget: { dataset: { index: page.data.groups.findIndex((g) => g.productCode === 'ACR-H815D-17') } } });
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, true);
-  await flush(120);
-  env.calls.filter((call) => call.kind === 'request').slice(before).forEach((call) => {
-    if (/pageSize=100/.test(call.url)) snapshotCalls.push(call.url);
-  });
-  assert.equal(snapshotCalls.length, 3);
-  assert.match(snapshotCalls[0], /\/miniapp\/stock\?page=1&pageSize=100/);
-  assert.match(snapshotCalls[2], /page=3&pageSize=100/);
-  assert.equal(page.data.detailLoading, false);
-  assert.equal(page.data.detailError, '');
-  assert.equal(page.data.detail.productCode, 'ACR-H815D-17');
-  assert.equal(page.data.detail.aggregateLayer, null);
-  assert.equal(page.data.detail.bucketLayer.totalText, '3 件 / 0.9005 吨');
+  assert.equal(page.data.groupCountText, '3 项商品 · 2 个仓库');
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
   assert.equal(env.unexpected.length, 0);
 });
 
-test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重校验）与账面核对', async () => {
+test('S2-STOCK 库存页：打开商品明细用该货主/商品/当前筛选窄查询快照，只请求 1 次，查件重明细不重复请求', async () => {
   const env = createEnv();
   const page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush();
 
-  // 打开两层并存的商品明细（ACR-H815D-22）
+  const listCalls = snapshotUrlCalls(env).length;
+  assert.equal(listCalls, 1);
   const index = page.data.groups.findIndex((item) => item.productCode === 'ACR-H815D-22');
   page.openGroup({ currentTarget: { dataset: { index } } });
   await flush(120);
+  const detailCalls = snapshotUrlCalls(env).slice(listCalls);
+  assert.equal(detailCalls.length, 1);
+  assert.match(detailCalls[0], /\/miniapp\/stock\/snapshot\?ownerCode=S0001&productCode=ACR-H815D-22$/);
+  assert.equal(detailCalls[0].includes('keyword='), false, '明细只按该货主/商品与当前筛选窄查询');
   assert.equal(page.data.view, 'detail');
   assert.equal(page.data.detailLoading, false);
   assert.equal(page.data.detailError, '');
@@ -968,14 +1173,12 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
   assert.equal(detail.aggregateLayer.warehouses.length, 2);
   assert.equal(detail.bucketLayer.totalText, '35 件 / 11.3235 吨');
   assert.equal(detail.bucketLayer.warehouses.length, 2);
-  // 默认态：全部批号组收起；包吨层与件重层分列，互不相加
   detail.bucketLayer.warehouses.forEach((warehouse) => {
     warehouse.batchGroups.forEach((group) => assert.equal(group.expanded, false));
   });
   assert.equal(detail.reconciliation, null);
   assert.equal(detail.matchText, '');
 
-  // 切换批号组展开
   const wh1 = detail.bucketLayer.warehouses.find((warehouse) => warehouse.name === '龙山库');
   const targetBatch = wh1.batchGroups.find((group) => group.label === 'JC260312A · 一等品');
   page.toggleBatch({ currentTarget: { dataset: { key: targetBatch.toggleKey } } });
@@ -985,7 +1188,7 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
   assert.deepEqual(reopenedBatch.weights.map((item) => item.weightText), ['320.0 千克', '320.5 千克', '344.3 千克']);
   assert.deepEqual(reopenedBatch.weights.map((item) => item.piecesText), ['6 件', '4 件', '3 件']);
 
-  // 非法件重：1.23 → 行内错误 + 清空明细结果；labelActive 保持但 labelInvalid=true
+  // 明细内即时筛选完全基于同一份窄查询快照，不再发请求。
   page.detailKgChanged({ detail: '1.23' });
   assert.equal(page.data.detail.invalid, true);
   assert.equal(page.data.detail.invalidText, '件重须为正数，精确到 0.1 千克。');
@@ -994,7 +1197,6 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
   assert.equal(page.data.labelInvalid, true);
   assert.equal(page.data.labelActive, true);
 
-  // 合法件重：344.3 → 已知匹配 2 组 5 件/1.7215 吨；已知不匹配；包吨 15 包资料不足待核对
   page.detailKgChanged({ detail: '344.3' });
   assert.equal(page.data.labelInvalid, false);
   assert.equal(page.data.labelActive, true);
@@ -1007,25 +1209,22 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
   assert.equal(page.data.detail.reconciliation.aggregateText, '账面合计 15 包 / 4.8000 吨');
   assert.equal(page.data.detail.reconciliation.balanced, true);
   assert.equal(page.data.detail.aggregateLayer.pendingText.includes('资料不足待核对'), true);
-  // 只显示已知匹配的 344.3；其余仓库（二号库无 344.3）不展示匹配块
   assert.equal(page.data.detail.bucketLayer.warehouses.length, 1);
   assert.equal(page.data.detail.bucketLayer.warehouses[0].name, '龙山库');
   assert.equal(page.data.detail.bucketLayer.warehouses[0].batchGroups.length, 2);
   assert.equal(page.data.detail.bucketLayer.warehouses[0].otherText, '已知不匹配 21 件 / 6.7220 吨');
+  assert.equal(snapshotUrlCalls(env).length, listCalls + 1);
 
-  // 账面核对展开/收起
   assert.equal(page.data.detailCheckOpen, false);
   page.toggleDetailCheck();
   assert.equal(page.data.detailCheckOpen, true);
   page.toggleDetailCheck();
   assert.equal(page.data.detailCheckOpen, false);
 
-  // 再填批号 JC260312A（件重 344.3 仍保留）：组合命中该批 3 件，其余归已知不匹配（缺字段行因件重不符）
   page.detailBatchChanged({ detail: 'JC260312A' });
   assert.equal(page.data.detail.matchText, '已知匹配 1 组 · 3 件 / 1.0329 吨；已知不匹配 32 件；按包/吨库存 15 包待核对');
   assert.equal(page.data.detail.reconciliation.otherText, '已知不匹配 32 件 / 10.2906 吨');
   assert.equal(page.data.detail.reconciliation.unknownText, '资料不足 0 件 / 0.0000 吨');
-  // 清空批号/件重 → 回到全量批号组
   page.clearLabelFilter();
   assert.equal(page.data.labelActive, false);
   assert.equal(page.data.labelBatch, '');
@@ -1037,36 +1236,121 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
     warehouse.batchGroups.forEach((group) => groupsNow.push(group.label));
   });
   assert.ok(groupsNow.includes('未登记批号等级'));
+  assert.equal(snapshotUrlCalls(env).length, listCalls + 1);
 
-  // 返回列表：恢复商品卡（筛选已清空）
+  // 返回列表：重新读取一致快照（单请求、当前无筛选），恢复商品卡。
   page.closeDetail();
-  await flush();
+  await flush(120);
   assert.equal(page.data.view, 'list');
   assert.equal(page.data.detail, null);
   assert.equal(page.data.groups.length, 4);
+  assert.equal(snapshotUrlCalls(env).length, listCalls + 2);
+  assert.match(snapshotUrlCalls(env).pop(), /\/miniapp\/stock\/snapshot$/);
+
+  // 当前仓库筛选中打开明细：窄查询同时带当前筛选 warehouse。
+  page.warehousePicked({ detail: { value: 2 } });
+  await flush();
+  assert.equal(page.data.groups.length, 1);
+  const narrowed = snapshotUrlCalls(env).length;
+  page.openGroup({ currentTarget: { dataset: { index: 0 } } });
+  await flush(120);
+  const narrowCalls = snapshotUrlCalls(env).slice(narrowed);
+  assert.equal(narrowCalls.length, 1);
+  assert.match(narrowCalls[0], /warehouse=%E4%BA%8C%E5%8F%B7%E5%BA%93/);
+  assert.match(narrowCalls[0], /ownerCode=S0001/);
+  assert.match(narrowCalls[0], /productCode=ACR-H815D-22/);
+  assert.equal(page.data.detail.scopeText, `${JC} · 二号库`);
+  assert.equal(page.data.detail.aggregateLayer.totalText, '5 包 / 1.6000 吨');
+  assert.equal(page.data.detail.bucketLayer.totalText, '9 件 / 2.8800 吨');
   assert.equal(env.unexpected.length, 0);
 });
 
-test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹配、资料不足展开、账面核对、清除）', async () => {
+test('S2-STOCK 库存页：明细窄查询失败/超限明确拒绝并可重试，不显示 0 或部分明细', async () => {
   const env = createEnv();
   const page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush();
 
-  // 打开弹层
+  const index = page.data.groups.findIndex((item) => item.productCode === 'ACR-H815D-22');
+  // 1) 明细请求失败：错误 + 重试，detail 为空（不显示 0）。
+  env.faults.snapshot = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
+  page.openGroup({ currentTarget: { dataset: { index } } });
+  await flush(80);
+  assert.equal(page.data.view, 'detail');
+  assert.equal(page.data.detailLoading, false);
+  assert.equal(page.data.detailError, '库存读取失败');
+  assert.equal(page.data.detail, null);
+  env.faults.snapshot = null;
+  page.retryDetail();
+  await flush(120);
+  assert.equal(page.data.detailError, '');
+  assert.equal(page.data.detail.productCode, 'ACR-H815D-22');
+  assert.equal(page.data.detail.bucketLayer.totalText, '35 件 / 11.3235 吨');
+
+  // 2) 两次请求之间库存增长超上限：重试明细 → complete=false，明确拒绝并提示按仓库缩小范围。
+  const before = snapshotUrlCalls(env).length;
+  for (let i = 0; i < 195; i += 1) {
+    env.state.buckets.push(
+      bucketRow(
+        `grow-${i}`,
+        'WH1',
+        '龙山库',
+        'S0001',
+        JC,
+        'ACR-H815D-22',
+        H22_NAME,
+        H22_MODEL,
+        `GROW-${i % 7}`,
+        '一等品',
+        320000,
+        1,
+      ),
+    );
+  }
+  page.retryDetail();
+  await flush(120);
+  assert.equal(snapshotUrlCalls(env).length, before + 1);
+  const grown = env.lastSnapshotResponse;
+  assert.equal(grown.complete, false);
+  assert.equal(grown.buckets.items.length, 0);
+  assert.equal(page.data.detailLoading, false);
+  assert.equal(page.data.detail, null);
+  assert.equal(page.data.detailError, stockSnapshot.SNAPSHOT_TEXT.detailBlockedText);
+  assert.equal(page.data.detailError.includes('较多'), true);
+  assert.equal(page.data.detailError.includes('缩小范围'), true);
+  assert.equal(JSON.stringify(page.data.detailError).includes('0 件'), false);
+
+  // 3) 缩小范围（恢复可完整返回的当前范围）后重试成功：仅该商品，不含新时点部分行。
+  env.mutate((state) => {
+    state.buckets = state.buckets.filter((row) => !String(row.key).startsWith('grow-'));
+  });
+  page.retryDetail();
+  await flush(120);
+  assert.equal(page.data.detailError, '');
+  assert.equal(page.data.detail.bucketLayer.totalText, '35 件 / 11.3235 吨');
+  assert.equal(env.unexpected.length, 0);
+});
+
+test('S2-STOCK 库存页：按标签找货单请求同快照 labelMatch（已知匹配/资料不足/账面核对一致、无额外旧查询）', async () => {
+  const env = createEnv();
+  const page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush();
+  const initialCalls = snapshotUrlCalls(env).length;
+  assert.equal(initialCalls, 1);
+
   page.openLabelDialog();
   assert.equal(page.data.labelDialogOpen, true);
   assert.equal(page.data.labelDraftBatch, '');
   assert.equal(page.data.labelDraftKg, '');
 
-  // 空提交：要求至少一项
   await page.submitLabelFind();
   assert.equal(page.data.labelDialogOpen, true);
   assert.equal(page.data.labelDialogError, '请填写批号、等级或件重中的一项。');
   assert.equal(page.data.labelActive, false);
 
-  // 非法件重：最多一位小数
   page.labelDraftBatchChanged({ detail: 'JC260312A' });
   page.labelDraftKgChanged({ detail: '1.23' });
   await page.submitLabelFind();
@@ -1074,7 +1358,6 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(page.data.labelDialogError, '请输入大于零的千克数，最多一位小数。');
   assert.equal(page.data.labelActive, false);
 
-  // 合法提交：批号 JC260312A
   page.labelDraftKgChanged({ detail: '' });
   await page.submitLabelFind();
   await flush(160);
@@ -1092,18 +1375,28 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(result.unresolved.length, 5);
   assert.equal(result.reconciliation.otherText, '已知不匹配 16 件 / 5.1091 吨');
+  assert.equal(result.reconciliation.totalText, '按件重合计 38 件 / 12.2240 吨');
   assert.equal(result.reconciliation.aggregateText, '账面合计 85 包 / 27.2000 吨');
   assert.equal(result.reconciliation.balanced, true);
-  // 已知匹配走 /stock/buckets?hasStock=1&label=…（按件重库存层）且按已发布口径只取有库存桶
-  const labelCalls = env.calls.filter(
-    (call) => call.kind === 'request' && /\/stock\/buckets\?/.test(call.url) && /hasStock=1/.test(call.url),
+  // 单请求：列表快照 + 标签查找共 2 次一致快照请求；无 /stock/buckets 标签/件重查询。
+  const afterLabel = snapshotUrlCalls(env);
+  assert.equal(afterLabel.length, initialCalls + 1);
+  assert.match(afterLabel[afterLabel.length - 1], /\/miniapp\/stock\/snapshot\?label=JC260312A$/);
+  assert.equal(afterLabel[afterLabel.length - 1].includes('hasStock'), false);
+  assert.equal(afterLabel[afterLabel.length - 1].includes('page='), false);
+  assert.equal(env.unexpected.length, 0);
+  // 已知匹配与账面来自同一快照响应：服务端 labelMatch 汇总 = 页面已知匹配；三分类合计=同快照桶层合计。
+  const served = env.lastSnapshotResponse;
+  assert.equal(result.knownPieces, served.labelMatch.summary.pieces);
+  assert.equal(result.knownWeightGrams, served.labelMatch.summary.weightGrams);
+  assert.equal(result.knownPieces + result.otherPieces + result.unknownPieces, served.buckets.summary.pieces);
+  assert.equal(
+    result.knownWeightGrams + result.otherWeightGrams + result.unknownWeightGrams,
+    served.buckets.summary.weightGrams,
   );
-  assert.equal(labelCalls.length >= 1, true);
-  assert.match(labelCalls[0].url, /\/stock\/buckets\?page=1&pageSize=200&hasStock=1&label=JC260312A$/);
-  // 结果仍分列为包吨/件重两层，不出现相加后的总吨位
+  assert.equal(page.data.snapshotVersion, served.snapshotVersion);
   assert.equal(JSON.stringify(result).includes('39.4240'), false);
 
-  // 资料不足展开/收起 + 账面核对展开/收起
   page.toggleLabelUnknown();
   assert.equal(page.data.labelUnknownOpen, true);
   page.toggleLabelUnknown();
@@ -1113,22 +1406,29 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   page.toggleLabelCheck();
   assert.equal(page.data.labelCheckOpen, false);
 
-  // 从命中卡进入该商品明细：带标签条件进入查件重明细（已知匹配 4 组 21 件；1 件资料不足）
+  // 从命中卡进入该商品明细：窄查询 + 本地同快照分类与列表标签结论一致；不额外请求第二次。
+  const beforeHit = snapshotUrlCalls(env).length;
   page.openGroup({ currentTarget: { dataset: { index: result.hits[0].index } } });
   await flush(80);
+  assert.equal(snapshotUrlCalls(env).length, beforeHit + 1);
+  const hitUrl = snapshotUrlCalls(env)[beforeHit];
+  assert.match(hitUrl, /ownerCode=S0001/);
+  assert.match(hitUrl, /productCode=ACR-H815D-22/);
+  assert.equal(hitUrl.includes('label='), false, '明细窄查询不需要再取标签匹配块，由同快照行本地分类');
   assert.equal(page.data.view, 'detail');
   assert.equal(page.data.detail.productCode, 'ACR-H815D-22');
   assert.equal(page.data.detail.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
+  assert.equal(page.data.detail.reconciliation.balanced, true);
   assert.equal(page.data.labelBatch, 'JC260312A');
-  // 返回列表：仍保持标签找货结果
+  // 返回列表：重新读取当前标签的一致快照（仍为 1 次），保持标签结果。
   page.closeDetail();
-  await flush(80);
+  await flush(120);
   assert.equal(page.data.view, 'list');
   assert.equal(page.data.labelActive, true);
   assert.ok(page.data.labelResult);
   assert.equal(page.data.labelResult.matchText, '已知匹配 21 件 / 6.7949 吨');
 
-  // 改为不存在的标签：已知匹配 0，但资料不足仍明确（不得显示为简单的 0）
+  // 不存在的标签：服务端已知 0，资料不足仍明确（不得当无库存/0 件了事）。
   page.openLabelDialog();
   assert.equal(page.data.labelDraftBatch, 'JC260312A');
   page.labelDraftBatchChanged({ detail: '不存在的批号' });
@@ -1139,15 +1439,18 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(page.data.labelResult.matchText, '已知匹配 0 件；另有库存资料不足待核对');
   assert.equal(page.data.labelResult.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(page.data.labelResult.emptyText, '已登记明细中暂无匹配，另有库存缺少核对资料，需核对实物或原始记录。');
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
 
-  // 清除条件 → 回到商品卡
+  // 清除条件 → 回到商品卡（复用同一快照行，无需再请求）。
+  const beforeClear = snapshotUrlCalls(env).length;
   page.clearLabelFilter();
   await flush(20);
   assert.equal(page.data.labelActive, false);
   assert.equal(page.data.labelResult, null);
   assert.equal(page.data.groups.length, 4);
+  assert.equal(snapshotUrlCalls(env).length, beforeClear);
 
-  // 件重 + 批号组合查找
+  // 件重 + 批号组合查找：一次快照请求带 label 与 pieceWeightGrams。
   page.openLabelDialog();
   page.labelDraftBatchChanged({ detail: 'JC260312A' });
   page.labelDraftKgChanged({ detail: '344.3' });
@@ -1157,60 +1460,270 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(page.data.labelResult.hits[0].breakdownText, '龙山库 3 件');
   assert.equal(page.data.labelResult.reconciliation.otherText, '已知不匹配 35 件 / 11.1911 吨');
   assert.equal(page.data.labelResult.reconciliation.knownText, '已知匹配 3 件 / 1.0329 吨');
-  assert.ok(
-    env.calls.some(
-      (call) =>
-        call.kind === 'request' &&
-        /\/stock\/buckets\?/.test(call.url) &&
-        /page=1&pageSize=200&pieceWeightGrams=344300&hasStock=1&label=JC260312A$/.test(call.url),
-    ),
-  );
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
+  const comboCall = snapshotUrlCalls(env)[snapshotUrlCalls(env).length - 1];
+  assert.match(comboCall, /\/miniapp\/stock\/snapshot\?label=JC260312A&pieceWeightGrams=344300$/);
+
+  // 多词输入（服务端 contains 不等价于前端分词）：回退同快照本地分类，三分类仍与同快照合计一致。
+  page.openLabelDialog();
+  page.labelDraftBatchChanged({ detail: 'JC260312A 一等品' });
+  page.labelDraftKgChanged({ detail: '' });
+  await page.submitLabelFind();
+  await flush(160);
+  const multi = page.data.labelResult;
+  assert.equal(env.lastSnapshotResponse.labelMatch.total, 0);
+  assert.equal(multi.knownPieces > 0, true);
+  assert.equal(multi.reconciliation.balanced, true);
+  assert.equal(multi.knownPieces + multi.otherPieces + multi.unknownPieces, 38);
+  assert.equal(multi.reconciliation.totalText, '按件重合计 38 件 / 12.2240 吨');
   assert.equal(env.unexpected.length, 0);
 });
 
-test('S2-STOCK 库存页：标签找货加载失败可重试，不把失败当无匹配', async () => {
+test('S2-STOCK 库存页：标签找货失败/匹配超限可重试且不显示 0/部分匹配；同快照失败不混拼', async () => {
   const env = createEnv();
   const page = instantiate('pages/stock/index');
   page.onLoad({});
   page.onShow();
   await flush();
 
-  env.faults.label = { status: 500, code: 'INTERNAL_ERROR', message: '库存明细读取失败' };
+  // 1) 标签快照请求失败：显示错误可重试，不把失败当无匹配/零库存。
+  env.faults.snapshot = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
   page.openLabelDialog();
   page.labelDraftBatchChanged({ detail: 'JC260312A' });
   await page.submitLabelFind();
   await flush(120);
   assert.equal(page.data.labelActive, true);
   assert.equal(page.data.labelLoading, false);
-  assert.equal(page.data.labelError, '库存明细读取失败');
-  assert.equal(page.data.labelResult, null);
-  env.faults.label = null;
+  assert.equal(page.data.labelError, '库存读取失败');
+  assert.equal(page.data.error, '');
+  assertNoInventoryShown(page);
+  env.faults.snapshot = null;
   page.retryLabelSearch();
   await flush(120);
   assert.equal(page.data.labelError, '');
   assert.ok(page.data.labelResult);
   assert.equal(page.data.labelResult.matchText, '已知匹配 21 件 / 6.7949 吨');
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
 
-  // 快照失败时打开明细：显示错误与重试，不展示 0 库存（换筛选让快照缓存失效，触发真实快照请求）
-  env.faults.snapshot = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
+  // 2) 匹配行超上限（labelRows=2）：服务端顶层 complete=false、items=[]，前端明确拒绝，不显示部分命中/0。
+  env.limits.labelRows = 2;
+  page.openLabelDialog();
+  page.labelDraftBatchChanged({ detail: 'JC' });
+  page.labelDraftKgChanged({ detail: '' });
+  await page.submitLabelFind();
+  await flush(120);
+  assert.equal(env.lastSnapshotResponse.complete, false);
+  assert.equal(env.lastSnapshotResponse.labelMatch.items.length, 0);
+  assert.equal(page.data.labelActive, true);
+  assert.equal(page.data.labelLoading, false);
+  assert.equal(page.data.labelResult, null);
+  assert.equal(page.data.labelError, stockSnapshot.SNAPSHOT_TEXT.labelBlockedText);
+  assertNoInventoryShown(page);
+  assert.equal(JSON.stringify(page.data).includes('已知匹配 0 件'), false);
+  // 恢复上限后重试：同一标签完整返回，三分类闭合。
+  env.limits.labelRows = 200;
+  page.retryLabelSearch();
+  await flush(120);
+  assert.equal(page.data.labelError, '');
+  assert.ok(page.data.labelResult);
+  assert.equal(page.data.labelResult.hasHits, true);
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
+  assert.equal(page.data.labelResult.knownPieces + page.data.labelResult.otherPieces + page.data.labelResult.unknownPieces, 38);
+  assert.equal(page.data.snapshotVersion, env.lastSnapshotVersion);
+  assert.equal(env.unexpected.length, 0);
+});
+
+test('S2-STOCK 库存页：并发变更夹具——不混合两个时点；明细/标签/刷新结果均可解释为完整单快照', async () => {
+  const env = createEnv();
+  const page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush();
+  const v1 = page.data.snapshotVersion;
+  assert.match(v1, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(groupByCode(page, 'ACR-H815D-22').buckets.text, '35 件 · 11.3235 吨');
+  assert.equal(groupByCode(page, 'ACR-H815D-22').aggregate.text, '15 包 · 4.8000 吨');
+
+  // 第一次标签查询（时点 1）：已知匹配 21 件，三分类闭合到 38 件 / 12.2240 吨。
+  page.openLabelDialog();
+  page.labelDraftBatchChanged({ detail: 'JC260312A' });
+  await page.submitLabelFind();
+  await flush(120);
+  const labelV1 = page.data.snapshotVersion;
+  assert.notEqual(labelV1, v1, '带 labelMatch 的完整快照版本覆盖回应内容');
+  assert.equal(page.data.labelResult.matchText, '已知匹配 21 件 / 6.7949 吨');
+  assert.equal(page.data.labelResult.reconciliation.totalText, '按件重合计 38 件 / 12.2240 吨');
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
+  const servedV1 = env.lastSnapshotResponse;
+  assert.equal(servedV1.complete, true);
+  assert.equal(servedV1.labelMatch.summary.pieces, page.data.labelResult.knownPieces);
+
+  // 模拟页面停留期间 Web 端确认出库：b-01 6 件→2 件（-4 件/-1.2800 吨）、agg-1 10 包→8 包（-2 包/-0.6400 吨）。
+  env.mutate((state) => {
+    const bucket = state.buckets.find((row) => row.key === 'b-01');
+    bucket.pieces = 2;
+    bucket.weightGrams = 2 * bucket.pieceWeightGrams;
+    const aggregate = state.aggregate.find((row) => row.key === 'agg-1');
+    aggregate.packages = 8;
+    aggregate.weightGrams -= 640000;
+  });
+
+  // 打开命中商品明细：一次窄查询拿到时点 2 完整商品快照（过去 7 件/1.2800 吨），绝不与旧汇总拼接。
+  const beforeDetail = snapshotUrlCalls(env).length;
+  page.openGroup({ currentTarget: { dataset: { index: page.data.labelResult.hits[0].index } } });
+  await flush(120);
+  assert.equal(snapshotUrlCalls(env).length, beforeDetail + 1);
+  const servedV2 = env.lastSnapshotResponse;
+  const v2 = servedV2.snapshotVersion;
+  assert.notEqual(v2, v1);
+  assert.equal(servedV2.complete, true);
+  assert.equal(servedV2.buckets.total, 11, '明细窄查询仅含该商品行，行/汇总同一快照');
+  assert.equal(servedV2.buckets.summary.pieces, 31);
+  assert.equal(servedV2.buckets.summary.weightGrams, 10043500);
+  assert.equal(servedV2.aggregate.summary.packages, 13);
+  assert.equal(servedV2.aggregate.summary.weightGrams, 4160000);
+  const detail = page.data.detail;
+  assert.equal(detail.aggregateLayer.totalText, '13 包 / 4.1600 吨');
+  assert.equal(detail.bucketLayer.totalText, '31 件 / 10.0435 吨');
+  assert.equal(detail.matchText, '已知匹配 4 组 · 17 件 / 5.5149 吨；已知不匹配 13 件；另有 1 件资料不足；按包/吨库存 13 包待核对');
+  assert.equal(detail.reconciliation.knownText, '已知匹配 17 件 / 5.5149 吨');
+  assert.equal(detail.reconciliation.otherText, '已知不匹配 13 件 / 4.2086 吨');
+  assert.equal(detail.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
+  assert.equal(detail.reconciliation.totalText, '按件重合计 31 件 / 10.0435 吨');
+  assert.equal(detail.reconciliation.aggregateText, '账面合计 13 包 / 4.1600 吨');
+  assert.equal(detail.reconciliation.balanced, true);
+  // 明细绝不能仍带时点 1 的 35 件/21 件已知匹配或混合余额。
+  assert.equal(detail.matchText.includes('21 件'), false);
+  assert.equal(detail.bucketLayer.totalText.includes('35 件'), false);
+
+  // 返回列表：重新请求一致快照（标签条件仍在），列表标签结果刷新为时点 2 并保持闭合。
+  const beforeClose = snapshotUrlCalls(env).length;
+  page.closeDetail();
+  await flush(120);
+  assert.equal(snapshotUrlCalls(env).length, beforeClose + 1);
+  assert.equal(page.data.view, 'list');
+  assert.equal(page.data.labelActive, true);
+  const labelV2 = page.data.snapshotVersion;
+  assert.equal(labelV2, env.lastSnapshotVersion);
+  assert.notEqual(labelV2, labelV1);
+  const resultV2 = page.data.labelResult;
+  assert.ok(resultV2);
+  assert.equal(resultV2.matchText, '已知匹配 17 件 / 5.5149 吨');
+  assert.equal(resultV2.reconciliation.knownText, '已知匹配 17 件 / 5.5149 吨');
+  assert.equal(resultV2.reconciliation.otherText, '已知不匹配 16 件 / 5.1091 吨');
+  assert.equal(resultV2.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
+  assert.equal(resultV2.reconciliation.totalText, '按件重合计 34 件 / 10.9440 吨');
+  assert.equal(resultV2.reconciliation.aggregateText, '账面合计 83 包 / 26.5600 吨');
+  assert.equal(resultV2.reconciliation.balanced, true);
+  assert.equal(resultV2.knownPieces + resultV2.otherPieces + resultV2.unknownPieces, 34);
+  assert.equal(resultV2.hits[0].knownText, '匹配 17 件 / 5.5149 吨');
+  assert.equal(resultV2.hits[0].breakdownText, '二号库 6 件 · 龙山库 11 件');
+  assert.equal(env.lastSnapshotResponse.labelMatch.summary.pieces, 17);
+
+  // 清除标签 → 展示同一时点 2 的列表快照（不额外请求）；包吨/件重两层分别为 83 包/34 件，不相加。
+  const beforeClear = snapshotUrlCalls(env).length;
   page.clearLabelFilter();
   await flush(20);
-  page.keywordChanged({ detail: 'ACR-H815D-22' });
-  page.searchNow();
-  await flush(60);
-  const index = page.data.groups.findIndex((item) => item.productCode === 'ACR-H815D-22');
-  page.openGroup({ currentTarget: { dataset: { index } } });
-  await flush(60);
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, false);
-  assert.equal(page.data.detailError, '库存读取失败');
-  assert.equal(page.data.detail, null);
-  env.faults.snapshot = null;
-  page.retryDetail();
+  assert.equal(snapshotUrlCalls(env).length, beforeClear);
+  assert.equal(page.data.snapshotVersion, labelV2);
+  assert.equal(page.data.groupCountText, '4 项商品 · 2 个仓库');
+  const changed = groupByCode(page, 'ACR-H815D-22');
+  assert.equal(changed.aggregate.text, '13 包 · 4.1600 吨');
+  assert.equal(changed.buckets.text, '31 件 · 10.0435 吨');
+  assert.equal(page.data.overviewAggregatePackagesText, '83 包');
+  assert.equal(page.data.overviewAggregateWeightText, '26.5600 吨');
+  assert.equal(page.data.overviewBucketPiecesText, '34 件');
+  assert.equal(page.data.overviewBucketWeightText, '10.9440 吨');
+
+  // 刷新（下拉）→ 单请求获得时点 2 的完整快照；版本稳定（同一数据重复请求版本一致）。
+  page.onPullDownRefresh();
   await flush(120);
+  const refreshedVersion = page.data.snapshotVersion;
+  assert.equal(refreshedVersion, env.lastSnapshotVersion);
+  assert.equal(refreshedVersion, env.snapshot({}).snapshotVersion, '同一数据（同一筛选条件）重复请求版本稳定');
+  assert.notEqual(refreshedVersion, labelV2, '不带标签条件的完整响应版本覆盖自身内容');
+  assert.equal(page.data.groups.length, 4);
+  assert.equal(groupByCode(page, 'ACR-H815D-22').buckets.text, '31 件 · 10.0435 吨');
+  assert.equal(page.data.overviewBucketPiecesText, '34 件');
+  assert.equal(env.unexpected.length, 0);
+  // 本轮全程每份展示只来自一个响应；响应数不随旧分页上限增长。
+  assert.equal(env.snapshotResponses.every((item) => item.complete === true), true);
+  assert.equal(snapshotUrlCalls(env).length, 5, '列表1 + 标签1 + 明细1 + 关闭后列表1 + 下拉刷新1');
+});
+
+test('S2-STOCK 库存页：请求数不随原分页数增长（旧 100 行/页需多页的规模仍是单请求）', async () => {
+  // 接近上限：包吨 120 行 + 件重 180 行（旧实现需 2 页包吨×100 + 2 页桶×100，标签还可能再加页）。
+  const aggregate = [];
+  for (let i = 0; i < 120; i += 1) {
+    aggregate.push(
+      aggregateRow(`agg-${i}`, 'WH1', '龙山库', 'S0001', JC, `ACR-AGG-${String(i).padStart(3, '0')}`, H22_NAME, H22_MODEL, 2, 640000),
+    );
+  }
+  const buckets = [];
+  for (let i = 0; i < 180; i += 1) {
+    buckets.push(
+      bucketRow(
+        `bkt-${i}`,
+        i % 2 === 0 ? 'WH1' : 'WH2',
+        i % 2 === 0 ? '龙山库' : '二号库',
+        'S0001',
+        JC,
+        `ACR-BKT-${String(i).padStart(3, '0')}`,
+        H22_NAME,
+        H22_MODEL,
+        i < 90 ? 'BATCH-K' : 'BATCH-M',
+        '一等品',
+        i < 90 ? 320000 : 344300,
+        1,
+      ),
+    );
+  }
+  const env = createEnv({ aggregate, buckets });
+  const page = instantiate('pages/stock/index');
+  page.onLoad({});
+  page.onShow();
+  await flush(120);
+  assert.equal(env.unexpected.length, 0);
+  assert.equal(page.data.snapshotBlocked, false);
+  assert.equal(page.data.snapshotReady, true);
+  assert.equal(page.data.aggregateCount, 120);
+  assert.equal(page.data.bucketCount, 180);
+  assert.equal(page.data.groups.length, 300);
+  assert.equal(page.data.overviewAggregatePackagesText, '240 包');
+  assert.equal(page.data.overviewBucketPiecesText, '180 件');
+  assert.equal(snapshotUrlCalls(env).length, 1, '列表一次请求，不随旧 100 行分页翻页');
+  assert.equal(snapshotUrlCalls(env)[0].includes('page='), false);
+  assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.loadingMore, false);
+  const served = env.lastSnapshotResponse;
+  assert.equal(served.limits.aggregateRows, 200);
+  assert.equal(served.limits.bucketRows, 200);
+  assert.equal(served.limits.labelRows, 200);
+
+  // 标签找货同规模 90 行已知匹配：仍是单请求，不发 40 页旧桶查询。
+  page.openLabelDialog();
+  page.labelDraftBatchChanged({ detail: 'BATCH-K' });
+  await page.submitLabelFind();
+  await flush(120);
+  assert.equal(page.data.labelError, '');
+  assert.equal(page.data.labelResult.hasHits, true);
+  assert.equal(page.data.labelResult.knownPieces, 90);
+  assert.equal(page.data.labelResult.reconciliation.balanced, true);
+  assert.equal(page.data.labelResult.reconciliation.totalText, '按件重合计 180 件 / 59.7870 吨');
+  assert.equal(snapshotUrlCalls(env).length, 2, '列表 1 + 标签 1，共 2 次请求（与行数/旧分页无关）');
+
+  // 打开明细（按货主+商品窄查询）：一次请求只取该商品行（1 行），不读整个筛选范围。
+  const beforeDetail = snapshotUrlCalls(env).length;
+  page.openGroup({ currentTarget: { dataset: { index: page.data.labelResult.hits[0].index } } });
+  await flush(120);
+  const narrow = snapshotUrlCalls(env).slice(beforeDetail);
+  assert.equal(narrow.length, 1);
+  assert.match(narrow[0], /ownerCode=S0001/);
+  assert.match(narrow[0], /productCode=ACR-BKT-/);
+  assert.equal(env.lastSnapshotResponse.buckets.total, 1, '明细仅返回该商品行，不读 180 行全范围');
+  assert.equal(env.lastSnapshotResponse.aggregate.items.length, 0);
+  assert.equal(page.data.detail.bucketLayer.totalText, '1 件 / 0.3200 吨');
   assert.equal(page.data.detailError, '');
-  assert.equal(page.data.detail.productCode, 'ACR-H815D-22');
-  assert.equal(page.data.detail.bucketLayer.totalText, '35 件 / 11.3235 吨');
   assert.equal(env.unexpected.length, 0);
 });
 
@@ -1220,10 +1733,8 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   page.onLoad({});
   page.onShow();
   await flush();
-  // 初始只加载库存接口，不提前请求条码候选
   assert.equal(env.calls.some((call) => call.kind === 'request' && /catalog-owners/.test(call.url)), false);
 
-  // 切到条码资料 tab → 加载已发布目录货主候选（不扫描库存/出库）
   page.switchTab(tap('catalog'));
   assert.equal(page.data.tab, 'catalog');
   await flush();
@@ -1232,12 +1743,10 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.equal(page.data.catOwnersTotal, 2);
   assert.deepEqual(page.data.catOwnerNames, ['请选择货主', JC, JL]);
   assert.equal(env.calls.some((call) => call.kind === 'request' && /catalog-owners/.test(call.url)), true);
-  // 未选货主直接查 → 提示先选货主，不发请求
   await page.catLookup();
   assert.equal(page.data.catError, '请先选择货主，再查询条码资料');
   assert.equal(page.data.catResult, null);
 
-  // 选货主「加成新材料有限公司」→ 输入完整条码 → 精确查询
   page.catOwnerChange({ detail: { value: 1 } });
   assert.equal(page.data.catOwnerDisplayName, JC);
   page.catBarcodeChanged({ detail: '0012AB' });
@@ -1258,7 +1767,6 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   const lookupCall = env.calls.filter((call) => call.kind === 'request').pop();
   assert.match(lookupCall.url, /\/miniapp\/catalog-lookup\?ownerCode=S0001&barcode=0012AB$/);
 
-  // 未找到：正常结果（不是错误），不证明库存
   page.catBarcodeChanged({ detail: '9999999999999' });
   await page.catLookup();
   await flush();
@@ -1267,7 +1775,6 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.equal(page.data.catResult.statusText, '未找到');
   assert.equal(page.data.catResult.remark, '未匹配到有效商品，不会作为有效出库记录。');
 
-  // 条码资料查询错误 → 展示错误，可重试恢复
   env.faults.lookup = { status: 500, code: 'INTERNAL_ERROR', message: '条码资料读取失败' };
   page.catBarcodeChanged({ detail: '0012AB' });
   await page.catLookup();
@@ -1280,7 +1787,6 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.equal(page.data.catError, '');
   assert.equal(page.data.catResult.found, true);
 
-  // 货主候选错误 → 重试；关键词检索
   env.faults.owners = { status: 500, code: 'INTERNAL_ERROR', message: '货主候选读取失败' };
   page.catOwnerKeywordChanged({ detail: '甲纶' });
   await page.catSearchOwners();
@@ -1294,7 +1800,6 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.deepEqual(page.data.catOwnerNames, ['请选择货主', JL]);
   assert.equal(page.data.catOwnerDisplayName, '请选择货主');
 
-  // 切回实际库存：保留原库存数据，不再重新请求 catalog 接口
   const before = env.calls.filter((call) => call.kind === 'request').length;
   page.switchTab(tap('inventory'));
   await flush(20);
@@ -1326,7 +1831,6 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   assert.equal(urls.some((url) => /\/outbound(\?|$)/.test(url)), false);
   assert.equal(urls.some((url) => /\/miniapp\/stock/.test(url)), false);
 
-  // 选货主 + 条码 → 查询命中
   page.ownerChange({ detail: { value: 1 } });
   assert.equal(page.data.ownerDisplayName, JC);
   page.barcodeChanged({ detail: '0012AB' });
@@ -1344,7 +1848,6 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   const last = env.calls.filter((call) => call.kind === 'request').pop();
   assert.match(last.url, /\/miniapp\/catalog-lookup\?ownerCode=S0001&barcode=0012AB$/);
 
-  // 未选货主 / 空条码 → 校验提示，不发请求
   const before = env.calls.filter((call) => call.kind === 'request').length;
   page.ownerChange({ detail: { value: 0 } });
   assert.equal(page.data.result, null);
@@ -1356,7 +1859,6 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   assert.equal(page.data.error, '条码不能为空白，请输入完整条码');
   assert.equal(env.calls.filter((call) => call.kind === 'request').length, before);
 
-  // 关键词查货主 + 加载更多（分页用真实 total）
   page.ownerKeywordChanged({ detail: '' });
   await page.searchOwners();
   await flush();
@@ -1372,7 +1874,6 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   await flush();
   assert.equal(page.data.owners.length, 2);
 
-  // 查询失败 → 错误展示 + 重试
   page.ownerChange({ detail: { value: 2 } });
   page.barcodeChanged({ detail: '0012AB' });
   env.faults.lookup = { status: 500, code: 'INTERNAL_ERROR', message: '条码资料读取失败' };
@@ -1388,7 +1889,6 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   assert.equal(page.data.result.found, false);
   assert.equal(page.data.result.ownerName, JL);
 
-  // 切到“实际库存”→ 走既有库存 tab（switchTab），不新增路由
   page.switchTab({ currentTarget: { dataset: { tab: 'inventory' } } });
   const switched = env.calls.filter((call) => call.kind === 'switchTab');
   assert.equal(switched.length, 1);
@@ -1404,7 +1904,7 @@ function readPage(rel) {
   return fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 }
 
-test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保留 loading/空/错/重试/禁用', () => {
+test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保留 loading/空/错/重试/禁用，无旧串行扫描', () => {
   const stockWxml = readPage('pages/stock/index.wxml');
   const stockWxss = readPage('pages/stock/index.wxss');
   const stockJs = readPage('pages/stock/index.js');
@@ -1412,15 +1912,22 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   const catalogJs = readPage('pages/catalog/index.js');
   const catalogWxss = readPage('pages/catalog/index.wxss');
   const stockViewSource = readPage('utils/stock-view.js');
+  const stockSnapshotSource = readPage('utils/stock-snapshot.js');
   const catalogPanelSource = readPage('utils/catalog-panel.js');
 
-  // 用户可见模板与投影文案：零内部实现词 / 旧流程 / 模拟扫码 / 整本目录
-  // （stock-view.js 只扫去掉注释后的用户可见字符串部分；注释里说明服务端口径不属于界面文案）
   const stripXmlComments = (source) => source.replace(/<!--[\s\S]*?-->/g, '');
-  const stockViewVisible = stockViewSource
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  const visibleSources = [stripXmlComments(stockWxml), stripXmlComments(catalogWxml), stockViewVisible];
+  const stripJsComments = (source) =>
+    source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+  const stockViewVisible = stripJsComments(stockViewSource);
+  const stockSnapshotVisible = stripJsComments(stockSnapshotSource);
+  const visibleSources = [
+    stripXmlComments(stockWxml),
+    stripXmlComments(catalogWxml),
+    stockViewVisible,
+    stockSnapshotVisible,
+  ];
   const forbidden = [
     'stock_buckets',
     'stock_aggregate',
@@ -1443,17 +1950,16 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
     '回传',
     '计划变更',
     '未装',
+    '快照',
   ];
   visibleSources.forEach((source) => {
     forbidden.forEach((word) => {
       assert.equal(source.includes(word), false, `用户可见内容不应包含内部词/旧流程：${word}`);
     });
   });
-  // 商品卡/明细不直接渲染内部编码（模板只引用展示字段）
   assert.equal(stockWxml.includes('warehouseCode'), false);
   assert.equal(stockWxml.includes('ownerCode'), false);
 
-  // 实际库存：双 tab/搜索/筛选/空态清除/标签找货/资料不足/账面核对/明细/件重校验
   [
     '实际库存',
     '条码资料',
@@ -1474,14 +1980,29 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
     '明细 ›',
     '正在加载库存',
     '重试',
-    '加载更多',
+    '已显示全部',
+    '刷新重试',
+    '缩小范围',
   ].forEach((text) => {
     assert.equal(stockWxml.includes(text), true, `库存页缺少预期可见内容：${text}`);
   });
-  // 结果分类文案由投影函数生成（同一套文案在明细与标签找货复用）
   ['已知匹配', '已知不匹配', '账面合计', '按件重合计', '两类库存分别核对、不相加；资料不足不等于零。'].forEach((text) => {
     assert.equal(stockViewVisible.includes(text), true, `库存投影缺少预期可见文案：${text}`);
   });
+
+  // 超限/失败/校验不通过状态：模板只在完整快照时显示汇总；拒绝态有明确说明与刷新/缩小范围入口。
+  assert.ok(stockWxml.includes('wx:if="{{snapshotReady}}" class="overview card"'));
+  assert.ok(stockWxml.includes('wx:elif="{{snapshotBlocked}}"'));
+  assert.ok(stockWxml.includes('{{snapshotBlockedTitle}}'));
+  assert.ok(stockWxml.includes('{{snapshotBlockedText}}'));
+  assert.ok(stockWxml.includes('bind:click="retry">刷新重试'));
+  assert.ok(stockWxml.includes('bind:click="openFilterPanel">缩小范围'));
+  assert.ok(stockWxml.includes('bind:click="resetFilters">清除筛选'));
+  assert.equal(stockWxml.includes('bindtap="loadMore"'), false, '不再提供逐页追加的加载更多入口');
+  assert.equal(stockWxml.includes('加载更多…'), false);
+  assert.equal(stockWxml.includes('hasMore && listHasRows'), false);
+  assert.ok(stockWxml.includes('已显示全部 {{groups.length}} 项商品'));
+  assert.equal(stockWxml.includes('已显示 {{groups.length}}'), false);
 
   // 禁用态与加载态保留
   assert.ok(stockWxml.includes('disabled="{{labelLoading}}"'));
@@ -1499,7 +2020,6 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   assert.ok(catalogWxml.includes('bindtap="retry"'));
   assert.ok(catalogWxml.includes('bindtap="retryOwners"'));
 
-  // 不恢复模拟扫码/整本目录/型号全量/关联库存：条码资料只有单码输入，无扫码按钮/列表
   [stockWxml, catalogWxml].forEach((source) => {
     assert.equal(source.includes('scanCode'), false);
     assert.equal(source.includes('模拟'), false);
@@ -1507,31 +2027,56 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
     assert.equal(source.includes('全部条码'), false);
   });
 
-  // 使用既有主题 token 与 Vant，不引新库/新字体/裸色
   assert.ok(stockWxss.includes('var(--color-'));
   assert.ok(catalogWxss.includes('var(--color-'));
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(stockWxss), false, '库存页样式不应出现裸色值');
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(catalogWxss), false, '条码资料页样式不应出现裸色值');
   assert.equal(/@font-face|font-family\s*:/.test(stockWxss + catalogWxss), false);
-  // 页面配置：标题中文、下拉刷新保留
+  assert.ok(stockWxss.includes('.state-actions .btn-grow'));
+  assert.ok(stockWxss.includes('min-height: var(--touch-target)'));
   const stockJson = JSON.parse(readPage('pages/stock/index.json'));
   const catalogJson = JSON.parse(readPage('pages/catalog/index.json'));
   assert.equal(stockJson.navigationBarTitleText, '库存');
   assert.equal(catalogJson.navigationBarTitleText, '条码资料');
   assert.equal(stockJson.enablePullDownRefresh, true);
-  // 不编辑共享 present/api；仅新增本地视图模块
-  assert.equal(stockJs.includes('present.js'), false);
+
+  // 一致快照单请求：页面只引用 stock-snapshot/stock-view；彻底移除多页 ensureSnapshot / fetchKnownRows / 旧接口调用。
+  assert.ok(stockJs.includes("require('../../utils/stock-snapshot')"));
   assert.ok(stockJs.includes("require('../../utils/stock-view')"));
-  // 兼容字段仍在（旧测试/外部依赖）
+  assert.ok(stockJs.includes('getMiniappStockSnapshot'));
+  assert.ok(stockJs.includes("'stock-snapshot'"));
+  assert.ok(stockJs.includes("'stock-detail'"));
+  assert.ok(stockJs.includes("'stock-label'"));
+  [
+    'ensureSnapshot',
+    'fetchKnownRows',
+    'listMiniappStock',
+    'maxSnapshotPages',
+    'maxLabelPages',
+    'snapshotPageSize',
+    'labelPageSize',
+    'hasStock',
+    'listStockBuckets({ page: 1, pageSize: 200, hasStock',
+  ].forEach((needle) => {
+    assert.equal(stockJs.includes(needle), false, `库存页不应再包含旧串行/跨端点逻辑：${needle}`);
+  });
+  assert.equal(stockViewSource.includes('maxSnapshotPages'), false);
+  assert.equal(stockViewSource.includes('maxLabelPages'), false);
+  assert.equal(stockViewSource.includes('snapshotPageSize'), false);
+  assert.equal(stockViewSource.includes('labelPageSize'), false);
+  // 列表/标签/明细的统一请求入口只有一个：getMiniappStockSnapshot。
+  assert.equal((stockJs.match(/api\.getMiniappStockSnapshot\(/g) || []).length, 1);
+  assert.equal(stockViewSource.includes('wx.'), false, 'stock-view 应为纯函数模块');
+  assert.equal(stockSnapshotSource.includes('wx.'), false, 'stock-snapshot 应为纯函数模块');
+  assert.equal(/XMLHttpRequest|fetch\(|require\(['"]\.\.\/utils\/api/.test(stockSnapshotSource), false);
+
   ['aggregateItems', 'bucketItems', 'aggregateCount', 'bucketCount', 'aggregateTotal', 'bucketTotal', 'hasMore'].forEach((key) => {
     assert.ok(stockJs.includes(`${key}:`), `库存页应保留兼容字段 ${key}`);
   });
-  // 只读声明：不出现任何写方法调用
   ['saveWorkList', 'addWorkItem', 'removeWorkItem', 'replaceWorkItem', 'createWorkSession', 'listBucketOptions'].forEach((name) => {
     assert.equal(stockJs.includes(name), false);
     assert.equal(catalogJs.includes(name), false);
   });
   assert.ok(catalogPanelSource.includes('listCatalogOwners'));
   assert.ok(catalogPanelSource.includes('catalogLookup'));
-  assert.equal(stockViewSource.includes('wx.'), false, 'stock-view 应为纯函数模块');
 });

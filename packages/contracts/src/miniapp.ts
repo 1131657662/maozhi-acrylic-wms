@@ -265,6 +265,87 @@ export const miniappStockWarehousesSchema = z.strictObject({
 export type MiniappStockWarehouses = z.infer<typeof miniappStockWarehousesSchema>;
 
 /**
+ * P13-WX S2FS（§13.7.1/§13.7.2）：库存一致快照 `GET /api/v1/miniapp/stock/snapshot`（仅 miniapp 会话）。
+ * - 单个 DB readSnapshot 内返回 aggregate 层（按包/吨）与 buckets 层（件重实桶）完整有界行/汇总；
+ * - 可选 `label`（批号或等级包含）与 `pieceWeightGrams`（精确克）在同一快照内给出 labelMatch；
+ * - 固定上限 `MINIAPP_STOCK_SNAPSHOT_LIMITS`：任一层 `total` 超过上限 → 该层 `complete=false` 且 `items=[]`；
+ *   顶层 `complete=false` 时所有 `items=[]`（绝不返回截断的部分行）；`total/summary` 仍是全量真实值；
+ * - `snapshotVersion = 'sha256:'+hex(递归键排序 JSON({complete,limits,aggregate,buckets,labelMatch}))`，
+ *   不含 `asOf`/`snapshotVersion`；同数据复用同版本，数据变化则版本变化。
+ * - 严格只读：无写接口、无新表/迁移；旧 `/miniapp/stock`、`/stock/buckets` 语义不变。
+ */
+export const MINIAPP_STOCK_SNAPSHOT_LIMITS = {
+  maxAggregateRows: 200,
+  maxBucketRows: 200,
+  maxLabelRows: 200,
+  labelMaxLength: 64,
+  pieceWeightGramsMin: 100,
+  pieceWeightGramsMax: 9_999_999_999,
+} as const;
+export const miniappStockSnapshotQuerySchema = z.strictObject({
+  owner: ownerCodesSchema,
+  warehouse: miniappText(200),
+  product: miniappText(200),
+  keyword: miniappText(200),
+  /** 明细窄查询：精确单个货主/仓库/商品编码（与 owner/warehouse/product 包含条件 AND）。 */
+  ownerCode: miniappText(80),
+  warehouseCode: miniappText(80),
+  productCode: miniappText(80),
+  /** 按标签找货：批号或等级忽略大小写包含（与 /stock/buckets label 同口径）；空串视为未带条件。 */
+  label: miniappText(MINIAPP_STOCK_SNAPSHOT_LIMITS.labelMaxLength),
+  /** 件重精确（整数克，100 克精度；范围同 /stock/buckets）。 */
+  pieceWeightGrams: z.coerce
+    .number()
+    .int()
+    .min(MINIAPP_STOCK_SNAPSHOT_LIMITS.pieceWeightGramsMin)
+    .max(MINIAPP_STOCK_SNAPSHOT_LIMITS.pieceWeightGramsMax)
+    .optional(),
+});
+export type MiniappStockSnapshotQuery = z.infer<typeof miniappStockSnapshotQuerySchema>;
+
+export const miniappStockSnapshotLimitsSchema = z.strictObject({
+  aggregateRows: z.number().int().positive(),
+  bucketRows: z.number().int().positive(),
+  labelRows: z.number().int().positive(),
+});
+export const miniappStockSnapshotAggregateLayerSchema = z.strictObject({
+  items: z.array(miniappStockAggregateRowSchema),
+  total: nonnegativeInteger,
+  complete: z.boolean(),
+  summary: miniappStockAggregateSummarySchema,
+});
+export const miniappStockSnapshotBucketLayerSchema = z.strictObject({
+  items: z.array(miniappStockBucketRowSchema),
+  total: nonnegativeInteger,
+  complete: z.boolean(),
+  summary: miniappStockBucketSummarySchema,
+});
+export const miniappStockSnapshotLabelMatchSchema = z.strictObject({
+  label: z.string().nullable(),
+  pieceWeightGrams: z.number().int().positive().nullable(),
+  items: z.array(miniappStockBucketRowSchema),
+  total: nonnegativeInteger,
+  complete: z.boolean(),
+  summary: miniappStockBucketSummarySchema,
+});
+export const miniappStockSnapshotSchema = z.strictObject({
+  asOf: z.iso.datetime(),
+  snapshotVersion: z.string().regex(/^sha256:[0-9a-f]{64}$/, '快照版本必须是 sha256 十六进制规范哈希'),
+  complete: z.boolean(),
+  limits: miniappStockSnapshotLimitsSchema,
+  aggregate: miniappStockSnapshotAggregateLayerSchema,
+  buckets: miniappStockSnapshotBucketLayerSchema,
+  labelMatch: miniappStockSnapshotLabelMatchSchema.nullable(),
+});
+export type MiniappStockSnapshot = z.infer<typeof miniappStockSnapshotSchema>;
+export type MiniappStockSnapshotLabelMatch = z.infer<typeof miniappStockSnapshotLabelMatchSchema>;
+/** `snapshotVersion` 覆盖的规范化内容（响应去掉 `asOf`/`snapshotVersion`）。 */
+export type MiniappStockSnapshotVersionPayload = Pick<
+  MiniappStockSnapshot,
+  'complete' | 'limits' | 'aggregate' | 'buckets' | 'labelMatch'
+>;
+
+/**
  * P13-WX S2（阶段 2）：单据只读查询 `GET /api/v1/miniapp/docs/outbound|inbound`（仅 miniapp 会话）。
  * - 独立 miniapp 只读投影：不改旧 `/outbound`、`/inbound` 或 Web/PDA 列表语义；
  * - `keyword` 综合搜索：trim 后忽略大小写包含匹配（单头字段 OR 行字段），不搜 UUID/内部 ID/原始枚举；
@@ -273,6 +354,8 @@ export type MiniappStockWarehouses = z.infer<typeof miniappStockWarehousesSchema
  *   `dateField=created`：建单时间的 Asia/Shanghai 自然日。`dateFrom`/`dateTo` 为闭区间 YYYY-MM-DD；
  * - 出库无独立“计划日期”字段：不返回/不虚构 planDate，仅返回 businessDate/effectiveBusinessDate/createdAt；
  * - `matchedLines` 为命中 keyword 的行（服务端判定，避免前后端归一化不一致）；keyword 为空或仅命中单头时为 []。
+ * - S2FS（§13.7.5）：列表改为批量读模型，**不再返回完整 `lines[]`**（列表只用单头摘要 + `lineCount`）；
+ *   仅 `matchedLines` 返回关键词命中行摘要；完整行由 `GET /outbound/:id`、`GET /inbound/:id` 提供。
  */
 export const MINIAPP_DOC_LIMITS = {
   defaultPageSize: 10,
@@ -363,7 +446,6 @@ export const miniappDocOutboundItemSchema = z.strictObject({
   scanWeightGrams: z.number().int().nullable(),
   actualPackages: z.number().int(),
   actualWeightGrams: z.number().int(),
-  lines: z.array(miniappDocOutboundLineSchema),
   matchedLines: z.array(miniappDocOutboundLineSchema),
 });
 export type MiniappDocOutboundItem = z.infer<typeof miniappDocOutboundItemSchema>;
@@ -409,7 +491,6 @@ export const miniappDocInboundItemSchema = z.strictObject({
   lineCount: nonnegativeInteger,
   packages: z.number().int(),
   weightGrams: z.number().int(),
-  lines: z.array(miniappDocInboundLineSchema),
   matchedLines: z.array(miniappDocInboundLineSchema),
 });
 export type MiniappDocInboundItem = z.infer<typeof miniappDocInboundItemSchema>;

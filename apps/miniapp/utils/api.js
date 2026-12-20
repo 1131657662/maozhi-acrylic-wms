@@ -135,6 +135,28 @@ function getMiniappStockWarehouses(options) {
   return request('/miniapp/stock/warehouses', options);
 }
 
+/**
+ * P13-WX S2FS：库存一致快照（单请求单 DB 快照；仅 miniapp 会话）。
+ * 参数：owner(逗号编码)/warehouse/product/keyword 同旧双层库存；明细窄查询可加
+ * ownerCode/warehouseCode/productCode（精确编码）；按标签找货加 label（批号或等级包含）与
+ * pieceWeightGrams（整数克）。返回 {asOf,snapshotVersion,complete,limits,aggregate,buckets,labelMatch}；
+ * 只有 complete===true 才能展示，超上限（complete=false）时所有 items 为空，必须提示缩小范围/刷新。
+ */
+function getMiniappStockSnapshot(params, options) {
+  const query = toQuery({
+    owner: params && params.owner,
+    warehouse: params && params.warehouse,
+    product: params && params.product,
+    keyword: params && params.keyword,
+    ownerCode: params && params.ownerCode,
+    warehouseCode: params && params.warehouseCode,
+    productCode: params && params.productCode,
+    label: params && params.label,
+    pieceWeightGrams: params && params.pieceWeightGrams,
+  });
+  return request(`/miniapp/stock/snapshot${query}`, options);
+}
+
 /** P13-WX S2：单据只读查询（出库）。keyword 综合搜索；owner 为逗号分隔货主编码；dateField=business|created。 */
 function listDocOrders(params, options) {
   const query = toQuery({
@@ -263,6 +285,7 @@ module.exports = {
   // 只读查询
   listStockBuckets,
   listMiniappStock,
+  getMiniappStockSnapshot,
   getMiniappStockWarehouses,
   listCatalogOwners,
   listDocOrders,

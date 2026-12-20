@@ -4,7 +4,7 @@ const { createAppError, errorText, isCancelled, isOutcomeUnknown } = require('..
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { presentReview } = require('../../utils/present');
-const { buildReviewView, businessCopy } = require('../../utils/review-view');
+const { buildReviewView, errorDisplayText, ERROR_FALLBACK } = require('../../utils/review-view');
 const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
@@ -93,13 +93,17 @@ Page({
   applyPatch(patch) {
     const next = Object.assign({}, patch);
     if (Object.prototype.hasOwnProperty.call(next, 'actionError')) {
-      next.actionErrorText = businessCopy(next.actionError || '');
+      next.actionErrorText = next.actionError
+        ? errorDisplayText(next.actionError, ERROR_FALLBACK.action)
+        : '';
     }
     if (Object.prototype.hasOwnProperty.call(next, 'error')) {
-      next.errorText = businessCopy(next.error || '');
+      next.errorText = next.error ? errorDisplayText(next.error, ERROR_FALLBACK.load) : '';
     }
     if (Object.prototype.hasOwnProperty.call(next, 'contextChanged')) {
-      next.contextChangedText = businessCopy(next.contextChanged || '');
+      next.contextChangedText = next.contextChanged
+        ? errorDisplayText(next.contextChanged, ERROR_FALLBACK.context)
+        : '';
     }
     this.setData(next);
   },
@@ -257,7 +261,7 @@ Page({
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
       this.applyPatch({ loading: false, refreshing: false, error: message });
-      if (!silent) wx.showToast({ title: businessCopy(message), icon: 'none' });
+      if (!silent) wx.showToast({ title: errorDisplayText(message, ERROR_FALLBACK.load), icon: 'none' });
     } finally {
       if (this.gate.isCurrent(ticket)) wx.stopPullDownRefresh();
     }
@@ -266,7 +270,7 @@ Page({
   updateReplaceDialog(patch) {
     const nextDialog = Object.assign({}, this.data.replaceDialog, patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'error')) {
-      nextDialog.errorText = businessCopy(patch.error || '');
+      nextDialog.errorText = patch.error ? errorDisplayText(patch.error, ERROR_FALLBACK.replace) : '';
     }
     this.setData({ replaceDialog: nextDialog });
   },
@@ -361,7 +365,7 @@ Page({
           workClient.hidePendingAction();
         } catch (error) {
           this.applyPatch({ actionError: errorText(error) });
-          wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
+          wx.showToast({ title: errorDisplayText(errorText(error), ERROR_FALLBACK.action), icon: 'none' });
         }
         this.applyPatch(pendingView());
       },
@@ -373,7 +377,7 @@ Page({
       workClient.reopenPendingAction();
     } catch (error) {
       this.applyPatch({ actionError: errorText(error) });
-      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
+      wx.showToast({ title: errorDisplayText(errorText(error), ERROR_FALLBACK.action), icon: 'none' });
     }
     this.applyPatch(pendingView());
   },
@@ -420,7 +424,10 @@ Page({
           ),
         );
         if (!clearance.cancelled) {
-          wx.showToast({ title: businessCopy(clearance.message || '无法解除上一笔，已保留'), icon: 'none' });
+          wx.showToast({
+            title: errorDisplayText(clearance.message || '无法解除上一笔，已保留', ERROR_FALLBACK.action),
+            icon: 'none',
+          });
         }
         return;
       }
@@ -497,7 +504,7 @@ Page({
         return;
       }
       this.applyPatch(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
-      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
+      wx.showToast({ title: errorDisplayText(errorText(error), ERROR_FALLBACK.action), icon: 'none' });
     }
   },
 
@@ -517,7 +524,7 @@ Page({
         return;
       }
       this.applyPatch(Object.assign({ busyItemId: '', actionError: errorText(error) }, pendingView()));
-      wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
+      wx.showToast({ title: errorDisplayText(errorText(error), ERROR_FALLBACK.action), icon: 'none' });
     }
   },
 
@@ -630,7 +637,7 @@ Page({
                   recoveryResult: {
                     tone: 'warning',
                     title: '撤回结果未确认',
-                    message: `${businessCopy(errorText(error))}。请先核对本趟记录，必要时重试上一笔。`,
+                    message: `${errorDisplayText(errorText(error), ERROR_FALLBACK.action)}。请先核对本趟记录，必要时重试上一笔。`,
                   },
                 },
                 pendingView(),
@@ -644,7 +651,7 @@ Page({
               pendingView(),
             ),
           );
-          wx.showToast({ title: businessCopy(errorText(error)), icon: 'none' });
+          wx.showToast({ title: errorDisplayText(errorText(error), ERROR_FALLBACK.action), icon: 'none' });
         }
       },
     });
@@ -680,7 +687,7 @@ Page({
     const guardMessage = this.replaceGuard(item);
     if (guardMessage) {
       this.applyPatch({ actionError: guardMessage });
-      wx.showToast({ title: businessCopy(guardMessage), icon: 'none' });
+      wx.showToast({ title: errorDisplayText(guardMessage, ERROR_FALLBACK.action), icon: 'none' });
       return;
     }
     if (item.isSelect) {
@@ -716,6 +723,13 @@ Page({
     const barcode = String(eventValue(event) || '');
     if (barcode !== this.data.replaceDialog.barcode) this._replaceDraft = null;
     this.updateReplaceDialog({ barcode, error: '' });
+  },
+
+  /** 弹窗内“清除”新条码：与手动改写条码一致，丢弃旧草稿并清掉上一轮错误提示。 */
+  clearReplaceBarcode() {
+    if (this.data.replaceDialog.submitting) return;
+    if (this.data.replaceDialog.barcode !== '' || this.data.replaceDialog.error) this._replaceDraft = null;
+    this.updateReplaceDialog({ barcode: '', error: '' });
   },
 
   replaceReasonChanged(event) {
@@ -793,7 +807,7 @@ Page({
               recoveryResult: {
                 tone: 'warning',
                 title: '换包结果未确认',
-                message: `${businessCopy(errorText(error))}。请先核对本趟记录，必要时重试上一笔。`,
+                message: `${errorDisplayText(errorText(error), ERROR_FALLBACK.action)}。请先核对本趟记录，必要时重试上一笔。`,
               },
             },
             pendingView(),

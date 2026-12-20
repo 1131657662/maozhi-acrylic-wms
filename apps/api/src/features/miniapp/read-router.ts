@@ -6,6 +6,7 @@ import {
   miniappDocsQuerySchema,
   miniappMeSchema,
   miniappStockQuerySchema,
+  miniappStockSnapshotQuerySchema,
   miniappWorkHistoryItemSchema,
   miniappWorkHistoryQuerySchema,
   miniappWorkHistorySchema,
@@ -18,7 +19,7 @@ import { lookupCatalogBarcode } from '../catalog/query.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { listPublishedCatalogOwners } from './catalog-owners.ts';
 import { listMiniappDocsInbound, listMiniappDocsOutbound } from './docs.ts';
-import { readMiniappStock, readMiniappStockWarehouses } from './stock.ts';
+import { readMiniappStock, readMiniappStockSnapshot, readMiniappStockWarehouses } from './stock.ts';
 
 /**
  * P13-WX（D1/D5）：小程序专属只读接口。
@@ -174,6 +175,13 @@ export function miniappReadRouter(db: Database): Router {
   router.get('/stock', ...miniappOnly, async (req, res) => {
     const query = miniappStockQuerySchema.parse(req.query);
     ok(res, await readMiniappStock(db, query));
+  });
+
+  // S2FS（§13.7.1/§13.7.2）：库存一致快照——单 DB readSnapshot 内返回完整有界两层行/汇总 + 同快照标签匹配
+  // + 规范哈希 snapshotVersion；超上限 complete:false 且不返回任何部分行；仅 miniapp 会话。
+  router.get('/stock/snapshot', ...miniappOnly, async (req, res) => {
+    const query = miniappStockSnapshotQuerySchema.parse(req.query);
+    ok(res, await readMiniappStockSnapshot(db, query));
   });
 
   // S2：按仓双层只读汇总（mine 仓库概览 / stock 仓库候选）；服务端汇总，两层不相加；仅 miniapp 会话。

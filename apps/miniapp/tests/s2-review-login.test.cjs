@@ -7,7 +7,8 @@ const pending = require('../utils/pending-action');
 const { STORAGE_KEYS } = require('../utils/constants');
 const { presentReview } = require('../utils/present');
 const { formatKg, formatTonnesText } = require('../utils/format');
-const { businessCopy, buildReviewView } = require('../utils/review-view');
+const { businessCopy, errorDisplayText, ERROR_FALLBACK, buildReviewView } = require('../utils/review-view');
+const { createAppError, errorText: appErrorText } = require('../utils/errors');
 const { createServer, flush, setupPage } = require('./r4-harness.cjs');
 const devAccess = require('../utils/dev-access');
 
@@ -469,6 +470,53 @@ test('S2 review-view：无原始 work-list 时仍按 presentReview 分组，事�
   assert.equal(businessCopy(null), '');
 });
 
+test('S2-FS-03 复核错误派生：完整/部分/仅被删词/未知码/空消息均有非空可读业务提示，原始数据层兼容', () => {
+  // 完整匹配：旧安全提示走既有业务对照，保持原语义。
+  const complete = '该作业项属于旧作业次或其他作业次，不能挂到当前趟换包；请刷新清单后重试。';
+  assert.equal(
+    errorDisplayText(complete, ERROR_FALLBACK.action),
+    '该记录属于旧趟或其他趟，不能挂到当前趟换包；请刷新本趟记录后重试。',
+  );
+  // 部分匹配：只清理内部用词，保留可读业务含义。
+  const partialRaw = '原待确认请求的请求编号、正文、原文、幂等 UUID 由服务端写入，请稍后重试';
+  const partial = errorDisplayText(partialRaw, ERROR_FALLBACK.action);
+  assert.ok(partial.length > 0);
+  assert.deepEqual(internalHits(partial), []);
+  for (const rawWord of ['原待确认请求', '请求编号', '正文', '原文', '幂等', 'UUID', '服务端', '写入']) {
+    assert.equal(partial.includes(rawWord), false, `界面派生仍含内部词 ${rawWord}：${partial}`);
+  }
+  assert.ok(partial.includes('请稍后重试'), '部分匹配保留可读业务含义');
+  // 仅被删词：businessCopy 会是空串（旧测试兼容），errorDisplayText 必须给固定可操作提示。
+  assert.equal(businessCopy('幂等'), '');
+  assert.equal(errorDisplayText('幂等', ERROR_FALLBACK.action), ERROR_FALLBACK.action);
+  assert.equal(errorDisplayText('幂等  幂等 ', ERROR_FALLBACK.load), ERROR_FALLBACK.load);
+  assert.equal(errorDisplayText('幂等'), ERROR_FALLBACK.action, '缺省兜底也非空');
+  // 空白/空消息/非字符串：纯函数仍返回非空业务提示；页面层空 error 才不显示错误态。
+  for (const empty of ['', '   ', null, undefined, 0]) {
+    assert.equal(errorDisplayText(empty, ERROR_FALLBACK.action), ERROR_FALLBACK.action);
+  }
+  // 未知错误码：直接原始码或错误对象的未知码都不回显编码/实现术语。
+  const unknownDirect = errorDisplayText('SOME_UNKNOWN_ERROR_CODE', ERROR_FALLBACK.load);
+  assert.equal(unknownDirect, ERROR_FALLBACK.load);
+  assert.equal(unknownDirect.includes('SOME_UNKNOWN_ERROR_CODE'), false);
+  const unknownObject = createAppError('SOME_UNKNOWN_ERROR_CODE', '');
+  const unknownShown = errorDisplayText(appErrorText(unknownObject), ERROR_FALLBACK.load);
+  assert.equal(unknownShown, '操作未完成，请稍后重试');
+  assert.equal(unknownShown.includes('SOME_UNKNOWN_ERROR_CODE'), false);
+  assert.deepEqual(internalHits(unknownShown), []);
+  // 固定兜底：全部可读、可操作、不含内部词。
+  Object.values(ERROR_FALLBACK).forEach((copy) => {
+    assert.ok(copy.length >= 8);
+    assert.deepEqual(internalHits(copy), []);
+    assert.match(copy, /[\u4e00-\u9fff]/);
+  });
+  assert.equal(ERROR_FALLBACK.load, '加载失败，请稍后重试');
+  assert.equal(ERROR_FALLBACK.action, '操作未完成，请核对当前现场后再试');
+  // 自定义 fallback 也会清理内部词；清理为空回落默认固定提示。
+  assert.equal(errorDisplayText('幂等', '服务端写入失败'), '系统登记失败');
+  assert.equal(errorDisplayText('幂等', '幂等'), ERROR_FALLBACK.action);
+});
+
 test('S2 复核 WXML/资源：紧凑单头/摘要/原行折叠/筛选与既有动作入口保留；无旧回传/未装/计划变更/内部词', () => {
   const wxml = read('pages/review/index.wxml');
   const wxss = read('pages/review/index.wxss');
@@ -508,9 +556,45 @@ test('S2 复核 WXML/资源：紧凑单头/摘要/原行折叠/筛选与既有�
   assert.ok(wxml.includes('bind:click="submitReplace"'));
   assert.ok(wxml.includes('replaceDialog.show'));
   // 状态：加载/空/错/待确认/恢复/原趟变化仍在模板中。
-  ['loading && !rv', 'error && !rv', '!rv', 'pendingNotice && !pendingNotice.otherAccount', 'pendingHidden && pendingCanRecover', 'contextChanged', 'recoveryResult', 'actionError', 'refreshing'].forEach((needle) => {
+  ['loading && !rv', 'errorText && !rv', '!rv', 'pendingNotice && !pendingNotice.otherAccount', 'pendingHidden && pendingCanRecover', 'contextChangedText', 'recoveryResult', 'actionErrorText', 'errorText', 'refreshing'].forEach((needle) => {
     assert.ok(wxml.includes(needle), `复核模板缺少状态：${needle}`);
   });
+  // S2-FS-03：错误/提示区只绑定派生业务字段，不得回退原始 error/actionError/contextChanged/replaceDialog.error。
+  for (const rawFallback of [
+    'errorText || error',
+    'actionErrorText || actionError',
+    'contextChangedText || contextChanged',
+    'replaceDialog.errorText || replaceDialog.error',
+  ]) {
+    assert.equal(wxml.includes(rawFallback), false, `复核模板不得绑定原始字符串兜底：${rawFallback}`);
+  }
+  for (const rawBinding of [
+    '{{error}}',
+    '{{actionError}}',
+    '{{contextChanged}}',
+    '{{replaceDialog.error}}',
+    'wx:if="{{error}}"',
+    'wx:if="{{actionError}}"',
+    'wx:if="{{contextChanged}}"',
+  ]) {
+    assert.equal(wxml.includes(rawBinding), false, `复核模板不得直接绑定原始错误字段：${rawBinding}`);
+  }
+  assert.ok(wxml.includes('wx:if="{{errorText}}"'));
+  assert.ok(wxml.includes('wx:if="{{actionErrorText}}"'));
+  assert.ok(wxml.includes('wx:if="{{contextChangedText}}"'));
+  assert.ok(wxml.includes('wx:if="{{replaceDialog.errorText}}"'));
+  assert.ok(wxml.includes('<view class="error-box">{{errorText}}</view>'));
+  assert.ok(wxml.includes('<view>{{contextChangedText}}</view>'));
+  assert.ok(wxml.includes('<view>{{actionErrorText}}</view>'));
+  assert.ok(wxml.includes('{{replaceDialog.errorText}}</view>'));
+  // 数据层原文仍由页面 JS 保留；展示字段只在 applyPatch / updateReplaceDialog 里派生。
+  assert.ok(js.includes("const { buildReviewView, errorDisplayText, ERROR_FALLBACK } = require('../../utils/review-view');"));
+  assert.ok(js.includes("next.errorText = next.error ? errorDisplayText(next.error, ERROR_FALLBACK.load) : '';"));
+  assert.ok(js.includes('next.actionErrorText = next.actionError'));
+  assert.ok(js.includes('ERROR_FALLBACK.action'));
+  assert.ok(js.includes('ERROR_FALLBACK.context'));
+  assert.ok(js.includes('ERROR_FALLBACK.replace'));
+  assert.equal(js.includes('businessCopy('), false, '页面不再用会得到空串的 businessCopy 直接派生错误展示');
   for (const handler of ['verifyPending', 'retryPending', 'dismissPending', 'reopenPending', 'releasePending', 'reconfirmContext', 'revokeItem', 'openReplace', 'openLineRecord', 'toggleLine', 'selectFilter', 'toggleEvents', 'submitReplace', 'closeReplace', 'replaceBarcodeChanged', 'replaceReasonChanged', 'retry']) {
     assert.ok(read('pages/review/index.js').includes(handler), `复核 JS 缺少处理函数 ${handler}`);
   }
@@ -805,4 +889,133 @@ test('S2 复核页：旧换包拒绝数据保持 R4 断言兼容，界面展示�
   assert.deepEqual(internalHits(toast.opts.title), [], 'toast 也不得含内部词');
   assert.equal(page.data.replaceDialog.show, false);
   assert.equal(server.state.writes.length, 0);
+});
+
+test('S2-FS-03 复核页：错误原文保留在数据层，派生展示为空时回落固定业务提示并可重试/清除，安全状态不变', async () => {
+  const server = createServer({ reviewMode: true });
+  const { page } = setupPage('pages/review/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(120);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.errorText, '');
+  assert.equal(page.data.actionErrorText, '');
+  assert.equal(page.data.contextChangedText, '');
+
+  page.applyPatch({ error: '幂等' });
+  assert.equal(page.data.error, '幂等', '数据层原文保持兼容（旧安全/调试断言）');
+  assert.equal(page.data.errorText, ERROR_FALLBACK.load, '仅被删词时界面使用固定加载提示');
+  assert.deepEqual(internalHits(page.data.errorText), []);
+
+  page.applyPatch({ actionError: '幂等 UUID 原文 服务端', error: '' });
+  assert.equal(page.data.actionError, '幂等 UUID 原文 服务端');
+  assert.equal(page.data.errorText, '');
+  assert.ok(page.data.actionErrorText.length > 0);
+  assert.deepEqual(internalHits(page.data.actionErrorText), []);
+  assert.equal(page.data.actionErrorText.includes('幂等'), false);
+  assert.equal(page.data.actionErrorText.includes('UUID'), false);
+
+  page.applyPatch({ actionError: 'SOME_UNKNOWN_ERROR_CODE' });
+  assert.equal(page.data.actionError, 'SOME_UNKNOWN_ERROR_CODE');
+  assert.equal(page.data.actionErrorText, ERROR_FALLBACK.action);
+
+  page.applyPatch({ contextChanged: '幂等' });
+  assert.equal(page.data.contextChanged, '幂等');
+  assert.equal(page.data.contextChangedText, ERROR_FALLBACK.context);
+  page.applyPatch({ contextChanged: '' });
+  assert.equal(page.data.contextChanged, '');
+  assert.equal(page.data.contextChangedText, '');
+
+  // 完整/部分匹配：数据层保留旧安全原文，展示字段仍是无内部词业务语。
+  page.applyPatch({ actionError: '该作业项属于旧作业次或其他作业次，不能挂到当前趟换包；请刷新清单后重试。' });
+  assert.match(page.data.actionError, /旧作业次|其他作业次/);
+  assert.equal(page.data.actionErrorText, '该记录属于旧趟或其他趟，不能挂到当前趟换包；请刷新本趟记录后重试。');
+  page.applyPatch({ error: '原待确认请求的请求编号、正文、原文、幂等 UUID 由服务端写入' });
+  assert.ok(page.data.errorText.length > 0);
+  assert.deepEqual(internalHits(page.data.errorText), []);
+
+  // 恢复为空：错误清除后派生字段同步清空，不显示残影。
+  page.applyPatch({ error: '', actionError: '', contextChanged: '' });
+  assert.equal(page.data.errorText, '');
+  assert.equal(page.data.actionErrorText, '');
+  assert.equal(page.data.contextChangedText, '');
+
+  // 换包弹窗：校验失败错误同样保留 error 原文，errorText 使用固定业务兜底；清空错误后同步清空。
+  page.updateReplaceDialog({ show: true, error: '幂等' });
+  assert.equal(page.data.replaceDialog.error, '幂等');
+  assert.equal(page.data.replaceDialog.errorText, ERROR_FALLBACK.replace);
+  assert.deepEqual(internalHits(page.data.replaceDialog.errorText), []);
+  page.updateReplaceDialog({ barcode: 'NEW-01', error: '' });
+  assert.equal(page.data.replaceDialog.errorText, '');
+  assert.equal(page.data.replaceDialog.barcode, 'NEW-01');
+
+  // 弹窗内清除按钮：清空条码与旧错误，保持旧换包草稿作废且不产生任何写请求。
+  page.updateReplaceDialog({ error: '幂等' });
+  page.clearReplaceBarcode();
+  assert.equal(page.data.replaceDialog.barcode, '');
+  assert.equal(page.data.replaceDialog.error, '');
+  assert.equal(page.data.replaceDialog.errorText, '');
+  assert.equal(page.data.replaceDialog.show, true, '清除条码不关闭弹窗');
+  assert.equal(server.state.writes.length, 0, '错误派生/清除条码不产生写请求');
+  assert.equal(typeof page.retry, 'function');
+});
+
+test('S2-FS-03 复核页：非 errorText 路径的原始提示（解除上一笔被阻止）也走固定兜底，toast/界面不回显被删词', async () => {
+  const pendingRelease = require('../utils/pending-release');
+  const original = pendingRelease.reconcilePendingForReconfirm;
+  const server = createServer({ reviewMode: true });
+  const { env, page } = setupPage('pages/review/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(120);
+  pendingRelease.reconcilePendingForReconfirm = async () => ({
+    cleared: false,
+    blocked: true,
+    message: '幂等',
+  });
+  try {
+    await page.reconfirmContext();
+  } finally {
+    pendingRelease.reconcilePendingForReconfirm = original;
+  }
+  assert.equal(page.data.actionError, '幂等', '数据层保留原始提示');
+  assert.equal(page.data.actionErrorText, ERROR_FALLBACK.action, '界面派生使用固定可操作提示');
+  assert.deepEqual(internalHits(page.data.actionErrorText), []);
+  const toast = env.calls.filter((call) => call.kind === 'toast').pop();
+  assert.ok(toast, '应提示用户');
+  assert.equal(toast.opts.title, ERROR_FALLBACK.action, 'toast 也不回显被删词/空串');
+  assert.equal(String(toast.opts.title).includes('幂等'), false);
+  assert.equal(server.state.writes.length, 0);
+});
+
+test('S2-FS-04 复核热区：错误重试/本行记录/筛选/行头/事件头/弹窗清除为真实 ≥44px 盒，文字不再直接绑定点击', () => {
+  const wxml = read('pages/review/index.wxml');
+  const wxss = read('pages/review/index.wxss');
+  const appCss = read('app.wxss');
+  // 不得在 <text> 上直接绑定点击（原生 text 不保证 min-height/盒模型，旧量测仅 24px）。
+  assert.equal(/<text[^>]*\bbind(?:tap|:click)=/.test(wxml), false, '复核页不得用 <text> 直接绑定点击');
+  assert.ok(wxml.includes('<view class="rv-banner-retry" bindtap="retry">重试</view>'));
+  assert.ok(wxml.includes('class="rv-filter {{item.active'));
+  assert.ok(wxml.includes('<view class="rv-line-head" data-key="{{item.key}}" bindtap="toggleLine">'));
+  assert.ok(wxml.includes('<view class="rv-link" data-line-id="{{item.lineId}}" bindtap="openLineRecord">查看本行记录</view>'));
+  assert.ok(wxml.includes('<view class="rv-events-head" bindtap="toggleEvents">'));
+  assert.ok(wxml.includes('class="rv-field-clear"'));
+  assert.ok(wxml.includes('catchtap="clearReplaceBarcode"'));
+  // 整行头已可点且行头 >44，不把其内部 .rv-expand 另算；它本身不单独绑定点击。
+  assert.equal(/class="rv-expand"[^>]*bind/.test(wxml), false);
+  function block(selector) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(escaped + '\\s*\\{([^}]*)\\}').exec(wxss);
+    assert.ok(match, `缺少样式块 ${selector}`);
+    return match[1];
+  }
+  for (const selector of ['.rv-filter', '.rv-line-head', '.rv-events-head', '.rv-link', '.rv-banner-retry', '.rv-field-clear']) {
+    assert.ok(block(selector).includes('min-height: var(--touch-target)'), `${selector} 应声明 44 高最小盒`);
+  }
+  for (const selector of ['.rv-link', '.rv-banner-retry', '.rv-field-clear']) {
+    assert.ok(block(selector).includes('min-width: var(--touch-target)'), `${selector} 应声明 44 宽最小盒`);
+  }
+  assert.ok(block('.rv-banner-retry').includes('display: flex'));
+  assert.ok(block('.rv-field-clear').includes('display: flex'));
+  assert.ok(block('.rv-link').includes('display: inline-flex'));
+  // Vant 小号按钮/plain/block 全部走全局 44 高 token（不再有 <44 的小按钮）。
+  assert.ok(appCss.includes('--touch-target: 44px;'));
+  assert.ok(appCss.includes('--control-height: 44px;'));
+  assert.ok(appCss.includes('--button-small-height: var(--control-height);'));
 });

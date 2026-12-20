@@ -10,10 +10,7 @@
 const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
 
 const STOCK_VIEW = {
-  snapshotPageSize: 100,
-  labelPageSize: 200,
-  maxSnapshotPages: 80,
-  maxLabelPages: 40,
+  maxRowsPerLayer: 200,
   tabs: [
     { value: 'inventory', label: '实际库存' },
     { value: 'catalog', label: '条码资料' },
@@ -363,12 +360,29 @@ function groupDisplay(group, index) {
   };
 }
 
-/** 列表页头与两层服务端汇总（summary 原样取服务端口径，不在前端相加）。 */
+/**
+ * 列表页头与两层服务端汇总（summary 原样取服务端口径，不在前端相加）。
+ * 只有完整快照才允许投影：不完整时返回 blocked（不显示部分行、0 或“已显示”式完整结论）。
+ */
 function buildOverview(input) {
   const groups = (input && input.groups) || [];
   const complete = Boolean(input && input.complete);
   const aggregateSummary = (input && input.aggregateSummary) || {};
   const bucketSummary = (input && input.bucketSummary) || {};
+  if (!complete) {
+    return {
+      blocked: true,
+      countText: '',
+      fullCountText: '',
+      groups: [],
+      warehouseCount: 0,
+      summary: {
+        aggregate: { packagesText: '—', weightText: '—', productCountText: '—' },
+        buckets: { piecesText: '—', weightText: '—', productCountText: '—' },
+        asOfText: formatDateTime(input && input.asOf),
+      },
+    };
+  }
   const warehouseSet = [];
   groups.forEach((group) => {
     groupWarehouses(group).forEach((name) => {
@@ -386,7 +400,8 @@ function buildOverview(input) {
     productCountText: `${toCount(bucketSummary.productCount)} 个商品`,
   };
   return {
-    countText: `${complete ? '' : '已显示 '}${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
+    blocked: false,
+    countText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
     fullCountText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
     groups: groups.map((group, index) => groupDisplay(group, index)),
     warehouseCount: warehouseSet.length,
@@ -423,14 +438,24 @@ function buildReconciliation(input) {
   };
 }
 
-function classifyGroups(groups, filter) {
+/**
+ * 归并当前范围两层行。
+ * - 未提供 knownKeySet：全部按本地规则分类（known / other / unknown）；
+ * - 提供服务端同快照已知匹配行的 key 集合：这些行不再重复计入 other/unknown，
+ *   其余行即使本地规则命中（例如多词输入）也仅按“是否资料不足”分入 unknown/other，
+ *   确保 已知匹配(同快照) + 已知不匹配 + 资料不足 = 当前快照按件重合计，不重不漏。
+ */
+function classifyGroups(groups, filter, knownKeySet) {
   const known = [];
   const other = [];
   const unknown = [];
   const aggregateRows = [];
+  const serverOverride = knownKeySet instanceof Set;
   (groups || []).forEach((group) => {
     (group.bucketRows || []).forEach((row) => {
-      const state = classifyBucketRow(row, filter);
+      if (serverOverride && knownKeySet.has(stockRowKey(row, 'bucket'))) return;
+      let state = classifyBucketRow(row, filter);
+      if (serverOverride && state === 'known') state = 'other';
       if (state === 'known') known.push(row);
       else if (state === 'other') other.push(row);
       else unknown.push(row);
@@ -640,11 +665,13 @@ function buildLabelResult(input) {
   const groups = (input && input.groups) || [];
   const filter = normalizeFilter(input && input.filter);
   const overrideKnown = input && input.knownRows;
+  const override = Array.isArray(overrideKnown) ? overrideKnown : null;
   const bucketSummary = (input && input.bucketSummary) || null;
   const aggregateSummary = (input && input.aggregateSummary) || null;
 
-  const classified = classifyGroups(groups, filter);
-  const knownRows = Array.isArray(overrideKnown) ? overrideKnown : classified.known;
+  const knownKeySet = override ? new Set(override.map((row) => stockRowKey(row, 'bucket'))) : null;
+  const classified = classifyGroups(groups, filter, knownKeySet);
+  const knownRows = override || classified.known;
   const knownSummary = input && input.knownSummary;
   const known =
     knownSummary && typeof knownSummary.pieces === 'number'
@@ -652,7 +679,11 @@ function buildLabelResult(input) {
       : sumRows(knownRows);
   const other = sumRows(classified.other);
   const unknown = sumRows(classified.unknown);
-  const classifiedTotal = sumRows(classified.known.concat(classified.other, classified.unknown));
+  const allBucketRows = [];
+  groups.forEach((group) => {
+    (group.bucketRows || []).forEach((row) => allBucketRows.push(row));
+  });
+  const classifiedTotal = sumRows(allBucketRows);
 
   const groupIndexByKey = new Map();
   groups.forEach((group, index) => groupIndexByKey.set(group.rawKey || groupRawKey(group.ownerCode, group.productCode), index));

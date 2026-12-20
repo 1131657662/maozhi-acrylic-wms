@@ -1,11 +1,11 @@
 const api = require('../../utils/api');
-const { REQUEST } = require('../../utils/constants');
 const { createAppError, errorText, isCancelled } = require('../../utils/errors');
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const { presentStockLayers } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
+const stockSnapshot = require('../../utils/stock-snapshot');
 const stockView = require('../../utils/stock-view');
 const {
   initialCatalogState,
@@ -18,12 +18,14 @@ function datasetOf(event) {
   return event && event.currentTarget && event.currentTarget.dataset ? event.currentTarget.dataset : {};
 }
 
+const SNAPSHOT_TEXT = stockSnapshot.SNAPSHOT_TEXT;
+
 Page(
   Object.assign(
     {
       data: Object.assign(
         {
-          // 既有双层字段（保留兼容：分列展示、服务端口径摘要；新视图在同一份返回上投影）
+          // 既有双层字段（保留兼容：分列展示、服务端口径摘要；同一份一致快照投影）
           filtersOpen: false,
           warehouse: '',
           product: '',
@@ -45,12 +47,12 @@ Page(
           loadingMore: false,
           error: '',
           hasMore: false,
-          aggregateSummaryPackagesText: '0 包',
-          aggregateSummaryWeightText: '0.0000 吨',
-          aggregateSummaryProductCountText: '0 个商品',
-          bucketSummaryPiecesText: '0 件',
-          bucketSummaryWeightText: '0.0000 吨',
-          bucketSummaryProductCountText: '0 个商品',
+          aggregateSummaryPackagesText: '—',
+          aggregateSummaryWeightText: '—',
+          aggregateSummaryProductCountText: '—',
+          bucketSummaryPiecesText: '—',
+          bucketSummaryWeightText: '—',
+          bucketSummaryProductCountText: '—',
           asOfText: '—',
           ownerHasMore: false,
           ownerLoadingMore: false,
@@ -68,22 +70,28 @@ Page(
           filterButtonText: '筛选',
           appliedFilterText: '',
 
-          // 商品卡与两层服务端汇总
+          // 商品卡与两层服务端汇总（仅完整同快照才显示）
           view: 'list',
           groups: [],
-          groupCountText: '0 项商品 · 0 个仓库',
+          groupCountText: '—',
           listHasRows: false,
-          overviewAggregatePackagesText: '0 包',
-          overviewAggregateWeightText: '0.0000 吨',
-          overviewAggregateProductCountText: '0 个商品',
-          overviewBucketPiecesText: '0 件',
-          overviewBucketWeightText: '0.0000 吨',
-          overviewBucketProductCountText: '0 个商品',
+          overviewAggregatePackagesText: '—',
+          overviewAggregateWeightText: '—',
+          overviewAggregateProductCountText: '—',
+          overviewBucketPiecesText: '—',
+          overviewBucketWeightText: '—',
+          overviewBucketProductCountText: '—',
           overviewAsOfText: '—',
+          snapshotReady: false,
           snapshotComplete: false,
+          snapshotVersion: '',
+          snapshotBlocked: false,
+          snapshotBlockedKind: '',
+          snapshotBlockedTitle: '',
+          snapshotBlockedText: '',
           clearableEmpty: false,
 
-          // 商品库存明细（页内）
+          // 商品库存明细（页内，独立窄查询快照）
           detail: null,
           detailLoading: false,
           detailError: '',
@@ -116,14 +124,11 @@ Page(
         this._ownerLoaded = 0;
         this._ownerHasMore = false;
         this._warehouseRequested = false;
-        this._raw = { aggregate: [], buckets: [] };
         this._groups = [];
-        this._summary = null;
         this._snapshot = null;
-        this._snapshotScope = '';
-        this._snapshotPromise = null;
-        this._snapshotLoadingScope = '';
-        this._snapshotSeq = 0;
+        this._snapshotKey = '';
+        this._detailSnapshot = null;
+        this._detailSeq = 0;
         this._labelSeq = 0;
         this._labelResultKey = '';
         this._detailSelection = null;
@@ -142,8 +147,10 @@ Page(
           return;
         }
         if (this.data.view === 'detail') {
+          this._detailSeq += 1;
           this._detailSelection = null;
           this._detailGroup = null;
+          this._detailSnapshot = null;
           this._expandedBatch = {};
           this.setData({
             view: 'list',
@@ -153,13 +160,11 @@ Page(
             detailCheckOpen: false,
           });
         }
-        this.prefetchOwners();
-        this.prefetchWarehouses();
-        this.load(true);
+        this.load();
       },
 
       onUnload() {
-        this._snapshotSeq += 1;
+        this._detailSeq += 1;
         this._labelSeq += 1;
         if (this.gate) this.gate.invalidate();
         invalidateCatalog(this, 'cat');
@@ -174,8 +179,10 @@ Page(
           return;
         }
         if (this.data.view === 'detail') {
+          this._detailSeq += 1;
           this._detailSelection = null;
           this._detailGroup = null;
+          this._detailSnapshot = null;
           this._expandedBatch = {};
           this.setData({
             view: 'list',
@@ -185,12 +192,11 @@ Page(
             detailCheckOpen: false,
           });
         }
-        this.load(true);
+        this.load();
       },
 
       onReachBottom() {
-        if (this.data.tab !== 'inventory' || this.data.view !== 'list') return;
-        if (this.data.hasMore && !this.data.loading && !this.data.loadingMore) this.load(false);
+        // 一致快照一次返回完整范围，不再触底翻页拼接。
       },
 
       // -----------------------------------------------------------------------
@@ -198,6 +204,9 @@ Page(
       // -----------------------------------------------------------------------
       applyOwnerOptions(rows) {
         const ownerOptions = mergeOwnerOptions(this.data.ownerOptions, rows);
+        if (!this._ownerDirectoryRequested) {
+          this._ownerLoaded = Math.max(this._ownerLoaded || 0, ownerOptions.length);
+        }
         const names = ['全部货主'].concat(ownerNames(ownerOptions));
         let ownerIndex = 0;
         let ownerDisplayName = '全部货主';
@@ -318,8 +327,14 @@ Page(
         if (changed) this.applyWarehouseOptions(names);
       },
 
+      /** 仅在整页快照被拒绝（无行可推导候选）时补拉货主/仓库筛选候选，供缩小范围；常规列表不调用旧库存接口。 */
+      ensureFilterDirectories() {
+        this.prefetchOwners();
+        this.prefetchWarehouses();
+      },
+
       // -----------------------------------------------------------------------
-      // 筛选与搜索（关键字/货主/仓库；两层同一筛选同时重查）
+      // 筛选与搜索（关键字/货主/仓库/商品同一筛选，一致快照单请求重查）
       // -----------------------------------------------------------------------
       filterLabelWith(values) {
         const count = [values.ownerCode, values.warehouse, values.product, values.keyword].filter(
@@ -372,6 +387,10 @@ Page(
         this.setData({ filtersOpen: !this.data.filtersOpen });
       },
 
+      openFilterPanel() {
+        this.setData({ filtersOpen: true });
+      },
+
       warehouseChanged(event) {
         const value = String(eventValue(event) || '');
         const options = this.data.warehouseOptions || [];
@@ -406,7 +425,7 @@ Page(
           ownerDisplayName: option ? option.name : '全部货主',
         });
         this.updateFilterMeta({ ownerCode });
-        this.load(true);
+        this.load();
       },
 
       warehousePicked(event) {
@@ -420,25 +439,25 @@ Page(
           filtersOpen: false,
         });
         this.updateFilterMeta({ warehouse });
-        this.load(true);
+        this.load();
       },
 
       applyFilters() {
         this.setData({ filtersOpen: false });
         this.updateFilterMeta();
-        this.load(true);
+        this.load();
       },
 
       searchNow() {
         this._labelResultKey = '';
-        this.load(true);
+        this.load();
       },
 
       clearSearch() {
         this.setData({ keyword: '' });
         this.updateFilterMeta({ keyword: '' });
         this._labelResultKey = '';
-        this.load(true);
+        this.load();
       },
 
       resetFilters() {
@@ -455,7 +474,7 @@ Page(
           filtersOpen: false,
         });
         this.updateFilterMeta();
-        this.load(true);
+        this.load();
       },
 
       clearAllFilters() {
@@ -475,17 +494,9 @@ Page(
         this.switchTab({ currentTarget: { dataset: { tab: 'catalog' } } });
       },
 
-      buildQuery(page) {
-        return {
-          page,
-          pageSize: REQUEST.stockPageSize,
-          owner: this.data.ownerCode,
-          warehouse: String(this.data.warehouse || '').trim(),
-          product: String(this.data.product || '').trim(),
-          keyword: String(this.data.keyword || '').trim(),
-        };
-      },
-
+      // -----------------------------------------------------------------------
+      // 一致快照：列表 / 明细窄查询 / 按标签找货统一单请求（GET /miniapp/stock/snapshot）
+      // -----------------------------------------------------------------------
       scopeKey() {
         return JSON.stringify([
           stockView.plainText(this.data.ownerCode),
@@ -495,102 +506,318 @@ Page(
         ]);
       },
 
-      // -----------------------------------------------------------------------
-      // 双层库存列表加载（两层同一筛选、各自分页/汇总，不混层相加）
-      // -----------------------------------------------------------------------
-      async load(reset) {
-        if (!this.gate) this.gate = createRequestGate();
-        const page = reset ? 1 : this.data.page || 1;
-        if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
-        const ticket = this.gate.begin();
-        if (reset) {
-          this._raw = { aggregate: [], buckets: [] };
-          this._snapshot = null;
-          this._snapshotScope = '';
-          this._snapshotPromise = null;
-          this._snapshotLoadingScope = '';
-          this._snapshotSeq += 1;
-          this._labelSeq += 1;
-          this._labelResultKey = '';
-          this.setData({
-            loading: true,
-            loadingMore: false,
-            error: '',
-            labelResult: null,
-            labelError: '',
-            labelLoading: false,
-          });
-        } else {
-          this.setData({ loadingMore: true, error: '' });
+      labelKey() {
+        const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
+        return JSON.stringify([this.scopeKey(), filter.batch, filter.kg]);
+      },
+
+      snapshotParams(selection) {
+        const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
+        const active = stockView.filterActive(filter);
+        const invalid = active && stockView.filterInvalid(filter);
+        const input = {
+          owner: stockView.plainText(this.data.ownerCode),
+          warehouse: stockView.plainText(this.data.warehouse),
+          product: stockView.plainText(this.data.product),
+          keyword: stockView.plainText(this.data.keyword),
+        };
+        if (selection && selection.ownerCode) input.ownerCode = stockView.plainText(selection.ownerCode);
+        if (selection && selection.productCode) input.productCode = stockView.plainText(selection.productCode);
+        if (selection && selection.warehouseCode) input.warehouseCode = stockView.plainText(selection.warehouseCode);
+        // 标签参数只用于列表级标签找货（服务端同快照 labelMatch）；明细窄查询由同快照行本地分类。
+        if (active && !invalid && !selection) {
+          const label = stockView.serverLabelText(filter.batch);
+          if (label) input.label = label;
+          const grams = stockView.parseWeightKg(filter.kg);
+          if (grams !== null) input.pieceWeightGrams = grams;
         }
-        try {
-          const result = await api.listMiniappStock(this.buildQuery(page), { taskKey: 'stock-list' });
-          if (!this.gate.isCurrent(ticket)) return;
-          if (!stockView.isLayersResponse(result)) {
-            throw createAppError('INVALID_RESPONSE', '库存读取异常，请重试');
-          }
-          const view = presentStockLayers(result);
-          // 兼容字段由共享 present 投影；其中旧来源说明的内部用词不进入页面展示（新界面只渲染 stock-view 投影）
-          view.aggregate.items.forEach((item) => {
-            item.sourceLabel = '按包/吨库存';
-          });
-          view.buckets.items.forEach((item) => {
-            item.sourceLabel = '按件重库存';
-          });
-          const mergeLayer = (source, incoming) => {
-            const seen = new Set();
-            return source.concat(incoming).filter((item) => {
-              if (!item || seen.has(item.key)) return false;
-              seen.add(item.key);
-              return true;
-            });
-          };
-          const prevAggregate = reset ? [] : this.data.aggregateItems || [];
-          const prevBuckets = reset ? [] : this.data.bucketItems || [];
-          const aggregateItems = mergeLayer(prevAggregate, view.aggregate.items);
-          const bucketItems = mergeLayer(prevBuckets, view.buckets.items);
-          const added =
-            aggregateItems.length - prevAggregate.length + (bucketItems.length - prevBuckets.length);
-          const hasMore =
-            added > 0 &&
-            (aggregateItems.length < view.aggregate.total || bucketItems.length < view.buckets.total);
-          stockView.appendUniqueRows(this._raw.aggregate, result.aggregate.items, 'aggregate');
-          stockView.appendUniqueRows(this._raw.buckets, result.buckets.items, 'bucket');
-          this._summary = {
-            asOf: result.asOf,
-            aggregate: result.aggregate.summary,
-            buckets: result.buckets.summary,
-          };
-          this.applyOwnerOptions(result.aggregate.items.concat(result.buckets.items));
-          this.setData({
-            aggregateItems,
-            bucketItems,
-            aggregateTotal: view.aggregate.total,
-            bucketTotal: view.buckets.total,
-            aggregateCount: aggregateItems.length,
-            bucketCount: bucketItems.length,
-            page: page + 1,
-            hasMore,
-            aggregateSummaryPackagesText: view.aggregate.summaryPackagesText,
-            aggregateSummaryWeightText: view.aggregate.summaryWeightText,
-            aggregateSummaryProductCountText: view.aggregate.summaryProductCountText,
-            bucketSummaryPiecesText: view.buckets.summaryPiecesText,
-            bucketSummaryWeightText: view.buckets.summaryWeightText,
-            bucketSummaryProductCountText: view.buckets.summaryProductCountText,
-            asOfText: view.asOfText,
+        return stockSnapshot.buildSnapshotQuery(input);
+      },
+
+      async requestSnapshot(params, taskKey) {
+        if (typeof api.getMiniappStockSnapshot !== 'function') {
+          throw createAppError('INVALID_RESPONSE', '库存读取异常，请重试');
+        }
+        return api.getMiniappStockSnapshot(params, { taskKey });
+      },
+
+      neutralListData() {
+        return {
+          groups: [],
+          groupCountText: '—',
+          listHasRows: false,
+          overviewAggregatePackagesText: '—',
+          overviewAggregateWeightText: '—',
+          overviewAggregateProductCountText: '—',
+          overviewBucketPiecesText: '—',
+          overviewBucketWeightText: '—',
+          overviewBucketProductCountText: '—',
+          overviewAsOfText: '—',
+          aggregateItems: [],
+          bucketItems: [],
+          aggregateTotal: 0,
+          bucketTotal: 0,
+          aggregateCount: 0,
+          bucketCount: 0,
+          page: 1,
+          hasMore: false,
+          aggregateSummaryPackagesText: '—',
+          aggregateSummaryWeightText: '—',
+          aggregateSummaryProductCountText: '—',
+          bucketSummaryPiecesText: '—',
+          bucketSummaryWeightText: '—',
+          bucketSummaryProductCountText: '—',
+          asOfText: '—',
+          snapshotReady: false,
+          snapshotComplete: false,
+          snapshotVersion: '',
+          snapshotBlocked: false,
+          snapshotBlockedKind: '',
+          snapshotBlockedTitle: '',
+          snapshotBlockedText: '',
+        };
+      },
+
+      /** 由同一份已校验完整的快照投影商品卡、两层汇总与兼容字段。 */
+      buildListPatch(snapshot) {
+        this._snapshot = snapshot;
+        this._snapshotKey = this.labelKey();
+        const groups = stockView.buildGroups(snapshot.aggregate.items, snapshot.buckets.items);
+        this._groups = groups;
+        const overview = stockView.buildOverview({
+          groups,
+          complete: true,
+          aggregateSummary: snapshot.aggregate.summary,
+          bucketSummary: snapshot.buckets.summary,
+          asOf: snapshot.asOf,
+        });
+        const compat = presentStockLayers({
+          asOf: snapshot.asOf,
+          aggregate: {
+            items: snapshot.aggregate.items,
+            total: snapshot.aggregate.total,
+            summary: snapshot.aggregate.summary,
+          },
+          buckets: {
+            items: snapshot.buckets.items,
+            total: snapshot.buckets.total,
+            summary: snapshot.buckets.summary,
+          },
+        });
+        compat.aggregate.items.forEach((item) => {
+          item.sourceLabel = '按包/吨库存';
+        });
+        compat.buckets.items.forEach((item) => {
+          item.sourceLabel = '按件重库存';
+        });
+        return {
+          groups: overview.groups,
+          groupCountText: overview.countText,
+          listHasRows: overview.groups.length > 0,
+          overviewAggregatePackagesText: overview.summary.aggregate.packagesText,
+          overviewAggregateWeightText: overview.summary.aggregate.weightText,
+          overviewAggregateProductCountText: overview.summary.aggregate.productCountText,
+          overviewBucketPiecesText: overview.summary.buckets.piecesText,
+          overviewBucketWeightText: overview.summary.buckets.weightText,
+          overviewBucketProductCountText: overview.summary.buckets.productCountText,
+          overviewAsOfText: overview.summary.asOfText,
+          aggregateItems: compat.aggregate.items,
+          bucketItems: compat.buckets.items,
+          aggregateTotal: snapshot.aggregate.total,
+          bucketTotal: snapshot.buckets.total,
+          aggregateCount: snapshot.aggregate.items.length,
+          bucketCount: snapshot.buckets.items.length,
+          page: 1,
+          hasMore: false,
+          aggregateSummaryPackagesText: compat.aggregate.summaryPackagesText,
+          aggregateSummaryWeightText: compat.aggregate.summaryWeightText,
+          aggregateSummaryProductCountText: compat.aggregate.summaryProductCountText,
+          bucketSummaryPiecesText: compat.buckets.summaryPiecesText,
+          bucketSummaryWeightText: compat.buckets.summaryWeightText,
+          bucketSummaryProductCountText: compat.buckets.summaryProductCountText,
+          asOfText: compat.asOfText,
+          loading: false,
+          loadingMore: false,
+          error: '',
+          snapshotReady: true,
+          snapshotComplete: true,
+          snapshotVersion: snapshot.snapshotVersion,
+          snapshotBlocked: false,
+          snapshotBlockedKind: '',
+          snapshotBlockedTitle: '',
+          snapshotBlockedText: '',
+        };
+      },
+
+      applySnapshotBlocked(checked) {
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        const incomplete = checked.kind === 'incomplete';
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
             loading: false,
             loadingMore: false,
             error: '',
-          });
-          this.mergeWarehouseNames(this._raw.aggregate, this._raw.buckets);
-          this.refreshListView();
+            labelLoading: false,
+            labelError: '',
+            labelResult: null,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            snapshotBlocked: true,
+            snapshotBlockedKind: incomplete ? 'incomplete' : 'invalid',
+            snapshotBlockedTitle: incomplete ? SNAPSHOT_TEXT.blockedTitle : SNAPSHOT_TEXT.invalidTitle,
+            snapshotBlockedText: incomplete ? SNAPSHOT_TEXT.blockedText : SNAPSHOT_TEXT.invalidText,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+        this.ensureFilterDirectories();
+      },
+
+      applyListFailure(message) {
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: false,
+            loadingMore: false,
+            error: message,
+            labelLoading: false,
+            labelError: '',
+            labelResult: null,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+        wx.showToast({ title: message, icon: 'none' });
+      },
+
+      applyLabelFailure(message) {
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        this._labelResultKey = '';
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: false,
+            loadingMore: false,
+            error: '',
+            labelLoading: false,
+            labelError: message,
+            labelResult: null,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+      },
+
+      applyLabelBlocked(checked) {
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        this._labelResultKey = '';
+        const incomplete = checked.kind === 'incomplete';
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: false,
+            loadingMore: false,
+            error: '',
+            labelLoading: false,
+            labelResult: null,
+            labelError: incomplete ? SNAPSHOT_TEXT.labelBlockedText : SNAPSHOT_TEXT.labelInvalidText,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+        this.ensureFilterDirectories();
+      },
+
+      applyLabelProblem(problem) {
+        this._labelResultKey = '';
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: false,
+            loadingMore: false,
+            error: '',
+            labelLoading: false,
+            labelResult: null,
+            labelError: problem.message,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+      },
+
+      // 列表加载：单请求一致快照；不完整/超限/失败明确拒绝展示，可刷新或缩小范围。
+      async load() {
+        if (!this.gate) this.gate = createRequestGate();
+        const ticket = this.gate.begin();
+        this._labelSeq += 1;
+        this._labelResultKey = '';
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: true,
+            loadingMore: false,
+            error: '',
+            labelLoading: false,
+            labelError: '',
+            labelResult: null,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
+        try {
+          const result = await this.requestSnapshot(this.snapshotParams(), 'stock-snapshot');
+          if (!this.gate.isCurrent(ticket)) return;
+          const checked = stockSnapshot.validateSnapshot(result);
+          const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
+          const labelRequested = stockView.filterActive(filter) && !stockView.filterInvalid(filter);
+          if (!checked.ok) {
+            if (labelRequested) this.applyLabelBlocked(checked);
+            else this.applySnapshotBlocked(checked);
+            return;
+          }
+          const snapshot = checked.snapshot;
+          const patch = this.buildListPatch(snapshot);
+          this.setData(patch);
+          this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
+          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
+          if (labelRequested) {
+            if (checked.labelProblem) {
+              this.applyLabelProblem(checked.labelProblem);
+            } else {
+              const labelResult = this.buildSnapshotLabelResult(snapshot, filter);
+              this._labelResultKey = this.labelKey();
+              this.setData({
+                labelResult,
+                labelError: '',
+                labelLoading: false,
+                labelUnknownOpen: false,
+                labelCheckOpen: false,
+              });
+            }
+          } else {
+            this.setData({ labelResult: null, labelError: '', labelLoading: false });
+          }
           this.updateFilterMeta();
-          if (this.data.labelActive && !this.data.labelInvalid) this.runLabelSearch();
         } catch (error) {
           if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
           const message = errorText(error);
-          this.setData({ error: message, loading: false, loadingMore: false });
-          wx.showToast({ title: message, icon: 'none' });
+          const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
+          if (stockView.filterActive(filter) && !stockView.filterInvalid(filter)) {
+            this.applyLabelFailure(message);
+          } else {
+            this.applyListFailure(message);
+          }
         } finally {
           if (this.gate.isCurrent(ticket) && typeof wx.stopPullDownRefresh === 'function') {
             wx.stopPullDownRefresh();
@@ -599,129 +826,24 @@ Page(
       },
 
       retry() {
-        this.load(true);
+        this._labelResultKey = '';
+        this.load();
       },
 
       loadMore() {
-        if (!this.data.hasMore || this.data.loading || this.data.loadingMore) return;
-        this.load(false);
-      },
-
-      // -----------------------------------------------------------------------
-      // 全量快照：按标签找货 / 打开商品明细时，翻页拉完当前筛选的两层（pageSize 100，按 total 判断）
-      // -----------------------------------------------------------------------
-      ensureSnapshot() {
-        const scopeKey = this.scopeKey();
-        if (this._snapshot && this._snapshotScope === scopeKey) {
-          return Promise.resolve(this._snapshot);
-        }
-        if (this._snapshotPromise && this._snapshotLoadingScope === scopeKey) {
-          return this._snapshotPromise;
-        }
-        const seq = ++this._snapshotSeq;
-        const base = this.buildQuery(1);
-        const self = this;
-        const promise = (async () => {
-          const aggregateRows = [];
-          const bucketRows = [];
-          let totalA = 0;
-          let totalB = 0;
-          let summaryA = {};
-          let summaryB = {};
-          let asOf = '';
-          let complete = false;
-          for (let page = 1; page <= stockView.STOCK_VIEW.maxSnapshotPages; page += 1) {
-            const result = await api.listMiniappStock(
-              Object.assign({}, base, { page, pageSize: stockView.STOCK_VIEW.snapshotPageSize }),
-              { taskKey: 'stock-snapshot' },
-            );
-            if (!stockView.isLayersResponse(result)) {
-              throw createAppError('INVALID_RESPONSE', '库存读取异常，请重试');
-            }
-            asOf = result.asOf;
-            totalA = result.aggregate.total;
-            totalB = result.buckets.total;
-            summaryA = result.aggregate.summary;
-            summaryB = result.buckets.summary;
-            stockView.appendUniqueRows(aggregateRows, result.aggregate.items, 'aggregate');
-            stockView.appendUniqueRows(bucketRows, result.buckets.items, 'bucket');
-            if (aggregateRows.length >= totalA && bucketRows.length >= totalB) {
-              complete = true;
-              break;
-            }
-            if (result.aggregate.items.length === 0 && result.buckets.items.length === 0) break;
-          }
-          if (seq !== self._snapshotSeq) {
-            throw createAppError('REQUEST_CANCELLED', '请求已取消');
-          }
-          const snapshot = {
-            scopeKey,
-            rows: { aggregate: aggregateRows, buckets: bucketRows },
-            complete,
-            summaryObj: { asOf, aggregate: summaryA, buckets: summaryB },
-            totals: { aggregate: totalA, buckets: totalB },
-          };
-          if (seq === self._snapshotSeq) {
-            self._snapshot = snapshot;
-            self._snapshotScope = scopeKey;
-          }
-          return snapshot;
-        })();
-        this._snapshotPromise = promise;
-        this._snapshotLoadingScope = scopeKey;
-        const clear = () => {
-          if (this._snapshotPromise === promise) {
-            this._snapshotPromise = null;
-            this._snapshotLoadingScope = '';
-          }
-        };
-        promise.then(clear, clear);
-        return promise;
+        // 兼容旧调用：一致快照不提供逐页追加。
       },
 
       refreshListView() {
-        const scopeKey = this.scopeKey();
-        let rows = this._raw || { aggregate: [], buckets: [] };
-        const loadedComplete =
-          this.data.aggregateCount >= this.data.aggregateTotal &&
-          this.data.bucketCount >= this.data.bucketTotal &&
-          (this.data.aggregateTotal > 0 || this.data.bucketTotal > 0 || this.data.aggregateCount === 0);
-        let complete = loadedComplete;
-        let summary = this._summary || { asOf: '', aggregate: {}, buckets: {} };
-        if (this._snapshot && this._snapshotScope === scopeKey) {
-          rows = this._snapshot.rows;
-          complete = Boolean(this._snapshot.complete) || loadedComplete;
-          summary = this._snapshot.summaryObj || summary;
-        }
-        const groups = stockView.buildGroups(rows.aggregate, rows.buckets);
-        this._groups = groups;
-        const overview = stockView.buildOverview({
-          groups,
-          complete,
-          aggregateSummary: summary.aggregate || {},
-          bucketSummary: summary.buckets || {},
-          asOf: summary.asOf,
-        });
-        const data = {
-          groups: overview.groups,
-          groupCountText: overview.countText,
-          listHasRows: groups.length > 0,
-          overviewAggregatePackagesText: overview.summary.aggregate.packagesText,
-          overviewAggregateWeightText: overview.summary.aggregate.weightText,
-          overviewAggregateProductCountText: overview.summary.aggregate.productCountText,
-          overviewBucketPiecesText: overview.summary.buckets.piecesText,
-          overviewBucketWeightText: overview.summary.buckets.weightText,
-          overviewBucketProductCountText: overview.summary.buckets.productCountText,
-          overviewAsOfText: overview.summary.asOfText,
-          snapshotComplete: complete,
-          clearableEmpty: Boolean(this.hasActiveConditions()),
-        };
-        if (complete) data.hasMore = false;
-        this.setData(data);
+        const snapshot = this._snapshot;
+        if (!snapshot) return;
+        const patch = this.buildListPatch(snapshot);
+        this.setData(patch);
+        this.updateFilterMeta();
       },
 
       // -----------------------------------------------------------------------
-      // 商品库存明细（页内视图；只读）
+      // 商品库存明细（页内视图；只读）：按该货主/商品 + 当前仓库/关键字窄查询一致快照
       // -----------------------------------------------------------------------
       openGroup(event) {
         const dataset = datasetOf(event);
@@ -732,6 +854,7 @@ Page(
         this._detailSelection = { ownerCode: group.ownerCode, productCode: group.productCode };
         this._expandedBatch = {};
         this._detailGroup = null;
+        this._detailSnapshot = null;
         this.setData({
           view: 'detail',
           detail: null,
@@ -746,9 +869,17 @@ Page(
       async loadDetail() {
         const selection = this._detailSelection;
         if (!selection) return;
-        this.setData({ detailLoading: true, detailError: '' });
+        if (!this.gate) this.gate = createRequestGate();
+        const ticket = this.gate.begin();
+        const seq = ++this._detailSeq;
+        this.setData({ detailLoading: true, detailError: '', detail: null });
         try {
-          const snapshot = await this.ensureSnapshot();
+          const params = this.snapshotParams({
+            ownerCode: selection.ownerCode,
+            productCode: selection.productCode,
+          });
+          const result = await this.requestSnapshot(params, 'stock-detail');
+          if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
           if (this.data.view !== 'detail' || !this._detailSelection) return;
           if (
             this._detailSelection.ownerCode !== selection.ownerCode ||
@@ -756,31 +887,51 @@ Page(
           ) {
             return;
           }
-          if (!snapshot.complete) {
+          const checked = stockSnapshot.validateSnapshot(result);
+          if (!checked.ok) {
             this.setData({
               detailLoading: false,
-              detailError: '当前筛选范围库存明细较多，请先按货主或仓库缩小范围后再查看明细。',
+              detail: null,
+              detailError:
+                checked.kind === 'incomplete' ? SNAPSHOT_TEXT.detailBlockedText : SNAPSHOT_TEXT.detailInvalidText,
             });
             return;
           }
-          this._groups = stockView.buildGroups(snapshot.rows.aggregate, snapshot.rows.buckets);
-          const group = this._groups.find(
+          const snapshot = checked.snapshot;
+          const rows = snapshot.aggregate.items.concat(snapshot.buckets.items);
+          const belongs = rows.every(
+            (row) =>
+              stockView.plainText(row.ownerCode) === stockView.plainText(selection.ownerCode) &&
+              stockView.plainText(row.productCode) === stockView.plainText(selection.productCode),
+          );
+          if (!belongs) {
+            this.setData({
+              detailLoading: false,
+              detail: null,
+              detailError: SNAPSHOT_TEXT.detailInvalidText,
+            });
+            return;
+          }
+          const groups = stockView.buildGroups(snapshot.aggregate.items, snapshot.buckets.items);
+          const group = groups.find(
             (item) => item.ownerCode === selection.ownerCode && item.productCode === selection.productCode,
           );
           if (!group) {
             this.setData({
               detailLoading: false,
-              detailError: '当前筛选范围内已无该商品库存，请返回列表刷新。',
+              detail: null,
+              detailError: SNAPSHOT_TEXT.detailGoneText,
             });
             return;
           }
           this._detailGroup = group;
+          this._detailSnapshot = snapshot;
           this.setData({ detailLoading: false, detailError: '' });
-          this.refreshListView();
           this.rebuildDetail();
         } catch (error) {
           if (isCancelled(error)) return;
-          this.setData({ detailLoading: false, detailError: errorText(error) });
+          if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
+          this.setData({ detailLoading: false, detail: null, detailError: errorText(error) });
         }
       },
 
@@ -790,8 +941,10 @@ Page(
       },
 
       closeDetail() {
+        this._detailSeq += 1;
         this._detailSelection = null;
         this._detailGroup = null;
+        this._detailSnapshot = null;
         this._expandedBatch = {};
         this.setData({
           view: 'list',
@@ -800,9 +953,19 @@ Page(
           detailError: '',
           detailCheckOpen: false,
         });
-        this.refreshListView();
-        if (this.data.labelActive && !this.data.labelInvalid) this.runLabelSearch();
-        else this.setData({ labelResult: null, labelError: '' });
+        // 返回列表时重新读取一致快照：明细窄查询之后库存可能已变化，避免把新旧时点混在一起。
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        if (this.data.labelActive && !this.data.labelInvalid) {
+          this._labelResultKey = '';
+          this.runLabelSearch();
+        } else {
+          this._labelSeq += 1;
+          this._labelResultKey = '';
+          this.setData({ labelResult: null, labelError: '' });
+          this.load();
+        }
       },
 
       syncLabelMeta() {
@@ -873,13 +1036,22 @@ Page(
           labelInvalid: false,
           labelCaption: '',
           labelInvalidText: '',
+          labelUnknownOpen: false,
+          labelCheckOpen: false,
         });
-        if (this.data.view === 'detail') this.rebuildDetail();
-        else this.refreshListView();
+        if (this.data.view === 'detail') {
+          this.rebuildDetail();
+          return;
+        }
+        if (!this._snapshot) {
+          this.load();
+          return;
+        }
+        this.refreshListView();
       },
 
       // -----------------------------------------------------------------------
-      // 按标签找货（批号或等级 + 单包件重组合；已知匹配走 /stock/buckets?hasStock=1）
+      // 按标签找货（同一快照内服务端 labelMatch 与两层行/汇总；不再额外扫描 /stock/buckets）
       // -----------------------------------------------------------------------
       openLabelDialog() {
         this.setData({
@@ -933,108 +1105,104 @@ Page(
           this.rebuildDetail();
           return;
         }
-        this.refreshListView();
         await this.runLabelSearch();
       },
 
-      async fetchKnownRows(filter, grams, labelText) {
-        const base = {
-          hasStock: '1',
-          label: labelText || undefined,
-          pieceWeightGrams: grams !== null && !Number.isNaN(grams) ? grams : undefined,
-          owner: this.data.ownerCode || undefined,
-          warehouse: stockView.plainText(this.data.warehouse) || undefined,
-          product: stockView.plainText(this.data.product) || undefined,
-        };
-        const rows = [];
-        let total = 0;
-        let summary = null;
-        for (let page = 1; page <= stockView.STOCK_VIEW.maxLabelPages; page += 1) {
-          const result = await api.listStockBuckets(
-            Object.assign({}, base, { page, pageSize: stockView.STOCK_VIEW.labelPageSize }),
-            { taskKey: 'stock-label' },
-          );
-          if (!result || !Array.isArray(result.items)) {
-            throw createAppError('INVALID_RESPONSE', '库存明细读取异常，请重试');
-          }
-          total = typeof result.total === 'number' ? result.total : rows.length + result.items.length;
-          if (result.summary && typeof result.summary.pieces === 'number') {
-            summary = { pieces: result.summary.pieces, weightGrams: result.summary.weightGrams };
-          }
-          stockView.appendUniqueRows(
-            rows,
-            result.items.map((row) => stockView.canonicalBucketRow(row)),
-            'bucket',
-          );
-          if (rows.length >= total) break;
-          if (result.items.length === 0) break;
+      buildSnapshotLabelResult(snapshot, filter) {
+        const groups = this._groups || stockView.buildGroups(snapshot.aggregate.items, snapshot.buckets.items);
+        const labelMatch = snapshot.labelMatch;
+        if (stockSnapshot.useServerLabelMatch(filter, labelMatch)) {
+          const knownRows = labelMatch.items.map((row) => stockView.canonicalBucketRow(row));
+          return stockView.buildLabelResult({
+            groups,
+            filter,
+            knownRows,
+            knownSummary: labelMatch.summary,
+            bucketSummary: snapshot.buckets.summary,
+            aggregateSummary: snapshot.aggregate.summary,
+          });
         }
-        if (rows.length < total) {
-          throw createAppError(
-            'INSUFFICIENT_SCOPE',
-            '匹配库存明细较多，请先按货主或仓库缩小范围后再按标签找货。',
-          );
-        }
-        return { rows, summary };
+        return stockView.buildLabelResult({
+          groups,
+          filter,
+          bucketSummary: snapshot.buckets.summary,
+          aggregateSummary: snapshot.aggregate.summary,
+        });
       },
 
       async runLabelSearch() {
         const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
         if (!stockView.filterActive(filter) || stockView.filterInvalid(filter)) {
+          if (this.data.view === 'detail') {
+            this.rebuildDetail();
+            return;
+          }
           this.setData({ labelResult: null, labelLoading: false, labelError: '' });
           return;
         }
-        const scopeKey = this.scopeKey();
-        const seq = ++this._labelSeq;
-        const labelKey = JSON.stringify([scopeKey, filter.batch, filter.kg]);
+        if (this.data.view === 'detail') {
+          this.rebuildDetail();
+          return;
+        }
+        const labelKey = this.labelKey();
         if (this._labelResultKey === labelKey && this.data.labelResult) {
           this.setData({ labelLoading: false, labelError: '' });
           return;
         }
-        this.setData({ labelLoading: true, labelError: '' });
+        if (!this.gate) this.gate = createRequestGate();
+        const ticket = this.gate.begin();
+        const seq = ++this._labelSeq;
+        this._snapshot = null;
+        this._snapshotKey = '';
+        this._groups = [];
+        this.setData(
+          Object.assign({}, this.neutralListData(), {
+            loading: false,
+            loadingMore: false,
+            error: '',
+            labelLoading: true,
+            labelError: '',
+            labelResult: null,
+            labelUnknownOpen: false,
+            labelCheckOpen: false,
+            clearableEmpty: Boolean(this.hasActiveConditions()),
+          }),
+        );
         try {
-          const snapshot = await this.ensureSnapshot();
-          if (seq !== this._labelSeq || scopeKey !== this.scopeKey()) return;
-          if (!snapshot.complete) {
-            throw createAppError(
-              'INSUFFICIENT_SCOPE',
-              '当前筛选范围库存明细较多，请先按货主或仓库缩小范围后再按标签找货。',
-            );
+          const result = await this.requestSnapshot(this.snapshotParams(), 'stock-label');
+          if (seq !== this._labelSeq || !this.gate.isCurrent(ticket)) return;
+          const checked = stockSnapshot.validateSnapshot(result);
+          if (!checked.ok) {
+            this.applyLabelBlocked(checked);
+            return;
           }
-          const keyword = stockView.plainText(this.data.keyword);
-          const productText = stockView.plainText(this.data.product);
-          const grams = stockView.parseWeightKg(filter.kg);
-          const labelText = stockView.serverLabelText(filter.batch);
-          const singleTermBatch = !labelText || !/\s/.test(labelText);
-          let knownRows = null;
-          let knownSummary = null;
-          if (!keyword && !productText && singleTermBatch) {
-            const known = await this.fetchKnownRows(filter, grams, labelText);
-            knownRows = known.rows;
-            knownSummary = known.summary;
-            if (seq !== this._labelSeq || scopeKey !== this.scopeKey()) return;
+          const snapshot = checked.snapshot;
+          const patch = this.buildListPatch(snapshot);
+          if (checked.labelProblem) {
+            this.applyLabelProblem(checked.labelProblem);
+            return;
           }
-          const groups = stockView.buildGroups(snapshot.rows.aggregate, snapshot.rows.buckets);
-          const result = stockView.buildLabelResult({
-            groups,
-            filter,
-            knownRows,
-            knownSummary,
-            bucketSummary: snapshot.summaryObj.buckets,
-            aggregateSummary: snapshot.summaryObj.aggregate,
-          });
-          if (seq !== this._labelSeq || scopeKey !== this.scopeKey()) return;
-          this._labelResultKey = labelKey;
-          this._groups = groups;
-          this.setData({ labelResult: result, labelLoading: false, labelError: '' });
-          this.refreshListView();
+          const labelResult = this.buildSnapshotLabelResult(snapshot, filter);
+          this._labelResultKey = this.labelKey();
+          this.setData(
+            Object.assign({}, patch, {
+              labelResult,
+              labelError: '',
+              labelLoading: false,
+              labelUnknownOpen: false,
+              labelCheckOpen: false,
+            }),
+          );
+          this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
+          this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
+          this.updateFilterMeta();
         } catch (error) {
           if (isCancelled(error)) {
             if (seq === this._labelSeq) this.setData({ labelLoading: false });
             return;
           }
-          if (seq !== this._labelSeq) return;
-          this.setData({ labelLoading: false, labelError: errorText(error), labelResult: null });
+          if (seq !== this._labelSeq || !this.gate.isCurrent(ticket)) return;
+          this.applyLabelFailure(errorText(error));
         }
       },
 

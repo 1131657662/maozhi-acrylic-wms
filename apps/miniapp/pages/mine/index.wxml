@@ -44,7 +44,8 @@
     </block>
   </view>
   <view wx:if="{{me && meError}}" class="mine-inline-error mine-standalone-error">
-    {{meError}} <text class="mine-inline-link" bindtap="retryMe">重试</text>
+    <view class="mine-inline-error-text">{{meError}}</view>
+    <view class="mine-inline-link" bindtap="retryMe">重试</view>
   </view>
 
   <!-- 仓库库存概览：按包/吨与按件重分列展示，总量以汇总为准，不相加 -->
@@ -97,12 +98,15 @@
         <view wx:if="{{stock.partial}}" class="mine-stock-note">分仓明细仅据已返回记录归并，完整明细见库存页。</view>
         <view class="mine-stock-foot">
           <text class="mine-stamp">库存快照 {{stock.asOfText}}</text>
-          <text wx:if="{{stockError}}" class="mine-inline-link" bindtap="retryStock">重试</text>
+          <view wx:if="{{stockError}}" class="mine-inline-link" bindtap="retryStock">重试</view>
         </view>
-        <view wx:if="{{stockError}}" class="mine-inline-error">{{stockError}}</view>
+        <view wx:if="{{stockError}}" class="mine-inline-error">
+          <view class="mine-inline-error-text">{{stockError}}</view>
+        </view>
       </block>
       <view wx:if="{{stock.isEmpty && stockError}}" class="mine-inline-error">
-        {{stockError}} <text class="mine-inline-link" bindtap="retryStock">重试</text>
+        <view class="mine-inline-error-text">{{stockError}}</view>
+        <view class="mine-inline-link" bindtap="retryStock">重试</view>
       </view>
     </block>
   </view>
@@ -152,7 +156,10 @@
         <van-button size="small" plain bind:click="goOutbound">去发货</van-button>
       </view>
       <view wx:if="{{work.partial}}" class="mine-stock-note mine-note-bottom">已读取最近 {{work.loadedCount}} 条记录，更多见作业记录。</view>
-      <view wx:if="{{workError}}" class="mine-inline-error">{{workError}} <text class="mine-inline-link" bindtap="retryWork">重试</text></view>
+      <view wx:if="{{workError}}" class="mine-inline-error">
+        <view class="mine-inline-error-text">{{workError}}</view>
+        <view class="mine-inline-link" bindtap="retryWork">重试</view>
+      </view>
     </block>
   </view>
 
@@ -170,7 +177,10 @@
       <van-loading size="32rpx" /><text>正在读取最近查看...</text>
     </view>
     <view wx:if="{{recentNotice}}" class="mine-inline-note">{{recentNotice}}</view>
-    <view wx:if="{{recentError}}" class="mine-inline-error">{{recentError}} <text class="mine-inline-link" bindtap="retryRecent">重试</text></view>
+    <view wx:if="{{recentError}}" class="mine-inline-error">
+      <view class="mine-inline-error-text">{{recentError}}</view>
+      <view class="mine-inline-link" bindtap="retryRecent">重试</view>
+    </view>
     <block wx:if="{{!recentLoading}}">
       <view wx:if="{{recentVisible.length}}" class="mine-doc-list">
         <view
@@ -195,7 +205,7 @@
         <van-button size="small" plain bind:click="goDocs">查单据</van-button>
       </view>
       <view wx:if="{{recentHasRefs}}" class="mine-recent-foot">
-        <text class="mine-inline-link" bindtap="clearRecent">清空最近查看</text>
+        <view class="mine-inline-link" bindtap="clearRecent">清空最近查看</view>
       </view>
     </block>
   </view>

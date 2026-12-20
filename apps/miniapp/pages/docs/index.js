@@ -70,6 +70,7 @@ Page({
       filterOpen: false,
       draft: docsView.defaultFilters(),
       dateError: '',
+      filterScrollIntoView: '',
       today: todayText(),
       // 出库单只读详情（单据页内联，不进入可编辑的发货详情）
       detailOpen: false,
@@ -206,6 +207,7 @@ Page({
           filterOpen: false,
           draft: filters,
           dateError: '',
+          filterScrollIntoView: '',
         },
         initialFacetData(mode, facets, filters),
       ),
@@ -259,6 +261,7 @@ Page({
           filterOpen: false,
           draft: filters,
           dateError: '',
+          filterScrollIntoView: '',
         },
         initialFacetData(this.data.mode, this.data.facets, filters),
       ),
@@ -374,20 +377,40 @@ Page({
     const filters = Object.assign({}, this.data.filters);
     this.setData(
       Object.assign(
-        { filterOpen: true, draft: filters, dateError: '' },
+        { filterOpen: true, draft: filters, dateError: '', filterScrollIntoView: '' },
         initialFacetData(this.data.mode, this.data.facets, filters),
       ),
     );
   },
 
   closeFilter() {
-    this.setData({ filterOpen: false, dateError: '' });
+    this.setData({ filterOpen: false, dateError: '', filterScrollIntoView: '' });
+  },
+
+  // 320 短视口下日期校验提示位于弹层内滚折叠线下：出现/重复提交非法日期时把提示滚入视野。
+  revealDateError(message) {
+    const target = message ? 'doc-date-error' : '';
+    if (!target) {
+      if (this.data.filterScrollIntoView) this.setData({ filterScrollIntoView: '' });
+      return;
+    }
+    const apply = () => {
+      if (this.data.filterOpen && this.data.dateError) this.setData({ filterScrollIntoView: target });
+    };
+    // 先清空再于下一帧设置：首次创建错误节点与重复提交非法日期都会重新触发定位。
+    if (this.data.filterScrollIntoView) {
+      this.setData({ filterScrollIntoView: '' });
+    }
+    if (typeof wx !== 'undefined' && wx && typeof wx.nextTick === 'function') wx.nextTick(apply);
+    else apply();
   },
 
   updateDraft(patch, extra) {
     const draft = Object.assign({}, this.data.draft, patch);
     const check = docsView.validateDateRange(draft.dateFrom, draft.dateTo);
-    this.setData(Object.assign({ draft, dateError: check.ok ? '' : check.message }, extra || {}));
+    const message = check.ok ? '' : check.message;
+    this.setData(Object.assign({ draft, dateError: message }, extra || {}));
+    this.revealDateError(message);
   },
 
   draftOwnerChanged(event) {
@@ -435,7 +458,7 @@ Page({
     const draft = docsView.defaultFilters();
     this.setData(
       Object.assign(
-        { draft, dateError: '' },
+        { draft, dateError: '', filterScrollIntoView: '' },
         initialFacetData(this.data.mode, this.data.facets, draft),
       ),
     );
@@ -445,6 +468,7 @@ Page({
     const check = docsView.validateDateRange(this.data.draft.dateFrom, this.data.draft.dateTo);
     if (!check.ok) {
       this.setData({ dateError: check.message });
+      this.revealDateError(check.message);
       return;
     }
     const filters = Object.assign({}, this.data.draft, {
@@ -459,6 +483,7 @@ Page({
       filterCount: chips.length,
       filterOpen: false,
       dateError: '',
+      filterScrollIntoView: '',
     });
     this.load(true);
   },

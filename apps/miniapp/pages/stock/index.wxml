@@ -59,8 +59,8 @@
         </view>
       </view>
 
-      <!-- 两类库存的服务端汇总：分列展示，不相加 -->
-      <view class="overview card">
+      <!-- 两类库存的服务端汇总：分列展示，不相加；只有完整一致快照才显示 -->
+      <view wx:if="{{snapshotReady}}" class="overview card">
         <view class="overview-line">
           <text class="layer-tag">按包/吨</text>
           <text class="overview-main grow">{{overviewAggregatePackagesText}} · {{overviewAggregateWeightText}}</text>
@@ -100,6 +100,15 @@
       <view wx:elif="{{error && !listHasRows}}" class="card state-card">
         <view class="error-box">{{error}}</view>
         <view class="btn-outline state-action" bindtap="retry">重试</view>
+      </view>
+      <view wx:elif="{{snapshotBlocked}}" class="card state-card snapshot-blocked">
+        <view class="state-title">{{snapshotBlockedTitle}}</view>
+        <view class="state-text">{{snapshotBlockedText}}</view>
+        <view class="btn-row state-actions">
+          <van-button wx:if="{{clearableEmpty}}" plain class="btn-grow" bind:click="resetFilters">清除筛选</van-button>
+          <van-button plain class="btn-grow" bind:click="openFilterPanel">缩小范围</van-button>
+          <van-button type="primary" class="btn-grow" bind:click="retry">刷新重试</van-button>
+        </view>
       </view>
       <view wx:elif="{{labelActive && labelInvalid}}" class="card state-card">
         <view class="error-box">{{labelInvalidText}}</view>
@@ -223,11 +232,7 @@
           </view>
         </view>
 
-        <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="22px" /><text>正在加载更多…</text></view>
-        <view wx:elif="{{hasMore && listHasRows}}" class="load-more">
-          <view class="btn-outline load-more-btn" bindtap="loadMore">加载更多</view>
-        </view>
-        <view wx:elif="{{listHasRows}}" class="list-end">已显示全部 {{groups.length}} 项商品</view>
+        <view wx:if="{{listHasRows}}" class="list-end">已显示全部 {{groups.length}} 项商品</view>
         <view wx:if="{{listHasRows}}" class="stock-readonly-note">库存仅查看，不在此调整；扣减以电脑端确认发货为准。</view>
       </block>
     </block>
