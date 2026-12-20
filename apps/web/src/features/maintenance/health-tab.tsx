@@ -1,10 +1,10 @@
 import { Alert, Button, Skeleton } from 'antd';
 import type { AlertProps } from 'antd';
 import { listTime, messageCopy, type MaintenanceHealth } from '@wms/contracts';
-import { ApiError } from '../../api/client';
 import { spacing } from '../../theme/design-tokens';
 import { useHealth } from './hooks/use-health';
 import { MaintenanceError } from './error-notice';
+import { maintenanceDatabaseUnavailable } from './error-state';
 import { HealthCard } from './health-card';
 import { summarizeHealth, type HealthAvailability, type HealthCoverage } from './health-summary';
 import { maintenanceCopy as t } from './copy';
@@ -44,7 +44,7 @@ export function HealthTab() {
         <MaintenanceError
           error={healthError}
           retry={refreshHealth}
-          title={healthError instanceof ApiError && healthError.status === 503 ? t.databaseUnavailable : t.unavailable}
+          title={maintenanceDatabaseUnavailable(healthError) ? t.databaseUnavailable : t.unavailable}
         />
       ) : loadingHealth ? (
         <Skeleton active />

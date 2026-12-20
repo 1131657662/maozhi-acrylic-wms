@@ -1,6 +1,7 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import { sessionSchema } from '@wms/contracts';
-import { ApiError, request } from '../../api/client';
+import { request } from '../../api/client';
+import { isSessionMissingError } from './session-error';
 export const authKeys = createQueryKeys('auth', {
   session: {
     queryKey: null,
@@ -8,7 +9,7 @@ export const authKeys = createQueryKeys('auth', {
       try {
         return await request('/auth/me', sessionSchema);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
+        if (isSessionMissingError(error)) return null;
         throw error;
       }
     },

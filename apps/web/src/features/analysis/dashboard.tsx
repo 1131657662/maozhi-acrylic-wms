@@ -2,7 +2,7 @@ import { Alert, Button, Card, Skeleton, Tooltip } from 'antd';
 import { BarChartOutlined, ReloadOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { ownerFilterCopy, type AnalysisQuery } from '@wms/contracts';
 import { PageShell } from '../../components/ui/PageShell';
-import { isUnknownOwnerError } from '../../components/owner-filter/owner-state';
+import { friendlyError, presentationFor } from '../../api/errors';
 import { defaultAnalysisRange } from './date-range';
 import { dashboardCopy as copy } from './dashboard-copy';
 import { asOfText } from './dashboard-format';
@@ -74,7 +74,9 @@ function QueryStatus({
   onClearOwner: () => void;
   invalidOwner?: boolean;
 }) {
-  if (invalidOwner || isUnknownOwnerError(error))
+  const info = error == null ? undefined : friendlyError(error);
+  // 未知货主只认稳定业务码 OWNER_NOT_FOUND（不再比较提示原文或 HTTP 状态）。
+  if (invalidOwner || info?.code === 'OWNER_NOT_FOUND')
     return (
       <Alert
         type="error"
@@ -84,11 +86,16 @@ function QueryStatus({
         action={<Button onClick={onClearOwner}>{ownerFilterCopy.clear}</Button>}
       />
     );
+  // R1/F25·F26：读请求失败/权限等按统一呈现给出业务标题与原因，保留本页“重试”动作与已有数据。
+  const view = info ? presentationFor(info) : undefined;
+  const alertType: 'error' | 'warning' | 'info' =
+    view?.severity === 'warning' ? 'warning' : view?.severity === 'info' ? 'info' : 'error';
   return (
     <Alert
-      type="error"
+      type={alertType}
       showIcon
-      title={copy.dataFailed}
+      title={view?.title ?? copy.dataFailed}
+      description={view?.reason || undefined}
       action={
         <Button icon={<ReloadOutlined />} onClick={onRetry}>
           {copy.retry}
