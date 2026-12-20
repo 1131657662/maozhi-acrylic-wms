@@ -350,3 +350,15 @@
 - **验证原始数字（e6d36cc1）**：R1 **66/66**、R2 **391/391**、R3 **118/118**；旧探针 43/43+27/27+27/27；隔离真实后端新增 2/2 + 旧 7/7；miniapp 全量 **314/314**；定向 API **30/30**；核心 R6.1 **28/28**；preflight **exit0**；build **exit0**；7 files 全 apps/miniapp、protected/core/deps/migrations 零改；设计复验 **pass**（162张390/320实拍、982 rect/0越界、copy-scan 1181串 HARD9同前轮/SOFT37/CORE32/OTHER0、可见内部词0、裸色0）；O-2 空态320需滚动/O-3 既有42×44约44容差/O-1 多词单位后缀按服务端整串 LIKE 列表=明细闭合。
 - **环境**：验收副本已 sync e6d36cc1（7改动文件 SHA 一致，整体 592非本地配置源文件diff=0；AppID/auto.device/API base 4336保留）；4336监听 **PID34328** / launcher6412 health **200**（本轮未重载/未reset/未清库/未停服）。**会话自然过期与重登透明记录**：验收库既有 miniapp 会话 20:18:35 自然过期→401自动清 storage；经 captain 批准在 DevTools 用 `.local/demo-access.txt` owner 尝试失败1次（INVALID_CREDENTIALS，无会话）后，用验收账号 `p13wx_keeper` 开发入口成功登录1次；只读差异仅 `sessions 42→1`（登录清理41条过期会话+新增1）、`operation_log 54→55`（仅auth.login）、`operation_attempts 40→45`（4条过期瞬间自动失败+1条误试，均not_applied）、`notification_scan_state`；notifications 6→6；业务表/02空会话/工作 sessions(5)/items/events/buckets/trips 逐行SHA一致；未退出/解绑/写业务；DevTools 已恢复 390 发货列表已登录。
 - **边界**：D6 真机/真实微信、B9 文件仍阻塞分列；完整 `npm run test`/完整 E2E/最终 L3 未跑（不写通过）；用户实际体验不代签；待外部独立全栈总审复核本关闭证据；不授权/未执行合并、推送、上传、发布、预览重建、业务库迁移、最终 L3；主工作区未由本团队修改。
+
+## 18. WX-16 P13-WX S2P 后续质量收尾与环境一致性批（2026-12-20，进行中）
+
+> 用户授权“后续由你组建团队负责实现”；按 §13.10/P13WX-28：只做已批准 S2 范围的 low 收尾与环境参数核验，不扩功能（D5 未确认；B9/D6/生产门禁单列）。验收环境不 reset/清库/停服；仅 apps/miniapp stock/helpers/tests/config（如需）+docs。
+
+| ID | 验收判据 | 证据要求 | 状态 |
+|---|---|---|---|
+| WX16-A | **S2P-1 R1-O1**：同名不同 code 仓库在商品卡底 scope/明细头 scope/件重仓库块标题显示 `名称（code）`；非同名仓保持原名；查询/数据/两层层与 R1 精确过滤不回归；390/320 可见 | 合成同名异码/真实库对照；stock 列表/明细/标签/聚合/件重块；390/320 实拍/量测；测试 | 待实施/待验证 |
+| WX16-B | **S2P-2 O-2**：320 有效空态首开可见清除筛选/缩小范围入口；保留空态真实文案/清除逻辑/无结果不回落全仓；390 不回归 | 320/390 空态实拍/rect/点按恢复；测试 | 待实施/待验证 |
+| WX16-C | **S2P-3 O-3**：stock `.filter-trigger` 与 applied-line `.btn-link` 实测 ≥44×44（原42宽）；视觉不突变；其他触控不降；390/320 | DevTools rect 390/320；截图/量测；设计复验 | 待实施/待验证 |
+| WX16-D | **S2P-4 环境一致性**：config develop/trial/release 选择、缺失明确错误、非 develop 禁回环/必须 HTTPS/不回落 localhost；请求/鉴权/开发门禁；AppID/项目配置/API base 本地差异；API 契约/迁移基线/候选 SHA 一致性；环境准备清单（参数/门禁/不存密钥）；真实 wx.login/域名/真机/HTTPS 仍 D6/生产未完成 | 只读审计/配置测试日志/参数清单；候选 SHA/契约/迁移/副本；不宣称 D6/生产完成 | 待实施/待验证 |
+| WX16-E | **范围/回归/交付**：不改 API/契约/后端/Web/PDA/写链/扣减/审计/迁移065/四组/依赖/核心安全；不改 R1 语义；preflight/build/定向 miniapp/旧探针/核心回归；独立功能 PASS+设计 pass；新 SHA、原始数字、关闭证据 `s2-review/closure-s2p.md`；4336/DB/AppID/320 保留；D6/B9/实际体验/最终L3不代签；不合并/推送/发布/迁移 | 报告/日志/证据/SHA/环境快照 | 待实施/待验证 |
