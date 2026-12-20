@@ -17,6 +17,7 @@ export const statementText = {
   reasonRequired: '更正版必须填写 2–500 字原因',
   noChanges: '与上一版没有差异，未生成空更正版',
   correctionRequiresOriginal: '该货主本业务月还没有原版月单，不能直接生成更正版',
+  originalMissing: '原版月度对账单不存在或未保留，不能打开；请重新生成原版月度对账单。',
   versionConflict: '月单版本已被他人推进，请刷新后重试',
   busy: '该货主本月月单正在生成，请稍后重试',
   batchLimit: `批量生成最多 ${STATEMENT_BATCH_LIMIT} 个货主`,

@@ -331,6 +331,130 @@ test('P5-2 更正版：无差异 422，趟级日期更正后 v2 保留 v1，差�
     assert.equal(originalStill.lines.length, 1);
     assert.equal(originalStill.totals.outbound.packages, 96);
 
+    // R1 F09：v2 已存在时再次请求原版（新键/重放/批量）始终返回 v1，不返回最新更正版。
+    const originalKey = randomUUID();
+    const originalAfterV2 = await generate(
+      c,
+      { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' },
+      originalKey,
+    );
+    assert.equal(originalAfterV2.items[0]!.result, 'unchanged');
+    assert.equal(originalAfterV2.items[0]!.version, 1);
+    assert.equal(originalAfterV2.items[0]!.statementId, v1.statementId);
+    assert.equal(originalAfterV2.items[0]!.statementNo, v1.statementNo);
+    const replayOriginal = await generate(
+      c,
+      { period: '2026-11', ownerCode: 'DEMO-SUPPLIER', mode: 'original' },
+      originalKey,
+    );
+    assert.deepEqual(replayOriginal.items[0], originalAfterV2.items[0], '同键重放原版请求返回首次 v1 结果');
+    const originalDetail = await detail(c, originalAfterV2.items[0]!.statementId!);
+    assert.equal(originalDetail.version, 1);
+    assert.equal(originalDetail.status, 'original');
+    assert.equal(originalDetail.statementId, v1.statementId);
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n),
+      2,
+      '原版请求不新增版本',
+    );
+    // 再推进到 v3：latest 仅用于并发/更正版判断，原版请求仍返回 v1。
+    await c.db.run(
+      `INSERT INTO outbound_trip_date_corrections(id,trip_id,order_id,seq,before_date,after_date,reason,actor,created_at)
+       VALUES(?,?,?,2,'2026-12-10','2026-11-12','趟次业务日期再次更正','owner',UTC_TIMESTAMP(3))`,
+      [randomUUID(), fact.tripId, fact.order.id],
+    );
+    await c.db.run("UPDATE stock_journal SET effective_date='2026-11-12' WHERE operation_id=?", [
+      String(shipment?.operationId),
+    ]);
+    const v3 = await detail(
+      c,
+      (
+        await generate(c, {
+          period: '2026-11',
+          ownerCode: 'DEMO-SUPPLIER',
+          mode: 'correction',
+          reason: '趟次业务日期再次更正',
+          expectedLatestVersion: 2,
+        })
+      ).items[0]!.statementId!,
+    );
+    assert.equal(v3.version, 3);
+    const originalAfterV3 = await generate(c, {
+      period: '2026-11',
+      ownerCode: 'DEMO-SUPPLIER',
+      mode: 'original',
+    });
+    assert.equal(originalAfterV3.items[0]!.result, 'unchanged');
+    assert.equal(originalAfterV3.items[0]!.version, 1);
+    assert.equal(originalAfterV3.items[0]!.statementId, v1.statementId);
+    assert.equal((await detail(c, originalAfterV3.items[0]!.statementId!)).version, 1);
+    const originalBatch = await generate(c, {
+      period: '2026-11',
+      ownerCodes: ['DEMO-SUPPLIER'],
+      mode: 'original',
+    });
+    assert.equal(originalBatch.items.length, 1);
+    assert.equal(originalBatch.items[0]!.result, 'unchanged');
+    assert.equal(originalBatch.items[0]!.version, 1);
+    assert.equal(originalBatch.items[0]!.statementId, v1.statementId, '批量原版请求同样返回 v1');
+    const staleOriginal = await c.send('/statements/generate', {
+      period: '2026-11',
+      ownerCode: 'DEMO-SUPPLIER',
+      mode: 'original',
+      expectedLatestVersion: 2,
+    });
+    assert.equal(staleOriginal.status, 409);
+    assert.equal(staleOriginal.body.code, 'STATEMENT_VERSION_CONFLICT');
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements'))?.n),
+      3,
+      '原版/批量/冲突请求均不新增版本',
+    );
+    // 数据完整性：存在文档与 v2 但 v1 缺失时 fail closed 409，不返回 v2 冒充原版。
+    const orphanDocumentId = randomUUID();
+    const orphanStatementId = randomUUID();
+    await c.db.run(
+      `INSERT INTO monthly_statement_documents(id,statement_no,period,owner_seq,owner_code,created_at,created_by)
+       VALUES(?,?,?,?,?,UTC_TIMESTAMP(3),'owner')`,
+      [orphanDocumentId, 'DZ202610-901', '2026-10', 1, 'DEMO-SUPPLIER'],
+    );
+    await c.db.run(
+      `INSERT INTO monthly_statements(id,document_id,version,status,supersedes_statement_id,supersedes_version,
+        owner_name_snapshot,reason,generated_at,generated_by,generated_by_name,line_count,
+        total_inbound_packages,total_inbound_weight_tonnes,total_outbound_packages,total_outbound_weight_tonnes,
+        opening_packages,closing_packages,unattributed_count)
+       VALUES(?,?,2,'correction',?,1,'合成货主','模拟原版 v1 缺失',UTC_TIMESTAMP(3),'owner','系统管理员',0,
+        0,0,0,0,0,0,0)`,
+      [orphanStatementId, orphanDocumentId, v1.statementId],
+    );
+    const missingOriginal = await c.send('/statements/generate', {
+      period: '2026-10',
+      ownerCode: 'DEMO-SUPPLIER',
+      mode: 'original',
+      expectedLatestVersion: 2,
+    });
+    assert.equal(missingOriginal.status, 409);
+    assert.equal(missingOriginal.body.code, 'STATEMENT_ORIGINAL_MISSING');
+    assert.equal(
+      missingOriginal.body.message,
+      '原版月度对账单不存在或未保留，不能打开；请重新生成原版月度对账单。',
+    );
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM monthly_statements WHERE document_id=?', [orphanDocumentId]))?.n),
+      1,
+      'v1 缺失时 fail closed，不伪造原版或回退最新版',
+    );
+    console.log('R1_F09 original=v1 after_v2_v3=unchanged replay/batch=v1 expected_conflict=409 v1_missing=409');
+    // 恢复 12 月事实，供其后既有的 12 月原版/重印断言继续验证（不改 v1/v2/v3 既有快照）。
+    await c.db.run(
+      `INSERT INTO outbound_trip_date_corrections(id,trip_id,order_id,seq,before_date,after_date,reason,actor,created_at)
+       VALUES(?,?,?,3,'2026-11-12','2026-12-11','恢复 12 月提走事实','owner',UTC_TIMESTAMP(3))`,
+      [randomUUID(), fact.tripId, fact.order.id],
+    );
+    await c.db.run("UPDATE stock_journal SET effective_date='2026-12-11' WHERE operation_id=?", [
+      String(shipment?.operationId),
+    ]);
+
     // 主数据改名/停用不影响 v1 重印；重印只读落库快照。
     await c.db.run("UPDATE master_owners SET name='改名货主' WHERE code='DEMO-SUPPLIER'");
     await c.db.run("UPDATE master_products SET name='改名商品' WHERE code='ACR-032'");

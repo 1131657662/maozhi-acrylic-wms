@@ -4,7 +4,7 @@ import { historicalPostedLocal, ledgerFields, ledgerFrom, validReportTime } from
 import { normalizeEvent } from '../reports/normalize.ts';
 import { snapshotLocalTime, type ReportSnapshot } from '../reports/snapshot.ts';
 import { ownerScopeCte, type OwnerScope } from '../master-data/owner-filter.ts';
-import { stockJournalLayersReady } from '../../db/schema-support.ts';
+import { p52Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
 import { layerDeltaColumns } from '../stock/balance.ts';
 
 const compactable = `s.source_id IS NOT NULL AND s.operation_id IS NULL AND s.correction_id IS NULL
@@ -15,7 +15,7 @@ const validBusiness = validReportTime("CONCAT(businessDay,' 00:00:00')");
 // Reduce additive history before joining. FIFO and balance-chain evidence stay in the report projection.
 // MySQL's unbounded LIMIT prevents condition pushdown from re-parsing each raw JSON timestamp for validation.
 // P3-3b2b-2：桶行聚合 delta 恒 0，按件数×具体件重折算为层内等价包/克后再参与看板汇总。
-const source = (scope: OwnerScope, layered: boolean) => {
+const source = (scope: OwnerScope, layered: boolean, tripDatesReady: boolean) => {
   const linkedFields = ledgerFields(layered).replace(/,\s*c\.original_operation_id AS originalOperationId$/, '');
   const converted = layerDeltaColumns(
     {
@@ -43,14 +43,14 @@ const source = (scope: OwnerScope, layered: boolean) => {
   WHERE s.source_del_flag=0 AND s.id<=? AND NOT (${compactable})
     AND s.owner_code IN (SELECT code FROM owner_scope)
 ), converted AS (
-  SELECT id,reportLocalTime,productCode,documentPartyCode,documentId,documentSource,documentBusinessDate,
-    operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,
+  SELECT id,reportLocalTime,productCode,documentPartyCode,documentId,documentSource,documentBusinessDate,journalEffectiveDate,
+    operation_id,operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,
     ${packages} AS packages_delta,
     ${tonnes} AS tonnes_delta
   FROM linked
 ), movements AS (
   SELECT history.id,reportLocalTime,productCode,NULL AS documentPartyCode,NULL AS documentId,
-    NULL AS businessDay,NULL AS operation_type,source_business_type,'historical' AS source_id,
+    NULL AS businessDay,NULL AS journalEffectiveDate,NULL AS operation_id,NULL AS operation_type,source_business_type,'historical' AS source_id,
     NULL AS correctionInboundId,NULL AS correctionOutboundId,packages_delta,tonnes_delta
   FROM history JOIN master_products p ON p.code=history.productCode AND p.inventory_eligible=1
   UNION ALL
@@ -59,7 +59,7 @@ const source = (scope: OwnerScope, layered: boolean) => {
       JSON_VALUE(documentSource,'$.supplier_code' NULL ON EMPTY NULL ON ERROR)),documentId,
     COALESCE(documentBusinessDate,JSON_VALUE(documentSource,'$.inbound_date' NULL ON EMPTY NULL ON ERROR),
       JSON_VALUE(documentSource,'$.outbound_date' NULL ON EMPTY NULL ON ERROR)),
-    operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,packages_delta,tonnes_delta
+    journalEffectiveDate,operation_id,operation_type,source_business_type,source_id,correctionInboundId,correctionOutboundId,packages_delta,tonnes_delta
   FROM converted
 ), dated AS (
   SELECT *,CASE WHEN ${validPosted} THEN reportLocalTime ELSE NULL END AS posted,
@@ -71,10 +71,36 @@ const source = (scope: OwnerScope, layered: boolean) => {
   SELECT document_kind,document_id,after_date,
     ROW_NUMBER() OVER (PARTITION BY document_kind,document_id ORDER BY revision DESC) AS position
   FROM document_date_corrections WHERE created_at<=?
-), daily AS (
+)${
+    tripDatesReady
+      ? `, trip_dates AS (
+  SELECT sh.operation_id AS operation_id,
+    COALESCE(
+      (SELECT c.after_date FROM outbound_trip_date_corrections c
+        WHERE c.trip_id=t.id AND c.created_at<=? ORDER BY c.seq DESC LIMIT 1),
+      (SELECT dc.after_date FROM document_date_corrections dc
+        WHERE dc.document_kind='outbound' AND dc.document_id=t.order_id
+          AND t.closed_at IS NOT NULL AND t.closed_at<=dc.created_at AND dc.created_at<=?
+        ORDER BY dc.revision DESC LIMIT 1),
+      t.business_date) AS effectiveDay
+  FROM outbound_trips t JOIN outbound_shipments sh ON sh.trip_id=t.id
+  WHERE sh.operation_id IS NOT NULL AND t.status='confirmed'
+    AND t.closed_at IS NOT NULL AND t.closed_at<=?
+)`
+      : ''
+  }, daily AS (
   SELECT d.*,CASE WHEN ?='posted' THEN LEFT(posted,10)
+    WHEN ${
+      tripDatesReady
+        ? "d.operation_type='outbound.confirm' AND td.effectiveDay IS NOT NULL THEN td.effectiveDay"
+        : 'FALSE THEN NULL'
+    }
+    WHEN d.family='outbound' AND d.operation_type IN ('stock.correct','outbound.reverse')
+      AND d.journalEffectiveDate IS NOT NULL THEN d.journalEffectiveDate
     WHEN business IS NOT NULL THEN COALESCE(c.after_date,business) ELSE NULL END AS day
-  FROM dated d LEFT JOIN corrections c ON c.document_kind=d.family AND c.document_id=d.documentId AND c.position=1
+  FROM dated d LEFT JOIN corrections c ON c.document_kind=d.family AND c.document_id=d.documentId AND c.position=1${
+    tripDatesReady ? ' LEFT JOIN trip_dates td ON td.operation_id=d.operation_id' : ''
+  }
   WHERE (posted IS NULL OR posted<=?)
 )`;
 };
@@ -86,9 +112,11 @@ export async function movementGroups(
   scope: OwnerScope = null,
 ) {
   const owner = ownerScopeCte(scope),
-    layered = await stockJournalLayersReady(db);
+    layered = await stockJournalLayersReady(db),
+    tripDatesReady = await p52Ready(db);
+  const asOfUtc = snapshot.watermarks.asOf.replace('T', ' ').replace('Z', '');
   const rows = await db.all(
-    `${source(scope, layered)}, grouped AS (
+    `${source(scope, layered, tripDatesReady)}, grouped AS (
     SELECT MIN(id) AS id,CONCAT(day,' 00:00:00') AS reportLocalTime,productCode,documentPartyCode,
       operation_type,source_business_type,IF(source_id IS NULL,NULL,'historical') AS source_id,
       IF(correctionInboundId IS NULL,NULL,'inbound') AS correctionInboundId,
@@ -105,7 +133,8 @@ export async function movementGroups(
       ...owner.values,
       snapshot.watermarks.journalMaxId,
       snapshot.watermarks.journalMaxId,
-      snapshot.watermarks.asOf.replace('T', ' ').replace('Z', ''),
+      asOfUtc,
+      ...(tripDatesReady ? [asOfUtc, asOfUtc, asOfUtc] : []),
       query.basis,
       snapshotLocalTime(snapshot),
     ],
