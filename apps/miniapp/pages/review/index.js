@@ -105,6 +105,17 @@ Page({
         ? errorDisplayText(next.contextChanged, ERROR_FALLBACK.context)
         : '';
     }
+    if (
+      Object.prototype.hasOwnProperty.call(next, 'recoveryResult') &&
+      next.recoveryResult &&
+      typeof next.recoveryResult === 'object'
+    ) {
+      // 恢复结果的提示可能来自服务端动态错误文案（humanizeCopy/errorText/describeRecoveryResult）；
+      // 标题是固定业务短句可保留，message 与其它用户可见派生字段统一按安全业务文案展示。
+      next.recoveryResult = Object.assign({}, next.recoveryResult, {
+        message: errorDisplayText(next.recoveryResult.message, ERROR_FALLBACK.recovery),
+      });
+    }
     this.setData(next);
   },
 
@@ -663,7 +674,7 @@ Page({
       return '当前没有可用的活动趟作业身份，请先重新读取并按当前现场确认后再换包。';
     }
     if (!this._activeTrip) {
-      return '当前没有活动趟，不能换包；请等待 Web 开启活动趟并重新确认现场后再操作。';
+      return '当前没有活动趟，不能换包；请等待网页端开启活动趟并重新确认现场后再操作。';
     }
     if (!frozenMatchesActiveTrip(frozen, this._activeTrip)) {
       return '原作业次已不是当前活动趟（旧作业次或旧趟），不能继续换包；请重新确认当前现场后再操作。';

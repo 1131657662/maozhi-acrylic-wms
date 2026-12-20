@@ -7,10 +7,11 @@ const pending = require('../utils/pending-action');
 const { STORAGE_KEYS } = require('../utils/constants');
 const { presentReview } = require('../utils/present');
 const { formatKg, formatTonnesText } = require('../utils/format');
-const { businessCopy, errorDisplayText, ERROR_FALLBACK, buildReviewView } = require('../utils/review-view');
+const { businessCopy, errorDisplayText, ERROR_FALLBACK, readableBusinessText, buildReviewView } = require('../utils/review-view');
 const { createAppError, errorText: appErrorText } = require('../utils/errors');
 const { createServer, flush, setupPage } = require('./r4-harness.cjs');
 const devAccess = require('../utils/dev-access');
+const workClient = require('../utils/work-client');
 
 const ROOT = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -477,15 +478,22 @@ test('S2-FS-03 复核错误派生：完整/部分/仅被删词/未知码/空消�
     errorDisplayText(complete, ERROR_FALLBACK.action),
     '该记录属于旧趟或其他趟，不能挂到当前趟换包；请刷新本趟记录后重试。',
   );
-  // 部分匹配：只清理内部用词，保留可读业务含义。
+  // 含 ASCII 标识（UUID）的错误文本：按 S2-FS-R3 新规则不再清理后直接展示，整句回落场景固定业务提示。
   const partialRaw = '原待确认请求的请求编号、正文、原文、幂等 UUID 由服务端写入，请稍后重试';
   const partial = errorDisplayText(partialRaw, ERROR_FALLBACK.action);
-  assert.ok(partial.length > 0);
+  assert.equal(partial, ERROR_FALLBACK.action, '含 ASCII 字母的原文一律回落对应场景固定业务提示');
   assert.deepEqual(internalHits(partial), []);
   for (const rawWord of ['原待确认请求', '请求编号', '正文', '原文', '幂等', 'UUID', '服务端', '写入']) {
     assert.equal(partial.includes(rawWord), false, `界面派生仍含内部词 ${rawWord}：${partial}`);
   }
-  assert.ok(partial.includes('请稍后重试'), '部分匹配保留可读业务含义');
+  assert.equal(/[A-Za-z]/.test(partial), false, '可见输出不得含 ASCII 字母/内部码');
+  // 无 ASCII 的纯业务中文：仍走旧业务语清理并保留可读业务含义。
+  const chineseOnlyPartial = '幂等校验失败，请重新读取';
+  assert.equal(
+    errorDisplayText(chineseOnlyPartial, ERROR_FALLBACK.action),
+    '校验失败，请重新读取',
+    '纯业务中文（无 ASCII）清理内部用词后保留业务含义',
+  );
   // 仅被删词：businessCopy 会是空串（旧测试兼容），errorDisplayText 必须给固定可操作提示。
   assert.equal(businessCopy('幂等'), '');
   assert.equal(errorDisplayText('幂等', ERROR_FALLBACK.action), ERROR_FALLBACK.action);
@@ -515,6 +523,140 @@ test('S2-FS-03 复核错误派生：完整/部分/仅被删词/未知码/空消�
   // 自定义 fallback 也会清理内部词；清理为空回落默认固定提示。
   assert.equal(errorDisplayText('幂等', '服务端写入失败'), '系统登记失败');
   assert.equal(errorDisplayText('幂等', '幂等'), ERROR_FALLBACK.action);
+});
+
+test('S2-FS-R3 复核错误展示：任何含 ASCII 字母/机器码/技术片段的文案一律固定 fallback，纯业务中文保留，businessCopy 旧语义不变', () => {
+  const fallbacks = [
+    ERROR_FALLBACK.load,
+    ERROR_FALLBACK.action,
+    ERROR_FALLBACK.context,
+    ERROR_FALLBACK.replace,
+    ERROR_FALLBACK.recovery,
+  ];
+  const assertSafe = (value, label) => {
+    assert.equal(typeof value, 'string', `${label}: 必须是字符串`);
+    assert.ok(value.length > 0, `${label}: 可见输出不得为空`);
+    assert.match(value, /[\u4e00-\u9fff]/, `${label}: 必须可读中文`);
+    assert.equal(/[A-Za-z]/.test(value), false, `${label}: 不得含 ASCII 字母/内部码：${value}`);
+    assert.equal(/[\\\r\n\t]/.test(value), false, `${label}: 不得含反斜线/换行/制表符：${JSON.stringify(value)}`);
+    assert.equal(/[<>]/.test(value), false, `${label}: 不得含 HTML 尖括号：${value}`);
+    assert.deepEqual(internalHits(value), [], `${label}: 不得含内部词：${value}`);
+  };
+  // 纯函数白名单：汉字 + 数字 + 中文标点/全角括号（及空格）；其余（尤其任意 ASCII 字母）一律拒绝。
+  assert.equal(readableBusinessText('  纯业务中文，请重试（500）  '), '纯业务中文，请重试（500）');
+  assert.equal(readableBusinessText('第 2 次读取失败，请重试'), '第 2 次读取失败，请重试');
+  assert.equal(readableBusinessText('抱歉，暂时无法读取，请稍后重试'), '抱歉，暂时无法读取，请稍后重试');
+  assert.equal(readableBusinessText('ERR_S2FS_UNKNOWN'), '');
+  assert.equal(readableBusinessText('加载失败（ERR_S2FS_UNKNOWN），请重试'), '');
+  assert.equal(readableBusinessText('本趟记录已变化（WORK_LIST_CONFLICT），请刷新'), '');
+  assert.equal(readableBusinessText('<b>加载失败</b>'), '');
+  assert.equal(readableBusinessText('加载失败\\请重试'), '');
+  assert.equal(readableBusinessText('加载失败\n请重试'), '');
+  // 中文夹码：每类场景都回落各自固定业务提示，不残留内部码/机器标识。
+  const mixed = [
+    ['加载失败（ERR_S2FS_UNKNOWN），请重试', ERROR_FALLBACK.load],
+    ['本趟记录已变化（WORK_LIST_CONFLICT），请刷新', ERROR_FALLBACK.replace],
+    ['本趟记录已变化（WORK_LIST_CONFLICT），请刷新', ERROR_FALLBACK.action],
+    ['原趟已变化（WORK_TRIP_CHANGED），请重新确认', ERROR_FALLBACK.context],
+    ['操作未完成（ERR_S2FS_UNKNOWN），请重试', ERROR_FALLBACK.action],
+    ['加载失败（ERR_S2FS_UNKNOWN），请重试', ERROR_FALLBACK.recovery],
+    ['请求失败（HTTP_ERROR），请稍后重试', ERROR_FALLBACK.load],
+    ['登录状态失效（UNAUTHORIZED），请重新登录', ERROR_FALLBACK.action],
+    ['提交冲突（IDEMPOTENCY_CONFLICT），请刷新', ERROR_FALLBACK.replace],
+    ['数据已变化（P2025），请刷新', ERROR_FALLBACK.context],
+    ['数据库连接失败（ECONNREFUSED），请稍后重试', ERROR_FALLBACK.action],
+    ['保存失败（ER_DUP_ENTRY），请重试', ERROR_FALLBACK.replace],
+  ];
+  for (const [raw, fallback] of mixed) {
+    const shown = errorDisplayText(raw, fallback);
+    assert.equal(shown, fallback, `含 ASCII 字母的混合错误必须固定 fallback：${raw}`);
+    assertSafe(shown, raw);
+    assert.equal(readableBusinessText(raw), '', `readableBusinessText 必须拒绝混合错误码：${raw}`);
+  }
+  // 纯码 / 常见 API code / DB/SQL 标识 / HTML / 栈 / 换行 / 反斜线 / 控制符 / ASCII 标点：所有场景均固定 fallback。
+  const hostile = [
+    'ERR_S2FS_UNKNOWN',
+    'WORK_LIST_CONFLICT',
+    'WORK_TRIP_CHANGED',
+    'INTERNAL_ERROR',
+    'HTTP_ERROR',
+    'UNAUTHORIZED',
+    'FORBIDDEN',
+    'P2025',
+    'ECONNREFUSED',
+    'SQLITE_CONSTRAINT',
+    "ER_DUP_ENTRY: Duplicate entry 'B1' for key 'PRIMARY'",
+    "Unknown column 'review_status' in 'field list'",
+    'SELECT * FROM work_items WHERE session_id = 1',
+    'INSERT INTO work_events (id) VALUES (1)',
+    'SQLSTATE[23000]: Integrity constraint violation',
+    '<html><body>加载失败</body></html>',
+    '<div class="error">加载失败</div>',
+    '加载失败<script>alert(1)</script>',
+    'TypeError: Cannot read properties of undefined\n    at load (pages/review/index.js:10:2)',
+    'Error: boom\\n    at C:\\app\\review.js:1:1',
+    '加载失败\n请重试',
+    '加载失败\r\n请重试',
+    '加载失败\\请重试',
+    '加载失败\t请重试',
+    '加载失败(请重试)',
+    '加载失败: 请重试',
+    '加载失败,请重试',
+    '加载失败{status}',
+    '加载失败&nbsp;请重试',
+    '加载失败；请重试 & 重试',
+  ];
+  for (const raw of hostile) {
+    for (const fallback of fallbacks) {
+      const shown = errorDisplayText(raw, fallback);
+      assert.equal(shown, fallback, `技术/机器串必须使用固定 fallback：${JSON.stringify(raw)}`);
+      assertSafe(shown, JSON.stringify(raw));
+    }
+    assert.equal(readableBusinessText(raw), '', `readableBusinessText 必须拒绝技术串：${JSON.stringify(raw)}`);
+  }
+  // 仅被删词：businessCopy 为空 → 固定 fallback（不因含汉字而放行）。
+  for (const raw of ['幂等', '  幂等  幂等  ', '幂等幂等']) {
+    for (const fallback of fallbacks) {
+      const shown = errorDisplayText(raw, fallback);
+      assert.equal(shown, fallback, `仅被删词必须回落：${JSON.stringify(raw)}`);
+      assertSafe(shown, raw);
+    }
+  }
+  // 正常业务中文（含数字/中文标点/全角括号/普通空格）保持原样，不误伤。
+  const preserved = [
+    '无法解除上一笔，已保留',
+    '当前没有可用的活动趟，请重新确认当前现场后再操作',
+    '已核对确认原趟已变化、上一笔未生效（请重试）',
+    '加载失败（500），请稍后重试',
+    '第 2 次读取失败，请重试',
+    '已核对：上一笔未生效（1 项）',
+    '原趟已变化，请核对当前现场后重新确认',
+  ];
+  for (const raw of preserved) {
+    for (const fallback of fallbacks) {
+      const shown = errorDisplayText(raw, fallback);
+      assert.equal(shown, raw, `正常业务中文应保持：${raw}`);
+      assertSafe(shown, raw);
+    }
+  }
+  // 空消息/空白/非字符串：纯函数仍返回非空固定业务提示。
+  for (const empty of ['', '   ', '\n', '\t', null, undefined, 0, {}]) {
+    for (const fallback of fallbacks) {
+      const shown = errorDisplayText(empty, fallback);
+      assert.equal(shown, fallback, `空/非字符串消息必须回落：${JSON.stringify(empty)}`);
+      assertSafe(shown, JSON.stringify(empty));
+    }
+  }
+  // 自定义 fallback 同样受安全过滤；纯中文 fallback 仍做旧业务语清理。
+  assert.equal(errorDisplayText('幂等', '请重试 ERR_X'), ERROR_FALLBACK.action);
+  assert.equal(errorDisplayText('幂等', '<b>服务异常</b>'), ERROR_FALLBACK.action);
+  assert.equal(errorDisplayText('幂等', '加载失败\n请重试'), ERROR_FALLBACK.action);
+  assert.equal(errorDisplayText('幂等', '服务端写入失败'), '系统登记失败');
+  assert.equal(errorDisplayText('幂等', '幂等'), ERROR_FALLBACK.action);
+  // businessCopy 旧语义/数据层原文保持：仍做旧业务语替换（含 UUID 等），展示层准入由其后的安全校验负责。
+  assert.equal(businessCopy('幂等 UUID 原文 服务端写入'), '编号 内容 系统登记');
+  assert.equal(businessCopy('作业清单'), '本趟记录');
+  assert.equal(businessCopy('加载失败（ERR_S2FS_UNKNOWN），请重试'), '加载失败（ERR_S2FS_UNKNOWN），请重试');
 });
 
 test('S2 复核 WXML/资源：紧凑单头/摘要/原行折叠/筛选与既有动作入口保留；无旧回传/未装/计划变更/内部词', () => {
@@ -760,6 +902,58 @@ async function microFlush(rounds = 30) {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
+/** 用户可见复核提示：非空、可读中文、无 ASCII 字母/内部码、无反斜线/换行/HTML 尖括号、无内部词。 */
+function assertSafeBusiness(value, label) {
+  const text = String(value == null ? '' : value);
+  assert.ok(text.length > 0, `${label}: 可见输出不得为空`);
+  assert.match(text, /[\u4e00-\u9fff]/, `${label}: 必须包含可读中文`);
+  assert.equal(/[A-Za-z]/.test(text), false, `${label}: 不得含 ASCII 字母/内部码：${text}`);
+  assert.equal(/[\\\r\n\t]/.test(text), false, `${label}: 不得含反斜线/换行/制表符：${JSON.stringify(text)}`);
+  assert.equal(/[<>]/.test(text), false, `${label}: 不得含 HTML 尖括号：${text}`);
+  assert.deepEqual(internalHits(text), [], `${label}: 不得含内部词：${text}`);
+}
+
+/** 复核页所有可能进入可见区域的派生错误/恢复文案。 */
+function visibleDerivedTexts(page) {
+  const data = page.data || {};
+  const list = [
+    ['errorText', data.errorText],
+    ['actionErrorText', data.actionErrorText],
+    ['contextChangedText', data.contextChangedText],
+    ['replaceDialog.errorText', data.replaceDialog && data.replaceDialog.errorText],
+  ];
+  if (data.recoveryResult) {
+    list.push(['recoveryResult.title', data.recoveryResult.title]);
+    list.push(['recoveryResult.message', data.recoveryResult.message]);
+  }
+  return list;
+}
+
+/** 真实 onLoad：两个读取接口都按 mock 500 返回指定内部码/消息，捕获页面派生字段与 toast。 */
+function openReviewWithLoadFailure(code, message, statusCode = 500) {
+  const server = createServer({ reviewMode: true });
+  const env = installWx({
+    storage: {
+      [STORAGE_KEYS.token]: 'tok',
+      [STORAGE_KEYS.sessionMeta]: { username: 'operator1', role: 'operator' },
+    },
+    envVersion: 'develop',
+    onRequest: (opts) => {
+      if (opts.url.includes('/work-sessions/s1') || /\/outbound\/order-1(\?|$)/.test(opts.url)) {
+        opts.success({ statusCode, data: { code, message } });
+        return { abort() {} };
+      }
+      return server.handleRequest(opts);
+    },
+  });
+  for (const name of ['navigateTo', 'redirectTo', 'navigateBack', 'showLoading', 'hideLoading', 'stopPullDownRefresh', 'switchTab']) {
+    env.wx[name] = (opts) => env.calls.push({ kind: name, opts });
+  }
+  const page = instantiate('pages/review/index');
+  page.onLoad({ orderId: 'order-1', sessionId: 's1', lineId: 'line-1' });
+  return { env, page, server };
+}
+
 test('S2 登录页：release 不暴露开发兼容入口且错误文案无内部词；develop 仅显式开启才受控显示；退出后不自动微信登录', async () => {
   const forbiddenLogin = ['P12-4', '模拟器', '验收', '开发批次', '排期', '服务端', '本地开发', '兼容登录'];
 
@@ -982,6 +1176,303 @@ test('S2-FS-03 复核页：非 errorText 路径的原始提示（解除上一笔
   assert.equal(toast.opts.title, ERROR_FALLBACK.action, 'toast 也不回显被删词/空串');
   assert.equal(String(toast.opts.title).includes('幂等'), false);
   assert.equal(server.state.writes.length, 0);
+});
+
+test('S2-FS-R3 复核页：mock 500 中文夹码/纯码/API/DB/HTML/栈经 onLoad→applyPatch→Toast/WXML 安全展示，诊断原文保留', async () => {
+  const wxml = read('pages/review/index.wxml');
+  assert.ok(wxml.includes('wx:elif="{{errorText && !rv}}"'), '空视图错误态条件绑定派生 errorText');
+  assert.ok(wxml.includes('<view class="error-box">{{errorText}}</view>'), '错误态 WXML 只渲染 errorText');
+  assert.ok(wxml.includes('<view wx:if="{{errorText}}" class="banner banner-danger rv-error-banner">'));
+  assert.ok(wxml.includes('<view class="rv-error-text">{{errorText}}</view>'));
+  const cases = [
+    {
+      label: '中文夹码 ERR_S2FS_UNKNOWN',
+      code: 'ERR_S2FS_UNKNOWN',
+      message: '加载失败（ERR_S2FS_UNKNOWN），请重试',
+      expected: ERROR_FALLBACK.load,
+      diagnostic: '加载失败（ERR_S2FS_UNKNOWN），请重试',
+    },
+    {
+      label: '中文夹码 WORK_LIST_CONFLICT',
+      code: 'WORK_LIST_CONFLICT',
+      message: '本趟记录已变化（WORK_LIST_CONFLICT），请刷新',
+      expected: ERROR_FALLBACK.load,
+      diagnostic: '本趟记录已变化（WORK_LIST_CONFLICT），请刷新',
+    },
+    { label: '纯码', code: 'ERR_S2FS_UNKNOWN', message: 'ERR_S2FS_UNKNOWN', expected: ERROR_FALLBACK.load, diagnostic: 'ERR_S2FS_UNKNOWN' },
+    { label: '常见 API code', code: 'INTERNAL_ERROR', message: 'INTERNAL_ERROR', expected: ERROR_FALLBACK.load, diagnostic: 'INTERNAL_ERROR' },
+    {
+      label: 'DB/SQL 标识',
+      code: 'ER_DUP_ENTRY',
+      message: "ER_DUP_ENTRY: Duplicate entry 'B1' for key 'PRIMARY'",
+      expected: ERROR_FALLBACK.load,
+      diagnostic: "ER_DUP_ENTRY: Duplicate entry 'B1' for key 'PRIMARY'",
+    },
+    {
+      label: 'HTML/栈',
+      code: 'HTTP_ERROR',
+      message: '<html><body>加载失败</body></html>\n    at handler (pages/review/index.js:1:1)',
+      expected: ERROR_FALLBACK.load,
+      diagnostic: '<html><body>加载失败</body></html>\n    at handler (pages/review/index.js:1:1)',
+    },
+    {
+      label: '正常中文',
+      code: 'S2FS_BIZ',
+      message: '本趟记录暂时无法读取，请稍后重试',
+      expected: '本趟记录暂时无法读取，请稍后重试',
+      diagnostic: '本趟记录暂时无法读取，请稍后重试',
+    },
+    {
+      label: '空消息（沿用请求层中文兜底）',
+      code: 'HTTP_ERROR',
+      message: '',
+      expected: '服务暂时不可用，结果未确认，请稍后核对重试',
+      diagnostic: '服务暂时不可用，结果未确认，请稍后核对重试',
+    },
+  ];
+  for (const item of cases) {
+    const { env, page } = openReviewWithLoadFailure(item.code, item.message);
+    await flush(160);
+    // 数据层/诊断：保留既有 errorText(error) 规范化后的原文（含内部码/技术串），不改写安全判定。
+    assert.equal(page.data.error, item.diagnostic, `${item.label}: 数据层诊断保留原文`);
+    assert.equal(page.data.loading, false, `${item.label}: 加载结束`);
+    assert.equal(page.data.rv, null, `${item.label}: 失败时无视图`);
+    // 用户可见派生字段：非空可读业务中文、无内部码/技术片段。
+    assert.equal(page.data.errorText, item.expected, `${item.label}: errorText 使用固定业务 fallback 或纯业务中文`);
+    assertSafeBusiness(page.data.errorText, `${item.label} errorText`);
+    assert.ok(Boolean(page.data.errorText) && !page.data.rv, `${item.label}: WXML error 区条件成立且绑定安全文案`);
+    // Toast 与 WXML errorText 同源，安全且不回显内部码。
+    const toast = env.calls.filter((call) => call.kind === 'toast').pop();
+    assert.ok(toast, `${item.label}: 加载失败应弹 toast`);
+    assert.equal(toast.opts.title, page.data.errorText, `${item.label}: toast 与界面错误文案一致`);
+    assertSafeBusiness(toast.opts.title, `${item.label} toast`);
+    for (const [label, text] of visibleDerivedTexts(page)) {
+      if (text) assertSafeBusiness(text, `${item.label} ${label}`);
+    }
+  }
+});
+
+test('S2-FS-R3 复核页：applyPatch/updateReplaceDialog 对夹码/纯码/DB/HTML/栈/仅删词回落各场景固定文案，正常中文与空消息行为保持', async () => {
+  const server = createServer({ reviewMode: true });
+  const { page } = setupPage('pages/review/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(120);
+  assert.ok(page.data.rv);
+  const unsafeSamples = [
+    '加载失败（ERR_S2FS_UNKNOWN），请重试',
+    '本趟记录已变化（WORK_LIST_CONFLICT），请刷新',
+    'WORK_TRIP_CHANGED',
+    'HTTP_ERROR',
+    'UNAUTHORIZED',
+    "ER_DUP_ENTRY: Duplicate entry 'B1' for key 'PRIMARY'",
+    "Unknown column 'review_status' in 'field list'",
+    'SELECT * FROM work_items WHERE session_id = 1',
+    '<div class="error">加载失败</div>',
+    '加载失败\n    at review (pages/review/index.js:1:1)',
+    '加载失败\\请重试',
+    '幂等',
+    '  幂等 幂等 ',
+  ];
+  for (const raw of unsafeSamples) {
+    page.applyPatch({ error: raw, actionError: raw, contextChanged: raw });
+    // 数据层原文保持（安全判定/旧测试兼容），展示字段统一走安全派生。
+    assert.equal(page.data.error, raw, `error 数据层原文保留：${raw}`);
+    assert.equal(page.data.actionError, raw, `actionError 数据层原文保留：${raw}`);
+    assert.equal(page.data.contextChanged, raw, `contextChanged 数据层原文保留：${raw}`);
+    assert.equal(page.data.errorText, ERROR_FALLBACK.load, `加载场景固定 fallback：${raw}`);
+    assert.equal(page.data.actionErrorText, ERROR_FALLBACK.action, `操作场景固定 fallback：${raw}`);
+    assert.equal(page.data.contextChangedText, ERROR_FALLBACK.context, `现场变化场景固定 fallback：${raw}`);
+    page.updateReplaceDialog({ show: true, error: raw });
+    assert.equal(page.data.replaceDialog.error, raw, `replaceDialog.error 原文保留：${raw}`);
+    assert.equal(page.data.replaceDialog.errorText, ERROR_FALLBACK.replace, `换包场景固定 fallback：${raw}`);
+    for (const [label, text] of visibleDerivedTexts(page)) {
+      if (text) assertSafeBusiness(text, `${raw} -> ${label}`);
+    }
+  }
+  // 正常业务中文（含数字/中文标点/全角括号）保持原样；只清理旧内部词、不误伤。
+  const plainSamples = [
+    '无法解除上一笔，已保留',
+    '当前没有可用的活动趟，请重新确认当前现场后再操作',
+    '已核对确认原趟已变化、上一笔未生效（请重试）',
+    '加载失败（500），请稍后重试',
+    '第 2 次读取失败，请重试',
+    '幂等校验失败，请重新读取',
+  ];
+  for (const raw of plainSamples) {
+    const expected = raw === '幂等校验失败，请重新读取' ? '校验失败，请重新读取' : raw;
+    page.applyPatch({ error: raw, actionError: raw, contextChanged: raw });
+    assert.equal(page.data.error, raw);
+    assert.equal(page.data.actionError, raw);
+    assert.equal(page.data.contextChanged, raw);
+    assert.equal(page.data.errorText, expected, `正常中文加载提示保持：${raw}`);
+    assert.equal(page.data.actionErrorText, expected, `正常中文操作提示保持：${raw}`);
+    assert.equal(page.data.contextChangedText, expected, `正常中文现场提示保持：${raw}`);
+    assertSafeBusiness(page.data.errorText, `${raw} errorText`);
+    page.updateReplaceDialog({ show: true, error: raw });
+    assert.equal(page.data.replaceDialog.errorText, expected, `正常中文换包提示保持：${raw}`);
+    assertSafeBusiness(page.data.replaceDialog.errorText, `${raw} replaceDialog.errorText`);
+  }
+  // 空消息：页面错误态清空，不显示残留；数据层同步为空。
+  page.applyPatch({ error: '', actionError: '', contextChanged: '' });
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.errorText, '');
+  assert.equal(page.data.actionErrorText, '');
+  assert.equal(page.data.contextChangedText, '');
+  page.updateReplaceDialog({ error: '' });
+  assert.equal(page.data.replaceDialog.error, '');
+  assert.equal(page.data.replaceDialog.errorText, '');
+  assert.equal(server.state.writes.length, 0, '错误文案派生不产生写请求');
+});
+
+test('S2-FS-R3 复核页：recoveryResult.message 旁路（applyPatch/describeRecoveryResult/humanizeCopy/errorText）统一安全化，固定标题与恢复诊断保持', async () => {
+  const server = createServer({ reviewMode: true });
+  const { env, page } = setupPage('pages/review/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(120);
+  assert.ok(page.data.rv);
+  const wxml = read('pages/review/index.wxml');
+  assert.ok(wxml.includes('<view class="banner-title">{{recoveryResult.title}}</view>'));
+  assert.ok(wxml.includes('<view>{{recoveryResult.message}}</view>'));
+
+  // 1) applyPatch 直接注入带内部码的 recoveryResult.message：固定标题/语气保留，message 安全化。
+  page.applyPatch({
+    recoveryResult: {
+      tone: 'danger',
+      title: '记录内容或目标状态冲突',
+      message: '同一记录内容不一致（WORK_LIST_CONFLICT），请核对后重试',
+    },
+  });
+  assert.equal(page.data.recoveryResult.tone, 'danger');
+  assert.equal(page.data.recoveryResult.title, '记录内容或目标状态冲突');
+  assert.equal(page.data.recoveryResult.message, ERROR_FALLBACK.recovery);
+  assertSafeBusiness(page.data.recoveryResult.message, '直接注入 recoveryResult.message');
+
+  // 2) 纯业务中文 recoveryResult.message 保持可读。
+  const pureMessage = '尚未核对到原趟变化，已保留待确认提示';
+  page.applyPatch({
+    recoveryResult: { tone: 'warning', title: '暂不能解除原提示', message: pureMessage },
+  });
+  assert.equal(page.data.recoveryResult.title, '暂不能解除原提示');
+  assert.equal(page.data.recoveryResult.message, pureMessage);
+  assertSafeBusiness(page.data.recoveryResult.message, '纯中文 recoveryResult.message');
+
+  // 3) describeRecoveryResult conflict 分支：humanizeCopy(result.message) 动态服务错误进入 recoveryResult.message。
+  const conflict = { state: 'conflict', tone: 'danger', message: '本趟记录已变化（WORK_LIST_CONFLICT），请刷新' };
+  await page.applyRecoveryOutcome(conflict);
+  assert.equal(conflict.message, '本趟记录已变化（WORK_LIST_CONFLICT），请刷新', '原结果对象保持诊断原文，不被改写');
+  assert.equal(page.data.recoveryResult.title, '记录内容或目标状态冲突', '固定业务标题保留');
+  assert.equal(page.data.recoveryResult.tone, 'danger');
+  assert.equal(page.data.recoveryResult.message, ERROR_FALLBACK.recovery, '动态冲突文案安全化');
+  assert.equal(page.data.actionError, '', 'conflict 分支不写 actionError');
+  for (const [label, text] of visibleDerivedTexts(page)) {
+    if (text) assertSafeBusiness(text, `conflict ${label}`);
+  }
+
+  // 4) retryPending 结果未确认（isOutcomeUnknown）：errorText(error) 进入 recoveryResult.message。
+  pending.savePendingAction({
+    type: 'addItem',
+    orderId: 'order-1',
+    sessionId: 's1',
+    lineId: 'line-1',
+    idempotencyKey: 'idem-r3-recovery-1',
+    actorUsername: 'operator1',
+    createdAt: '2026-12-19T10:00:00.000Z',
+  });
+  const originalRetry = workClient.retryPendingAction;
+  const mixedError = createAppError('ERR_S2FS_UNKNOWN', '结果未确认（ERR_S2FS_UNKNOWN），请核对后重试', { status: 500 });
+  workClient.retryPendingAction = async () => {
+    throw mixedError;
+  };
+  try {
+    await page.retryPending();
+  } finally {
+    workClient.retryPendingAction = originalRetry;
+  }
+  assert.equal(mixedError.code, 'ERR_S2FS_UNKNOWN', '诊断错误码保持');
+  assert.equal(mixedError.message, '结果未确认（ERR_S2FS_UNKNOWN），请核对后重试', '诊断错误原文保持');
+  assert.equal(page.data.recoveryResult.title, '结果仍未确认', '固定业务标题保留');
+  assert.equal(page.data.recoveryResult.tone, 'warning');
+  assert.equal(page.data.recoveryResult.message, ERROR_FALLBACK.recovery, 'errorText 动态错误文案安全化');
+  assert.equal(JSON.stringify(pending.getPendingAction()).includes('idem-r3-recovery-1'), true, '结果未确认时待确认记录保留（恢复判定不变）');
+  for (const [label, text] of visibleDerivedTexts(page)) {
+    if (text) assertSafeBusiness(text, `retryPending ${label}`);
+  }
+
+  // 5) 纯中文 errorText（固定网络提示）保持原样展示，不误伤正常恢复提示。
+  const pureError = createAppError('NETWORK_ERROR', '', { status: 0 });
+  workClient.retryPendingAction = async () => {
+    throw pureError;
+  };
+  try {
+    await page.retryPending();
+  } finally {
+    workClient.retryPendingAction = originalRetry;
+  }
+  const pureNetworkText = '网络连接失败，结果未确认，请检查网络后核对或重试';
+  assert.equal(page.data.recoveryResult.title, '结果仍未确认');
+  assert.equal(page.data.recoveryResult.message, pureNetworkText, '纯业务中文恢复文案保持');
+  assertSafeBusiness(page.data.recoveryResult.message, '纯中文恢复文案');
+  assert.equal(env.calls.filter((call) => call.kind === 'toast').length, 0, '结果未确认只展示恢复提示，不误报成功 toast');
+  assert.equal(server.state.writes.length, 0, '恢复文案安全化不产生写请求');
+});
+
+test('S2-FS-R3 复核页：解除上一笔/换包动态服务错误经 actionError、Toast、replaceDialog 与 recoveryResult 统一安全展示', async () => {
+  const pendingRelease = require('../utils/pending-release');
+  const originalReconcile = pendingRelease.reconcilePendingForReconfirm;
+  const originalReplace = workClient.replaceItem;
+  const server = createServer({ reviewMode: true });
+  const { env, page } = setupPage('pages/review/index', server, { orderId: 'order-1', lineId: 'line-1' });
+  await flush(120);
+  assert.ok(page.data.rv);
+
+  // 解除上一笔被阻止：动态服务错误进入 actionError 数据层与 toast。
+  const blockedMessage = '无法解除上一笔（WORK_LIST_CONFLICT），请核对后重试';
+  pendingRelease.reconcilePendingForReconfirm = async () => ({
+    cleared: false,
+    blocked: true,
+    message: blockedMessage,
+  });
+  try {
+    await page.reconfirmContext();
+  } finally {
+    pendingRelease.reconcilePendingForReconfirm = originalReconcile;
+  }
+  assert.equal(page.data.actionError, blockedMessage, 'actionError 数据层原文保留');
+  assert.equal(page.data.actionErrorText, ERROR_FALLBACK.action, '界面派生固定业务提示');
+  assertSafeBusiness(page.data.actionErrorText, 'actionErrorText');
+  const blockedToast = env.calls.filter((call) => call.kind === 'toast').pop();
+  assert.ok(blockedToast, '解除被阻止应提示用户');
+  assert.equal(blockedToast.opts.title, ERROR_FALLBACK.action);
+  assertSafeBusiness(blockedToast.opts.title, '解除被阻止 toast');
+
+  // 换包冲突：describeRecoveryResult conflict 动态文案进入 replaceDialog 与 recoveryResult。
+  assert.ok(page._frozen && page._frozen.sessionId, '加载后已冻结当前现场');
+  const replaceMessage = '本趟记录已变化（WORK_LIST_CONFLICT），请刷新';
+  const replaceOutcome = { state: 'conflict', message: replaceMessage };
+  workClient.replaceItem = async () => replaceOutcome;
+  try {
+    page.updateReplaceDialog({
+      show: true,
+      itemId: 'item-old',
+      sessionId: page._frozen.sessionId,
+      lineId: 'line-1',
+      lineNo: 1,
+      barcode: 'NEW-01',
+      reason: '',
+      submitting: false,
+      error: '',
+    });
+    await page.submitReplace();
+  } finally {
+    workClient.replaceItem = originalReplace;
+  }
+  assert.equal(replaceOutcome.message, replaceMessage, '恢复结果原对象保持诊断原文');
+  assert.equal(page.data.replaceDialog.error, replaceMessage, 'replaceDialog.error 数据层原文保留');
+  assert.equal(page.data.replaceDialog.errorText, ERROR_FALLBACK.replace, '换包提示固定 fallback');
+  assert.equal(page.data.recoveryResult.tone, 'danger');
+  assert.equal(page.data.recoveryResult.title, '记录内容或目标状态冲突', '固定业务标题保留');
+  assert.equal(page.data.recoveryResult.message, ERROR_FALLBACK.recovery, '恢复提示固定业务短句');
+  assertSafeBusiness(page.data.replaceDialog.errorText, 'replaceDialog.errorText');
+  assertSafeBusiness(page.data.recoveryResult.message, 'recoveryResult.message');
+  assert.equal(server.state.writes.length, 0, '仅 mock 恢复结果，无真实写请求');
 });
 
 test('S2-FS-04 复核热区：错误重试/本行记录/筛选/行头/事件头/弹窗清除为真实 ≥44px 盒，文字不再直接绑定点击', () => {

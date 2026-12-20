@@ -18,6 +18,7 @@ const STOCK_VIEW = {
 };
 
 const INVALID_WEIGHT_TEXT = '件重须为正数，精确到 0.1 千克。';
+const INVALID_LABEL_TEXT = '批号或等级须包含可查询的文字。';
 const LABEL_REQUIRED_TEXT = '请填写批号、等级或件重中的一项。';
 const LABEL_WEIGHT_INVALID_TEXT = '请输入大于零的千克数，最多一位小数。';
 const CHECK_NOTE = '两类库存分别核对、不相加；资料不足不等于零。';
@@ -85,7 +86,17 @@ function parseWeightKg(input) {
 }
 
 function filterInvalid(filter) {
-  return Number.isNaN(parseWeightKg(normalizeFilter(filter).kg));
+  const f = normalizeFilter(filter);
+  if (Number.isNaN(parseWeightKg(f.kg))) return true;
+  // 回归 R2：规范化后为空（如旧实现删掉 mm/dtex 后为空）不得自动匹配全部行。
+  return Boolean(f.batch) && !labelQueryText(f.batch);
+}
+
+function filterInvalidText(filter) {
+  const f = normalizeFilter(filter);
+  if (Number.isNaN(parseWeightKg(f.kg))) return INVALID_WEIGHT_TEXT;
+  if (f.batch && !labelQueryText(f.batch)) return INVALID_LABEL_TEXT;
+  return '';
 }
 
 function filterCaption(filter) {
@@ -103,36 +114,41 @@ function serverLabelText(value) {
 }
 
 // ---------------------------------------------------------------------------
-// 批号/等级/件重匹配（与完整原型 stockLabel 判定一致）
+// 批号/等级/件重匹配（与服务端 labelMatch 的 SQL 谓词严格同口径）
+// 服务端：LOWER(COALESCE(batch_no,''))/LOWER(COALESCE(grade,'')) LIKE '%label%'（整串忽略大小写包含）
+//         + piece_weight_grams 精确相等；不拆词、不删 mm/dtex/空白、不做乘号替换。
 // ---------------------------------------------------------------------------
 
+/** 传给服务端谓词的归一文本：全角/半角归一 + 去首尾空白 + 小写；不删除任何内容字符。 */
+function labelQueryText(value) {
+  return nfkc(value).trim().toLowerCase();
+}
+
+/**
+ * 兼容导出：只做与 labelQueryText 相同的归一。
+ * 旧实现会删除 mm/dtex/空白并把 × 换成 *，导致 MM-01 误命中 JC-01、MM/dtex 归一为空后全匹配，已废弃。
+ */
 function normalizeToken(value) {
-  return nfkc(value)
-    .toLowerCase()
-    .replace(/dtex|mm|\s|[·•]/g, '')
-    .replace(/[×x*]/g, '*');
+  return labelQueryText(value);
 }
 
 function matchesWords(query, values) {
-  const terms = nfkc(query)
-    .trim()
-    .split(/\s+/)
+  const raw = plainText(query);
+  if (!raw) return true;
+  const term = labelQueryText(raw);
+  if (!term) return false;
+  return (values || [])
+    .map((value) => plainText(value).toLowerCase())
     .filter(Boolean)
-    .map(normalizeToken)
-    .filter(Boolean);
-  if (!terms.length) return true;
-  const fields = (values || [])
-    .map((value) => plainText(value))
-    .filter(Boolean)
-    .map(normalizeToken);
-  return terms.every((term) => fields.some((field) => field.indexOf(term) >= 0));
+    .some((field) => field.indexOf(term) >= 0);
 }
 
 /** 批号或等级文本匹配：yes 已知匹配 / no 已知不匹配 / unknown 字段不全、资料不足。 */
 function bucketBatchState(row, batchQuery) {
-  if (!plainText(batchQuery)) return 'yes';
+  const raw = plainText(batchQuery);
+  if (!raw) return 'yes';
   const fields = [plainText(row && row.batchNo), plainText(row && row.grade)].filter(Boolean);
-  if (matchesWords(batchQuery, fields)) return 'yes';
+  if (matchesWords(raw, fields)) return 'yes';
   return fields.length === 2 ? 'no' : 'unknown';
 }
 
@@ -140,13 +156,33 @@ function bucketBatchState(row, batchQuery) {
 function classifyBucketRow(row, filter) {
   const f = normalizeFilter(filter);
   if (!filterActive(f)) return 'known';
+  if (filterInvalid(f)) return 'unknown';
   const grams = parseWeightKg(f.kg);
-  if (Number.isNaN(grams)) return 'unknown';
   const state = bucketBatchState(row, f.batch);
   if (state === 'no') return 'other';
   if (grams !== null && toCount(row && row.pieceWeightGrams) !== grams) return 'other';
   if (state === 'unknown') return 'unknown';
   return 'known';
+}
+
+/**
+ * 判断快照内的服务端 labelMatch 是否对应当前筛选条件。
+ * 仅当请求回显的 label（NFKC 后忽略大小写）与件重克数都与当前条件一致时，才由服务端同快照结果主导；
+ * 明细内再次编辑筛选（与快照回显不一致）时才走严格等价服务端的本地回退。
+ */
+function labelMatchApplies(filter, labelMatch) {
+  if (!labelMatch || !Array.isArray(labelMatch.items)) return false;
+  const f = normalizeFilter(filter);
+  if (!filterActive(f) || filterInvalid(f)) return false;
+  const grams = parseWeightKg(f.kg);
+  const wantLabel = serverLabelText(f.batch).toLowerCase();
+  const echoLabel = plainText(labelMatch.label).toLowerCase();
+  if (wantLabel !== echoLabel) return false;
+  const wantGrams = grams === null ? null : grams;
+  const echoRaw = labelMatch.pieceWeightGrams;
+  const echoGrams = echoRaw === null || echoRaw === undefined || echoRaw === '' ? null : Number(echoRaw);
+  if (echoGrams !== null && !Number.isFinite(echoGrams)) return false;
+  return wantGrams === echoGrams;
 }
 
 // ---------------------------------------------------------------------------
@@ -473,8 +509,7 @@ function buildDetail(group, filter, options) {
   const f = normalizeFilter(filter);
   const expandedKeys = (options && options.expandedKeys) || {};
   const active = filterActive(f);
-  const grams = parseWeightKg(f.kg);
-  const invalid = Number.isNaN(grams);
+  const invalid = filterInvalid(f);
   const validActive = active && !invalid;
 
   const aggregateRows = (group.aggregateRows || []).slice();
@@ -483,10 +518,27 @@ function buildDetail(group, filter, options) {
   const bucketSum = sumRows(bucketRows);
   const warehouseNames = groupWarehouses(group);
 
+  // 服务端同快照 labelMatch 主导已知匹配：其 items 的 key 即已知匹配行，summary 即已知匹配合计；
+  // 其余行仍按同一（严格等价服务端的）谓词区分 unknown/other，本地命中的行也强制归 other，三分类闭合。
+  const serverMatch =
+    validActive && options && labelMatchApplies(f, options.labelMatch) ? options.labelMatch : null;
   const stateOf = new Map();
-  bucketRows.forEach((row) => {
-    stateOf.set(row, validActive ? classifyBucketRow(row, f) : 'known');
-  });
+  if (serverMatch) {
+    const knownKeys = new Set(serverMatch.items.map((row) => stockRowKey(row, 'bucket')));
+    bucketRows.forEach((row) => {
+      if (knownKeys.has(stockRowKey(row, 'bucket'))) {
+        stateOf.set(row, 'known');
+        return;
+      }
+      let state = classifyBucketRow(row, f);
+      if (state === 'known') state = 'other';
+      stateOf.set(row, state);
+    });
+  } else {
+    bucketRows.forEach((row) => {
+      stateOf.set(row, validActive ? classifyBucketRow(row, f) : 'known');
+    });
+  }
   const pick = (state) => bucketRows.filter((row) => stateOf.get(row) === state);
   const knownRows = pick('known');
   const otherRows = pick('other');
@@ -580,7 +632,11 @@ function buildDetail(group, filter, options) {
     });
   }
 
-  const knownSum = sumRows(knownRows);
+  const serverKnown =
+    serverMatch && serverMatch.summary && typeof serverMatch.summary.pieces === 'number'
+      ? { pieces: toCount(serverMatch.summary.pieces), weightGrams: toGrams(serverMatch.summary.weightGrams) }
+      : null;
+  const knownSum = serverKnown || sumRows(knownRows);
   const otherSum = sumRows(otherRows);
   const unknownSum = sumRows(unknownRows);
   let knownGroupCount = 0;
@@ -748,6 +804,7 @@ function buildLabelResult(input) {
   groups.forEach((group, index) => {
     const warehouseUnknown = new Map();
     (group.bucketRows || []).forEach((row) => {
+      if (knownKeySet && knownKeySet.has(stockRowKey(row, 'bucket'))) return;
       if (classifyBucketRow(row, filter) !== 'unknown') return;
       const warehouseName = displayName(row.warehouseName, '仓库待确认');
       const item = warehouseUnknown.get(warehouseName) || { pieces: 0, weightGrams: 0 };
@@ -855,6 +912,7 @@ function buildLabelResult(input) {
 module.exports = {
   STOCK_VIEW,
   INVALID_WEIGHT_TEXT,
+  INVALID_LABEL_TEXT,
   LABEL_REQUIRED_TEXT,
   LABEL_WEIGHT_INVALID_TEXT,
   CHECK_NOTE,
@@ -863,13 +921,16 @@ module.exports = {
   normalizeFilter,
   filterActive,
   filterInvalid,
+  filterInvalidText,
   filterCaption,
   serverLabelText,
+  labelQueryText,
   parseWeightKg,
   normalizeToken,
   matchesWords,
   bucketBatchState,
   classifyBucketRow,
+  labelMatchApplies,
   stockRowKey,
   appendUniqueRows,
   canonicalBucketRow,

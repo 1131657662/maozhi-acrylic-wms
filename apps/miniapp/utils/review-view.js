@@ -68,24 +68,36 @@ const ERROR_FALLBACK = {
   action: '操作未完成，请核对当前现场后再试',
   context: '当前现场已变化，请重新读取并按当前现场确认后再操作',
   replace: '换包未完成，请核对当前现场后再试',
+  recovery: '操作结果待核对，请先核对本趟记录后再继续',
 };
 
-/** 只把可读的业务中文短句当作界面文案；纯英文编码、空白或空串一律视为不可展示。 */
+/**
+ * 纯业务中文白名单：汉字 + 数字 + 中文标点/全角括号（及普通空格）。
+ * 任意 ASCII 字母、ASCII 标点/符号、反斜线、换行/控制符、尖括号等均不可直接展示。
+ */
+const READABLE_BUSINESS_TEXT = /^[\u4e00-\u9fff0-9 \u3000，。、；：？！“”‘’（）《》〈〉【】〔〕「」『』…—–·～％／]+$/;
+
+/**
+ * 只把可确认的纯业务中文短句当作界面文案。
+ * 机器码/API code（含中文夹码）、DB/SQL 标识、HTML/栈、换行/反斜线、空白或空串一律拒绝。
+ */
 function readableBusinessText(text) {
   const value = typeof text === 'string' ? text.trim() : '';
   if (!value) return '';
   if (!/[\u4e00-\u9fff]/.test(value)) return '';
+  if (!READABLE_BUSINESS_TEXT.test(value)) return '';
   return value;
 }
 
 /**
- * 错误/提示的界面派生文案：先做业务语清理；清理后为空（仅被删词/空白/未知码/非业务串）时返回固定可操作业务提示。
+ * 错误/提示的界面派生文案：原始文案（含任意 ASCII 字母/技术片段）不做业务语清理，
+ * 直接判定为不可展示并回落到对应场景的固定业务兜底；仅无 ASCII 的纯业务中文才允许清理后保留。
  * 始终返回非空可读业务短句；原始文本只保留在数据层，不修改重试/取消/待确认/恢复/撤回/换包的安全语义。
  */
 function errorDisplayText(text, fallback) {
-  const readable = readableBusinessText(businessCopy(text));
+  const readable = readableBusinessText(text) ? readableBusinessText(businessCopy(text)) : '';
   if (readable) return readable;
-  const fallbackText = readableBusinessText(businessCopy(fallback));
+  const fallbackText = readableBusinessText(fallback) ? readableBusinessText(businessCopy(fallback)) : '';
   return fallbackText || ERROR_FALLBACK.action;
 }
 
@@ -500,5 +512,6 @@ module.exports = {
   businessCopy,
   errorDisplayText,
   ERROR_FALLBACK,
+  readableBusinessText,
   buildReviewView,
 };

@@ -7,6 +7,8 @@
  * - 行与汇总、标签匹配必须来自同一个 snapshotVersion；校验不通过时页面只显示明确说明与刷新/缩小范围操作，
  *   绝不显示为 0、部分或完整余额。
  */
+const stockView = require('./stock-view');
+
 const SNAPSHOT_VIEW = {
   maxRowsPerLayer: 200,
   versionPattern: /^sha256:[0-9a-f]{64}$/,
@@ -292,12 +294,13 @@ function buildSnapshotQuery(input) {
   return query;
 }
 
-/** 快照标签条件是否应由服务端 labelMatch 主导（单词批号/等级或仅件重）。 */
+/**
+ * 快照标签条件是否应由服务端 labelMatch 主导。
+ * 服务端回显的 label/pieceWeightGrams 与当前条件一致即采用（含多词、单位后缀、全角/大小写）；
+ * 不再因多词输入而关闭服务端口径。
+ */
 function useServerLabelMatch(filter, labelMatch) {
-  if (!labelMatch || !Array.isArray(labelMatch.items)) return false;
-  const batch = plain(filter && filter.batch);
-  if (/\s/.test(batch)) return false;
-  return true;
+  return stockView.labelMatchApplies(filter, labelMatch);
 }
 
 module.exports = {

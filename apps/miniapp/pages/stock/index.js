@@ -28,6 +28,7 @@ Page(
           // 既有双层字段（保留兼容：分列展示、服务端口径摘要；同一份一致快照投影）
           filtersOpen: false,
           warehouse: '',
+          warehouseCode: '',
           product: '',
           keyword: '',
           ownerOptions: [],
@@ -271,7 +272,7 @@ Page(
       },
 
       // -----------------------------------------------------------------------
-      // 仓库候选（按仓双层只读汇总：服务端返回有库存的仓库名称，仅用于筛选）
+      // 仓库候选（按仓双层只读汇总：保留显示名 + 稳定 warehouseCode，仅用于筛选）
       // -----------------------------------------------------------------------
       async prefetchWarehouses() {
         if (this._warehouseRequested) return;
@@ -283,7 +284,7 @@ Page(
         try {
           const result = await api.getMiniappStockWarehouses({ taskKey: 'stock-warehouses' });
           if (result && Array.isArray(result.warehouses)) {
-            this.applyWarehouseOptions(result.warehouses.map((item) => item && item.warehouseName));
+            this.applyWarehouseOptions(result.warehouses);
           } else {
             this._warehouseRequested = false;
           }
@@ -292,39 +293,100 @@ Page(
         }
       },
 
-      applyWarehouseOptions(names) {
+      /**
+       * 归一仓库候选：保留 { code, name, label }。
+       * - code 为稳定精确过滤标识；重名不同 code 的选项用「名称（code）」区分；
+       * - 兼容仅名称的旧候选（无 code 时 label 退化为名称）。
+       */
+      applyWarehouseOptions(items) {
         const list = [];
-        (names || []).forEach((name) => {
-          const value = stockView.plainText(name);
-          if (value && list.indexOf(value) < 0) list.push(value);
+        const seen = new Set();
+        (Array.isArray(items) ? items : []).forEach((item) => {
+          let code = '';
+          let name = '';
+          if (typeof item === 'string') {
+            name = stockView.plainText(item);
+          } else if (item) {
+            code = stockView.plainText(item.warehouseCode || item.code);
+            name = stockView.plainText(item.warehouseName || item.name) || code;
+          }
+          if (!name && !code) return;
+          const key = code ? `code:${code}` : `name:${name}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          list.push({ code, name: name || code });
         });
-        const current = stockView.plainText(this.data.warehouse);
+        const nameCounts = {};
+        list.forEach((item) => {
+          nameCounts[item.name] = (nameCounts[item.name] || 0) + 1;
+        });
+        const usedLabels = new Set();
+        const options = list.map((item) => {
+          let label = item.name;
+          if (item.code && nameCounts[item.name] > 1) label = `${item.name}（${item.code}）`;
+          if (usedLabels.has(label)) {
+            label = item.code ? `${item.name}（${item.code}）` : `${item.name}（${usedLabels.size + 1}）`;
+          }
+          let suffix = 2;
+          while (usedLabels.has(label)) {
+            label = item.code ? `${item.name}（${item.code}）` : `${item.name}（${suffix}）`;
+            suffix += 1;
+          }
+          usedLabels.add(label);
+          return { code: item.code, name: item.name, label };
+        });
+        const currentCode = stockView.plainText(this.data.warehouseCode);
+        const currentText = stockView.plainText(this.data.warehouse);
         let warehouseIndex = 0;
-        let warehouseDisplayName = current || '全部仓库';
-        const found = list.indexOf(current);
-        if (found >= 0) {
-          warehouseIndex = found + 1;
-          warehouseDisplayName = list[found];
+        let warehouseDisplayName = currentText || '全部仓库';
+        if (currentCode) {
+          const found = options.findIndex((item) => item.code === currentCode);
+          if (found >= 0) {
+            warehouseIndex = found + 1;
+            warehouseDisplayName = options[found].label;
+          } else {
+            warehouseDisplayName = currentCode;
+          }
         }
         this.setData({
-          warehouseOptions: list.map((name) => ({ name })),
-          warehouseNames: ['全部仓库'].concat(list),
+          warehouseOptions: options,
+          warehouseNames: ['全部仓库'].concat(options.map((item) => item.label)),
           warehouseIndex,
           warehouseDisplayName,
         });
       },
 
       mergeWarehouseNames(aggregateRows, bucketRows) {
-        const names = (this.data.warehouseOptions || []).map((item) => item.name);
+        const existing = (this.data.warehouseOptions || []).map((item) => ({
+          code: stockView.plainText(item && item.code),
+          name: stockView.plainText(item && item.name) || stockView.plainText(item && item.label),
+        }));
         let changed = false;
         (aggregateRows || []).concat(bucketRows || []).forEach((row) => {
-          const name = stockView.plainText(row && row.warehouseName);
-          if (name && names.indexOf(name) < 0) {
-            names.push(name);
-            changed = true;
+          const code = stockView.plainText(row && row.warehouseCode);
+          const name = stockView.plainText(row && row.warehouseName) || code;
+          if (!code && !name) return;
+          let found = existing.findIndex((item) => (code ? item.code === code : !item.code && item.name === name));
+          // 旧候选只有名称（无 code）时，用快照行的 code 补全同一候选，避免丢失稳定 code 或产生重复项。
+          if (found < 0 && code) found = existing.findIndex((item) => !item.code && item.name === name);
+          if (found >= 0) {
+            // 已有候选不丢 code；仅补齐缺失的 code/显示名。
+            if (code && !existing[found].code) {
+              existing[found].code = code;
+              changed = true;
+            }
+            if (name && existing[found].name !== name) {
+              existing[found].name = name;
+              changed = true;
+            }
+            return;
           }
+          existing.push({ code, name });
+          changed = true;
         });
-        if (changed) this.applyWarehouseOptions(names);
+        if (changed) {
+          this.applyWarehouseOptions(existing);
+        }
       },
 
       /** 仅在整页快照被拒绝（无行可推导候选）时补拉货主/仓库筛选候选，供缩小范围；常规列表不调用旧库存接口。 */
@@ -337,7 +399,8 @@ Page(
       // 筛选与搜索（关键字/货主/仓库/商品同一筛选，一致快照单请求重查）
       // -----------------------------------------------------------------------
       filterLabelWith(values) {
-        const count = [values.ownerCode, values.warehouse, values.product, values.keyword].filter(
+        const warehouseValue = stockView.plainText(values.warehouseCode) || stockView.plainText(values.warehouse);
+        const count = [values.ownerCode, warehouseValue, values.product, values.keyword].filter(
           (value) => String(value || '').trim() !== '',
         ).length;
         return count > 0 ? `更多筛选（${count}）` : '更多筛选';
@@ -347,13 +410,17 @@ Page(
         const next = Object.assign(
           {
             ownerCode: this.data.ownerCode,
+            warehouseCode: this.data.warehouseCode,
             warehouse: this.data.warehouse,
             product: this.data.product,
             keyword: this.data.keyword,
           },
           patch || {},
         );
-        const count = [next.ownerCode, next.warehouse, next.product, next.keyword].filter(
+        const warehouseCode = stockView.plainText(next.warehouseCode);
+        const warehouseText = stockView.plainText(next.warehouse);
+        const warehouseValue = warehouseCode || warehouseText;
+        const count = [next.ownerCode, warehouseValue, next.product, next.keyword].filter(
           (value) => String(value || '').trim() !== '',
         ).length;
         const parts = [];
@@ -361,21 +428,34 @@ Page(
           const option = (this.data.ownerOptions || []).find((item) => item.code === next.ownerCode);
           parts.push(option ? option.name : '已选货主');
         }
-        if (String(next.warehouse || '').trim()) parts.push(String(next.warehouse).trim());
+        if (warehouseCode) {
+          const option = (this.data.warehouseOptions || []).find((item) => item.code === warehouseCode);
+          parts.push(option ? option.label || option.name : warehouseCode);
+        } else if (warehouseText) {
+          parts.push(warehouseText);
+        }
         if (String(next.product || '').trim()) parts.push(String(next.product).trim());
         if (String(next.keyword || '').trim()) parts.push(String(next.keyword).trim());
+        const activeConditions = Boolean(
+          stockView.plainText(next.ownerCode) ||
+            warehouseValue ||
+            stockView.plainText(next.product) ||
+            stockView.plainText(next.keyword) ||
+            this.data.labelActive,
+        );
         this.setData({
           filterButtonText: count > 0 ? `筛选 ${count}` : '筛选',
           activeFilterCount: count,
           appliedFilterText: parts.join(' · '),
           filterLabel: this.filterLabelWith(next),
-          clearableEmpty: Boolean(this.hasActiveConditions()),
+          clearableEmpty: activeConditions,
         });
       },
 
       hasActiveConditions() {
         return Boolean(
           stockView.plainText(this.data.ownerCode) ||
+            stockView.plainText(this.data.warehouseCode) ||
             stockView.plainText(this.data.warehouse) ||
             stockView.plainText(this.data.product) ||
             stockView.plainText(this.data.keyword) ||
@@ -391,16 +471,16 @@ Page(
         this.setData({ filtersOpen: true });
       },
 
+      /** 旧自由文本仓库搜索（substring 语义保留）：与 picker 精确选择清晰区分，设置它时清空精确 code。 */
       warehouseChanged(event) {
         const value = String(eventValue(event) || '');
-        const options = this.data.warehouseOptions || [];
-        const found = options.findIndex((item) => item.name === value);
         this.setData({
           warehouse: value,
-          warehouseIndex: found >= 0 ? found + 1 : 0,
-          warehouseDisplayName: found >= 0 ? options[found].name : value || '全部仓库',
+          warehouseCode: '',
+          warehouseIndex: 0,
+          warehouseDisplayName: value || '全部仓库',
         });
-        this.updateFilterMeta({ warehouse: value });
+        this.updateFilterMeta({ warehouse: value, warehouseCode: '' });
       },
 
       productChanged(event) {
@@ -428,17 +508,21 @@ Page(
         this.load();
       },
 
+      /** picker 选择具体仓：设置精确 warehouseCode 并清空模糊 warehouse（不再以名称替代）。 */
       warehousePicked(event) {
         const index = Number(eventValue(event)) || 0;
         const option = index > 0 ? this.data.warehouseOptions[index - 1] : null;
-        const warehouse = option ? option.name : '';
+        const code = option ? stockView.plainText(option.code) : '';
+        // 仅无 code 的历史候选退化为旧文本语义（真实服务端候选均带 warehouseCode）。
+        const fallbackName = option && !code ? stockView.plainText(option.name) : '';
         this.setData({
-          warehouse,
+          warehouse: fallbackName,
+          warehouseCode: code,
           warehouseIndex: option ? index : 0,
-          warehouseDisplayName: option ? option.name : '全部仓库',
+          warehouseDisplayName: option ? option.label || option.name : '全部仓库',
           filtersOpen: false,
         });
-        this.updateFilterMeta({ warehouse });
+        this.updateFilterMeta({ warehouse: fallbackName, warehouseCode: code });
         this.load();
       },
 
@@ -464,6 +548,7 @@ Page(
         this._resetLabelState();
         this.setData({
           warehouse: '',
+          warehouseCode: '',
           product: '',
           keyword: '',
           ownerIndex: 0,
@@ -500,6 +585,7 @@ Page(
       scopeKey() {
         return JSON.stringify([
           stockView.plainText(this.data.ownerCode),
+          stockView.plainText(this.data.warehouseCode),
           stockView.plainText(this.data.warehouse),
           stockView.plainText(this.data.product),
           stockView.plainText(this.data.keyword),
@@ -518,14 +604,15 @@ Page(
         const input = {
           owner: stockView.plainText(this.data.ownerCode),
           warehouse: stockView.plainText(this.data.warehouse),
+          warehouseCode: stockView.plainText(this.data.warehouseCode),
           product: stockView.plainText(this.data.product),
           keyword: stockView.plainText(this.data.keyword),
         };
         if (selection && selection.ownerCode) input.ownerCode = stockView.plainText(selection.ownerCode);
         if (selection && selection.productCode) input.productCode = stockView.plainText(selection.productCode);
         if (selection && selection.warehouseCode) input.warehouseCode = stockView.plainText(selection.warehouseCode);
-        // 标签参数只用于列表级标签找货（服务端同快照 labelMatch）；明细窄查询由同快照行本地分类。
-        if (active && !invalid && !selection) {
+        // 列表与明细窄查询都携带当前（合法）标签/件重条件：服务端在同一快照返回 labelMatch 主导已知匹配。
+        if (active && !invalid) {
           const label = stockView.serverLabelText(filter.batch);
           if (label) input.label = label;
           const grams = stockView.parseWeightKg(filter.kg);
@@ -897,12 +984,26 @@ Page(
             });
             return;
           }
+          // 明细同快照 labelMatch 超限/不一致：明确拒绝，不把 null 当“全部已知”展示。
+          if (checked.labelProblem) {
+            this._detailGroup = null;
+            this._detailSnapshot = null;
+            this.setData({
+              detailLoading: false,
+              detail: null,
+              detailError: checked.labelProblem.message,
+            });
+            return;
+          }
           const snapshot = checked.snapshot;
           const rows = snapshot.aggregate.items.concat(snapshot.buckets.items);
+          const expectedWarehouseCode = stockView.plainText(this.data.warehouseCode);
           const belongs = rows.every(
             (row) =>
               stockView.plainText(row.ownerCode) === stockView.plainText(selection.ownerCode) &&
-              stockView.plainText(row.productCode) === stockView.plainText(selection.productCode),
+              stockView.plainText(row.productCode) === stockView.plainText(selection.productCode) &&
+              (!expectedWarehouseCode ||
+                stockView.plainText(row.warehouseCode) === expectedWarehouseCode),
           );
           if (!belongs) {
             this.setData({
@@ -976,7 +1077,7 @@ Page(
           labelActive: active,
           labelInvalid: invalid,
           labelCaption: active ? stockView.filterCaption(filter) : '',
-          labelInvalidText: invalid ? stockView.INVALID_WEIGHT_TEXT : '',
+          labelInvalidText: invalid ? stockView.filterInvalidText(filter) : '',
         });
         return { active, invalid, filter };
       },
@@ -988,7 +1089,10 @@ Page(
         const detail = stockView.buildDetail(
           group,
           { batch: meta.filter.batch, kg: meta.filter.kg },
-          { expandedKeys: this._expandedBatch },
+          {
+            expandedKeys: this._expandedBatch,
+            labelMatch: this._detailSnapshot ? this._detailSnapshot.labelMatch : null,
+          },
         );
         this.setData({ detail });
       },
