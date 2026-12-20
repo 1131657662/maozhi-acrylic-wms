@@ -1951,6 +1951,26 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
   assert.match(docsWxml, /class="doc-chip-body"/);
   assert.match(docsWxml, /class="doc-card-foot \{\{card\.kind === 'outbound' \? 'doc-card-foot-wrap' : ''\}\}"/);
 
+  // S2FS 触控补漏（t10）：入库详情错误态重试 / 查看全单 / 逐包件重展开按钮实际命中盒 44px。
+  for (const selector of ['.inline-error-action', '.idoc-lines-clear', '.idoc-weights-toggle']) {
+    const rule = cssRule(inboundWxss, selector);
+    assert.match(rule, /min-height:\s*var\(--touch-target\)/, `${selector} 实际最小高度应为 44px`);
+    assert.match(rule, /min-width:\s*var\(--touch-target\)/, `${selector} 实际最小宽度应为 44px`);
+  }
+  assert.match(cssRule(inboundWxss, '.inline-error-action'), /padding:\s*0 8px/);
+  for (const selector of ['.idoc-reference', '.idoc-line-head']) {
+    assert.match(
+      cssRule(inboundWxss, selector),
+      /min-height:\s*var\(--touch-target\)/,
+      `${selector} 最小高度应为 44px`,
+    );
+  }
+  {
+    const rule = cssRule(inboundWxss, '.idoc-find-toggle');
+    assert.match(rule, /width:\s*var\(--touch-target\)/, '.idoc-find-toggle 宽度应为 44px');
+    assert.match(rule, /height:\s*var\(--touch-target\)/, '.idoc-find-toggle 高度应为 44px');
+  }
+
   // 页面 json 注册 van-icon，且保持路由/配置不变
   const docsJson = JSON.parse(read('pages/docs/index.json'));
   const inboundJson = JSON.parse(read('pages/inbound-detail/index.json'));

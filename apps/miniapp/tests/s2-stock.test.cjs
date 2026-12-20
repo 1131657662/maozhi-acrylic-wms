@@ -2076,6 +2076,25 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
   assert.ok(stockWxss.includes('min-width: 0;'));
   assert.equal(stockWxss.includes('.state-actions .btn-grow'), false, '旧均分三枚的溢出样式已移除');
   assert.ok(stockWxss.includes('min-height: var(--touch-target)'));
+  // S2FS 触控补漏（t9）：错误态重试链接真实可点区 ≥44×44（min-width 走 --touch-target 44px token）。
+  const inlineErrorActionRule = (source) => {
+    const match = /\.inline-error-action\s*\{([^}]*)\}/.exec(source);
+    return match ? match[1] : '';
+  };
+  [stockWxss, catalogWxss].forEach((source, index) => {
+    const rule = inlineErrorActionRule(source);
+    assert.ok(rule.length > 0, `页面 ${index === 0 ? 'stock' : 'catalog'} 缺少 .inline-error-action 规则`);
+    assert.ok(rule.includes('min-width: var(--touch-target)'), '错误态重试链接最小宽须为 44px token');
+    assert.ok(rule.includes('min-height: 44px'), '错误态重试链接最小高保持 44px');
+    assert.ok(rule.includes('justify-content: center'), '宽度补足后重试文字居中，避免视觉位移');
+  });
+  const stockRetryMarkup = stockWxml.slice(
+    stockWxml.indexOf('class="inline-error"'),
+    stockWxml.indexOf('</view>', stockWxml.indexOf('class="inline-error"')),
+  );
+  assert.ok(stockRetryMarkup.includes('class="inline-error-action" bindtap="retry"'));
+  assert.ok(catalogWxml.includes('class="inline-error-action" bindtap="retry"'));
+  assert.ok(catalogWxml.includes('class="inline-error-action" bindtap="retryOwners"'));
   const stockJson = JSON.parse(readPage('pages/stock/index.json'));
   const catalogJson = JSON.parse(readPage('pages/catalog/index.json'));
   assert.equal(stockJson.navigationBarTitleText, '库存');

@@ -29,11 +29,12 @@
 }
 
 .history-inline-link {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target);
+  min-width: var(--touch-target);
   padding: 0 var(--space-3);
-  margin: -12px -6px;
   color: var(--color-primary);
   font-size: var(--font-desc);
   font-weight: var(--weight-semibold);

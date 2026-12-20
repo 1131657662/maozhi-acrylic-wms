@@ -919,9 +919,11 @@
 
 .inline-error-action {
   flex-shrink: 0;
+  min-width: var(--touch-target);
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: center;
   padding: 0 6px;
   font-weight: 600;
 }

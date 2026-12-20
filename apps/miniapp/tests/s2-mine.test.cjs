@@ -1344,3 +1344,44 @@ test('S2-FS-04 我的热区：清空最近查看/行内重试用真实 view 盒 
   // 清空最近查看的二次确认逻辑未改（仍走 clearRecent → wx.showModal）。
   assert.ok(read('pages/mine/index.js').includes("title: '清空最近查看'"));
 });
+
+test('S2FS 触控补漏：作业记录错误态 .history-inline-link 真实盒 ≥44×44（min-width 44、去负 margin）；其余可点均为 44 高按钮', () => {
+  const wxml = read('pages/history/index.wxml');
+  const wxss = stripComments(read('pages/history/index.wxss'));
+  const appCss = read('app.wxss');
+  const block = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(escaped + '\\s*\\{([^}]*)\\}').exec(wxss);
+    assert.ok(match, `缺少样式块 ${selector}`);
+    return match[1];
+  };
+  // 错误态重试：旧 38×44（2 字 26 + 左右 padding 12，无 min-width）→ min-width 44 后为 44×44；
+  // 负 margin 已去掉（不再用 -12/-6 重叠/伪装热区），min-height 44 保持。
+  const link = block('.history-inline-link');
+  assert.ok(link.includes('box-sizing: border-box'));
+  assert.ok(link.includes('display: inline-flex'));
+  assert.ok(link.includes('min-height: var(--touch-target)'));
+  assert.ok(link.includes('min-width: var(--touch-target)'), '必须声明 44 最小宽（不只 min-height）');
+  assert.equal(/margin:/.test(link), false, '不得用负 margin 伪装/重叠热区');
+  assert.ok(link.includes('padding: 0 var(--space-3)'));
+  assert.ok(link.includes('font-size: var(--font-desc)'));
+  assert.ok(wxml.includes('<text class="history-inline-link" bindtap="retry">重试</text>'));
+  assert.equal((wxml.match(/history-inline-link/g) || []).length, 1, '模板仅错误条一处重试链引用该类');
+  // 同类核对：history 内实际可点元素只有错误态重试链 + Vant 按钮；无其他 <text>/view 绑定点击。
+  const clickables = [...wxml.matchAll(/<([a-z-]+)\b([^>]*?)\b(?:bind(?:tap|:click)|catch(?:tap|:click))="([^"]+)"/g)].map(
+    (match) => ({ tag: match[1], attrs: match[2], handler: match[3] }),
+  );
+  const nonButton = clickables
+    .filter((item) => item.tag !== 'van-button')
+    .map((item) => ({ tag: item.tag, handler: item.handler }));
+  assert.deepEqual(nonButton, [{ tag: 'text', handler: 'retry' }], '除错误态重试外不得新增文字链/小热区点击');
+  for (const item of clickables.filter((entry) => entry.tag === 'van-button')) {
+    assert.ok(item.attrs.includes('size="small"'), `${item.handler} 应为走 44 高 token 的 Vant 小号按钮`);
+  }
+  // 全局 token：--touch-target=44px；Vant 小号按钮 --button-small-height=var(--control-height)=44px。
+  assert.ok(appCss.includes('--touch-target: 44px;'));
+  assert.ok(appCss.includes('--control-height: 44px;'));
+  assert.ok(appCss.includes('--button-small-height: var(--control-height);'));
+  // CSS-only：历史页 JS/WXML 未因本项改动；错误态重试仍走既有 retry（不改业务/数据/确认语义）。
+  assert.ok(read('pages/history/index.js').includes('retry()'));
+});
