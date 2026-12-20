@@ -269,9 +269,20 @@ function createCatalogMethods(prefix) {
       }
       const presented = presentCatalogResult(result, owner.name);
       // 用户可见提示统一为业务中文（不沿用其他批次 present 文案中的内部用语；共享 present.js 不在本任务范围）
+      presented.statusText = presented.mapped
+        ? '已匹配商品'
+        : result.found && result.mappingStatus === 'unmapped'
+          ? '未匹配商品'
+          : result.found && result.mappingStatus === 'invalid'
+            ? '匹配无效'
+            : result.found && result.mappingStatus === 'ambiguous'
+              ? '匹配有多个可能'
+              : result.found
+                ? '商品待确认'
+                : '未找到';
       presented.remark = presented.mapped
-        ? '当前发布目录资料，仅作参考；不证明实际库存，也不替代电脑端确认。'
-        : '未形成有效商品映射，不会作为有效出库记录。';
+        ? '当前条码资料，仅作参考；不证明实际库存，也不替代电脑端确认。'
+        : '未匹配到有效商品，不会作为有效出库记录。';
       this.setData({
         [k('loading')]: false,
         [k('error')]: '',

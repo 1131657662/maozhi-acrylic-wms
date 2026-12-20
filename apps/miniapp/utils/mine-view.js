@@ -42,7 +42,7 @@ function formatDayLabel(value) {
 
 /**
  * 仓库库存概览：只消费 `/miniapp/stock` 的服务端双层结果。
- * - 总量严格采用各层服务端 summary（全筛选集合计），不在前端把包吨层与件重实桶层相加；
+ * - 总量严格采用各层服务端 summary（全筛选集合计），不在前端把按包/吨与按件重两层相加；
  * - 分仓明细只在同一层内归并已返回的行，并标明两层各自口径；返回不完整时标注“部分”；
  * - 不展示仓库编码等内部标识。
  */
@@ -134,7 +134,7 @@ function layerText(hasValue, quantityText, weightGrams) {
 /**
  * 仓库库存概览（首选）：只消费 `/miniapp/stock/warehouses` 的服务端双层汇总。
  * - 总量与分仓数字都来自服务端，前端不归并、不相加；
- * - 包吨聚合层与件重实桶层分别展示，某一层在仓库无库存时以 — 表示；
+ * - 按包/吨与按件重分别展示，某一类在仓库无库存时以 — 表示；
  * - 不展示仓库编码等内部标识。
  */
 function presentStockWarehouses(result) {

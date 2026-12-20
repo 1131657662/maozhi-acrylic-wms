@@ -98,19 +98,41 @@
       <view class="rv-stat-grid">
         <view class="rv-stat">
           <view class="rv-stat-label">待核对</view>
-          <view class="rv-stat-value {{rv.hasPendingTotal ? 'text-warning' : ''}}">{{rv.pendingSummary}}</view>
+          <view class="rv-stat-value {{rv.hasPendingTotal ? 'text-warning' : ''}}">
+            <text class="rv-stat-token">{{view.summary.pendingCountText}} ·</text>
+            <text class="rv-stat-token">{{view.summary.pendingPackagesText}} /</text>
+            <text class="rv-stat-token">{{view.summary.pendingWeightText}}</text>
+          </view>
         </view>
         <view class="rv-stat">
           <view class="rv-stat-label">计划量</view>
-          <view class="rv-stat-value">{{rv.planDisplay}}</view>
+          <view class="rv-stat-value">
+            <block wx:if="{{view.metrics.plan.available}}">
+              <text class="rv-stat-token">{{view.metrics.plan.packagesText}} /</text>
+              <text class="rv-stat-token">{{view.metrics.plan.weightText}}</text>
+            </block>
+            <text wx:else class="rv-stat-token">{{view.metrics.plan.displayText}}</text>
+          </view>
         </view>
         <view class="rv-stat">
           <view class="rv-stat-label">Web 确认实发</view>
-          <view class="rv-stat-value">{{rv.actualDisplay}}</view>
+          <view class="rv-stat-value">
+            <block wx:if="{{view.metrics.actual.available}}">
+              <text class="rv-stat-token">{{view.metrics.actual.packagesText}} /</text>
+              <text class="rv-stat-token">{{view.metrics.actual.weightText}}</text>
+            </block>
+            <text wx:else class="rv-stat-token">{{view.metrics.actual.displayText}}</text>
+          </view>
         </view>
         <view class="rv-stat">
           <view class="rv-stat-label">尚未确认量</view>
-          <view class="rv-stat-value">{{rv.unconfirmedDisplay}}</view>
+          <view class="rv-stat-value">
+            <block wx:if="{{view.metrics.unconfirmed.available}}">
+              <text class="rv-stat-token">{{view.metrics.unconfirmed.packagesText}} /</text>
+              <text class="rv-stat-token">{{view.metrics.unconfirmed.weightText}}</text>
+            </block>
+            <text wx:else class="rv-stat-token">{{view.metrics.unconfirmed.displayText}}</text>
+          </view>
         </view>
       </view>
       <view class="rv-summary-note">只读核对 · 实发与库存以网页端确认为准 · 估算数量：{{rv.estimateText}}</view>

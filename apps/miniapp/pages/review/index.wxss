@@ -98,12 +98,23 @@
 }
 
 .rv-stat-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  row-gap: 0;
   font-size: 14px;
   font-weight: var(--weight-semibold);
   line-height: 1.4;
   color: var(--color-text);
-  word-break: break-all;
   font-variant-numeric: tabular-nums;
+}
+
+/* 数值+单位各自成 nowrap 片段：只在「·」「/」语义边界换行，绝不在数字中间或单位前断开。 */
+.rv-stat-token {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .rv-summary-note {
@@ -455,6 +466,17 @@
   line-height: 1.55;
   color: var(--color-text-secondary);
   word-break: break-word;
+}
+
+@media (max-width: 350px) {
+  .rv-stat {
+    padding: 6px 7px;
+  }
+
+  .rv-stat-value {
+    column-gap: 2px;
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 340px) {

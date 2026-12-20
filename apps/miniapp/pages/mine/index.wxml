@@ -38,7 +38,7 @@
           <text class="mine-name ellipsis">{{me.displayName}}</text>
           <text class="chip chip-{{me.boundTone}}">{{me.boundLabel}}</text>
         </view>
-        <view class="mine-identity-sub ellipsis">{{me.roleLabel}} · {{me.username}} · 上次登录 {{me.lastLoginText}}</view>
+        <view class="mine-identity-sub ellipsis">{{me.roleLabel}} · {{me.username}}</view>
       </view>
       <view class="mine-head-link mine-identity-link" bindtap="goHistory">作业记录</view>
     </block>
@@ -47,7 +47,7 @@
     {{meError}} <text class="mine-inline-link" bindtap="retryMe">重试</text>
   </view>
 
-  <!-- 仓库库存概览：包吨聚合层与件重实桶层分列展示，总量以汇总为准，不相加 -->
+  <!-- 仓库库存概览：按包/吨与按件重分列展示，总量以汇总为准，不相加 -->
   <view class="card mine-card">
     <view class="mine-section-head">
       <view class="row-baseline grow">
@@ -68,29 +68,29 @@
       <block wx:else>
         <view class="mine-stock-grid">
           <view class="mine-stock-layer">
-            <view class="mine-layer-label">包吨聚合层</view>
+            <view class="mine-layer-label">按包/吨</view>
             <view class="mine-layer-main">{{stock.aggregate.packagesText}}</view>
             <view class="mine-layer-sub">{{stock.aggregate.weightText}}</view>
             <view class="mine-layer-meta">{{stock.aggregate.productCountText}}</view>
           </view>
           <view class="mine-stock-layer">
-            <view class="mine-layer-label">件重实桶层</view>
+            <view class="mine-layer-label">按件重</view>
             <view class="mine-layer-main">{{stock.buckets.piecesText}}</view>
             <view class="mine-layer-sub">{{stock.buckets.weightText}}</view>
             <view class="mine-layer-meta">{{stock.buckets.productCountText}}</view>
           </view>
         </view>
-        <view class="mine-stock-note">包吨汇总与件重明细分列展示，不相加。</view>
+        <view class="mine-stock-note">按包/吨与按件重分列展示，不相加。</view>
         <view wx:if="{{stock.warehouseRows.length}}" class="mine-wh-list">
           <view class="mine-wh-head">
             <text>分仓{{stock.partial ? '（部分）' : ''}}</text>
-            <text>包吨层 / 件重层</text>
+            <text>按包/吨 / 按件重</text>
           </view>
           <view wx:for="{{stock.warehouseRows}}" wx:key="key" class="mine-wh-row">
             <text class="mine-wh-name ellipsis">{{item.warehouseName}}</text>
             <view class="mine-wh-figures">
-              <text class="mine-wh-figure">包吨 {{item.aggregateText}}</text>
-              <text class="mine-wh-figure">件重 {{item.bucketText}}</text>
+              <text class="mine-wh-figure">按包/吨 {{item.aggregateText}}</text>
+              <text class="mine-wh-figure">按件重 {{item.bucketText}}</text>
             </view>
           </view>
         </view>

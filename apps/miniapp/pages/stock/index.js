@@ -531,8 +531,11 @@ Page(
           }
           const view = presentStockLayers(result);
           // 兼容字段由共享 present 投影；其中旧来源说明的内部用词不进入页面展示（新界面只渲染 stock-view 投影）
+          view.aggregate.items.forEach((item) => {
+            item.sourceLabel = '按包/吨库存';
+          });
           view.buckets.items.forEach((item) => {
-            item.sourceLabel = '件重实桶库存（按件重）';
+            item.sourceLabel = '按件重库存';
           });
           const mergeLayer = (source, incoming) => {
             const seen = new Set();

@@ -2,10 +2,10 @@
  * P13-WX S2 实际库存只读视图投影（纯函数：不访问 wx / 网络 / 存储，不写任何库存）。
  *
  * 口径（与 GET /miniapp/stock 双层只读返回一致）：
- * - 按包/吨（包吨聚合层）与按件重（件重实桶层）是两类独立来源，分列展示、分别汇总，绝不相加；
- * - 只有件重实桶行带有批号/等级/单包件重，才能参与“按标签找货 / 查件重明细”的已知匹配判断；
+ * - 按包/吨（按包/吨库存）与按件重（按件重库存层）是两类独立来源，分列展示、分别汇总，绝不相加；
+ * - 只有按件重库存行带有批号/等级/单包件重，才能参与“按标签找货 / 查件重明细”的已知匹配判断；
  * - 包吨聚合行没有这些明细：任何标签/件重条件下都列为“资料不足待核对”，不能当作 0 匹配；
- * - 件重实桶行：所需字段齐全且与条件不符 → 已知不匹配；字段缺失无法判断 → 资料不足；匹配 → 已知匹配。
+ * - 按件重库存行：所需字段齐全且与条件不符 → 已知不匹配；字段缺失无法判断 → 资料不足；匹配 → 已知匹配。
  */
 const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
 
@@ -139,7 +139,7 @@ function bucketBatchState(row, batchQuery) {
   return fields.length === 2 ? 'no' : 'unknown';
 }
 
-/** 对一条件重实桶行按当前条件归类：known / other / unknown。 */
+/** 对一条按件重库存行按当前条件归类：known / other / unknown。 */
 function classifyBucketRow(row, filter) {
   const f = normalizeFilter(filter);
   if (!filterActive(f)) return 'known';
@@ -189,7 +189,7 @@ function appendUniqueRows(target, incoming, layer) {
   return added;
 }
 
-/** /stock/buckets 行补齐稳定 key，字段与 /miniapp/stock 件重实桶行同名。 */
+/** /stock/buckets 行补齐稳定 key，字段与 /miniapp/stock 按件重库存行同名。 */
 function canonicalBucketRow(row) {
   if (!row) return row;
   const key = row.key || `sb-${stockRowKey(row, 'bucket')}`;
@@ -281,7 +281,7 @@ function groupWarehouses(group) {
 }
 
 /**
- * 将当前筛选范围内的聚合层行与件重实桶层行按 货主×商品 归并成商品卡原始模型。
+ * 将当前筛选范围内的按包/吨库存行与按件重库存层行按 货主×商品 归并成商品卡原始模型。
  * 两层分别挂在 aggregateRows / bucketRows，绝不合并数量。
  */
 function buildGroups(aggregateRows, bucketRows) {
@@ -409,16 +409,16 @@ function buildReconciliation(input) {
   const bucketTotal = input.bucketTotal;
   const aggregateBook = input.aggregateBook;
   return {
-    bucketTitle: '件重实桶',
+    bucketTitle: '按件重库存',
     knownText: `已知匹配 ${known.pieces} 件 / ${formatTonnesText(known.weightGrams)}`,
     otherText: `已知不匹配 ${other.pieces} 件 / ${formatTonnesText(other.weightGrams)}`,
     unknownText: `资料不足 ${unknown.pieces} 件 / ${formatTonnesText(unknown.weightGrams)}`,
-    totalText: `实桶合计 ${bucketTotal.pieces} 件 / ${formatTonnesText(bucketTotal.weightGrams)}`,
-    aggregateTitle: '包吨库存（账面）',
+    totalText: `按件重合计 ${bucketTotal.pieces} 件 / ${formatTonnesText(bucketTotal.weightGrams)}`,
+    aggregateTitle: '按包/吨库存（账面）',
     aggregateText: `账面合计 ${aggregateBook.packages} 包 / ${formatTonnesText(aggregateBook.weightGrams)}`,
-    aggregateNote: '包吨库存无批号、等级、件重明细，不参与件重匹配，列为资料不足待核对。',
+    aggregateNote: '按包/吨库存无批号、等级、件重明细，不参与件重匹配，列为资料不足待核对。',
     balanced: !input.difference,
-    differenceText: input.difference ? '明细与实桶合计有差异，请核对原始记录。' : '',
+    differenceText: input.difference ? '明细与按件重合计有差异，请核对原始记录。' : '',
     note: CHECK_NOTE,
   };
 }
@@ -484,7 +484,7 @@ function buildDetail(group, filter, options) {
             text: `${toCount(row.packages)} 包 / ${formatTonnesText(row.weightGrams)}`,
           })),
         pendingText: validActive
-          ? '包吨库存没有批号、等级或件重明细，本次查询列为资料不足待核对。'
+          ? '按包/吨库存没有批号、等级或件重明细，本次查询列为资料不足待核对。'
           : '',
       }
     : null;
@@ -575,7 +575,7 @@ function buildDetail(group, filter, options) {
     }
     if (otherSum.pieces > 0) parts.push(`已知不匹配 ${otherSum.pieces} 件`);
     if (unknownSum.pieces > 0) parts.push(`另有 ${unknownSum.pieces} 件资料不足`);
-    if (aggregateSum.packages > 0) parts.push(`包吨库存 ${aggregateSum.packages} 包待核对`);
+    if (aggregateSum.packages > 0) parts.push(`按包/吨库存 ${aggregateSum.packages} 包待核对`);
     matchText = parts.join('；');
   }
 
@@ -618,7 +618,7 @@ function buildDetail(group, filter, options) {
           difference,
         })
       : null,
-    noBucketNote: bucketRows.length ? '' : '此商品仅有包吨库存汇总，暂无件重实桶明细。',
+    noBucketNote: bucketRows.length ? '' : '此商品仅有按包/吨库存汇总，暂无按件重库存明细。',
   };
   return detail;
 }
@@ -712,7 +712,7 @@ function buildLabelResult(input) {
       return left.productName.localeCompare(right.productName, 'zh-Hans-CN');
     });
 
-  // 资料不足：件重实桶（缺批号/等级字段，无法判断）+ 包吨库存（天然无件重标签明细）
+  // 资料不足：按件重库存（缺批号/等级字段，无法判断）+ 按包/吨库存（天然无件重标签明细）
   const unresolved = [];
   groups.forEach((group, index) => {
     const warehouseUnknown = new Map();
@@ -754,7 +754,7 @@ function buildLabelResult(input) {
         scopeLine: `${group.ownerName} · ${warehouseName}`,
         productName: group.productName,
         subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
-        text: `包吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
+        text: `按包/吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
       });
     });
   });
@@ -772,7 +772,7 @@ function buildLabelResult(input) {
   const hasUnknown = unknown.pieces > 0 || aggregateBook.packages > 0;
   const unknownParts = [];
   if (unknown.pieces > 0) unknownParts.push(`${unknown.pieces} 件`);
-  if (aggregateBook.packages > 0) unknownParts.push(`包吨库存 ${aggregateBook.packages} 包`);
+  if (aggregateBook.packages > 0) unknownParts.push(`按包/吨库存 ${aggregateBook.packages} 包`);
   const unknownTotalText = hasUnknown ? `资料不足 · ${unknownParts.join(' + ')}待核对` : '';
   const matchText =
     known.pieces > 0

@@ -1266,3 +1266,25 @@ test('我的/作业记录 WXML 不绑定内部编码字段，状态不直接渲�
     assert.equal(/<[a-z]+-/.test(source.replace(/<van-[a-z-]+/g, '')), false, '仅使用原生与 Vant 组件');
   }
 });
+
+test('F-01 我的库存概览使用业务词（按包/吨、按件重），不出现建模术语；身份副文不依赖截断隐藏信息', () => {
+  const wxml = read('pages/mine/index.wxml');
+  for (const term of ['包吨聚合层', '件重实桶层', '包吨层', '件重层', '实桶', '聚合层', '口径', '服务端', '影子桶']) {
+    assert.equal(wxml.includes(term), false, `pages/mine/index.wxml 不应出现建模术语「${term}」`);
+  }
+  assert.ok(wxml.includes('<view class="mine-layer-label">按包/吨</view>'));
+  assert.ok(wxml.includes('<view class="mine-layer-label">按件重</view>'));
+  assert.ok(wxml.includes('按包/吨与按件重分列展示，不相加。'));
+  assert.ok(wxml.includes('<text>按包/吨 / 按件重</text>'));
+  assert.ok(wxml.includes('按包/吨 {{item.aggregateText}}'));
+  assert.ok(wxml.includes('按件重 {{item.bucketText}}'));
+  assert.equal(wxml.includes('上次登录'), false, '320 身份副文只保留角色·账号，不靠省略号截断关键信息');
+  assert.ok(stripComments(wxml).includes('{{me.roleLabel}} · {{me.username}}'));
+  // 双层分列/不相加语义不变：视图投影仍分开输出两类数字，且不存在相加总额。
+  const view = mineView.presentStockWarehouses(makeStockWarehouses());
+  assert.equal(view.aggregate.packagesText, '36 包');
+  assert.equal(view.buckets.piecesText, '7 件');
+  assert.equal(view.warehouseRows[0].aggregateText, '20 包 · 0.5000 吨');
+  assert.equal(view.warehouseRows[0].bucketText, '3 件 · 0.0750 吨');
+  assert.equal(JSON.stringify(view).includes('43 包'), false);
+});

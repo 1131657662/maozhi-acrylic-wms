@@ -11,7 +11,7 @@
 
   <view class="card catalog-intro">
     <view class="catalog-intro-title">包装条码查询</view>
-    <view class="description">选择包装上标明的货主，输入完整条码，查询当前已发布的条码资料。</view>
+    <view class="description">选择包装上标明的货主，输入完整条码，查询该货主的条码资料。</view>
   </view>
 
   <view class="card">

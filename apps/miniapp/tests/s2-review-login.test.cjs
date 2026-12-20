@@ -534,6 +534,63 @@ test('S2 复核 WXML/资源：紧凑单头/摘要/原行折叠/筛选与既有�
   assert.ok(wxss.includes('@media (max-width: 340px)'));
 });
 
+test('S2 F-02 复核摘要 KPI：数值+单位拆为 nowrap 片段，只在「·」「/」边界换行；320 收紧、390 保持', () => {
+  const wxml = read('pages/review/index.wxml');
+  const wxss = read('pages/review/index.wxss');
+
+  // 数据层字段未改：视图对象仍保留原摘要字段（旧断言/兼容使用），模板改用 presentReview 已提供的分段字段。
+  const { raw, view } = makeReviewView();
+  const rv = buildReviewView(view, raw, {});
+  assert.equal(view.summary.pendingCountText, '1 项');
+  assert.equal(view.summary.pendingPackagesText, '1 件');
+  assert.equal(view.summary.pendingWeightText, '0.0253 吨');
+  assert.equal(view.metrics.plan.packagesText, '27 包');
+  assert.equal(view.metrics.plan.weightText, '7.3544 吨');
+  assert.equal(rv.planDisplay, '27 包 / 7.3544 吨');
+  assert.equal(rv.pendingSummary, '1 项 · 1 件 / 0.0253 吨');
+  assert.equal(rv.actualDisplay, '待确认');
+  assert.equal(rv.unconfirmedDisplay, '待确认');
+
+  // 待核对：三项分别成 nowrap token，分隔符「·」「/」附着在前一 token 尾部，不再整串 break-all。
+  assert.ok(wxml.includes('<text class="rv-stat-token">{{view.summary.pendingCountText}} ·</text>'));
+  assert.ok(wxml.includes('<text class="rv-stat-token">{{view.summary.pendingPackagesText}} /</text>'));
+  assert.ok(wxml.includes('<text class="rv-stat-token">{{view.summary.pendingWeightText}}</text>'));
+  assert.equal(wxml.includes('{{rv.pendingSummary}}'), false, '摘要模板不再整串渲染待核对值');
+
+  // 计划量 / Web 确认实发 / 尚未确认量：可用时 packagesText 与 weightText 各自 nowrap；不可用时单段“待确认”。
+  ['plan', 'actual', 'unconfirmed'].forEach((key) => {
+    assert.ok(wxml.includes(`wx:if="{{view.metrics.${key}.available}}"`), `${key} 必须在 available 时渲染分段`);
+    assert.ok(wxml.includes(`<text class="rv-stat-token">{{view.metrics.${key}.packagesText}} /</text>`));
+    assert.ok(wxml.includes(`<text class="rv-stat-token">{{view.metrics.${key}.weightText}}</text>`));
+    assert.ok(wxml.includes(`<text wx:else class="rv-stat-token">{{view.metrics.${key}.displayText}}</text>`));
+  });
+  ['planDisplay', 'actualDisplay', 'unconfirmedDisplay'].forEach((field) => {
+    assert.equal(wxml.includes(`{{rv.${field}}}`), false, `摘要模板不再整串渲染 ${field}`);
+  });
+
+  // 样式：值容器改为可换行 flex + 片段 nowrap；禁止任何 break-all 拆数字/单位。
+  const valueBlock = /\.rv-stat-value\s*\{([^}]*)\}/.exec(wxss);
+  assert.ok(valueBlock, '缺少 .rv-stat-value 样式块');
+  assert.ok(valueBlock[1].includes('display: flex'));
+  assert.ok(valueBlock[1].includes('flex-wrap: wrap'));
+  assert.ok(valueBlock[1].includes('column-gap'));
+  assert.equal(/word-break:\s*break-all/.test(valueBlock[1]), false, '.rv-stat-value 不得使用 break-all');
+  const tokenBlock = /\.rv-stat-token\s*\{([^}]*)\}/.exec(wxss);
+  assert.ok(tokenBlock, '缺少 .rv-stat-token 样式块');
+  assert.ok(tokenBlock[1].includes('white-space: nowrap'));
+  assert.ok(tokenBlock[1].includes('word-break: normal'));
+  assert.ok(tokenBlock[1].includes('overflow-wrap: normal'));
+
+  // 390 基础字号保持 14px；≤350px 才收紧字号/间距（320 生效），不改数据与安全逻辑。
+  assert.ok(valueBlock[1].includes('font-size: 14px'));
+  const narrow = /@media \(max-width: 350px\)\s*\{([\s\S]*?)\n\}/.exec(wxss);
+  assert.ok(narrow, '缺少 ≤350px 的摘要收紧样式');
+  assert.ok(narrow[1].includes('.rv-stat'));
+  assert.ok(narrow[1].includes('.rv-stat-value'));
+  assert.ok(narrow[1].includes('font-size: 13px'));
+  assert.ok(narrow[1].includes('column-gap: 2px'));
+});
+
 test('S2 登录 WXML/资源：清内部文案，保留微信/首次绑定/退出/开发兼容流程门禁与加载错误禁用态', () => {
   const wxml = read('pages/login/index.wxml');
   const wxss = read('pages/login/index.wxss');

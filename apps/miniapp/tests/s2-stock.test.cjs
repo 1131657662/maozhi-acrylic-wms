@@ -473,7 +473,7 @@ test('S2-STOCK 纯函数：批号或等级匹配遵循原型三段判定（已�
   assert.equal(stockView.bucketBatchState(both, 'JC260312A 优等品'), 'no');
 });
 
-test('S2-STOCK 纯函数：件重实桶行分类与“资料不足不当 0”', () => {
+test('S2-STOCK 纯函数：按件重库存行分类与“资料不足不当 0”', () => {
   const row = { batchNo: 'JC260312A', grade: '一等品', pieceWeightGrams: 344300, pieces: 3 };
   const missing = { batchNo: null, grade: null, pieceWeightGrams: 344300, pieces: 1 };
   const other = { batchNo: 'JC260318B', grade: '二等品', pieceWeightGrams: 320000, pieces: 5 };
@@ -578,11 +578,11 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   // 件重 344.3：已知匹配 2 组（5 件/1.7215 吨）；其余 30 件已知不匹配；包吨 15 包资料不足待核对
   const weighted = stockView.buildDetail(mixed, { batch: '', kg: '344.3' }, { expandedKeys: {} });
   assert.equal(weighted.validActive, true);
-  assert.equal(weighted.matchText, '已知匹配 2 组 · 5 件 / 1.7215 吨；已知不匹配 30 件；包吨库存 15 包待核对');
+  assert.equal(weighted.matchText, '已知匹配 2 组 · 5 件 / 1.7215 吨；已知不匹配 30 件；按包/吨库存 15 包待核对');
   assert.equal(weighted.reconciliation.knownText, '已知匹配 5 件 / 1.7215 吨');
   assert.equal(weighted.reconciliation.otherText, '已知不匹配 30 件 / 9.6020 吨');
   assert.equal(weighted.reconciliation.unknownText, '资料不足 0 件 / 0.0000 吨');
-  assert.equal(weighted.reconciliation.totalText, '实桶合计 35 件 / 11.3235 吨');
+  assert.equal(weighted.reconciliation.totalText, '按件重合计 35 件 / 11.3235 吨');
   assert.equal(weighted.reconciliation.aggregateText, '账面合计 15 包 / 4.8000 吨');
   assert.equal(weighted.reconciliation.balanced, true);
   assert.equal(weighted.reconciliation.aggregateNote.includes('列为资料不足待核对'), true);
@@ -599,7 +599,7 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
 
   // 批号 JC260312A：已知匹配 4 组 21 件/6.7949 吨；另有 1 件资料不足（缺批号/等级字段）；13 件已知不匹配
   const byBatch = stockView.buildDetail(mixed, { batch: 'JC260312A', kg: '' }, { expandedKeys: {} });
-  assert.equal(byBatch.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；包吨库存 15 包待核对');
+  assert.equal(byBatch.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
   assert.equal(byBatch.reconciliation.knownText, '已知匹配 21 件 / 6.7949 吨');
   assert.equal(byBatch.reconciliation.otherText, '已知不匹配 13 件 / 4.2086 吨');
   assert.equal(byBatch.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
@@ -607,7 +607,7 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
 
   // 无任何已知匹配：不写“0 匹配”了事，明确另有资料不足
   const noMatch = stockView.buildDetail(mixed, { batch: '不存在的批次', kg: '' }, { expandedKeys: {} });
-  assert.equal(noMatch.matchText, '尚无已知匹配；已知不匹配 34 件；另有 1 件资料不足；包吨库存 15 包待核对');
+  assert.equal(noMatch.matchText, '尚无已知匹配；已知不匹配 34 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
   assert.equal(noMatch.reconciliation.knownText, '已知匹配 0 件 / 0.0000 吨');
   assert.equal(noMatch.reconciliation.otherText, '已知不匹配 34 件 / 11.0035 吨');
   assert.equal(noMatch.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
@@ -627,15 +627,15 @@ test('S2-STOCK 纯函数：商品明细查件重明细（合法筛选/资料不�
   assert.deepEqual(batchA.weights.map((item) => item.piecesText), ['6 件', '4 件', '3 件']);
   assert.deepEqual(batchB.weights.map((item) => item.weightText), ['320.0 千克']);
 
-  // 仅包吨库存的商品：明确没有件重实桶明细，包吨层仍列为资料不足待核对
+  // 仅按包/吨库存的商品：明确没有按件重库存明细，包吨层仍列为资料不足待核对
   const aggregateOnly = groups.find((group) => group.productCode === 'ACR-H815B-28');
   const aggDetail = stockView.buildDetail(aggregateOnly, { batch: 'JC260312A', kg: '' }, { expandedKeys: {} });
   assert.equal(aggDetail.bucketLayer.exists, false);
   assert.equal(aggDetail.aggregateLayer.totalText, '60 包 / 19.2000 吨');
   assert.equal(aggDetail.aggregateLayer.pendingText.includes('资料不足待核对'), true);
-  assert.equal(aggDetail.matchText, '尚无已知匹配；包吨库存 60 包待核对');
+  assert.equal(aggDetail.matchText, '尚无已知匹配；按包/吨库存 60 包待核对');
   assert.equal(aggDetail.reconciliation.aggregateText, '账面合计 60 包 / 19.2000 吨');
-  assert.equal(aggDetail.noBucketNote, '此商品仅有包吨库存汇总，暂无件重实桶明细。');
+  assert.equal(aggDetail.noBucketNote, '此商品仅有按包/吨库存汇总，暂无按件重库存明细。');
 });
 
 test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细、资料不足分列、账面核对不相加）', () => {
@@ -662,18 +662,18 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(result.hits[0].subTitle, 'ACR-H815D-22 · H815D 2.2D×51mm');
   assert.equal(result.hits[0].breakdownText, '二号库 6 件 · 龙山库 15 件');
   assert.equal(result.hits[0].knownText, '匹配 21 件 / 6.7949 吨');
-  // 资料不足：件重实桶缺失字段 1 件 + 包吨库存 85 包（P1 两仓、P2、P4），不是 0
+  // 资料不足：按件重库存缺失字段 1 件 + 按包/吨库存 85 包（P1 两仓、P2、P4），不是 0
   assert.equal(result.unknownPieces, 1);
   assert.equal(result.aggregatePackages, 85);
-  assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 包吨库存 85 包待核对');
+  assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(result.unresolved.length, 5);
   assert.ok(result.unresolved.some((item) => item.text === '资料不足 1 件 / 0.3200 吨'));
-  assert.ok(result.unresolved.some((item) => item.text === '包吨库存 60 包 / 19.2000 吨，无件重标签明细'));
+  assert.ok(result.unresolved.some((item) => item.text === '按包/吨库存 60 包 / 19.2000 吨，无件重标签明细'));
   // 账面核对：两类分别列出，不相加（21+16+1=38；包吨 85 包单独列）
   assert.equal(result.reconciliation.knownText, '已知匹配 21 件 / 6.7949 吨');
   assert.equal(result.reconciliation.otherText, '已知不匹配 16 件 / 5.1091 吨');
   assert.equal(result.reconciliation.unknownText, '资料不足 1 件 / 0.3200 吨');
-  assert.equal(result.reconciliation.totalText, '实桶合计 38 件 / 12.2240 吨');
+  assert.equal(result.reconciliation.totalText, '按件重合计 38 件 / 12.2240 吨');
   assert.equal(result.reconciliation.aggregateText, '账面合计 85 包 / 27.2000 吨');
   assert.equal(result.reconciliation.balanced, true);
   assert.equal(result.reconciliation.note, '两类库存分别核对、不相加；资料不足不等于零。');
@@ -691,7 +691,7 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   assert.equal(serverSummary.matchText, '已知匹配 99 件 / 9.9000 吨');
   assert.equal(serverSummary.reconciliation.knownText, '已知匹配 99 件 / 9.9000 吨');
   assert.equal(serverSummary.reconciliation.balanced, false);
-  assert.equal(serverSummary.reconciliation.differenceText, '明细与实桶合计有差异，请核对原始记录。');
+  assert.equal(serverSummary.reconciliation.differenceText, '明细与按件重合计有差异，请核对原始记录。');
   assert.equal(serverSummary.hasOther, true);
   assert.equal(result.hasOther, true);
 
@@ -704,8 +704,8 @@ test('S2-STOCK 纯函数：按标签找货（已知匹配来自服务端明细�
   });
   assert.equal(miss.hasHits, false);
   assert.equal(miss.matchText, '已知匹配 0 件；另有库存资料不足待核对');
-  // 批号/等级字段缺失的 1 件实桶仍是资料不足（不能判为不匹配）+ 包吨库存 85 包
-  assert.equal(miss.unknownTotalText, '资料不足 · 1 件 + 包吨库存 85 包待核对');
+  // 批号/等级字段缺失的 1 件按件重库存仍是资料不足（不能判为不匹配）+ 按包/吨库存 85 包
+  assert.equal(miss.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(miss.emptyText, '已登记明细中暂无匹配，另有库存缺少核对资料，需核对实物或原始记录。');
   assert.equal(miss.hits.length, 0);
 
@@ -1000,7 +1000,7 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
   assert.equal(page.data.labelActive, true);
   assert.equal(page.data.labelCaption, '344.3 千克');
   assert.equal(page.data.detail.invalid, false);
-  assert.equal(page.data.detail.matchText, '已知匹配 2 组 · 5 件 / 1.7215 吨；已知不匹配 30 件；包吨库存 15 包待核对');
+  assert.equal(page.data.detail.matchText, '已知匹配 2 组 · 5 件 / 1.7215 吨；已知不匹配 30 件；按包/吨库存 15 包待核对');
   assert.equal(page.data.detail.reconciliation.knownText, '已知匹配 5 件 / 1.7215 吨');
   assert.equal(page.data.detail.reconciliation.otherText, '已知不匹配 30 件 / 9.6020 吨');
   assert.equal(page.data.detail.reconciliation.unknownText, '资料不足 0 件 / 0.0000 吨');
@@ -1022,7 +1022,7 @@ test('S2-STOCK 库存页：商品库存明细、查件重明细（非法件重�
 
   // 再填批号 JC260312A（件重 344.3 仍保留）：组合命中该批 3 件，其余归已知不匹配（缺字段行因件重不符）
   page.detailBatchChanged({ detail: 'JC260312A' });
-  assert.equal(page.data.detail.matchText, '已知匹配 1 组 · 3 件 / 1.0329 吨；已知不匹配 32 件；包吨库存 15 包待核对');
+  assert.equal(page.data.detail.matchText, '已知匹配 1 组 · 3 件 / 1.0329 吨；已知不匹配 32 件；按包/吨库存 15 包待核对');
   assert.equal(page.data.detail.reconciliation.otherText, '已知不匹配 32 件 / 10.2906 吨');
   assert.equal(page.data.detail.reconciliation.unknownText, '资料不足 0 件 / 0.0000 吨');
   // 清空批号/件重 → 回到全量批号组
@@ -1089,12 +1089,12 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(result.matchText, '已知匹配 21 件 / 6.7949 吨');
   assert.equal(result.hits.length, 1);
   assert.equal(result.hits[0].breakdownText, '二号库 6 件 · 龙山库 15 件');
-  assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 包吨库存 85 包待核对');
+  assert.equal(result.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(result.unresolved.length, 5);
   assert.equal(result.reconciliation.otherText, '已知不匹配 16 件 / 5.1091 吨');
   assert.equal(result.reconciliation.aggregateText, '账面合计 85 包 / 27.2000 吨');
   assert.equal(result.reconciliation.balanced, true);
-  // 已知匹配走 /stock/buckets?hasStock=1&label=…（件重实桶层）且按已发布口径只取有库存桶
+  // 已知匹配走 /stock/buckets?hasStock=1&label=…（按件重库存层）且按已发布口径只取有库存桶
   const labelCalls = env.calls.filter(
     (call) => call.kind === 'request' && /\/stock\/buckets\?/.test(call.url) && /hasStock=1/.test(call.url),
   );
@@ -1118,7 +1118,7 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   await flush(80);
   assert.equal(page.data.view, 'detail');
   assert.equal(page.data.detail.productCode, 'ACR-H815D-22');
-  assert.equal(page.data.detail.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；包吨库存 15 包待核对');
+  assert.equal(page.data.detail.matchText, '已知匹配 4 组 · 21 件 / 6.7949 吨；已知不匹配 13 件；另有 1 件资料不足；按包/吨库存 15 包待核对');
   assert.equal(page.data.labelBatch, 'JC260312A');
   // 返回列表：仍保持标签找货结果
   page.closeDetail();
@@ -1137,7 +1137,7 @@ test('S2-STOCK 库存页：按标签找货（弹层校验、服务端已知匹�
   assert.equal(page.data.labelActive, true);
   assert.equal(page.data.labelResult.hasHits, false);
   assert.equal(page.data.labelResult.matchText, '已知匹配 0 件；另有库存资料不足待核对');
-  assert.equal(page.data.labelResult.unknownTotalText, '资料不足 · 1 件 + 包吨库存 85 包待核对');
+  assert.equal(page.data.labelResult.unknownTotalText, '资料不足 · 1 件 + 按包/吨库存 85 包待核对');
   assert.equal(page.data.labelResult.emptyText, '已登记明细中暂无匹配，另有库存缺少核对资料，需核对实物或原始记录。');
 
   // 清除条件 → 回到商品卡
@@ -1253,7 +1253,7 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.equal(page.data.catResult.weightText, '300.0 千克');
   assert.equal(
     page.data.catResult.remark,
-    '当前发布目录资料，仅作参考；不证明实际库存，也不替代电脑端确认。',
+    '当前条码资料，仅作参考；不证明实际库存，也不替代电脑端确认。',
   );
   const lookupCall = env.calls.filter((call) => call.kind === 'request').pop();
   assert.match(lookupCall.url, /\/miniapp\/catalog-lookup\?ownerCode=S0001&barcode=0012AB$/);
@@ -1265,7 +1265,7 @@ test('S2-STOCK 库存页：实际库存 / 条码资料双 tab，条码资料复�
   assert.equal(page.data.catError, '');
   assert.equal(page.data.catResult.found, false);
   assert.equal(page.data.catResult.statusText, '未找到');
-  assert.equal(page.data.catResult.remark, '未形成有效商品映射，不会作为有效出库记录。');
+  assert.equal(page.data.catResult.remark, '未匹配到有效商品，不会作为有效出库记录。');
 
   // 条码资料查询错误 → 展示错误，可重试恢复
   env.faults.lookup = { status: 500, code: 'INTERNAL_ERROR', message: '条码资料读取失败' };
@@ -1339,7 +1339,7 @@ test('S2-CATALOG 兼容页：已发布目录货主候选 + 完整条码精确查
   assert.equal(page.data.result.weightText, '300.0 千克');
   assert.equal(
     page.data.result.remark,
-    '当前发布目录资料，仅作参考；不证明实际库存，也不替代电脑端确认。',
+    '当前条码资料，仅作参考；不证明实际库存，也不替代电脑端确认。',
   );
   const last = env.calls.filter((call) => call.kind === 'request').pop();
   assert.match(last.url, /\/miniapp\/catalog-lookup\?ownerCode=S0001&barcode=0012AB$/);
@@ -1479,7 +1479,7 @@ test('S2-STOCK 静态检查：用户可见文案无内部词/模拟能力，保�
     assert.equal(stockWxml.includes(text), true, `库存页缺少预期可见内容：${text}`);
   });
   // 结果分类文案由投影函数生成（同一套文案在明细与标签找货复用）
-  ['已知匹配', '已知不匹配', '账面合计', '实桶合计', '两类库存分别核对、不相加；资料不足不等于零。'].forEach((text) => {
+  ['已知匹配', '已知不匹配', '账面合计', '按件重合计', '两类库存分别核对、不相加；资料不足不等于零。'].forEach((text) => {
     assert.equal(stockViewVisible.includes(text), true, `库存投影缺少预期可见文案：${text}`);
   });
 
