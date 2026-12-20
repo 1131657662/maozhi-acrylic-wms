@@ -1108,3 +1108,7 @@ T5 在**批次收口 SHA** 上按顺序执行，任一失败先按 §6 处理，
 - 独立功能 fs-r1-verifier PASS：R1 66/66、R2 391/391、R3 118/118；旧探针 43+27+27；隔离真实新增 2/2 + 旧 7/7；miniapp 314/314；API 30/30；核心 R6.1 28/28；preflight0/build0；范围 protected/core/deps/migrations 零改。设计 fs-r1-designer pass：162 张 390/320 实拍、982 rect/0 越界、copy-scan HARD9 同前轮/SOFT37/CORE32/OTHER0、可见内部词0；low R1-O1 同行仓卡底/明细 scope 仅名称无 code（请求/数据精确、picker/applied 可辨）不阻断；O-2 空态320需滚/O-3 既有42×44约44容差。
 - 4336 PID34328/health200 未重载/未reset/未清库；验收副本 sync e6d36cc1（整体592源文件diff0、7改动文件SHA一致）。透明：既有miniapp会话20:18:35自然过期→经captain批准DevTools开发入口重登1次（先误用demo-access owner失败1次无会话，后用p13wx_keeper成功）；只读差异 sessions42→1（清理41过期+新1）、operation_log54→55（auth.login）、operation_attempts40→45（4过期自动失败+1误试，均not_applied）、notification_scan_state；业务表/02空会话/通知6/工作sessions5一致；未退出/解绑/写业务；DevTools恢复390发货列表已登录。
 - 边界：D6/B9分列；完整 test/E2E/L3 未跑（不写通过）；实际体验不代签；待外部独立全栈总审 R1 复核；不授权/未执行合并、推送、上传、发布、预览重建、业务库迁移、最终 L3。
+### 31.16 用户环境一致性指示与 R1 后推进（2026-12-20）
+
+- 本地 Web/API/小程序同库用于产品代码/业务逻辑；上线只替换环境配置/部署参数，须同 API 契约、同迁移基线、同候选 SHA；HTTPS 体验真实 wx.login/合法域名/真机验证按 D6/生产门禁不提前宣称；线上问题分类环境配置/数据/设备/接口版本/产品代码，不默认环境，改代码须新 SHA 重验。
+- R1–R3 完成后自动独立验证/设计复验/整改闭环并交外部复审（本轮已交 closure-r1.md；外部 R1 结果待返回）；R1 通过后按现有计划继续后续小程序开发，不以 Web 正式上线为前置；继续本地 API/隔离 DB/合成数据；生产联调/真实微信/真机/Web确认扣库存/最终L3/合并/推送/发布分别按门禁，不提前声称完成。
