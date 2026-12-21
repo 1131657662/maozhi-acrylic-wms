@@ -698,3 +698,64 @@
 #### 15.4 收尾实现记录（2026-12-21，实现完成，待组合 L2/独立验证/设计）
 
 - P13 代码提交 `b80c7a8b`（父 19d5808e）：`config.js` 完整 loopback/未指定地址守卫；`utils/labels.js` 新增 `confirmedActualLabel`/`CONFIRMED_ACTUAL_LABELS`；`utils/metrics.js` 加性 `actual.label/actual.tripNo/source.confirmedTripNo`（confirmed.tripNo 优先、同快照 session.tripNo；数值/算法不改）；`utils/docs-view.js` docs 列表 `整单累计实发`（沿用只读 docs 列表服务端 actual 投影，未叠加更正；不属本趟 confirmed，不自行合计）；`utils/review-view.js` `actualLabel`；`pages/{outbound,detail,docs,review}/index.wxml` 标签绑定派生标签；测试新增 `close-ui-labels.test.cjs` 及 r4/r5/s2-docs 最小更新。实现自测 miniapp 全量 **324/324**（317+新增7）、node --check/diff --check 通过；`.local/evidence/p13-wx/close-ui/`。组合 L2、独立 verifier、390/320 证据由 close-l2/close-verify/close-designer 下游补，不在本条代签。
+
+## 16. P13-WX NAV-01 四个主 Tab 图标缺失定向整改合同（2026-12-21）
+
+> 依据：用户反馈四个主 Tab 只有文字没有图标；外部只读核对 `s2-review/visual-nav-followup.md`、`s2-review/tabbar-fix-instruction.md` 与用户截图。此项为**已确认完整原型设计的既有还原缺陷定向修复**，不是新增业务功能，无需等待 Web 上线或 D6 条件；用户已给范围内连续开发授权。**NAV-01 当前 OPEN；修复前小程序整体视觉验收未完成，完成后也仅就本批范围交外部复核。** 台账：`P13_WX_ACCEPTANCE` §21 / WX-19；`DECISION_LOG` P13WX-34；`TEAM_TEST_GOVERNANCE` §31.23。
+
+### 16.1 基线与问题事实（2026-12-21 只读核对）
+
+- **只读基线**：P13 worktree `.local/p13-wx-work`，分支 `codex/P13-WX`，HEAD **`04bfa9d3`**（代码 **`b80c7a8b`**，docs 收尾 `04bfa9d3`）；master **`35fb6f29`**；已审计 local-only 组合分支 `integration/p13-wx-close` **`06329eda`**（worktree `.local/p13-wx-close-work`，clean）；验收副本 `.local/p13-wx-acceptance/project`（AppID `wx539425b4fa0aacac`、develop API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568` 必须保护）。P13 worktree 已有用户本地 `apps/miniapp/project.config.json` 修改（`M`），本批绝不暂存/提交/还原。
+- **缺陷事实（产品配置/资源缺失）**：上述 source、已审计 local-only 组合、验收副本三处 `app.json` 的 `tabBar.list` 四项均只有 `pagePath`/`text`，**四项全部缺 `iconPath` 与 `selectedIconPath`**；P13 source 无 `apps/miniapp/assets` 资源目录。既有 `tabBar` 其余配置完整：`color` `#697880`、`selectedColor` `#315a78`、`backgroundColor` `#ffffff`、`borderStyle` `black`；`text` 依次为 `发货/库存/单据/我的`，`pagePath` 依次为 `pages/outbound/index`、`pages/stock/index`、`pages/docs/index`、`pages/mine/index`；`custom` 未启用，无 `custom-tab-bar`。
+- **正确完整原型**：`.local/evidence/wechat-full-prototype/WECHAT_FULL_PREVIEW.html` 的 `tabs` 映射为 `dispatch/发货/CarOutlined`、`inventory/库存/InboxOutlined`、`documents/单据/FileTextOutlined`、`profile/我的/UserOutlined`，四个 `symbol`（`CarOutlined`/`InboxOutlined`/`FileTextOutlined`/`UserOutlined`）均存在于其 svg defs，`nav.innerHTML` 逐入口渲染 icon 与 label。图标语义、中文标签与顺序均以该正确完整原型为依据。
+- **根因归类**：问题由**产品配置缺失、图标资源缺失**引起，**不是**缓存/刷新/登录/上线环境问题，**不能推回用户**（不得表述为用户未刷新、未登录、设备/缓存差异或上线环境差异）。
+- **审查漏项**：此前外部视觉审查已查看过相同底栏的截图却未指出差异，属外部视觉审查漏项；开发组不得以大量单测、哈希一致或队内 PASS 解释为页面设计已完整实现，也不得把责任转嫁用户。
+- **既有测试不能证明图标完成**：`apps/miniapp/tests/structure.test.cjs` 第 26 行起的原生壳检查只校验四入口文案、`pagePath`、原生 tabBar、`custom!=true`、无 `custom-tab-bar`、页面文件齐全与 Vant 版本，**没有 `iconPath`/`selectedIconPath` 与资源断言**；其通过不能证明图标完成。
+- **口径保留**：旧 R1/S2P 与收尾批关于数量标签、URL 守卫、组合 L2 等限定通过事实**按原范围保留**（如 `b80c7a8b`/`06329eda` 的既有结论不撤销、不原地改），但**不得外推为四个主页面及公共导航的整体视觉已验收**。修复前小程序整体视觉验收保持**未完成/OPEN**。
+
+### 16.2 范围与图标合同
+
+- **本批只做**：NAV-01 四个主 Tab 的普通/选中图标、必要的原生 `tabBar.list` `iconPath`/`selectedIconPath` 配置、包内图标资源、结构/资源测试，以及必要证据与正式文档回填。不重做页面、不改业务逻辑、不新增功能。
+- **图标映射（取自正确完整原型 tabs 与 symbol）**：
+
+| 入口（顺序不变） | pagePath（不变） | 原型图标（Outlined） | 普通态 iconPath 颜色 | 选中态 selectedIconPath 颜色 |
+|---|---|---|---|---|
+| 发货 | `pages/outbound/index` | `CarOutlined` | 既有 `tabBar.color` `#697880` | 既有 `selectedColor` `#315a78` |
+| 库存 | `pages/stock/index` | `InboxOutlined` | `#697880` | `#315a78` |
+| 单据 | `pages/docs/index` | `FileTextOutlined` | `#697880` | `#315a78` |
+| 我的 | `pages/mine/index` | `UserOutlined` | `#697880` | `#315a78` |
+
+- **颜色与原生配置**：普通态图标使用既有 `tabBar.color` `#697880`、选中态图标使用既有 `selectedColor` `#315a78`；**不改变既有 tabBar 的颜色配置、中文标签、入口顺序与 `pagePath`**，保持原生 tabBar（`custom` 非 true、无 `custom-tab-bar`），`iconPath` 指向普通态、`selectedIconPath` 指向选中态，选中高亮状态必须与实际页面一致。
+- **资源合同**：`iconPath`/`selectedIconPath` 指向小程序包内**本地 PNG** 资源（建议置于 `apps/miniapp/assets/tabbar/` 下共 **8 个文件** = 4 入口 × 普通/选中）；每张 **81×81px**、**≤40KB**、**透明底**、同一套**线性轮廓**图标，清晰、统一尺寸与线条；可从正确完整原型/已采用图标源制作。具体文件名、目录与生成方式由实现合同确定，但须满足微信平台对原生 tabBar 本地图片的支持及上述尺寸/体积/清晰/统一要求，且被 `project.config.json` 打包纳入。
+- **明确禁止**：网络图片/远程 URL、emoji、临时字形/字体图标、新 UI 库、新字体、`custom-tab-bar` 或自绘底栏替代原生 tabBar；不得以修改文案或删除入口规避。
+- **信息架构与行为不变量**：不改整体信息架构、不重排页面；保持四入口可点击切换、选中态与当前页面一致；保持 bottom 安全区；保证四页最后一屏内容、最后卡片/操作入口不被底栏遮挡（390×844 与 320×568 均须实测）。实现以 `app.json` 配置、图标资源与测试为主；如确因图标/安全区出现遮挡而需页面底部留白的最小样式修正，须在实现记录中逐项列明并证明不改信息架构/业务逻辑，由独立验证与设计复验覆盖。
+
+### 16.3 结构与资源测试合同
+
+- **配置断言**：`app.json` `tabBar.list` 四项顺序、中文 `text`、`pagePath` 不变，且**四项均须存在非空字符串 `iconPath` 与 `selectedIconPath`**；保留原四入口/全部路由存在/原生 tabBar/`custom!=true`/无 `custom-tab-bar`/原生标题栏/仅 Vant 1.11.7 等既有断言，不删除、不弱化。
+- **资源断言**：8 个路径均为**合法本地包内路径**（相对小程序根、不含网络 scheme/协议相对地址、不越出包根、归一化后落在包内）；对应文件**真实存在、非空且 ≤40KB**；为**有效 PNG**（签名与结构可解析），尺寸符合合同（81×81px）；**含非透明像素**（非空白/纯透明图）；**普通态与选中态颜色可区分**且分别对应配置色 `#697880`/`#315a78`（允许抗锯齿/压缩引起的近似，但须有可量化容差与可读回的主色证据）；普通/选中资源为不同文件/不同内容。
+- **发布包纳入**：断言/核对图标资源能进入小程序发布包——不被 `miniRoot`/`miniprogramRoot`/`packOptions.ignore`、项目打包忽略规则或等价配置排除，路径解析以小程序根为准；测试依据受控仓库文件与真实打包规则，**不修改、不提交、不还原用户本地 `apps/miniapp/project.config.json`**。结构测试只测文字/标签通过不能签图标通过。
+- **测试敏感性（红灯证明）**：新增/加强的图标断言必须能对**基线缺图标状态**失败——在 `04bfa9d3`/代码 `b80c7a8b` 的 `tabBar.list` 四项无 `iconPath`/`selectedIconPath` 上运行须记录失败断言/失败计数（red），修复后同一测试通过（green）；不得写永真/自证式断言或仅检查字符串非空而放过假资源。
+- **执行范围**：实现者/验证者运行相关**定向小程序测试**（结构/资源新增与既有受影响用例）、`npm run check:preflight`、必要 `npm run build`；组合 worktree 跑定向 miniapp 相关测试/构建/预检。记录命令、原始数字、exit code、日志路径与 SHA。**不跑完整 `npm run test`、不跑完整 E2E、不跑最终 L3**（本批非合并队列）；纯文档批不跑 E2E，不把未运行写成通过。测试改动与产品改动同等评审/登记，禁止 retries/fixme/放宽阈值掩盖。
+
+### 16.4 交付与证据合同
+
+- **新 P13 SHA**：实现落**新 P13 代码提交 SHA**（仅 NAV-01 所需 `apps/miniapp` 配置/资源/测试等，记录父提交、变更文件清单、逐文件归类），并记录 P13 最终 HEAD（含正式 docs 回填）；原 `04bfa9d3`/`b80c7a8b` 不原地改。
+- **新 local-only 组合 SHA**：以已审计 local-only 组合 `06329eda` 为基础，新建独立 worktree **`.local/p13-wx-nav-work`** / branch **`integration/p13-wx-nav`**，合入新 P13 HEAD 形成新 local-only 组合 SHA；记录 merge base、parents、冲突解决文件、最终 tree 与三方树审计（证明相对 `06329eda` 仅本批 NAV-01 允许变更、无其他产品/业务代码擅改；组合若需调整集成衔接文件须逐项列明并审计）。**不改 master `35fb6f29`、不改旧组合 `06329eda`/旧 worktree、不改 P13 源分支历史、不改用户配置**；不合并 master、不推送；该组合 SHA 为 local-only，不称最终合并候选。
+- **验收副本最小同步**：只将 NAV-01 所需文件（`app.json`、新增包内 tabBar 资源等运行所需，列明同步清单与前后哈希）最小同步到 `.local/p13-wx-acceptance/project`；**保留 AppID `wx539425b4fa0aacac`、API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568`、验收副本本地配置**；不整目录覆盖、不还原/重置用户配置、不停服/不重启 4336、不写验收业务数据/不清库。提供 **source 新 P13 代码 SHA、新组合 SHA、验收副本 三者一致**证据：`app.json` `tabBar.list` 四项与 8 个资源内容/哈希一致、非本批文件无差异或差异已列明；并记录 4336 健康/验收库保护前后对照。
+- **实际 DevTools 证据（390×844 与 320×568 共 8 个底栏状态）**：在**实际验收环境 DevTools**（验收副本、4336 API、AppID `wx539425b4fa0aacac`）的 `390×844` 与自定义 `P13-WX 320x568` 两个视口，**逐一点击四个主 Tab**，每个视口覆盖 4 个选中态，共 **8 个选中状态**；每状态保留**包含完整底栏+页面底部的原始截图**（不裁剪、不合成，另附首屏/滚到底部的页面底部证据），并记录**点击与路由日志、视口尺寸/设备、页面/选中索引状态**；逐一核对普通/选中图标加载正确、颜色与配置一致、中文标签完整、当前 Tab 高亮与页面一致、点击切换成功、安全区正常、最后卡片/操作入口/末屏内容不被底栏遮挡。截图/日志存 `.local/evidence/p13-wx/`（不进 Git）。
+- **独立功能验证报告**：由非实现者 verifier 独立验证——配置/资源源码与哈希、结构/资源测试敏感性（基线 red→修复 green）、定向测试/preflight/构建、发布包纳入、三者一致性、实际 DevTools 8 状态证据、边界与回归；给出 PASS/FAIL、findings（must-fix 必须关闭）、原始数字与证据指针，落 `.local/evidence/p13-wx/`。
+- **独立设计复验报告**：由非实现者 designer 对照正确完整原型复验，**把公共壳作为单独验收项**：原生标题区、底部四 Tab、普通/选中态图标、选中高亮一致、bottom 安全区、内容底部留白/最后内容不遮挡；逐项给出判定与 390/320 证据指针。不得只签局部指标区域、单测绿或文件哈希；实施者不得给自己签 PASS。结论只覆盖本批范围，不代签小程序整体视觉完整通过/用户实际验收。
+- **关闭证据与正式 docs 回填**：关闭证据 `.local/evidence/p13-wx/s2-review/closure-nav.md`（由收口任务新增，不覆盖旧证据）；正式 docs 回填 `P13_WX_SPEC` §16.6、`P13_WX_ACCEPTANCE` §21（WX19-A…F 状态与 §21.1 关闭记录）、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.23（历史只增不改）。
+
+### 16.5 边界与不做项
+
+- 不改 API/后端/契约/库存/发货/确认/作业记录语义/PDA/Web/数据库迁移；不改原趟保护、UUID/正文、共享 API、库存确认链与 Web 唯一确认语义；不新增依赖、不引新 UI 库/字体；不扩 D5（整本目录/按型号/关联库存）/B9（文件打印）/D6（真实微信/域名/真机/HTTPS）。
+- 不合并 master、不推送、不上传体验版、不正式发布、不重建预览、不迁移共享或生产库；不停止/重置 4336 验收服务、不清库、不写业务数据/用户数据；不暂存/提交/还原用户本地 `apps/miniapp/project.config.json`。
+- 不跑完整 `npm run test`、不跑完整 `npm run test:e2e`、不跑最终 L3；完整测试不作为本批调试回路。
+- 不代签真实微信/真机/HTTPS/合法域名/真实 `wx.login`/D6/用户实际操作体验/小程序整体视觉验收。**修复前整体视觉 OPEN；完成后仅本批范围交外部复核**，旧 R1/S2P/收尾批限定 PASS 仅供其原范围引用，不得外推。
+
+### 16.6 收口记录（留待收口任务回填）
+
+> 待收口回填：新 P13 代码 SHA / P13 最终 HEAD；新 local-only 组合 SHA 与 parents/tree 审计；验收副本最小同步与三者一致性；定向测试与基线敏感性（red→green）原始数字、preflight、必要 build；390×844 与 320×568 实际 DevTools 8 状态证据索引；独立功能验证与公共壳设计复验结论及 findings 关闭；`s2-review/closure-nav.md`；六份正式 docs 回填清单与残余观察。**未回填前 NAV-01 保持 OPEN，不签通过。**
+
