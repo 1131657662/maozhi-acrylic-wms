@@ -188,7 +188,9 @@ test('B9 旧库（未应用 063）打印接口 fail closed：409 + 中文原因'
       const response = await web.get(path);
       assert.equal(response.status, 409, `${path} 必须 409：${JSON.stringify(response.body)}`);
       assert.equal(response.body.code, 'SCHEMA_NOT_MIGRATED');
-      assert.ok(response.body.message.includes('打印迁移（063）'));
+      // R1 F25/F26 安全错误合同：统一通用安全文案，不暴露迁移编号/内部细节。
+      assert.equal(response.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理', path);
+      assert.doesNotMatch(String(response.body.message), /迁移|063|打印/, path);
     }
     const create = await web
       .post('/api/v1/print/jobs')
@@ -196,6 +198,8 @@ test('B9 旧库（未应用 063）打印接口 fail closed：409 + 中文原因'
       .send({});
     assert.equal(create.status, 409);
     assert.equal(create.body.code, 'SCHEMA_NOT_MIGRATED');
+    assert.equal(create.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理');
+    assert.doesNotMatch(String(create.body.message), /迁移|063|打印/);
     console.log('PRINT_MIGRATION old_db_409=ok chinese_reason=ok');
   } finally {
     await old.dispose();

@@ -8,6 +8,19 @@ import { PRINT_BUTTON_KEYS, PRINT_DATA_CATALOG, catalogRequiredFields, jimuField
 const ROOT = 'docs/references/print-templates';
 const read = (name: string) => JSON.parse(readFileSync(join(ROOT, name), 'utf8')) as Record<string, any>;
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+/**
+ * U6（L3-R2）：manifest 的模板 JSON 资产 sha256/bytes 以 LF 字节定稿；Windows 工作区 core.autocrlf=true 会检出为 CRLF，
+ * 直接按原始字节 hash 会误报。这里仅在测试读取侧把成对 CRLF 归一为 LF 后再计算 hash/长度（不改资产/manifest）：
+ * - 只归一成对的 \r\n → \n；孤立 \r 直接断言失败，避免掩盖内容变化；
+ * - 任何真实内容增删改（含空白/字段/结构）都会改变归一后字节 → hash 仍敏感；
+ * - 二进制底图仍用原始字节 sha256（不做换行归一）。
+ */
+function lfNormalized(file: string): Buffer {
+  const raw = readFileSync(file);
+  const text = raw.toString('latin1');
+  assert.ok(!/\r(?!\n)/.test(text), `${file} 含孤立 CR（非 CRLF 换行），拒绝按换行检出归一`);
+  return Buffer.from(text.replace(/\r\n/g, '\n'), 'latin1');
+}
 
 function allRefs(value: unknown, found = new Set<string>()): Set<string> {
   if (value == null) return found;
@@ -31,8 +44,9 @@ test('B9-5 模板资产：适配版字段覆盖/包件分列/旧称清零/固定
   // 输出文件与 manifest hash 一致。
   for (const output of manifest.outputs as Array<{ name: string; sha256: string; bytes: number }>) {
     const file = join(ROOT, output.name);
-    assert.equal(sha256(file), output.sha256, `${output.name} hash 与 manifest 不一致`);
-    assert.equal(readFileSync(file).length, output.bytes);
+    const normalized = lfNormalized(file);
+    assert.equal(createHash('sha256').update(normalized).digest('hex'), output.sha256, `${output.name} hash 与 manifest 不一致`);
+    assert.equal(normalized.length, output.bytes, `${output.name} 字节数与 manifest 不一致（按 LF 归一）`);
   }
   // 底图：归档文件存在且 hash 与 manifest 一致（来源只读）、套打模板引用它。
   assert.equal(sha256(join(ROOT, manifest.background.file)), manifest.background.sha256);

@@ -89,7 +89,9 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
       .expect(200);
     const blocked = await web.get('/api/v1/exception-packages').set('Origin', origin).expect(409);
     assert.equal(blocked.body.code, 'SCHEMA_NOT_MIGRATED');
-    assert.match(blocked.body.message, /057/);
+    // R1 F25/F26 安全错误合同：统一通用安全文案，不暴露迁移编号/内部细节。
+    assert.equal(blocked.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理');
+    assert.doesNotMatch(String(blocked.body.message), /迁移|057/);
 
     // up：加列 + 按当前 master_products.model 回填历史行。
     await migrateUp(c.db);

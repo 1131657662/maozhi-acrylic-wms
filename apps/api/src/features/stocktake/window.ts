@@ -1,5 +1,5 @@
 import type { Database } from '../../db/mysql.ts';
-import { ensure } from '../../shared/errors.ts';
+import { AppError, ensure } from '../../shared/errors.ts';
 
 // Caller holds the inventory writer lock; this is a persisted business pause, not a long-lived DB lock.
 export async function assertWarehouseOpen(db: Database, warehouse: string): Promise<void> {
@@ -8,11 +8,13 @@ export async function assertWarehouseOpen(db: Database, warehouse: string): Prom
     WHERE w.active_warehouse=?`,
     [warehouse],
   );
-  ensure(
-    !window,
-    'WAREHOUSE_STOCKTAKE_PAUSED',
-    `该仓库正在盘点 ${window?.number}，暂停确认、调整、撤销与更正。请从“进行中盘点”进入 /stocktakes/${window?.id} 处理。`,
-  );
+  // R1-F25/F26 安全错误合同：message 不暴露 UUID/内部路径；对外由 publicErrorMessage 生成统一安全文案，
+  // data 携带人类可读的盘点单号 number（用于展示）与 stocktakeId（仅作页面跳转标识，不进入 message）。
+  if (window)
+    throw new AppError('WAREHOUSE_STOCKTAKE_PAUSED', `该仓库正在盘点 ${String(window.number)}，暂停确认、调整、撤销与更正。`, 409, {
+      number: String(window.number),
+      stocktakeId: String(window.id),
+    });
 }
 export async function journalWatermark(db: Database, warehouse: string): Promise<number> {
   return Number(

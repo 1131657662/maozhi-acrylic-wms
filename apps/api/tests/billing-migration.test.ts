@@ -65,10 +65,15 @@ test('旧库 063 调用计费 API fail closed：409 中文原因且无半写', a
     const res = await web.get('/api/v1/billing/settings').query({ ownerCode: 'DEMO-SUPPLIER' });
     assert.equal(res.status, 409);
     assert.equal(res.body.code, 'SCHEMA_NOT_MIGRATED');
-    assert.match(String(res.body.message), /计费迁移（064）/);
+    // R1 F25/F26 安全错误合同：SCHEMA_NOT_MIGRATED 对外统一通用安全文案，不暴露迁移编号/内部细节。
+    const safeMessage = '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理';
+    assert.equal(res.body.message, safeMessage);
+    assert.doesNotMatch(String(res.body.message), /迁移|064|计费/);
     const write = await web.post('/api/v1/billing/fee-events').set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', '11111111-1111-4111-8111-111111111111').send({ ownerCode: 'DEMO-SUPPLIER' });
     assert.equal(write.status, 409);
     assert.equal(write.body.code, 'SCHEMA_NOT_MIGRATED');
+    assert.equal(write.body.message, safeMessage);
+    assert.doesNotMatch(String(write.body.message), /迁移|064|计费/);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_fee_events'"), undefined);
   } finally { await c.dispose(); }
 });
