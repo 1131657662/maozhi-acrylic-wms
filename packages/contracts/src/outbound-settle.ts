@@ -17,6 +17,17 @@ export const outboundSettleBlockerSchema = z.object({
   tripId: z.string().optional(),
   tripNo: z.number().int().positive().optional(),
   status: z.enum(['loading', 'weight_pending']).optional(),
+  /** 待归行/已归行记录的实际状态（仅 kind='pending_item'）；用于 Web 给出可执行指引。 */
+  pendingState: z.enum(['pending', 'assigned']).optional(),
+  /** 待归行所属趟的实际状态（仅 kind='pending_item'；关联异常无法确定时不提供）。 */
+  tripStatus: z.enum(['loading', 'weight_pending', 'confirmed', 'cancelled']).optional(),
+  /**
+   * R1-ER-03 待归行阻断的下一步动作：
+   * - assign_or_revoke：活动趟上有未归行 pending，先改计划归行或撤回；
+   * - confirm_or_revoke：活动趟上已归行 assigned 且无确认实发依据，先确认本趟或撤回归行；
+   * - manual_review：已结束/已取消/无法关联有效趟的异常记录，已无法在趟内自助归行/撤回，需管理员核对数据。
+   */
+  actionRequired: z.enum(['assign_or_revoke', 'confirm_or_revoke', 'manual_review']).optional(),
   lineNo: z.number().int().positive().optional(),
   productName: z.string().optional(),
   packages: z.number().int().nonnegative().optional(),

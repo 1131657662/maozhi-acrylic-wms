@@ -108,6 +108,10 @@ test('R1-ER-01/R20-L1 结单守卫直接断言：active_trip + trip_draft + pend
     assert.equal(pendingBlocker.productName, 'ER-01 待归商品');
     assert.equal(pendingBlocker.packages, 1);
     assert.equal(pendingBlocker.weightGrams, 300_000);
+    // R1-ER-03：活动趟待归行必须带可执行动作字段（未归行→先改计划归行/撤回；非异常人工复核）。
+    assert.equal(pendingBlocker.pendingState, 'pending');
+    assert.equal(pendingBlocker.tripStatus, 'weight_pending');
+    assert.equal(pendingBlocker.actionRequired, 'assign_or_revoke');
     const workBlocker = result.blockers.find((item) => item.kind === 'work_item')!;
     assert.equal(workBlocker.productName, '腈纶原料 · 合成样本');
     assert.equal(workBlocker.packages, 1);

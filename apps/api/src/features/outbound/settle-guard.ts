@@ -8,7 +8,8 @@ import { AppError } from '../../shared/errors.ts';
  * 存在以下任一未处理对象时，更正导致的自动结单 / 完成发货 / 整单短关一律 409 OUTBOUND_SETTLE_BLOCKED，
  * 返回结构化 blockers 与业务中文提示；调用方在事务内抛错 → 整笔回滚零写入。
  * - 活动趟（loading / weight_pending），含逐行草稿（trip_draft）；
- * - 待归行 outbound_pending_items（pending / assigned）；
+ * - 待归行 outbound_pending_items：pending（未归行）及仍无确认实发依据的 assigned（含活动趟/异常关联）；
+ *   已归入正确正式行且该趟确认实发已覆盖该行的历史 assigned 只是已处理历史，不阻断（ER-03）；
  * - 未处理装车记录：仍归属活动趟（或旧库未绑定趟）的活动作业项 outbound_work_items(status='active')、
  *   开放作业会话 outbound_work_sessions(status='open')。已确认/已取消（结束）趟上的旧会话/旧作业项
  *   只是历史作业结果，不阻断合法更正、完成发货或短关（ER-01；端侧作业项始终不参与库存/实发来源）。
@@ -72,24 +73,67 @@ export async function collectOutboundSettleBlockers(
         ...(row.weightGrams == null ? {} : { weightGrams: Number(row.weightGrams) }),
       })),
     );
+    // R1-ER-03：按实际处理状态判定，而不是无条件排除所有 assigned 或所有结束趟：
+    // 仅当 pending 记录为 assigned、归属本单且归入正确正式行（同单/同货主/同商品且未删除），
+    // 并已在同一趟的确认发货中对该行留下 shipped 且正实发的确认依据时，才视为已处理历史（不阻断）。
+    // 其余 pending/assigned（含活动趟、confirmed/cancelled 趟异常、归错行/无确认行/未装行）
+    // 继续阻断并通过 pendingState/tripStatus/actionRequired 给出实际可执行指引。
     const pendingItems = await db.all(
-      `SELECT p.id,p.trip_id AS tripId,t.trip_no AS tripNo,p.product_name_snapshot AS productName,p.barcode,
-        p.pieces AS packages,p.weight_grams AS weightGrams,p.status
-       FROM outbound_pending_items p JOIN outbound_trips t ON t.id=p.trip_id
+      `SELECT p.id,p.trip_id AS rawTripId,t.id AS tripId,t.trip_no AS tripNo,t.status AS rawTripStatus,
+        t.order_id AS tripOrderId,p.product_name_snapshot AS productName,p.barcode,
+        p.pieces AS packages,p.weight_grams AS weightGrams,p.status AS pendingState,
+        CASE WHEN p.status='assigned'
+               AND t.id IS NOT NULL AND t.order_id=p.order_id AND t.status='confirmed'
+               AND l.id IS NOT NULL
+               AND EXISTS (
+                 SELECT 1 FROM outbound_shipments sh
+                 JOIN outbound_shipment_lines sl ON sl.shipment_id=sh.id
+                 WHERE sh.trip_id=t.id AND sh.order_id=p.order_id
+                   AND sl.order_line_id=p.assigned_line_id
+                   AND sl.line_disposition='shipped'
+                   AND (sl.packages>0 OR sl.weight_grams>0)
+               )
+             THEN 1 ELSE 0 END AS confirmedEvidence
+       FROM outbound_pending_items p
+       LEFT JOIN outbound_trips t ON t.id=p.trip_id
+       LEFT JOIN outbound_lines l ON l.id=p.assigned_line_id
+         AND l.order_id=p.order_id AND l.source_del_flag=0
+         AND l.product_code=p.product_code AND l.owner_code=p.owner_code
        WHERE p.order_id=? AND p.status IN ('pending','assigned')
-       ORDER BY t.trip_no,p.created_at,p.id LIMIT ${MAX_ROWS}`,
+       ORDER BY COALESCE(t.trip_no,999999),p.created_at,p.id LIMIT ${MAX_ROWS}`,
       [orderId],
     );
     take(
-      pendingItems.map((row) => ({
-        kind: 'pending_item' as const,
-        tripId: String(row.tripId),
-        tripNo: Number(row.tripNo),
-        productName: String(row.productName),
-        barcode: row.barcode == null ? null : String(row.barcode),
-        packages: Number(row.packages),
-        weightGrams: Number(row.weightGrams),
-      })),
+      pendingItems
+        .filter((row) => Number(row.confirmedEvidence) !== 1)
+        .map((row) => {
+          const validTrip =
+            row.tripId != null && row.tripOrderId != null && String(row.tripOrderId) === orderId;
+          const rawTripStatus = validTrip ? String(row.rawTripStatus ?? '') : '';
+          const tripStatus = ['loading', 'weight_pending', 'confirmed', 'cancelled'].includes(rawTripStatus)
+            ? (rawTripStatus as 'loading' | 'weight_pending' | 'confirmed' | 'cancelled')
+            : undefined;
+          const pendingState = String(row.pendingState) === 'assigned' ? ('assigned' as const) : ('pending' as const);
+          const activeTrip = tripStatus === 'loading' || tripStatus === 'weight_pending';
+          const actionRequired = activeTrip
+            ? pendingState === 'pending'
+              ? ('assign_or_revoke' as const)
+              : ('confirm_or_revoke' as const)
+            : ('manual_review' as const);
+          return {
+            kind: 'pending_item' as const,
+            ...(validTrip
+              ? { tripId: String(row.tripId), ...(row.tripNo == null ? {} : { tripNo: Number(row.tripNo) }) }
+              : {}),
+            ...(tripStatus ? { tripStatus } : {}),
+            productName: String(row.productName),
+            barcode: row.barcode == null ? null : String(row.barcode),
+            packages: Number(row.packages),
+            weightGrams: Number(row.weightGrams),
+            pendingState,
+            actionRequired,
+          };
+        }),
     );
   }
 
@@ -151,11 +195,40 @@ function businessSummary(blockers: OutboundSettleBlocker[], total: number): stri
   if (active.length > 3) parts.push(`另有 ${active.length - 3} 趟尚未处理`);
   const pending = blockers.filter((item) => item.kind === 'pending_item');
   if (pending.length) {
-    const byTrip = new Map<number | undefined, number>();
-    for (const item of pending) byTrip.set(item.tripNo, (byTrip.get(item.tripNo) ?? 0) + 1);
-    for (const [tripNo, count] of [...byTrip.entries()].slice(0, 3))
-      parts.push(`第 ${tripNo ?? '?'} 趟有 ${count} 条待归行，请先归行或撤回`);
-    if (byTrip.size > 3) parts.push(`另有 ${pending.length} 条待归行未处理`);
+    const activePending = pending.filter((item) => item.actionRequired === 'assign_or_revoke');
+    const activeAssigned = pending.filter((item) => item.actionRequired === 'confirm_or_revoke');
+    const manual = pending.filter((item) => item.actionRequired === 'manual_review');
+    const countByTrip = (items: typeof pending) => {
+      const byTrip = new Map<number | undefined, number>();
+      for (const item of items) byTrip.set(item.tripNo, (byTrip.get(item.tripNo) ?? 0) + 1);
+      return [...byTrip.entries()];
+    };
+    const pendingTrips = countByTrip(activePending);
+    for (const [tripNo, count] of pendingTrips.slice(0, 2))
+      parts.push(`第 ${tripNo ?? '?'} 趟有 ${count} 条待归行，请先改计划归行或撤回`);
+    if (pendingTrips.length > 2) parts.push(`另有 ${pendingTrips.length - 2} 趟待归行未处理`);
+    const assignedTrips = countByTrip(activeAssigned);
+    for (const [tripNo, count] of assignedTrips.slice(0, 2))
+      parts.push(`第 ${tripNo ?? '?'} 趟有 ${count} 条已归行记录尚未确认实发，请先确认本趟或撤回`);
+    if (assignedTrips.length > 2) parts.push(`另有 ${assignedTrips.length - 2} 趟已归行记录未确认`);
+    const manualGroups = new Map<string, { tripNo?: number; tripStatus?: string; count: number }>();
+    for (const item of manual) {
+      const key = `${item.tripNo ?? ''}:${item.tripStatus ?? ''}`;
+      const current = manualGroups.get(key);
+      if (current) current.count += 1;
+      else manualGroups.set(key, { tripNo: item.tripNo, tripStatus: item.tripStatus, count: 1 });
+    }
+    for (const group of [...manualGroups.values()].slice(0, 2)) {
+      if (group.tripNo == null)
+        parts.push(`有 ${group.count} 条待归行记录无法关联有效趟次，请联系管理员核对处理`);
+      else if (group.tripStatus === 'confirmed')
+        parts.push(`第 ${group.tripNo} 趟已确认但仍有 ${group.count} 条待归行记录无法匹配本趟确认实发，请联系管理员核对处理`);
+      else if (group.tripStatus === 'cancelled')
+        parts.push(`第 ${group.tripNo} 趟已取消但仍有 ${group.count} 条待归行记录未清理，请联系管理员核对处理`);
+      else
+        parts.push(`第 ${group.tripNo} 趟的 ${group.count} 条待归行记录无法确定处理状态，请联系管理员核对处理`);
+    }
+    if (manualGroups.size > 2) parts.push(`另有 ${manualGroups.size - 2} 组异常待归行记录需管理员核对`);
   }
   const workItems = blockers.filter((item) => item.kind === 'work_item');
   if (workItems.length) parts.push(`有 ${workItems.length} 条未处理的装车记录，请先确认或撤回`);
