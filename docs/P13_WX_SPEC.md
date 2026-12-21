@@ -669,3 +669,26 @@
 - 交付：integration 组合方案/真实 SHA、迁移基线/实际 DB applied、隔离服务/DB 创建清理日志、Web/API/miniapp 端到端场景原始结果与 HTTP/DB 证据、独立 verifier 报告、`.local/evidence/p13-wx/link-verify-report.md`、`s2-review/closure-link.md`；正式 docs 更新（spec/decision/acceptance/plan/gov/PM）。
 - **仅本地 L2 synthetic integration evidence**：不写成真实微信/trial 域名/真机/生产验收/最终 L3；不启动最终 L3/完整 E2E；不合并 master、不推送、不上传/发布、不重建预览、不迁移共享/生产库；不写 4336/验收库/用户配置；D6/B9/实际体验仍单列；S2P-4-O1 loopback guard 作为首次 trial/release 地址配置/候选包前加固项保留（本批可先不修，但不得宣称已完整支持回环拦截）。
 - 测试完成后再决定是否进入 HTTPS 体验环境准备；trial/release API base 仍为空，正式域名/合法域名/隐私/相机/平台材料/真机仍 D6 外部门禁。
+
+## 15. P13-WX 联调后收尾批（LINK-UX-01 / S2P-4-O1 loopback / LINK-VAL-01 组合 L2；2026-12-20 外部复审后 2026-12-21 执行）
+
+> 外部复审 `s2-review/recheck-link-6c103d16/external-review.md`、`next-step.md`：本地共库联动场景证据**已获认可**；本批只做三件收尾，不扩大业务功能：①数量指标明确趟次/整单范围（保留 §9.1 confirmed 数值与算法）；②补 loopback 完整范围守卫；③在新组合 SHA 上补齐真正 L2。保留 `6c103d16` 及全部联动原始证据不原地改。完成交定向复审；不授权合并 master、推送、上传体验版、正式发布、预览重建、共享/生产库迁移、完整 E2E、最终 L3；不代签真实微信/真机/HTTPS 体验环境/用户实际体验。
+
+### 15.1 LINK-UX-01（P2）：明确“整单/本趟”数量标签（不改数值/算法）
+
+- 保留 P13 §9.1 `confirmed` 同趟匹配数值与算法；**不得把最新第 2 趟 confirmed 2 件改成整单累计 4 件**。所有由 confirmed 块派生的“Web 确认实发”指标必须明确所对应的趟次（如“第 2 趟确认实发”）；无活动趟但存在历史已确认会话时仍须正确标明是哪一趟；`matched=false`/数量缺失继续显示“待确认”（不标趟次为已确认）。
+- 覆盖所有使用该指标的位置：core outbound 列表/详情（`pages/outbound/index.wxml`、`pages/detail/index.wxml` 等）、单据详情（`pages/docs/index.wxml`/`utils/docs-view.js` 的 confirmed 派生指标）、复核（`pages/review/index.wxml`/review-view）及其实引用的指标文案；整单累计指标（如 docs 列表实发、Web“有效已发”对应 miniapp 展示）须明确标“整单累计实发/累计有效实发”等范围，使用现行权威来源（不自行合计、不直接挪用未经核实的原始 actual；如仅沿用现有 docs 列表 actual 投影需先核对契约）。
+- 同步 `P13_WX_SPEC §1.6/§9.1` 口径、文案表（页面/投影/共享文案集中处）、`DECISION_LOG`、`P13_WX_ACCEPTANCE`；回归覆盖：两趟各2件→整单4件（本趟标签分别第1/2趟、数值2/2）、有效更正/撤销后的同趟值与标签、无活动趟保留历史确认仍标对趟次、`matched=false`待确认、单/多行、列表/详情/复核/单据一致；390/320 仅补受影响指标区实拍/量测，不重做全部页面。
+- 仅展示/文案/派生字段，不改 `metrics` 数值算法、confirmed 匹配条件、差额算法、库存/确认链路或 API 写链；如新增字段需兼容/加性。
+
+### 15.2 S2P-4-O1（loopback 守卫加固）：完整正式环境地址校验
+
+- 修复 `apps/miniapp/config.js` `isLoopbackBase`/相关校验：trial/release 必须拒绝**完整 IPv4 loopback 127.0.0.0/8**（含 `127.0.0.2`）、等价 IPv6 loopback（`::1` 压缩/展开/带 zone/大小写、映射形式如适用）、`localhost` 规范化（大小写/尾点等，按安全实现）；明确未指定地址 `0.0.0.0` 与 IPv6 `::` 的处理（拒绝作为正式 base）；不要把局域网地址与 loopback 混称，也不要任意禁止 develop 合法本地地址（`http://127.0.0.1:4311/...` 等保持可用）；trial/release 仍必须 HTTPS 且不回落 localhost；未知/缺失环境保持 fail-closed release；不引新依赖、不存密钥、不发真实外部请求；加配置 URL 校验与请求前拒绝测试（解析/大小写/端口/路径/非法 URL/develop 合法/非 develop 回环与非HTTPS/0.0.0.0/::）。此项不需要正式域名或 Web 上线；完成后 trial/release 真实地址仍为空，真实微信/域名/真机 D6 仍未验证不宣称。
+
+### 15.3 LINK-VAL-01（组合 L2）：新 P13 SHA → 新隔离组合 → 真 L2
+
+- 先完成 §15.1/§15.2 产品修复并提交**新 P13 代码 SHA**（docs 合同/收口为 P13 HEAD）；记录原 `6c103d16` 及联动证据保留不原地篡改。基于执行时确认的 Web/API 基线（当前 master `35fb6f29`；若有变化先记录）与新 P13 SHA，在**新独立 integration worktree/分支**（或干净重建的隔离组合；不动 master/P13 工作树/用户配置）合入，解决冲突并记录冲突解决文件、新 local-only **组合 SHA**（不称最终合并候选）；无需重跑全部无差别联动截图，已有六类联动证据可复用未受影响部分，但新组合上的受影响验证必须真实执行。
+- 按 AGENTS `L2 = check:preflight + build + 定向 API/单测 + 受影响 E2E`，迁移相关加 065/064/063 组合迁移守卫演练：在组合 worktree 运行 `check:preflight`、`npm run build`、定向 API 测试（P13 API/miniapp readmodel/R1/S2FS/迁移链/相关 master 迁移守卫等，按影响/合同选择并记清单）、定向小程序全量测试（需先按既定 `miniprogram_npm` 资源准备流程生成 Vant 1.11.7 资源；记录首跑如 316/317 属生成资源缺失的环境准备问题及准备后 317/317，不改业务断言/不放宽）、受影响 E2E（按真实 impact-map/治理选择；若 `packages/contracts` 等映射 `all` 与本轮禁止全量冲突，须明确记录本轮适用的定向合同/规则与清单并记账，不得私自跳过 impact-map；不得把未运行写成通过）、迁移守卫（up/down/re-up 或现有迁移链/守卫测试；仅隔离临时库，不碰 4336/验收库/共享或生产库）。**不跑完整 `npm run test`/完整 E2E/最终 L3**；完整测试不得当调试回路。
+- 复验两趟流程与显示范围：在新组合/隔离临时环境或原始保存响应+新代码受控复验中，核对小程序的“第 N 趟确认实发”/整单累计标签与数值、两趟各2件合计4件、工作项不扣库存、Web 两次确认合计4件、桶与流水准确；已有六类联动证据可复用未受影响部分，新增/变化部分保留原始请求/DB/截图/日志。
+- 交付：新 P13 代码 SHA、P13 docs HEAD、新组合 SHA/父/冲突解决记录、迁移演练结果、组合 L2 原始测试数字（preflight/build/API/单测/miniapp/E2E 命令与 pass/fail 数字）、已知失败/环境准备记录、关闭证据 `s2-review/closure-closeout.md`、更新正式 docs/README/交接。独立 verifier 复核；设计 390/320 受影响指标区证据。
+- 边界：仅本地合成/L2；不授权合并 master、推送、上传体验版、正式发布、预览重建、共享/生产库迁移、完整 E2E、最终 L3；D6（真实微信/DNS/合法域名/AppID/真机/HTTPS体验环境）与 B9 文件仍单列；B9 可按当前 Web print/files/jobs 与 miniapp web-only 权限差距只读重核列清单，未经合同不绕过 Web-only 限制；用户实际体验不代签。
