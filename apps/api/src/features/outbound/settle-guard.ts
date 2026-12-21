@@ -9,7 +9,9 @@ import { AppError } from '../../shared/errors.ts';
  * 返回结构化 blockers 与业务中文提示；调用方在事务内抛错 → 整笔回滚零写入。
  * - 活动趟（loading / weight_pending），含逐行草稿（trip_draft）；
  * - 待归行 outbound_pending_items（pending / assigned）；
- * - 未处理装车记录：活动作业项 outbound_work_items(status='active')、开放作业会话 outbound_work_sessions(status='open')。
+ * - 未处理装车记录：仍归属活动趟（或旧库未绑定趟）的活动作业项 outbound_work_items(status='active')、
+ *   开放作业会话 outbound_work_sessions(status='open')。已确认/已取消（结束）趟上的旧会话/旧作业项
+ *   只是历史作业结果，不阻断合法更正、完成发货或短关（ER-01；端侧作业项始终不参与库存/实发来源）。
  */
 const MAX_SHOWN_BLOCKERS = 20;
 const MAX_ROWS = 60;
@@ -29,7 +31,8 @@ export async function collectOutboundSettleBlockers(
     for (const item of list) if (blockers.length < MAX_SHOWN_BLOCKERS) blockers.push(item);
   };
 
-  if (await p51Ready(db)) {
+  const p51 = await p51Ready(db);
+  if (p51) {
     const activeTrips = await db.all(
       `SELECT t.id,t.trip_no AS tripNo,t.status,
         COALESCE(SUM(tl.packages),0) AS packages,COALESCE(SUM(tl.weight_grams),0) AS weightGrams
@@ -92,11 +95,19 @@ export async function collectOutboundSettleBlockers(
 
   const hasWorkTables = Boolean(await db.get("SHOW TABLES LIKE 'outbound_work_items'"));
   if (hasWorkTables) {
+    // ER-01：趟已确认/取消后，finishTrip/换车只关闭会话，旧作业项仍保持 active 供历史追溯；
+    // 它们不再属于任何未处理装车，不能永久阻断结单。仍关联 loading/weight_pending 活动趟或未绑定趟
+    // （旧库/旧会话）的活动项/开放会话继续阻断；活动趟本身另由 active_trip/trip_draft 报出。
+    const activeTripScope = p51
+      ? `AND (ws.trip_id IS NULL OR EXISTS (
+           SELECT 1 FROM outbound_trips wt WHERE wt.id=ws.trip_id AND wt.status IN ('loading','weight_pending')
+         ))`
+      : '';
     const workItems = await db.all(
       `SELECT wi.id,wi.line_no AS lineNo,wi.product_name AS productName,wi.barcode,
         wi.piece_count AS packages,wi.unit_weight_grams AS unitWeightGrams
        FROM outbound_work_items wi JOIN outbound_work_sessions ws ON ws.id=wi.session_id
-       WHERE wi.order_id=? AND wi.status='active'
+       WHERE wi.order_id=? AND wi.status='active' ${activeTripScope}
        ORDER BY wi.recorded_at,wi.id LIMIT ${MAX_ROWS}`,
       [orderId],
     );
@@ -111,7 +122,11 @@ export async function collectOutboundSettleBlockers(
       })),
     );
     const openSessions = await db.all(
-      "SELECT id,attempt_no AS attemptNo FROM outbound_work_sessions WHERE order_id=? AND status='open' ORDER BY attempt_no LIMIT 60",
+      p51
+        ? `SELECT ws.id,ws.attempt_no AS attemptNo FROM outbound_work_sessions ws
+           WHERE ws.order_id=? AND ws.status='open' ${activeTripScope}
+           ORDER BY ws.attempt_no LIMIT 60`
+        : "SELECT id,attempt_no AS attemptNo FROM outbound_work_sessions WHERE order_id=? AND status='open' ORDER BY attempt_no LIMIT 60",
       [orderId],
     );
     take(openSessions.map(() => ({ kind: 'open_session' as const })));
