@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { listFields } from '@wms/contracts';
 import { test } from './list-test';
-import { resetColumns } from './column-helpers';
+import { resetColumns, waitForColumnSettingsSettled } from './column-helpers';
 import { downloadAndCompare, screenRows } from './export-helpers';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
@@ -12,6 +12,7 @@ const row = (page: Page, label: string) => panel(page).getByRole('treeitem').fil
 const selector = (key: string) => `th[data-column-key="${key}"], tr[data-row-key] td[data-export-field="${key}"]`;
 
 async function pin(page: Page, label: string, icon: 'top' | 'middle') {
+  await waitForColumnSettingsSettled(page);
   const item = row(page, label);
   if (!(await item.count())) {
     await panel(page)
@@ -52,7 +53,6 @@ async function checkScroll(page: Page, width: number) {
   expect(await positions(page, 'createdAt')).toEqual(pinned);
   await page.screenshot({ path: `.local/evidence/list-column-fixing/scroll-${width}.png` });
 }
-
 test('入库单号移入右侧后表头、数据行与导出文件列序一致', async ({ page }) => {
   const db = e2eDatabase();
   try {
@@ -64,6 +64,7 @@ test('入库单号移入右侧后表头、数据行与导出文件列序一致',
   const list = page.getByTestId('inbound-list');
   await expect(list.locator('tr[data-row-key]').first()).toBeVisible();
   await gear(page).click();
+  await waitForColumnSettingsSettled(page);
   const number = row(page, '入库单号');
   await number.hover();
   await number.locator('.anticon-vertical-align-bottom').click();

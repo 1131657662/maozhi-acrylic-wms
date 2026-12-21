@@ -1,5 +1,21 @@
 import { expect, type Page, type Locator } from '@playwright/test';
 
+/**
+ * F66-1：列设置弹层打开带 antd zoom-big 入场动效；动效未结束就悬停，缩放变化会让固定指针脱离行，
+ * 仅在行 :hover 时显示的钉选图标随即隐藏，后续点击会一直报 not stable/not visible。
+ * 等可观察的弹层入场动效结束再交互（appear 类已移除且没有运行中的动画），不使用固定 sleep。
+ */
+export async function waitForColumnSettingsSettled(page: Page) {
+  const panel = page.locator('.ant-popover:visible').filter({ has: page.getByRole('tree') });
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveClass(/ant-zoom-big-appear/);
+  await panel.evaluate(async (node) => {
+    await Promise.all(
+      node.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
+}
+
 export async function columnMetrics(page: Page, kind: string) {
   return page.getByTestId(`${kind}-list`).evaluate((element) => {
     const body = element.querySelector<HTMLElement>('.ant-table-body')!;
@@ -93,6 +109,7 @@ export async function resetColumns(page: Page, kind: string, widthsOnly = false)
 
 export async function reorderColumn(page: Page, kind: string) {
   await page.getByTestId(`${kind}-list`).getByRole('img', { name: 'setting', exact: true }).click();
+  await waitForColumnSettingsSettled(page);
   await page.locator('.ant-tree-list-holder').evaluateAll((nodes) =>
     nodes.forEach((node) => {
       node.scrollTop = 0;
