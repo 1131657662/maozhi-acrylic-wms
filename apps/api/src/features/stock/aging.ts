@@ -42,12 +42,26 @@ export async function agingStock(
     cells.flatMap((cell) => [cell.warehouseCode, cell.ownerCode, cell.productCode]),
   );
   const grouped = new Map<string, LedgerEvent[]>();
+  // L3-R2：桶层事件按 cell + 实际桶链预分组一次；原实现在每个桶链上 filter 全量事件，
+  // 10k 实桶 × 10k 桶流水会退化为 O(B×E) JS 循环（stock overview/list 秒级耗时）。
+  // 预分组保持原 s.id 顺序，后续按链 O(1) 取事件，语义/链顺序不变。
+  const bucketEventsByCell = new Map<string, Map<string, LedgerEvent[]>>();
   for (const row of events) {
     const event = normalizeEvent(row),
       key = JSON.stringify([event.warehouseCode, event.ownerCode, event.productCode]);
     const group = grouped.get(key) ?? [];
     group.push(event);
     grouped.set(key, group);
+    if (event.inventoryLayer === 'bucket') {
+      let byChain = bucketEventsByCell.get(key);
+      if (!byChain) {
+        byChain = new Map<string, LedgerEvent[]>();
+        bucketEventsByCell.set(key, byChain);
+      }
+      const chainEvents = byChain.get(event.chainKey) ?? [];
+      chainEvents.push(event);
+      byChain.set(event.chainKey, chainEvents);
+    }
   }
   const needBuckets = layered && includeBuckets && cells.some((cell) => cell.includeBuckets !== false);
   const buckets = needBuckets
@@ -75,6 +89,7 @@ export async function agingStock(
       });
     const includeBucketsForCell = cell.includeBuckets !== false;
     const chainKeys = new Set<string>();
+    const cellBucketEvents = bucketEventsByCell.get(key);
     const cellBuckets: Row[] = includeBucketsForCell
       ? (buckets.get(key) ?? []).filter((bucket: Record<string, unknown>) =>
           bucketMatches(bucket, cell.bucketFilters),
@@ -86,21 +101,23 @@ export async function agingStock(
       chainKeys.add(chainKey);
       chains.push({
         layer: 'bucket',
-        events: cellEvents.filter((event) => event.inventoryLayer === 'bucket' && event.chainKey === chainKey),
+        events: cellBucketEvents?.get(chainKey) ?? [],
         closing: { packages: pieces, grams: pieces * Number(bucket.pieceWeightGrams) },
       });
     }
     // 未限定桶维度时保留「缺余额证据的桶链」（仅自身计入无法归龄）；
     // 精确选择只含部分桶时不得把未选桶的事件混入。
-    for (const event of includeBucketsForCell && !cell.bucketFilters?.length ? cellEvents : [])
-      if (event.inventoryLayer === 'bucket' && !chainKeys.has(event.chainKey)) {
-        chainKeys.add(event.chainKey);
+    if (includeBucketsForCell && !cell.bucketFilters?.length) {
+      for (const [chainKey, chainEvents] of cellBucketEvents ?? []) {
+        if (chainKeys.has(chainKey)) continue;
+        chainKeys.add(chainKey);
         chains.push({
           layer: 'bucket',
-          events: cellEvents.filter((item) => item.inventoryLayer === 'bucket' && item.chainKey === event.chainKey),
+          events: chainEvents,
           closing: null,
         });
       }
+    }
     result.set(key, projectStockAging(chains, asOf));
   }
   return result;
