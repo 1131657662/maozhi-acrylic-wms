@@ -32,6 +32,12 @@ export const BUCKET_COMMAND_GUARD = {
   maxQueuedLarge: 1,
   queueTimeoutMs: 10_000,
   retryAfterSeconds: 2,
+  /**
+   * R43-F1：认证/授权/闸门在解析前拒绝时，对未读请求体做有界流式丢弃后再响应，
+   * 期间不缓冲、不解析 JSON。客户端仍在持续发送时最多丢弃 maxDrainMs；停止发送超过 idleMs 即响应。
+   */
+  rejectionBodyIdleMs: 250,
+  rejectionBodyMaxDrainMs: 5_000,
 } as const;
 export const LARGE_BODY_BUSY_MESSAGE =
   '当前正在处理其他大体积提交，本次提交未执行，请稍后重试。';

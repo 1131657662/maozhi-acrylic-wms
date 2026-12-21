@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'exp
 import type { Database } from '../db/mysql.ts';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { payloadTooLargeMessage, ACCOUNT_TEXT, sessionSchema } from '@wms/contracts';
+import { BUCKET_COMMAND_GUARD, payloadTooLargeMessage, ACCOUNT_TEXT, sessionSchema } from '@wms/contracts';
 import { AppError } from '../shared/errors.ts';
 import { authenticate } from '../features/auth/service.ts';
 import type { Actor } from '../shared/audit.ts';
@@ -133,9 +133,54 @@ export function publicErrorMessage(code: string, message: string, data?: unknown
   return message;
 }
 
+/**
+ * R43-F1：解析前拒绝（401/403/429/413 等）时，如果请求体尚未读完，直接结束响应可能让仍在发送完整
+ * 大 body 的客户端收到 ECONNRESET。这里在“不缓冲、不解析”的前提下流式丢弃未读字节，读完后响应；
+ * 客户端停止发送超过 idleMs 或总丢弃超过 maxDrainMs 时也响应（避免慢连接/只发前缀者长期占用）。
+ */
+function respondAfterUnreadBodyDrained(req: Request, res: Response, respond: () => void): void {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
+  const declared = req.headers['content-length'];
+  const hasBody =
+    req.headers['transfer-encoding'] != null || (declared != null && Number(declared) > 0);
+  if (!hasBody || req.readableEnded || req.destroyed) {
+    respond();
+    return;
+  }
+  let settled = false;
+  let idleTimer: NodeJS.Timeout | undefined;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (idleTimer) clearTimeout(idleTimer);
+    clearTimeout(maxTimer);
+    req.off('data', onData);
+    req.off('end', finish);
+    req.off('error', finish);
+    req.off('aborted', finish);
+    respond();
+  };
+  const armIdle = () => {
+    if (settled) return;
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(finish, BUCKET_COMMAND_GUARD.rejectionBodyIdleMs);
+    idleTimer.unref?.();
+  };
+  const onData = () => {
+    // 关键：不累积、不拼接、不解析，仅丢弃并延迟响应到请求体结束/空闲/上限。
+    armIdle();
+  };
+  const maxTimer = setTimeout(finish, BUCKET_COMMAND_GUARD.rejectionBodyMaxDrainMs);
+  maxTimer.unref?.();
+  req.on('data', onData);
+  req.once('end', finish);
+  req.once('error', finish);
+  req.once('aborted', finish);
+  armIdle();
+  req.resume();
+}
+
 export const errors: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
-  // 认证/授权/闸门等在解析前拒绝时，丢弃未读请求体（不缓冲不解析），让客户端能可靠收到 401/403/429/413。
-  if (!_req.complete) _req.resume();
   const known = error instanceof AppError;
   const invalid = error instanceof ZodError || (error instanceof SyntaxError && 'body' in error);
   const tooLarge = typeof error === 'object' && error !== null && 'type' in error && error.type === 'entity.too.large';
@@ -164,7 +209,7 @@ export const errors: ErrorRequestHandler = (error: unknown, _req, res, _next) =>
         : invalid
           ? '请求字段或格式不正确'
           : '处理结果待确认，请先查看相关单据和操作记录，核实前请勿重复提交';
-  res.status(status).json({
+  const body = {
     code,
     message,
     data: known
@@ -175,5 +220,9 @@ export const errors: ErrorRequestHandler = (error: unknown, _req, res, _next) =>
           }
         : null,
     traceId: res.locals.traceId,
+  };
+  respondAfterUnreadBodyDrained(_req, res, () => {
+    if (res.headersSent || res.writableEnded || res.destroyed) return;
+    res.status(status).json(body);
   });
 };
