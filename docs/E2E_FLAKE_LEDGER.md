@@ -703,3 +703,31 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | P22-T7-G1（无失败） | `period-close`、`maintenance`、`maintenance-restore`、`system-p12`、`accounts` | T7 t23 首跑 **20/20 passed、0 failed、0 flaky、exit 0**（2.6m）；弹窗实测探针 1 passed/exit 0（8 张 `p22-g1-*.png`） | — | 0 failed | 未用 | — | — | `t7/g1-reverify.md` §2/§3、`t7/g1-e2e.log`、`t7/g1-measure.json` | 无需冻结/分类；非 L3 |
 
 - **P22 失败/测试侧修复登记小结**：①T7 t14 L2 首轮 11 failed = 产品 F-PROD-01（5）+ 测试 F-TEST-01（5）+ 测试 F-TEST-02（1），F-PROD-02 另有独立探针复现；全部冻结、分类、缩小复现并修复（`78922e50`），T7 t20 **134/134** 首跑通过；**均非 FL、未登记新 FL 编号**；②T6R t16 R1/R2 两次测试同步失败（15/1×2）→ R3 16/16；③T3 t17 并发 r2 exit 1 属环境 → 独占 r3 5/5；④T9 审计/复评探针与 T7 探针无失败需冻结；⑤**FL-05 维持关闭（P22 期间未复发）；FL-09、FL-20 维持 OPEN、不关闭、不改 50ms 阈值/不删断言**；合并候选若仅剩需豁免项，须用户针对该合并候选另行明确批准（原始数字、不写全绿、FL 保持 OPEN；**不自动沿用旧例外**）；⑥**无新增 retries/sleep/fixme/放宽断言**；无新增专门键盘 E2E；⑦P22 未跑完整 `npm run test`/完整 `npm run test:e2e`/组级 L3；**P22 组级 L3 暂缓（用户 2026-12-17 17:35：与 P23 合并候选一起执行；P22 单独 L3 未执行）**；届时由 T10 在合并候选上执行一次（主/目录分别记录判定）；**L3 通过 ≠ FL 关闭 ≠ 可合并**；合并/推送/预览需用户明确批准。台账 `.local/p22-test-ledger.md`（不进 Git）。
+
+## R1 正确性与业务闭环收口段（2026-12-21，t57/t65；保留既有行，不关闭无证据 FL）
+
+> 本节只追加 R1 的第一次完整 L3 原始失败记录与第二次完整 L3 的用户批准例外；既有 FL-09/FL-20 历史行及状态全部保留，不覆盖/不改写。第一次 L3 **未通过**；第二次 L3（t66）待执行，本节不预写结果、不写通过/全绿/关闭/合并/发布。完整报告 `.local/review-rectification/r1-l3-r1-report.md`、原始台账 `r1-l3-r1-ledger.md`、证据 `.local/evidence/review-rectification/r1/l3/`、用户批准记录 `.local/review-rectification/R1-PERF-EXCEPTION-2026-12-21.md`。
+
+### 1. R1 第一次完整 L3（t57，候选 `2651336b`）——未通过（原始数字保留）
+
+| 范围 | 命令/环境 | 结果 | 证据 |
+|---|---|---|---|
+| 完整单测 | `npm run test`（全量 API+小程序+脚本；一次） | **exit=1；tests 1305 / pass 1295 / fail 10 / cancelled 0 / skipped 0 / todo 0 / flaky 0**；≈5842.5s；U1–U10 原始失败 | `.local/evidence/review-rectification/r1/l3/full-api-test.log`、`full-api-test-summary.txt`、`full-api-test-failures.txt` |
+| E2E 主套件 | `npm run test:e2e` 主套件（独立临时 MySQL/4313/5176；workers=1、retries=0；不继承四组性能例外） | **exit=1；passed 729 / failed 54 / total 783 / skipped 0 / flaky 0**；≈6241s；54 个原始失败 trace/error-context/截图/JSON 保留 | `e2e-suites/main.log`、`e2e-main-report.json`、`e2e-main-artifacts/`、`main-failures-extracted.json`、`e2e-main-failures-classified.md`、`e2e-api.log` |
+| E2E 目录套件 | `tsx scripts/e2e-suites.ts` 目录套件（独立临时库/4312/5175；workers=1、retries=0） | **exit=0；passed 39 / failed 0 / total 39 / skipped 0 / flaky 0**；≈858.8s；主套件失败未短路目录套件 | `e2e-suites/catalog.log`、`e2e-suites/catalog.json`、`e2e-catalog-test-results/` |
+| 整体 L3 | 完整 `npm run test` + 完整 `npm run test:e2e` | **NOT PASS**（单测 10 失败 + 主套件 54 失败；整体 exit=1） | `full-api-test.log`、`full-e2e.log`、`e2e-suites/summary.json` |
+
+- 第一次 L3 的 10 个单测失败（U1–U10）与 54 个主套件失败均在 L3-R2 四域修复（t60 `477e1ba9` → t58 `f1797b40` → t59 `adf52625` → t61 `4bc32b56`）中处理；t62 独立验证 PASS（合同 25/25、Web 22/22、10k 时延/清理探针），t63/t64 评审 pass。根因/修复详见 `R1_ACCEPTANCE.md` §7C、`DECISION_LOG` R1-28。
+- 第一次 L3 的失败不被重试/延迟/改阈值碰绿；不写入历史行“已通过”；原始证据保持冻结。
+
+### 2. FL-09 / FL-20 本次状态与用户批准的第二次 L3 例外（R1-29）
+
+| FL | 用例 | 第一次 L3 原始表现（2651336b） | 隔离/诊断（t61） | 状态（截至本收口） |
+|---|---|---|---|---|
+| FL-09 | `tests/e2e/list-ux-a-resize.spec.ts:50` inbound/outbound 长任务 >50ms | 主套件失败：inbound **54ms**（原始失败之一） | 隔离 repeat-each=2：inbound **0/2 passed**（超限）；outbound **2/2 passed**；首次隔离 inbound 83ms/outbound 95ms；JS 处理器 <7ms，超限在 pointerdown/mouseup 的浏览器布局绘制/React 提交；R1 未改该 spec/拖拽路径/inbound 列 | **保持 OPEN，未关闭**；仅第二次完整 L3 按用户本次批准为例外，不写通过/全绿 |
+| FL-20 | `tests/e2e/b6i4-resize-performance.spec.ts:27` inbound/outbound 长任务 >50ms | 主套件失败：inbound **57ms**、outbound **55ms**（两个原始失败） | 隔离 repeat-each=2：inbound **0/2 passed**（53/55ms）；outbound **1/2 passed**（另 1 次无 >50ms 任务；超限 57ms）；首次隔离 4/4 fail（b6i4 in 4 个 60/60/59/70ms、out 5 个 57/54/55/60/62ms）；master 基线历史亦 3/10 通过；R1 拖拽路径零 diff | **保持 OPEN，未关闭**；仅第二次完整 L3 按用户本次批准为例外，不写通过/全绿 |
+
+- **用户批准（2026-12-21 22:29 Asia/Shanghai，交互选项原文：“批准 R1 本次仅 FL-09/FL-20 例外（推荐）”；记录 `.local/review-rectification/R1-PERF-EXCEPTION-2026-12-21.md`）**：仅 R1 **第二次完整 L3**（t66，最终含收口 docs 候选）中的 FL-09/FL-20 三项——`b6i4-resize-performance.spec.ts:27` inbound、outbound，`list-ux-a-resize.spec.ts:50` inbound——按既有性能债口径记原始数字；**仅本次、仅这三项，不自动扩展到后续轮次/其他失败**。
+- **约束（必须遵守）**：不关闭 FL-09/FL-20（保持 OPEN）；不放宽/不删除 50ms 阈值或断言、不加 retry/fixme/skip、不写“全绿/第二次 L3 通过”；t61 任务记录保持 failed（功能修复 `4bc32b56` 已落盘，仅性能 3 项按本次批准作第二次 L3 例外）；第二次完整 L3 若出现任何其他失败（含其他性能/环境/产品/测试/共享状态/目录套件），仍按治理停下/分类，不以此例外覆盖；目录套件与主套件分别执行/记录/判定；不授权 merge/push/预览/业务库迁移/发布，L3 通过也不自动授权合并。
+- **第二次完整 L3（t66）**：待 verifier 在含 R1-30/t65 收口 docs 的最终 HEAD 上执行；本轮本段不预写结果；执行后只在 `.local` 原始记录/报告与台账回填实际数字，不修改本节第一次原始数字、不关闭 FL。
+- 既有其他 FL/历史行全部保留；本批 L3-R2 未新增 FL 编号，功能/测试/清理失败经 t62/t63/t64 关闭不改写既有 FL 状态。
