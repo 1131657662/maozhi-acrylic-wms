@@ -61,14 +61,15 @@
 
 ### 1.6 数量字段标签、来源与展示口径（2026-12-19 复核确认）
 
-四个标签必须分别显示，禁止互相借用或把一项标成另一项：
+以下标签必须分别显示，禁止互相借用或把一项标成另一项（LINK-UX-01 后按趟次/整单累计明确范围）：
 
 | 标签 | 唯一来源 | 展示规则 |
 |---|---|---|
 | **计划量** | 出库计划行/订单的计划字段（`plannedPackages`、`plannedWeightGrams` 等） | 仅表示原计划；不标成已登记/实际；不据此推算估算。 |
 | **已登记作业量** | 当前 `GET /outbound/:id/work-list` 的 `summary.packages/weightGrams`，即 `status='active'` 且 `reviewStatus≠pending` 的有效 items 汇总 | 工作量只从有效 work-list 记录汇总；不含 revoked/replaced/pendingReview，不含旧 `facts`/`scanPackages`；不得与计划量相加当实发。 |
 | **尚未确认量** | 同单/行、同计量口径下，`max(有效已登记作业量 − Web 确认实发, 0)` 的展示差 | 仅作页面差额提示，不落库、不作为库存/确认依据；没有可靠两边来源或不能同口径对应时显示“待确认”，不推算；不得把计划量−已登记量或计划量−确认实发冒充此标签。 |
-| **Web 确认实发** | 已确认发货/有效更正的服务端确认值（`actualPackages`/`actualWeightGrams` 等）；未确认/无确认记录时显示“待确认” | 只有服务端确认值可标“实发”；不以 0 代替空值，不把计划/work-list/估算当实发；`actual*` 与未确认状态在 API 不能区分时不得伪造确认值。 |
+| **本趟确认实发（第 N 趟确认实发）** | 唯一来源：`GET /outbound/:id/work-list` 的 `confirmed` 块（matched=true 时同趟、同原行、唯一作业版本、有效更正后的 effective 值）；趟次取 `confirmed.tripNo`（若加性提供）否则同快照 `session.tripNo`，不得用活动趟/latestSession 猜历史确认趟 | 仅展示层明确对应趟次（如“第2趟确认实发”）；无活动趟但历史已确认仍按该会话 tripNo 标趟；`matched=false`/数量缺失显示“待确认”（标签仍“Web 确认实发”，不显示伪确趟次）；matched=true 但趟次缺失显示“确认实发（趟次待确认）”，不伪造；数值/匹配/差额算法不变（两趟各2件分别显示各自第1/2趟2，不改整单4）。 |
+| **整单累计实发** | 现行只读列表服务端投影 `GET /miniapp/docs/outbound` 的 `actualPackages/actualWeightGrams`（`assembleOrders` 原确认累计投影，**未叠加更正**）；仅已确认/部分发货/短关显示；未来若需“累计有效实发（含更正）”另立字段合同 | 仅用于整单累计明示（docs 出库卡片“整单累计实发 …”）；不自行合计、不直接挪用未经核实原始 actual、不与本趟 confirmed 混用；未确认不显示 0；本批不在核心出库列表/详情新增并列累计指标。 |
 | **估算数量** | 只有经确认、可验证的服务端估算字段才可显示 | **没有可验证来源时不推算、不显示数字、不标成实际或计划**；不得用库存均重、条码参考重量或计划量自算。当前 API 无 `estimated` 字段，页面显示“暂无可验证估算”/不展示，不把任何数字标成估算或实际。 |
 
 ## 2. 现有接口与渠道事实（WX-0 静态核对）
@@ -260,7 +261,7 @@
 
 - **来源**：`GET /api/v1/outbound/:id/work-list` 的响应增加 **加性** 服务端确认块（建议名 `confirmed`；以最终契约为准）：包含 `matched`、订单级 `packages`/`weightGrams`（可空）、行级 `lines[{lineId,packages,weightGrams}]`（可空）。该块由服务端在同一次只读快照内计算，**只能读取有效更正后的 corrections.effective**，不得使用原始 `outbound_lines.actual_*` / 原始发货投影。
 - **可靠对应条件**：当前 `session.tripId` 非空、对应趟已确认（有该 `tripId` 的确认发货）、`session.status='closed'`，且该趟的作业版本可唯一归因（该趟只有一个工作会话，避免多次作业次/多版本混算）；按 `originalLineId`/`lineId` 对应原行。任一条件不满足 → `matched=false`、订单级与行级确认数量为 `null`（不是 0）。不得用当前活动趟/整单累计/计划量/估算替代。
-- **展示**：`Web 确认实发` = 该确认块（未匹配显示“待确认”，未确认不显示 0）；`尚未确认量` = 仅当 `registered` 与 `actual` 都来自可匹配的同一范围时 `max(registered−actual,0)`，否则显示“待确认”。`已登记作业量` 仍只取当前有效 work-list `summary`/该行有效项合计。clamp 到 0 只有在同范围已核实后才是合法展示差，不能用来掩盖不匹配。
+- **展示**：`Web 确认实发` 由该确认块派生，必须按同源趟次显示为“第N趟确认实发”（LINK-UX-01；无活动趟仍用历史已确认会话/`confirmed.tripNo`；`matched=false` 或数量缺失显示“待确认”；matched=true 但趟次缺失显示“确认实发（趟次待确认）”，不伪造）；整单累计（docs 列表）另标“整单累计实发”，来源为只读 docs 列表服务端实际确认累计投影（**未叠加更正**；不属同趟 confirmed，不自行合计、不与本趟指标混用），不得写成某趟 confirmed；整单有效更正口径如需展示须另立字段合同；数值、匹配与差额算法不变。`尚未确认量` = 仅当 `registered` 与 `actual` 都来自可匹配的同一范围时 `max(registered−actual,0)`，否则显示“待确认”。`已登记作业量` 仍只取当前有效 work-list `summary`/该行有效项合计。clamp 到 0 只有在同范围已核实后才是合法展示差，不能用来掩盖不匹配。
 - **必须覆盖**：第一趟后第二趟（确认数量不得冲减第二趟）、实发更正（有效值覆盖原始值）、撤销/offset 更正（有效值归零或回退）、整单短关（已有确认仍按有效值；未确认余量不能当已确认）；以及不可可靠对应（无活动/已确认趟、多作业版本、旧数据）显示待确认。API、Web/miniapp 纯函数与数据测试均须有证据。
 
 ### 9.2 库存双层查询（包吨 + 件重）
@@ -692,3 +693,8 @@
 - 复验两趟流程与显示范围：在新组合/隔离临时环境或原始保存响应+新代码受控复验中，核对小程序的“第 N 趟确认实发”/整单累计标签与数值、两趟各2件合计4件、工作项不扣库存、Web 两次确认合计4件、桶与流水准确；已有六类联动证据可复用未受影响部分，新增/变化部分保留原始请求/DB/截图/日志。
 - 交付：新 P13 代码 SHA、P13 docs HEAD、新组合 SHA/父/冲突解决记录、迁移演练结果、组合 L2 原始测试数字（preflight/build/API/单测/miniapp/E2E 命令与 pass/fail 数字）、已知失败/环境准备记录、关闭证据 `s2-review/closure-closeout.md`、更新正式 docs/README/交接。独立 verifier 复核；设计 390/320 受影响指标区证据。
 - 边界：仅本地合成/L2；不授权合并 master、推送、上传体验版、正式发布、预览重建、共享/生产库迁移、完整 E2E、最终 L3；D6（真实微信/DNS/合法域名/AppID/真机/HTTPS体验环境）与 B9 文件仍单列；B9 可按当前 Web print/files/jobs 与 miniapp web-only 权限差距只读重核列清单，未经合同不绕过 Web-only 限制；用户实际体验不代签。
+
+
+#### 15.4 收尾实现记录（2026-12-21，实现完成，待组合 L2/独立验证/设计）
+
+- P13 代码提交 `b80c7a8b`（父 19d5808e）：`config.js` 完整 loopback/未指定地址守卫；`utils/labels.js` 新增 `confirmedActualLabel`/`CONFIRMED_ACTUAL_LABELS`；`utils/metrics.js` 加性 `actual.label/actual.tripNo/source.confirmedTripNo`（confirmed.tripNo 优先、同快照 session.tripNo；数值/算法不改）；`utils/docs-view.js` docs 列表 `整单累计实发`（沿用只读 docs 列表服务端 actual 投影，未叠加更正；不属本趟 confirmed，不自行合计）；`utils/review-view.js` `actualLabel`；`pages/{outbound,detail,docs,review}/index.wxml` 标签绑定派生标签；测试新增 `close-ui-labels.test.cjs` 及 r4/r5/s2-docs 最小更新。实现自测 miniapp 全量 **324/324**（317+新增7）、node --check/diff --check 通过；`.local/evidence/p13-wx/close-ui/`。组合 L2、独立 verifier、390/320 证据由 close-l2/close-verify/close-designer 下游补，不在本条代签。
