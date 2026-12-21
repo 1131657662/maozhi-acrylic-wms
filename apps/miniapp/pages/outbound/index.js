@@ -6,6 +6,10 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const { presentOrderSummary } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
+const {
+  buildFilterDisplay,
+  buildVehicleGroups,
+} = require('../../utils/outbound-hybrid');
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -91,8 +95,11 @@ Page({
     filterCount: 0,
     filterLabel: '筛选',
     warehouseFilterLabel: '全部仓库',
+    filterChips: [],
+    filterEntryText: '全部仓库',
     cards: [],
     orders: [],
+    vehicleGroups: [],
     total: 0,
     page: 1,
     itemCount: 0,
@@ -141,7 +148,22 @@ Page({
         ownerDisplayName = ownerOptions[index].name;
       }
     }
-    this.setData({ ownerOptions, ownerNames: names, ownerIndex, ownerDisplayName });
+    // 已应用的货主筛选若暂未解析到名称，待候选到达后按新 ownerOptions 刷新条件带（不重载列表）。
+    const applied = this.data.appliedFilters || EMPTY_FILTERS;
+    const display = buildFilterDisplay(
+      applied,
+      ownerOptions,
+      this.data.ownerCode === applied.ownerCode ? ownerDisplayName : '',
+      STATUS_OPTIONS,
+    );
+    this.setData({
+      ownerOptions,
+      ownerNames: names,
+      ownerIndex,
+      ownerDisplayName,
+      filterChips: display.filterChips,
+      filterEntryText: display.filterEntryText,
+    });
     return ownerOptions;
   },
 
@@ -362,6 +384,12 @@ Page({
       status: trimText(this.data.status),
     };
     const filterCount = this.countFilters(applied);
+    const display = buildFilterDisplay(
+      applied,
+      this.data.ownerOptions,
+      this.data.ownerDisplayName,
+      STATUS_OPTIONS,
+    );
     this.setData({
       filterOpen: false,
       filtersOpen: false,
@@ -374,6 +402,8 @@ Page({
       filterCount,
       filterLabel: filterCount > 0 ? `筛选 ${filterCount}` : '筛选',
       warehouseFilterLabel: applied.warehouse || '全部仓库',
+      filterChips: display.filterChips,
+      filterEntryText: display.filterEntryText,
     });
     this.load(true);
   },
@@ -396,6 +426,8 @@ Page({
       filterCount: 0,
       filterLabel: '筛选',
       warehouseFilterLabel: '全部仓库',
+      filterChips: [],
+      filterEntryText: '全部仓库',
     });
     this.load(true);
   },
@@ -425,6 +457,8 @@ Page({
       filterCount: 0,
       filterLabel: '筛选',
       warehouseFilterLabel: '全部仓库',
+      filterChips: [],
+      filterEntryText: '全部仓库',
     });
     this.load(true);
   },
@@ -486,6 +520,7 @@ Page({
       const cards = merged.map((order) =>
         Object.assign({}, order, { expanded: expandedIds.has(order.id) }),
       );
+      const vehicleGroups = buildVehicleGroups(cards);
       this.applyOwnerOptions(result.items);
       const incomingWarning = result.items.some((order) => {
         const workList = workListMap.get(order.id);
@@ -500,6 +535,7 @@ Page({
       this.setData({
         orders: merged,
         cards,
+        vehicleGroups,
         total: result.total,
         page: page + 1,
         itemCount: merged.length,
@@ -530,7 +566,8 @@ Page({
     const cards = (this.data.cards || []).map((card) =>
       card.id === id ? Object.assign({}, card, { expanded: !card.expanded }) : card,
     );
-    this.setData({ cards });
+    // 同步重建显示投影，保证 WXML 中分组内订单的 expanded 与 cards 一致。
+    this.setData({ cards, vehicleGroups: buildVehicleGroups(cards) });
   },
 
   openOrder(event) {
