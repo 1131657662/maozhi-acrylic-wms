@@ -10,6 +10,7 @@
 4. **入出库计划与入库创建仍可控制在 8MiB 内，但前提是补齐自定义字段的输入上界**：新增请求侧 `customFields` 每对象（表头或任一行）**JSON 序列化 UTF-8 字节 ≤64 KiB、键数 ≤200**；此时出库计划保守构造 3,543,016 B，入库保守构造 7,518,830 B。出库计划创建/编辑（`POST /outbound`、`PATCH /outbound/{id}`、`PATCH /outbound/{id}/plan`，可含备注/`customFields`）与计划变更（**`POST /outbound/{id}/plan-changes`**，≤50 条变更含 `reason`≤500 与 `add_line` 的 `memo`≤500/`contractNo`≤80，**无 `customFields`**）上限从旧 256KiB/10KiB 提升为 **8 MiB**（plan-changes 50 条 `add_line` 控制字符最坏构造 200,416B、中文 94,923B、ASCII 44,923B，均 > normal 10KiB、<<8MiB）；入库创建维持 **8 MiB**。work-list 写路径为 P13-WX D3 合并兼容预留 **1 MiB**（合法 200 条 `replace` 全控制字符最坏构造 519,393B、verifier 同口径 454,837B，1MiB 足够覆盖）。原 256KiB/10KB 与“分批提交”口径被取代。
 5. **不采用分段传输、不新增暂存表、不降业务能力**：一次请求、一次确认/一次入账、失败完整回滚的现有事务语义不变。若评审要求把 `bucketCommand` 压回 ≤8MB，则必须另行批准分段/暂存设计并保持整单一次确认、一次入账、失败完整回滚；R1 不得自行降上限。
 6. **D3 兼容**：计划行明确指定批号/等级时该维度精确限制；未指定时该维度通配，允许选择符合其余条件的实际库存（不是只选未分批/未分级）。R1 在共享 API/Web/契约中的确认、更正、候选与选择器必须按此实现，服务端始终以实际库存桶键校验；不要求 P13-WX/小程序回退 D3，不修改 P13-WX 的 065。
+7. **ER-02 大请求保护（R1-23，外部复审整改）**：`bucketCommand` 四路由（`POST /outbound/{id}/confirm`、`POST /outbound/{id}/shipments`、`POST /inbound/{id}/corrections`、`POST /outbound/{id}/corrections`）**延迟到认证/渠道/角色校验之后再解析 JSON**：全局 JSON 中间件对 `shouldDeferJsonParsing(method,path)` 跳过；`requireAuth` 先拒绝匿名/无效会话（401 `UNAUTHORIZED`，不读取/解析大 body），随后解析前校验 Web 渠道（403 `CLIENT_NOT_ALLOWED`）、同源 Origin 且无 Authorization（403 `ORIGIN_NOT_ALLOWED`）、数量更正管理员角色（403 `ROLE_NOT_ALLOWED`）；通过后进入每 app 实例的 `LargeBodyGate` 并发闸门再进入 192MiB `express.json`。**192MiB 上限、50 行/单行 10,000 实际桶能力与契约字段保守上界证明不变**。其他路由解析位置与上限保持现状（见下）；这是唯一 bucketCommand 路由的认证后解析，不宣称全站先认证后解析（R45-L2 边界）。
 
 ## 2. 请求上限分类与端点表（单一事实源）
 
@@ -47,6 +48,10 @@ export const JSON_BODY_BYTES = {
 - `payloadTooLargeMessage(limitClass, actualBytes?, limitBytes?)` 与 `PAYLOAD_TOO_LARGE_MESSAGE` 同源导出；新文案见 §5。
 - 真实 HTTP 边界与纯 helper 断言都必须覆盖：每个 class 的边界、未知路由保持 10KiB、超额拒绝前后数据库/库存/流水/幂等零写入。
 - **plan-changes**：`POST /api/v1/outbound/{id}/plan-changes`（`change-router.ts`）必须归 `plan` 8MiB；不存在的“create-plan”路由名不得写入规格/实现映射。**workList 1MiB 为合并兼容预留**：R1 基线 work-list schema 尚无 P13 的 D3 `bucket`/guard 字段，R1 不改 P13-WX；实现 `jsonBodyLimitBytes` 时就按 1MiB 配置，P13 合并后必须用其真实 `workListSaveInputSchema`（200 条 replace/add/remove）验证不 413。
+- **ER-02 解析顺序与并发闸门（`BUCKET_COMMAND_GUARD` 单一常量来源）**：
+  - 仅 `jsonBodyLimitClass==='bucketCommand'` 的 4 条 POST 路由延迟解析（`shouldDeferJsonParsing`）；`app.ts` 全局 JSON 解析跳过它们，`businessRouter` 先 `requireAuth`，再在解析前完成 Web 渠道/同源/管理员更正校验，然后进入 `createBucketCommandBodyMiddleware`（`body-limits.ts`）。匿名、错源、非 Web、非管理员更正在解析前被拒，不进入大 JSON 读取/解析。
+  - `LargeBodyGate`（每 `createApp` 实例，`app.locals.largeBodyGate` 可读统计）：仅声明 `Content-Length > 64KiB`（`largeBodyThresholdBytes=65536`）或 `Transfer-Encoding`（chunked）/缺失或非法长度（潜在大请求）的 `bucketCommand` 进入；**`maxConcurrentLarge=1`**（槽位从解析开始持有到响应 `finish/close`，覆盖解析后业务持有阶段）、**`maxQueuedLarge=1`**、**`queueTimeoutMs=10000`**、满或排队超时返回 **429 `RATE_LIMITED` + `Retry-After: 2`**（`LARGE_BODY_BUSY_MESSAGE`：“当前正在处理其他大体积提交，本次提交未执行，请稍后重试。”；解析/业务写入前拒绝，属明确未执行）；≤64KiB 的小 `bucketCommand` 不排队，正常确认并发不受影响；排队连接断开取消计数。
+  - **R43-F1/R47 早拒排空**：解析前拒绝（401/403/429/413）时，对声明未读完的请求体做**有界流式丢弃**（仅 `data` 监听重置空闲计时并 `req.resume()`，不缓冲、不拼接、不解析 JSON；读到 `end/error/aborted` 或空闲 `rejectionBodyIdleMs=250ms` 或总排空上限 `rejectionBodyMaxDrainMs=5000ms` 后发送既有错误信封；已读完/无 body 即时响应；settled 幂等、监听清理）。目的是让客户端可靠收到稳定 401/403/429/413，避免完整大 body 发送中被 `ECONNRESET`；慢速持续上传超过 5s 上限仍可能断开（从不解析/缓冲）。
 
 ## 3. 输入自定义字段的定界（闭合 size proof）
 
@@ -136,6 +141,7 @@ export const bucketGroupSchema = z.strictObject({
   预检与服务端同一句；如能可靠拿到实际/上限数字可另作辅助说明，拿不到不猜、不显示技术字段。413 与预检属于“明确未提交”，不得显示为“结果未知/可能已保存”。
 - Web 客户端 `ApiError` 必须保留服务端顶层 `code`（`body.code`）；413/预检映射到同一稳定业务码与呈现。F25/F26 的三分结果、稳定码、未知结果引导与文案白名单在 R1-18 统一定义，本规格的 413/预检文案是其中一部分。
 - 413 发生在路由/事务之前：不写业务表、不写库存/流水、不产生幂等记录或审计失败尝试；验收断言拒绝前后计数/指纹一致。
+- **ER-02 认证/限流错误**：匿名/无效会话 401 `UNAUTHORIZED`；非 Web 403 `CLIENT_NOT_ALLOWED`；错源/带 Authorization 403 `ORIGIN_NOT_ALLOWED`；非管理员更正 403 `ROLE_NOT_ALLOWED`；闸门繁忙/排队超时 429 `RATE_LIMITED` + `Retry-After: 2`（文案见 §2，明确未执行、可稍后重试，不是结果未知）；合法授权后超 192MiB 仍 413 `PAYLOAD_TOO_LARGE`（新文案同 §5）；这些拒绝均发生在解析/业务写入前（401/403/429 在解析前；413 在解析上限时），无业务写入/幂等记录/审计失败尝试。Web `ApiError` 保留服务端顶层 `code`；429 走 F25/F26 稳定码映射与“明确未提交”分类。
 
 ## 6. 请求体 size proof（保守上界 + 合法构造实测，可复算）
 
@@ -162,7 +168,8 @@ export const bucketGroupSchema = z.strictObject({
 - 旧底稿的 5.45MB/50×10,000 基于仅 `[克,件数]` 且假设较短件数/空批号等级，既不是完整身份也不是可证明上界；已废弃。初版 W0 脚本曾把共享分组每桶件数取 10 位构造出 10.27MiB，该构造违反行合计约束，已纠正为满足合计的一个合法构造 8,176,645B（7.798MiB，未证明为最大）；独立身份形状的契约字段保守上界 143.75MB 与 192MiB 结论不变。复算脚本 `.local/review-rectification/r1-w0/backend-c-size-crosscheck.mjs` 与报告 `backend-c-f16-f17-size-review.md` 一并留档。
 - **plan-changes 上界**：契约 `planChangeInputSchema` 为 `reason`（≤500）+ `changes`≤50；每条 `add_line` 含 `productCode`≤64、`plannedPackages`≤1,000,000、`plannedWeightGrams`≤1,000,000,000、`contractNo`≤80、`memo`≤500、可空 `batchId`/`grade`≤32。控制字符最坏构造 200,416B（50 条）远小于 plan 8MiB；无需放 customFields（契约无该字段）。`POST /outbound/{id}/plan-changes` 必须与计划写同归 `plan`，否则 normal 10,240B 会拒绝上表全部合法构造。
 - **work-list 上界（按 P13-WX 实际 schema）**：`workListSaveInputSchema` 最多 200 操作；`replace={itemId,reason≤200,item}`；`item` 在 `entryMethod='select'` 时必填 `bucket{batchId,grade,pieceWeightGrams}`、无 barcode、`unitWeightGrams=bucket.pieceWeightGrams`、`clientKey`≤80、`lineId`≤64；`expectedTripId`/`expectedTripVehicleNo`（≤80）在 save 顶层（成对 guard），不在 item。最坏 200 条 replace 全控制字符构造 519,393B（verifier 同口径 454,837B），均 >256KiB、<1MiB；故 `workList=1MiB`。R1 基线尚无这些字段，这是合并兼容预留，不改 P13 契约/工作区。
-- **解析性能与并发内存风险（backend-c 实测）**：约 141MB 的合法构造 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB；并发大请求会带来显著瞬时内存/CPU 压力。当前 JSON 解析在鉴权前；R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），`plan` 8MiB 仅 4 条计划写路由，`workList` 1MiB 仅 work-list 写路由，其余按 §2 各自分类（未列/未知路由 normal 10KiB），不全局放大；部署侧应限制并发大请求/监控内存，不通过降上限解决。压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
+- **解析性能与并发内存（backend-c/t43 实测；ER-02 后受认证+闸门保护）**：约 141MB 的契约字段保守上界 JSON 实测解析约 561ms、stringify 约 322ms、RSS 约 342MB、heap 约 276MB。**ER-02 后仅 bucketCommand 的解析移到认证/渠道/管理员校验之后并受 `LargeBodyGate` 并发限制**：匿名声明 150MiB 前缀 401 `UNAUTHORIZED`（268–274ms，gate `parsedLarge=0/parsedSmall=0/peakActive=0`，RSSΔ≈240KB）；匿名完整 9MiB body（supertest `.send` 与 raw http）稳定 401、无 ECONNRESET、gate 全 0、RSS 不增长；授权真实单行 10,000 桶 confirm 109,231B HTTP 200（9,661ms，10,000 桶流水/清零，`peakActive=1/parsedLarge=1`）；授权 **50 行×10,000 桶代表性载荷 45,953,900B（约 43.8MiB）** 过认证+闸门+192MiB 解析+完整契约/D3 校验后因缺桶返回业务 409 `BUCKET_ROW_MISSING`（非 413/429/401，约 2.30s，峰值 RSS≈777MiB/heap≈590MiB）；3×919KB 授权并发大请求返回 `[409,409,429]`（429 `RATE_LIMITED` + `Retry-After: 2`，约 102ms；`peakActive=1/peakQueued=1/parsedLarge=2/rejectedBusy=1/maxWait=635ms`，RSSΔ≈56.4MB）。R1 只对 4 条 `bucketCommand` 路由级放大（两确认别名、两类更正），`plan` 8MiB 仅 4 条计划写路由，`workList` 1MiB 仅 work-list 写路由，`inboundCreate` 8MiB、`bulk`/`stockPeek` 256KiB、`exports` 6MiB、未列/未知 normal 10KiB；不全局放大、不通过降上限解决。
+- **ER-02 实测边界**：完整 143.7MB 契约字段保守上界未在测试内全量发送；50×10,000 桶只验证了 45,953,900B 代表性上限形状至业务校验（缺桶 409），**完整 50×10,000 真实库存成功入账/压测与并发内存仍未实测**（R22-L2 类边界）；192MiB 端点上限/解析路径未改变。其他较大上限路由（plan/inboundCreate 8MiB、exports 6MiB 等）仍按既有位置在认证前解析（R45-L2 低残余）；大请求闸门是单 Node 进程内存级（每实例 1 活跃+1 排队，多实例各自限制，慢连接/排队占用连接至多 10s，R45-L1）。若后续要把其他路由改认证后解析需另立任务评估（可能影响 multipart/导出）；压测若仍不可接受，按 U-03 第 7 条停下报告并评估分段/暂存方案（须整单一次确认、一次入账、失败完整回滚）。
 - 若提高自定义字段单对象上界、或要求旧对象形状也支持 10,000、或未来 065 合并后新增桶维度，必须重做本表并更新上限；任何合法载荷超过上限时停下报告（U-03 第 7 条），不得静默降能力。
 
 ## 7. 全生命周期验收矩阵
@@ -173,7 +180,7 @@ export const bucketGroupSchema = z.strictObject({
    - **065 合并后集成层（必过回归，R1 不写成已通过）**：P13-WX 065 合入并注册后，用真实 API/E2E 创建“仅指定等级”出库计划行（含无批号有等级），覆盖计划→跨批实际库存候选→选择→确认→更正→撤销→查询全生命周期与同重不同批/等级独立；由 P13-WX/合并验证责任方执行并留证。若队长另行要求 R1 独立端到端验证，只能在一次性临时测试库按既有 065 up/down SQL 作合规夹具（不注册进 R1 `migrate.ts`、不改 P13 文件），需队长明确批准；默认不做，不得绕过 042 CHECK。
 3. **更正/撤销**：对上述实际桶做更正、置零、连续更正、撤销、再更正；同件重不同批/级只改目标桶；未列出原桶=0 语义保持；净零逐桶更正按 R1-10 保存行级汇总与完整证据链；撤销由服务端按原/有效桶反向，不依赖客户端桶列表。
 4. **容量**：确认与更正 `bucketGroups` 199/200/201/10,000/10,001（前五档中前四通过、10,001 拒绝）；旧 `buckets` 200 通过、201 拒绝并明确为旧形状限制；同一行同时传两种形状 422；重复/不存在/换桶/加桶/改批级/合计不符 422 且零写入；50 行 × 10,000 桶（功能上至少单行 10,000 + 多行/字节构造，按测试预算记录边界）一次请求一次入账、失败完整回滚。
-5. **请求边界**：各 class 上限/临界/超限 HTTP 与 Web 预检（UTF-8 中文/控制字符/自定义字段/长备注）；超限不发请求、保留草稿与 key、无写入；normal 路由仍 10KiB；`POST /outbound/{id}/plan-changes` 合法 50 条带长备注/合同号/原因成功（不 413）、超 8MiB 413 零写入；work-list 合并后 200 条合法 `replace`/`add`（含 D3 完整桶与原因）成功不 413、超 1MiB 413 零写入；R1 实现 `jsonBodyLimitBytes` 单测覆盖该四类 plan 路径与四条 work-list 写路径。
+5. **请求边界**：各 class 上限/临界/超限 HTTP 与 Web 预检（UTF-8 中文/控制字符/自定义字段/长备注）；超限不发请求、保留草稿与 key、无写入；normal 路由仍 10KiB；`POST /outbound/{id}/plan-changes` 合法 50 条带长备注/合同号/原因成功（不 413）、超 8MiB 413 零写入；work-list 合并后 200 条合法 `replace`/`add`（含 D3 完整桶与原因）成功不 413、超 1MiB 413 零写入；R1 实现 `jsonBodyLimitBytes` 单测覆盖该四类 plan 路径与四条 work-list 写路径。**ER-02 请求边界/资源验收**：匿名/无效会话对 bucketCommand 大请求返回 401 且不解析（声明 150MiB 前缀与完整 9MiB body 均稳定 401，无 ECONNRESET、gate 解析计数 0、RSS 无大增长）；错源/非 Web/非管理员更正分别 403 且不解析；已认证合法 10,000 桶确认成功；已认证 50×10,000 代表性大载荷进入解析/业务校验（非 413/429/401）；并发大请求受闸门限制（最多 1 活跃+1 排队，其余 429 `RATE_LIMITED` + Retry-After 2 且未执行）；小请求/其他路由上限与认证语义无回退。完整 50×10,000 真实成功与 143.7MB 全量发送未实测，不写成通过。
 6. **UI**：10,000 桶表格分页/虚拟可定位全部、不丢输入、不截断；批号/等级/件重显示正确，不显示 UUID；1440/1280 既有布局不回退。
 7. **兼容回归**：P13-WX D3 规则/字段（`workListItemInputSchema.bucket`、`bucket-options` 实际桶、更正 `batchNo`）语义一致；workList=1MiB 按 P13 实际 schema 的合并兼容预留，P13 合并后以 200 条合法 replace 回归；仅等级真实计划行 API/E2E 按上条 065 合并后集成回归；B9 打印/计费/月单只读回归不受写链影响；旧对象桶幂等重放通过。
 8. **证据与边界**：只跑定向 API/Web/受影响 E2E/迁移演练（本项无迁移）；不跑完整 `npm test`/E2E/L3；规格/契约/OpenAPI 同步；`git diff --check` 通过。
@@ -181,6 +188,6 @@ export const bucketGroupSchema = z.strictObject({
 ## 8. 明确不做 / 风险
 
 - 不做分段上传、不做暂存表/草稿服务端持久化、不新增路由/权限点、不改确认/更正事务边界、不改业务上限（50 行/单行 10,000 件/每行 10,000 实际桶）、不降低 D3、不修改 P13-WX 分支/工作区/065。
-- 192MiB 的 `bucketCommand` 只在四个业务写路由生效；其余按 §2 各自分类（`plan` 8MiB、`inboundCreate` 8MiB、`workList` 1MiB、`bulk`/`stockPeek` 256KiB、`exports` 6MiB、未列/未知路由 `normal` 10KiB），不全局放大。当前 Express JSON 解析位于鉴权中间件之前，超大请求的内存/CPU 成本是保留业务能力的代价；R1 不通过降上限规避。若后续安全评审要求压低，应与用户确认分段/暂存方案（仍须整单一次确认、一次入账、失败完整回滚）。压测若显示无法接受，按 U-03 第 7 条停下报告，不自行改上限。
+- 192MiB 的 `bucketCommand` 只在四个业务写路由生效；其余按 §2 各自分类（`plan` 8MiB、`inboundCreate` 8MiB、`workList` 1MiB、`bulk`/`stockPeek` 256KiB、`exports` 6MiB、未列/未知路由 `normal` 10KiB），不全局放大。**ER-02 后该 4 条路由的 JSON 解析延后到认证/Web 渠道/同源/更正管理员校验通过之后，并受每实例 `LargeBodyGate`（1 活跃+1 排队+超时 10s）保护；解析前拒绝有界排空未读 body（空闲 250ms/上限 5000ms）以稳定返回 401/403/429/413；其他路由仍按既有解析位置与上限，不宣称全站先认证后解析。** 超大请求的内存/CPU 成本与单进程闸门/排队连接占用仍是保留业务能力的边界；R1 不通过降上限规避。多实例部署需在部署层评估限流（不以部署假设替代已实现闸门）；若后续要求压回 ≤8MB 或扩大认证后解析范围，应与用户确认分段/暂存方案（仍须整单一次确认、一次入账、失败完整回滚）。压测若显示无法接受，按 U-03 第 7 条停下报告，不自行改上限。
 - 大桶数响应（bucket-options/更正摘要）本就不受请求体上限约束，但 Web 必须分页/虚拟化处理，避免 10,000 行 DOM 导致页面冻结。
 - 旧对象形状上限 200 不作为业务能力验收；产品能力一律以 `bucketGroups` 10,000 验收。

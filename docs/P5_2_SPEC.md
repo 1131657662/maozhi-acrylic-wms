@@ -1,15 +1,15 @@
 # P5-2 跨月余量与货主对账单专项规格
 
-## R1 生效补充（2026-12-20；F02/F05/F06/F07/F09/F10/SR01/SR02）
+## R1 生效补充（2026-12-20；F02/F05/F06/F07/F09/F10/SR01/SR02；2026-12-21 ER-01）
 
 > 本节由 R1-W0 写入；与下文旧条款冲突处以本节及 `DECISION_LOG` R1-01…R1-20 为准，旧文保留为历史。
 
 - **F02/SR01 有效业务日与同源消费者**：趟级更正只影响对应趟；出库确认取数优先级：最新趟级更正 > 历史整单兼容（仅 `closed_at <= dc.created_at` 的当时已确认趟）> 趟 `business_date` > 本次发货 `business_date` > 订单 `business_date`。`statements/extract.ts`/`coverage.ts` 与 `reports/restated-events.ts`、`reports/snapshot.ts`、`reports/restated.ts`、`analysis/movement-query.ts` 等重述/看板/报表消费者统一按趟级有效日口径，覆盖跨月、多趟、首趟改期后续趟不变、重复更正、历史整单兼容；不得再以整单更正/订单日替代趟级有效日；无迁移、不自动改历史，只读差异清单逐笔人工复核（`scripts/f02-effective-date-audit.sql`）。
-- **F05/F06 结束量/结单**：月单数量仍按 `document_correction_lines` 的包/吨差额（含零差额行过滤）取数，结束量不影响月单数量；carryover/剩余口径中已结束行剩余恒为 0、结束量随有效实发重算；更正后若会结单但存在活动趟/待补重量/待归行/未处理装车记录，更正被拒并完整回滚，原单状态与 carryover/unposted 统计不变（详见 `P5_1_SPEC` R1）。
+- **F05/F06 结束量/结单**：月单数量仍按 `document_correction_lines` 的包/吨差额（含零差额行过滤）取数，结束量不影响月单数量；carryover/剩余口径中已结束行剩余恒为 0、结束量随有效实发重算；更正后若会结单但存在活动趟/待补重量/待归行/未处理装车记录，更正被拒并完整回滚，原单状态与 carryover/unposted 统计不变（详见 `P5_1_SPEC` R1）。**ER-01（R1-22）**：仅**真正未处理**项阻断——已确认/已取消结束趟上的历史 `active` 作业项与残留 `open` 会话不阻断更正结单/完成/短关；判断以 `outbound_trips.status` + 会话/作业项所属趟为准，不改写历史、不把端侧作业项转库存/实发；`trip_id IS NULL` 的 pre-053 旧会话仍保守阻断（R44-L1 low）。原单状态/carryover/unposted 仍只在合法成功时按同一事务改变，拒绝时零变化。
 - **F07 净零更正与月单/明细**：逐桶相互抵消、行级包/吨差额为 0 的更正仍写行级汇总证据与桶证据（R1-10，迁移 068）；月单/报表/明细只取 `packages_delta<>0 OR tonnes_delta<>0` 的更正行，不生成零数量事实行；真正无变化 422 `CORRECTION_NO_CHANGE`。
 - **F09 原版月单**：再次请求原版时始终返回 `version=1` 的 statementId/详情/版本号，无论最新版为 v2/v3…；latest 仅用于并发/更正版判断；v1 缺失 fail closed 409 `STATEMENT_ORIGINAL_MISSING`，中文文案“原版月度对账单不存在或未保留，不能打开；请重新生成原版月度对账单。”；B9 月单重印按 `statementId+statementVersion` 读取既有版本快照，补回归。
 - **F10/SR02 原始/有效日期与打印/重印**：读模型同时返回 `businessDate`（原始值，绝不回写）与 `effectiveBusinessDate`（有效值，无更正=原值，多次更正取最新有效链）。**趟/发货/明细/打印新内容/计费查询的有效日统一使用与 F02 同源的 `outboundTripBusinessDateSql`**（最新趟级更正 > 仅 `closed_at<=dc.created_at` 的当时已确认趟的历史整单兼容 > 趟 `business_date` > 本次发货/订单回退），不再 chain-only，保证 pre-054 单趟整单更正与流水/月单一致。**订单级**：`orderSchema.businessDate` 保留原值；`orderSchema.effectiveBusinessDate` 为读模型显示口径——有已确认趟时取最新已确认趟的统一有效日，无确认趟时沿用现有单据级整单日期更正投影；多趟有效日不同不互相覆盖，订单列表/详情/订单打印显示该有效日并标注原业务日期、明示各趟以发货/趟次记录为准，趟单/发货记录/单趟打印各取本趟有效日；计费/月单/过账事实仍按趟/流水取数，禁止把多趟压成一个订单日入账，pending 等既有 SQL 口径不改为订单级新口径。列表、趟次历史、详情、发货记录、月单/报表/打印新生成内容统一显示/使用有效业务日并标注原业务日期；**历史重印继续使用原版本快照，不覆盖历史证据**；`print/data.ts` 趟单“本次业务日期”等打印取有效日并补回归；**F01/F02/F10 为计费最终业务验收前置（U-09）**，R1 后重新核对库存/流水/月单/计费/打印一致性，不写成计费最终验收已通过。
-- **状态**：R1 已实现（F02/F09/SR01 `e76ece2f`；F10/SR02 `5272c322`；F07 `5d08f687`/068）、t15/t16/t19 独立验证通过、t20/t21/t23 评审 pass；F01/F02/F10 前置已修复并回归，但**计费最终验收 U-09 未关闭**；边界见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
+- **状态**：R1 已实现（F02/F09/SR01 `e76ece2f`；F10/SR02 `5272c322`；F07 `5d08f687`/068；ER-01 `3fa6cf8a`）、t15/t16/t19 独立验证通过，ER-01 经 t43 PASS/t44 pass；t20/t21/t23 评审 pass；F01/F02/F10 前置已修复并回归，但**计费最终验收 U-09 未关闭**；边界见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
 
 > 状态：2026-12-06 登记，P5-2 **规格口径完成，requirements 门禁通过**；实现与验收待 t2/t3/t4。本批只做 Web + 后端 API，PDA/微信小程序与 B9 积木打印继续冻结。
 > 上游：[P5 交接登记](P5_HANDOVER_REGISTER.md) §5、[P5_1_SPEC.md](P5_1_SPEC.md) §2/§3、[PRINT_SPEC.md](PRINT_SPEC.md)「货主月度对账单」、[P3_0D_SPEC.md](P3_0D_SPEC.md)、[DOMAIN_RULES.md](DOMAIN_RULES.md) §2/§7、[REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md)。
