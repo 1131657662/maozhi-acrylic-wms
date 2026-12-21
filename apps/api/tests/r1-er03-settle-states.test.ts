@@ -167,6 +167,23 @@ async function pendingSnapshot(db: Database, pendingId: string) {
   return normalize(row);
 }
 
+/** 批量构造满足“已处理历史”判定条件的 assigned 记录（同一 confirmed 趟/正确 006 正式行/已 shipped 正实发）。 */
+async function insertAssignedPendingRows(c: Ctx, orderId: string, tripId: string, lineId: string, count: number) {
+  const product = await c.db.get("SELECT id FROM master_products WHERE code='ACR-006'");
+  assert.ok(product, 'ACR-006 主数据必须存在');
+  for (let index = 0; index < count; index += 1) {
+    await c.db.run(
+      `INSERT INTO outbound_pending_items(id,order_id,trip_id,owner_code,product_code,product_id,
+         product_name_snapshot,product_model_snapshot,measure_mode,batch_no,grade,barcode,unit_weight_grams,
+         pieces,weight_grams,client_key,source,entry_method,status,created_by,created_at,
+         assigned_line_id,assigned_by,assigned_at)
+       VALUES(?,?,?,'DEMO-SUPPLIER','ACR-006',?,'腈纶 006',NULL,'package_tonne',NULL,NULL,NULL,300000,
+         1,300000,NULL,'web','manual','assigned','owner',UTC_TIMESTAMP(3),?,'owner',UTC_TIMESTAMP(3))`,
+      [randomUUID(), orderId, tripId, String(product.id), lineId],
+    );
+  }
+}
+
 async function setupConfirmedWithAssigned006(
   c: Ctx,
   options: { packages032?: number; barcode?: boolean; vehicleNo?: string; order?: any; tripId?: string; pendingId?: string } = {},
@@ -627,6 +644,109 @@ test('R1-ER-03 状态矩阵负例：活动趟 pending/assigned 仍阻断并给�
     assert.deepEqual(await pendingSnapshot(c.db, s.pendingId), cancelledPendingHistory);
 
     console.log('R1_ER03_MATRIX active_pending=assign_or_revoke active_assigned=confirm_or_revoke confirmed_not_shipped/wrong_line/deleted_line/pending=manual_review cancelled_assigned/pending=manual_review no_shipment_evidence=manual_review history_untouched');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('R1-ER-03 repair-round-2：SQL 先过滤已处理历史再 ORDER/LIMIT——≥60 条合法历史不挤掉真实异常项且 409 零写入；仅历史对照可结单', async () => {
+  const c = await er03Fixture();
+  try {
+    // 对照：1 条真实归行确认历史 + 60 条合法 assigned 历史 = 61 条已处理历史，无任何异常 → 不阻断且可短关。
+    const control = await setupConfirmedWithAssigned006(c, { vehicleNo: 'ER03-H60' });
+    await insertAssignedPendingRows(c, control.order.id, control.tripId, control.line006, 60);
+    const controlRows = await c.db.get(
+      "SELECT COUNT(*) AS n,SUM(status='assigned') AS assigned FROM outbound_pending_items WHERE order_id=?",
+      [control.order.id],
+    );
+    assert.equal(Number(controlRows?.n), 61);
+    assert.equal(Number(controlRows?.assigned), 61);
+    assert.deepEqual(await collectOutboundSettleBlockers(c.db, control.order.id), { blockers: [], total: 0 });
+    const controlCurrent = await c.getOrder(control.order.id);
+    const controlShort = await c.send(`/outbound/${control.order.id}/short-close`, {
+      ...versions(controlCurrent),
+      reason: '仅合法历史对照可结单',
+    });
+    assert.equal(controlShort.status, 200, JSON.stringify(controlShort.body));
+    assert.equal((await c.getOrder(control.order.id)).status, 'short_closed');
+
+    // 异常单：第 1 趟 61 条合法 assigned 历史（排序在前）+ 第 2 趟 cancelled 上 1 条无确认实发依据的 assigned 异常。
+    // 旧写法先 LIMIT 60 会把 61 条 trip1 历史取回并在 JS 过滤掉，trip2 真实阻断项被截断、fail-open。
+    const anomaly = await setupConfirmedWithAssigned006(c, { vehicleNo: 'ER03-H61' });
+    await insertAssignedPendingRows(c, anomaly.order.id, anomaly.tripId, anomaly.line006, 60);
+    const trip2List = await c.postOk(`/outbound/${anomaly.order.id}/trips`, versions(await c.getOrder(anomaly.order.id)));
+    const trip2Id = String(trip2List.current.id);
+    assert.equal(Number(trip2List.current.tripNo), 2);
+    await c.db.run(
+      "UPDATE outbound_trips SET status='cancelled',cancel_reason='ER-03 第二趟异常取消',closed_by='owner',closed_at=UTC_TIMESTAMP(3) WHERE id=?",
+      [trip2Id],
+    );
+    await insertAssignedPendingRows(c, anomaly.order.id, trip2Id, anomaly.line006, 1);
+    const allRows = await c.db.get('SELECT COUNT(*) AS n FROM outbound_pending_items WHERE order_id=?', [anomaly.order.id]);
+    assert.equal(Number(allRows?.n), 62, '61 条 trip1 合法历史 + 1 条 trip2 真实异常');
+
+    const guards = await collectOutboundSettleBlockers(c.db, anomaly.order.id);
+    assert.ok(guards.total >= 1, `真实异常不得被 LIMIT 截掉：${JSON.stringify(guards)}`);
+    assert.equal(guards.blockers.length, 1, JSON.stringify(guards.blockers));
+    const blocker = guards.blockers[0]!;
+    assert.equal(blocker.kind, 'pending_item');
+    assert.equal(blocker.tripNo, 2);
+    assert.equal(blocker.tripStatus, 'cancelled');
+    assert.equal(blocker.pendingState, 'assigned');
+    assert.equal(blocker.actionRequired, 'manual_review');
+    assert.equal(blocker.productName, '腈纶 006');
+
+    const current = await c.getOrder(anomaly.order.id);
+    assert.equal(current.status, 'partially_shipped');
+    const records = await c.getRecords(anomaly.order.id);
+    const shipmentLine032 = records.items.find((item) => item.seq === 1)!.lines.find((line) => line.lineId === anomaly.line032)!.shipmentLineId;
+    const fp = async () =>
+      normalize({
+        order: await c.db.get('SELECT * FROM outbound_orders WHERE id=?', [anomaly.order.id]),
+        pending: await c.db.all('SELECT * FROM outbound_pending_items WHERE order_id=? ORDER BY id', [anomaly.order.id]),
+        stock: await c.db.all("SELECT * FROM stock_aggregate WHERE product_code IN ('ACR-032','ACR-006') ORDER BY product_code"),
+        journal: await c.db.get('SELECT COUNT(*) AS n,COALESCE(SUM(packages_delta),0) AS packages,COALESCE(SUM(tonnes_delta),0) AS tonnes FROM stock_journal'),
+        corrections: await c.db.get('SELECT COUNT(*) AS n FROM document_corrections WHERE outbound_order_id=?', [anomaly.order.id]),
+        audits: await auditCounts(c.db, anomaly.order.id),
+        closures: await c.db.get('SELECT COUNT(*) AS n FROM outbound_line_closures WHERE order_id=?', [anomaly.order.id]),
+      });
+    const before = await fp();
+    const assertBlocked = (response: any, label: string) => {
+      assert.equal(response.status, 409, `${label}: ${JSON.stringify(response.body)}`);
+      assert.equal(response.body.code, 'OUTBOUND_SETTLE_BLOCKED', label);
+      assert.ok(response.body.data.total >= 1, `${label}: total 必须覆盖真实异常`);
+      const items = response.body.data.blockers as Array<Record<string, unknown>>;
+      assert.ok(items.some((item) => item.kind === 'pending_item' && item.tripNo === 2 && item.actionRequired === 'manual_review'), label);
+      assert.match(String(response.body.message), /第 2 趟已取消但仍有 1 条待归行记录未清理，请联系管理员核对处理/, label);
+      assert.doesNotMatch(String(response.body.message), /请先归行或撤回/, label);
+    };
+    assertBlocked(
+      await c.send(`/outbound/${anomaly.order.id}/corrections`, {
+        expectedCorrectionRevision: current.corrections!.revision,
+        previousCorrectionId: current.corrections!.latest?.id ?? null,
+        reason: '异常项应阻止更正自动结单',
+        lines: [{ originalLineId: anomaly.line032, shipmentLineId: shipmentLine032, packages: 10, weightGrams: 3_000_000 }],
+      }),
+      'correct',
+    );
+    assert.deepEqual(await fp(), before, '更正被真实异常阻断后必须整笔回滚零写入');
+    assertBlocked(
+      await c.send(`/outbound/${anomaly.order.id}/short-close`, { ...versions(current), reason: '异常项应阻止短关' }),
+      'short-close',
+    );
+    assert.deepEqual(await fp(), before, '短关被真实异常阻断后必须零写入');
+    assertBlocked(await c.send(`/outbound/${anomaly.order.id}/complete`, versions(current)), 'complete');
+    assert.deepEqual(await fp(), before, '完成发货被真实异常阻断后必须零写入');
+    assert.equal((await c.getOrder(anomaly.order.id)).status, 'partially_shipped');
+    assert.equal(
+      Number((await c.db.get('SELECT COUNT(*) AS n FROM outbound_pending_items WHERE order_id=?', [anomaly.order.id]))?.n),
+      62,
+      '历史行与异常行都不得被删除/改写',
+    );
+    const still = await collectOutboundSettleBlockers(c.db, anomaly.order.id);
+    assert.equal(still.total, 1);
+    assert.equal(still.blockers[0]!.tripNo, 2);
+    console.log('R1_ER03_LIMIT_SQL histories=61 control_blockers=0 control_short_close=200 anomaly_total=1 anomaly_trip=2 action=manual_review correct/short_close/complete=409 rollback=ok');
   } finally {
     await c.dispose();
   }

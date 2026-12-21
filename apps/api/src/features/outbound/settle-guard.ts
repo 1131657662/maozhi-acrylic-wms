@@ -78,35 +78,39 @@ export async function collectOutboundSettleBlockers(
     // 并已在同一趟的确认发货中对该行留下 shipped 且正实发的确认依据时，才视为已处理历史（不阻断）。
     // 其余 pending/assigned（含活动趟、confirmed/cancelled 趟异常、归错行/无确认行/未装行）
     // 继续阻断并通过 pendingState/tripStatus/actionRequired 给出实际可执行指引。
+    // R1-ER-03 repair-round-2：已处理历史必须在 SQL 层先排除再 ORDER/LIMIT；
+    // 否则 ≥60 条合法 assigned 历史会占满 LIMIT，真实阻断项（如后续趟异常 pending/assigned）
+    // 根本进不到 JS，导致结单守卫误放行。LIMIT 仅截断“真正阻断的 pending_item”。
     const pendingItems = await db.all(
-      `SELECT p.id,p.trip_id AS rawTripId,t.id AS tripId,t.trip_no AS tripNo,t.status AS rawTripStatus,
-        t.order_id AS tripOrderId,p.product_name_snapshot AS productName,p.barcode,
-        p.pieces AS packages,p.weight_grams AS weightGrams,p.status AS pendingState,
-        CASE WHEN p.status='assigned'
-               AND t.id IS NOT NULL AND t.order_id=p.order_id AND t.status='confirmed'
-               AND l.id IS NOT NULL
-               AND EXISTS (
-                 SELECT 1 FROM outbound_shipments sh
-                 JOIN outbound_shipment_lines sl ON sl.shipment_id=sh.id
-                 WHERE sh.trip_id=t.id AND sh.order_id=p.order_id
-                   AND sl.order_line_id=p.assigned_line_id
-                   AND sl.line_disposition='shipped'
-                   AND (sl.packages>0 OR sl.weight_grams>0)
-               )
-             THEN 1 ELSE 0 END AS confirmedEvidence
-       FROM outbound_pending_items p
-       LEFT JOIN outbound_trips t ON t.id=p.trip_id
-       LEFT JOIN outbound_lines l ON l.id=p.assigned_line_id
-         AND l.order_id=p.order_id AND l.source_del_flag=0
-         AND l.product_code=p.product_code AND l.owner_code=p.owner_code
-       WHERE p.order_id=? AND p.status IN ('pending','assigned')
-       ORDER BY COALESCE(t.trip_no,999999),p.created_at,p.id LIMIT ${MAX_ROWS}`,
+      `SELECT * FROM (
+         SELECT p.id,p.trip_id AS rawTripId,t.id AS tripId,t.trip_no AS tripNo,t.status AS rawTripStatus,
+           t.order_id AS tripOrderId,p.product_name_snapshot AS productName,p.barcode,
+           p.pieces AS packages,p.weight_grams AS weightGrams,p.status AS pendingState,p.created_at AS createdAt,
+           CASE WHEN p.status='assigned'
+                  AND t.id IS NOT NULL AND t.order_id=p.order_id AND t.status='confirmed'
+                  AND l.id IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM outbound_shipments sh
+                    JOIN outbound_shipment_lines sl ON sl.shipment_id=sh.id
+                    WHERE sh.trip_id=t.id AND sh.order_id=p.order_id
+                      AND sl.order_line_id=p.assigned_line_id
+                      AND sl.line_disposition='shipped'
+                      AND (sl.packages>0 OR sl.weight_grams>0)
+                  )
+                THEN 1 ELSE 0 END AS confirmedEvidence
+         FROM outbound_pending_items p
+         LEFT JOIN outbound_trips t ON t.id=p.trip_id
+         LEFT JOIN outbound_lines l ON l.id=p.assigned_line_id
+           AND l.order_id=p.order_id AND l.source_del_flag=0
+           AND l.product_code=p.product_code AND l.owner_code=p.owner_code
+         WHERE p.order_id=? AND p.status IN ('pending','assigned')
+       ) q
+       WHERE q.confirmedEvidence=0
+       ORDER BY COALESCE(q.tripNo,999999),q.createdAt,q.id LIMIT ${MAX_ROWS}`,
       [orderId],
     );
     take(
-      pendingItems
-        .filter((row) => Number(row.confirmedEvidence) !== 1)
-        .map((row) => {
+      pendingItems.map((row) => {
           const validTrip =
             row.tripId != null && row.tripOrderId != null && String(row.tripOrderId) === orderId;
           const rawTripStatus = validTrip ? String(row.rawTripStatus ?? '') : '';
@@ -133,7 +137,7 @@ export async function collectOutboundSettleBlockers(
             pendingState,
             actionRequired,
           };
-        }),
+      }),
     );
   }
 
