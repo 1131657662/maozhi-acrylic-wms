@@ -28,10 +28,10 @@
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
-      { "pagePath": "pages/outbound/index", "text": "发货" },
-      { "pagePath": "pages/stock/index", "text": "库存" },
-      { "pagePath": "pages/docs/index", "text": "单据" },
-      { "pagePath": "pages/mine/index", "text": "我的" }
+      { "pagePath": "pages/outbound/index", "text": "发货", "iconPath": "assets/tabbar/tab-outbound.png", "selectedIconPath": "assets/tabbar/tab-outbound-active.png" },
+      { "pagePath": "pages/stock/index", "text": "库存", "iconPath": "assets/tabbar/tab-stock.png", "selectedIconPath": "assets/tabbar/tab-stock-active.png" },
+      { "pagePath": "pages/docs/index", "text": "单据", "iconPath": "assets/tabbar/tab-docs.png", "selectedIconPath": "assets/tabbar/tab-docs-active.png" },
+      { "pagePath": "pages/mine/index", "text": "我的", "iconPath": "assets/tabbar/tab-mine.png", "selectedIconPath": "assets/tabbar/tab-mine-active.png" }
     ]
   },
   "usingComponents": {
