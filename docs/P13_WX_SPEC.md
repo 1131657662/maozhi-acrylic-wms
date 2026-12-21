@@ -769,3 +769,66 @@
 - **独立功能验证（t4）**：verifier（非实现者/非证据作者）`nav-verify-report.md` **Verdict=PASS，must-fix findings 0**；独立证据 `.local/evidence/p13-wx/nav-verify/`。独立解码/探针：三处一致，8 PNG 81×81 RGBA8 透明底、530–1409B、普通 #697880/选中 #315a78 零偏差、同入口 alpha 相同、四组互异；原型 4 symbol 独立渲染比对对角 softIoU 0.9845–0.9936、非对角 ≤0.2579；ignore 规则 0。独立复跑：source/combo/acceptance 定向 10/10 exit 0；source/combo 显式 29 文件各 330/330 exit 0；独立变异 25 例全部符合预期（对照 6/6 pass；基线 `04bfa9d3` 缺图标 app.json exit 1/2 pass/4 fail；其余 23 缺陷全部被拦）；原始日志数字复核一致。独立自点 DevTools 两视口四 Tab 8/8 成功，自存 8 原始+10 整窗图，结束时恢复 390/发货。integrator 证据独立审计 377/377。残余 low/info 见 t4 §7（320 余量 16px、320 我的既有省略、390 我的 `.page` 0.1px 子像素、两处 t2/t3 报告哈希口径注记、首次独立采集环境失败已归档重跑），均不阻断。
 - **独立设计复验（t5）**：designer（非实现者/非 t3 证据作者）`nav-design-review/review-report.md` **Verdict=pass，must-fix 0，principle gap 0**；**公共壳单独验收项 pass：A1 原生标题区、A2 底部四 Tab 结构与图标、A3 中文标签/顺序/可读性、A4 选中态与高亮一致、A5 安全区、A6 内容底部留白与页面底部，6/6 aligned**；2 视口×4 页=8 状态、首屏+底部 16 画面，逐张审阅 t3 16 原始+16 整窗 PNG，click-log 8/8，state JSON 独立汇总，8 资源独立解码、原型 4 symbol 独立重渲染 alpha 差 ≤1/255、16/16 选中槽像素一致；designer 另行在 DevTools 完成 8 次真实 CUA 点击自拍 16 原始+16 整窗+8 JSON，独立审计与 t3 全部一致（底部余量同值、8/8 atBottom、无横向溢出），终态 390/发货/已登录/health200，三配置哈希未变。acceptable deviations D-01…D-05（普通色 #697880 代替原型 muted #52616d 属契约允许、原生 tabBar 字体/高度/反馈、图标槽略大、原生标题胶囊、页面既有内容差异）；残余 R-01…R-06（low/info：普通色对白 4.57:1、320 余量较紧、320 我的既有省略、原始截图缩放、原型示例数据差异、仅本地模拟器）。首次自测采集因宿主 CLI 失败弃用重采，非产品 finding。
 - **关闭/边界**：关闭证据 `.local/evidence/p13-wx/s2-review/closure-nav.md`；NAV-01 本批范围 **CLOSED（本批内部验证+设计复验通过，待外部复核）**。**不签小程序整体视觉验收通过**：修复前整体视觉未完成；本关闭仅覆盖 NAV-01，交外部复核；旧 R1/S2P/收尾批限定 PASS 保留原范围。不改 API/后端/契约/库存/发货/确认/作业记录语义/PDA/Web/数据库迁移；不扩 D5/B9/D6；不合并 master/不推送/不上传体验版/不发布/不重建预览/不迁移共享或生产库/不跑完整 E2E 或最终 L3；不代签真实微信/真机/HTTPS/用户实际验收。
+
+## 17. P13-WX PA-01/PA-02 P1 修复批合同（2026-12-21，全页面审查 page-audit-8f03fe25）
+
+> 依据：共享全页面与改进审查 `.local/evidence/p13-wx/page-audit-8f03fe25/review.md` 与 `findings.json`（审查日期 2026-12-21；审查对象 P13 产品代码 `8f03fe25` 与验收副本运行态；审查记录时 P13 HEAD `7f1eb32f`）。审查结论：**2 项需修复（PA-01、PA-02，均 P1，状态 OPEN）**，两项修复并复验前不建议把本轮页面体验审查记录为整体通过；可选体验改进（catalog 文案去重、320 首屏、整页字体/动态字体）不阻断、不在本批。本批为**只处理 PA-01 与 PA-02 的最小修复批**，由用户已给的范围内连续开发授权执行，先登记合同再修复、独立验证、设计复验与关闭。台账：`P13_WX_ACCEPTANCE` §22 / WX-20；`DECISION_LOG` P13WX-36；`TEAM_TEST_GOVERNANCE` §31.25。**合同登记时 PA-01/PA-02 均 OPEN；整体页面体验审查未通过；旧 NAV-01/R1/S2P/收尾批的限定 PASS 只保留原范围，不外推整体。**
+
+### 17.1 依据、基线与问题事实（2026-12-21）
+
+- **只读基线**：P13 worktree `.local/p13-wx-work`，分支 `codex/P13-WX`，HEAD **`7f1eb32fa8351e5f519db51eaf087bf69aa60f4f`**（代码 **`8f03fe2598b6d5c98a8f7dd802ac669426fbd0a6`**，即 NAV-01 图标修复；其后的 `7f1eb32f` 为 NAV-01 关闭 docs-only 提交；NAV-01 已在本批范围关闭、待外部复核）；master **`35fb6f29dc13ecca113bab904b05b4d4a7a2b070`**（未动）；已审计 local-only 组合 **`a4c155fdd6e418abfb051d47bc022cf8e2ca8aa8`**（worktree `.local/p13-wx-nav-work` / branch `integration/p13-wx-nav`）；验收副本 `.local/p13-wx-acceptance/project`（AppID `wx539425b4fa0aacac`、develop API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568`、本地 `project*.json`/`config.js`/`miniprogram_npm` 必须保护）。P13 worktree 已有用户本地 `apps/miniapp/project.config.json` 修改（`M`），本批**绝不暂存/提交/还原**。
+- **PA-01 事实（P1，OPEN）**：320 宽度下选件重数量“总件数”弹窗父级按钮各 **114×44**（`x=42..156` 与 `x=164..278`），Vant 内层实际可见 `.van-button` 各 **184×44**（`x=42..226` 与 `x=164..348`）→ 内层互相重叠约 **62px**、第二个按钮右侧越出 320px 视口 **28px**；审查另记录复核待确认双按钮同样重叠且右侧超出视口，手输/扫码待确认卡与库存“按标签找货”弹层为同类待逐项复核范围；390 宽度对应实测未超出屏幕。证据 `320-bucket-total-dialog.png`、`320-review-pending-INJECTED.png`、`320-manual-pending-INJECTED.png`、`320-bucket-dialog-rects.json`、`320-review-pending-rects.json`、`320-label-rects-final.json`、`390-label-rects-final.json`（合成注入状态已标 INJECTED）。
+- **PA-02 事实（P1，OPEN）**：库存页输入不存在的型号“绝不存在的型号TEST”、**未**提交键盘搜索时，`keyword` 与 `appliedFilterText` 已立即变为新词，但库存列表仍为 **9** 项、结果快照仍为旧 `sha256:93c8…c7af`、网络请求数仍 **24** 未增；随后 `searchNow` 才使列表变为 **0** 项、快照更新为 `sha256:1b3e…e8b7`、请求数 **25**。界面把未提交草稿当成“已应用条件”，旧列表被误读为匹配新词。证据 `320-stock-draft-proof.png`、`stock-draft-proof.json`、`320-stock-empty-search.png`。
+- **口径与透明说明**：审查中的错误/待确认/合成状态为运行时临时注入并已标 `INJECTED`，不是真实后端故障、真实微信或真机验收；本批 DevTools 证据沿用该标注纪律。审查实际进入详情刷新了本机 `maozhi_recent_orders` 最近查看记录，因未另存最初序列，本批**不重建、不猜测改写**该本地记录，并透明说明；无证据表明验收库业务表被审查写入。全部结论只覆盖本地验收副本/模拟器，不等于真实微信/真机/HTTPS/生产/用户实际验收。
+
+### 17.2 PA-01 合同：所有随视口伸缩的 van-button 行内部跟随 host/父容器
+
+- **根因**：`class="btn-grow"` 落在 `van-button` 自定义组件 **host** 上；host 以 `flex:1;min-width:0` 收缩到 114 宽，但组件内部真正可见/可点击的 `.van-button` 仍按固有宽度 184 渲染，未跟随 host 收缩，导致相邻内部按钮相互覆盖并越出弹窗/卡片/视口。仅改 host 宽度或以 host 外框矩形替代测量不能证明修复。
+- **范围：所有随视口伸缩的 van-button 行**（至少下列；实现时**全量扫描** `apps/miniapp/pages/**/*.wxml` 及样式，凡 `.btn-grow`/伸缩行内的 `van-button` 一并纳入，并在实现报告列明最终清单）：`pages/bucket/index.wxml` L20-21、L260-261；`pages/line-record/index.wxml` L20-21、L139-140、L230-231；`pages/manual/index.wxml` L20-21；`pages/scan/index.wxml` L20-21；`pages/review/index.wxml` L21-22、L329-330；`pages/mine/index.wxml` L6-7、L21-22；`pages/stock/index.wxml` L507-514（审查给出的 507–516 区间，含“按标签找货”弹层）；以及全量扫描出的同类 `.btn-grow` van-button（含换包弹窗、复核/手输/扫码恢复卡、总件数弹窗等）。单按钮 `block` 行属不回归范围。
+- **修复要求**：使组件**内部真正可见/可点击的 `.van-button`** 跟随 host/父容器收缩并填满 host。**优先 Vant 官方 `block` prop**（`.van-button--block{display:flex;width:100%}`）与 host `.btn-grow{flex:1;min-width:0}` 配合；每一处受影响的伸缩行 `van-button` 显式声明真值 `block`；或采用经独立验证与设计复验**证明等价**的方案（须记录依据与对比）。**明确禁止**：只改 host 宽度、`overflow:hidden` 等裁切遮挡、删除按钮、缩短/隐藏按钮文案、缩小字体/字号规避、修改 Vant 库源码或 `miniprogram_npm` 资源、引入新 UI 库/字体。
+- **布局验收（320×568 与 390×844 均须实测）**：所有受影响行内部 `.van-button` 矩形完整落在其父容器/弹窗/卡片内且落在视口内（`left ≥ 父容器 left`、`right ≤ 父容器 right` 且 `right ≤ 视口宽`）；相邻内部按钮不重叠且间距正常（前一 `right ≤` 后一 `left`，保留既有 gap）；每个内部按钮宽≈其 host 宽（填满 host）；触控高度 `≥44px`；按钮文字完整、不截断、不换行到被裁切；“取消/次操作”与主操作各自**内部中心点**可独立命中且可独立点击（分别验证，不用 host 外框矩形代替内部按钮实测）；不把上一行受影响行挤出/遮挡。合成注入状态须标注 `INJECTED`、不写业务库。单按钮 `block` 行与未受影响行不回归。
+- **结构回归测试**：新增/更新定向结构测试（如 `apps/miniapp/tests/` 下新 `btn-grow-block.test.cjs` 或等价），**扫描所有 `pages/**/*.wxml`**，凡 `<van-button ...>` 的开始标签其 `class`（静态或含 `btn-grow`）包含 `btn-grow` 时，必须带**真值** `block`（裸 `block`，或 `block="{{true}}"` / `block="true"`）；缺 `block`、`block="{{false}}"`、`block="false"` 及其他非真值必须失败并给出 `file:line`。测试须对**基线（`8f03fe25`/`7f1eb32f` 缺 `block` 的 WXML）必败**、对“移除任一 `block`”的变异必败，修复后同一测试通过；不得写永真断言。结构回归不替代实际 DevTools 内部 rect 审计：两者都必须是证据；并保留确认“取消”与主操作各自可独立点击的证据。不回退既有 `structure.test.cjs`/`tabbar-icons.test.cjs`（NAV-01 不回归）。
+
+### 17.3 PA-02 合同：库存搜索“草稿 keyword”与“已应用关键词/结果快照”分离且同源
+
+- **根因**：`apps/miniapp/pages/stock/index.js` L492-495 的 `keywordChanged` 立即调用 `updateFilterMeta`，使 `appliedFilterText` 等“已应用”派生随每次键入变化；而列表/快照只在 `searchNow`（L535）或 `load` 时更新、重载，文案把草稿当成已应用条件。`pages/stock/index.wxml` L56-57 呈现 `appliedFilterText`、L25 绑定搜索提交事件。
+- **范围**：以 `apps/miniapp/pages/stock/index.js` 为主，及必要的 `pages/stock/index.wxml`/`index.wxss`/文案与必要测试；不改 API/后端/契约/快照校验/安全语义/权限/依赖，不改库存数量/确认/作业记录语义，不新增业务规则。
+- **状态模型要求**：区分“正在编辑的草稿 `keyword`”与“已应用关键词”（独立保存的已应用条件字段或等价单一事实源）；`appliedFilterText`、筛选计数、`filterLabel`、`clearableEmpty`、空态、列表、快照版本等**一切“已应用”派生只来自已应用条件**，不得从草稿计算。输入变化只更新草稿 `keyword`，不触发查询，不改已应用摘要/计数/列表/版本/请求数。
+- **未应用提示**：当草稿与已应用关键词（按既有空白规范化口径比较）**不同**时，库存页必须有明确可见的“未应用/按搜索键查询”类提示（具体文案/位置与既有样式协调、集中在文案表/现有口径内，不得引入新 UI 库/字体），使旧列表不被误读为匹配草稿；草稿与已应用相同、或提交/清除/重置后提示必须消失（true/false 两态均有测试与 320/390 可见性截图）；提示为只读文案，不新增自动查询。
+- **提交与查询规则**：
+  - `searchNow`：把当前草稿提交为已应用关键词，并发起**单次**新的、一致快照的请求；**加载中（pending）不得保留旧列表冒充新结果**（清空/进入明确的加载态，使旧列表不可见或不与新条件同屏）；成功、空结果、失败/重试均使已应用摘要、空态提示与列表来自**同一已应用请求/快照**（失败时显示错误/可重试状态，不显示旧列表为新结果；重试只用已应用关键词）。
+  - `applyFilters`（筛选面板“应用筛选”）同样提交当前草稿为已应用，并与其余筛选条件一起发起一致快照请求（不产生两次请求）。
+  - `ownerChange`/`warehousePicked` 等**即时筛选**触发只使用已应用关键词，不静默采用未提交草稿；其新请求/新快照与更新后的已应用摘要同源。
+  - `clearSearch` 清空草稿与已应用关键词并重载；`resetFilters`/`clearAllFilters` 同时清空草稿与已应用关键词并按其既有语义重载。
+  - `retry`、`onShow`、下拉/刷新 `refresh`、库存明细、按标签找货、`snapshotParams`、`scopeKey`、`labelKey` 等一切请求/快照键/查询只使用**已应用关键词**；草稿不得泄漏进请求参数、快照键、scope/label 键或标签弹层。
+  - 保留既有“一致快照单请求”、校验/阻断、竞态取消/过期响应丢弃等语义与相应测试；**不新增自动防抖查询**（输入仍不自动发请求）；若实现认为必须改为防抖查询，须先报 lead 并证明不增加请求面、不改快照语义，经批准并回填合同后才可做。
+- **状态机测试（新增/更新，已有测试不得放宽/删除）**：至少覆盖——输入前初始态；编辑中（草稿变、已应用摘要/计数/列表/版本/请求数均不变、提示出现）；提交中 pending（不得把旧列表显示为新结果、仅一次请求）；成功（新摘要/列表/快照同源）；空结果（空态与已应用词一致）；失败与重试（错误态、重试只用已应用词、不显示旧列表为新结果）；清除（`clearSearch`）；重置（`resetFilters`/`clearAllFilters`）；`applyFilters` 提交草稿；`ownerChange`/`warehousePicked` 不采用草稿；草稿提示 true/false；空白输入沿用既有 trim/规范化口径；草稿不进入 `snapshotParams`/`scopeKey`/`labelKey`/明细/按标签找货请求；单请求/竞态既有断言保持。测试须对修复前基线 `8f03fe25` 必败（red）并对相应变异敏感，修复后通过（green）。
+
+### 17.4 测试、预检与构建合同
+
+- 新增/更新定向测试：PA-01 结构回归（§17.2）+ PA-02 状态机（§17.3）；测试改动与产品改动同等评审/登记，说明调用方回归与覆盖是否降低；禁止删断言、加 retries/fixme/固定 sleep 或放宽阈值掩盖。
+- 实现者/验证者在 P13 源（及组合 worktree）运行：`apps/miniapp/tests` 下**显式文件清单的全量定向**（`node --test apps/miniapp/tests/*.test.cjs` 或逐个列明，**不是**仓库根 `npm run test`）；定向 structure/tabbar（NAV-01 不回归）；`npm run check:preflight`；`npm run build`；`git diff --check`。记录命令、原始数字（pass/fail/skipped）、exit code、耗时、日志路径与 SHA。
+- 记录 PA-01 结构测试与 PA-02 状态机测试**基线 red → 修复 green** 的实际失败断言/计数，以及变异敏感性（如移除 `block`、`block="{{false}}"`、误把草稿写回已应用、pending 保留旧列表、owner/warehouse 采用草稿等变异被拦截）。基线/变异验证使用临时副本或隔离方式，不改用户配置、不入库。
+- **不跑**完整 `npm run test`、完整/定向 E2E、最终 L3（本批非合并队列；纯 docs 批不跑 E2E，不把未运行写成通过）。L2 构建/preflight 通过不等于 L3，也不等于可合并。
+
+### 17.5 交付、组合、验收副本、DevTools、独立复验与关闭
+
+- **新 P13 代码 SHA**：实现落新的 P13 代码提交（仅 `apps/miniapp` 本批必要 WXML/JS/WXSS/文案/tests，逐文件清单与归类、父提交）；记录 P13 最终 HEAD（含正式 docs 回填）；旧 `8f03fe25`/`7f1eb32f` 不原地改。
+- **新 local-only 组合 SHA**：以上一已审计组合 **`a4c155fd`**（`.local/p13-wx-nav-work` / `integration/p13-wx-nav`）为基础，新建独立 worktree **`.local/p13-wx-pa-work`** / branch **`integration/p13-wx-pa`**，以 `--no-ff` 合入新 P13 HEAD 形成新 local-only 组合；记录 merge base、parents、冲突解决文件、tree、三方树审计与相对旧组合 `a4c155fd` 的差异（证明仅本批允许变更、无其他产品/业务擅改）；**不改 master `35fb6f29`、旧组合/旧 worktree、P13 源历史、用户配置**；不合并 master、不推送、不称最终合并候选。
+- **验收副本最小同步**：仅将 t2 改动文件（列明同步清单与前后哈希/内容核对）最小同步到 `.local/p13-wx-acceptance/project`；**保留 AppID `wx539425b4fa0aacac`、API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568`、`project*.json`/`config.js`/`miniprogram_npm` 与本地配置**；不整目录覆盖、不 `reset`、不清库、不停 4336、不写业务数据、不退出/解绑账号；登录过期按既有开发兼容流程处理并透明记录。提供源/新组合/验收副本一致性与 4336/验收库保护前后对照。
+- **实际 DevTools 证据（390×844 与 320×568）**：在实际验收环境 DevTools（验收副本、4336 API、AppID `wx539425b4fa0aacac`）两个视口复验：**PA-01** 内部 `.van-button` rect 审计覆盖全部受影响行（总件数弹窗、换包弹窗、复核/手输/扫码待确认或恢复卡、我的/扫码/手输/本行记录/条码资料/库存“按标签找货”及全量扫描出的同类），含父容器 rect、内部 rect、重叠/越界判定、宽≈host、高≥44px、文本完整、取消与主操作内部中心独立命中/点击证据与截图；合成注入态标 `INJECTED`。**PA-02** 在库存页记录输入前、编辑中（草稿≠已应用、提示可见、请求数不增、摘要/列表/快照仍旧）、提交中 pending、成功、空结果、失败、重试、清除的状态、请求计数/参数、快照哈希/版本、摘要/提示/列表与截图，320 与 390 均须证明摘要与列表处于同一快照版本；失败/错误态可用不写业务库的受控方法（如请求拦截/合成错误，标明 INJECTED/模拟并透明说明）。同时做 **NAV-01 图标/公共壳无回归抽检**（四主 Tab 图标与底栏正常、无遮挡等，按原证据边界）。PNG/JSON/日志落 `.local/evidence/p13-wx/pa-*`（不进 Git）。
+- **独立功能验证**：非实现者 verifier 独立验证代码 diff、结构/状态机测试敏感性与变异、定向测试/preflight/build 原始数字、三者一致性与配置保护、实际 DevTools 证据、边界与回归；给出 PASS/needs_revision（或 FAIL）+ findings（must-fix 必须关闭），报告落 `.local/evidence/p13-wx/`。
+- **独立设计复验**：非实现者 designer 对照正确完整原型 `.local/evidence/wechat-full-prototype/WECHAT_FULL_PREVIEW.html` 复验，**受影响面（PA-01 按钮行在 320/390 的完整、不重叠、可读可点；PA-02 草稿/已应用/提示/空/错/加载态清晰一致）与公共壳回归作为单独验收项**，逐项给出判定与证据指针；结论 pass/needs_revision，不签整体页面体验/小程序整体视觉通过；实施者不给自己签 PASS。
+- **关闭证据与正式 docs 回填**：关闭证据 `.local/evidence/p13-wx/s2-review/closure-pa.md`（收口任务新增，不覆盖旧证据）；正式 docs 回填 `P13_WX_SPEC` §17.6、`P13_WX_ACCEPTANCE` §22（WX20-A…F 状态与关闭记录）、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.25（历史只增不改）。
+
+### 17.6 留待收口记录（合同登记占位，OPEN）
+
+> 以下留待收口任务按实际提交与独立报告回填；§17.1–§17.5 合同口径不变。**合同登记时 PA-01/PA-02 均 OPEN、整体页面体验审查未通过；完成内部验证与设计复验后仅本批范围关闭、待外部复核，不记整体页面体验/小程序整体视觉通过。**
+
+- 新 P13 代码 SHA / P13 最终 HEAD：待回填。
+- 新 local-only 组合 SHA（`.local/p13-wx-pa-work` / `integration/p13-wx-pa`，基于 `a4c155fd`）与差异审计：待回填。
+- 验收副本最小同步与配置保护（AppID/4336/P13-WX 320x568/project*.json/config.js/miniprogram_npm/4336 服务与验收库）：待回填。
+- 测试/基线 red→green/变异/preflight/build 原始数字与日志：待回填。
+- 实际 DevTools 390×844 与 320×568 证据索引（PA-01 内部 rect、PA-02 状态/请求/快照/截图、NAV-01/公共壳抽检）：待回填。
+- 独立功能验证结论与 findings、独立设计复验结论（受影响面 + 公共壳单独验收项）：待回填。
+- 关闭结论/边界（仅本批范围、待外部复核；不签整体页面体验/整体视觉/真实微信/真机/HTTPS/用户实际验收）：待回填。
