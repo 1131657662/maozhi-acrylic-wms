@@ -1020,3 +1020,112 @@
 - **未关闭项**：R-02（生产 `pageSize=10` 跨页只读排序/稳定归组/部分同车 chip/全量 facets 一致性）仍 OPEN，生产化前需产品/后端另行确认与实现；本批不改 API/后端/数据库；原型仅对已加载真实 6 单（total=6，hasMore=false）验证。
 - **验收副本/证据**：验收副本 `.local/p13-wx-acceptance/project` 仍保留 `52b40467` 运行时 4 文件（与并入后 P13 代码树一致），AppID `wx539425b4fa0aacac`/base 4336/设备 `P13-WX 320x568`/本地配置未变；恢复生产版方法见 `.local/evidence/p13-wx/s2-review/closure-visual-c-prototype.md`。本次并入记录与用户选择原文见 `.local/evidence/p13-wx/visual-c-close/adoption-record.md`；收口关闭证据/独立报告指针保持 §18.7.1（`closure-visual-c-prototype.md`、`visual-c-verify-report.md`、`visual-c-design-review/review-report.md`、`visual-c-devtools/index.md`）。
 - **边界**：不授权 master 合并、推送、上传体验版、发布、预览重建、共享/生产迁移、完整 E2E、最终 L3；不代签真实设备/真实微信/HTTPS/用户实际验收；主 P13 分支后续其他模块工作须另立合同与团队，不直接套用本页结构。
+
+## 19. P13-WX 库存页独立正式原型批合同（2026-12-22，用户选择库存页先行）
+
+> 依据：用户 2026-12-22 在“下一步”选项中选择 **「先做库存页独立正式原型（推荐）」**；上批用户选择/采用记录 `.local/evidence/p13-wx/visual-c-close/adoption-record.md`；上批关闭证据 `.local/evidence/p13-wx/s2-review/closure-visual-c-prototype.md`；研究/上批交付 `.local/evidence/p13-wx/visual-design-research/`（`README.md`、`HYBRID_C_A_SPEC.md`、`VISUAL_DIRECTION_PROPOSALS.md`）；现行台账（`P13_WX_SPEC` §18、`P13_WX_ACCEPTANCE` §23、`DECISION_LOG` P13WX-40、`TEAM_TEST_GOVERNANCE` §31.29）。台账：`P13_WX_ACCEPTANCE` §24 / WX-22；`DECISION_LOG` P13WX-41；`TEAM_TEST_GOVERNANCE` §31.30。**本合同登记在独立 prototype 分支 `codex/p13-wx-visual-stock` 的 worktree `.local/p13-wx-visual-stock-work`（从 P13 HEAD `c6088cc8` 新建；基线 `c6088cc84db06f76ad2e9653a640f1569fd7ce72`），仅 docs-only 提交，不改变 P13 主分支/主 worktree。合同登记时本批全部 OPEN/进行中；库存页设计仅以库存自身业务关系为准，由 design-lead 只读研究后规格化，不预先照搬上批发货页结构；本批独立于已采用的 C+A 发货页样板，不将其推广到库存。**
+
+### 19.1 背景与用户选择（2026-12-22）
+
+- **上批事实（只读）**：C+A 发货页正式原型（代码 `52b40467daea2796601cfbf2750161d71ba74d93`）已于 2026-12-22 经用户确认仅作为**发货页视觉样板**，并以 merge commit `d0d1a501fd5d03c56690601fac24c7b839d3c0f6` 并入 P13 功能分支 `codex/P13-WX`（merge `d0d1a501`、代码 `52b40467`），随后采纳记录 docs-only 提交为 P13 HEAD `c6088cc84db06f76ad2e9653a640f1569fd7ce72`（下文 `c6088cc8`）。用户同时明确“其他模块分别出正式原型”，库存/单据/我的等不直接套用车次结构。
+- **用户选择（2026-12-22）**：用户选择「先做库存页独立正式原型（推荐）」：先只读梳理库存页真实业务关系（货主/仓库/商品/批次等）→ 按库存自身关系出 design-lead 设计规格 → 真实 WXML/WXSS/JS 正式原型 → 真实 DevTools 390×844 / 320×568 实跑 → 独立功能验证与独立设计复验 → 关闭并等待用户采用决定。这是独立新批次，不把 C/A 推广到库存。
+- **可迁移的只是原则，不是结构**：上批设计复验总结的可迁移原则 **P1–P7**（业务容器先行 / 计数在上阶段轨 / 列表头+仅生效条件带 / 右对齐 tabular 大数字保真 / 两轴多编码不合并 / 单号·行数·明细独立 / token-only 克制 C 语言）**只按库存自身业务关系逐条评估适配**（见 §19.3）；不照搬车头、同车 chip、“同车 N 单 · 已显示 M 单”、收货方子组/“同收货方”、列表头“· 按车次”、`working→pending→confirmed→other` 任务优先级及其视觉词、业务/作业状态两轴胶囊、计划量“包｜吨”双列等车次/发货关系专属组合。
+- **不预先固定答案**：库存页面应如何组织（是否按货主/仓库/商品/批次成组、列表头与计数口径、是否右对齐数值、两层库存层的视觉层级与行/列形态、筛选入口与条件摘要、卡片密度与首屏目标、320 适配等）由 design-lead 对现行 stock 源码、服务端只读字段与真实验收数据研究后在库存设计规格中落定并给出依据；本合同只规定方向、边界、不变量与验收口径，不把上批形式预设为答案。
+
+### 19.2 范围与不做项（有限范围）
+
+- **允许改动（仅 prototype 分支/worktree）**：
+  - `apps/miniapp/pages/stock/index.wxml`、`index.wxss`、`index.js`（必要范围；`index.json` 如无必要不改）；
+  - 如设计需要，新增**本页专用只读显示投影 helper** `apps/miniapp/utils/stock-<suffix>.js`（独立新文件，不得改写既有 `utils/stock-view.js`、`utils/stock-snapshot.js` 或其他共享 utils；若必须改现有共享模块，先消息 lead 并在合同补充，不得擅自扩范围）；
+  - `apps/miniapp/tests/` 下新增/必要更新的测试（已有测试不得删除/放宽）。
+- **唯一视觉对象**：库存页 `tab === 'inventory'`、`view === 'list'`、默认非 `labelActive` 的「实际库存」默认列表主视图，包含：
+  - 顶部「实际库存 / 条码资料」查询维度 tab（`tabs`、`switchTab`）；
+  - 搜索行（`van-search`、`keyword` 草稿、`appliedKeyword` 已应用、`searchNow`、`clearSearch`、`keywordDraftDirty` 的“关键词尚未应用，按搜索键查询”提示）；
+  - 货主/仓库筛选入口（`filter-trigger`、`filterButtonText`）、弹出面板（`filter-panel`：货主/仓库 picker、已生效范围 `appliedFilterText`、更多货主、重置）、已生效条件摘要与清除（`applied-line`/`appliedFilterText`/`resetFilters`）；
+  - 服务端两类库存概览 `overview`（`snapshotReady` 时：按包/吨聚合层 `overviewAggregate*` 与按件重实桶层 `overviewBucket*` 分列、不相加、更新时刻 `overviewAsOfText`）；
+  - 结果头 `list-head`（`groupCountText` 商品卡数量）+ 「按标签找货」入口（`openLabelDialog` 保留）；
+  - 普通商品库存卡 `groups`（商品名 `productName`、规格/副标题 `subTitle`、货主 `ownerName`、仓库/范围 `scopeText`、两层数值 `item.aggregate.text` / `item.buckets.text`、明细入口“明细 ›”/`openGroup`）；
+  - 实际列表状态：加载（`loading && !listHasRows` 的 `van-loading` “正在加载库存”）、初始错误卡 + `retry`、快照不可用/阻断卡 `snapshotBlocked`（`snapshotBlockedTitle`/`snapshotBlockedText`，动作 `resetFilters`/`openFilterPanel`/`retry` 按实际条件显示）、内联错误条 `inline-error`（有行时 + `retry`）、空态 `empty-wrap`（`van-empty description="没有符合条件的库存"` + 可清条件时 `clearableEmpty` 的“清除筛选”/`clearAllFilters`）、`list-end`“已显示全部 {{groups.length}} 项商品”（沿用现有条件）、只读说明 `stock-readonly-note`“库存仅查看，不在此调整；扣减以电脑端确认发货为准。”、加载更多/下拉刷新（如现有实现与真实数据适用，`loadMore`/`onReachBottom`/`onPullDownRefresh` 按现状）；以及筛选面板/条件摘要/搜索草稿提示等上述状态。
+  - 允许为上述显示目的新增只读派生字段/显示投影（不改业务值）。
+- **明确不做视觉重做（保持现状与行为、不得回归）**：
+  - `tab === 'catalog'` 条码资料整块（`catalog-intro`、货主选择、完整条码、查询、结果、只读说明、`cat*` 数据/绑定/文案/样式）；
+  - `view === 'detail'` 库存明细整块（`detail-head`/返回、`detail-head-card`、查件重明细 `detailBatchChanged`/`detailKgChanged`/`clearLabelFilter`、账面核对 `toggleDetailCheck`、按包/吨按仓拆分 `aggregateLayer`、按件重 `bucketLayer` 的仓库→批号/等级→单包件重 `toggleBatch`、`weights` 展开、`detail-note` 等）；
+  - 按标签找货弹层（`van-popup`/`label-sheet`：`labelDraftBatch`/`labelDraftKg`/`closeLabelDialog`/`submitLabelFind`）、`labelActive` 分支的标签查找结果（`label-summary`、`hits`、`label-unknown`/`toggleLabelUnknown`、`check`/`toggleLabelCheck` 账面核对）、`labelInvalid`/`labelLoading`/`labelError` 等标签态。这些与默认列表 `labelActive=false` 互斥；保持原样并回归（不得改其行为/文案/数据/类名绑定）。
+  - 页面外其他页面（含 outbound 已采用样板、NAV、我的、单据等）、全局 `app.*`（`app.js`/`app.wxss`/`app.json`）、`assets`、`config.js`、`project*.json`、`miniprogram_npm`/Vant、共享 utils。
+- **结构与样式隔离**：`index.wxml`/`index.js`/`index.wxss` 中保留 `catalog`/`detail`/标签弹层/标签结果等原结构、类、绑定；新增或调整的样式只能作用于默认实际库存列表主视图，**不得影响** `catalog`/`detail`/标签弹层/标签结果的外观、间距或布局。若实现采用更强隔离（例如为默认列表主视图加新的根容器类，把新样式限定在其作用域下），须在实现报告与设计规格中注明作用域选择器及未包裹区域，并由 verifier/designer 复验保留子视图无回归。
+- **技术栈**：原生 WXML/WXSS/JS；仅用现有 `@vant/weapp` 1.11.7 既有组件（不改 Vant 源码/`miniprogram_npm`，不新增依赖）；颜色/间距/圆角/字号只用既有 `app.wxss` theme tokens 或既有页面类；不引新 UI 库/字体/主题/新裸色值/新阴影/新渐变；`app.wxss` 不改；原生 navigationBar/tabBar 保留（NAV-01 四个主 Tab 图标与选中高亮不回归）。
+- **不做/不执行**：不新增或修改 API/后端/契约/数据库迁移/依赖/权限/写链/业务规则；不改用户配置（P13 主 worktree `.local/p13-wx-work` 既有用户本地 `M apps/miniapp/project.config.json`，SHA-256 `f4285f646d8ccc50b76b09ae01ca7f0eb1531d01619072fa85c7f3e3010ea35e`，绝不暂存/提交/还原；prototype worktree 的 `project.config.json` 亦不改）；不并入 `codex/P13-WX` 或 master、不合并/不推送/不上传体验版/不发布/不重建预览/不共享或生产迁移；不跑完整 `npm test`、完整/定向 E2E、最终 L3；不代签真实微信登录/真机/HTTPS/合法域名/D6/整体视觉/用户实际验收。
+- **本批不是**：全小程序视觉验收；把 C+A 或本库存原型自动推广为全站/全模块设计；正式页面上线；像素稿复刻；后端只读能力交付。
+
+### 19.3 库存业务/设计合同
+
+1. **库存自身业务关系先行（design-lead 只读研究与规格）**。
+   - design-lead 必须先只读核对现行 `pages/stock/index.{js,wxml,wxss}`、既有只读投影 `utils/stock-view.js`/`utils/stock-snapshot.js`、服务端返回与真实验收数据（只读，不写库），梳理：货主、仓库（同名异码仓的显示口径）、商品/规格、按包/吨聚合层与按件重实桶层、批次/等级/单包件重、库存概览 vs 商品卡 vs 库存明细、按标签找货/账面核对的边界、只读说明；并产出**库存页设计规格**（落 design-lead 证据目录，如 `.local/evidence/p13-wx/visual-stock-design/`，文件名由 lead 任务约定）作为实现唯一设计依据。
+   - 设计规格须逐条评估 P1–P7 是否适用于库存及如何适配（或明确不采用及理由），并给出库存页信息架构、层级、密度、两层库存的视觉表达、筛选/搜索/条件摘要、空/加载/错误/快照不可用/内联错误/只读说明/列表尾、390×844 与 320×568 布局与首屏目标、触控与长文本规则、验收 checklist。规格可以否决某条原则的套用（如库存没有阶段轨/任务轴），但不得违反本合同不变量。
+2. **P1–P7 只按库存自身业务关系适配（逐条约束，非预设结论）**：
+   - **P1 先认业务容器，再认单据（共享上下文只出现一次）**：先研究库存是否真实存在统一、稳定的分组锚点（可能没有；候选如货主/仓库/商品/批次/等级，不能预设）。不得把“车头”“同车”“收货方子组”搬到库存；不得为分层/成组而发明业务上不存在的容器或合并不同货主/仓库/商品的库存。
+   - **P2 计数在上、标签在下的等分阶段轨**：仅适合少量互斥的业务阶段且须有权威计数。库存顶部「实际库存 / 条码资料」是两个查询维度而非作业阶段，**不得硬造阶段轨、不得为维度 tab 编造计数**；若设计在列表内使用结果计数或筛选计数，只能来自既有服务端/既有投影字段（如 `groupCountText`、`activeFilterCount`），不本地重算 total、不重算两层数量。
+   - **P3 列表头 + 单一筛选入口 + 仅生效条件摘要带**：列表头可沿用/适配现有 `groupCountText` 与「按标签找货」入口；筛选入口沿用现有 `filter-trigger`/`filterButtonText` 语义；已应用条件摘要只展示已生效条件（`appliedFilterText`/`activeFilterCount` 同源），不得把草稿关键词或未应用的筛选草稿混入；保留 `resetFilters`/`clearAllFilters` 各自既有语义（清除已应用筛选 vs 全清）。条件摘要/清除的形态、位置、顺序、文案与是否 chips 由库存设计规格确定，但须保持同源、无假按钮、触控 ≥44px、不改变筛选语义。
+   - **P4 右对齐 tabular 大数字、单位弱化、保留源精度**：用于两层库存数值展示时，数值/单位/小数位/文本必须**原文保真**（直接取 `overview*`/`item.aggregate.text`/`item.buckets.text` 等既有服务端或只读投影结果；需要拆分展示时只做字符串切片/只读派生，不得 `Number()`/`toFixed()`/四舍五入/重排小数位/改单位/加千分位/重算合计）。**两层库存不得并成一个合计或同一求和**；是否右对齐、行式或列式、数字字级、层标签形态由库存设计规格确定，但不得牺牲 320 可读性、不得截断/隐藏关键值/缩到 <12px。
+   - **P5 两轴多编码不合并**：库存页没有发货“业务状态 + 作业状态”两轴，**不得硬造任务/作业状态、优先级标记或状态胶囊**。库存自身确有并行的两类语义（**按包/吨聚合层 vs 按件重实桶层**），须始终分列、各自有清晰层标签（文字/形态等多编码，不只靠颜色区分），不相加、不合并为一层、不互相折算；unknown/资料不足不等于零的现有口径保留（概览/明细既有文案口径）。
+   - **P6 单号/行数/明细独立**：库存商品卡没有发货单号/行数，**不硬造单号/行数**；可迁移的是“标识完整 + 明细入口独立”：商品名/规格/货主/仓库范围等标识按现行字段完整可读（长值规则见规格）；「明细 ›」等进入明细的入口保持独立可点/可识别，不因视觉改版而误触其它动作；若增加任何明细只读披露，只展示既有字段/动态文案，不新增业务值。不改变 `openGroup` 进入明细的现有行为。
+   - **P7 token-only 克制语言**：只使用既有 `app.wxss` tokens 与页面既有类；不新增裸色值/新字族/新主题/新渐变/新重阴影/新 UI 库/图标库；系统字体、关键字号不低于 12px、关键值不因小屏缩小/截断/隐藏；主色只给动作/激活/条件；不为了“像 C”而给库存强加无业务意义的浅钢蓝成组底色或车次式容器。
+3. **两层库存（按包/吨聚合层 vs 按件重实桶层）分列不相加、服务端数据保真**：
+   - 概览两层（`overviewAggregatePackagesText`、`overviewAggregateWeightText`、`overviewAggregateProductCountText` 与 `overviewBucketPiecesText`、`overviewBucketWeightText`、`overviewBucketProductCountText`）与商品卡两层（`item.aggregate.text`、`item.buckets.text`；按现行字段与 `stock-view.js` 只读投影）各自展示，不合并、不相加、不重算、不伪造合计/数量/件数/吨数；只显示现有数据实际存在的层（如无 `item.aggregate`/`item.buckets` 时保持现有隐藏条件，不显示 0/占位假值）；`overview` 仅 `snapshotReady` 时显示，`snapshotBlocked`/部分数据/快照完整性逻辑不变；既有“两类库存分别统计，不相加”“资料不足不等于零”“更新 {{overviewAsOfText}}”等文案口径不弱化。
+   - 如需前端拆分数值/单位以适配视觉（例如大数字+单位分栏），必须由 design-lead 规格明确“可拆/不可拆”范围，且实现为只读显示投影（不改业务值/精度/单位/求和口径），并配纯函数单测（保真、不合计、空/零/缺层/未知等）。
+   - 不改现有 `stock-view.js`/`stock-snapshot.js` 的投影/校验/快照语义；如需复用只能 require 只读函数或新增独立只读 helper。
+4. **只读与业务语义**：库存页只读、无任何写操作/写按钮/写请求；不在此调整库存，扣减以电脑端确认发货为准；只读说明文案保留；不新增自动查询、不增加/减少请求、不改 API 参数与请求顺序/取消/gate 语义；不改 `groups`/聚合/桶数据来源与含义；不改空/错/加载/快照不可用/内联错误/重试/下拉刷新/加载更多/结束态的条件与行为。
+5. **PA-02（不回归）**：关键词草稿 `keyword` 与已应用 `appliedKeyword` 分离；`keywordDraftDirty` 提示“关键词尚未应用，按搜索键查询”保留；`keywordChanged` 只写草稿/提示，`commitKeywordDraft`/`searchNow`/`applyFilters` 提交草稿并只读已应用词发起一致快照请求，`clearSearch`/`resetFilters`/`clearAllFilters` 双清与既有语义，货主/仓库即时筛选不采用草稿；摘要/计数/空态/列表/快照/请求/明细/标签查询只认已应用关键词；已应用/草稿/零结果/失败/重试同源。任何视觉改版不得把草稿显示为已应用或让摘要/计数/结果不同源。
+6. **PA-01（不回归）**：所有随视口伸缩的 `van-button` 行（筛选/弹层/空态/明细/标签弹层等）内部 `.van-button` 保持真实 `block` + `custom-style="width: 100% !important; min-width: 0 !important;"` 的既有做法或等价已证明方案；320/390 内部 rect 不重叠/不越界/文字完整/高 ≥44；不改 Vant 源码、不缩字号/裁切。
+7. **NAV-01（不回归）**：原生 navigationBar 标题区、底部四主 Tab（发货/库存/单据/我的）图标/中文标签/顺序/选中高亮/安全区不变；不改 `app.json`/tabbar 图标/`assets`。
+8. **全部现有 handlers/状态/文案保留**：现行 stock 页的 handlers（含 `switchTab`、`keywordChanged`、`searchNow`、`clearSearch`、`commitKeywordDraft`、`toggleFilters`、`openFilterPanel`、`ownerChange`、`warehousePicked`、`applyFilters`、`resetFilters`、`clearAllFilters`、`loadMoreOwners`、`prefetchOwners`、`prefetchWarehouses`、`retry`、`loadMore`、`onReachBottom`、`onPullDownRefresh`、`openGroup`、`closeDetail`、`retryDetail`、`openLabelDialog`、`closeLabelDialog`、`labelDraftBatchChanged`、`labelDraftKgChanged`、`submitLabelFind`、`retryLabelSearch`、`clearLabelFilter`、`toggleLabelUnknown`、`toggleLabelCheck`、`toggleDetailCheck`、`toggleBatch`、`detailBatchChanged`、`detailKgChanged` 等，以现行源码为准）不删除、不改名导致 WXML 绑定失效、不改其请求/状态机/文案/空错恢复/只读说明语义；不改变既有 `data-*`、`wx:key`、`wx:for-item` 等绑定语义。
+
+### 19.4 测试、预检、构建与真实 DevTools 合同
+
+- **测试**（仅 `apps/miniapp/tests/`）：
+  - 如新增只读显示投影 helper：纯函数单测覆盖数值/单位原文保真（不 Number/toFixed/不重算/不四舍五入/不加总不合并）、两层分列不相加、缺层/零值/未知/空数据、卡片投影字段（商品/规格/货主/范围/明细入口等）不丢不改；如采用字符串拆分（数字/单位/计数）逐项验证等价原文。
+  - 结构/静态测试：默认实际库存列表主视图关键结构/绑定/类语义保留；`catalog`、`detail`、标签弹窗/标签结果的 WXML/JS/WXSS 结构与绑定未被改（如用只读对比或关键选择器断言）；PA-02 草稿/已应用与提示、PA-01 `block/custom-style`、NAV-01 图标不回归；无新裸色/新库/新主题；新样式不泄漏到保留视图。
+  - 行为/状态回归：现有 `s2-stock.test.cjs`、`pa-fixes.test.cjs`、`structure.test.cjs`、`tabbar-icons.test.cjs` 等保持通过；新增测试对基线 `c6088cc8` 上针对本批新视觉/新投影的断言必败（red，列失败断言/计数）→实现后通过（green）；既有测试不得删除/放宽/加 retries/fixme/固定 sleep/放宽阈值；变异敏感性（由设计规格与实现报告列明，例如：合并两层/加总或伪造合计/改精度或单位/Number 化/重算数量/把草稿当已应用/改筛选语义/丢明细入口或破坏点击/改请求参数或发写请求/修改保留子视图/新裸色或新库/新样式泄漏到 catalog 或 detail 等）逐项被测试拦截，不写永真断言。
+  - 运行命令：`apps/miniapp/tests` **显式文件清单的全量定向**（如 `node --test apps/miniapp/tests/*.test.cjs` 或逐个列明；基线 `c6088cc8` 登记时现有 31 个 `.test.cjs` 文件、368 项，见上批记录；仅作基线，不是仓库根 `npm run test`）；定向 `structure.test.cjs`、`tabbar-icons.test.cjs`、`pa-fixes.test.cjs`、`s2-stock.test.cjs` 及本批新增测试；`npm run check:preflight`；`npm run build`；`git diff --check`。记录命令、原始 pass/fail/skipped、exit、耗时、日志路径与 SHA；preflight/build 结果如实记录。**不跑**完整 `npm run test`、完整/定向 E2E、最终 L3；不把未运行写成通过，不把 L2/原型验证当 L3/可合并。
+- **真实 DevTools 运行证据（390×844 与自定义 `P13-WX 320x568`；非静态 HTML/研究原型）**：
+  - 环境：实际验收副本 `.local/p13-wx-acceptance/project` + API base `http://127.0.0.1:4336/api/v1` + AppID `wx539425b4fa0aacac` + DevTools 真实运行（模拟器逻辑视口以 systemInfo 为准；原始模拟器 PNG 为窗口缩放输出时须注明并保留整窗/状态 JSON）；合成/注入状态必须标 `INJECTED`/`SYNTHETIC`；不写业务库、不 reset、不停服、不重启 4336。
+  - 两视口实际运行并取证（以默认实际库存真实数据为准，量测如实记录，不预设条数/数值）：
+    - 默认「实际库存」列表首屏与底部：顶部维度 tab、搜索行、筛选入口、`overview` 两层概览（数值/计数/单位/层标签/“两类库存分别统计，不相加”/更新时间）、结果头 `groupCountText` 与「按标签找货」、可见商品卡（商品/规格/货主/仓库范围/两层数值/明细入口）、`list-end`“已显示全部 N 项商品”或实际加载更多态、只读说明、底部安全区/底栏不遮挡末内容、无横向溢出/重叠/截断主值。
+    - 搜索（PA-02）：输入关键词但未提交 → `keywordDraftDirty` 提示“关键词尚未应用，按搜索键查询”可见、列表/摘要/计数仍为已应用快照、无额外请求；`searchNow`（或搜索键）→ 已应用关键词更新、提示消失、请求快照结果与计数/空态同源；`clearSearch` 恢复；如自动化无法驱动 Vant 内部 input，可用页面真实 handler + 真实 tap 并如实注明（不直接 setData 伪造结果）。
+    - 筛选：点 `filter-trigger` 打开 `filter-panel`（货主/仓库 picker、已生效范围、重置、更多货主按现状）；应用货主/仓库筛选 → `appliedFilterText`/`activeFilterCount`/`filterButtonText`/摘要/清除与结果同源、请求参数正确；`resetFilters` 清除已应用筛选；筛后空结果仍保留条件摘要与出口；如做 chips/条件带改造，验证条数=生效条件、中文值、货主只显示名称不泄编码、草稿不入带、清除 44×44。
+    - 两层概览/商品卡/两层数据保真/不合计：逐卡核对按包/吨与按件重两层的数值、单位、精度、计数与原文一致；两层分开、无合计/汇总相加/重算字段/伪造数量；只显示实际存在的层；快照不一致/阻断时概览不显示（`snapshotReady=false` 行为不变）。
+    - 明细入口：真实点击商品卡/明细入口进入 `view === 'detail'`（现行明细，查件重/账面核对/层级展开按现状；仅回归验证其未被视觉重做/破坏，不要求新增样式），返回列表恢复；`openGroup` 行为不变。
+    - 保留 subviews 回归：切到「条码资料」`tab === 'catalog'` 并返回（原样式/结构/字段/文案不变）；打开「按标签找货」弹层并关闭（原内容/按钮宽度/不重叠不变）；若可用真实数据/安全合成条件触发标签查找结果/账面核对/未知项，核对其仍按现状展示，否则以既有测试覆盖并如实披露未实拍；明细重明细/账面核对/批号等级件重展开按现状回归。
+    - 状态：加载（`van-loading`/“正在加载库存”）、初始错误卡（`error` + 重试）、内联错误（`error && listHasRows`）、空态（真实无结果/筛选组合致 0 条：`van-empty` + 可清条件时“清除筛选”）、`snapshotBlocked`（标题/文本/动作“清除筛选/缩小范围/刷新重试”按条件）、列表尾/加载更多（按实际 `hasMore` 记录，不伪造多页）——可按安全触发或受控注入（标 `INJECTED`）；不声称真实后端故障；只读说明可见。
+    - 量测：每视口/每状态原始截图（首屏/底部/关键态，整窗与原始模拟器输出如适用）+ 状态 JSON（data/systemInfo/scrollTop/scrollHeight/scrollWidth/clientWidth/tab/view/labelActive/filtersOpen/appliedFilterText/activeFilterCount/keyword/keywordDraftDirty/appliedKeyword/snapshotReady/snapshotBlocked/overview 文本/groups 文本等）+ 点击日志（真实点击/受控 handler 注明）+ rect 量测（维度 tab、搜索框/清除、筛选入口、弹层控件、已应用条件/清除、概览行、结果头、按标签找货入口、商品卡及其主值、明细入口、空态/错误/重试/加载更多等；**可点控件内部实际元素 ≥44px**，Vant 内部 rect 不以 host 外框代替——PA-01 教训；相邻不重叠、父/视口内、文字完整）；无横向溢出（scrollWidth ≤ clientWidth/视口）、无重叠/遮挡/丢字段/错值；320 与 390 首屏/末内容余量实测。
+    - 只读/日志：网络请求仅 GET（无 POST/PUT/PATCH/DELETE 写请求、无业务写入、无新接口）；console error-like 0（框架 warn/info 如实记录）；无编译错误；登录过期按既有开发兼容流程处理并透明记录（凭据不落盘/不回显）；不退出/解绑/改密；记录 4336 health 200、PID/startTime 前后一致、blockedWrites=0、未重启/停服/reset/清库/写业务数据。
+  - 证据只落 `.local/evidence/p13-wx/visual-stock-*`（不进 Git）；索引/报告引用路径、SHA、渲染状态；不把静态 HTML/Chromium 截图当本批证据。
+
+### 19.5 交付、验收副本、独立复验、关闭与等待采用决定
+
+- **prototype 分支交付**：本批所有提交仅在 `codex/p13-wx-visual-stock`（worktree `.local/p13-wx-visual-stock-work`），基线 `c6088cc8`；t1 合同登记为 docs-only 提交（仅六份 docs）；实现提交仅 `apps/miniapp/pages/stock` 必要文件 + 必要新只读 helper/tests（逐文件清单、父子提交、+/- 统计）；修复与收口 docs-only 提交回填。报告实现代码 SHA 与最终 HEAD；不改 P13 主分支 `codex/P13-WX`（合同登记时 `c6088cc8`）/master（`35fb6f29`）、不改主 worktree `.local/p13-wx-work`、不改已采用 outbound 文档/代码、不改其他 worktree；不合并/不推送。
+- **验收副本最小同步与恢复**：`.local/p13-wx-acceptance/project` **仅为实际运行快照做最小同步**：只同步本批 stock 运行时必要文件（`pages/stock/index.js`/`index.wxml`/`index.wxss` 按实际改动、新增 helper `utils/stock-<suffix>.js`；`index.json` 如无改动不同步；不整目录覆盖、不动其他页面/已采用 outbound 运行时文件/配置）；列明同步清单、前后哈希/内容核对。同步前做 **pre-state 备份**（受影响 stock 文件清单 + SHA-256 + 备份副本，落 `.local/evidence/p13-wx/visual-stock-integration/` 或等价目录），并写明确切的**恢复方法**（从备份或基线 `c6088cc8` 对应 stock 文件恢复被同步文件、删除新增 helper、`simulator_refresh` 刷新并校验 SHA；保留本地配置；运行后恢复默认状态/清理注入/guard；不 reset/不清库/不停服）。**保留** AppID `wx539425b4fa0aacac`、API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568`、`project.config.json`/`project.private.config.json`/`config.js`/`miniprogram_npm` 与本地配置（哈希前后对照），以及已采用 outbound 运行时文件（不重新同步/不修改）；**4336 保护**：不重启/不停服/不 reset/不清库/不写业务数据/不共享或生产迁移（health 200/PID/startTime 前后记录）；不改用户配置（主 P13 worktree `M apps/miniapp/project.config.json` SHA-256 `f4285f64…0ea35e` 保持）。
+- **独立功能验证（verifier，非实现者/非证据作者）**：独立核对源码/diff/范围（仅 stock 必要文件+新 helper/tests；保留子视图/其他页面/共享 utils/API/后端/契约/迁移/依赖/主题/Vant/outbound 零改动）、测试基线与变异敏感性、定向/miniapp 显式全量/preflight/build 原始数字、验收副本同步与配置/4336/outbound 保护、实际 DevTools 390×844/320×568 证据与 rect/命中、只读 GET 与无业务写入、两层库存分列不相加/原文保真/不重算/快照完整性、PA-02/PA-01/NAV-01、保留子视图回归；给出 **PASS/needs_revision**（或 FAIL）+ findings（must-fix 必须关闭；残余 low/info 记录）；报告落 `.local/evidence/p13-wx/visual-stock-verify*/`（非实现者签署；实施者不给自己签 PASS）；不代签整体视觉/真机/HTTPS/用户验收。
+- **独立设计复验（designer，非实现者/非证据作者）**：对照库存页真实业务关系、design-lead 库存设计规格与可迁移原则 P1–P7 的适配说明，独立复验两视口实运行截图/量测（可自行复跑 DevTools）：是否真正按库存自身关系设计（未照搬车头/同车 chip/收货方子组/按车次/任务优先级/作业状态/包吨双列）、信息层级与密度、390/320 可读性与首屏、两层库存的可辨性与保真（不合并/不合计）、搜索/草稿提示/筛选/条件摘要/清除/空错加载/快照不可用/只读说明/列表尾、触控/长文本/横溢/遮挡、公共壳（原生 navigationBar、四主 Tab 与 NAV-01 图标、安全区）；明确列出哪些子视图本轮**未重做**（条码资料 catalog、库存明细 detail 含查件重/账面核对/批号等级件重展开、按标签找货弹层及其结果/账面核对/未知项）并确认其未回归、与主视图视觉是否协调（如不协调记录为已知边界/后续建议，不在本批扩做）；对“库存页样板潜力/可迁移经验”给结论（仅评估，不推广其他页面）；逐项 aligned/acceptable deviation/principle gap；结论 **pass/needs_revision**；设计复验通过 ≠ 用户采用为库存页样板/整体视觉验收/正式上线。报告落 `.local/evidence/p13-wx/visual-stock-design-review/`。
+- **关闭与采用决策**：本批内部验证与设计复验通过只代表本 prototype 分支/验收副本实跑范围通过，**独立通过不等于用户已采用本库存原型**。收口：关闭证据 `.local/evidence/p13-wx/s2-review/closure-visual-stock-prototype.md` + 收口报告（`.local/evidence/p13-wx/visual-stock-close/` 或等价）+ 六份正式 docs 回填（SPEC 本节 §19.7 留待收口、`P13_WX_ACCEPTANCE` §24、`DECISION_LOG`、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.30；历史只增不改）。收口后**等待用户决定是否采用本库存页正式原型（作为库存页视觉样板/后续是否并入 P13 功能分支）**；在用户明确决定前：不并入 P13 主分支 `codex/P13-WX`、不合并 master、不推送、不上传/发布/预览重建；不把 C+A 或库存原型推广到其他页面。
+
+### 19.6 不做项/边界
+
+- 不扩至库存明细/条码资料/按标签找货/结果/账面核对/未知项/明细重明细的视觉重做；不扩至其他页面（outbound 已采用样板、单据、我的、登录等）、全局 `app.*`、主题 tokens、`app.wxss`/`app.json`/`assets`/`miniprogram_npm`/Vant。
+- 不新增或修改 API/后端/契约/数据库/迁移/权限/依赖/写链；不新增筛选字段/不改变搜索匹配字段/不新增自动查询/不重算业务值/不伪造合计数量。
+- 不合并 master 或 P13 主分支、不推送、不上传体验版、不发布、不重建预览、不共享生产迁移、不跑完整 `npm test`/完整或定向 E2E/最终 L3；不改用户配置/不暂存用户 `project.config.json`/不写业务库/不 reset/不清库/不停 4336；不代签真实微信/真机/HTTPS/整体视觉/用户实际验收。
+- 不把 C+A 发货页样板的结构、任务优先级、状态轴、包吨双列、车头/同车/收货方子组推广到库存；不关闭或修改上批 R-02 等未关闭项（与本批无关，保持原状态）。
+- 不预先推广库存原型的结论到单据/我的/其他模块；任何跨页推广需用户另行决定并各自规格/原型/实跑/复验。
+
+### 19.7 留待收口记录（合同登记占位，OPEN）
+
+> 以下留待收口任务按实际提交与独立报告回填；§19.1–§19.6 合同口径不变。**合同登记时本批全部 OPEN/进行中；仅 prototype 分支 docs-only；不预先宣称任何通过；库存原型采用地位待用户决定。**
+
+- prototype 分支实现代码 SHA / 最终 HEAD（逐文件清单、父提交、+/- 统计、tree）与合同/收口 docs-only commit：待回填。
+- 改动文件清单（`pages/stock` WXML/WXSS/JS + 新只读 helper + 新/更新 tests）与范围隔离证据（无其他页面/共享 utils/`app.*`/API/后端/契约/迁移/依赖/主题/outbound 改动；P13 主分支/master/主 worktree 与用户 `project.config.json` 未变；保留子视图 `catalog`/`detail`/标签弹层/标签结果未改）：待回填。
+- 库存页设计规格文件/结论（P1–P7 逐条适配/不采用理由；两层库存展示规则可拆/不可拆）与 design-lead 报告指针：待回填。
+- 测试/基线 red→green/变异/preflight/build/diff-check 原始数字、exit、耗时、日志路径与 SHA：待回填。
+- 验收副本 pre-state 备份、最小同步清单/哈希、恢复方法/执行结果、最终验收副本状态；AppID/base/设备/`project*.json`/`config.js`/`miniprogram_npm`/outbound 运行时保护与 4336 保护记录：待回填。
+- 实际 DevTools 390×844 / 320×568 证据索引（默认首屏/底部、搜索草稿提示/已应用/清除、筛选面板/应用/条件摘要/清除、两层概览/商品卡/两层保真不合计、明细入口、保留子视图回归（条码资料/明细/标签弹层/结果）、空/加载/错误/快照不可用/内联错误/只读说明/列表尾、rect/命中 ≥44/无横溢/无遮挡/长文本/320 余量；`INJECTED`/`SYNTHETIC` 标注；只读 GET/无业务写入）：待回填。
+- 独立功能验证（verifier）结论/findings 关闭、独立设计复验（designer）库存自身关系/层级密度/P1–P7 适配/未重做子视图/样板潜力/acceptable deviations/principle gap：待回填。
+- 关闭证据 `.local/evidence/p13-wx/s2-review/closure-visual-stock-prototype.md`、收口报告与六份 docs 回填；“等待用户采用决定，不并入 P13 主分支/不合并/不推送/不发布”边界：待回填。
