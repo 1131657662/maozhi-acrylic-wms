@@ -5,6 +5,12 @@ import { test } from './list-test';
 import { confirmReceipt, e2eDatabase, post, screenshotWidths } from './inventory-helpers';
 import { openDetailMore } from './shipment-ui-helpers';
 import { insertStockCell } from '../../scripts/stock-fixture';
+import { cleanupTrackedR1Owned, r1Owned, trackR1Owned } from './r1-test-cleanup';
+
+// R1 新增用例（D3/10k 确认/10k 更正/F08 仅桶重分配）自建数据 teardown：只清当前用例登记的 owned ids/codes。
+test.afterEach(async () => {
+  await cleanupTrackedR1Owned();
+});
 
 interface Seed {
   product: { id: string; name: string };
@@ -14,6 +20,9 @@ interface Seed {
 }
 
 async function openApp(page: Page) {
+  // 本 spec 每个用例都只操作自己创建的商品/仓库/单据：统一登记 owned 根，afterEach 只清这些自有数据
+  // （既有 4 例与 R1 新 4 例都适用；不触碰共享 DEMO 夹具/其它测试数据）。
+  if (!r1Owned()) trackR1Owned();
   // 先打开工作台，等 Umi 编译完成并挂上 /api 代理再走接口，避免首个请求被 SPA 回退成 HTML。
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '工作台', exact: true })).toBeVisible({ timeout: 120000 });
@@ -26,7 +35,9 @@ async function createProduct(page: Page, name: string) {
     model: '1.5dtex * 38mm',
   });
   expect(response.status()).toBe(200);
-  return (await response.json()).data as { id: string; name: string };
+  const product = (await response.json()).data as { id: string; name: string };
+  r1Owned()?.product(product.id);
+  return product;
 }
 
 async function createBatch(page: Page, productId: string, batchNo: string) {
@@ -42,7 +53,9 @@ async function createBatch(page: Page, productId: string, batchNo: string) {
 async function createWarehouse(page: Page, name: string) {
   const response = await post(page, '/master/warehouses', { name });
   expect(response.status()).toBe(200);
-  return (await response.json()).data as { code: string; name: string };
+  const warehouse = (await response.json()).data as { code: string; name: string };
+  r1Owned()?.warehouse(warehouse.code);
+  return warehouse;
 }
 
 /** 按件重入库并确认：按完全相等的单件重量归组写入实桶（305.5×2、306×1 之类）。 */
@@ -69,6 +82,7 @@ async function seedBuckets(page: Page, weights: number[], grade = '优等品'): 
   });
   expect(created.status()).toBe(200);
   const receiptId = (await created.json()).data.id as string;
+  r1Owned()?.receipt(receiptId);
   const confirmed = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
@@ -96,7 +110,9 @@ async function createPieceOrder(page: Page, seed: Seed, planned: number[]): Prom
     ],
   });
   expect(response.status()).toBe(200);
-  return detailSchema.parse((await response.json()).data);
+  const order = detailSchema.parse((await response.json()).data);
+  r1Owned()?.order(order.id);
+  return order;
 }
 
 async function enterShipment(page: Page) {
@@ -265,6 +281,7 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
     });
     expect(created.status()).toBe(200);
     const order = detailSchema.parse((await created.json()).data);
+    r1Owned()?.order(order.id);
     await page.goto(`/outbound/${order.id}`);
     await enterShipment(page);
     // 只有件重行展开桶选择；包/吨行仍是包数与吨数输入。
@@ -432,6 +449,7 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
 
 test('R1-17/D3 跨批号跨等级实际桶：同件重不同批号/等级独立选择、提交 bucketGroups、逐桶扣减与更正', async ({ page }) => {
   test.setTimeout(240000);
+  trackR1Owned();
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `D3跨批级-${suffix}`);
@@ -456,6 +474,7 @@ test('R1-17/D3 跨批号跨等级实际桶：同件重不同批号/等级独立�
     });
     expect(created.status()).toBe(200);
     const receiptId = (await created.json()).data.id as string;
+    r1Owned()?.receipt(receiptId);
     const confirmed = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -485,6 +504,7 @@ test('R1-17/D3 跨批号跨等级实际桶：同件重不同批号/等级独立�
   });
   expect(created.status()).toBe(200);
   const order = detailSchema.parse((await created.json()).data);
+  r1Owned()?.order(order.id);
   await page.goto(`/outbound/${order.id}`);
   await enterShipment(page);
   const picker = page.getByTestId(`bucket-picker-${order.lines[0]!.id}`);
@@ -640,6 +660,7 @@ test('R1-17/D3 跨批号跨等级实际桶：同件重不同批号/等级独立�
 
 test('R1-17 10,000 桶大表格：分页显示全部、跨页输入保留、提交 bucketGroups 全量身份不截断', async ({ page }) => {
   test.setTimeout(300000);
+  trackR1Owned();
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `万桶分页-${suffix}`);
@@ -680,6 +701,7 @@ test('R1-17 10,000 桶大表格：分页显示全部、跨页输入保留、提�
   });
   expect(created.status()).toBe(200);
   const order = detailSchema.parse((await created.json()).data);
+  r1Owned()?.order(order.id);
   await page.goto(`/outbound/${order.id}`);
   await enterShipment(page);
   const picker = page.getByTestId(`bucket-picker-${order.lines[0]!.id}`);
@@ -752,6 +774,7 @@ test('R1-17 10,000 桶大表格：分页显示全部、跨页输入保留、提�
 
 test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正输入保留、提交全量绝对件数 bucketGroups 不截断', async ({ page }) => {
   test.setTimeout(300000);
+  trackR1Owned();
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const product = await createProduct(page, `万桶更正-${suffix}`);
@@ -791,6 +814,7 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
   });
   expect(created.status(), await created.text()).toBe(200);
   const order = detailSchema.parse((await created.json()).data);
+  r1Owned()?.order(order.id);
   const confirmed = await post(page, `/outbound/${order.id}/shipments`, {
     revision: order.revision,
     digest: order.digest,
@@ -900,6 +924,7 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
 
 test('R1-11/F08 Web 件重更正只提交变化行：仅逐桶重分配（行合计不变）也算变化，未变化行不发且原桶全量列出含 0', async ({ page }) => {
   test.setTimeout(180000);
+  trackR1Owned();
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
   const productA = await createProduct(page, `桶变化行A-${suffix}`);
@@ -916,6 +941,7 @@ test('R1-11/F08 Web 件重更正只提交变化行：仅逐桶重分配（行合
   });
   expect(created.status(), await created.text()).toBe(200);
   const receiptId = (await created.json()).data.id as string;
+  r1Owned()?.receipt(receiptId);
   const confirmed = await post(page, `/inbound/${receiptId}/confirm`, {});
   expect(confirmed.status(), await confirmed.text()).toBe(200);
   const before = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;

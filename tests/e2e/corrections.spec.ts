@@ -5,6 +5,12 @@ import { shanghaiToday } from '@wms/contracts';
 import { e2eDatabase, inventoryCell, post, screenshotWidths } from './inventory-helpers';
 import { confirmedDocument } from './lifecycle-helpers';
 import { openDetailMore } from './shipment-ui-helpers';
+import { cleanupTrackedR1Owned, r1Owned, trackR1Owned } from './r1-test-cleanup';
+
+// R1 新增的 F08 只提交变化行用例自建数据 teardown（只清本用例登记的自有商品/仓库/入库单）。
+test.afterEach(async () => {
+  await cleanupTrackedR1Owned();
+});
 
 function shiftDay(day: string, delta: number) {
   return new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
@@ -290,6 +296,7 @@ test('P3-0c 更正业务日期默认原业务日、可改选、未来禁用且 a
 
 test('R1-11/F08 Web 更正只提交真实变化行：仅改原因不发起空更正；多行混合只发变化行，未变化行不发', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   const db = e2eDatabase();
   const attempts: Array<{ lines: Array<Record<string, unknown>>; reason?: string }> = [];
   try {
@@ -301,13 +308,16 @@ test('R1-11/F08 Web 更正只提交真实变化行：仅改原因不发起空更
         model: '1.5dtex * 38mm',
       });
       expect(response.status()).toBe(200);
-      return (await response.json()).data as { id: string; name: string };
+      const product = (await response.json()).data as { id: string; name: string };
+      r1Owned()?.product(product.id);
+      return product;
     };
     const productA = await makeProduct(`更正变化行A-${suffix}`);
     const productB = await makeProduct(`更正变化行B-${suffix}`);
     const warehouseResponse = await post(page, '/master/warehouses', { name: `更正变化行仓-${suffix}` });
     expect(warehouseResponse.status()).toBe(200);
     const warehouse = (await warehouseResponse.json()).data as { code: string };
+    r1Owned()?.warehouse(warehouse.code);
     const created = await post(page, '/inbound', {
       warehouseCode: warehouse.code,
       supplierCode: 'DEMO-SUPPLIER',
@@ -318,6 +328,7 @@ test('R1-11/F08 Web 更正只提交真实变化行：仅改原因不发起空更
     });
     expect(created.status(), await created.text()).toBe(200);
     const receiptId = (await created.json()).data.id as string;
+    r1Owned()?.receipt(receiptId);
     expect((await post(page, `/inbound/${receiptId}/confirm`, {})).status()).toBe(200);
     const before = (await (await page.request.get(`/api/v1/inbound/${receiptId}`)).json()).data;
     expect(before.lines).toHaveLength(2);

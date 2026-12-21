@@ -83,7 +83,10 @@ test.afterAll(async () => {
 });
 
 test('P24 库存综合搜索：不选货主输入 003/011/014 命中真实商品编码；内部 UUID 不命中；商品编码字段可选项', async ({ page }) => {
-  await page.goto('/stock/query?pageSize=20');
+  // 主套件共享同一测试库：其它 spec 也会创建编码/型号包含 "003" 的合成商品。
+  // 用契约允许的最大页大小（200）取回全部命中，避免仅看默认第 1 页 20 行时把“003 不在首页”误判为搜索失败；
+  // 查询仍是“不选货主 + 综合搜索 003”，不增加货主/精确编码过滤，原有断言全部保留。
+  await page.goto('/stock/query?pageSize=200');
   await expect(page.getByTestId('stock-list')).toBeVisible();
   const filters = page.getByTestId('list-filters');
   const search = filters.getByLabel('综合搜索');

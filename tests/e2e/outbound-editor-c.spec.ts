@@ -5,6 +5,12 @@ import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
 import { test } from './list-test';
 import { post } from './inventory-helpers';
 import { inputShipment, shipmentOrder } from './shipment-ui-helpers';
+import { cleanupTrackedR1Owned, r1Owned, trackR1Owned } from './r1-test-cleanup';
+
+// R1 R02 新用例自建出库计划 teardown（只清本用例登记的自有 order 链；不触碰共享商品/仓库/夹具）。
+test.afterEach(async () => {
+  await cleanupTrackedR1Owned();
+});
 
 /**
  * P15-C：单据备注收进默认折叠的「补充信息」（P15_SPEC §2.1–2.2）；填该区字段前先展开。
@@ -216,7 +222,9 @@ async function leaveEditorKeepingDraft(page: Page, id: string) {
 
 test('R02 旧编辑草稿不静默覆盖他人新柜号：显式差异弹窗只合并所选草稿字段', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   const order = await shipmentOrder(page);
+  r1Owned()?.order(order.id);
   const suffix = randomUUID().slice(0, 6);
   const newContainer = `B-NEW-${suffix}`;
   await page.goto(`/outbound/${order.id}/edit`);
@@ -266,7 +274,9 @@ test('R02 旧编辑草稿不静默覆盖他人新柜号：显式差异弹窗只�
 
 test('R02 同字段冲突默认保持当前，显式勾选才采用草稿值', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   const order = await shipmentOrder(page);
+  r1Owned()?.order(order.id);
   const suffix = randomUUID().slice(0, 6);
   const draftContainer = `A-OLD-${suffix}`;
   const otherContainer = `B-NEW-${suffix}`;
@@ -299,7 +309,9 @@ test('R02 同字段冲突默认保持当前，显式勾选才采用草稿值', a
 
 test('R02 旧版无版本依据草稿不自动恢复，只能放弃且不改单据', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   const order = await shipmentOrder(page);
+  r1Owned()?.order(order.id);
   await page.goto(`/outbound/${order.id}/edit`);
   const legacyValues = {
     vehicleNo: order.vehicleNo,

@@ -1,6 +1,12 @@
 import { masterOption } from './master-search-helpers';
 import { e2eDatabase, loginInventory } from './inventory-helpers';
 import { test, expect, type Page } from '@playwright/test';
+import { cleanupTrackedR1Owned, r1Owned, trackR1Owned } from './r1-test-cleanup';
+
+// R1 R01 新用例的 teardown：响应丢失后服务器实际创建的那张入库单/出库计划只删自有记录。
+test.afterEach(async () => {
+  await cleanupTrackedR1Owned();
+});
 
 /**
  * FL-24：ProFormList 新增/删除行后会重渲染，旧写法在「添加商品」后立刻对第 2 行商品 `fill()`，
@@ -164,6 +170,7 @@ async function fillPlan(page: Page) {
 
 test('R01 入库建单成功但响应丢失：刷新恢复后原样重提沿用原键原正文，只生成一张待确认单', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   await loginInventory(page);
   await fillReceipt(page);
   const attempts: { key: string | undefined; body: string | null }[] = [];
@@ -177,6 +184,7 @@ test('R01 入库建单成功但响应丢失：刷新恢复后原样重提沿用�
       const response = await route.fetch();
       firstStatus = response.status();
       createdId = (await response.json()).data.id;
+      r1Owned()?.receipt(createdId);
       return route.abort('connectionreset');
     }
     return route.continue();
@@ -206,6 +214,7 @@ test('R01 入库建单成功但响应丢失：刷新恢复后原样重提沿用�
 
 test('R01 出库计划建单成功但响应丢失：刷新恢复后原样重提沿用原键原正文，只生成一张待确认单', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   await loginInventory(page);
   await fillPlan(page);
   const attempts: { key: string | undefined; body: string | null }[] = [];
@@ -218,6 +227,7 @@ test('R01 出库计划建单成功但响应丢失：刷新恢复后原样重提�
       const response = await route.fetch();
       firstStatus = response.status();
       createdId = (await response.json()).data.id;
+      r1Owned()?.order(createdId);
       return route.abort('connectionreset');
     }
     return route.continue();
@@ -248,6 +258,7 @@ test('R01 出库计划建单成功但响应丢失：刷新恢复后原样重提�
 
 test('R01 响应丢失后刷新改了备注再提交：仍用原键，服务端拒绝冲突且不新增第二张、输入保留', async ({ page }) => {
   test.setTimeout(120000);
+  trackR1Owned();
   await loginInventory(page);
   await fillReceipt(page);
   const attempts: { key: string | undefined; body: string | null }[] = [];
@@ -258,6 +269,7 @@ test('R01 响应丢失后刷新改了备注再提交：仍用原键，服务端�
     if (attempts.length === 1) {
       const response = await route.fetch();
       createdId = (await response.json()).data.id;
+      r1Owned()?.receipt(createdId);
       return route.abort('connectionreset');
     }
     return route.continue();
