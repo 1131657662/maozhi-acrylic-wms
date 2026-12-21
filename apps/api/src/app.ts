@@ -12,11 +12,16 @@ import { businessRouter } from './routes.ts';
 import { trace, errors, ok } from './middleware/http.ts';
 import { AppError } from './shared/errors.ts';
 import { beginAuditRequest, retainRequestFailure } from './features/audit/http.ts';
-import { jsonBodyLimitBytes } from '@wms/contracts';
+import { jsonBodyLimitBytes, shouldDeferJsonParsing } from '@wms/contracts';
 import { maintenanceRouter } from './features/maintenance/router.ts';
 import { MaintenanceService } from './features/maintenance/service.ts';
 import { messageRouter } from './features/notifications/router.ts';
 import type { PrintRuntime } from './features/print/runtime.ts';
+import {
+  LargeBodyGate,
+  createBucketCommandBodyMiddleware,
+  type LargeBodyGuardPolicy,
+} from './middleware/body-limits.ts';
 
 export const localOrigins = [
   'http://localhost:5174',
@@ -38,8 +43,11 @@ export function createApp(
   maintenance = new MaintenanceService(db, undefined),
   wechat: WechatRuntime | null = wechatRuntimeFromEnv(),
   printRuntime?: PrintRuntime,
+  largeBodyPolicy: Partial<LargeBodyGuardPolicy> = {},
 ): express.Express {
   const app = express();
+  const largeBodyGate = new LargeBodyGate(largeBodyPolicy);
+  app.locals.largeBodyGate = largeBodyGate;
   app.disable('x-powered-by');
   app.use(
     trace,
@@ -48,6 +56,12 @@ export function createApp(
     cors({ origin: origins, credentials: true }),
     (req, res, next) => {
       // R1-14：按端点显式白名单归类上限（单一事实源，未知路由保持 normal，不全局放大）。
+      // R1-ER-02：bucketCommand 192MiB 延迟到 businessRouter 认证/渠道/角色校验后解析；
+      // 其他路由（normal/plan/inbound/workList/bulk/exports/stockPeek）保持此前的解析位置与上限。
+      if (shouldDeferJsonParsing(req.method, req.path)) {
+        next();
+        return;
+      }
       express.json({ limit: jsonBodyLimitBytes(req.method, req.path) })(req, res, next);
     },
     cookieParser(),
@@ -64,7 +78,8 @@ export function createApp(
   app.use('/api/v1/miniapp', miniappRouter(db, wechat));
   app.use('/api/v1/messages', messageRouter(db, origins));
   app.use('/api/v1/maintenance', maintenanceRouter(db, origins, maintenance));
-  app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled, printRuntime));
+  const bucketCommandBody = createBucketCommandBodyMiddleware(origins, largeBodyGate);
+  app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled, printRuntime, bucketCommandBody));
   app.use(() => {
     throw new AppError('NOT_FOUND', '接口不存在', 404);
   });

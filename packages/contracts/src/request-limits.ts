@@ -20,6 +20,46 @@ export type JsonBodyLimitClass = keyof typeof JSON_BODY_BYTES;
 export const PAYLOAD_TOO_LARGE_MESSAGE =
   '本次提交内容过大，未提交；已填写的内容仍在，请适当精简后重试。';
 
+/**
+ * R1-ER-02 大请求保护：仅 bucketCommand 类延迟到认证/渠道/角色校验之后解析（保持 192MiB 上限不变）；
+ * 声明字节数超过阈值的 bucketCommand 进入并发闸门：同一进程至多 1 个在解析/持有，最多排队 1 个，
+ * 队列已满或等待超时明确 429 RATE_LIMITED（未执行、可稍后重试）。未知长度（chunked/无 Content-Length）
+ * 按潜在大请求纳入闸门，不能用分块传输绕过。
+ */
+export const BUCKET_COMMAND_GUARD = {
+  largeBodyThresholdBytes: 64 * 1024,
+  maxConcurrentLarge: 1,
+  maxQueuedLarge: 1,
+  queueTimeoutMs: 10_000,
+  retryAfterSeconds: 2,
+} as const;
+export const LARGE_BODY_BUSY_MESSAGE =
+  '当前正在处理其他大体积提交，本次提交未执行，请稍后重试。';
+
+/** bucketCommand（确认/发货、入库/出库数量更正）解析必须延迟到业务路由认证与渠道校验之后。 */
+export function shouldDeferJsonParsing(method: string, path: string): boolean {
+  return jsonBodyLimitClass(method, path) === 'bucketCommand';
+}
+
+/** 仅数量更正（入库/出库）在解析前额外要求管理员角色；确认/发货对已登录 Web 仓管员/管理员开放。 */
+export function isBucketCorrectionCommand(method: string, path: string): boolean {
+  if (method.toUpperCase() !== 'POST' || jsonBodyLimitClass(method, path) !== 'bucketCommand') return false;
+  return /^\/(?:inbound|outbound)\/[^/]+\/corrections$/.test(normalizedPath(path));
+}
+
+/** 声明长度缺失（chunked）或超过阈值均按大请求处理；长度解析失败也 fail-safe 纳入闸门。 */
+export function isLargeBucketCommandBody(
+  contentLength: string | undefined,
+  transferEncoding?: string | undefined,
+  thresholdBytes: number = BUCKET_COMMAND_GUARD.largeBodyThresholdBytes,
+): boolean {
+  if (transferEncoding) return true;
+  if (contentLength == null || contentLength === '') return true;
+  const declared = Number(contentLength);
+  if (!Number.isFinite(declared) || declared < 0) return true;
+  return declared > thresholdBytes;
+}
+
 function normalizedPath(path: string): string {
   let result = path.split('?')[0] ?? '';
   if (result === '/api/v1') result = '/';

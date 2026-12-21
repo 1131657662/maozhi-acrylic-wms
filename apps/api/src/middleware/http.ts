@@ -134,6 +134,8 @@ export function publicErrorMessage(code: string, message: string, data?: unknown
 }
 
 export const errors: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  // 认证/授权/闸门等在解析前拒绝时，丢弃未读请求体（不缓冲不解析），让客户端能可靠收到 401/403/429/413。
+  if (!_req.complete) _req.resume();
   const known = error instanceof AppError;
   const invalid = error instanceof ZodError || (error instanceof SyntaxError && 'body' in error);
   const tooLarge = typeof error === 'object' && error !== null && 'type' in error && error.type === 'entity.too.large';
