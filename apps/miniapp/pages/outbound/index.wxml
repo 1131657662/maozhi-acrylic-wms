@@ -1,4 +1,5 @@
 <view class="page outbound-page">
+  <!-- ① 整行搜索（原绑定/属性/防抖/提交/清除行为不变） -->
   <view class="search-box outbound-search">
     <van-search
       value="{{searchText}}"
@@ -11,40 +12,54 @@
     />
   </view>
 
-  <view class="tabs outbound-tabs">
+  <!-- ② 阶段轨：计数在上、标签在下，四等分统计筛选 Tab，吸顶 48px（每项 47px 可点） -->
+  <view class="stage-rail">
     <view
       wx:for="{{taskTabs}}"
       wx:key="value"
-      class="tab {{activeTask === item.value ? 'is-active' : ''}}"
+      class="stage-tab {{activeTask === item.value ? 'is-active' : ''}}"
       data-value="{{item.value}}"
       bindtap="selectTask"
     >
-      <text>{{item.label}}</text>
-      <text class="tab-count">{{countsReady ? item.count : '—'}}</text>
+      <text class="stage-count">{{countsReady ? item.count : '—'}}</text>
+      <text class="stage-label">{{item.label}}</text>
+      <view wx:if="{{activeTask === item.value}}" class="stage-indicator"></view>
     </view>
   </view>
 
+  <!-- ③ 列表头：发货计划 N 张 · 按车次 ｜ 筛选入口（打开原完整筛选弹层） -->
   <view class="list-head">
-    <view class="list-head-title">
-      <text>发货计划</text>
-      <text class="list-head-count">{{total}} 张</text>
+    <view class="list-head-left">
+      <text class="list-head-title">发货计划</text>
+      <text class="list-head-total">{{total}} 张</text>
+      <text class="list-head-hint">· 按车次</text>
     </view>
-    <view class="filter-trigger" bindtap="openFilters">
-      <text class="filter-trigger-text ellipsis">{{warehouseFilterLabel}}</text>
-      <text wx:if="{{filterCount > 0}}" class="filter-count">{{filterCount}}</text>
+    <view class="filter-entry {{filterCount > 0 ? 'is-active' : ''}}" bindtap="openFilters">
+      <view wx:if="{{filterCount > 0}}" class="filter-entry-dot"></view>
+      <text class="filter-entry-text">{{filterEntryText}}</text>
+      <text wx:if="{{filterCount > 0}}" class="filter-entry-badge">{{filterCount}}</text>
       <view class="chevron-down"></view>
     </view>
   </view>
 
+  <!-- ④ 生效条件摘要带：仅 filterCount>0 渲染（0 条件无节点、不占高），chips 只读非交互，清除=resetFilters -->
+  <view wx:if="{{filterCount > 0}}" class="filter-bar">
+    <scroll-view class="filter-chips" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="filter-chips-inner">
+        <text wx:for="{{filterChips}}" wx:key="key" class="filter-chip">{{item.text}}</text>
+      </view>
+    </scroll-view>
+    <view class="filter-clear" bindtap="resetFilters">清除</view>
+  </view>
+
+  <!-- ⑤ 状态互斥链（沿用现有语义/文案/类）；条件带位于其上，空/错/加载态仍可见可清除 -->
   <view wx:if="{{loading && itemCount === 0}}" class="state-box">
     <view class="loading-row"><van-loading size="24px" /><text>正在加载发货计划</text></view>
   </view>
-
   <view wx:elif="{{error && itemCount === 0}}" class="card state-card">
     <view class="error-box">{{error}}</view>
     <view class="btn-outline state-action" bindtap="retry">重试</view>
   </view>
-
   <view wx:elif="{{!loading && itemCount === 0}}" class="empty-wrap">
     <van-empty description="没有符合条件的发货计划" />
     <view wx:if="{{searchText || filterCount > 0 || activeTask !== 'all'}}" class="btn-link empty-reset" bindtap="clearAllFilters">清除筛选</view>
@@ -57,78 +72,109 @@
     </view>
     <view wx:if="{{workListWarning}}" class="inline-tip">部分单据的登记进度暂不可读，下拉可刷新重试。</view>
 
+    <!-- ⑥ 车次卡：车头（不可点） → 收货方子组 → 订单体；内层订单循环别名 item 保留原 metrics 绑定 -->
     <view
-      wx:for="{{cards}}"
-      wx:key="id"
-      class="card order-card"
-      data-id="{{item.id}}"
-      bindtap="openOrder"
+      wx:for="{{vehicleGroups}}"
+      wx:for-item="group"
+      wx:for-index="gIndex"
+      wx:key="key"
+      class="vehicle-card {{group.isMulti ? 'is-multi' : ''}}"
     >
-      <view class="order-top">
-        <text class="plate-title order-plate ellipsis">{{item.vehicleNo}}</text>
-        <view class="order-status-col">
-          <view class="order-status-line">
-            <text class="status-pill status-pill-{{item.statusPillTone}}">{{item.statusLabel}}</text>
-            <text wx:if="{{item.taskTagText}}" class="task-tag task-tag-{{item.taskTagTone}}">{{item.taskTagText}}</text>
-          </view>
+      <view class="vehicle-head">
+        <view class="vehicle-top">
+          <text class="vehicle-plate">{{group.vehicleNo}}</text>
+          <text wx:if="{{group.chipText}}" class="vehicle-chip">{{group.chipText}}</text>
         </view>
+        <view wx:if="{{group.showSharedLine}}" class="vehicle-shared">{{group.sharedLine}}</view>
       </view>
 
-      <view class="order-receiver-row">
-        <view class="order-receiver-main">
-          <text class="order-key">收货方</text>
-          <text class="order-receiver ellipsis">{{item.customerName}}</text>
-        </view>
-        <view class="order-receiver-meta">
-          <text wx:if="{{item.sameVehicleText}}" class="same-vehicle">{{item.sameVehicleText}}</text>
-          <text wx:if="{{item.sameVehicleText && item.lineCountText}}" class="order-meta-sep">·</text>
-          <text wx:if="{{item.lineCountText}}" class="order-line-count">{{item.lineCountText}}</text>
-        </view>
-      </view>
+      <view wx:for="{{group.receivers}}" wx:for-item="rcv" wx:for-index="rIndex" wx:key="key" class="recv-group">
+        <view
+          wx:for="{{rcv.orders}}"
+          wx:for-item="item"
+          wx:for-index="oIndex"
+          wx:key="id"
+          class="order-card"
+          data-id="{{item.id}}"
+          bindtap="openOrder"
+        >
+          <!-- 行1：收货方（子组首行一次；同车同收货方续行显示中性「同收货方」）+ 业务状态胶囊 + 任务标记 -->
+          <view class="order-ident">
+            <text wx:if="{{oIndex === 0}}" class="order-recv-name">{{rcv.customerName}}</text>
+            <text wx:else class="order-recv-cont">同收货方</text>
+            <view class="order-marks">
+              <text class="order-biz status-pill status-pill-{{item.statusPillTone}}">{{item.statusLabel}}</text>
+              <view wx:if="{{item.taskState === 'working'}}" class="order-task is-working">
+                <text class="task-prefix">作业</text><view class="task-dot"></view><text class="task-word">{{item.taskStateLabel}}</text>
+              </view>
+              <view wx:elif="{{item.taskState === 'pending'}}" class="order-task is-pending">
+                <text class="task-prefix">作业</text><view class="task-ring"></view><text class="task-word">{{item.taskStateLabel}}</text>
+              </view>
+              <view wx:elif="{{item.taskState === 'confirmed'}}" class="order-task is-confirmed">
+                <text class="task-prefix">作业</text><view class="task-check"></view><text class="task-word">{{item.taskStateLabel}}</text>
+              </view>
+              <text wx:elif="{{item.taskStateLabel}}" class="order-task-other">{{item.taskStateLabel}}</text>
+            </view>
+          </view>
 
-      <view class="order-plan-row">
-        <view class="order-plan-main">
-          <text class="order-key">计划</text>
-          <text class="order-plan ellipsis">{{item.metrics.plan.displayText}}</text>
-        </view>
-        <view class="order-more-toggle" data-id="{{item.id}}" catchtap="toggleQuantities">
-          <text>{{item.expanded ? '收起明细' : '数量明细'}}</text>
-          <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
-        </view>
-      </view>
+          <!-- 行2：A 式计划量双列右对齐大数字（只读切片，保留四位小数原文） -->
+          <view class="order-plan-row">
+            <text class="order-plan-label">计划量</text>
+            <view wx:if="{{item.planView.available}}" class="order-plan-cols">
+              <view class="order-plan-col order-plan-col--packages">
+                <text class="order-plan-num">{{item.planView.packagesNumberText}}</text><text class="order-plan-unit">{{item.planView.packagesUnit}}</text>
+              </view>
+              <view class="order-plan-sep"></view>
+              <view class="order-plan-col order-plan-col--weight">
+                <text class="order-plan-num">{{item.planView.weightNumberText}}</text><text class="order-plan-unit">{{item.planView.weightUnit}}</text>
+              </view>
+            </view>
+            <text wx:else class="order-plan-fallback">{{item.planView.fallbackText}}</text>
+          </view>
 
-      <view class="order-foot">
-        <view class="order-foot-left">
-          <text class="order-owner ellipsis">{{item.ownerName}}</text>
-          <text class="order-sep">·</text>
-          <text class="order-warehouse ellipsis">{{item.warehouseName}}</text>
-        </view>
-        <text class="order-no">{{item.orderNo}}</text>
-      </view>
+          <!-- 条件行：仅同车货主/仓库不一致（车头未上提共享行）时各订单体自显 -->
+          <view wx:if="{{item.showOwnAux}}" class="order-own-aux">{{item.ownerName}} · {{item.warehouseName}}</view>
 
-      <view wx:if="{{item.expanded}}" class="order-metrics">
-        <view class="metric-grid order-metric-grid">
-          <view class="metric">
-            <view class="metric-label">计划量</view>
-            <view class="metric-value">{{item.metrics.plan.displayText}}</view>
+          <!-- 行3：底行 44px：单号/行数独立展示 + 数量明细独立 44px 控件（catchtap 不触发整卡跳转） -->
+          <view class="order-foot">
+            <view class="order-foot-info">
+              <text class="order-no">{{item.orderNo}}</text>
+              <text wx:if="{{item.lineCountText}}" class="order-lines">{{item.lineCountText}}</text>
+            </view>
+            <view class="order-more" data-id="{{item.id}}" catchtap="toggleQuantities">
+              <text>{{item.expanded ? '收起明细' : '数量明细'}}</text>
+              <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
+            </view>
           </view>
-          <view class="metric">
-            <view class="metric-label">已登记作业量</view>
-            <view class="metric-value">{{item.metrics.registered.displayText}}</view>
-          </view>
-          <view class="metric">
-            <view class="metric-label">尚未确认量</view>
-            <view class="metric-value">{{item.metrics.unconfirmed.displayText}}</view>
-          </view>
-          <view class="metric">
-            <view class="metric-label">{{item.metrics.actual.label}}</view>
-            <view class="metric-value">{{item.metrics.actual.displayText}}</view>
+
+          <!-- 展开区：沿用原四指标 + 动态 actual.label + 估算数量，不编造待确认值 -->
+          <view wx:if="{{item.expanded}}" class="order-metrics">
+            <view class="metric-grid order-metric-grid">
+              <view class="metric">
+                <view class="metric-label">计划量</view>
+                <view class="metric-value">{{item.metrics.plan.displayText}}</view>
+              </view>
+              <view class="metric">
+                <view class="metric-label">已登记作业量</view>
+                <view class="metric-value">{{item.metrics.registered.displayText}}</view>
+              </view>
+              <view class="metric">
+                <view class="metric-label">尚未确认量</view>
+                <view class="metric-value">{{item.metrics.unconfirmed.displayText}}</view>
+              </view>
+              <view class="metric">
+                <view class="metric-label">{{item.metrics.actual.label}}</view>
+                <view class="metric-value">{{item.metrics.actual.displayText}}</view>
+              </view>
+            </view>
+            <view class="order-estimate">估算数量：{{item.metrics.estimateText}}</view>
           </view>
         </view>
-        <view class="order-estimate">估算数量：{{item.metrics.estimateText}}</view>
       </view>
     </view>
 
+    <!-- ⑦ 分页区：hasMore 时仅显示已加载进度 + 加载更多；到齐后才显示列表尾 -->
+    <view wx:if="{{hasMore && itemCount > 0}}" class="load-progress">已加载 {{itemCount}} / 共 {{total}} 张</view>
     <view wx:if="{{loadingMore}}" class="loading-row">
       <van-loading size="22px" /><text>正在加载更多…</text>
     </view>

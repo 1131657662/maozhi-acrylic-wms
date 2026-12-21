@@ -1,12 +1,16 @@
+/* 发货页 C+A 混合正式原型（P13-WX 视觉方向 C+A）：仅页面作用域，不改 app.wxss/app.json。 */
+
 .outbound-page {
   padding: 0;
   padding-bottom: calc(16px + constant(safe-area-inset-bottom));
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
+/* ============================== ① 整行搜索带（不吸顶） ============================== */
+
 .outbound-search {
   margin: 0;
-  padding: 8px 14px 7px;
+  padding: 8px var(--space-page) 6px;
   border-radius: 0;
   background: var(--color-surface);
 }
@@ -15,70 +19,160 @@
   background-color: var(--color-bg);
 }
 
-.outbound-tabs {
-  padding: 0 4px;
+/* ============================== ② 阶段轨（吸顶统计筛选） ============================== */
+
+.stage-rail {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: var(--control-height-lg);
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
 }
+
+.stage-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 47px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.stage-count {
+  display: block;
+  font-size: var(--font-subtitle);
+  line-height: 20px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-label {
+  display: block;
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+}
+
+.stage-tab.is-active {
+  color: var(--color-primary-dark);
+}
+
+.stage-tab.is-active .stage-label {
+  font-weight: var(--weight-bold);
+}
+
+.stage-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 0 0;
+  background: var(--color-primary);
+}
+
+/* ============================== ③ 列表头 + 筛选入口 ============================== */
 
 .list-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  box-sizing: border-box;
   min-height: 44px;
-  padding: 2px 14px 0;
+  padding: 0 var(--space-page);
+  background: var(--color-bg);
 }
 
-.list-head-title {
+.list-head-left {
   display: flex;
   align-items: baseline;
   gap: 5px;
-  font-size: 16px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.list-head-title {
+  font-size: var(--font-subtitle);
   line-height: 23px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--color-text);
 }
 
-.list-head-count {
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--color-text-muted);
+.list-head-total {
+  font-size: var(--font-desc);
+  line-height: 20px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-.filter-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: 0;
-  max-width: 58%;
-  min-height: 44px;
-  padding-left: 6px;
-  color: var(--color-primary);
-  font-size: 12px;
-  font-weight: 600;
+.list-head-hint {
+  font-size: var(--font-small);
   line-height: 18px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
 }
 
-.filter-trigger-text {
+.filter-entry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 44px;
+  max-width: 48%;
+  min-height: 44px;
+  justify-content: flex-end;
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+}
+
+.filter-entry-text {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.filter-count {
+.filter-entry.is-active .filter-entry-text {
+  border-bottom: 1px solid var(--color-primary);
+  padding-bottom: 1px;
+}
+
+.filter-entry-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.filter-entry-badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  box-sizing: border-box;
-  border-radius: 9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
   background: var(--color-primary);
   color: var(--color-on-color);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 17px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
 }
 
 .chevron-down {
@@ -91,162 +185,401 @@
   flex-shrink: 0;
 }
 
-.order-card {
-  margin: 0 14px 9px;
-  padding: 6px 13px 5px;
-  border-radius: 9px;
-}
+/* ============================== ④ 生效条件摘要带（仅 filterCount>0） ============================== */
 
-.order-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.order-plate {
-  flex: 1;
-  min-width: 0;
-  padding-top: 1px;
-  font-size: 18px;
-  line-height: 24px;
-}
-
-.order-status-col {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  min-height: 24px;
-  flex-shrink: 0;
-}
-
-.order-status-line {
+.filter-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 44px;
+  margin: 0 var(--space-page) 8px;
+  background: var(--color-bg);
 }
 
-.task-tag {
+.filter-chips {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  white-space: nowrap;
+}
+
+.filter-chips-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+}
+
+.filter-chip {
+  flex: none;
+  display: inline-block;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: var(--font-small);
+  line-height: 28px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.filter-clear {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* ============================== ⑤ 车次卡：车头 → 收货方子组 → 订单体 ============================== */
+
+.vehicle-card {
+  margin: 0 var(--space-page) var(--space-card);
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.vehicle-head {
+  padding: 8px 12px 6px;
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+}
+
+.vehicle-card.is-multi .vehicle-head {
+  background: var(--color-primary-soft);
+  border-bottom-color: var(--color-border);
+}
+
+.vehicle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 27px;
+}
+
+.vehicle-plate {
+  font-size: var(--font-display);
+  line-height: 27px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vehicle-chip {
+  flex: none;
   display: inline-flex;
   align-items: center;
   height: 22px;
-  padding: 0 5px;
+  padding: 0 8px;
   box-sizing: border-box;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font-size: var(--font-small);
+  line-height: 20px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.vehicle-shared {
+  margin-top: 2px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.recv-group + .recv-group,
+.order-card + .order-card {
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.order-card {
+  position: relative;
+  box-sizing: border-box;
+  padding: 8px 12px 0;
+  background: var(--color-surface);
+}
+
+.order-card:active {
+  background: var(--color-bg);
+}
+
+/* 行1：收货方子组标题 + 业务状态胶囊 + 任务标记 */
+.order-ident {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 24px;
+}
+
+.order-recv-name {
+  font-size: var(--font-title);
+  line-height: 24px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.order-recv-cont {
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-marks {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 业务状态胶囊：复用 app.wxss .status-pill/.status-pill-*，页面仅把字号提升至 12px */
+.outbound-page .order-biz.status-pill {
+  font-size: var(--font-small);
+}
+
+.order-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  font-size: var(--font-small);
   line-height: 22px;
   white-space: nowrap;
 }
 
-.task-tag-success {
+.task-prefix {
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-task.is-pending {
+  color: var(--color-text-secondary);
+}
+
+.order-task.is-pending .task-word {
+  font-weight: var(--weight-semibold);
+}
+
+.order-task.is-working {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
   background: var(--color-success-soft);
   color: var(--color-success);
 }
 
-.task-tag-neutral {
-  background: var(--color-info-soft);
+.order-task.is-working .task-prefix {
   color: var(--color-text-secondary);
 }
 
-.same-vehicle {
-  font-size: 12px;
-  line-height: 17px;
+.order-task.is-working .task-word {
+  font-weight: var(--weight-bold);
+}
+
+.order-task.is-confirmed {
   color: var(--color-primary-dark);
+}
+
+.order-task.is-confirmed .task-word {
+  font-weight: var(--weight-semibold);
+}
+
+.order-task-other {
+  font-size: var(--font-small);
+  line-height: 22px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
-.order-receiver-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+.task-ring {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--color-text-secondary);
+  border-radius: 50%;
+  box-sizing: border-box;
 }
 
-.order-meta-sep {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 17px;
+.task-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-success);
 }
 
-.order-receiver-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 0;
+.task-check {
+  flex: none;
+  width: 8px;
+  height: 4px;
+  box-sizing: border-box;
+  border-left: 1.5px solid var(--color-primary-dark);
+  border-bottom: 1.5px solid var(--color-primary-dark);
+  transform: rotate(-45deg) translateY(-1px);
 }
 
-.order-receiver-main {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-
-.order-key {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
-.order-receiver {
-  font-size: 16px;
-  line-height: 21px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.order-line-count {
-  flex-shrink: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
+/* 行2：A 式计划量双列右对齐大数字 + 小灰单位 */
 .order-plan-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
-  min-height: 44px;
+  gap: 8px;
+  min-height: 32px;
+  margin-top: 2px;
 }
 
-.order-plan-main {
+.order-plan-label {
+  flex: none;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.order-plan-cols {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  flex: 1;
+  justify-content: flex-end;
   min-width: 0;
+  white-space: nowrap;
 }
 
-.order-plan {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
+.order-plan-col {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.order-plan-col--packages {
+  min-width: 68px;
+}
+
+.order-plan-col--weight {
+  min-width: 112px;
+}
+
+.order-plan-num {
+  font-size: var(--font-kpi);
+  line-height: 28px;
+  font-weight: var(--weight-bold);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
-.order-more-toggle {
+.order-plan-unit {
+  margin-left: 2px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-plan-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  margin: 0 8px;
+  background: var(--color-border);
+}
+
+.order-plan-fallback {
+  font-size: var(--font-body);
+  line-height: 28px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+/* 条件行：仅同车货主/仓库不一致时各订单体自显 */
+.order-own-aux {
+  margin-top: 2px;
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* 行3：底行 44px，单号/行数独立左列 + 数量明细独立控件 */
+.order-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
   min-height: 44px;
+  padding: 2px 0;
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.order-foot-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.order-no {
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.order-lines {
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.order-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
   min-width: 64px;
-  padding-left: 6px;
+  height: 44px;
+  padding-left: 4px;
   box-sizing: border-box;
   color: var(--color-primary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-desc);
   line-height: 18px;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .chevron {
@@ -264,51 +597,12 @@
   transform: rotate(-135deg);
 }
 
-.order-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 3px;
-  border-top: 1px solid var(--color-border-soft);
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--color-text-muted);
-}
-
-.order-foot-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.order-owner {
-  color: var(--color-text-secondary);
-  font-weight: 500;
-}
-
-.order-warehouse {
-  color: var(--color-text-muted);
-}
-
-.order-sep {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-}
-
-.order-no {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
+/* 展开区：沿用四指标网格，补底部内边距与次级字号 */
 .order-metrics {
   margin-top: 7px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border-soft);
+  padding-bottom: 8px;
+  border-top: var(--border-width) solid var(--color-border-soft);
 }
 
 .order-metric-grid {
@@ -328,17 +622,24 @@
 
 .order-estimate {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--font-small);
   line-height: 16px;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }
 
-.inline-loading {
-  margin: 0 14px 6px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--color-text-muted);
+/* ============================== ⑥ 分页进度 / 列表尾 / 状态提示 ============================== */
+
+.load-progress {
+  padding: 8px var(--space-page) 2px;
   text-align: center;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.outbound-page .list-end {
+  color: var(--color-text-secondary);
 }
 
 .inline-error {
@@ -346,12 +647,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 14px 8px;
+  margin: 0 var(--space-page) 8px;
   padding: 8px 10px;
   border-radius: 7px;
   background: var(--color-danger-soft);
   color: var(--color-danger);
-  font-size: 12px;
+  font-size: var(--font-small);
   line-height: 18px;
 }
 
@@ -366,16 +667,16 @@
   display: flex;
   align-items: center;
   padding: 0 6px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .inline-tip {
-  margin: 0 14px 8px;
+  margin: 0 var(--space-page) 8px;
   padding: 6px 9px;
   border-radius: 6px;
   background: var(--color-warning-soft);
   color: var(--color-warning);
-  font-size: 12px;
+  font-size: var(--font-small);
   line-height: 18px;
 }
 
@@ -389,7 +690,7 @@
 }
 
 .empty-wrap {
-  padding: 12px 14px 0;
+  padding: 12px var(--space-page) 0;
 }
 
 .empty-reset {
@@ -398,15 +699,16 @@
 
 .load-more,
 .list-end {
-  padding-left: 14px;
-  padding-right: 14px;
+  padding-left: var(--space-page);
+  padding-right: var(--space-page);
 }
 
 .load-more-btn {
   width: 100%;
 }
 
-/* 筛选面板 */
+/* ============================== 筛选面板（原样保留） ============================== */
+
 .filter-popup {
   background: var(--color-surface);
   border-radius: 14px 14px 0 0;
@@ -432,7 +734,7 @@
 .filter-title {
   font-size: 18px;
   line-height: 25px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--color-text);
 }
 
@@ -502,7 +804,7 @@
 
 .filter-note {
   padding: 7px 16px 2px;
-  font-size: 12px;
+  font-size: var(--font-small);
   line-height: 18px;
   color: var(--color-text-muted);
 }
@@ -517,15 +819,4 @@
 
 .filter-actions .btn-grow {
   flex: 1;
-}
-
-@media (max-width: 340px) {
-  .order-foot {
-    gap: 6px;
-    font-size: 11px;
-  }
-
-  .order-no {
-    font-size: 11px;
-  }
 }
