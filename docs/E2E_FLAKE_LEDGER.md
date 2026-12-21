@@ -731,3 +731,33 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **约束（必须遵守）**：不关闭 FL-09/FL-20（保持 OPEN）；不放宽/不删除 50ms 阈值或断言、不加 retry/fixme/skip、不写“全绿/第二次 L3 通过”；t61 任务记录保持 failed（功能修复 `4bc32b56` 已落盘，仅性能 3 项按本次批准作第二次 L3 例外）；第二次完整 L3 若出现任何其他失败（含其他性能/环境/产品/测试/共享状态/目录套件），仍按治理停下/分类，不以此例外覆盖；目录套件与主套件分别执行/记录/判定；不授权 merge/push/预览/业务库迁移/发布，L3 通过也不自动授权合并。
 - **第二次完整 L3（t66）**：待 verifier 在含 R1-30/t65 收口 docs 的最终 HEAD 上执行；本轮本段不预写结果；执行后只在 `.local` 原始记录/报告与台账回填实际数字，不修改本节第一次原始数字、不关闭 FL。
 - 既有其他 FL/历史行全部保留；本批 L3-R2 未新增 FL 编号，功能/测试/清理失败经 t62/t63/t64 关闭不改写既有 FL 状态。
+## R1 第二次/第三次完整 L3 与 F66-1 收口段（2026-12-22，t66/t70；保留既有行，FL-09/FL-20 保持 OPEN）
+
+> 本节只追加第二次完整 L3 原始失败、F66-1 测试竞态修复与第三次 L3 用户授权；既有 FL-09/FL-20 历史行与状态全部保留，不覆盖/不改写、不关闭。第二次 L3 **未通过**；第三次 L3（t71）待执行，本节不预写结果、不写通过/全绿/关闭/合并/发布。原始报告 `.local/review-rectification/r1-l3-r2-report.md`、台账 `r1-l3-r2-ledger.md`、结果 `R1-L3-R2-RESULT-2026-12-22.md`、第三次授权 `R1-THIRD-L3-AUTHORIZATION-2026-12-22.md`；证据 `.local/evidence/review-rectification/r1/l3-r2/`（不覆盖第一次 `l3/`）。
+
+### 1. R1 第二次完整 L3（t66，最终 HEAD `785c745c`/代码 `4bc32b56`；用户预授权 + 仅第二次 FL-09/FL-20 例外）——未通过
+
+| 范围 | 命令/环境 | 结果 | 证据 |
+|---|---|---|---|
+| 完整单测 | `npm run test`（全量 API/小程序/脚本；一次） | **exit=0；tests 1306 / pass 1306 / fail 0 / cancelled 0 / skipped 0 / todo 0 / flaky 0**；≈5965.2s（99m25s）；首次 10 单测失败全部关闭 | `.local/evidence/review-rectification/r1/l3-r2/run2-full-api-test.log`、`run2-full-api-test-summary.txt` |
+| E2E 主套件 | `npm run test:e2e` 主套件（独立临时 MySQL/4313/5176；workers=1、retries=0） | **exit=1；passed 781 / failed 2 / total 783 / skipped 0 / flaky 0**；≈5552.0s；2 失败附件/日志保留 | `run2-e2e-suites/main.log`、`run2-main-report.json`、`run2-e2e-main-artifacts/`、`run2-list-column-fixing-error.txt`、`run2-isolate-list-column-fixing.log` |
+| E2E 目录套件 | runner → Playwright 目录套件（独立临时库/4312/5175；workers=1、retries=0） | **exit=0；passed 39 / failed 0 / total 39 / skipped 0 / flaky 0**；≈781.6s；主失败未短路目录 | `run2-e2e-suites/catalog.log`、`catalog.json`、`run2-e2e-catalog-test-results/` |
+| 整体 L3 | 完整 `npm run test` + 完整 `npm run test:e2e` | **NOT PASS**（整体 exit=1；单测 1306/1306 pass；E2E 主 2 fail，其中 F66-1 不属批准例外、F66-2 属第二次批准例外；目录 39/39 pass） | `run2-full-api-test.log`、`run2-full-e2e.log`、`run2-e2e-suites/summary.json` |
+
+- **F66-1（非批准例外，导致第二次 L3 未通过）**：`tests/e2e/list-column-fixing.spec.ts:56` 30s timeout；line 69 点击 `.anticon-vertical-align-bottom` 元素 not stable→not visible，最终弹层仍开。原始证据 `.local/review-rectification/l3-r3/fix-e/original-trace.zip`、`original-error-context.md`、`original-test-failed-1.png`。冻结后单例隔离 `--workers=1 --retries=0` 1 passed（10.5s）仅用于分类，不改第二次 L3 结果/不视为重试碰绿。
+- **F66-2（第二次批准例外内，不关闭/不写全绿）**：`tests/e2e/list-ux-a-resize.spec.ts:50` inbound longtask **55ms**（FL-09 同族）；属用户 R1-29 仅第二次批准的 FL-09/FL-20 例外（第二次原始数字），FL-09 保持 OPEN、不关闭、不写通过/全绿；本次 b6i4 inbound/outbound 均通过。第二次 FL 例外不扩展到第三次（见 §3）。
+- 第二次 L3 未通过后未自行开始第三次；根因排查/修复/验证/评审由用户另行授权（t67/t68/t69）。
+
+### 2. F66-1 根因、修复与状态（t67 `ff8ccee0`，t68 PASS、t69 pass）
+
+- **归类：测试竞态/时序（非产品缺陷）**。原始 run2 trace 显示 gear click 后列设置 Popover 仍 `ant-zoom-big-appear-start/-active`；测试立即 hover 入库单号行并在入场缩放期间 click `.anticon-vertical-align-bottom`；ProTable 钉选图标仅 `.ant-tree-treenode:hover` 时 `display:block`，zoom-big 缩放位移结束后固定指针脱离行→hover 消失→图标隐藏→click `not stable`→`not visible` 持续至 30s；弹层仍打开。
+- **修复 `ff8ccee0`**（父 `785c745c`；仅 `tests/e2e/column-helpers.ts` + `tests/e2e/list-column-fixing.spec.ts` 2 文件 +20/−2；无产品/迁移/docs/P13/Playwright 配置改动）：`column-helpers.ts` 新增 `waitForColumnSettingsSettled(page)`（popover 含 tree 可见 → `ant-zoom-big-appear` 类移除 → `getAnimations({subtree:true})` 全部 `finished`，cancel catch；无 `waitForTimeout`/固定 sleep/retry/fixme/skip/force/阈值放宽）；失败用例 gear click 后与 `pin()` 入口调用，`reorderColumn` gear click 后调用；仅移除一空行保持原失败用例 `:56`；列序/右侧固定/滚动/视图持久化/重置/XLSX 导出一致断言（13 字段 differences=0）保留。
+- **复现/验证（同机 workers=1、retries=0、fresh 临时库/端口）**：原始完整 L3 **0/1**（30s timeout）；冻结后单例 1/1 pass（历史）；修复前空闲 repeat5 **5/5 pass**、完整 spec **3/3 pass**（合计 9/9 未复现；未凭空闲隔离关闭，依据原始 trace 机制+修复后验证，R69-L3 证据边界保留）；修复后实现方 repeat5 5/5、完整 spec 3/3、reorderColumn 1/1、preflight/build exit0；**t68 独立**：`:56 --repeat-each=5` **5/5 pass（1.4m；10.8/10.3/10.3/10.3/10.4s）**、完整 spec **3/3 pass（1.2m；:56 10.8s、1440 16.6s、1280 17.9s、B1B2_SCREEN_XLSX comparedCells=13 differences=0）**；t69 评审 pass（无 blocker/high/medium）。
+- **状态与边界**：F66-1 为测试竞态/时序根因，已由 `ff8ccee0` 修复并 t68/t69 关闭根因；**不新增 FL 编号、不关闭既有 FL**；原始 L3 失败/证据保留。low：R69-L1 helper 依赖 antd `ant-zoom-big-appear` 类名+Web Animations（升级若同时变更需同步；无限动画理论可致等待超时，当前有限 zoom）；R69-L2 其它未用 helper 的 hover-only 入口（如 `inbound-fixed-columns.ts:59-64`、`list-row-number.spec.ts:88-94` 自带 toPass）理论仍有同类竞态，本批范围外、L3-R2 已通过，t71 若出现其他失败仍按治理停下；R69-L3 pre-fix 空闲 repeat5 未复现（关闭依据为原始 trace 机制+修复后独立 repeat5/完整 spec+diff 评审）。证据 `.local/review-rectification/l3-r3/fix-e/`、`l3-r3-fix-e-verify.md`、`review-f66-1.md`、`.local/evidence/review-rectification/r1/l3-r3/fix-e/`。
+
+### 3. FL-09 / FL-20 状态与第三次完整 L3 用户授权（R1-33，2026-12-22 06:57）
+
+- **FL-09 / FL-20 保持 OPEN，未关闭**：第二次 FL-09 原始失败 `list-ux-a-resize:50` inbound **55ms** 属 R1-29 仅第二次批准例外；第二次 b6i4 in/out 通过不关闭 FL-20。不关闭、不放宽阈值/不删断言/不加 retry、不写全绿/通过。
+- **用户 2026-12-22 明确选择**：“授权排查/修复 F66-1，并批准第 3 次完整 L3（推荐）”及“第 3 次 FL 口径：不扩展：第 3 次若仅剩 FL-09/FL-20 仍停下报告（推荐）”；记录 `.local/review-rectification/R1-THIRD-L3-AUTHORIZATION-2026-12-22.md`。
+- **第三次完整 L3（t71）授权（预算例外）**：在含 R1-31…R1-33/t70 收口 docs 的最终 HEAD 上执行完整 `npm run test` + 完整 E2E 主/目录套件各一次（`retries=0`、`workers=1`、独立临时库、主/目录分别记录判定）。预算例外原因：默认上限 2 已到；F66-1 已完成单 spec/repeat5+trace 根因排查与修复 `ff8ccee0`、t68 独立验证 PASS、t69 评审 pass，用户明确批准第 3 次。
+- **FL-09/FL-20 例外不扩展到第三次**：仅第二次的例外不自动沿用/不扩展；第三次若出现 FL-09/FL-20（b6i4 in/out、list-ux-a in）失败，即使仅剩它们也按**未通过**停下报告；第三次出现任何其他失败（含 R69-L2 同类 hover 竞态、性能/环境/产品/测试/共享状态/目录套件）同样停下/分类；FL-09/FL-20 保持 OPEN；不预写第三次结果、不写通过/全绿/关闭；不授权 merge/push/预览重建/业务库迁移/发布，第三次通过也不自动授权上述操作。
