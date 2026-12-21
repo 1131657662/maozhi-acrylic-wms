@@ -2093,7 +2093,7 @@ test('S2 WXSS 结构：token-only/无裸色值/无新字体/关键尺寸与触�
   for (const match of stripped.matchAll(/box-shadow\s*:\s*([^;]+);/g)) {
     assert.match(match[1].trim(), /^var\(--shadow-(?:card|sticky)\)$/, '阴影只用既有 token');
   }
-  assert.equal(/@media\b/.test(stripped), false, '不再使用旧窄屏缩小字号媒体查询');
+  assert.equal((stripped.match(/@media\b/g) || []).length, 1, '仅保留一个窄屏空态媒体查询（不缩小字号；详见 S3）');
   assert.equal(/!important/.test(stripped), false);
 
   // 搜索带不吸顶；阶段轨吸顶。
@@ -2401,4 +2401,85 @@ test('S2 WXSS 结构：token-only/无裸色值/无新字体/关键尺寸与触�
   assert.match(cssBody(wxss, '.filter-close'), /width\s*:\s*44px\s*;/);
   assert.match(cssBody(wxss, '.filter-close'), /height\s*:\s*44px\s*;/);
   assert.match(cssBody(wxss, '.outbound-page'), /padding-bottom\s*:\s*calc\(16px \+ env\(safe-area-inset-bottom\)\)/);
+});
+
+test('S3 320 空态首屏回归：仅 ≤340px 压缩空态留白/装饰插图，390 原留白不变，文案/清除条件/44px/≥12px 不降级', () => {
+  const wxml = read('pages/outbound/index.wxml');
+  const wxss = read('pages/outbound/index.wxss');
+  const appWxss = read('app.wxss');
+
+  // 空态文案、清除条件与既有 handler 语义不变（无任何条件时不渲染清除入口）。
+  assert.ok(wxml.includes('<van-empty description="没有符合条件的发货计划" />'));
+  assert.ok(
+    wxml.includes(
+      'wx:if="{{searchText || filterCount > 0 || activeTask !== \'all\'}}" class="btn-link empty-reset" bindtap="clearAllFilters">清除筛选</view>',
+    ),
+  );
+  assert.ok(wxml.includes('wx:elif="{{!loading && itemCount === 0}}" class="empty-wrap">'));
+
+  // 390 基线（媒体查询之外）保持原型原留白：390×844 不命中 ≤340px 规则。
+  const withoutNarrow = wxss.replace(/@media \(max-width: 340px\)\s*\{[\s\S]*?\n\}\s*$/, '\n');
+  assert.notEqual(withoutNarrow, wxss, '缺少窄屏空态媒体查询');
+  assert.match(cssBody(withoutNarrow, '.empty-wrap'), /padding\s*:\s*12px var\(--space-page\) 0\s*;/);
+  assert.match(cssBody(withoutNarrow, '.empty-reset'), /margin\s*:\s*-6px auto 0\s*;/);
+  assert.equal(
+    /@media\b/.test(withoutNarrow.replace(/\/\*[\s\S]*?\*\//g, '')),
+    false,
+    '仅允许一个窄屏空态媒体查询，390 不回归',
+  );
+
+  // 唯一窄屏块：参考同仓 stock 页 S2P-2 已验证的 Vant Empty 页面级覆盖方式（addGlobalClass）。
+  assert.equal((wxss.match(/@media \(max-width: 340px\)/g) || []).length, 1);
+  const match = /@media \(max-width: 340px\)\s*\{([\s\S]*?)\n\}\s*$/.exec(wxss);
+  assert.ok(match, '缺少 320 窄屏空态压缩媒体查询');
+  const narrow = match[1];
+  assert.match(narrow, /\.empty-wrap\s*\{[\s\S]*?padding-top:\s*var\(--space-2\);/);
+  assert.match(narrow, /\.empty-wrap \.van-empty\s*\{[\s\S]*?padding:\s*var\(--space-2\) 0;/);
+  assert.match(
+    narrow,
+    /\.empty-wrap \.van-empty__image\s*\{[\s\S]*?width:\s*40px;[\s\S]*?height:\s*40px;/,
+  );
+  assert.match(
+    narrow,
+    /\.empty-wrap \.van-empty__description\s*\{[\s\S]*?margin-top:\s*var\(--space-1\);[\s\S]*?padding:\s*0 var\(--space-5\);[\s\S]*?line-height:\s*1\.4;/,
+  );
+  assert.match(narrow, /\.empty-wrap \.van-empty__bottom\s*\{[\s\S]*?margin-top:\s*0;/);
+  assert.match(narrow, /\.empty-reset\s*\{[\s\S]*?margin-top:\s*0;/);
+  assert.equal(
+    (narrow.match(/\.empty-wrap \.van-empty__image\s*\{/g) || []).length,
+    1,
+    '空态压缩仅作用于窄屏，390 保持原尺寸',
+  );
+  const narrowSelectors = [...narrow.matchAll(/(?:^|\n)\s*([^{}\n]+?)\s*\{/g)].map((m) => m[1].trim());
+  assert.deepEqual(narrowSelectors, [
+    '.empty-wrap',
+    '.empty-wrap .van-empty',
+    '.empty-wrap .van-empty__image',
+    '.empty-wrap .van-empty__description',
+    '.empty-wrap .van-empty__bottom',
+    '.empty-reset',
+  ]);
+  // 不得用隐藏/裁切/固定定位/缩字号/缩按钮高度等方式换取首屏可见。
+  assert.equal(
+    /display\s*:\s*none|visibility\s*:\s*hidden|overflow\s*:\s*hidden|position\s*:\s*fixed|font-size\s*:|font-weight\s*:|max-height\s*:/.test(
+      narrow,
+    ),
+    false,
+    '窄屏规则不得隐藏、裁切、固定定位或缩小字号/字重',
+  );
+  assert.equal(/opacity\s*:\s*0(?:\D|$)/.test(narrow), false);
+  assert.equal(/color\s*:/.test(narrow), false, '窄屏只调空态间距与装饰插图，不改颜色 token');
+  const heights = [...narrow.matchAll(/(?:^|[;\s])height\s*:\s*([^;]+);/g)].map((m) => m[1].trim());
+  assert.deepEqual(heights, ['40px'], '仅装饰插图允许 40px 高度；按钮/容器不设死高度');
+
+  // 触控与可读底线：app.wxss 既有 .btn-link 44px 高、13px 字；empty-reset 不覆盖它们，也不限宽/裁切。
+  assert.ok(/--touch-target:\s*44px\s*;/.test(appWxss));
+  const btnLink = cssBody(appWxss, '.btn-link');
+  assert.match(btnLink, /min-height\s*:\s*var\(--touch-target\)\s*;/);
+  assert.match(btnLink, /font-size\s*:\s*var\(--font-desc\)\s*;/);
+  assert.equal(
+    /height\s*:|min-height\s*:|font-size\s*:|overflow\s*:|white-space\s*:/.test(cssBody(withoutNarrow, '.empty-reset')),
+    false,
+    '清除入口不覆盖既有 44px 高/≥12px 字号/正常换行',
+  );
 });

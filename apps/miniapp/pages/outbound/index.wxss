@@ -820,3 +820,35 @@
 .filter-actions .btn-grow {
   flex: 1;
 }
+
+/* 320×568 空搜索结果态首屏可操作：仅窄屏（≤340px）压缩空态留白与装饰插图，
+ * 让 44px「清除筛选」完整位于首屏内（390 不命中媒体查询，保持原留白/层级）。
+ * Vant Empty 通过 addGlobalClass 接收页面级 .van-empty* 覆盖；不改 Vant 源码/资源。 */
+@media (max-width: 340px) {
+  .empty-wrap {
+    padding-top: var(--space-2);
+  }
+
+  .empty-wrap .van-empty {
+    padding: var(--space-2) 0;
+  }
+
+  .empty-wrap .van-empty__image {
+    width: 40px;
+    height: 40px;
+  }
+
+  .empty-wrap .van-empty__description {
+    margin-top: var(--space-1);
+    padding: 0 var(--space-5);
+    line-height: 1.4;
+  }
+
+  .empty-wrap .van-empty__bottom {
+    margin-top: 0;
+  }
+
+  .empty-reset {
+    margin-top: 0;
+  }
+}
