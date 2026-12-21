@@ -17,8 +17,8 @@
       <view>{{pendingNotice.text}}。请先核对本行记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
-      <van-button size="small" type="primary" class="btn-grow" loading="{{loading}}" bind:click="verifyPending">核对结果</van-button>
-      <van-button size="small" class="btn-grow" loading="{{loading}}" bind:click="retryPending">重试上一笔</van-button>
+      <van-button size="small" type="primary" class="btn-grow" block loading="{{loading}}" bind:click="verifyPending">核对结果</van-button>
+      <van-button size="small" class="btn-grow" block loading="{{loading}}" bind:click="retryPending">重试上一笔</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
       <van-button size="small" plain block="{{true}}" disabled="{{loading}}" bind:click="releasePending">已核对未提交，解除上一笔</van-button>
@@ -136,8 +136,8 @@
         </block>
       </block>
       <view wx:else class="btn-row card-actions">
-        <van-button size="small" plain class="btn-grow" disabled="{{!!busyItemId}}" bind:click="openReplace" data-id="{{item.id}}">换包</van-button>
-        <van-button size="small" plain class="btn-grow" loading="{{busyItemId === item.id}}" disabled="{{!!busyItemId}}" bind:click="revokeItem" data-id="{{item.id}}">{{item.actionLabel}}</van-button>
+        <van-button size="small" plain class="btn-grow" block disabled="{{!!busyItemId}}" bind:click="openReplace" data-id="{{item.id}}">换包</van-button>
+        <van-button size="small" plain class="btn-grow" block loading="{{busyItemId === item.id}}" disabled="{{!!busyItemId}}" bind:click="revokeItem" data-id="{{item.id}}">{{item.actionLabel}}</van-button>
       </view>
     </view>
 
@@ -227,8 +227,8 @@
       </view>
       <view wx:if="{{replaceDialog.error}}" class="error-box mt-8">{{replaceDialog.error}}</view>
       <view class="btn-row">
-        <van-button size="small" class="btn-grow" disabled="{{replaceDialog.submitting}}" bind:click="closeReplace">取消</van-button>
-        <van-button size="small" type="primary" class="btn-grow" loading="{{replaceDialog.submitting}}" disabled="{{replaceDialog.submitting}}" bind:click="submitReplace">确认换包</van-button>
+        <van-button size="small" class="btn-grow" block disabled="{{replaceDialog.submitting}}" bind:click="closeReplace">取消</van-button>
+        <van-button size="small" type="primary" class="btn-grow" block loading="{{replaceDialog.submitting}}" disabled="{{replaceDialog.submitting}}" bind:click="submitReplace">确认换包</van-button>
       </view>
     </view>
   </van-popup>

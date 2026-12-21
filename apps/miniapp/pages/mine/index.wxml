@@ -3,8 +3,8 @@
     <view class="banner-title">有一笔登记结果未确认</view>
     <view>{{pendingNotice.text}}。请先到本趟复核核对或重试，再退出登录或解绑当前微信。</view>
     <view class="btn-row">
-      <van-button size="small" plain class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
-      <van-button size="small" plain class="btn-grow" bind:click="clearPendingNotice">仅隐藏提示</van-button>
+      <van-button size="small" plain class="btn-grow" block bind:click="goReviewFromPending">到复核页核对</van-button>
+      <van-button size="small" plain class="btn-grow" block bind:click="clearPendingNotice">仅隐藏提示</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
       <van-button size="small" plain block bind:click="releasePending">已核对：上一笔未生效</van-button>
@@ -18,8 +18,8 @@
     <view class="banner-title">有一笔已隐藏的未确认登记</view>
     <view>{{pendingText}}。提示已隐藏，未确认的登记仍保留，可随时重新打开核对。</view>
     <view class="btn-row">
-      <van-button size="small" type="primary" class="btn-grow" bind:click="reopenPending">重新打开未确认提示</van-button>
-      <van-button size="small" class="btn-grow" bind:click="goReviewFromPending">到复核页核对</van-button>
+      <van-button size="small" type="primary" class="btn-grow" block bind:click="reopenPending">重新打开未确认提示</van-button>
+      <van-button size="small" class="btn-grow" block bind:click="goReviewFromPending">到复核页核对</van-button>
     </view>
   </view>
 

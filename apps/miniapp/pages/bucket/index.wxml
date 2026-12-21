@@ -17,8 +17,8 @@
       <view>{{pendingNotice.text}}。请先核对本趟记录或重试上一笔操作。</view>
     </view>
     <view class="btn-row">
-      <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
-      <van-button size="small" class="btn-grow" loading="{{submitting}}" bind:click="retryPending">重试上一笔</van-button>
+      <van-button size="small" type="primary" class="btn-grow" block loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
+      <van-button size="small" class="btn-grow" block loading="{{submitting}}" bind:click="retryPending">重试上一笔</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
       <van-button size="small" plain block="{{true}}" loading="{{submitting}}" disabled="{{submitting}}" bind:click="releasePending">已核对未提交，解除上一笔</van-button>
@@ -257,8 +257,8 @@
       </view>
       <view wx:if="{{totalEditor.error}}" class="error-box mt-8">{{totalEditor.error}}</view>
       <view class="btn-row">
-        <van-button size="small" class="btn-grow" disabled="{{submitting}}" bind:click="cancelTotal">取消</van-button>
-        <van-button size="small" type="primary" class="btn-grow" loading="{{submitting}}" disabled="{{submitting}}" bind:click="confirmTotal">确定</van-button>
+        <van-button size="small" class="btn-grow" block disabled="{{submitting}}" bind:click="cancelTotal">取消</van-button>
+        <van-button size="small" type="primary" class="btn-grow" block loading="{{submitting}}" disabled="{{submitting}}" bind:click="confirmTotal">确定</van-button>
       </view>
     </view>
   </van-popup>

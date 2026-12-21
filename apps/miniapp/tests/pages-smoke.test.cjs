@@ -1568,7 +1568,11 @@ test('B 双层库存页：一致快照单请求——包吨+件重分列、仅�
   const ownerUrl = seenUrls[seenUrls.length - 1];
   assert.match(ownerUrl, /\/miniapp\/stock\/snapshot\?owner=S0001&warehouse=/);
   assert.match(ownerUrl, /product=/);
-  assert.match(ownerUrl, /keyword=B1/);
+  // PA-02：即时筛选（货主变更）只使用已应用关键词，不静默采用未提交的搜索草稿。
+  assert.equal(ownerUrl.includes('keyword='), false, '未提交的关键词草稿不得进入即时筛选请求');
+  assert.equal(page.data.keyword, 'B1', '草稿仍保留在搜索框');
+  assert.equal(page.data.keywordDraftDirty, true, '草稿与已应用不同时显示未应用提示');
+  assert.equal(page.data.appliedFilterText.includes('B1'), false, '已应用摘要不得出现草稿词');
   assert.equal(ownerUrl.includes('page='), false);
   assert.equal(page.data.aggregateCount, 1);
   assert.equal(page.data.bucketCount, 1);
@@ -1577,6 +1581,18 @@ test('B 双层库存页：一致快照单请求——包吨+件重分列、仅�
   await page.loadMore();
   await flush(20);
   assert.equal(seenUrls.length, 2, '一致快照无分页追加，不再逐页请求');
+  assert.equal(page.data.aggregateCount, 1);
+  assert.equal(page.data.groups.length, 1);
+  // 显式提交搜索后：新请求才带 keyword，且与摘要同源。
+  page.searchNow();
+  await flush(30);
+  assert.equal(seenUrls.length, 3);
+  const searchUrl = seenUrls[seenUrls.length - 1];
+  assert.match(searchUrl, /keyword=B1/);
+  assert.match(searchUrl, /owner=S0001/);
+  assert.equal(page.data.keywordDraftDirty, false);
+  assert.equal(page.data.appliedKeyword, 'B1');
+  assert.equal(page.data.appliedFilterText.includes('B1'), true);
   assert.equal(page.data.aggregateCount, 1);
   assert.equal(page.data.groups.length, 1);
 });

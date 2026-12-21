@@ -57,6 +57,9 @@
           <text class="applied-text ellipsis grow">{{appliedFilterText}}</text>
           <text class="btn-link" bindtap="resetFilters">清除</text>
         </view>
+        <view wx:if="{{keywordDraftDirty}}" class="draft-hint">
+          <text class="draft-hint-text">关键词尚未应用，按搜索键查询</text>
+        </view>
       </view>
 
       <!-- 两类库存的服务端汇总：分列展示，不相加；只有完整一致快照才显示 -->
@@ -504,9 +507,10 @@
       </view>
       <view wx:if="{{labelDialogError}}" class="field-error">{{labelDialogError}}</view>
       <view class="sheet-actions">
-        <van-button plain class="btn-grow" bind:click="closeLabelDialog">取消</van-button>
+        <van-button plain class="btn-grow" block bind:click="closeLabelDialog">取消</van-button>
         <van-button
           type="primary"
+          block
           class="btn-grow"
           loading="{{labelLoading}}"
           disabled="{{labelLoading}}"

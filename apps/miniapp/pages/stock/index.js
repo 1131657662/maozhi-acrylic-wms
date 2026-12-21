@@ -31,6 +31,9 @@ Page(
           warehouseCode: '',
           product: '',
           keyword: '',
+          // PA-02：输入框草稿 keyword 与已应用关键词分离；一切“已应用”派生只读 appliedKeyword。
+          appliedKeyword: '',
+          keywordDraftDirty: false,
           ownerOptions: [],
           ownerNames: ['全部货主'],
           ownerIndex: 0,
@@ -413,10 +416,11 @@ Page(
             warehouseCode: this.data.warehouseCode,
             warehouse: this.data.warehouse,
             product: this.data.product,
-            keyword: this.data.keyword,
           },
           patch || {},
         );
+        // 已应用派生只来自已应用关键词：输入中的草稿 keyword 不得进入摘要、筛选计数或空态清除条件。
+        next.keyword = stockView.plainText(this.data.appliedKeyword);
         const warehouseCode = stockView.plainText(next.warehouseCode);
         const warehouseText = stockView.plainText(next.warehouse);
         const warehouseValue = warehouseCode || warehouseText;
@@ -458,7 +462,7 @@ Page(
             stockView.plainText(this.data.warehouseCode) ||
             stockView.plainText(this.data.warehouse) ||
             stockView.plainText(this.data.product) ||
-            stockView.plainText(this.data.keyword) ||
+            stockView.plainText(this.data.appliedKeyword) ||
             this.data.labelActive,
         );
       },
@@ -491,8 +495,20 @@ Page(
 
       keywordChanged(event) {
         const value = String(eventValue(event) || '');
-        this.setData({ keyword: value });
-        this.updateFilterMeta({ keyword: value });
+        // 只更新草稿与“未应用”提示状态：不改已应用摘要/计数/列表/快照，也不触发查询。
+        this.setData({
+          keyword: value,
+          keywordDraftDirty: stockView.plainText(value) !== stockView.plainText(this.data.appliedKeyword),
+        });
+      },
+
+      /** 把当前草稿提交为已应用关键词，并同步已应用摘要（不发起请求，由调用方 load 一次）。 */
+      commitKeywordDraft() {
+        this.setData({
+          appliedKeyword: String(this.data.keyword || ''),
+          keywordDraftDirty: false,
+        });
+        this.updateFilterMeta();
       },
 
       ownerChange(event) {
@@ -528,18 +544,19 @@ Page(
 
       applyFilters() {
         this.setData({ filtersOpen: false });
-        this.updateFilterMeta();
+        this.commitKeywordDraft();
         this.load();
       },
 
       searchNow() {
         this._labelResultKey = '';
+        this.commitKeywordDraft();
         this.load();
       },
 
       clearSearch() {
-        this.setData({ keyword: '' });
-        this.updateFilterMeta({ keyword: '' });
+        this.setData({ keyword: '', appliedKeyword: '', keywordDraftDirty: false });
+        this.updateFilterMeta();
         this._labelResultKey = '';
         this.load();
       },
@@ -551,6 +568,8 @@ Page(
           warehouseCode: '',
           product: '',
           keyword: '',
+          appliedKeyword: '',
+          keywordDraftDirty: false,
           ownerIndex: 0,
           ownerCode: '',
           ownerDisplayName: '全部货主',
@@ -588,7 +607,7 @@ Page(
           stockView.plainText(this.data.warehouseCode),
           stockView.plainText(this.data.warehouse),
           stockView.plainText(this.data.product),
-          stockView.plainText(this.data.keyword),
+          stockView.plainText(this.data.appliedKeyword),
         ]);
       },
 
@@ -606,7 +625,7 @@ Page(
           warehouse: stockView.plainText(this.data.warehouse),
           warehouseCode: stockView.plainText(this.data.warehouseCode),
           product: stockView.plainText(this.data.product),
-          keyword: stockView.plainText(this.data.keyword),
+          keyword: stockView.plainText(this.data.appliedKeyword),
         };
         if (selection && selection.ownerCode) input.ownerCode = stockView.plainText(selection.ownerCode);
         if (selection && selection.productCode) input.productCode = stockView.plainText(selection.productCode);
