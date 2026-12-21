@@ -165,7 +165,9 @@ test('P5-0 A1/A2 空白不补零：只填包数或只填吨数均 422，表单�
   let response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await response).status()).toBe(422);
-  await expect(dialog).toContainText('实发包数与实发重量必须同时填写');
+  // R1/F25·F26：ACTUAL_QUANTITY_INCOMPLETE 统一呈现为“实发数量需要核对”+明确补全指引（空白不是 0）。
+  await expect(dialog).toContainText('实发数量需要核对');
+  await expect(dialog).toContainText('实发包数与重量需要同时填写（空白不是 0），本次操作未执行。请补全后再提交。');
   await expect(dialog).toContainText('第 1 行');
   expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
   await dialog.getByRole('button', { name: '返回核对' }).click();
@@ -183,7 +185,8 @@ test('P5-0 A1/A2 空白不补零：只填包数或只填吨数均 422，表单�
   response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await response).status()).toBe(422);
-  await expect(dialog).toContainText('实发包数与实发重量必须同时填写');
+  await expect(dialog).toContainText('实发数量需要核对');
+  await expect(dialog).toContainText('实发包数与重量需要同时填写（空白不是 0），本次操作未执行。请补全后再提交。');
   expect((await shipmentRecords(page, order.id)).items).toHaveLength(0);
   await dialog.getByRole('button', { name: '返回核对' }).click();
 

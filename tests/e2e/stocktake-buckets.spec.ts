@@ -244,7 +244,11 @@ test('P3-3b2b1 桶层空范围：无实桶显示中文提示且不建单', async
     const creation = page.waitForResponse((r) => r.url().endsWith('/stocktakes') && r.request().method() === 'POST');
     await emptyConfirm.getByRole('button', { name: '开始盘点', exact: true }).click();
     expect((await creation).status()).toBe(422);
-  await expect(page.locator('.ant-alert-title').filter({ hasText: stocktakeCopy.bucketEmpty })).toBeVisible();
+  // R1/F25·F26：EMPTY_BUCKET_STOCKTAKE 按稳定码统一为“按件重登记的库存”业务说明 + 改选仓库/商品或按包吨盘点的指引。
+  // 页内错误条与全局通知同源同句（两处均保留）；限定到页内 Alert，避免 strict mode 同时命中通知正文。
+  const emptyAlert = page.locator('.ant-alert').filter({ hasText: '所选范围没有按件重登记的库存' });
+  await expect(emptyAlert).toBeVisible();
+  await expect(emptyAlert).toContainText('这里没有按件重记录的库存。请核对仓库和商品，或改选按包和吨盘点。');
   await expect(page).toHaveURL('/stocktakes/new');
   await screenshotWidths(page, 'p3-3b2b1-stocktake-empty');
 });
@@ -403,7 +407,11 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     // 409 时确认弹窗保持打开；先取消弹窗，再核对抽屉里的错误与保留输入。
     await confirm.getByRole('button', { name: /^取\s*消$/ }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(drawer.getByText(/件数已变化/)).toBeVisible();
+    // R1/F25·F26：统一错误条同时展示标题“件重桶件数已变化”与原因“当前件数已变化…”；分别精确断言，保留原有提示强度。
+    await expect(drawer.getByText('件重桶件数已变化', { exact: true })).toBeVisible();
+    await expect(
+      drawer.getByText('当前件数已变化，本次调整未执行；原有输入已保留。请刷新当前件数后核对。', { exact: true }),
+    ).toBeVisible();
     await expect(drawer.getByLabel('件数调整量', { exact: true })).toHaveValue('-1');
     await drawer.getByRole('button', { name: '刷新当前件数', exact: true }).click();
     await expect(drawer.getByTestId('bucket-adjust-before')).toHaveText('5');

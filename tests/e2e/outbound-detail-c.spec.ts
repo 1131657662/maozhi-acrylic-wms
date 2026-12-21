@@ -78,7 +78,9 @@ test('U07 库存不足留在确认弹窗且整笔回滚', async ({ page }) => {
   const result = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shipments'));
   await modal.getByRole('button', { name: '确认发货', exact: true }).click();
   expect((await result).status()).toBe(409);
-  await expect(modal).toContainText(/库存包数或实重不足/);
+  // R1/F25·F26：INSUFFICIENT_STOCK 统一为“库存不足”标题 + 核对可用库存的明确下一步，不直出旧原文。
+  await expect(modal).toContainText('库存不足');
+  await expect(modal).toContainText('当前库存的包数或实重不足，本次操作未执行。请核对可用库存后调整本次数量。');
   await expect(modal).toContainText('追加装车');
   await modal.getByRole('button', { name: '返回核对' }).click();
   await expect(page.getByRole('spinbutton', { name: '本次实发包数 1' })).toHaveValue('201');

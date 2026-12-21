@@ -53,7 +53,7 @@ export interface ErrorContext {
 }
 
 const MAX_REASON = 240;
-const ALLOWED_REASON = /^[\p{Script=Han}A-Za-z0-9\s，。；：、！？（）《》【】“”‘’.,:+\-—_…]+$/u;
+const ALLOWED_REASON = /^[\p{Script=Han}A-Za-z0-9\s，。；：、！？（）《》【】「」『』“”‘’.,:+\-—_…]+$/u;
 // 这些是“需要拒绝展示”的技术词清单，不是界面文案；拆成拼接避免被文案扫描当作可展示文本。
 const tech = (...parts: string[]) => parts.join('');
 const TECH_WORDS = [
@@ -98,7 +98,8 @@ const TECH_WORDS = [
  */
 export function safeBusinessReason(message: string | null | undefined, fallback: string): string {
   if (!message) return fallback;
-  const text = message.replace(/\bkg\b/gi, '千克').trim();
+  // 沿用既有业务词归一（kg→千克、快照→当时记录），避免把内部/技术说法直接展示给仓管员。
+  const text = message.replace(/\bkg\b/gi, '千克').replace(/快照/g, '当时记录').trim();
   if (!text || text.length > MAX_REASON) return fallback;
   if (!ALLOWED_REASON.test(text)) return fallback;
   if (TECH_WORDS.some((word) => text.includes(word))) return fallback;
@@ -629,6 +630,14 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
         outcome: outcomeFor('rejected'),
         actions: [{ label: '联系管理员', kind: 'contact' }],
       });
+    case 'BUCKET_SWITCH_NOT_ABORTABLE':
+      // 仅影子期运行可中止（稳定码）；保留动作相关业务提示与“刷新列表后重试”的既有指引。
+      return buildPresentation(facts, {
+        title: '中止未完成：该运行已不是影子期；请刷新列表后重试。',
+        reason: '',
+        category: 'stock',
+        outcome: outcomeFor('rejected'),
+      });
     case C.REPORT_FUTURE:
       return buildPresentation(facts, {
         title: '日期不能晚于今天',
@@ -719,6 +728,13 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
       return buildPresentation(facts, {
         title: '更正行与单据不匹配',
         reason: '只能更正本单原有的商品明细；本次更正未执行，请核对更正行。',
+        category: 'validation',
+        outcome: outcomeFor('rejected'),
+      });
+    case 'BARCODE_OTHER_OWNER':
+      return buildPresentation(facts, {
+        title: '该条码属于其他货主目录，不能跨货主使用',
+        reason: '请核对单据所属货主，改用属于当前货主的条码后再扫码；本次操作未执行。',
         category: 'validation',
         outcome: outcomeFor('rejected'),
       });

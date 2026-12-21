@@ -39,26 +39,26 @@ interface Props {
 }
 function resultOutcome(result: BatchReverseResponse['results'][number]) {
   if (result.success) return 'succeeded' as const;
-  return (
-    describeApiError({
-      code: result.code ?? '',
-      status: 0,
-      data: null,
-      isWrite: true,
-      serverMessage: result.message ?? undefined,
-    }).outcome ?? 'rejected'
-  );
+  return resultPresentation(result).outcome ?? 'rejected';
 }
-function resultText(result: BatchReverseResponse['results'][number]) {
-  if (result.success) return `${result.number}：已撤销`;
-  const presentation = describeApiError({
-    code: result.code ?? '',
-    status: 0,
+/**
+ * 批量撤销的逐项结果是在 200 响应中返回的明确结果：带稳定业务码的逐项失败属于已返回的拒绝（rejected），
+ * 仅缺码或稳定码本身为结果未知（TRANSACTION_OUTCOME_UNKNOWN/INTERNAL_ERROR 等）才归“结果待确认”。
+ * 不能把 HTTP 整体成功、仅单项业务失败（如 INVALID_TRANSITION）误报为未知结果。
+ */
+function resultPresentation(result: BatchReverseResponse['results'][number]) {
+  const code = result.code ?? '';
+  return describeApiError({
+    code,
+    status: code ? 409 : 0,
     data: null,
     isWrite: true,
     serverMessage: result.message ?? undefined,
   });
-  return `${result.number}：${presentation.message}`;
+}
+function resultText(result: BatchReverseResponse['results'][number]) {
+  if (result.success) return `${result.number}：已撤销`;
+  return `${result.number}：${resultPresentation(result).message}`;
 }
 function selectedNumbers(rows: BatchRow[]) {
   const shown = rows.slice(0, BATCH_CONFIRM_DISPLAY_LIMIT).map((row) => row.number);

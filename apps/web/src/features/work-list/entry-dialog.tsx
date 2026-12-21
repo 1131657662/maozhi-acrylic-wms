@@ -222,7 +222,8 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
 export function lookupFailureText(error: unknown): string {
   const info = friendlyError(error);
   if (info.status === 0 || info.kind === 'NETWORK' || info.kind === 'TIMEOUT') return copy.lookupNetwork;
-  if (info.code === 'OWNER_MISMATCH') return copy.lookupOtherOwner;
+  // 目录查码的他货主稳定码为 BARCODE_OTHER_OWNER；OWNER_MISMATCH 为扫码记录挂单的旧业务码，两者都给出既有他货主说明。
+  if (info.code === 'BARCODE_OTHER_OWNER' || info.code === 'OWNER_MISMATCH') return copy.lookupOtherOwner;
   if (info.code === 'VALIDATION_ERROR' || info.kind === 'VALIDATION') return info.message;
   return copy.lookupFailed;
 }

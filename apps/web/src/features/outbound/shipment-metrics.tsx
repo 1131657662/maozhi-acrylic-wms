@@ -5,7 +5,7 @@ import { outboundListCopy } from './list-copy';
 import { objectCopy as t } from './object-copy';
 import type { OutboundDocument } from './object-header';
 import { shipmentCopy as text } from './shipment-copy';
-import { OriginalBusinessDateNote } from './business-date';
+import { BusinessDateValue } from './business-date';
 
 type Props = {
   data?: ShipmentList;
@@ -72,27 +72,23 @@ export function ShipmentMetrics({ data, order, trips, tripsError, onRetryTrips, 
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>
-                  <FactValue value={value} compact={compact} />
-                  {label === t.date && (
-                    <>
-                      {' '}
-                      <OriginalBusinessDateNote
-                        effective={effectiveDate}
-                        original={order.businessDate}
-                        testId="order-original-business-date"
-                      />
-                    </>
+                  {label === t.date ? (
+                    // R1/F10 + P21：摘要日期格窄，显示有效值；原业务日期通过悬停/聚焦提示并提供 data-original-date，
+                    // 不缩字号、不省略其它字段，避免把 1440 摘要撑高（原值仍在明细元数据与更正记录中完整可见）。
+                    <BusinessDateValue
+                      effective={effectiveDate}
+                      original={order.businessDate}
+                      testId="order-effective-business-date"
+                      hint={liveTrips >= 2 ? t.multiTripDateNote : undefined}
+                    />
+                  ) : (
+                    <FactValue value={value} compact={compact} />
                   )}
                 </dd>
               </div>
             ),
         )}
       </dl>
-      {liveTrips >= 2 && (
-        <Typography.Text type="secondary" data-testid="shipment-multi-trip-date-note">
-          {t.multiTripDateNote}
-        </Typography.Text>
-      )}
       {quantities.length > 0 && (
         <dl data-testid="shipment-metrics">
           {quantities.map(([label, packs, grams]) => (

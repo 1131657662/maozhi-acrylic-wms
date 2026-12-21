@@ -66,7 +66,13 @@ test('B1a3 调整空原因 422、库存不足 409；错误保留输入且数据�
       .getByRole('dialog', { name: '确认库存调整' })
       .getByRole('button', { name: /^取\s*消$/ })
       .click();
-    await expect(page.locator('.ant-alert').filter({ hasText: '库存包数或实重不足，操作未执行' })).toBeVisible();
+    // R1/F25·F26：库存不足按稳定业务码 INSUFFICIENT_STOCK 统一呈现（标题+可执行原因），不再直出旧原文。
+    await expect(
+      page
+        .locator('.ant-alert')
+        .filter({ hasText: '库存不足' })
+        .filter({ hasText: '当前库存的包数或实重不足，本次操作未执行。请核对可用库存后调整本次数量。' }),
+    ).toBeVisible();
     await expect(page.getByLabel('调整原因', { exact: true })).toHaveValue('核验库存不足时的恢复');
     expect(await inventorySnapshot(db)).toEqual(before);
     console.log('B1A3_E2E empty_reason=422 insufficient=409 all_tables_unchanged=true input_preserved=true');

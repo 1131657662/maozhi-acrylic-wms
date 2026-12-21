@@ -494,7 +494,16 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
     }),
   );
   await page.route('**/api/v1/master/options/legacy/apply', (route) =>
-    fail(route, 409, '映射方案或影响范围已变化，请重新预览后再应用', { expectedFingerprint: 'fp-old' }),
+    route.fulfill({
+      status: 409,
+      // R1/F25·F26：指纹冲突使用稳定业务码；Web 按码显示“影响范围已变化…重新预览”及重看说明，不再按 409 状态猜。
+      json: {
+        code: 'MASTER_OPTION_PLAN_CHANGED',
+        message: '映射方案或影响范围已变化，请重新预览后再应用',
+        data: { expectedFingerprint: 'fp-old' },
+        traceId: 'p23-config',
+      },
+    }),
   );
   await page.route('**/api/v1/master/options?**', (route) => json(route, { items: options, total: options.length }));
 
