@@ -525,3 +525,222 @@ test('R4 login WXML 结构门禁：开发卡片/说明/切换入口均绑定 dev
   delete global.wx;
   assert.equal(runtimeEnv.getRuntimeEnv().isDevelop, false);
 });
+
+test('S2P-4-O1 config URL 守卫：trial/release 拒绝完整回环/未指定地址/规范化绕过，保留合法 HTTPS 与 develop 本地', () => {
+  const loopbackCases = [
+    // IPv4 127.0.0.0/8 完整范围与数值别名
+    'https://127.0.0.1/api/v1',
+    'https://127.0.0.2/api/v1',
+    'https://127.1.2.3:443/api/v1',
+    'https://127.255.255.255/api/v1',
+    'https://127.1/api/v1',
+    'https://0x7f000001/api/v1',
+    'https://2130706433/api/v1',
+    'https://0177.0.0.1/api/v1',
+    'http://127.0.0.2:4311/api/v1',
+    // IPv6 回环：压缩/展开/大小写/zone/IPv4-mapped/兼容形式
+    'https://[::1]/api/v1',
+    'https://[::1]:443/api/v1',
+    'https://[0:0:0:0:0:0:0:1]/api/v1',
+    'https://[0000:0000:0000:0000:0000:0000:0000:0001]/api/v1',
+    'https://[::1%25eth0]/api/v1',
+    'https://[::1%eth0]/api/v1',
+    'https://[::FFFF:127.0.0.1]/api/v1',
+    'https://[::ffff:7f00:1]/api/v1',
+    'https://[::127.0.0.1]/api/v1',
+    'http://[::1]/api/v1',
+    // localhost 规范化
+    'https://localhost/api/v1',
+    'https://LOCALHOST/api/v1',
+    'https://LocalHost.:4311/api/v1',
+    'https://localhost./api/v1',
+    'https://sub.localhost/api/v1',
+    'https://%6cocalhost/api/v1',
+    'https://user@localhost/api/v1',
+    'https://evil.example@localhost/api/v1',
+  ];
+  for (const bad of loopbackCases) {
+    assert.equal(config.isLoopbackBase(bad), true, `isLoopbackBase 应命中 ${bad}`);
+    assert.equal(config.isUnspecifiedBase(bad), false, `${bad} 不是未指定地址`);
+    for (const version of ['trial', 'release']) {
+      assert.throws(
+        () => config.resolveApiBase(version, { [version]: bad }),
+        (error) =>
+          error.code === 'API_BASE_INVALID' &&
+          error.configError === true &&
+          error.envVersion === version &&
+          /回环|本机/.test(error.message) &&
+          /不允许/.test(error.message),
+        `${version} 必须拒绝回环 ${bad}`,
+      );
+    }
+  }
+
+  const unspecifiedCases = [
+    'https://0.0.0.0/api/v1',
+    'https://0.0.0.0:443/api/v1',
+    'https://0/api/v1',
+    'https://0x0/api/v1',
+    'http://0.0.0.0:4311/api/v1',
+    'https://[::]/api/v1',
+    'https://[::]:443/api/v1',
+    'https://[0:0:0:0:0:0:0:0]/api/v1',
+    'https://[::%25eth0]/api/v1',
+    'https://[::ffff:0.0.0.0]/api/v1',
+    'https://[::ffff:0:0]/api/v1',
+  ];
+  for (const bad of unspecifiedCases) {
+    assert.equal(config.isUnspecifiedBase(bad), true, `isUnspecifiedBase 应命中 ${bad}`);
+    assert.equal(config.isLoopbackBase(bad), false, `${bad} 是未指定地址，不混称回环`);
+    for (const version of ['trial', 'release']) {
+      assert.throws(
+        () => config.resolveApiBase(version, { [version]: bad }),
+        (error) =>
+          error.code === 'API_BASE_INVALID' &&
+          error.configError === true &&
+          error.envVersion === version &&
+          /未指定地址/.test(error.message) &&
+          /回环/.test(error.message) === false,
+        `${version} 必须拒绝未指定地址 ${bad}`,
+      );
+    }
+  }
+
+  // 非回环、非未指定的普通/局域网 HTTPS 地址不应被误判；仍受 HTTPS 规则约束。
+  const allowedHttps = [
+    'https://release.example.com/api/v1',
+    'https://trial.example.com:443/api/v1?env=trial#home',
+    'https://192.168.10.20:8443/api/v1',
+    'https://[2001:db8::1]/api/v1',
+    'https://api.example.com/v1/outbound',
+  ];
+  for (const good of allowedHttps) {
+    assert.equal(config.isLoopbackBase(good), false, `${good} 不应被当作回环`);
+    assert.equal(config.isUnspecifiedBase(good), false, `${good} 不应被当作未指定地址`);
+    for (const version of ['trial', 'release']) {
+      assert.equal(config.resolveApiBase(version, { [version]: good }), good, `${version} 应保留合法 HTTPS ${good}`);
+    }
+  }
+  assert.equal(config.isLoopbackBase('https://localhost.example.com/api'), false, 'localhost 前缀域名不是回环');
+  assert.equal(config.isLoopbackBase('https://127.0.0.1.example.com/api'), false, '127 前缀域名不是回环');
+
+  // 非法 URL / 非 HTTPS：明确配置错误，不回落本地。
+  for (const bad of [
+    'not-a-url',
+    'https://',
+    'https:///api/v1',
+    'https://?x=1',
+    'https://exa mple.com/api/v1',
+    'https://example.com:abc/api/v1',
+    'https://example.com:65536/api/v1',
+    'https://example.com:/api/v1',
+    'ftp://release.example.com/api/v1',
+    'http://release.example.com/api/v1',
+    'http://trial.example.com/api/v1',
+  ]) {
+    for (const version of ['trial', 'release']) {
+      assert.throws(
+        () => config.resolveApiBase(version, { [version]: bad }),
+        (error) =>
+          error.code === 'API_BASE_INVALID' &&
+          error.configError === true &&
+          error.envVersion === version &&
+          /地址格式不正确|必须使用 HTTPS/.test(error.message),
+        `${version} 必须拒绝非法/非 HTTPS ${bad}`,
+      );
+    }
+  }
+
+  // 缺失/空白/未知环境：仍 fail-closed 为 release 的明确配置错误，不回落 localhost。
+  for (const missing of ['', '   ', undefined, null]) {
+    for (const version of ['trial', 'release', 'staging', '', undefined]) {
+      assert.throws(
+        () => config.resolveApiBase(version, { release: missing, trial: missing }),
+        (error) =>
+          error.code === 'API_BASE_NOT_CONFIGURED' &&
+          error.configError === true &&
+          ['release', 'trial'].includes(error.envVersion),
+      );
+    }
+  }
+
+  // develop 合法本地地址保持可用（不改开发口径，也不因回环守卫被误杀）。
+  assert.equal(config.resolveApiBase('develop'), 'http://127.0.0.1:4311/api/v1');
+  for (const local of [
+    'http://127.0.0.1:4311/api/v1',
+    'http://localhost:4311/api/v1',
+    'http://127.0.0.2:4311/api/v1',
+    'http://[::1]:4311/api/v1',
+  ]) {
+    assert.equal(config.resolveApiBase('develop', { develop: local }), local);
+  }
+  // 未知环境即使 develop 有值也按 release 处理，不继承 develop。
+  assert.throws(
+    () =>
+      config.resolveApiBase('staging', {
+        develop: 'http://127.0.0.1:4311/api/v1',
+        trial: 'https://trial.example.com/api/v1',
+        release: '',
+      }),
+    (error) => error.code === 'API_BASE_NOT_CONFIGURED' && error.envVersion === 'release',
+  );
+});
+
+test('S2P-4-O1 request 请求前拒绝：回环(127/8、IPv6、localhost)/未指定/非HTTPS 配置错误且 wx.request 0 次', async () => {
+  const original = { trial: config.API_BASES.trial, release: config.API_BASES.release };
+  const badBases = [
+    'https://127.0.0.2/api/v1',
+    'https://127.255.0.9/api/v1',
+    'https://[::1]/api/v1',
+    'https://[0:0:0:0:0:0:0:1]/api/v1',
+    'https://[::1%25eth0]/api/v1',
+    'https://[::ffff:127.0.0.1]/api/v1',
+    'https://[::ffff:7f00:1]/api/v1',
+    'https://LOCALHOST./api/v1',
+    'https://sub.localhost/api/v1',
+    'https://0.0.0.0/api/v1',
+    'https://[::]/api/v1',
+    'https://[::ffff:0.0.0.0]/api/v1',
+    'http://release.example.com/api/v1',
+    'not-a-url',
+  ];
+  try {
+    for (const bad of badBases) {
+      for (const envVersion of ['trial', 'release']) {
+        config.API_BASES[envVersion] = bad;
+        const env = installWx({
+          envVersion,
+          storage: { [STORAGE_KEYS.token]: 'tok' },
+          onRequest: () => {
+            throw new Error(`非法正式地址不得发出 wx.request：${bad}`);
+          },
+        });
+        await assert.rejects(request('/outbound?page=1', { idempotencyKey: '11111111-1111-4111-8111-111111111111' }), (error) => {
+          assert.equal(error.code, 'API_BASE_INVALID', `${envVersion} ${bad} 应为配置错误`);
+          assert.equal(error.configError, true);
+          assert.equal(error.outcomeUnknown, false);
+          assert.equal(/127\.0\.0\.1|localhost:4311/.test(error.message), false, '错误文案不得引导回落本机默认地址');
+          return true;
+        });
+        assert.equal(requests(env.calls).length, 0, `${envVersion} ${bad} 不得发出任何请求`);
+      }
+    }
+    // 未知/缺失环境即使误配 trial 回环，也按 release 的 fail-closed 规则拒绝且 0 请求。
+    config.API_BASES.release = 'https://127.0.0.2/api/v1';
+    config.API_BASES.trial = 'https://trial.example.com/api/v1';
+    for (const scenario of [{ envVersion: 'staging' }, { omitAccountInfoSync: true }]) {
+      const env = installWx(
+        Object.assign({ storage: { [STORAGE_KEYS.token]: 'tok' } }, scenario, {
+          onRequest: () => {
+            throw new Error('未知/缺失环境不得发出 wx.request');
+          },
+        }),
+      );
+      await assert.rejects(request('/outbound?page=1'), (error) => error.code === 'API_BASE_INVALID');
+      assert.equal(requests(env.calls).length, 0);
+    }
+  } finally {
+    config.API_BASES.trial = original.trial;
+    config.API_BASES.release = original.release;
+  }
+});

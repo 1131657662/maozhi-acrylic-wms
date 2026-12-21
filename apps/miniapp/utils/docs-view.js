@@ -23,8 +23,9 @@ const { businessCodeOf, cleanText, presentDetail, presentInboundDetail } = requi
  *   完整行仅由 /outbound/:id、/inbound/:id 只读详情接口提供（presentOutboundDocDetail / presentInboundDocDetail）。
  * - 行命中 matchedLines 由服务端按 keyword 返回（保留旧行字段的命中行摘要），本模块只负责展示分段高亮，
  *   不自行重算命中范围；无 keyword 或仅命中单头时 matchedLines 为空数组。
- * - 数量：出库列表只展示计划量与已确认状态下的实发量；未确认单不把投影 0 当实发。
- *   出库详情三组数量复用 present.presentDetail 的 metrics（计划 / 有效作业 / Web 确认实发）。
+ * - 数量：出库列表只展示计划量与已确认状态下的服务端整单累计实发投影（assembleOrders 原确认累计，
+ *   不自行合计、不叠加更正、不当作同趟 confirmed）；未确认单不把投影 0 当实发。
+ *   出库详情三组数量复用 present.presentDetail 的 metrics（计划 / 有效作业 / 按趟次标注的确认实发）。
  * - 日期：出库没有独立计划日期字段时显示“待确认”，不造字段；业务日期取 effectiveBusinessDate 回退 businessDate。
  */
 
@@ -314,6 +315,8 @@ function formatWeightText(weightGrams) {
 }
 
 const OUTBOUND_ACTUAL_STATUSES = ['confirmed', 'partially_shipped', 'short_closed'];
+/** LINK-UX-01：docs 列表 actualPackages/actualWeightGrams 是服务端整单累计投影，不是当前趟 confirmed。 */
+const OUTBOUND_CUMULATIVE_ACTUAL_LABEL = '整单累计实发';
 
 function outboundDateKey(order) {
   return trimText(order && order.effectiveBusinessDate) || trimText(order && order.businessDate);
@@ -418,7 +421,7 @@ function presentOutboundDocCard(order, query) {
     partySegments: keyedSegments(customerRaw, q, 'text'),
     quantityText: `计划 ${formatPlanPair(source.plannedPackages, source.plannedWeightGrams)}`,
     actualText: hasActual
-      ? `实发 ${formatPlanPair(source.actualPackages, source.actualWeightGrams)}`
+      ? `${OUTBOUND_CUMULATIVE_ACTUAL_LABEL} ${formatPlanPair(source.actualPackages, source.actualWeightGrams)}`
       : '',
     lineCountText: lineCount && lineCount > 0 ? `${Math.round(lineCount)} 行商品` : '',
     ownerRaw,
@@ -772,6 +775,7 @@ module.exports = {
   buildFacetOptions,
   optionIndex,
   formatPlanPair,
+  OUTBOUND_CUMULATIVE_ACTUAL_LABEL,
   outboundDateKey,
   outboundDateLabel,
   inboundDateKey,

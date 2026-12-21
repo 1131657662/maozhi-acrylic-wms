@@ -64,7 +64,7 @@
             <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
           </view>
           <view class="metric">
-            <view class="metric-label">Web 确认实发</view>
+            <view class="metric-label">{{order.metrics.actual.label}}</view>
             <view class="metric-value">{{order.metrics.actual.displayText}}</view>
           </view>
         </view>

@@ -487,6 +487,7 @@ function buildReviewView(view, raw, state) {
     registeredDisplay: metrics.registered && metrics.registered.displayText ? metrics.registered.displayText : '待确认',
     planDisplay: metrics.plan && metrics.plan.displayText ? metrics.plan.displayText : '待确认',
     actualDisplay: metrics.actual && metrics.actual.displayText ? metrics.actual.displayText : '待确认',
+    actualLabel: metrics.actual && metrics.actual.label ? metrics.actual.label : 'Web 确认实发',
     unconfirmedDisplay:
       metrics.unconfirmed && metrics.unconfirmed.displayText ? metrics.unconfirmed.displayText : '待确认',
     estimateText: metrics.estimateText || '暂无可验证估算',

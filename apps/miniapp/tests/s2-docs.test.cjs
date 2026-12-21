@@ -371,7 +371,7 @@ const outboundDetailOrder = {
 };
 
 const outboundDetailWorkList = {
-  session: { id: 'sess-1', attemptNo: 1, status: 'open', createdAt: '2026-12-04T03:00:00.000Z' },
+  session: { id: 'sess-1', attemptNo: 1, status: 'open', tripNo: 2, createdAt: '2026-12-04T03:00:00.000Z' },
   items: [
     { id: 'wi-1', lineId: 'line-1', status: 'active', reviewStatus: null, pieceCount: 2, weightGrams: 50000 },
     { id: 'wi-p', lineId: 'line-1', status: 'active', reviewStatus: 'pending', pieceCount: 1, weightGrams: 25000 },
@@ -767,7 +767,8 @@ test('出库卡片：车号主标题、收货方、计划量、未确认不显�
 
   const confirmed = docsView.presentOutboundDocCard(docOutboundConfirmed, '');
   assert.equal(confirmed.statusLabel, '已出库');
-  assert.equal(confirmed.actualText, '实发 20 包 / 6.0000 吨');
+  assert.equal(confirmed.actualText, '整单累计实发 20 包 / 6.0000 吨');
+  assert.equal(confirmed.actualText.includes('第'), false, 'docs 列表是整单累计投影，不冒充某一趟 confirmed');
   assert.equal(confirmed.dateKey, '2026-12-03');
   assert.equal(confirmed.dateLabel, '出库业务日期 2026-12-03');
 
@@ -865,7 +866,7 @@ test('日期分组：无搜索按有效业务日期分组并保留待确认组�
 
 // ===== 纯函数：出库/入库详情投影与行折叠搜索 =====
 
-test('出库只读详情：三组数量取真实 metrics（计划/本趟现场已记/Web 确认实发），缺失 work-list 显示待确认', () => {
+test('出库只读详情：三组数量取真实 metrics（计划/本趟现场已记/第2趟确认实发），缺失 work-list 显示待确认', () => {
   const detail = docsView.presentOutboundDocDetail(outboundDetailOrder, outboundDetailWorkList);
   assert.equal(detail.kind, 'outbound');
   assert.equal(detail.titleRaw, '浙B·31268');
@@ -880,6 +881,7 @@ test('出库只读详情：三组数量取真实 metrics（计划/本趟现场�
   assert.equal(detail.metrics.plan.displayText, '27 包 / 9.1550 吨');
   assert.equal(detail.metrics.registered.displayText, '2 件 / 0.0500 吨');
   assert.equal(detail.metrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(detail.metrics.actual.label, '第2趟确认实发');
   assert.equal(detail.lines.length, 3);
 
   const line1 = detail.lines[0];
@@ -887,6 +889,7 @@ test('出库只读详情：三组数量取真实 metrics（计划/本趟现场�
   assert.equal(line1.metrics.plan.displayText, '15 包 / 5.0000 吨');
   assert.equal(line1.metrics.registered.displayText, '2 包 / 0.0500 吨');
   assert.equal(line1.metrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(line1.metrics.actual.label, '第2趟确认实发');
   assert.equal(line1.quantitySummary, '计划 15 包 / 5.0000 吨');
   assert.equal(line1.metaText, '原单第 1 行 · 按包/吨 · 合同 ZX-01');
   assert.equal(line1.measureModeLabel, '按包/吨');
@@ -903,8 +906,10 @@ test('出库只读详情：三组数量取真实 metrics（计划/本趟现场�
   const noWork = docsView.presentOutboundDocDetail(outboundDetailOrder, null);
   assert.equal(noWork.metrics.registered.displayText, '待确认');
   assert.equal(noWork.metrics.actual.displayText, '待确认');
+  assert.equal(noWork.metrics.actual.label, 'Web 确认实发');
   assert.equal(noWork.lines[0].metrics.registered.displayText, '待确认');
   assert.equal(noWork.lines[0].metrics.actual.displayText, '待确认');
+  assert.equal(noWork.lines[0].metrics.actual.label, 'Web 确认实发');
   assert.equal(noWork.metrics.plan.displayText, '27 包 / 9.1550 吨');
 });
 

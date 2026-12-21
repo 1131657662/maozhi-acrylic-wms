@@ -115,7 +115,7 @@
           </view>
         </view>
         <view class="rv-stat">
-          <view class="rv-stat-label">Web 确认实发</view>
+          <view class="rv-stat-label">{{view.metrics.actual.label}}</view>
           <view class="rv-stat-value">
             <block wx:if="{{view.metrics.actual.available}}">
               <text class="rv-stat-token">{{view.metrics.actual.packagesText}} /</text>

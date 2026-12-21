@@ -457,6 +457,8 @@ test('R5 列表：单框 search + withFacets 服务端 counts/sameVehicleCount�
   assert.equal(a.metrics.registered.displayText, '2 件 / 0.0500 吨');
   assert.equal(a.metrics.unconfirmed.displayText, '1 件 / 0.0250 吨');
   assert.equal(a.metrics.actual.displayText, '1 包 / 0.0250 吨');
+  assert.equal(a.metrics.actual.label, '第1趟确认实发');
+  assert.equal(b.metrics.actual.label, 'Web 确认实发');
   assert.equal(a.metrics.source.registered.packages, 2);
   assert.equal(a.metrics.source.confirmedActual.packages, 1);
 
@@ -475,10 +477,11 @@ test('R5 列表：单框 search + withFacets 服务端 counts/sameVehicleCount�
     '计划量',
     '已登记作业量',
     '尚未确认量',
-    'Web 确认实发',
+    '{{item.metrics.actual.label}}',
   ]) {
     assert.ok(wxml.includes(text), `列表 WXML 缺少 ${text}`);
   }
+  assert.equal(wxml.includes('>Web 确认实发<'), false, '列表不得再硬编码未限定趟次的确认实发标签');
   expectNoTechnicalCopy(wxml, ['仅登记装车作业结果', '同车不同收货方分卡显示', '已回传']);
 });
 
@@ -898,10 +901,11 @@ test('R5 详情：3 行默认不展开，状态分列，单行自动展开且隐
     '计划量',
     '已登记作业量',
     '尚未确认量',
-    'Web 确认实发',
+    '{{order.metrics.actual.label}}',
   ]) {
     assert.ok(detailWxml.includes(text), `详情 WXML 缺少 ${text}`);
   }
+  assert.equal(detailWxml.includes('>Web 确认实发<'), false, '详情不得再硬编码未限定趟次的确认实发标签');
   expectNoTechnicalCopy(detailWxml, ['计划变更', '本趟未装', '回传', '回执', '不重复每行']);
 
   // 单行：自动选中并展开，隐藏排序/工具入口。
@@ -1184,6 +1188,7 @@ test('R5 修复：Web 部分确认后旧趟已关闭/activeTrip=null，详情本
   assert.equal(page.data.order.metrics.registered.displayText, '0 件 / 0.0000 吨');
   assert.equal(page.data.order.metrics.unconfirmed.displayText, '0 件 / 0.0000 吨');
   assert.equal(page.data.order.metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(page.data.order.metrics.actual.label, '第1趟确认实发');
   assert.deepEqual(
     page.data.displayLines.map((line) => [line.stateLabel, line.pendingCount, line.metrics.registered.displayText]),
     [
@@ -1192,7 +1197,9 @@ test('R5 修复：Web 部分确认后旧趟已关闭/activeTrip=null，详情本
     ],
   );
   assert.equal(page.data.displayLines[0].metrics.actual.displayText, '1 包 / 0.3200 吨');
+  assert.equal(page.data.displayLines[0].metrics.actual.label, '第1趟确认实发');
   assert.equal(page.data.displayLines[1].metrics.actual.displayText, '待确认');
+  assert.equal(page.data.displayLines[1].metrics.actual.label, 'Web 确认实发');
 
   const navBefore = env.calls.filter((call) => call.kind === 'navigateTo').length;
   page.goReview();

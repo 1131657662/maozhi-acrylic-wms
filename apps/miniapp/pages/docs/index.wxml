@@ -379,7 +379,7 @@
               <text class="doc-qty-value">{{item.metrics.registered.displayText}}</text>
             </view>
             <view class="doc-qty-row">
-              <text class="doc-qty-label">Web 确认实发</text>
+              <text class="doc-qty-label">{{item.metrics.actual.label}}</text>
               <text class="doc-qty-value">{{item.metrics.actual.displayText}}</text>
             </view>
             <view class="doc-line-extra">

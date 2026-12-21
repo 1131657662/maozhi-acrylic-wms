@@ -48,6 +48,22 @@ const BILL_TYPE_LABELS = {
   return: '退货',
   other: '其他',
 };
+/**
+ * LINK-UX-01：由 work-list confirmed（同趟、同原行、唯一作业版本、有效更正）派生的确认实发指标，
+ * 可用时必须带权威趟次（confirmed.tripNo 或同会话 session.tripNo）；不得用当前活动趟冒充历史确认趟。
+ * 未匹配/数量缺失仍是待确认（不显示伪确趟次）；已匹配但趟次缺失时明确提示趟次待确认。
+ */
+const CONFIRMED_ACTUAL_LABELS = {
+  pending: 'Web 确认实发',
+  tripUnknown: '确认实发（趟次待确认）',
+};
+
+function confirmedActualLabel(tripNo, available) {
+  if (!available) return CONFIRMED_ACTUAL_LABELS.pending;
+  const parsed = Number(tripNo);
+  if (Number.isInteger(parsed) && parsed > 0) return `第${parsed}趟确认实发`;
+  return CONFIRMED_ACTUAL_LABELS.tripUnknown;
+}
 
 function orderStatusLabel(status) {
   return (ORDER_STATUS[status] && ORDER_STATUS[status].label) || '状态待确认';
@@ -150,4 +166,6 @@ module.exports = {
   workItemStatusLabel,
   inboundStatusLabel,
   inboundStatusTone,
+  CONFIRMED_ACTUAL_LABELS,
+  confirmedActualLabel,
 };
