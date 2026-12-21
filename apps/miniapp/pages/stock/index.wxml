@@ -507,10 +507,11 @@
       </view>
       <view wx:if="{{labelDialogError}}" class="field-error">{{labelDialogError}}</view>
       <view class="sheet-actions">
-        <van-button plain class="btn-grow" block bind:click="closeLabelDialog">取消</van-button>
+        <van-button plain class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="closeLabelDialog">取消</van-button>
         <van-button
           type="primary"
           block
+          custom-style="width: 100% !important; min-width: 0 !important;"
           class="btn-grow"
           loading="{{labelLoading}}"
           disabled="{{labelLoading}}"

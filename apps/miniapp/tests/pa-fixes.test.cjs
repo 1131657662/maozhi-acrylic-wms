@@ -3,8 +3,12 @@
  *
  * PA-01（小屏 Vant 双按钮行内部越界重叠）：
  * 1) 解析器自检：支持多行标签、属性顺序、单双引号、表达式内 `>`、裸属性/动态属性；
- * 2) 全量扫描 apps/miniapp/pages/**.wxml：凡 <van-button> 的 class 含 btn-grow，必须带真值 block
- *    （裸 block / block="true" / block="{{true}}"）；缺失、false、{{false}} 或其他非真值一律失败并给 file:line；
+ * 2) 全量扫描 apps/miniapp/pages/**.wxml：凡 <van-button> 的 class 含 btn-grow，必须同时具备：
+ *    a) 真值 block（裸 block / block="true" / block="{{true}}"）；缺失、false、{{false}} 或其他非真值失败；
+ *    b) 内部宽度覆盖 custom-style="width: 100% !important; min-width: 0 !important;"（容忍大小写/空白/分号），
+ *       因为微信原生 button 默认 184px 宽会压过单类 `.van-button--block{width:100%}`，只有 Vant rootStyle
+ *       输出到内部 <button> inline style 的 !important 声明才能压过默认宽度；缺 width/缺 !important/夹带
+ *       font-size/overflow 等规避声明均失败并给 file:line；
  * 3) 静态不变量：官方 block 样式（.van-button--block{display:flex;width:100%}）与 host 收缩（.btn-grow flex:1;min-width:0）
  *    保留，未用裁切隐藏/缩小字号/改 Vant 库规避；按钮文案完整保留。
  *
@@ -159,6 +163,52 @@ function isTruthyBlock(attr) {
   return value === 'true' || value === '{{true}}';
 }
 
+/**
+ * PA-01 repair：只有 block 不够。Vant button 模板把 customStyle 交给 rootStyle 输出到内部原生
+ * <button> 的 inline style（无 color 时 rootStyle 原样返回 customStyle）；微信原生 button 默认
+ * width:184px 会压过单 class `.van-button--block{width:100%}`，所以每个 btn-grow van-button 必须
+ * 同时声明 `width: 100% !important` 与 `min-width: 0 !important`（inline !important 压过默认样式）。
+ * 允许大小写/空白/分号差异；禁止夹带 font-size/overflow/display/visibility 等规避声明。
+ */
+function innerWidthOverrideProblems(styleValue) {
+  if (styleValue === null || styleValue === undefined || String(styleValue).trim() === '') {
+    return ['custom-style 缺失（内部原生 button 无 inline width:100% !important，无法压过微信默认 184px）'];
+  }
+  const problems = [];
+  const source = String(styleValue);
+  if (/overflow\s*:\s*hidden|font-size\s*:|display\s*:\s*none|visibility\s*:\s*hidden/i.test(source)) {
+    problems.push('custom-style 含裁切/隐藏/缩字号等规避声明');
+  }
+  const parsed = [];
+  source
+    .split(';')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .forEach((declaration) => {
+      const idx = declaration.indexOf(':');
+      if (idx < 0) return;
+      parsed.push({
+        prop: declaration.slice(0, idx).trim().toLowerCase(),
+        value: declaration.slice(idx + 1).trim(),
+      });
+    });
+  const widthDecls = parsed.filter((item) => item.prop === 'width');
+  const lastWidth = widthDecls[widthDecls.length - 1];
+  if (!lastWidth) {
+    problems.push('custom-style 缺少 width:100% !important（仅 block 不足）');
+  } else if (!/^100%\s*!\s*important$/i.test(lastWidth.value)) {
+    problems.push(`custom-style width 不是 100% !important（实际 "${lastWidth.value}"）`);
+  }
+  const minWidthDecls = parsed.filter((item) => item.prop === 'min-width');
+  const lastMinWidth = minWidthDecls[minWidthDecls.length - 1];
+  if (!lastMinWidth) {
+    problems.push('custom-style 缺少 min-width:0 !important');
+  } else if (!/^0(?:px)?\s*!\s*important$/i.test(lastMinWidth.value)) {
+    problems.push(`custom-style min-width 不是 0 !important（实际 "${lastMinWidth.value}"）`);
+  }
+  return problems;
+}
+
 function maskXmlComments(source) {
   return source.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '));
 }
@@ -180,6 +230,9 @@ function scanGrowButtonsInSource(source) {
       classValue: attrValue(tag.attrs, 'class'),
       blockAttr: attrOf(tag.attrs, 'block'),
       blockTruthy: isTruthyBlock(attrOf(tag.attrs, 'block')),
+      customStyleAttr: attrOf(tag.attrs, 'custom-style'),
+      customStyleValue: attrValue(tag.attrs, 'custom-style'),
+      widthProblems: innerWidthOverrideProblems(attrValue(tag.attrs, 'custom-style')),
     }));
 }
 
@@ -211,14 +264,31 @@ test('PA-01 解析器自检：多行/属性顺序/单双引号/表达式内 > /�
   );
   assert.equal(grow[2].classValue, 'plain btn-grow', '属性顺序不影响 class 解析');
   assert.ok(grow.filter((item) => item.blockTruthy).every((item) => item.tagText.includes('btn-grow')));
+
+  // PA-01 repair：内部宽度覆盖解析器自检（大小写/空白/分号容忍；缺 !important/缺 width/缺 min-width/夹带规避均失败）。
+  assert.deepEqual(innerWidthOverrideProblems('width: 100% !important; min-width: 0 !important;'), []);
+  assert.deepEqual(innerWidthOverrideProblems('WIDTH:100%!important;MIN-WIDTH:0PX !important'), []);
+  assert.deepEqual(innerWidthOverrideProblems('min-width: 0 !important; width: 100% ! important'), []);
+  assert.ok(innerWidthOverrideProblems('width: 100%; min-width: 0 !important;').some((p) => p.includes('width 不是 100% !important')));
+  assert.ok(innerWidthOverrideProblems('width: 100% !important;').some((p) => p.includes('min-width')));
+  assert.ok(innerWidthOverrideProblems('min-width: 0 !important;').some((p) => p.includes('缺少 width')));
+  assert.ok(
+    innerWidthOverrideProblems('width: 100% !important; min-width: 0 !important; font-size: 10px;').some((p) =>
+      p.includes('规避'),
+    ),
+  );
+  assert.ok(innerWidthOverrideProblems('width: 100% !important; min-width: 0 !important; overflow: hidden;').length > 0);
+  assert.ok(innerWidthOverrideProblems('').length > 0);
+  assert.ok(innerWidthOverrideProblems(null).length > 0);
 });
 
-test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van-button 必须声明真值 block', () => {
+test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van-button 必须声明真值 block 与内部宽度覆盖', () => {
   const files = listWxmlFiles(PAGES_DIR);
   assert.ok(files.length >= 10, `应扫描到全部页面 WXML，实际 ${files.length}`);
 
   const found = [];
   const violations = [];
+  const widthViolations = [];
   files.forEach((file) => {
     const raw = fs.readFileSync(file, 'utf8');
     const rel = path.relative(MINIAPP_DIR, file).split(path.sep).join('/');
@@ -228,6 +298,12 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
         const blockDesc = tag.blockAttr ? JSON.stringify(tag.blockAttr.value) : '缺失';
         violations.push(`${rel}:${tag.line} block=${blockDesc} class="${tag.classValue}" → ${tag.tagText}`);
       }
+      if (tag.widthProblems.length) {
+        const styleDesc = tag.customStyleAttr ? JSON.stringify(tag.customStyleValue) : '缺失';
+        widthViolations.push(
+          `${rel}:${tag.line} custom-style=${styleDesc} [${tag.widthProblems.join('；')}] class="${tag.classValue}" → ${tag.tagText}`,
+        );
+      }
     });
   });
 
@@ -235,6 +311,11 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
     violations.length,
     0,
     `以下随视口伸缩的 van-button 行未声明真值 block（Vant 内部 .van-button 不会跟随 host 收缩）：\n${violations.join('\n')}`,
+  );
+  assert.equal(
+    widthViolations.length,
+    0,
+    `以下伸缩行 van-button 缺少能压过微信原生 button 默认 184px 的内部宽度覆盖（需 custom-style="width: 100% !important; min-width: 0 !important;"）：\n${widthViolations.join('\n')}`,
   );
 
   // 防“永真/空扫描”：必须命中审查点名的全部伸缩行（含原本已带 block 的 line-record 组行）。
@@ -253,7 +334,7 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
   });
   assert.equal(found.length, 27);
 
-  // 审查点名/同类伸缩行的控件必须都被扫描到且通过真值 block 断言。
+  // 审查点名/同类伸缩行的控件必须都被扫描到且同时通过真值 block 与内部宽度覆盖断言。
   const mustHaveHandlers = [
     'verifyPending',
     'retryPending',
@@ -271,8 +352,13 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
   ];
   mustHaveHandlers.forEach((handler) => {
     assert.ok(
-      found.some((item) => item.tagText.includes(`bind:click="${handler}"`) && item.blockTruthy),
-      `缺少已声明真值 block 的伸缩行控件：${handler}`,
+      found.some(
+        (item) =>
+          item.tagText.includes(`bind:click="${handler}"`) &&
+          item.blockTruthy &&
+          item.widthProblems.length === 0,
+      ),
+      `缺少已声明真值 block 与内部宽度覆盖的伸缩行控件：${handler}`,
     );
   });
   const growFiles = Array.from(new Set(found.map((item) => item.file))).sort();
@@ -306,6 +392,19 @@ test('PA-01 静态不变量：官方 block 与 host 收缩保留，无裁切/缩
   );
   const vantButtonWxml = readMiniapp('miniprogram_npm/@vant/weapp/button/index.wxml');
   assert.ok(vantButtonWxml.includes('{ block, round, plain'), 'block 进入内部按钮 class 计算');
+  // PA-01 repair：block 单 class 的 width:100% 被微信原生 button 默认 184px 压过；Vant 将 customStyle
+  // 经 rootStyle 输出到内部 <button> 的 inline style（无 color prop 时 rootStyle 原样返回 customStyle）。
+  assert.match(vantButtonJs, /customStyle:\s*String/, 'Vant button 官方 prop 包含 customStyle');
+  assert.ok(
+    vantButtonWxml.includes('style="{{ computed.rootStyle({ plain, color, customStyle }) }}"'),
+    'Vant 模板把 customStyle 经 rootStyle 输出到内部 <button> 的 style',
+  );
+  const vantButtonWxs = readMiniapp('miniprogram_npm/@vant/weapp/button/index.wxs');
+  assert.ok(vantButtonWxs.includes('function rootStyle(data)'), 'Vant rootStyle 存在');
+  assert.ok(
+    /if\s*\(\s*!data\.color\s*\)\s*{\s*return\s+data\.customStyle;\s*}/.test(vantButtonWxs),
+    '无 color prop 时 rootStyle 原样返回 customStyle（inline style 进入内部原生 button）',
+  );
 
   // 按钮文案不变（不删除/不缩短/不隐藏取消与主操作）。
   const expectedLabels = {
