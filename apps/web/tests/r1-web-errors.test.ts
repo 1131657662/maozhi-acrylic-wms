@@ -153,7 +153,16 @@ test('R1/F25·F26 校验字段安全过滤 + OUTBOUND_SETTLE_BLOCKED 指出待�
     envelope('OUTBOUND_SETTLE_BLOCKED', '本单尚有未处理完的装车或趟次事项', {
       blockers: [
         { kind: 'active_trip', tripNo: 2, status: 'weight_pending', packages: 3, weightGrams: 900_000 },
-        { kind: 'pending_item', tripNo: 3, productName: '腈纶毛条 A', packages: 1, weightGrams: 302_500 },
+        {
+          kind: 'pending_item',
+          tripNo: 3,
+          productName: '腈纶毛条 A',
+          packages: 1,
+          weightGrams: 302_500,
+          pendingState: 'pending',
+          tripStatus: 'loading',
+          actionRequired: 'assign_or_revoke',
+        },
       ],
       total: 2,
       truncated: false,
@@ -168,8 +177,10 @@ test('R1/F25·F26 校验字段安全过滤 + OUTBOUND_SETTLE_BLOCKED 指出待�
   assert.match(settle.presentation.reason, /第 3 趟/);
   assert.match(settle.presentation.reason, /腈纶毛条 A/);
   assert.match(settle.presentation.reason, /待归行/);
+  assert.match(settle.presentation.reason, /请先改计划归行或撤回/);
+  assert.match(settle.presentation.reason, /本次操作未执行，请先处理后再结单。/);
   assert.match(settle.presentation.reason, /本次操作未执行/);
-  assert.doesNotMatch(settle.message, /未保存|暂时无法确认|不会重复/);
+  assert.doesNotMatch(settle.message, /还有待归行货物，请先归行或撤回|未保存|暂时无法确认|不会重复/);
   assert.ok(settle.presentation.actions.some((action) => action.href === '/outbound/o-3'));
 
   const payload = await failure('/inbound', 413, 'payload too large raw text');

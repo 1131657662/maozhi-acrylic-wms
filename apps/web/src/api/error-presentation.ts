@@ -725,6 +725,19 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     case C.OUTBOUND_SETTLE_BLOCKED: {
       const d = rec(data);
       const blockers = Array.isArray(d?.blockers) ? d.blockers.map(rec).filter(Boolean) as Record<string, unknown>[] : [];
+      // R1-ER-03：新后端的 pending_item 带 actionRequired；旧报文缺失时仅按可确认的活动趟状态推导，
+      // 其余（已确认/已取消/无法关联有效趟/状态不明）一律按“联系管理员核对”呈现，绝不给出已结束趟上不可执行的归行/撤回。
+      const pendingAction = (item: Record<string, unknown>): 'assign_or_revoke' | 'confirm_or_revoke' | 'manual_review' => {
+        const explicit = text(item.actionRequired);
+        if (explicit === 'assign_or_revoke' || explicit === 'confirm_or_revoke' || explicit === 'manual_review') return explicit;
+        const tripStatus = text(item.tripStatus);
+        if (tripStatus === 'loading' || tripStatus === 'weight_pending')
+          return text(item.pendingState) === 'assigned' ? 'confirm_or_revoke' : 'assign_or_revoke';
+        return 'manual_review';
+      };
+      const needsManualReview = blockers.some(
+        (item) => text(item.kind) === 'pending_item' && pendingAction(item) === 'manual_review',
+      );
       const described: string[] = [];
       for (const item of blockers.slice(0, 4)) {
         const kind = text(item.kind);
@@ -742,11 +755,27 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
         } else if (kind === 'trip_draft') {
           const name = text(item.productName);
           described.push(
-            `第 ${tripNo ?? '?'} 趟${name ? `的${quote(name)}` : ''}还有未提交的装车草稿，请先处理`,
+            `第 ${tripNo ?? '?'} 趟${name ? `的${quote(name)}` : ''}还有未提交的装车草稿，请先处理或清除该行草稿`,
           );
         } else if (kind === 'pending_item') {
           const name = text(item.productName);
-          described.push(`第 ${tripNo ?? '?'} 趟${name ? `的${quote(name)}` : ''}还有待归行货物，请先归行或撤回`);
+          const subject = name ? `的${quote(name)}` : '';
+          const trip = tripNo == null ? '' : `第 ${tripNo} 趟`;
+          const tripStatus = text(item.tripStatus);
+          const action = pendingAction(item);
+          if (action === 'assign_or_revoke') {
+            described.push(`${trip || '当前趟'}${subject}还有待归行货物，请先改计划归行或撤回`);
+          } else if (action === 'confirm_or_revoke') {
+            described.push(`${trip || '当前趟'}${subject}已归行但尚未确认实发，请先确认本趟或撤回`);
+          } else if (tripNo == null) {
+            described.push(`有${name ? `${quote(name)}的` : ''}待归行记录无法关联有效趟次，请联系管理员核对处理`);
+          } else if (tripStatus === 'confirmed') {
+            described.push(`${trip}已确认，但该趟${subject}仍有待归行记录无法匹配本趟确认实发，请联系管理员核对处理`);
+          } else if (tripStatus === 'cancelled') {
+            described.push(`${trip}已取消，但该趟${subject}仍有待归行记录未清理，请联系管理员核对处理`);
+          } else {
+            described.push(`${trip}${subject}有待归行记录无法确认处理状态，请停止自助操作并联系管理员核对处理`);
+          }
         } else if (kind === 'work_item') {
           const name = text(item.productName);
           described.push(`${name ? `${quote(name)} ` : ''}还有未处理的装车记录，请先确认或撤回`);
@@ -755,16 +784,19 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
         }
       }
       const total = num(d?.total) ?? blockers.length;
+      const shownCount = Math.min(blockers.length, 4);
+      const hiddenCount = Math.max(total - shownCount, 0);
       const more =
-        total > described.length || Boolean(d?.truncated)
-          ? `另有 ${Math.max(total - blockers.slice(0, 4).length, 0)} 条未处理记录，仅列出前 ${Math.min(blockers.length, 4)} 条。`
-          : '';
+        hiddenCount > 0 || Boolean(d?.truncated) ? `另有 ${hiddenCount} 条未处理记录未列出（共 ${total} 条）。` : '';
       const summary = described.length
         ? `本单还有未处理完的装车或趟次事项：${described.join('；')}。`
         : '本单还有未处理完的装车或趟次事项。';
+      const advice = needsManualReview
+        ? '本次操作未执行，请联系管理员核对处理后再结单。'
+        : '本次操作未执行，请先处理后再结单。';
       return buildPresentation(facts, {
         title: '本单还有未处理完的趟次或装车记录',
-        reason: `${summary}${more}本次操作未执行，请先处理后再结单。`,
+        reason: `${summary}${more}${advice}`,
         category: 'document_state',
         outcome: outcomeFor('rejected'),
         actions: resourceId(facts.requestPath, 'outbound')
