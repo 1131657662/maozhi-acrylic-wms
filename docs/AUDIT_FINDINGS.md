@@ -840,3 +840,17 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 | FL-09 / FL-20（R1 既有性能 flake） | **OPEN（未关闭）** | R2 不继承 R1 例外、不放宽 50ms 阈值、不删断言/不加 retry；F03 方案 A 缓解新默认态性能，但不关闭 R1 FL-09/FL-20；详见 `E2E_FLAKE_LEDGER` R2 段。 |
 
 **其他边界/未实测（不得写通过）**：原生 2560×1440、真实系统 125% 未实测（1920×945/1440×960/1280×800 已实测；2560×1271/1305 仅 headless 参考）；满数据打印/计费、count-variance 满数据、reports-details 满数据截图（F04）、B9-0/U-09/实体套打未验；W3 扫描边界见 R2-T27-L02；完整 L3/merge/push/预览/业务库迁移/发布未执行，完整 L3 需用户另行批准。依据：`r2-final-review.md`、`r2-stage-review-r2.md`、`r2-w3-review.md`、`r2-copy-audit.md`、`r2-w3-reverify.md`、`r2-stage-verify.md`。
+## R2 完整 L3 第一次（L3-R1）与测试修复发现回填（2026-12-22，t38；append-only）
+
+> 原始 L3-R1 失败记录不因修复改记通过；第二次完整 L3 未执行/未通过。FL-09/FL-20 保持 OPEN；E-T41-01 为环境观察项，不关闭 FL、不写产品已修。
+
+| Finding/观察 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| L3-R1-01（main E2E 加载 SyntaxError） | blocker/测试代码 → **closed** | `tests/e2e/stock-three-pages.spec.ts:1985` 非法正则缺 `/`（t15 引入）使 main 0 tests；t35 `28ac24b5` 修为合法正则并保留件数/scope chip 断言；t41 独立 `--list` 783 tests/165 files exit0，stock-three-pages 实际 36/36 pass；t37 复核关闭。 |
+| L3-R1-02（27 条 API 旧断言） | high/测试 → **closed** | t34 `d49b5081` 更新 20 个 `apps/api/tests` 文件（实际 20 文件；约 28 处替换覆盖 27 fail），保留 code/status/data/outcome/数字/合计/行列/权限/幂等/零写入/强度；t36 独立定向 95/95 pass exit0（585.6s），t37 复核关闭；无产品改动。 |
+| L3-R1-03（catalog 4 specs 7 旧断言） | medium/测试 → **closed** | t35 `28ac24b5` 更新 5 E2E 文件（含 stock-three-pages L3-R1-01 与 catalog 7 处）；t36 独立 catalog 4 specs 26/26 pass exit0（10.0m，无 skip/flaky），t37 复核关闭；导出数据/行数/列/权限/错误/定位保留。 |
+| F-L3R1-04（shipment-ui 旧出库状态标签） | high/测试 → **closed** | t36 第一轮复验 FAIL（历史保留）：`shipment-ui.spec.ts:61` 旧 `出库状态：已终结`，实际 `已短关`；t40 `d4c90c30` 改为 `出库状态：已短关`（保留短关记录/未发证据/无开始发货按钮）；t41 独立 shipment-ui 6/6 pass、静态旧标签 0 命中，t37 复核关闭；产品未改。 |
+| E-T41-01（bucket-switch 首跑冷启动 dev 代理未就绪） | **环境观察（OPEN/保留，不分配 FL 编号、不关闭 FL）** | t41 @`d4c90c30` 7 specs 首跑 60 passed/4 failed（8.1m，64 tests）：4 fail 全为 bucket-switch 最早已执行 seedCell POST `/api/v1/master/products` 收到 Umi dev HTML `<!DOCTYPE`（页面/断言前，`Unexpected token '<'`）；同 SHA 无代码/测试修改，暖机探针返回 JSON 422 后定向复跑 bucket-switch **4/4 pass exit0（48.4s，非 Playwright retry）**；其余 6 spec 首跑全过。7 specs 64 唯一 tests 均有 d4 通过记录，但**不是单次 64/64 全绿**；下次完整 L3 前需确保 dev 代理就绪/预热；不写成产品已修/FL 关闭。 |
+| 其余未关闭 low/边界（延续 t27/t28，不因测试修复变化） | 保持 OPEN/边界 | R2-T27-L01 库龄报表双标点；R2-T27-L02 只读模板 JSON 旧词（O-9，full 只扫 TS/TSX，非运行时）；F04 reports-details 满数据截图/长文本/筛选折行证据缺口；F05 F22 未知结果 ref 仅内存/弹窗锁闭；L03 台账已由 t28 回填；2560×1440 原生/真实125%、满数据打印/计费、count-variance 满数据、B9-0/U-09/实体套打未实测；FL-09/FL-20 OPEN；完整 L3 第二次未执行/未通过；未 merge/push/预览/迁移。 |
+
+- 测试修复范围/强度：`4c23599f..d4c90c30` 56 files 全 `tests/`（20 API +36 E2E，+186/−153）；相对已审 W3 代码候选 `0bcdf8ce` 非测试/docs 改动 0；无删测试/无放宽/无 retry/sleep/fixme；t37 校验断言 added=removed=76。新代码候选 `d4c90c30d0971e8c854f73eb45434de10291cf31`；t38 docs-only commit 基于该 HEAD，最终含 docs HEAD 由回传/台账登记。证据 `.local/review-rectification/{r2-l3-r1-report.md,r2-l3-r1-fix-verify.md,r2-l3-r1-fix-verify-r2.md,r2-l3-r1-fix-review.md,r2-l3-r1-ledger.md}`。

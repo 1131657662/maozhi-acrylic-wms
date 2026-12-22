@@ -427,3 +427,8 @@
 - 最终真实 headed 主环境 Win11+Chrome 1920×1080@100%→内容区 **1920×945/DPR1**，兼容 headed 1440×960/1280×800；2560×1271/1305 仅 headless 参考，**2560×1440 原生与真实系统 125% 未实测**。
 - R2 最终设计/布局结论（t27/t32）：F01/F02/F03 与 G-01/G-02 已由 t29 `601540f7` 修复、t30 复评 pass、t32 独立 headed/官方 E2E 再确认、t27 最终复评确认；库龄列 168px/“不可归龄 X 吨”7/7 完整、stock-query/report 整行取整、轻量预览 1280 默认 1168 下 longTasks=[]；无未关闭 blocker/high/medium。F04（reports-details 满数据截图/长文本/筛选折行独立 headed 证据缺口）与 F05（F22 未知结果 ref 内存/弹窗锁闭）保持 **open low**；R2-T27-L01 双标点、L02 只读模板 JSON 旧词（O-9 边界）保持 open low；R2-T27-L03 台账/文案口径已由 t28 回填。FL-09/FL-20 保持 OPEN；完整 L3/merge/push/预览/迁移未执行。
 - 证据：`.local/review-rectification/r2-final-review.md`、`r2-stage-review-r2.md`、`r2-w3-reverify.md`、`.local/evidence/review-rectification/r2/`（t29 12 张 headed 截图、w3-verify/reverify、t31 日志）。
+### R2 L3-R1 后的状态注记（2026-12-22，t38 docs-only；产品/界面未变）
+
+- R2 完整 L3 第一次（`4c23599f`/代码 `0bcdf8ce`）未通过，根因全部为测试侧（API 27 旧断言、main 1 处非法正则、catalog 7 旧断言）；t34/t35/t39/t40 仅改测试，`4c23599f..d4c90c30` 56 files 均为 tests，无产品/界面/布局/契约改动；相对已审代码候选 `0bcdf8ce` 非测试/docs 改动=0。新代码候选 `d4c90c30`；t38 docs-only 提交基于该 HEAD。
+- 因此本文件 §9 的布局/U-10/F01–F03/F04/F05 结论与边界、`WEB_UX_SPEC` 的 F03 轻量预览交互、t27/t32 设计审计结论保持有效、无需重审界面；F04/F05、R2-T27-L01/L02 等 open low/边界不变；FL-09/FL-20 OPEN。
+- t41 复验 PASS（带 E-T41-01 环境观察：bucket-switch 冷启动 dev 代理未就绪 4 fail，暖机后同 SHA 4/4 pass，非 Playwright retry；7 specs 64 唯一 tests 有通过记录但非单次全绿）；t37 独立评审 PASS（无未关闭 blocker/high/medium）；完整 L3 第二次未执行/未通过，须用户另行明确批准；未 merge/push/预览/迁移/发布。详见 `R2_ACCEPTANCE` §11、`DECISION_LOG` R2-18…R2-20、`E2E_FLAKE_LEDGER` R2 L3-R1 段。
