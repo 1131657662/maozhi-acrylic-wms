@@ -165,6 +165,11 @@ for (const width of [1280, 1440]) {
         await expect(page.getByRole('tooltip', { name: '返回' + parent })).toBeVisible();
       }
       const toggle = side(page).locator('.sidebar-collapse-control');
+      if (width === 1280 && (await side(page).boundingBox())!.width < 100) {
+        // R2-W1A-narrow / F23：≤1280 默认折叠（不写偏好）；本循环覆盖展开态五页对齐与折叠切换，先显式展开。
+        await toggle.click();
+        await expect(side(page)).toHaveCSS('width', '208px');
+      }
       await assertHeader(page, 208);
       const logoExpanded = (await header(page).locator('.pro-brand-mark').boundingBox())!;
       if (path.includes('WL-')) await assertDetailGeometry(page, parent, width, 'expanded');
