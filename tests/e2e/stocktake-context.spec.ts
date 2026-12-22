@@ -154,7 +154,7 @@ test('P17 新建盘点：1440 两列/1280 单列、确认抽屉 Esc 与未保存
     const drawer = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText(cell.name);
-    await expect(drawer).toContainText('按包数和吨数登记');
+    await expect(drawer).toContainText('按包数和吨数盘点');
     await expect(drawer).toContainText('明盘');
     await expect(drawer).toContainText('全部商品');
     await page.keyboard.press('Escape');

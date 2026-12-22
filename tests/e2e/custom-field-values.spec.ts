@@ -75,7 +75,7 @@ async function openSupplement(page: Page) {
   await expect(header).toHaveAttribute('aria-expanded', 'true');
 }
 
-async function expectSectionOrder(page: Page, detailTitle: string) {
+async function expectSectionOrder(page: Page, detailTitle: string, partiesTitle = '货主与运输信息') {
   await expect(page.getByRole('button', { name: /^补充信息/ })).toHaveAttribute('aria-expanded', 'false');
   await openSupplement(page);
   await expect(page.getByRole('heading', { name: '自定义字段', exact: true })).toBeVisible();
@@ -91,7 +91,7 @@ async function expectSectionOrder(page: Page, detailTitle: string) {
       fieldHeadingInSupplement: Boolean(fieldHeading),
     };
   });
-  expect(layout.titles, layout.titles.join('|')).toEqual(['往来方与运输', detailTitle, null]);
+  expect(layout.titles, layout.titles.join('|')).toEqual([partiesTitle, detailTitle, null]);
   expect(layout.fieldHeadingInSupplement).toBe(true);
   expect(layout.tops[0]!, layout.titles.join('|')).toBeLessThan(layout.tops[1]!);
   expect(layout.tops[1]!, layout.titles.join('|')).toBeLessThan(layout.tops[2]!);
@@ -256,7 +256,7 @@ test('P2-4 出库主表/明细动态字段：日期/布尔必填与回填、编�
   });
 
   await fillPlan(page);
-  await expectSectionOrder(page, '计划明细');
+  await expectSectionOrder(page, '计划明细', '往来方与运输');
   let posts = 0;
   page.on('request', (request) => {
     if (request.url().endsWith('/api/v1/outbound') && request.method() === 'POST') posts += 1;

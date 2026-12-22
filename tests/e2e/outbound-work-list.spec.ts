@@ -40,7 +40,7 @@ test('P4-1 作业清单：手输条码与无条码件重加入，整单保存后
   const before = await inventoryFingerprint();
   await page.goto('/outbound/' + order.id);
   await expect(page.locator(PANEL)).toBeVisible();
-  await expect(page.locator(PANEL)).toContainText('未在网页确认发货前不扣库存');
+  await expect(page.locator(PANEL)).toContainText('这里只登记本趟装车情况。请在网页核对实发数量并确认发货，确认后才扣库存。');
   await expect(page.getByTestId('work-list-summary')).toContainText('本次有效：0 项');
   await addBarcode(page, 'DEMO-032-11', true);
   await addWeight(page, '305.5', 1);
@@ -204,7 +204,7 @@ async function addBarcode(page: Page, barcode: string, shot = false) {  await pa
 async function addWeight(page: Page, kilograms: string, count: number) {
   await page.getByRole('button', { name: '加入本次作业 第 1 行' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('radio', { name: '无条码（按件重）' }).check();
+  await dialog.getByRole('radio', { name: '无条码，填写单件重量和件数' }).check();
   await dialog.getByRole('spinbutton', { name: '具体单件净重（千克）' }).fill(kilograms);
   await dialog.getByRole('spinbutton', { name: '件数' }).fill(String(count));
   await dialog.getByRole('button', { name: '加入清单' }).click();

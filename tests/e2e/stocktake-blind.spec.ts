@@ -87,7 +87,7 @@ test('B6e-1 Web盲盘创建、录入、打印隔离、导出、取消揭示及�
     await expect(page.getByText('盲盘 · 已揭示', { exact: true })).toBeVisible();
     await expect(page.getByText('6 / 1.8000', { exact: true })).toBeVisible();
     await expect(page.getByText('-0.2769', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '核对差异并回写', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '核对差异并更新库存', exact: true })).toBeVisible();
     // P19：揭示后已存值不自动覆盖（重开视为手填），并出现显式「恢复默认」。
     await page.getByRole('button', { name: '修改', exact: true }).click();
     const revealedDrawer = page.locator('.ant-drawer').filter({ hasText: '实盘录入' });

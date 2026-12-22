@@ -129,7 +129,7 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
       '型号',
       '批号',
       '等级',
-      '具体件重（kg）',
+      '单件重量（kg）',
       '系统件数',
       '实盘件数',
       '差异件数',
@@ -180,13 +180,13 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     await screenshotWidths(page, 'p3-3b2b1-stocktake-counted');
 
     const before = await aggregateSnapshot(db);
-    await page.getByRole('button', { name: '核对差异并回写' }).click();
+    await page.getByRole('button', { name: '核对差异并更新库存' }).click();
     drawer = page.getByRole('dialog');
-    await expect(drawer.getByText('差异 2 桶：+0.3050 吨 / +1 件')).toBeVisible();
-    await drawer.getByLabel('回写原因', { exact: true }).fill('桶层盘点按完整桶键核对后回写');
+    await expect(drawer.getByText('差异 2 条：+0.3050 吨 / +1 件')).toBeVisible();
+    await drawer.getByLabel('更新库存原因', { exact: true }).fill('桶层盘点按完整桶键核对后回写');
     await screenshotWidths(page, 'p3-3b2b1-stocktake-preview');
     const posted = page.waitForResponse((r) => r.url().endsWith(`/stocktakes/${take.id}/post`));
-    await drawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
+    await drawer.getByRole('button', { name: '人工确认并更新库存', exact: true }).click();
     expect((await posted).status()).toBe(200);
   await expect(page.getByText('已记入库存', { exact: true })).toBeVisible();
     expect(await bucketPieces(db, seeded.product.name)).toEqual([1, 4]);
@@ -325,7 +325,7 @@ test('P19 桶层连续录入跨页：21 桶第 1 页末桶保存→第 2 页未�
     const lastPage1 = rows.filter({ hasText: '319.0 kg' });
     await expect(lastPage1).toHaveCount(1);
     await lastPage1.getByRole('button', { name: '录入', exact: true }).click();
-    const drawer = page.locator('.ant-drawer').filter({ hasText: '桶键（只读）' });
+    const drawer = page.locator('.ant-drawer').filter({ hasText: '本次清点的货物（不可修改）' });
     await expect(drawer).toContainText('319.0 kg');
     await drawer.getByLabel('实盘件数', { exact: true }).fill('1');
     await drawer.getByRole('button', { name: '保存并录下一行', exact: true }).click();
@@ -374,7 +374,7 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     await expect(row.getByTestId('stock-bucket-pieces')).toHaveText('2');
     const aggregateBefore = await aggregateSnapshot(db);
     await row.getByRole('button', { name: '调整件数', exact: true }).click();
-    let drawer = page.getByRole('dialog').filter({ hasText: '桶级调整' });
+    let drawer = page.getByRole('dialog').filter({ hasText: '调整库存件数' });
     await expect(drawer).toContainText(seeded.product.name);
     await expect(drawer.getByTestId('bucket-adjust-before')).toHaveText('2');
     await drawer.getByLabel('件数调整量', { exact: true }).fill('-1');
@@ -382,7 +382,7 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     await expect(drawer.getByTestId('bucket-adjust-after')).toContainText('1 件');
     await screenshotWidths(page, 'p3-3b2b1-bucket-adjust');
     await drawer.getByRole('button', { name: '确认调整件数', exact: true }).click();
-    let confirm = page.getByRole('dialog').filter({ hasText: '确认调整桶件数' });
+    let confirm = page.getByRole('dialog').filter({ hasText: '确认调整这项库存的件数' });
     await confirm.getByRole('button', { name: '确认调整', exact: true }).click();
     await expect(drawer).toHaveCount(0);
     await expect(row.getByTestId('stock-bucket-pieces')).toHaveText('1');
@@ -402,7 +402,7 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
       [seeded.product.name],
     );
     await drawer.getByRole('button', { name: '确认调整件数', exact: true }).click();
-    confirm = page.getByRole('dialog').filter({ hasText: '确认调整桶件数' });
+    confirm = page.getByRole('dialog').filter({ hasText: '确认调整这项库存的件数' });
     await confirm.getByRole('button', { name: '确认调整', exact: true }).click();
     // 409 时确认弹窗保持打开；先取消弹窗，再核对抽屉里的错误与保留输入。
     await confirm.getByRole('button', { name: /^取\s*消$/ }).click();
@@ -416,7 +416,7 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     await drawer.getByRole('button', { name: '刷新当前件数', exact: true }).click();
     await expect(drawer.getByTestId('bucket-adjust-before')).toHaveText('5');
     await drawer.getByRole('button', { name: '确认调整件数', exact: true }).click();
-    confirm = page.getByRole('dialog').filter({ hasText: '确认调整桶件数' });
+    confirm = page.getByRole('dialog').filter({ hasText: '确认调整这项库存的件数' });
     await confirm.getByRole('button', { name: '确认调整', exact: true }).click();
     await expect(drawer).toHaveCount(0);
     expect(await bucketPieces(db, seeded.product.name)).toEqual([4, 2]);

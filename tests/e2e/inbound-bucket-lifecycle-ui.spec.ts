@@ -200,8 +200,8 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   const undo = page.getByRole('dialog', { name: /撤销误确认/ });
   await expect(undo).toContainText('撤销后，按原货主、仓库、商品、批号、等级和单件重量恢复件数。按包数和吨数登记的库存不变。');
   await expect(undo).toContainText('当前件数');
-  await expect(undo).toContainText('反向件数');
-  await expect(undo).toContainText('补偿后件数');
+    await expect(undo).toContainText('撤销时增减件数');
+    await expect(undo).toContainText('撤销后件数');
   await expect(undo).toContainText('-1 件');
   await screenshotWidths(page, 'p3-3b2c-inbound-bucket-reverse');
   await undo.getByLabel('误确认原因', { exact: true }).fill('P3-3b2c 入库件重桶撤销验收：核对原桶流水后冲回');

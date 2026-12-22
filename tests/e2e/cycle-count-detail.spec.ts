@@ -91,8 +91,8 @@ test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条
   await expect(page.getByRole('button', { name: 'back' })).toBeVisible();
   await expect(page.getByRole('link', { name: '循环盘点记录', exact: true })).toBeVisible();
   await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('按包数和吨数登记', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('盘点中', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('按包数和吨数盘点', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('月盘', { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('pro-page-header')).not.toContainText(seed.warehouseCode);
 
@@ -105,13 +105,13 @@ test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条
 
   // 进行中信息条；概览紧凑，终态字段未出现。
   await expect(
-    page.getByText('本次抽中的库存格在回写/作废前暂停本层数量变动；其他库存格、其他仓库不受影响。', {
+    page.getByText('本次抽中的库存记录在确认更新库存或作废前暂停数量变动；其他库存和其他仓库不受影响。', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(page.getByText('盘点概览', { exact: true })).toBeVisible();
   await expect(page.getByText('完成时间', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('回写原因', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('更新库存原因', { exact: true })).toHaveCount(0);
 
   const rows = page.locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(3);
@@ -186,8 +186,8 @@ test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条
 
   // 进行中底部操作条：左进度/锁格，右“更多”+ 唯一 primary。
   const footer = page.getByTestId('cycle-count-action-bar');
-  await expect(footer).toContainText('已录 3 / 3 行；回写后释放 3 个库存格');
-  await expect(footer.getByRole('button', { name: '核对差异并回写', exact: true })).toBeVisible();
+  await expect(footer).toContainText('已录 3 / 3 行；确认更新库存后释放 3 个库存格');
+  await expect(footer.getByRole('button', { name: '核对差异并更新库存', exact: true })).toBeVisible();
   await footer.getByRole('button', { name: /更多/ }).click();
   const menuItems = page.locator('.ant-dropdown:visible .ant-dropdown-menu-item');
   await expect(menuItems).toHaveCount(1);
@@ -200,17 +200,17 @@ test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条
     await expect(page.getByRole('columnheader', { name: title })).toBeVisible();
 
   // 回写先预览，阻断项禁用提交；只写差异、零差异不写流水。
-  await footer.getByRole('button', { name: '核对差异并回写', exact: true }).click();
-  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并回写' });
+  await footer.getByRole('button', { name: '核对差异并更新库存', exact: true }).click();
+  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并更新库存' });
   await expect(postDrawer).toBeVisible();
   await expect(postDrawer).toContainText('差异 2 行');
-  await postDrawer.getByLabel('回写原因', { exact: true }).fill('盘盈与盘亏确认');
+  await postDrawer.getByLabel('更新库存原因', { exact: true }).fill('盘盈与盘亏确认');
   const posted = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       response.url().includes(`/api/v1/cycle-counts/${count.id}/post`),
   );
-  await postDrawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
+  await postDrawer.getByRole('button', { name: '确认并按实盘结果更新库存', exact: true }).click();
   expect((await posted).ok()).toBe(true);
 
   // 终态：信息条切换、无底部操作条、明细操作列 —。
@@ -219,7 +219,7 @@ test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条
   await expect(page.getByTestId('cycle-line-readonly')).toHaveCount(3);
   await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('完成时间', { exact: true })).toBeVisible();
-  await expect(page.getByText('回写原因', { exact: true })).toBeVisible();
+  await expect(page.getByText('更新库存原因', { exact: true })).toBeVisible();
   await screenshotWidths(page, 'p6-4-cycle-detail-completed');
 
   const db = e2eDatabase();
@@ -319,7 +319,7 @@ test('循环盘点详情（按件重登记）：桶键只读、0 件、409 保�
   const count = (await created.json()).data as { id: string; number: string };
   await page.goto(`/cycle-counts/${count.id}`);
   await expect(page.getByTestId('cycle-kpi')).toBeVisible();
-  await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/0 \/ 1\s*桶/);
+  await expect(page.getByTestId('cycle-kpi-progress-value')).toHaveText(/0 \/ 1\s*条/);
   const row = page.locator('tbody tr[data-row-key]').filter({ hasText: `桶盘详情商品-${suffix}` });
   await expect(row).toHaveCount(1);
   await expect(row.getByTestId('cycle-line-status')).toHaveText('未盘');
@@ -338,8 +338,8 @@ test('循环盘点详情（按件重登记）：桶键只读、0 件、409 保�
     }),
   ).toBe('normal|clip');
 
-  const drawer = await openReading(page, row, '逐桶件数');
-  await expect(drawer).toContainText('桶键（只读）');
+  const drawer = await openReading(page, row, '按件重录入件数');
+  await expect(drawer).toContainText('本次清点的货物（不可修改）');
   await expect(drawer).toContainText('305.5 kg');
   await expect(drawer).toContainText('系统件数');
   const pieces = drawer.getByLabel('实盘件数', { exact: true });
@@ -391,12 +391,12 @@ test('循环盘点详情（按件重登记）：桶键只读、0 件、409 保�
 
   // 0 件允许，空 = 未盘（未保存前状态仍为未盘）。
   await row.getByRole('button', { name: '修改', exact: true }).click();
-  const zeroDrawer = page.locator('.ant-drawer').filter({ hasText: '逐桶件数' });
+  const zeroDrawer = page.locator('.ant-drawer').filter({ hasText: '按件重录入件数' });
   await expect(zeroDrawer.getByLabel('实盘件数', { exact: true })).toHaveValue('1');
   await saveReading(page, zeroDrawer, { 实盘件数: '0' });
   await expect(row.getByTestId('cycle-line-status')).toHaveText('有差异');
   await row.getByRole('button', { name: '修改', exact: true }).click();
-  const savedZero = page.locator('.ant-drawer').filter({ hasText: '逐桶件数' });
+  const savedZero = page.locator('.ant-drawer').filter({ hasText: '按件重录入件数' });
   await expect(savedZero).toContainText('当前已保存：0 件');
   await page.keyboard.press('Escape');
 

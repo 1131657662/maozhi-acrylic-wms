@@ -411,7 +411,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await expect(drawer.getByLabel('千克 映射到')).toBeVisible();
   await drawer.getByLabel('千克 映射到').click();
@@ -427,7 +427,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('白 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '新建项并映射' })
+    .filter({ hasText: '新建字典项并替换' })
     .click();
   await drawer.getByLabel('白 新名称').fill('本白');
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
@@ -458,7 +458,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
   await expect(drawer.getByText('涉及 2 处商品资料值', { exact: true })).toBeVisible();
@@ -515,7 +515,7 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
   await expect(drawer.getByText('涉及 1 处商品资料值', { exact: true })).toBeVisible();
@@ -533,7 +533,7 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
   await expect(previewButton).toBeEnabled();
   await expect(previewButton).not.toHaveAttribute('aria-busy', 'true');
   await expect(drawer.getByText('涉及 1 处商品资料值', { exact: true })).toHaveCount(0);
-  await expect(drawer.getByText('映射到已有项', { exact: true })).toHaveCount(1);
+  await expect(drawer.getByText('替换为已有选项', { exact: true })).toHaveCount(1);
   // dirty 关闭确认：取消留在编辑，确认放弃才关闭（不写入）。
   await drawer.getByRole('button', { name: /取\s*消/ }).click();
   const discardDialog = page.locator('.ant-modal-confirm');
@@ -603,7 +603,7 @@ test('P23-02/12 映射：21 项跨页出错自动跳到问题行并逐行给原�
   await drawer.getByLabel('v20 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.locator('.ant-pagination-item-1').click();
   await expect(drawer.getByRole('row').filter({ hasText: 'v0' })).toBeVisible();

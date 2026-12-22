@@ -31,7 +31,7 @@ test('三行部分发货对象页双宽、批次证据和吸底导航零写入',
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page.getByLabel('出库状态：部分已发')).toBeInViewport();
+    await expect(page.getByLabel('出库状态：部分发货')).toBeInViewport();
     await expect(page.getByTestId('object-audit-timeline').locator('time').first()).toHaveCSS('width', '160px');
     await expect(page.locator('.object-header p')).toHaveText('待发 28 包 · 8.4000 吨');
     await expect(page.locator('.object-confirm')).toContainText('待发 28 包 · 8.4000 吨');

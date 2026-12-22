@@ -81,7 +81,11 @@ for (const kind of ['inbound', 'outbound'] as const)
       });
       await drawer.getByRole('button', { name: '核对并提交' }).click();
       await page.getByRole('button', { name: '确认更正并入账' }).click();
-      await expect(drawer.getByText(/原值、填写内容和请求已保留/)).toBeVisible();
+      await expect(
+        drawer.getByText(
+          /网络连接中断，未收到明确的处理结果；本次操作可能已生效，也可能尚未生效。请先查看相关单据、发货记录或操作记录，核实前不要再次提交。已填写内容会保留。/,
+        ),
+      ).toBeVisible();
       await expect(drawer.getByLabel(`${doc.productCode} 更正后包数`)).toHaveValue('2');
       await expect(drawer.getByLabel('更正原因', { exact: true })).toHaveValue('B5a 只修正包数，吨数保持原值');
       const retry = page.getByRole('button', { name: '确认更正并入账', exact: true });

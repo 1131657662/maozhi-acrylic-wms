@@ -72,7 +72,7 @@ test('商品下拉：未选货主禁用、按货主过滤、无 UUID、分页', 
   const product = page.getByLabel('商品', { exact: true });
   await expect(product).toBeDisabled();
   await expect(formItem(page, '商品').locator('.ant-select-placeholder').first()).toHaveText(
-    '请先选择货主，商品候选只显示当前货主的商品',
+    '请先选择货主，再从该货主的商品中选择。',
   );
 
   await selectDemoOwner(page);

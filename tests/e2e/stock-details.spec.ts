@@ -105,13 +105,13 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
     `按包数和吨数登记 ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨 / ${detail.layerSubtotal.aggregate.packages} 包`,
   );
   await expect(layerSubtotal).toContainText(
-    `件重桶 ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨 / ${detail.layerSubtotal.bucket.packages} 件`,
+    `按件重登记 ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨 / ${detail.layerSubtotal.bucket.packages} 件`,
   );
   await expect(layerSubtotal).not.toContainText(
     `按包数和吨数登记 ${detail.layerSubtotal.aggregate.packages} 包 / ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨`,
   );
   await expect(layerSubtotal).not.toContainText(
-    `件重桶 ${detail.layerSubtotal.bucket.packages} 件 / ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨`,
+    `按件重登记 ${detail.layerSubtotal.bucket.packages} 件 / ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨`,
   );
   await expect(page.getByTestId('warehouse-detail-aging')).toBeVisible();
   await expect(page.getByTestId('warehouse-detail-total')).toContainText('共');

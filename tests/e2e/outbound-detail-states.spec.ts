@@ -23,11 +23,11 @@ for (const [state, label] of Object.entries({
     await page.goto('/outbound/' + order.id);
     await expect(page.getByTestId('status-tag')).toHaveText(label);
     const progress = {
-      open: '待发货',
-      partially_shipped: '部分已发',
-      confirmed: '已发清',
-      short_closed: '已终结',
-      voided: '未出库',
+      open: '计划中',
+      partially_shipped: '部分发货',
+      confirmed: '已出库',
+      short_closed: '已短关',
+      voided: '已作废',
     }[state];
     const raw = page.getByLabel('原始状态：' + label, { exact: true });
     await raw.focus();

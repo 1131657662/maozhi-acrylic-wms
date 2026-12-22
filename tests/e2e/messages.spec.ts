@@ -50,7 +50,7 @@ test('B8c类型/未读筛选、真实分页和全部已读', async ({ page }) =>
     await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(50);
     await expect(page.getByText('消息类型', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('阅读状态', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('当前全部活动未读，不受筛选影响')).toBeVisible();
+    await expect(page.getByText('将所有尚未解除的未读消息标为已读，包括筛选后没显示的消息。')).toBeVisible();
     await page.locator('.ant-pagination-item-2').click();
     const filteredUrl = page.url();
     const params = new URL(filteredUrl).searchParams;

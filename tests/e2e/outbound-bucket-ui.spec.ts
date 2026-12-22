@@ -198,7 +198,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
       .first()
       .click();
     await expect(page.getByTestId('shipment-records')).toContainText(
-      `件重桶：${seed.batch.batchNo} · ${seed.grade} · 305.5 kg × 1 件、${seed.batch.batchNo} · ${seed.grade} · 306 kg × 1 件`,
+      `按件重实发明细：${seed.batch.batchNo} · ${seed.grade} · 305.5 kg × 1 件、${seed.batch.batchNo} · ${seed.grade} · 306 kg × 1 件`,
     );
     await expect(page.getByTestId('shipment-bucket-table')).toContainText('305.5 kg');
     await screenshotWidths(page, 'p3-3b2a-bucket-record');

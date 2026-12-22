@@ -538,7 +538,7 @@ test.describe('B9 打印 Web', () => {
     await expect(settingsDrawer.getByLabel('工作台地址')).toHaveValue('https://jimu.example.test');
     await expect(settingsDrawer.getByLabel('超时（秒）')).toBeVisible();
     await expect(settingsDrawer.getByLabel('默认份数')).toBeVisible();
-    await expect(settingsDrawer.getByText('部署侧配置状态')).toBeVisible();
+    await expect(settingsDrawer.getByText('系统维护配置状态')).toBeVisible();
   await expect(settingsDrawer.getByText('打印服务地址：已配置')).toBeVisible();
   await expect(settingsDrawer.getByText('报表数据读取账号：未配置')).toBeVisible();
     await expect(settingsDrawer.locator('input[type="password"]')).toHaveCount(0);

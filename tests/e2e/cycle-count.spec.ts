@@ -84,8 +84,8 @@ test('循环盘点（按包数和吨数登记）：按区域抽盘、只锁抽�
   const cell = await aggregateCell('A区');
   const count = await createByArea(page, cell, 'A区');
   await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('按包数和吨数登记', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('盘点中', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('按包数和吨数盘点', { exact: true }).first()).toBeVisible();
   const line = page.locator('tbody tr[data-row-key]').filter({ hasText: cell.productName });
   await expect(line).toHaveCount(1);
   await expect(line.getByTestId('cycle-line-status')).toHaveText('未盘');
@@ -102,23 +102,23 @@ test('循环盘点（按包数和吨数登记）：按区域抽盘、只锁抽�
   await expect(line.getByTestId('cycle-line-status')).toHaveText('有差异');
   await expect(line.getByTestId('cycle-line-delta')).toContainText('-1');
 
-  await page.getByRole('button', { name: '核对差异并回写', exact: true }).click();
-  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并回写' });
+  await page.getByRole('button', { name: '核对差异并更新库存', exact: true }).click();
+  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并更新库存' });
   await expect(postDrawer).toBeVisible();
   await expect(postDrawer).toContainText('差异 1 行');
-  await postDrawer.getByLabel('回写原因', { exact: true }).fill('抽盘差异确认');
+  await postDrawer.getByLabel('更新库存原因', { exact: true }).fill('抽盘差异确认');
   const posted = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       response.url().includes(`/api/v1/cycle-counts/${count.id}/post`),
   );
-  await postDrawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
+  await postDrawer.getByRole('button', { name: '确认并按实盘结果更新库存', exact: true }).click();
   expect((await posted).ok()).toBe(true);
   await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
   await expect(line.getByTestId('cycle-line-status')).toHaveText('有差异');
   await expect(page.getByTestId('object-audit-timeline')).toContainText('新建循环盘点');
   await page.getByTestId('object-audit-timeline').getByRole('button', { name: '刷新记录' }).click();
-  await expect(page.getByTestId('object-audit-timeline')).toContainText('循环盘点回写');
+  await expect(page.getByTestId('object-audit-timeline')).toContainText('将循环盘点结果记入库存账');
   await screenshotWidths(page, 'p3-0e-cycle-count');
 
   const db = e2eDatabase();
@@ -218,8 +218,8 @@ test('循环盘点（按件重登记）：按完整桶键逐桶盘件数、回�
   await page.getByTestId('cycle-create').click();
   const drawer = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await pickMaster(drawer, '盘点仓库', warehouseCode, `桶盘仓-${suffix}`);
-  await drawer.getByLabel('盘点层', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '按件重登记' }).first().click();
+  await drawer.getByLabel('计量方式', { exact: true }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '按件重盘点' }).first().click();
   await drawer.getByLabel('抽盘范围', { exact: true }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '随机抽盘' }).first().click();
   await drawer.getByLabel('随机比例（%）', { exact: true }).fill('100');
@@ -240,20 +240,20 @@ test('循环盘点（按件重登记）：按完整桶键逐桶盘件数、回�
   await expect(line).toContainText('优等品');
   await expect(line).toContainText('305.5 kg');
   await line.getByRole('button', { name: '录入', exact: true }).click();
-  const reading = page.locator('.ant-drawer').filter({ hasText: '逐桶件数' });
+  const reading = page.locator('.ant-drawer').filter({ hasText: '按件重录入件数' });
   await reading.getByLabel('实盘件数', { exact: true }).fill('1');
   await reading.getByRole('button', { name: '保存实盘', exact: true }).click();
   await expect(reading).toHaveCount(0);
-  await page.getByRole('button', { name: '核对差异并回写', exact: true }).click();
-  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并回写' });
+  await page.getByRole('button', { name: '核对差异并更新库存', exact: true }).click();
+  const postDrawer = page.locator('.ant-drawer').filter({ hasText: '核对差异并更新库存' });
   await expect(postDrawer).toContainText('差异 1 桶');
-  await postDrawer.getByLabel('回写原因', { exact: true }).fill('桶层抽盘差异');
+  await postDrawer.getByLabel('更新库存原因', { exact: true }).fill('桶层抽盘差异');
   const posted = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       response.url().includes(`/api/v1/cycle-counts/${count.id}/post`),
   );
-  await postDrawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
+  await postDrawer.getByRole('button', { name: '确认并按实盘结果更新库存', exact: true }).click();
   expect((await posted).ok()).toBe(true);
   await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
   const filtered = await page.request.get('/api/v1/cycle-counts?inventoryLayer=bucket&pageSize=100');
