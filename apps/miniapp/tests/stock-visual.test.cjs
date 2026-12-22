@@ -394,7 +394,14 @@ test('WXSS：新规则全部限定 .stock-list-v2、旧基础规则保留、无�
   ['left: 50%;', 'right: auto;', 'width: 28px;', 'height: 3px;', 'background: var(--color-primary);'].forEach((n) => {
     assert.ok(indicator.includes(n), `选中指示条规格漂移：${n}`);
   });
-  assert.ok(body('.stock-list-v2 .stock-search-row').includes('padding: var(--space-3) var(--space-page);'));
+  // t8 V-01：Vant 输入内容实测 44px；上下 padding 必须为 --space-2(4px) → 搜索行 4+44+4=52px。
+  assert.ok(APP_WXSS.includes('--space-2: 4px;'), 'app.wxss 的 --space-2 必须保持 4px token');
+  const searchRow = body('.stock-list-v2 .stock-search-row');
+  assert.ok(
+    searchRow.includes('padding: var(--space-2) var(--space-page);'),
+    '搜索行 padding 必须为 var(--space-2) var(--space-page)（4+44+4=52）',
+  );
+  assert.equal(searchRow.includes('var(--space-3)'), false, '搜索行上下 padding 不得回退为 --space-3(6px)');
   const applied = body('.stock-list-v2 .applied-line');
   ['min-height: var(--touch-target);', 'background: var(--color-primary-soft);', 'color: var(--color-primary-dark);', 'font-size: var(--font-desc);', 'padding: 0 0 0 var(--space-page);'].forEach((n) => {
     assert.ok(applied.includes(n), `生效条件带规格漂移：${n}`);
@@ -436,7 +443,7 @@ test('WXSS：新规则全部限定 .stock-list-v2、旧基础规则保留、无�
   assert.equal(/overflow:\s*hidden|text-overflow:\s*ellipsis|max-width/.test(ovAsof), false, '更新时间不得截断');
 
   const labelTrigger = body('.stock-list-v2 .label-trigger');
-  ['min-width: var(--touch-target);', 'min-height: var(--touch-target);', 'border: var(--border-width) solid var(--color-border-strong);', 'color: var(--color-primary-dark);', 'font-size: var(--font-desc);', 'font-weight: var(--weight-semibold);', 'background: var(--color-surface);'].forEach((n) => {
+  ['box-sizing: border-box;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);', 'border: var(--border-width) solid var(--color-border-strong);', 'color: var(--color-primary-dark);', 'font-size: var(--font-desc);', 'font-weight: var(--weight-semibold);', 'background: var(--color-surface);'].forEach((n) => {
     assert.ok(labelTrigger.includes(n), `按标签找货入口规格漂移：${n}`);
   });
   const card = body('.stock-list-v2 .stock-card');
