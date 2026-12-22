@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import {
   tonnes,
+  listTime,
   WEB_EXPORT_MAX_ROWS,
   STOCK_AS_OF_EXPORT_HEADERS,
   STOCK_AS_OF_PRODUCT_HEADERS,
@@ -141,7 +142,7 @@ export async function previewStockAsOf(
   const warehouseCount = new Set(data.rows.map((row) => row.warehouseCode)).size;
   const bulkNotice =
     owners.length > 5 || warehouseCount > 5
-      ? `本次范围含 ${owners.length} 个货主、${warehouseCount} 个仓库，预览仅列行数与前 5 个货主，下载文件包含全部 ${data.rows.length} 行`
+      ? `共 ${owners.length} 位货主、${warehouseCount} 个仓库。预览只显示行数和前 5 位货主，下载文件含全部 ${data.rows.length} 行。`
       : null;
   return stockAsOfExportPreviewSchema.parse({
     layout,
@@ -268,11 +269,11 @@ function hintOf(row: StockAsOfRow, duplicates: Set<string>): string {
 }
 
 function basisLabel(data: StockAsOf): string {
-  if (data.basis === 'close_snapshot') return `${stockAsOfCopy.basisClose} v${data.closeVersion}（快照）`;
+  if (data.basis === 'close_snapshot') return `${stockAsOfCopy.basisClose} v${data.closeVersion}`;
   // R1-F03：单层自动重算必须明确标注「单层按流水重算、非关账原件」，与查询 range/页面口径一致。
   if (data.basisReason === 'layer_scope')
-    return `${stockAsOfCopy.basisRecalc}（${stockAsOfCopy.layerScopeRecalc}；关账记录仅保存合并库存，非关账原件）`;
-  return `${stockAsOfCopy.basisRecalc}（重算结果，非关账原件）`;
+    return `${stockAsOfCopy.basisRecalc}（${stockAsOfCopy.layerScopeRecalc}；关账记录只保存两类计量合并后的库存，不是关账时保存的库存）`;
+  return `${stockAsOfCopy.basisRecalc}（不是关账时保存的库存）`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -518,7 +519,7 @@ const headerFormats: Record<string, string | null> = {
   仓库数: integerFormat,
   包数: integerFormat,
   '重量（吨）': tonnesFormat,
-  数据提示: textFormat,
+  需核对事项: textFormat,
   仓库: textFormat,
 };
 
@@ -560,7 +561,7 @@ function wrapCells(sheet: ExcelJS.Worksheet, row: ExcelJS.Row, headers: string[]
   if (lines > 1) row.height = Math.min(160, 15 * lines + 2);
 }
 
-/** 每张表的 1–7 行表头：标题、截止日、有效范围、口径、合计、生成时刻；第 8 行列表头并冻结。 */
+/** 每张表的 1–7 行表头：标题、截止日、有效范围、库存计算依据、合计、生成时间；第 8 行列表头并冻结。 */
 function writeSheetHeader(
   sheet: ExcelJS.Worksheet,
   title: string,
@@ -572,9 +573,9 @@ function writeSheetHeader(
     [title, ''],
     ['截止日', `${data.date}（上海业务日，含当天已入账流水）`],
     ['有效范围', data.range],
-    ['口径', basisLabel(data)],
+    ['库存计算依据', basisLabel(data)],
     ['合计', `包数 ${data.totals.packages}；重量（吨）${tonnes(data.totals.weightGrams)}`],
-    [stockAsOfCopy.generatedAtLabel, shanghaiIsoNow()],
+    [stockAsOfCopy.generatedAtLabel, listTime(shanghaiIsoNow())],
     ['说明', `${stockAsOfCopy.cutoverNote}；${note}`],
   ];
   for (const [index, [label, value]] of rows.entries()) {
@@ -662,7 +663,7 @@ function productSheet(book: ExcelJS.Workbook, data: StockAsOf, notes: ExportNote
     仓库数: 12,
     包数: 12,
     '重量（吨）': 16,
-    数据提示: 18,
+  需核对事项: 18,
   };
   sheet.columns = headers.map((header) => ({ width: widths[header] ?? 14 }));
   writeSheetHeader(sheet, stockAsOfCopy.productTitle, data, headers, notes.note);
@@ -704,7 +705,7 @@ function warehouseSheet(book: ExcelJS.Workbook, data: StockAsOf, notes: ExportNo
     仓库: 20,
     包数: 12,
     '重量（吨）': 16,
-    数据提示: 18,
+  需核对事项: 18,
   };
   sheet.columns = headers.map((header) => ({ width: widths[header] ?? 14 }));
   writeSheetHeader(sheet, stockAsOfCopy.warehouseTitle, data, headers, notes.note);
@@ -780,14 +781,14 @@ async function legacyXlsxBuffer(data: StockAsOf): Promise<Buffer> {
     { header: '包数', width: 12 },
     { header: '吨数', width: 16 },
     { header: '截止日', width: 14 },
-    { header: '数据提示', width: 20 },
+    { header: '需核对事项', width: 20 },
   ];
   // P19：legacy 表头在第 1 行并冻结；长商品/规格换行并设行高；合计加粗+底纹。
   const headerRow = sheet.getRow(1);
   headerRow.font = { bold: true };
   headerRow.fill = HEADER_FILL;
   sheet.views = [{ state: 'frozen', ySplit: 1, topLeftCell: 'A2' }];
-  const legacyHeaders = ['仓库', '货主', '商品', '规格', '包数', '吨数', '截止日', '数据提示'];
+  const legacyHeaders = ['仓库', '货主', '商品', '规格', '包数', '吨数', '截止日', '需核对事项'];
   for (const row of data.rows) {
     const line = sheet.addRow(rowCells(data, row));
     wrapCells(sheet, line, legacyHeaders, ['仓库', '商品', '规格']);

@@ -15,7 +15,7 @@ import { emptyEvidence, evidenceFromDetail, readRunDetail, watermarkOf } from '.
 function inProgress(): AppError {
   return new AppError(
     'BUCKET_SWITCH_IN_PROGRESS',
-    '该库存已有进行中的切换运行，请先提升、中止或接管',
+    '该库存已有进行中的切换，请先完成、中止或继续处理这次切换。',
     409,
   );
 }
@@ -48,7 +48,7 @@ export async function createShadowRun(
     await assertWarehouseOpen(tx, payload.warehouseCode);
     const cell = await loadCellForWrite(tx, payload);
     if (cell.packages === 0 && cell.weightGrams === 0)
-      throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可切换的聚合库存', 422);
+      throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可按包数和吨数登记的库存可切换。', 422);
     if (cell.packages !== payload.expectedPackages || cell.weightGrams !== payload.expectedWeightGrams)
       throw new AppError('BUCKET_SWITCH_STALE', '库存已变化，输入已保留；请刷新预检后重试', 409);
     const active = await tx.get(
@@ -67,7 +67,7 @@ export async function createShadowRun(
     if (orphan)
       throw new AppError(
         'BUCKET_SWITCH_IN_PROGRESS',
-        '该库存存在未完成的影子桶，请从历史运行发起接管',
+        '该库存存在未完成的切换临时记录，请从历史切换记录中继续处理。',
         409,
       );
     const resolved = await resolveCandidates(tx, cell, payload.sourceType, payload.candidates);

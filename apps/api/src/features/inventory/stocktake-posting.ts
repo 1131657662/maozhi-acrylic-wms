@@ -30,7 +30,11 @@ async function validateRows(db: Database, id: string, warehouse: string): Promis
       OR s.packages<>COALESCE(b.packages,0) OR s.weight_tonnes<>COALESCE(b.weight_tonnes,0))`,
     [warehouse, id],
   );
-  ensure(Number(invalid?.n) === 0, 'STOCKTAKE_POSTING_INVALID', '实盘不完整、ERP 商品不可用或库存偏离快照，禁止覆盖');
+  ensure(
+    Number(invalid?.n) === 0,
+    'STOCKTAKE_POSTING_INVALID',
+    '实盘数量不完整、商品不可用或库存与盘点开始时的记录不一致，本次不能记入库存',
+  );
 }
 async function writeBatch(
   db: Database,

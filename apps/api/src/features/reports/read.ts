@@ -18,7 +18,7 @@ import { kpi, metaBlock, relatedFor, summary } from './envelope.ts';
 function validateQuery(query: ReportQuery): void {
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   if (query.toDay > today)
-    throw new AppError('REPORT_FUTURE', '不能将未来日期视为已入账区间，请选择今天或更早的截止日', 422);
+    throw new AppError('REPORT_FUTURE', '截止日期不能晚于今天，请重新选择。', 422);
 }
 
 function documentsOf(rows: ReportDetailRow[]): { documents: number | null; packages: number; grams: number } {

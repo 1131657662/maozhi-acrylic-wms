@@ -36,7 +36,7 @@ export function validateMasterFields(catalog: MasterCatalog, input: object): voi
     ...(catalog === 'products' || catalog === 'owners' ? ['customFields'] : []),
   ]);
   if (Object.keys(input).some((key) => !allowed.has(key)))
-    throw new AppError('MASTER_FIELD_INVALID', '该类资料不支持这些字段；往来联系人请使用收送货档案', 422);
+    throw new AppError('MASTER_FIELD_INVALID', '该类资料不支持填写这些内容；往来联系人请使用收送货档案', 422);
 }
 export function masterItem(row: Row, catalog: MasterCatalog): MasterItem {
   const extra: Record<string, unknown> = {};

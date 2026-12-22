@@ -2,6 +2,7 @@ import {
   roughLocationOptionsSchema,
   roughLocationResultSchema,
   ROUGH_LOCATION_MAX,
+  inventoryLayerLabel,
   updateRoughLocationSchema,
   type UpdateRoughLocation,
 } from '@wms/contracts';
@@ -12,7 +13,7 @@ import { AppError, ensureStatus } from '../../../shared/errors.ts';
 import { audit, type Actor } from '../../../shared/audit.ts';
 
 const notMigrated = () =>
-  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持更新区域和包装信息，请联系系统维护人员。', 409);
 
 /** 归一：未提交(undefined)=保持不变；null/空串=清空；其余去首尾空白并校验长度/控制字符。 */
 function normalize(value: string | null | undefined, label: string): string | null | undefined {
@@ -71,7 +72,7 @@ function auditValues(
   batchNo: string | null,
 ): Record<string, unknown> {
   return {
-    layer: layer === 'aggregate' ? '聚合层' : '件重桶层',
+    layer: inventoryLayerLabel(layer),
     batchNo,
     grade: row.grade == null ? null : String(row.grade),
     pieceWeightGrams: layer === 'bucket' ? Number(row.piece_weight_grams) : null,
@@ -97,10 +98,15 @@ function targetId(
 
 export async function updateRoughLocation(db: Database, input: unknown, actor: Actor) {
   const payload = updateRoughLocationSchema.parse(input) as UpdateRoughLocation;
-  ensureStatus(payload.layer !== 'bucket' || payload.bucket !== undefined, 'ROUGH_LOCATION_INVALID', '件重桶层必须提供完整桶键', 422);
+  ensureStatus(
+    payload.layer !== 'bucket' || payload.bucket !== undefined,
+    'ROUGH_LOCATION_INVALID',
+    '请选中对应的货物，核对批号、等级和单件重量。',
+    422,
+  );
   const roughArea = normalize(payload.roughArea, '区域');
   const packagingTrait = normalize(payload.packagingTrait, '包装特征');
-  ensureStatus(roughArea !== undefined || packagingTrait !== undefined, 'ROUGH_LOCATION_INVALID', '没有需要更新的字段', 422);
+  ensureStatus(roughArea !== undefined || packagingTrait !== undefined, 'ROUGH_LOCATION_INVALID', '没有需要更新的内容', 422);
   return db.transaction(async (tx) => {
     if (!(await p3_0eReady(tx))) throw notMigrated();
     const sets: string[] = [];
@@ -145,7 +151,12 @@ export async function updateRoughLocation(db: Database, input: unknown, actor: A
          AND batch_key=IFNULL(?,'') AND grade_key=IFNULL(?,'') AND piece_weight_grams=? AND is_shadow=0 FOR UPDATE`,
       [payload.warehouseCode, payload.ownerCode, payload.productCode, bucket.batchId, bucket.grade, bucket.pieceWeightGrams],
     );
-    if (!before) throw new AppError('BUCKET_NOT_FOUND', '该桶不存在或不是实桶，不能更新粗位置', 422);
+    if (!before)
+      throw new AppError(
+        'BUCKET_NOT_FOUND',
+        '找不到可更新的货物。请刷新库存明细，核对货主、商品、批号、等级和单件重量。',
+        422,
+      );
     const batchNo = bucket.batchId
       ? String((await tx.get('SELECT batch_no FROM product_batches WHERE id=?', [bucket.batchId]))?.batch_no ?? '')
       : null;

@@ -42,7 +42,7 @@ function validate(item: Correction['lines'][number], before: Quantity, productCo
           bucket.before.weightGrams >= 0 &&
           bucket.after.weightGrams >= 0,
         'CORRECTION_EVIDENCE_INVALID',
-        '桶层更正前后值不一致',
+        '按件重更正的更正前后值不一致',
       );
     }
     // 046 只记录发生变化的桶；行级 before/after 还包含未变化的桶，故只校验变化的合计。
@@ -50,7 +50,7 @@ function validate(item: Correction['lines'][number], before: Quantity, productCo
       item.buckets.reduce((sum, bucket) => sum + bucket.delta.packages, 0) === item.delta.packages &&
         item.buckets.reduce((sum, bucket) => sum + bucket.delta.weightGrams, 0) === item.delta.weightGrams,
       'CORRECTION_EVIDENCE_INVALID',
-      '桶层更正与行级更正差额不一致',
+      '件重明细的更正差额与整行更正差额不一致',
     );
   }
 }

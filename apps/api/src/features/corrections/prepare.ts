@@ -53,7 +53,7 @@ async function document(db: Database, target: CorrectionTarget, input: Correctio
   // 033 closed the nullable-owner transition: a document without an owner is a data-integrity stop,
   // never a reason to borrow the default owner again.
   const owner = data.ownerCode;
-  ensure(owner, 'OWNER_MISSING', '单据缺少货主，无法更正；请先核对迁移结果');
+  ensure(owner, 'OWNER_MISSING', '单据缺少货主，暂不能更正；请先核对原单数据并联系管理员处理。');
   return {
     warehouse: data.warehouseCode,
     owner,

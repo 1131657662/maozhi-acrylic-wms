@@ -74,19 +74,22 @@ export function validateBucketActuals(
   for (const line of lines) {
     const row = meta.get(line.lineId);
     if (!row) throw new AppError('ACTUAL_LINES_INVALID', '明细行不属于本单', 422);
-    if (!_order.ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，不能确认件重桶实发', 409);
+    if (!_order.ownerCode)
+      throw new AppError('OWNER_MISSING', '出库单缺少货主，暂不能确认发货。请先核对出库单。', 409);
     if (row.ownerCode != null && row.ownerCode !== _order.ownerCode)
-      throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的货主与当前订单行不一致', 422);
+      throw new AppError('BUCKET_SCOPE_MISMATCH', '所选货物与出库单的货主不同，请重新选择。', 422);
     if (line.disposition === 'not_shipped') continue;
     if (row.measureMode === 'package_tonne') {
-      if (line.buckets) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶选择', 422);
+      if (line.buckets)
+        throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数发货，请直接填写实发包数和总吨数。', 422);
       continue;
     }
     if (line.actualPackages === 0 && line.actualWeightGrams === 0) {
-      if (line.buckets) throw new AppError('BUCKET_QUANTITY_MISMATCH', '本次未发该行，不能选择件重桶', 422);
+      if (line.buckets) throw new AppError('BUCKET_QUANTITY_MISMATCH', '这行本趟未发货，请清除已选的件重。', 422);
       continue;
     }
-    if (!line.buckets?.length) throw new AppError('BUCKET_REQUIRED', '按件重行必须选择具体桶实发', 422);
+    if (!line.buckets?.length)
+      throw new AppError('BUCKET_REQUIRED', '请选择这行货物的实际单件重量，并逐项填写实发件数。', 422);
     let pieces = 0;
     let grams = 0;
     const keys = new Set<string>();
@@ -94,17 +97,22 @@ export function validateBucketActuals(
       const batchId = bucket.batchId ?? null;
       const grade = normalizeGrade(bucket.grade);
       if (batchId === null && grade !== null)
-        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级组合无效', 422);
+        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选货物的批号和等级组合无效，请重新选择。', 422);
       if (!bucketMatchesPlanLimit({ batchId, grade }, { batchId: row.batchId, grade: row.grade }))
-        throw new AppError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级与该行计划限制不一致', 422);
+        throw new AppError(
+          'BUCKET_SCOPE_MISMATCH',
+          '所选库存的批号或等级与计划不符。请核对这行的批号和等级，再重新选择。',
+          422,
+        );
       const key = `${batchId ?? ''}\u0000${grade ?? ''}\u0000${bucket.pieceWeightGrams}`;
-      if (keys.has(key)) throw new AppError('BUCKET_KEY_INVALID', '同一行内不能重复选择同一个件重桶', 422);
+      if (keys.has(key))
+        throw new AppError('BUCKET_KEY_INVALID', '同一批号、等级和单件重量只需选一次，请合并件数。', 422);
       keys.add(key);
       pieces += bucket.pieces;
       grams += bucket.pieces * bucket.pieceWeightGrams;
     }
     if (pieces !== line.actualPackages || grams !== line.actualWeightGrams)
-      throw new AppError('BUCKET_QUANTITY_MISMATCH', '实发包数/重量与所选件重桶件数/折吨不一致', 422);
+      throw new AppError('BUCKET_QUANTITY_MISMATCH', '实发合计与件重明细不一致。请逐项核对单件重量和件数。', 422);
   }
 }
 

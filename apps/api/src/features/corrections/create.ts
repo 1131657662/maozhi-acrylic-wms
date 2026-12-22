@@ -60,15 +60,15 @@ async function saveLines(
       const sumPackages = bucketList.reduce((sum, b) => sum + b.delta.packages, 0);
       const sumWeightGrams = bucketList.reduce((sum, b) => sum + b.delta.weightGrams, 0);
       if (sumPackages !== line.delta.packages || sumWeightGrams !== line.delta.weightGrams)
-        throw new AppError('CORRECTION_BUCKET_INVALID', '逐桶差额合计与行级差额不一致，不能保存更正', 422);
+        throw new AppError('CORRECTION_BUCKET_INVALID', '件重明细的差额合计与整行差额不一致，不能保存更正。请逐项核对单件重量和件数。', 422);
     }
     if (line.delta.packages === 0 && line.delta.weightGrams === 0) {
       if (!(line.measureMode === 'piece_weight' && bucketChanged))
-        throw new AppError('CORRECTION_NO_CHANGE', '数量与逐桶明细均未变化，无需更正', 422);
+        throw new AppError('CORRECTION_NO_CHANGE', '数量与件重明细均未变化，无需更正。', 422);
       if (!netZeroReady)
         throw new AppError(
           'SCHEMA_NOT_MIGRATED',
-          '当前系统版本暂不支持逐桶净额更正，请联系管理员完成升级后再试',
+          '当前系统版本暂不支持按件重净额更正，请联系管理员完成升级后再试。',
           409,
         );
     }

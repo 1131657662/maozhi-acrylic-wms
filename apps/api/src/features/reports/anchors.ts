@@ -114,7 +114,8 @@ function observeBucket(row: Row, state: Anchors): string {
   const pieces = Number(row.pieces),
     grams = pieces * Number(row.pieceWeightGrams);
   if (!chain?.auditTail) {
-    for (const item of cell.periods.values()) mark(item, '件重桶层存在当前余额，但缺少对应桶流水，暂无法核对');
+    for (const item of cell.periods.values())
+      mark(item, '按件重登记的货物有结存，但缺少对应流水。请核对入库和调整记录。');
     return key;
   }
   chain.snapshotPackages = pieces;
@@ -123,7 +124,7 @@ function observeBucket(row: Row, state: Anchors): string {
     markChainInterval(cell, chain, state.periods, {
       start: chain.auditTail.localTime ?? '',
       end: '9999',
-      reason: '件重桶层末笔余额与当前桶件数不一致',
+      reason: '最近一笔流水的结存件数与当前库存不符，请核对后续出入库和盘点记录。',
     });
   return key;
 }
@@ -205,7 +206,7 @@ export async function validateAnchors(db: Database, state: Anchors): Promise<voi
           markChainInterval(cell, chain, state.periods, {
             start: chain.auditTail?.localTime ?? '',
             end: '9999',
-            reason: '件重桶层末笔流水缺少当前桶余额，暂无法核对',
+      reason: '有件重流水，但找不到对应的库存记录。请联系管理员核对。',
           });
   }
   for (const [key, cell] of state.cells)

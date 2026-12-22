@@ -21,7 +21,7 @@ export interface InventoryOperation {
 // Match the existing creation lock order; a single owner does not need parallel inventory writers.
 export async function lockInventoryWriter(db: Database): Promise<void> {
   const identity = await db.get("SELECT value FROM app_meta WHERE meta_key='identity' FOR UPDATE");
-  ensure(identity, 'DATABASE_NOT_READY', '本地数据库尚未初始化');
+  ensure(identity, 'DATABASE_NOT_READY', '库存数据尚未准备就绪，请联系系统维护人员。');
 }
 export async function createOperation(
   db: Database,

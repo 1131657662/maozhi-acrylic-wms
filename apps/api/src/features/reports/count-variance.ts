@@ -1,4 +1,5 @@
 import {
+  inventoryLayerLabel,
   reportCountVarianceRowSchema,
   reportCountVarianceTotalsSchema,
   type ReportCountVarianceQuery,
@@ -213,7 +214,7 @@ function normalize(row: SourceRow): NormalizedRow {
     // P18：读模型层按商品编码从 master_products.model 回填，此处先占位。
     productModel: '',
     inventoryLayer: row.inventoryLayer === 'bucket' ? 'bucket' : 'aggregate',
-    inventoryLayerLabel: row.inventoryLayer === 'bucket' ? '件重桶层' : '聚合层',
+    inventoryLayerLabel: inventoryLayerLabel(row.inventoryLayer as string | null | undefined),
     bookPackages,
     bookGrams,
     actualPackages,
@@ -305,7 +306,7 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
   return async (db: Database, batch?: { page: number; size: number }) => {
     await resolveOwnerScope(db, query.owner);
     if (!(await p3_0eReady(db)))
-      throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用循环盘点迁移（049），该报表暂不可用', 409);
+      throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持查看循环盘点差异报表，请联系系统维护人员。', 409);
     const layered = await stocktakeLayersReady(db);
     const snapshot = await reportSnapshot(db, {});
     const source = querySql(query, layered);
@@ -359,7 +360,7 @@ export function countVarianceReader(query: ReportCountVarianceQuery) {
       kind: 'report-count-variance',
       query: { ...query, basis: 'posted' },
       snapshot,
-      timeStatus: '库存盘点取快照日（上海自然日）；循环盘点取业务日',
+      timeStatus: '库存盘点取盘点开始时的库存日期（上海自然日）；循环盘点取业务日期',
       rowCount: rows.length,
     });
     const warehouses = new Map<string, { value: string; label: string; count: number }>();

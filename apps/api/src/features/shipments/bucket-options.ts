@@ -21,7 +21,8 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
     const order = await getOrder(tx, id);
     const meta = await outboundBucketLineMeta(tx, id);
     const ownerCode = order.ownerCode;
-    if (!ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，不能查询件重桶', 409);
+    if (!ownerCode)
+      throw new AppError('OWNER_MISSING', '出库单缺少货主，无法查询可选件重。请先核对出库单。', 409);
     const lines = [];
     for (const line of order.lines) {
       const row = meta.get(line.id)!;

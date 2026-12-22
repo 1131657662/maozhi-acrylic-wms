@@ -116,7 +116,7 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
   if (query.productCodes && query.productCodes.length > 200)
     throw new AppError('STOCK_QUERY_INVALID', '多选商品编码最多 200 项，请分批查询', 422);
   if (!stockSearchFieldValid(query.searchField ?? 'all'))
-    throw new AppError('STOCK_QUERY_INVALID', '搜索字段不合法，请重新选择搜索范围', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '搜索范围不合法，请重新选择搜索范围', 422);
   // P17（规则 06）：空格乱序片段 ≤8 段、每段 1–40 字符；超出或过长明确 422，不静默截断。
   const fragments = fragmentList(query.fragments);
   if (fragments.length > STOCK_FRAGMENTS_MAX)
@@ -129,13 +129,17 @@ export function assertStockQuery(query: WebStockQuery, attributes: StockAttribut
     );
   // P19：取消「仅单货主单商品」分行限制；STOCK_SPLIT_SCOPE_INVALID 只用于非法层组合。
   if (query.split && query.layer === 'aggregate')
-    throw new AppError('STOCK_SPLIT_SCOPE_INVALID', '聚合层没有批次/等级，请先切换到全部层或实桶层再分行', 422);
+    throw new AppError(
+      'STOCK_SPLIT_SCOPE_INVALID',
+      '按包数和吨数登记的库存没有批号或等级，请先切换到“全部库存”或“按件重登记”后再分行。',
+      422,
+    );
   if (query.split && needsDerivedFilter(query))
     throw new AppError('STOCK_QUERY_INVALID', '分行视图不支持待发/库龄筛选，请先在明细视图核对', 422);
   if (query.view !== 'rows' && needsDerivedFilter(query))
     throw new AppError('STOCK_QUERY_INVALID', '汇总视图不支持待发/库龄筛选，请先在明细视图筛选', 422);
   if (attributes.length > 5)
-    throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 个字段', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 项', 422);
 }
 
 /**
@@ -153,7 +157,7 @@ export function parseStockAttributes(raw: string | undefined): StockAttributeFil
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
     throw new AppError('STOCK_QUERY_INVALID', '商品属性筛选必须是 JSON 对象', 422);
   const entries = Object.entries(parsed as Record<string, unknown>);
-  if (entries.length > 5) throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 个字段', 422);
+  if (entries.length > 5) throw new AppError('STOCK_QUERY_INVALID', '商品属性一次最多筛选 5 项', 422);
   const attributes: StockAttributeFilter[] = [];
   for (const [rawKey, rawValue] of entries) {
     const fieldKey = rawKey.trim().replace(/^cf:/, '');
@@ -331,9 +335,13 @@ export async function listWebStock(db: Database, query: ListReadQuery<WebStockQu
       bucketOnly: query.layer === 'bucket',
     };
     if ((filter.batchNo || filter.grade) && !bucketsReady)
-      throw new AppError('STOCK_QUERY_INVALID', '当前库没有件重桶表，无法按批次/等级筛选', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '暂时不能按批号或等级筛选，请联系系统维护人员。', 422);
     if ((filter.batchNo || filter.grade) && !context.allLayers)
-      throw new AppError('STOCK_QUERY_INVALID', '聚合层没有批次/等级，请先切换到全部层或实桶层', 422);
+    throw new AppError(
+      'STOCK_QUERY_INVALID',
+      '按包数和吨数登记的库存没有批号或等级，请先切换到“全部库存”或“按件重登记”。',
+      422,
+    );
     const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
     const asOf = isoDate(clock?.asOf);
     // 导出的后续批次不需要全筛选汇总；首屏/首导出批次计算一次，避免每批全表扫描。
@@ -2278,7 +2286,7 @@ async function assertOwnerFieldsSearchable(
     if (!(await p53CapabilityReady(db)))
       throw new AppError(
         'SCHEMA_NOT_MIGRATED',
-        '数据库未应用货主能力档案迁移（055），商品属性筛选暂不可用',
+        '当前系统版本暂不支持商品属性筛选，请联系系统维护人员。',
         409,
       );
     const capability = await effectiveOwnerCapability(db, owners[0]!);
@@ -2430,7 +2438,7 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
         key === 'externalCode' ||
         ['categoryCode', 'packageType', 'packageColor', 'strapColor', 'unit'].includes(key) ||
         /^cf:[a-z][a-z0-9_]{1,39}$/.test(key);
-      if (!known) throw new AppError('STOCK_QUERY_INVALID', '客户图字段不合法，请刷新后重试', 422);
+      if (!known) throw new AppError('STOCK_QUERY_INVALID', '客户图搜索条件不合法，请刷新后重试', 422);
       if (!fieldAllowed(permission, 'visible', key) || !fieldAllowed(permission, 'exportable', key))
         throw new AppError(
           'OWNER_FIELD_NOT_EXPORTABLE',
@@ -2445,7 +2453,7 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
     if (batchish && layer === 'aggregate')
       throw new AppError(
         'STOCK_SPLIT_SCOPE_INVALID',
-        '聚合层没有批次/等级，请先切换到全部层或实桶层再分行',
+        '按包数和吨数登记的库存没有批号或等级，请先切换到“全部库存”或“按件重登记”后再分行。',
         422,
       );
     const cells = parseStockCells(input.cells, 'STOCK_CELLS_INVALID');
@@ -2514,11 +2522,15 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
     const clock = await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf');
     const asOf = isoDate(clock?.asOf);
     if (batchish && !bucketsReady)
-      throw new AppError('STOCK_QUERY_INVALID', '当前库没有件重桶表，无法按批次/等级/实桶分行', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '暂时不能按批号、等级或件重分行显示，请联系系统维护人员。', 422);
     if ((filter.batchNo || filter.grade) && !bucketsReady)
-      throw new AppError('STOCK_QUERY_INVALID', '当前库没有件重桶表，无法按批次/等级筛选', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '暂时不能按批号或等级筛选，请联系系统维护人员。', 422);
     if ((filter.batchNo || filter.grade) && !context.allLayers)
-      throw new AppError('STOCK_QUERY_INVALID', '聚合层没有批次/等级，请先切换到全部层或实桶层', 422);
+    throw new AppError(
+      'STOCK_QUERY_INVALID',
+      '按包数和吨数登记的库存没有批号或等级，请先切换到“全部库存”或“按件重登记”。',
+      422,
+    );
     await assertOwnerFieldsSearchable(tx, listQuery, owners, parsedAttributes, permissionSet);
     const rawCells = await orderedCells(tx, listQuery, owners, context, filter);
     const attributes = await loadStockProductAttributes(
@@ -2760,7 +2772,7 @@ export async function readWebStockImage(db: Database, input: WebStockImageQuery)
     const ownerName = ownerRow ? String(ownerRow.name) : SNAPSHOT_MISSING_TEXT;
     const batchWarning =
       batchish && stockBasis === 'available'
-        ? '按批号/等级/逐桶暂无可发分配依据，请改看在库或按商品汇总'
+        ? '按批号、等级或单件重量暂无法确定可发数量，请改看在库数量或按商品汇总。'
         : null;
     const blocked = stockBasis === 'available' && (imageGaps.summary.hasGap || imageGaps.unknownPending);
     const blockReason = blocked

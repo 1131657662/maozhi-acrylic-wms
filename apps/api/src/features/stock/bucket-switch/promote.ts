@@ -54,7 +54,7 @@ async function abortedForStale(
     after: {
       ...evidence,
       status: 'aborted',
-      reason: `提升校验未通过，自动中止：${reason}`,
+      reason: `切换检查未通过，已自动中止：${reason}`,
       blocker: blockers.map((item) => item.message).join('；'),
     },
   });
@@ -87,9 +87,9 @@ export async function promoteRun(
     await requireSwitchReady(tx);
     // F4：锁顺序固定为 run → cell（run 状态是提升唯一闸门；写入由 lockInventoryWriter 全局串行）。
     const row = await tx.get('SELECT * FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
-    if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
+  if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换记录不存在', 404);
     if (String(row.status) !== 'shadow')
-      throw new AppError('BUCKET_SWITCH_NOT_PROMOTABLE', '只有影子期的切换运行可以提升', 409);
+    throw new AppError('BUCKET_SWITCH_NOT_PROMOTABLE', '只有尚未完成的库存计量方式切换可以完成。', 409);
     const run = {
       id: String(row.id),
       warehouseCode: String(row.warehouse_code),
@@ -121,12 +121,13 @@ export async function promoteRun(
       : null;
     const blockers: BucketSwitchBlocker[] = [];
     if (!product || Number(product.active) !== 1 || Number(product.inventory_eligible) !== 1)
-      blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '商品不存在或已停用，不能提升'));
-    if (!stock) blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已没有 live 聚合行'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '商品不存在或已停用，不能完成切换。'));
+  if (!stock)
+    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已没有可按包数和吨数登记的余额，不能完成切换。'));
     if (stock) {
       const currentGrams = decimalToGrams(stock.weight_tonnes);
       if (Number(stock.packages) !== run.expectedPackages || currentGrams !== run.expectedWeightGrams)
-        blockers.push(blocker('BUCKET_SWITCH_STALE', '聚合库存已变化，提升会中止'));
+      blockers.push(blocker('BUCKET_SWITCH_STALE', '按包数和吨数登记的库存已变化，切换已中止。'));
     }
     const watermark = await tx.get(
       `SELECT COALESCE(MAX(id),0) AS n FROM stock_journal
@@ -135,7 +136,7 @@ export async function promoteRun(
       [run.warehouseCode, run.ownerCode, productCode],
     );
     if (Number(watermark?.n ?? 0) > run.watermark)
-      blockers.push(blocker('BUCKET_SWITCH_STALE', '影子期存在聚合层流水，提升会中止'));
+    blockers.push(blocker('BUCKET_SWITCH_STALE', '切换临时记录期间存在按包数和吨数登记的库存流水，切换已中止。'));
     if (blockers.length) {
       await abortedForStale(tx, run.id, payload.reason, blockers, actor, beforeEvidence);
       return { stale: true, blockers };
@@ -147,7 +148,7 @@ export async function promoteRun(
     )) as ShadowRow[];
     const totals = await shadowTotals(tx, id);
     if (!rows.length || totals.pieces !== run.expectedPackages || totals.weightGrams !== run.expectedWeightGrams) {
-      const mismatch = [blocker('BUCKET_SWITCH_STALE', '影子桶合计与 expected 不一致，提升会中止')];
+    const mismatch = [blocker('BUCKET_SWITCH_STALE', '切换临时记录的合计与切换前库存不一致，切换已中止。')];
       await abortedForStale(tx, run.id, payload.reason, mismatch, actor, beforeEvidence);
       return { stale: true, blockers: mismatch };
     }
@@ -176,7 +177,7 @@ export async function promoteRun(
       [run.warehouseCode, run.ownerCode, productCode],
     );
     if (latest?.day != null && effective.date < String(latest.day))
-      throw new AppError('BUCKET_SWITCH_EFFECTIVE_DATE_INVALID', '切换归属日早于该库存现有流水，操作未执行', 422);
+    throw new AppError('BUCKET_SWITCH_EFFECTIVE_DATE_INVALID', '切换生效日期早于该库存现有流水，操作未执行。', 422);
     await tx.run(
       `INSERT INTO stock_journal(operation_id,warehouse_code,owner_code,product_code,inventory_layer,
         packages_delta,tonnes_delta,packages_before,packages_after,tonnes_before,tonnes_after,
@@ -209,7 +210,7 @@ export async function promoteRun(
       );
       const before = real ? Number(real.pieces) : 0;
       const after = before + pieces;
-      ensure(after <= INT_MAX, 'BUCKET_OVERFLOW', '提升后桶件数超过数据库上限，操作未执行');
+  ensure(after <= INT_MAX, 'BUCKET_OVERFLOW', '切换后的件数超过系统上限，操作未执行。');
       if (real) {
         await tx.run(
           `UPDATE stock_buckets SET pieces=?,updated_at=UTC_TIMESTAMP(3)
@@ -257,7 +258,7 @@ export async function promoteRun(
       [operation.id, id],
     );
     const conserved = bucketPieces === run.expectedPackages && bucketGrams === run.expectedWeightGrams;
-    ensure(conserved, 'BUCKET_SWITCH_NOT_CONSERVED', '提升前后总量不守恒，操作未执行');
+  ensure(conserved, 'BUCKET_SWITCH_NOT_CONSERVED', '切换前后总量不一致，操作未执行。');
     const result = bucketSwitchPromoteResultSchema.parse({
       run: await readRunOrThrow(tx, id),
       operationId: operation.id,
@@ -289,7 +290,7 @@ export async function promoteRun(
   if ('stale' in outcome)
     throw new AppError(
       'BUCKET_SWITCH_STALE',
-      outcome.blockers.map((item) => item.message).join('；') || '提升校验未通过，已中止',
+      outcome.blockers.map((item) => item.message).join('；') || '切换检查未通过，已中止',
       409,
       { blockers: outcome.blockers },
     );

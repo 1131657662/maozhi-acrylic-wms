@@ -252,7 +252,7 @@ export async function changeOutboundPlan(
   const input: PlanChangeInput = planChangeInputSchema.parse(raw);
   return db.transaction(async (tx) => {
     if (!(await p51Ready(tx)))
-      throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，计划变更暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持计划变更，请联系系统维护人员。', 409);
     await lockInventoryWriter(tx);
     await lockPlan(tx, orderId);
     const previous = await replayCommand(
@@ -354,7 +354,7 @@ export async function changeOutboundPlan(
           throw new AppError('LINE_ALREADY_CLOSED', '该行已无待发数量', 409);
         const loading = loaded.get(line.id) ?? { packages: 0, weightGrams: 0 };
         if (loading.packages > 0 || loading.weightGrams > 0)
-          throw new AppError('LINE_HAS_ACTIVE_ITEMS', '本趟该行已有装车记录，请先撤回/替换或确认本趟', 409, {
+    throw new AppError('LINE_HAS_ACTIVE_ITEMS', '本趟已登记这行货物。请核对装车记录，处理错记或完成本趟发货后再结束待发。', 409, {
             lineId: line.id,
           });
         const otherRemaining = [...remainingById.entries()]
@@ -367,7 +367,7 @@ export async function changeOutboundPlan(
             { packages: 0, weightGrams: 0 },
           );
         if (otherRemaining.packages === 0 && otherRemaining.weightGrams === 0)
-          throw new AppError('SHORT_CLOSE_ADMIN_REQUIRED', '结束本行会使整单剩余归零，请由管理员整单短关', 409, {
+    throw new AppError('SHORT_CLOSE_ADMIN_REQUIRED', '这是最后一行待发货物。如剩余货物不再发出，请联系管理员办理整单短关。', 409, {
             lineId: line.id,
           });
         const now = sqlDate(new Date().toISOString());

@@ -66,8 +66,9 @@ export async function postOutboundBuckets(db: Database, input: OutboundBucketPos
   await assertPeriodsOpen(db, [effective.date]);
   const checkedProducts = new Set<string>();
   for (const change of input.changes) {
-    if (change.piecesDelta === 0) throw new AppError('BUCKET_QUANTITY_MISMATCH', '桶件数变化不能为 0', 422);
-    if (!Number.isInteger(change.piecesDelta)) throw new AppError('BUCKET_KEY_INVALID', '桶件数必须是整数', 422);
+    if (change.piecesDelta === 0) throw new AppError('BUCKET_QUANTITY_MISMATCH', '件数变化不能为 0，请核对后重试。', 422);
+    if (!Number.isInteger(change.piecesDelta))
+      throw new AppError('BUCKET_KEY_INVALID', '件数必须是整数，请核对后重试。', 422);
     if (!checkedProducts.has(change.productCode)) {
       await requireInventoryProduct(db, change.productCode);
       checkedProducts.add(change.productCode);
@@ -76,11 +77,14 @@ export async function postOutboundBuckets(db: Database, input: OutboundBucketPos
       `SELECT pieces FROM stock_buckets WHERE ${bucketKeySql()} FOR UPDATE`,
       keyValues(input, change),
     );
-    if (!row) throw new AppError('BUCKET_ROW_MISSING', '所选件重桶不存在或已被切换，请刷新可用量后重试', 409);
+    if (!row)
+      throw new AppError('BUCKET_ROW_MISSING', '找不到原来所选的件重记录，请刷新可用量后重新选择。', 409);
     const before = Number(row.pieces);
     const after = before + change.piecesDelta;
-    if (after < 0) throw new AppError('INSUFFICIENT_BUCKET_STOCK', '所选件重桶库存不足，请刷新可用量后重试', 409);
-    if (after > MAX_PIECES) throw new AppError('STOCK_OVERFLOW', '件重桶件数超过数据库精度上限，操作未执行', 409);
+    if (after < 0)
+      throw new AppError('INSUFFICIENT_BUCKET_STOCK', '所选单件重量的可用件数不足。请刷新可用量，再按实际装车情况核对件数。', 409);
+    if (after > MAX_PIECES)
+      throw new AppError('STOCK_OVERFLOW', '件数超过系统上限，本次未执行。请核对件数和单位。', 409);
     await db.run(
       `UPDATE stock_buckets SET pieces=?,updated_at=UTC_TIMESTAMP(3)
       WHERE ${bucketKeySql()}`,

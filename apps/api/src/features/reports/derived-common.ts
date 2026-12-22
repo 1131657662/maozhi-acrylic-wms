@@ -57,7 +57,7 @@ export function periodCounts(events: LedgerEvent[], fromDay: string, toDay: stri
   return {
     adjustmentCount: adjustments.size,
     stocktakeCount: stocktakes.size,
-    adjustmentSummary: `本期含调整 ${adjustments.size} 笔、含盘点回写 ${stocktakes.size} 次`,
+    adjustmentSummary: `本期含调整 ${adjustments.size} 笔、含盘点更新库存 ${stocktakes.size} 次`,
   };
 }
 

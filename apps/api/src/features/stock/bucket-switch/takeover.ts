@@ -48,16 +48,20 @@ export async function retryRun(
     if (replay) return replay;
     await requireSwitchReady(tx);
     const old = await tx.get('SELECT * FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
-    if (!old) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
+  if (!old) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换记录不存在', 404);
     const oldStatus = String(old.status);
     if (oldStatus !== 'aborted' && oldStatus !== 'shadow')
-      throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '已提升或已被接管的运行不能再接管', 409);
+    throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '已完成的切换不能再次继续处理。', 409);
     if (oldStatus === 'shadow' && !payload.abandonShadow)
-      throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '影子期运行仍在进行；如确认放弃，请显式勾选放弃后再接管', 409);
+    throw new AppError(
+      'BUCKET_SWITCH_NOT_RETRYABLE',
+      '切换临时记录仍在进行；如确认放弃，请勾选“放弃本次切换”后再继续处理。',
+      409,
+    );
     // 接管会原地改写旧影子行；先把旧 run 的键/件数/expected/水位冻结进审计证据（F3）。
     const oldEvidence = evidenceFromDetail(await readRunDetail(tx, id));
     const product = await tx.get('SELECT code FROM master_products WHERE id=?', [String(old.product_id)]);
-    if (!product) throw new AppError('BUCKET_SWITCH_NOT_LIVE', '商品不存在，不能接管', 422);
+    if (!product) throw new AppError('BUCKET_SWITCH_NOT_LIVE', '商品不存在，不能继续处理这次切换。', 422);
     const productCode = String(product.code);
     await activeMaster(tx, 'warehouses', String(old.warehouse_code));
     await activeMaster(tx, 'owners', String(old.owner_code));
@@ -68,7 +72,7 @@ export async function retryRun(
       productCode,
     });
     if (cell.packages === 0 && cell.weightGrams === 0)
-      throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可切换的聚合库存', 422);
+    throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可按包数和吨数登记的库存可切换。', 422);
     const other = await tx.get(
       `SELECT id FROM stock_bucket_switch_runs
        WHERE status='shadow' AND warehouse_code=? AND owner_code=? AND product_id=? AND id<>? LIMIT 1`,
@@ -150,7 +154,7 @@ export async function retryRun(
           Number(existing.pieces) === 0 &&
           ['promoted', 'aborted', 'superseded'].includes(String(existing.status));
         if (!reusable)
-          throw new AppError('BUCKET_SWITCH_IN_PROGRESS', '候选桶键仍被其它切换运行的影子桶占用', 409);
+    throw new AppError('BUCKET_SWITCH_IN_PROGRESS', '所选货物仍被其他库存切换的临时记录占用，请刷新后重试。', 409);
         await tx.run(
           `UPDATE stock_buckets SET switch_run_id=?,pieces=?,updated_at=UTC_TIMESTAMP(3)
            WHERE warehouse_code=? AND owner_code=? AND product_id=? AND batch_key=IFNULL(?,'')

@@ -6,9 +6,10 @@ import type { DatedEvent } from './restated-events.ts';
 import { turnoverBasis } from './turnover-basis.ts';
 import { reportCopy } from './copy.ts';
 
-const turnoverFormula = 'R = O / M；T = D × M / O；M = ΣQ(d) / D；O 为完整日内有效出库（含更正与撤销，吨）';
+const turnoverFormula =
+  '周转率 = 有效出库量 ÷ 平均库存；周转天数 = 统计天数 ÷ 周转率；平均库存 = 每日库存之和 ÷ 统计天数；有效出库按吨统计，含更正与撤销';
 const agingBasis =
-  '按库存流水入账顺序重放；聚合层与每个实桶键各自 FIFO 后合计；可信业务日优先、否则上海入账日；吨数先进先出；已耗用入库撤销后剩余余额无法归龄';
+  '按库存流水的入账顺序逐笔计算库龄；按包数和吨数登记的库存，以及按件重登记的每类货物分别按先进先出计算后再合计；优先按业务日期，没有业务日期时按上海入账日期；吨数先进先出；已耗用入库撤销后剩余余额无法确定库龄';
 
 function commonFields(kind: string, query: { fromDay: string; toDay: string }, cell: Cell, projection: Projection) {
   const period = snapshotPeriod(query, projection),
@@ -60,7 +61,7 @@ export function turnoverRow(
           : null
         : turns.toFixed(4),
     turnoverDays: turnoverDays === null ? null : turnoverDays.toFixed(1),
-    formula: `${turnoverFormula}${restated ? reportCopy.restatedTurnoverBasis : ''}；D=${period.days.length}；M=${averageGrams === null ? '不可验证' : (averageGrams / 1_000_000).toFixed(4) + ' 吨'}`,
+    formula: `${turnoverFormula}${restated ? reportCopy.restatedTurnoverBasis : ''}；统计天数 ${period.days.length} 天；平均库存 ${averageGrams === null ? '不可验证' : (averageGrams / 1_000_000).toFixed(4) + ' 吨'}`,
     checkState: reasons.length ? '不可验证' : common.checkState,
     reasons: reasons.slice(0, 12),
   };

@@ -2,6 +2,7 @@ import {
   STOCK_AS_OF_DATE_CUTOFF,
   STOCK_AS_OF_DEFAULT_PAGE_SIZE,
   STOCK_AS_OF_PENDING_LIMIT,
+  inventoryLayerCopy,
   stockSearchFieldValid,
   shanghaiToday,
   stockAsOfCopy,
@@ -92,7 +93,7 @@ function assertQuery(query: StockAsOfQueryInput): void {
     throw new AppError('STOCK_AS_OF_SCOPE_INVALID', '精确商品一次最多 200 项，请分批筛选', 422);
   const searchField = query.searchField ?? 'all';
   if (!stockSearchFieldValid(searchField))
-    throw new AppError('STOCK_QUERY_INVALID', '搜索字段不合法，请重新选择搜索范围', 422);
+    throw new AppError('STOCK_QUERY_INVALID', '搜索范围不合法，请重新选择搜索范围', 422);
 }
 
 function assertNotFuture(date: string): void {
@@ -937,13 +938,13 @@ async function rangeText(
   const warehouseText = await warehouseNames(db, context.warehouseCodes, query.warehouse);
   const basisText =
     context.basis === 'close_snapshot'
-      ? `${stockAsOfCopy.basisClose} v${context.closeVersion}（快照）`
+      ? `${stockAsOfCopy.basisClose} v${context.closeVersion}`
       : context.basisReason === 'layer_scope'
         ? `${stockAsOfCopy.basisRecalc}（${stockAsOfCopy.layerScopeRecalc}；关账记录仅保存合并库存）`
         : stockAsOfCopy.basisRecalc;
   const parts = [
     `截止 ${query.date}`,
-    `口径：${basisText}`,
+    `统计方式：${basisText}`,
     `货主：${ownerText}`,
     `仓库：${warehouseText}`,
     `型号：${context.productModels.length ? context.productModels.join('、') : stockAsOfCopy.allModels}`,
@@ -959,7 +960,7 @@ async function rangeText(
   if (query.keyword) parts.push(`关键词：${query.keyword}`);
   if (query.searchText?.trim()) parts.push(`综合搜索：${query.searchText.trim()}`);
   parts.push(
-    `层：${{ all: '全部层', aggregate: '聚合层', bucket: '实桶层' }[context.layer]}`,
+    `库存计量方式：${{ all: inventoryLayerCopy.total, aggregate: inventoryLayerCopy.aggregate, bucket: inventoryLayerCopy.bucket }[context.layer]}`,
     `汇总：${{ owner: '按货主', warehouse: '按仓库', product: '按商品', none: '不汇总' }[context.summaryBy]}`,
   );
   const ranges: string[] = [];

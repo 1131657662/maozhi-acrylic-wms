@@ -179,7 +179,7 @@ function finishProjection(
       fromDay: query.fromDay,
       toDay: query.toDay,
       watermark: state.cursor,
-      timeStatus: state.historical ? '时间未核实' : 'UTC → 上海时间',
+    timeStatus: state.historical ? '时间未核实' : '已换算为上海时间',
       ...diagnostics,
       missingTime: state.missingTime,
       unverifiedCells: entries.filter((c) => c.periods.get('range')!.checkState === '不可验证').length,

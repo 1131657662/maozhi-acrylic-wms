@@ -374,5 +374,5 @@ export function searchFieldLabel(fieldKey: string): string {
     unit: '单位',
   };
   if (fieldKey.startsWith('cf:')) return '商品属性';
-  return labels[fieldKey] ?? '该字段';
+  return labels[fieldKey] ?? '该搜索项';
 }

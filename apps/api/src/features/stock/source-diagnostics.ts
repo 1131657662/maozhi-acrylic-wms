@@ -11,6 +11,6 @@ export async function reportUnclassifiedStock(db: Database): Promise<void> {
   if (stockRows === 0 || stockRows === previous) return;
   logger.warn(
     { event: 'stock.unclassified_detected', stockRows, inventorySource: 'erp-product' },
-    '未归属库存记录已排除用户库存视图；请诊断原始数据，不自动归类或合计',
+    '未归属库存记录已从用户库存视图排除；请检查来源数据，不自动归类或合计',
   );
 }
