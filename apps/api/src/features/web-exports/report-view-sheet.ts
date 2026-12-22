@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import type { ReportView } from '@wms/contracts';
+import { listTime, type ReportView } from '@wms/contracts';
 import { reportCopy } from '../reports/copy.ts';
 
 type Book = ExcelJS.stream.xlsx.WorkbookWriter;
@@ -14,7 +14,7 @@ export function writeReportView(book: Book, view: ReportView): void {
   sheet
     .addRow([
       '数据截至（上海时间）',
-      new Date(Date.parse(view.watermarks.asOf) + 8 * 3600000).toISOString().slice(0, 23).replace('T', ' '),
+      listTime(view.watermarks.asOf),
     ])
     .commit();
   sheet.addRow(['库存口径', reportCopy.inventoryBasis]).commit();

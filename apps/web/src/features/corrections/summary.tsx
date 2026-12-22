@@ -4,6 +4,7 @@ import { formatTime } from '../../lib/format-time';
 import { isInternalProductCode } from '../../lib/product-label';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { reasonText } from '../document-lifecycle/reason-copy';
+import { correctionBucketBatchLabel, correctionBucketGradeLabel } from './bucket-identity';
 
 const bucketCopy = {
   effectiveTitle: '件重桶有效件数',
@@ -78,7 +79,7 @@ export function CorrectionSummaryPanel({
                 {line.buckets
                   .map(
                     (bucket) =>
-                      `${gramsToKilograms(bucket.pieceWeightGrams)} kg ${piecesText(bucket.effective.packages)}`,
+                      `${correctionBucketBatchLabel(bucket)} · ${correctionBucketGradeLabel(bucket)} · ${gramsToKilograms(bucket.pieceWeightGrams)} kg ${piecesText(bucket.effective.packages)}`,
                   )
                   .join('；')}
               </div>
@@ -123,7 +124,7 @@ export function CorrectionSummaryPanel({
                         {line.buckets
                           .map(
                             (bucket) =>
-                              `${gramsToKilograms(bucket.pieceWeightGrams)} kg：${bucket.before.packages} → ${bucket.after.packages} 件（${deltaText(bucket.delta.packages)}）`,
+                              `${correctionBucketBatchLabel(bucket)} · ${correctionBucketGradeLabel(bucket)} · ${gramsToKilograms(bucket.pieceWeightGrams)} kg：${bucket.before.packages} → ${bucket.after.packages} 件（${deltaText(bucket.delta.packages)}）`,
                           )
                           .join('；')}
                       </div>

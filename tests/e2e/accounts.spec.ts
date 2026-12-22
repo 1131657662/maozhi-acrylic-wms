@@ -199,7 +199,7 @@ test('账号列表三态：加载中、错误可重试、空列表中文空态',
     await expect(page.getByTestId('account-count')).toHaveAttribute('data-state', 'loading');
     await expect(page.getByTestId('account-table')).toBeVisible();
     await expect(page.getByText('暂无账号', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('系统出错了，已记录', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
 
     mode = 'empty';
     release();
@@ -209,7 +209,8 @@ test('账号列表三态：加载中、错误可重试、空列表中文空态',
 
     mode = 'error';
     await page.getByRole('button', { name: /刷\s*新/ }).click();
-    await expect(page.getByText('系统出错了，已记录', { exact: true })).toBeVisible();
+    // R1/F25：读请求 500 是读取失败（不触及写结果三分），不再显示旧的按状态兜底句。
+    await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '重试', exact: true })).toBeVisible();
     // 请求失败与加载中、空列表互斥：不再显示「正在读取账号」，表格与空态撤下，仅保留可重试错误。
     await expect(page.getByTestId('account-count')).toContainText('账号列表读取失败');

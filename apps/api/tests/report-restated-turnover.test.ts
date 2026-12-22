@@ -8,6 +8,12 @@ test('B5d-2 turnover restates outbound numerator while retaining posted inventor
   const f = await dateFixture('outbound');
   try {
     await f.db.run("UPDATE outbound_orders SET business_date='2026-01-15' WHERE id=?", [f.target.id]);
+    // R1 SR01：重述按趟有效日口径；夹具把当时的确认趟一并回置到 1 月 15 日确认（closed_at 早于 3 月 1 日的历史整单更正），
+    // 使“无趟级链的历史整单更正”对该当时已确认趟生效并重述到 2 月，保持原断言覆盖不降级。
+    await f.db.run(
+      `UPDATE outbound_trips SET business_date='2026-01-15',closed_at='2026-01-15 02:00:00' WHERE order_id=?`,
+      [f.target.id],
+    );
     await f.db.run(
       "UPDATE inventory_operations SET created_at='2026-01-15 02:00:00' WHERE operation_type='outbound.confirm'",
     );

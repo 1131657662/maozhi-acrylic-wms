@@ -1,5 +1,20 @@
 # Web 端交互与页面规范（WEB_UX_SPEC）
 
+## R1 生效补充（2026-12-20；F11/F12/F16/F17/F18/F25/F26/R01–R04 等）
+
+> 本节由 R1-W0 写入；与下文旧条款冲突处以本节及 `DECISION_LOG` R1-01…R1-20 为准；旧文保留。R1 不改桌面布局目标（U-10/V01–V03 属 R2），**R1 不得造成现有页面布局与操作体验回退**。
+
+- **F11/F12 列表**：F11 库存默认视图“查截止库存”链接按生效查询生成并保留货主/仓库，不能承接时给明确提示；F12 列表选中项按用户 + 列表 + 真实业务范围隔离（入库/出库、盘盈/盘亏不串选），排序/翻页/筛选/清空/导出与返回详情边界一致，勾选/批量切换不造成表格位移。
+- **F16/F17 请求预检与桶选择**：`request()` 在 fetch 前用 `TextEncoder` 按实际 UTF-8 字节比对端点上限，超限不发请求、保留输入/草稿/焦点、不消耗新 key；413/预检同一业务文案属明确未提交。出库确认选择器与更正桶表格以完整实际桶键为表单键，显示实际批号/等级/件重，同重不同批/级独立选择与输入；D3 明确维度精确、未指定维度通配；提交 `bucketGroups`（见 `REQUEST_LIMITS_SPEC` §4）。10,000 桶/行分页或虚拟显示全部、可定位、不截断、不丢输入、不冻结。旧对象桶≤200 仅兼容，不作为产品能力。
+- **R01–R03 恢复风险（先复现再判定）**：R01 未决提交按原账号/原 key/规范化正文持久化，刷新或重挂载恢复后先核对原请求结果，不得换 key 重复建单；R02 表单草稿绑定原单据 revision/摘要/行身份，旧草稿不得静默覆盖新修改，冲突时显示差异并让用户显式合并或放弃；R03 行内新建商品/批次草稿按货主/商品/场景隔离，恢复与提交双重检查锁定值（locked）。不成立保留证据/风险说明不直接关闭。
+- **F18**：开趟/保存草稿/换车在后续处理前 `await` 状态检查，失败不继续后续动作；保留版本/趟校验。
+- **F25/F26**：全站写操作统一三分（成功/明确未保存/结果暂时无法确认）与稳定码映射，页面/弹窗/全局/行内一致；未知结果引导查看单据/发货记录/操作记录，禁止承诺未保存/不会重复提交；不显示原始异常/路径/UUID/追踪号/技术词；覆盖打印/计费/导入/导出页面。详见 `UX_STANDARDS` R1 节与 `DECISION_LOG` R1-18。
+- **ER-03 结单阻断提示（R1-26，t49 `3e4b6fda`）**：`OUTBOUND_SETTLE_BLOCKED` 必须基于结构化 `data.blockers/total/truncated` 生成提示，不照抄/沿用固定的“待归行请先归行或撤回”。`pending_item` 优先按 `actionRequired`：`assign_or_revoke`（活动趟未归行）→“请先改计划归行或撤回”；`confirm_or_revoke`（活动趟已归行但未确认实发）→“已归行但尚未确认实发，请先确认本趟或撤回”；`manual_review`（confirmed 无有效实发依据/错行/删行、cancelled 残留、无有效趟/状态不明）按 `tripStatus/tripNo/pendingState` 分别显示“已确认但无法匹配本趟确认实发”“已取消但未清理”“无法关联有效趟次”“无法确认处理状态，请停止自助操作并联系管理员核对处理”，**不得出现已不可执行的“归行/撤回/确认本趟/取消该趟”指引，不编造产品内不存在的复核/解除操作，不隐藏阻断**。缺 `actionRequired` 的旧后端/旧报文仅在明确 `tripStatus=loading/weight_pending` 时按 `pendingState` 推导，其余保守 `manual_review`（R52-L2 发布需前后端同版本，安全降级）。只要任一 blocker（扫描全部，不仅前 4 条）为 `manual_review`，结尾统一“本次操作未执行，请联系管理员核对处理后再结单。”；否则“…请先处理后再结单。”截断文案“另有 X 条未处理记录未列出（共 Y 条）。”；其它 kind（active_trip/trip_draft/work_item/open_session）按各自真实可执行动作保持。错误标题/分类/`outcome=rejected`/查看本单链接/错误三态/稳定码/通知同源保持；用真实错误信封 + `parseResponse` 单测覆盖已归行历史成功、活动趟可执行、结束趟 manual 四态、旧报文兼容、其它 kind/混合/截断。异常结束趟/无有效趟记录仍真实阻断且产品内暂无解除入口（R51-L1/R52-L1 low，线下管理员核对；如需要另立项）。
+- **L3-R2 错误呈现/批量撤销/日期与跨货主提示（R1-28，t61 `4bc32b56`，第一次完整 L3 后修复；t62 独立 22/22、t64 pass）**：①`error-presentation.ts` 的安全业务原因白名单允许中文直角引号「」『』（保留缺列表头/可用列原因），仍拒绝技术词/路径/编码/长数字；`safeBusinessReason` 恢复“快照→当时记录”业务词归一；补 `BUCKET_SWITCH_NOT_ABORTABLE` 中止指引（“中止未完成：该运行已不是影子期；请刷新列表后重试。”）与 `BARCODE_OTHER_OWNER` 标题/原因；`entry-dialog.tsx` 跨货主码走既有 `lookupOtherOwner` 业务提示。②`batch-actions.tsx`：200 批量响应内带稳定码的逐项失败按已明确 rejected 展示（成功/失败计数准确；缺码仍 unknown，`TRANSACTION_OUTCOME_UNKNOWN`/`INTERNAL_ERROR` 仍 pending），不把逐项失败误报“结果待确认”。③`business-date.tsx`/`shipment-metrics.tsx`：有效日期保留独立精确文本节点；原业务日期/多趟说明改为 hover/focus Tooltip + data 属性（可访问），outbound 1440/1280 摘要高度 126→90（≤90），不缩字号/不删字段/不隐藏详情原值（详情“单据信息”原业务日期与多趟 Alert 仍可见，R64-L2 low 记录该压缩）；F10 业务日期取值口径不变。④测试仅按新安全/稳定码口径更新（真实稳定码 mock、页内 Alert/PANEL 作用域、写 503 结果待确认断言），不降断言强度/不放宽阈值；`WAREHOUSE_STOCKTAKE_PAUSED` 人类单号与 UUID 边界见 `DECISION_LOG` R1-28。性能 3 项不写成通过：FL-09/FL-20 保持 OPEN，仅第二次完整 L3 用户批准本次例外（R1-29）。
+- **L3-R3 F66-1 测试竞态修复（R1-32，t67 `ff8ccee0`，仅测试）**：第二次完整 L3 的 `list-column-fixing.spec.ts:56` 超时根因是测试在列设置 Popover `ant-zoom-big` 入动效尚未结束时立即 hover 行并点击钉选图标；缩放位移导致指针脱离行、hover-only 图标隐藏（not stable→not visible），弹层仍开，**非产品缺陷**。`column-helpers.ts` 新增 `waitForColumnSettingsSettled(page)`（popover 可见→`ant-zoom-big-appear` 类移除→子树 Web Animations 全部 finished，无固定 sleep/retry/阈值放宽）并在 gear click 后、`pin()`、`reorderColumn` 入口使用；列序/右侧固定/滚动/视图持久化/重置/XLSX 导出一致断言（13 字段差异 0）与产品行为不变；t68 独立 repeat5 5/5+完整 spec 3/3、t69 pass；R69-L1 helper 依赖 antd 动效类名/Web Animations、R69-L2 其它未用 helper 的 hover-only 入口理论同类竞态、R69-L3 pre-fix 空闲 repeat5 未复现边界保留。第三次完整 L3 用户明确批准（预算例外，R1-33），FL-09/FL-20 例外不扩展到第三次（仅剩它们仍按未通过停下、其他失败同样停下；FL 保持 OPEN、不写全绿/通过）。
+- **F09/F10/F27 页面**：原版月单始终打开 v1；日期列显示有效业务日并标注原业务日期，历史重印不覆盖快照；导出范围说明与实际筛选一致，不显示流水水位/原始 asOf 等内部信息。
+- **R1 新增/修改文案**：立即符合腈纶仓储业务中文与 `UX_STANDARDS` R1 节，不新增开发/数据库/内部技术词；存量文案治理留 R2。
+
 > 本文档中的状态、类型、结果等库值仅作实现标识；界面显示必须按 docs/UX_STANDARDS.md 映射为中文。
 
 ## 0. 术语

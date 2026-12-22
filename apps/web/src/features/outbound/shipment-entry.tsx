@@ -8,7 +8,7 @@ import { RequestError } from '../../components/RequestError';
 import { tonnesDeltaToGrams } from '../../lib/weight-input';
 import { ActualLines, type ActualForm } from './actual-lines';
 import type { ActualLineInfo } from './bucket-picker';
-import { selectedBucketAllocations, selectedBucketTotals } from './bucket-picker';
+import { bucketInputError, selectedBucketGroups, selectedBucketTotals } from './bucket-picker';
 import { ShipmentDialog } from './shipment-dialog';
 import { outboundKeys } from './keys';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
@@ -63,7 +63,10 @@ export function ShipmentEntry({
   const draft = useFormDraft(form, 'outbound-shipment', `${id}:${snapshot.revision}`);
   const [review, setReview] = useState<ActualQuantity[] | null>(null);
   const bucketQuery = useQuery({ ...outboundKeys.bucketOptions(id), enabled: Boolean(id) });
-  const values = Form.useWatch('lines', form) as ActualForm['lines'] | undefined;
+  // 仅订阅值变化触发重渲染；实际取值从表单 store 读取完整对象——分页卸载页的已填桶值仍保留在 store，
+  // 而 useWatch 对嵌套对象的返回值只含当前已挂载字段的键，不能直接用于跨页合计/提交。
+  Form.useWatch('lines', form);
+  const storedLines = ((form.getFieldsValue(true) as ActualForm).lines ?? []) as ActualForm['lines'];
   // 状态默认「尚无记录」；经办人在该行输入数量/件重后自动转为「实发」，仍可手动改回未装/待补。
   function applyValues(changed: ActualForm, all: ActualForm) {
     const changedLines = changed?.lines ?? [];
@@ -132,27 +135,28 @@ export function ShipmentEntry({
         overageReason: undefined,
       } satisfies ActualQuantity;
     const disposition: LineDisposition =
-      (values?.[index]?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
-    const overageReason = values?.[index]?.overageReason?.trim();
+      (storedLines[index]?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
+    const overageReason = storedLines[index]?.overageReason?.trim();
     if (lineInfo?.get(line.lineId)?.measureMode === 'piece_weight') {
       const options = optionsByLine.get(line.lineId);
-      const allocations = selectedBucketAllocations(options, values?.[index]?.bucketPieces);
-      const totals = selectedBucketTotals(options, values?.[index]?.bucketPieces);
+      // R1-15：只提交 bucketGroups（每桶带实际 batchId/grade/件重，按实际 (批号,等级) 分组），不再发旧 buckets。
+      const bucketGroups = selectedBucketGroups(options, storedLines[index]?.bucketPieces);
+      const totals = selectedBucketTotals(options, storedLines[index]?.bucketPieces);
       if (disposition === 'not_shipped')
         return {
           lineId: line.lineId,
           lineDisposition: disposition,
           actualPackages: null,
           actualWeightGrams: null,
-          notShippedReason: values?.[index]?.notShippedReason?.trim() || null,
+          notShippedReason: storedLines[index]?.notShippedReason?.trim() || null,
         } satisfies ActualQuantity;
       return {
         lineId: line.lineId,
         lineDisposition: disposition,
         // 件重行的实发由所选桶汇总；未选桶时不补 0，服务端按 shipped 缺数量拒绝。
-        actualPackages: allocations.length ? totals.pieces : null,
-        actualWeightGrams: allocations.length ? totals.grams : null,
-        ...(disposition === 'shipped' && allocations.length ? { buckets: allocations } : {}),
+        actualPackages: bucketGroups.length ? totals.pieces : null,
+        actualWeightGrams: bucketGroups.length ? totals.grams : null,
+        ...(disposition === 'shipped' && bucketGroups.length ? { bucketGroups } : {}),
         ...(disposition === 'shipped' && overageReason ? { overageReason } : {}),
       };
     }
@@ -162,14 +166,14 @@ export function ShipmentEntry({
         lineDisposition: disposition,
         actualPackages: null,
         actualWeightGrams: null,
-        notShippedReason: values?.[index]?.notShippedReason?.trim() || null,
+        notShippedReason: storedLines[index]?.notShippedReason?.trim() || null,
       } satisfies ActualQuantity;
-    const weightTonnes = values?.[index]?.actualWeightTonnes;
+    const weightTonnes = storedLines[index]?.actualWeightTonnes;
     return {
       lineId: line.lineId,
       lineDisposition: disposition,
       // 空白保持 null；只有经办人输入的数字才进入请求。
-      actualPackages: values?.[index]?.actualPackages ?? null,
+      actualPackages: storedLines[index]?.actualPackages ?? null,
       actualWeightGrams: weightTonnes == null ? null : tonnesDeltaToGrams(weightTonnes),
       ...(disposition === 'shipped' && overageReason ? { overageReason } : {}),
     };
@@ -186,6 +190,18 @@ export function ShipmentEntry({
   const grams = shipped.reduce((sum, l) => sum + (l.actualWeightGrams ?? 0), 0);
   async function ask() {
     if (bucketBlocked) return;
+    // 全量核对未在当前分页挂载的桶输入：超过可用件数/单行 10,000 桶在上报前拦截，不截断、不静默改输入。
+    for (const [index, line] of snapshot.lines.entries()) {
+      if (lineInfo?.get(line.lineId)?.measureMode !== 'piece_weight') continue;
+      const error = bucketInputError(
+        optionsByLine.get(line.lineId),
+        (form.getFieldsValue(true) as ActualForm).lines?.[index]?.bucketPieces,
+      );
+      if (error) {
+        void message.error(error);
+        return;
+      }
+    }
     try {
       await form.validateFields();
     } catch {
@@ -364,13 +380,7 @@ export function ShipmentEntry({
             </Button>
           </Flex>
         </Flex>
-        {(start.error || saveTrip.error) && (
-          <Alert
-            type="error"
-            showIcon
-            title={start.error instanceof Error ? start.error.message : saveTrip.error instanceof Error ? saveTrip.error.message : ''}
-          />
-        )}
+        {(start.error || saveTrip.error) && <RequestError error={start.error ?? saveTrip.error} />}
       </Flex>
       <ShipmentDialog
         open={review !== null}
@@ -380,6 +390,7 @@ export function ShipmentEntry({
         stale={stale}
         trackResult={trackResult}
         lines={review ?? []}
+        bucketOptions={optionsByLine}
         hasBuckets={pieceLines.length > 0}
         refreshBuckets={() => void bucketQuery.refetch()}
         tripId={tripId}

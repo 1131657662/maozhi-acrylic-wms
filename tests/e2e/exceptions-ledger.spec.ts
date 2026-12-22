@@ -318,7 +318,8 @@ test('异常包台账：加载/错误/默认月空/筛选空/已作废空', asyn
 
   await page.goto('/exceptions?dateFrom=2000-01-01&dateTo=2000-01-31');
   await expect(page.getByText('异常包台账加载失败')).toBeVisible();
-  await expect(page.getByText('系统出错了，已记录')).toBeVisible();
+  // R1/F25：读请求 500 归读取失败；保留页面标题“加载失败”，原因由统一呈现给出。
+  await expect(page.getByText(/暂时无法读取/)).toBeVisible();
   await expect(page).toHaveURL(/dateFrom=2000-01-01/);
 
   mode = 'empty';

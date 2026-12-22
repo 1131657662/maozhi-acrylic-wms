@@ -2,7 +2,7 @@ import type { Key, ReactNode } from 'react';
 import { ownerFilterCopy, type ExportKind, WEB_LIST_DEFAULT_PAGE_SIZE } from '@wms/contracts';
 import { Alert, Button } from 'antd';
 import { RequestError } from '../RequestError';
-import { clearOwnerFilter } from '../owner-filter/owner-state';
+import { clearOwnerFilter, isUnknownOwnerError } from '../owner-filter/owner-state';
 import { ListResults } from './results';
 import { ListTable } from './table';
 import { listFeedback } from './list-feedback';
@@ -47,7 +47,8 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
   const { query } = props;
   if (query.error) {
     // Unknown owner codes must not silently fall back to all owners (P1_2 §5).
-    if (query.error.message === ownerFilterCopy.unknown)
+    // R1/F25·F26：按 OWNER_NOT_FOUND 稳定业务码识别（旧无码对象由 owner-error 兼容兜底），不再仅比较中文文案。
+    if (isUnknownOwnerError(query.error))
       return (
         <Alert
           type="error"

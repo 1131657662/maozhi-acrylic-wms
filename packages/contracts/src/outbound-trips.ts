@@ -110,7 +110,10 @@ export const tripSchema = z.object({
   vehicleNo: z.string(),
   containerNo: z.string().nullable().default(null),
   vehicleId: z.uuid().nullable(),
+  /** R1 F10：原始业务日期（永不因更正回写）。 */
   businessDate: z.string().nullable(),
+  /** R1 F10：有效业务日期（最新趟级更正 > 仅当时已确认趟的历史整单兼容 > 原业务日；无更正=原值；未 054 旧库=原值）。 */
+  effectiveBusinessDate: z.string().nullable().default(null),
   openedBy: z.string(),
   openedAt: z.string(),
   closedBy: z.string().nullable(),

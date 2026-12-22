@@ -149,6 +149,7 @@ export const masterCopy = {
   productEmptyAdminHint: '可新增商品，也可用模板批量导入。',
   productNoMatch: '没有符合当前筛选的商品',
   productSaved: '商品已保存',
+  ownerLockedChanged: '货主已由当前入口锁定，不能按草稿修改货主；请重新填写或放弃草稿。',
   ownerRequired: '请选择货主',
   specRequired: '请填写规格',
   ownerInactive: '已停用',

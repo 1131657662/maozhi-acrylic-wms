@@ -23,7 +23,7 @@ export async function assertPeriodOpen(db: Database, period: string): Promise<vo
   if (row?.status === 'closed')
     throw new AppError(
       'PERIOD_CLOSED',
-      `${period} 已关账，不能新增或移动该月库存流水；如需补单请先由管理员重开`,
+      `所属月份 ${period} 已关账，本次操作未执行。确需补记，请联系管理员核实处理。`,
       409,
       { period },
     );

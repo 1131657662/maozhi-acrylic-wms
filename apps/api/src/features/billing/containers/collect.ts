@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto';
 import type { Database, Row } from '../../../db/mysql.ts';
 import { isoOf, normalizeContainerNo, nullableText } from '../guards.ts';
 import { formatD, parseDec, roundD } from '../decimal.ts';
+import { outboundTripBusinessDateSql } from '../../inventory/effective-date.ts';
 
 interface TripFact {
   tripId: string; tripNo: number; orderNo: string; warehouseCode: string; warehouseName: string;
   containerNo: string; containerType: 'large' | 'small' | null; weightGrams: number;
 }
-const tripEffectiveDate = `COALESCE((SELECT c.after_date FROM outbound_trip_date_corrections c WHERE c.trip_id=t.id ORDER BY c.seq DESC LIMIT 1),t.business_date)`;
+// R1 F02/SR01/SR02：装柜单元按趟统一有效业务日归月/选价，与确认流水/月单/打印/报表同源（含历史整单兼容）。
+const tripEffectiveDate = outboundTripBusinessDateSql('t');
 function deterministicId(ownerCode: string, businessDate: string, normalized: string): string {
   const h = createHash('sha256').update(`billing-container:${ownerCode}|${businessDate}|${normalized}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;

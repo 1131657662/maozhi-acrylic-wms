@@ -63,8 +63,7 @@ export function SettlementConfirmModal({
       onConfirmed(result);
     },
     onError: (caught) => {
-      const status = caught instanceof ApiError ? caught.status : 0;
-      setConflict(status === 409);
+      setConflict(caught instanceof ApiError && caught.code === 'BILLING_PREVIEW_STALE');
       setError(billingErrorText(caught, copy.stale));
     },
   });

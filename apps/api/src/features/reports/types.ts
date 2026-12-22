@@ -15,6 +15,8 @@ export interface LedgerEvent extends ReportDetailRow {
   piecesBefore: number | null;
   piecesAfter: number | null;
   partnerCode: string | null;
+  /** R1 SR01：流水归属日（出库更正/撤销等非趟确认事件的重述口径回退依据）。 */
+  journalEffectiveDate: string | null;
   sequence: number;
   localTime: string | null;
   deleted: boolean;

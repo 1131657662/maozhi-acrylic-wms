@@ -143,6 +143,60 @@ for (const item of pages) {
   });
 }
 
+test('F12 入库勾选不进出库且不触发跨列表打印；侧栏切换返回不复活，同列表详情返回仍恢复', async ({ page }) => {
+  test.setTimeout(120000);
+  const side = page.locator('aside.ant-layout-sider');
+  await page.goto('/inbound?pageSize=50&documentNo=WL-RK-');
+  await rowsReady(page, 'inbound', 50);
+  const inbound = page.getByTestId('inbound-list');
+  const firstInboundRow = inbound.locator('tbody tr[data-row-key]').first();
+  const inboundNumber = (await firstInboundRow.locator('td[data-export-field="receiptNo"]').innerText())
+    .trim()
+    .split(/\r?\n/)[0]!;
+  expect(inboundNumber).toMatch(/^WL-RK-/);
+  await firstInboundRow.getByRole('checkbox').check();
+  await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+
+  // 侧栏切到出库列表：出库列表行集与入库完全不同，但旧实现同为空筛选 key → 出库出现“已选 1 条”。
+  await side.getByRole('link', { name: '出库列表' }).click();
+  await expect(page).toHaveURL(/\/outbound/);
+  await expect(page.getByTestId('outbound-list').locator('tbody tr[data-row-key]').first()).toBeVisible();
+  await expect(page.getByText('已选 1 条', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('outbound-list-print')).toHaveAttribute('aria-disabled', 'true');
+  // 出库页打印入口不消费入库遗留选择：禁用态点击不打开打印面板，也不出现入库单号。
+  await page.getByTestId('outbound-list-print').click({ force: true });
+  await expect(page.getByTestId('print-panel')).toHaveCount(0);
+  await expect(page.getByTestId('outbound-list')).toBeVisible();
+  expect(await page.locator('body').innerText()).not.toContain(inboundNumber);
+
+  // 再切回入库列表：旧选择不复活；表头打印入口仍为未选禁用态。
+  await side.getByRole('link', { name: '入库记录' }).click();
+  await expect(page).toHaveURL(/\/inbound/);
+  await expect(inbound.locator('tbody tr[data-row-key]').first()).toBeVisible();
+  await expect(page.getByText('已选 1 条', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('inbound-list-print')).toHaveAttribute('aria-disabled', 'true');
+  await expect(inbound.locator('tbody tr[data-row-key]').first().getByRole('checkbox')).not.toBeChecked();
+
+  // 同一列表、同一业务范围：进入详情再返回仍恢复选中（保留 P8-L 的恢复价值）。
+  const selectedKey = await inbound.locator('tbody tr[data-row-key]').first().getAttribute('data-row-key');
+  expect(selectedKey).toBeTruthy();
+  await inbound.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
+  await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+  // 从列表内链接进入详情（单页路由切换，保持同一会话内存），返回时同业务范围恢复选中。
+  await inbound
+    .locator(`tbody tr[data-row-key="${selectedKey}"] td[data-export-field="receiptNo"] a`)
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/${selectedKey}`));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/inbound(\?|$)/);
+  await expect(inbound.locator('tbody tr[data-row-key]').first()).toBeVisible();
+  await expect(page.getByTestId('inbound-list').locator('tbody tr[data-row-key]')).toHaveCount(50);
+  await expect(page.getByText('已选 1 条', { exact: true })).toBeVisible();
+  await expect(inbound.locator(`tbody tr[data-row-key="${selectedKey}"]`).getByRole('checkbox')).toBeChecked();
+  console.log('F12_CROSS_LIST inbound_to_outbound_cleared=1 return_not_revived=1 detail_back_restored=1');
+});
+
 test('UIC-3 入/出库单号与柜号拆分搜索：各只匹配各字段、AND、旧 keyword 兼容与重置', async ({ page }) => {
   test.setTimeout(120000);
   const marker = `SPLIT-${randomUUID().slice(0, 8)}`;

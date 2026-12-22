@@ -14,6 +14,7 @@ import { shanghaiToday, type BatchItem } from '@wms/contracts';
 import { notifyError } from '../../../api/error-events';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
 import { useFormDraft } from '../../../components/form-protection/use-form-draft';
+import { batchDraftId, batchDraftLocked } from '../../../components/form-protection/draft-scope';
 import { useFormErrors } from '../../../components/use-form-errors';
 import { MasterSelect } from '../select';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from '../copy';
@@ -76,7 +77,21 @@ export function BatchEditor({
   const create = useCreateBatch();
   const update = useUpdateBatch();
   const [form] = Form.useForm<BatchFormValues>();
-  const draft = useFormDraft(form, 'product-batches', editing?.id ?? 'new');
+  // R03：行内新建批次草稿按场景 + 锁定货主 + 锁定商品隔离；编辑/新建恢复时锁定字段最后覆盖。
+  const draft = useFormDraft(
+    form,
+    'product-batches',
+    batchDraftId({ editingId: editing?.id, lockParties, lockSource, ownerCode: initialOwnerCode, productId: initialProductId }),
+    {
+      locked: batchDraftLocked({
+        editingOwnerCode: editing?.ownerCode,
+        editingProductId: editing?.productId,
+        lockParties,
+        ownerCode: initialOwnerCode,
+        productId: initialProductId,
+      }),
+    },
+  );
   const lock = useSubmitLock();
   useFormErrors(create.error ?? update.error, form);
   const ownerCode = Form.useWatch('ownerCode', form) as string | undefined;
@@ -93,6 +108,11 @@ export function BatchEditor({
     if (initialProductId) form.setFieldValue('productId', initialProductId);
   }, [form, lockParties, initialOwnerCode, initialProductId]);
   async function save(values: BatchFormValues): Promise<boolean> {
+    // R03 提交双检：锁定入口新建批次时，货主/商品必须等于当前入口锁定值，否则不发请求。
+    if (!editing && lockParties && (values.ownerCode !== initialOwnerCode || values.productId !== initialProductId)) {
+      void message.error(batchCopy.lockedChanged);
+      return false;
+    }
     try {
       const body = {
         batchNo: values.batchNo,
@@ -104,7 +124,11 @@ export function BatchEditor({
       };
       const saved = editing
         ? await update.mutateAsync({ id: editing.id, ...body })
-        : await create.mutateAsync({ ownerCode: values.ownerCode, productId: values.productId, ...body });
+        : await create.mutateAsync({
+            ownerCode: lockParties ? initialOwnerCode! : values.ownerCode,
+            productId: lockParties ? initialProductId! : values.productId,
+            ...body,
+          });
       message.success(batchCopy.batchSaved);
       draft.saved();
       onSaved(saved);

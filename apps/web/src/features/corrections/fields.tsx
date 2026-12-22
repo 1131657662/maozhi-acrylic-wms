@@ -1,17 +1,24 @@
 import { Card, Form, InputNumber, Select, Space, Table, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { tonnes, correctionCopy, type CorrectionSummary } from '@wms/contracts';
+import { tonnes, correctionCopy, type BucketGroup, type CorrectionSummary } from '@wms/contracts';
 import { gramsToTonnes, tonnesDeltaToGrams } from '../../lib/weight-input';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { formatTime } from '../../lib/format-time';
 import { productLabel } from '../../lib/product-label';
+import {
+  correctionBucketBatchLabel,
+  correctionBucketGradeLabel,
+  correctionBucketGroupsFrom,
+  correctionBucketKey,
+} from './bucket-identity';
+export { correctionBucketBatchLabel, correctionBucketGradeLabel, correctionBucketKey } from './bucket-identity';
 
 export interface CorrectionLineFormValues {
   shipmentLineId?: string;
   /** 按包/吨行的更正后包数与吨数；按件重行由桶件数汇总，不再单独填写。 */
   packages?: number;
   weightTonnes?: number;
-  /** 按件重行：桶键（具体件重克数）→ 更正后绝对件数。 */
+  /** R1-15：完整实际桶键（批号 + 等级 + 件重）→ 更正后绝对件数；未列出的原桶键按 0 件。 */
   bucketPieces?: Record<string, number | null>;
 }
 export interface CorrectionFormValues {
@@ -22,14 +29,24 @@ export interface CorrectionFormValues {
 export type CorrectionLine = CorrectionSummary['lines'][number];
 export type CorrectionBucket = CorrectionLine['buckets'][number];
 
+const CORRECTION_BUCKET_PAGE_SIZE = 50;
+const CORRECTION_BUCKET_PAGE_SIZES = [20, 50, 100, 200];
+
 const text = {
   correctionBuckets: '件重桶更正',
-  correctionBucketsHint: '按原桶键填写更正后件数；未列出的原桶键按 0 件处理。不得换桶或改具体件重，要换桶请撤销重录。',
+  correctionBucketsHint:
+    '按原桶的实际批号、等级与件重填写更正后件数；同一件重的不同批号/等级分别填写；未列出的原桶键按 0 件处理。不得换桶或改批号、等级、具体件重，要换桶请撤销重录。',
+  batch: '批号',
+  grade: '等级',
+  unbatched: '未分批',
+  batchMissing: '批号缺失',
+  ungraded: '未分级',
   pieceWeight: '具体件重',
   originalPieces: '原单件数',
   effectivePieces: '当前有效件数',
   afterPieces: '更正后件数',
   bucketTotal: (pieces: number, grams: number) => `更正后 ${pieces} 件 / ${tonnes(grams)} 吨`,
+  bucketTotalCount: (total: number) => `共 ${total} 个原桶`,
   original: '原单值',
   effective: '更正前有效值',
   afterPackages: '更正后包数',
@@ -59,7 +76,7 @@ export function pieceCount(value: number | null | undefined): number {
   return Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
 }
 
-/** 本次提交的件数/折吨：件重行由桶件数汇总，按包/吨行取填写值。 */
+/** 本次提交的件数/折吨：件重行按完整实际桶键的桶件数汇总，按包/吨行取填写值。 */
 export function correctionTotals(
   line: CorrectionLine,
   input: CorrectionLineFormValues,
@@ -68,7 +85,7 @@ export function correctionTotals(
     const values = input.bucketPieces ?? {};
     return correctionBuckets(line, input.shipmentLineId).reduce(
       (total, bucket) => {
-        const pieces = pieceCount(values[String(bucket.pieceWeightGrams)]);
+        const pieces = pieceCount(values[correctionBucketKey(bucket)]);
         return {
           packages: total.packages + pieces,
           weightGrams: total.weightGrams + pieces * bucket.pieceWeightGrams,
@@ -83,9 +100,18 @@ export function correctionTotals(
   };
 }
 
-/** 件重行的初始桶件数：取所选批次当前有效件数，未列出的桶按 0。 */
+/** 件重行的初始桶件数：按完整实际桶键取所选批次当前有效件数；未列出的桶按 0。 */
 export function bucketPiecesOf(buckets: CorrectionBucket[]): Record<string, number> {
-  return Object.fromEntries(buckets.map((bucket) => [String(bucket.pieceWeightGrams), bucket.effective.packages]));
+  return Object.fromEntries(buckets.map((bucket) => [correctionBucketKey(bucket), bucket.effective.packages]));
+}
+
+/**
+ * R1-15：更正提交用 bucketGroups（全量绝对件数，含 0；未列出原桶=0 语义保持）。
+ * 只允许原确认实际桶键（batchId/grade/pieceWeightGrams 均取该桶自身），不换桶/不加桶；
+ * 同一实际 (batchId, grade) 合并为一组 amounts，不同批号/等级的桶不得混组或互相代填。
+ */
+export function correctionBucketGroups(line: CorrectionLine, input: CorrectionLineFormValues): BucketGroup[] {
+  return correctionBucketGroupsFrom(correctionBuckets(line, input.shipmentLineId), input.bucketPieces);
 }
 
 export function CorrectionLineFields({ line, index }: { line: CorrectionLine; index: number }) {
@@ -94,11 +120,14 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionLine; in
   const selectedLine = selectedCorrectionLine(line, selected);
   const pieceMode = line.measureMode === 'piece_weight';
   const buckets = correctionBuckets(line, selected);
-  const watched = Form.useWatch(['lines', index], form) as CorrectionLineFormValues | undefined;
+  // R1-17：useWatch 只用于触发重渲染；桶件数始终从表单 store 读取完整对象——
+  // 10,000 桶分页时其它页字段已卸载，useWatch 的嵌套返回值只含当前已挂载字段。
+  Form.useWatch(['lines', index], form);
+  const stored = form.getFieldValue(['lines', index]) as CorrectionLineFormValues | undefined;
   // 表单值尚未挂载时按当前选择回退，避免首帧把「更正后 0 件」当成差额。
   const totals = correctionTotals(
     line,
-    watched ??
+    stored ??
       (pieceMode
         ? { bucketPieces: bucketPiecesOf(buckets) }
         : {
@@ -146,9 +175,16 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionLine; in
             <Typography.Text type="secondary">{text.correctionBucketsHint}</Typography.Text>
             <Table<CorrectionBucket>
               size="small"
-              rowKey="pieceWeightGrams"
+              rowKey={correctionBucketKey}
               dataSource={buckets}
-              pagination={false}
+              pagination={{
+                pageSize: CORRECTION_BUCKET_PAGE_SIZE,
+                hideOnSinglePage: true,
+                showSizeChanger: buckets.length > CORRECTION_BUCKET_PAGE_SIZE,
+                pageSizeOptions: CORRECTION_BUCKET_PAGE_SIZES,
+                showQuickJumper: buckets.length > CORRECTION_BUCKET_PAGE_SIZE,
+                showTotal: (total) => text.bucketTotalCount(total),
+              }}
               data-testid="correction-buckets"
               columns={[
                 {
@@ -158,17 +194,20 @@ export function CorrectionLineFields({ line, index }: { line: CorrectionLine; in
                 },
                 { title: text.originalPieces, align: 'right', render: (_, bucket) => bucket.original.packages },
                 { title: text.effectivePieces, align: 'right', render: (_, bucket) => bucket.effective.packages },
+                // R1-15：原桶自身实际批号/等级（不显示 UUID、不套用计划行限制）；同件重不同批/级各占一行。
+                { title: text.batch, render: (_, bucket) => correctionBucketBatchLabel(bucket) },
+                { title: text.grade, render: (_, bucket) => correctionBucketGradeLabel(bucket) },
                 {
                   title: text.afterPieces,
-                  width: 150,
+                  width: 220,
                   render: (_, bucket) => (
                     <Form.Item
-                      name={['lines', index, 'bucketPieces', String(bucket.pieceWeightGrams)]}
+                      name={['lines', index, 'bucketPieces', correctionBucketKey(bucket)]}
                       noStyle
                       rules={[{ required: true, message: text.afterPieces }]}
                     >
                       <InputNumber
-                        aria-label={`${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces}`}
+                        aria-label={`${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces}（${correctionBucketBatchLabel(bucket)} · ${correctionBucketGradeLabel(bucket)}）`}
                         min={0}
                         max={1_000_000}
                         precision={0}

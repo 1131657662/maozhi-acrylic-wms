@@ -57,7 +57,9 @@ test('B6e-3 部分发货ACK显示未收妥；计划变化拒绝回写，刷新�
     const conflict = await rejected;
     expect(conflict.status()).toBe(409);
     expect((await conflict.json()).message).toBe(stocktakeCopy.staleChecklist);
-    await expect(drawer.getByRole('alert').filter({ hasText: '该单据已被修改，请刷新后重试' })).toBeVisible();
+    // R1/F25·F26：回写清单已变化按真实原因呈现，不落入旧通用 409 句。
+    await expect(drawer.getByRole('alert').filter({ hasText: stocktakeCopy.staleChecklist })).toBeVisible();
+    await expect(drawer.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
     await expect(page.getByLabel('回写原因', { exact: true })).toHaveValue('已核对部分发货及待补传');
     await page.getByRole('button', { name: '刷新回写预览' }).click();
     await expect(ack).not.toBeChecked();

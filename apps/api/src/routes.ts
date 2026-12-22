@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import type { Database } from './db/mysql.ts';
 import { outboundController } from './features/outbound/controller.ts';
 import { scanController } from './features/scan/controller.ts';
@@ -50,6 +50,7 @@ export function businessRouter(
   origins: string[],
   catalogPublishEnabled = false,
   printRuntime?: PrintRuntime,
+  bucketCommandBody?: RequestHandler,
 ): Router {
   const router = Router();
   const outbound = outboundController(db);
@@ -62,6 +63,8 @@ export function businessRouter(
   // 仓管员保留建单/扫码/清点/确认入库发货/盘点，纠正与配置类动作限管理员。
   const admin = requireRole('admin');
   router.use(requireAuth(db));
+  // R1-ER-02：bucketCommand 的大体积 JSON 在认证（及渠道/管理员/同源）校验通过后才解析，并受并发闸门保护。
+  if (bucketCommandBody) router.use(bucketCommandBody);
   router.use(dashboardRouter(db, origins));
   router.use(analysisRouter(db, origins));
   router.use(stockMovementRouter(db, origins));

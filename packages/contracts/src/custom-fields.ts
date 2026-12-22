@@ -45,6 +45,13 @@ export const CUSTOM_FIELD_OPTION_MAX_LENGTH = 50;
 export const CUSTOM_FIELD_OPTIONS_MAX = 200;
 /** 文本字段值上限；定义里不单独配置，统一按此截断校验（P2-4）。 */
 export const CUSTOM_FIELD_VALUE_TEXT_MAX = 500;
+/** R1-14：请求侧自定义字段定界（只约束新请求，不改已存数据/不回填/不截断历史值）。 */
+export const CUSTOM_FIELDS_INPUT_LIMITS = {
+  maxKeys: 200,
+  maxSerializedBytes: 64 * 1024,
+  keyPattern: CUSTOM_FIELD_KEY_PATTERN,
+  maxTextLength: CUSTOM_FIELD_VALUE_TEXT_MAX,
+} as const;
 /** 日期字段值固定 `YYYY-MM-DD`（P2-4）。 */
 export const CUSTOM_FIELD_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const CUSTOM_FIELD_SORT_ORDER_MIN = -9999;
@@ -150,9 +157,28 @@ export const customFieldsValueSchema = z
   .record(z.string().min(1).max(40), customFieldValueSchema)
   .default({});
 export type CustomFieldsValue = z.infer<typeof customFieldsValueSchema>;
-/** 请求体字段：可传 null/省略表示不改（更新）或不填（新建）。 */
+/**
+ * 请求体字段：可传 null/省略表示不改（更新）或不填（新建）。
+ * R1-14 定界：键格式同字段定义；每对象 ≤200 键、JSON 序列化 UTF-8 字节 ≤64KiB、字符串值 ≤500 码元。
+ */
 export const customFieldsInputSchema = z
-  .record(z.string().min(1).max(40), customFieldValueSchema)
+  .record(
+    z.string().regex(CUSTOM_FIELD_KEY_PATTERN),
+    z.union([z.string().max(CUSTOM_FIELD_VALUE_TEXT_MAX), z.number().finite(), z.boolean()]),
+  )
+  .superRefine((value, context) => {
+    if (Object.keys(value).length > CUSTOM_FIELDS_INPUT_LIMITS.maxKeys)
+      context.addIssue({
+        code: 'custom',
+        message: `自定义字段最多填写 ${CUSTOM_FIELDS_INPUT_LIMITS.maxKeys} 项`,
+      });
+    const serialized = new TextEncoder().encode(JSON.stringify(value)).length;
+    if (serialized > CUSTOM_FIELDS_INPUT_LIMITS.maxSerializedBytes)
+      context.addIssue({
+        code: 'custom',
+        message: '自定义字段提交内容过大，请精简后重试',
+      });
+  })
   .nullable()
   .optional();
 

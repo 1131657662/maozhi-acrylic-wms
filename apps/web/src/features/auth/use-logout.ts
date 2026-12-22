@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError, request } from '../../api/client';
+import { request } from '../../api/client';
+import { isSessionMissingError } from './session-error';
 
 export function useLogout() {
   const client = useQueryClient();
@@ -9,7 +10,7 @@ export function useLogout() {
       try {
         await request('/me/logout', z.null(), { method: 'POST' });
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 401)) throw error;
+        if (!isSessionMissingError(error)) throw error;
       }
     },
     onSuccess: () => {

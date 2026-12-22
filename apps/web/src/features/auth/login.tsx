@@ -11,6 +11,7 @@ import { LoginShell } from './login-shell';
 import { loginCopy as t } from './copy';
 import { internalDestination } from '../outbound/list-route';
 import { identityCopy } from '../identity/copy';
+import { loginFailureMessage } from './session-error';
 
 interface LoginValues {
   username?: string;
@@ -38,7 +39,8 @@ export function Login() {
       history.replace(session.passwordChangeRecommended ? '/me?password=required' : redirect);
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.failed);
+      // R1/F25·F26：登录失败（账号锁定/用户名密码错误/账号停用等）按稳定业务码统一呈现，不直出原始异常。
+      setError(loginFailureMessage(cause, t.failed));
       return false;
     }
   }

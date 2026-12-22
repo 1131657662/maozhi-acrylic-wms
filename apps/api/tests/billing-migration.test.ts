@@ -33,6 +33,9 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id LIKE '065_%'").then((r) => Number(r?.n)), 0);
     assert.deepEqual(await fingerprint(c.db), before);
     const columnsAfterUp = await c.db.all("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db);
     assert.equal(await billingReady(c.db), false);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"), undefined);
@@ -44,6 +47,9 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.equal(await billingReady(c.db), true);
     const columnsAgain = await c.db.all("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
     assert.deepEqual(columnsAgain, columnsAfterUp);
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）；064 仍为最新，继续验证计费守卫
     await c.db.run("INSERT INTO billing_number_sequences(kind,last_no) VALUES('test',1)");
     await assert.rejects(() => migrateDown(c.db), /拒绝回退：计费设置、基线、事件、费用单、快照或占用已有数据/);
     assert.equal(await billingReady(c.db), true);
@@ -59,10 +65,15 @@ test('旧库 063 调用计费 API fail closed：409 中文原因且无半写', a
     const res = await web.get('/api/v1/billing/settings').query({ ownerCode: 'DEMO-SUPPLIER' });
     assert.equal(res.status, 409);
     assert.equal(res.body.code, 'SCHEMA_NOT_MIGRATED');
-    assert.match(String(res.body.message), /计费迁移（064）/);
+    // R1 F25/F26 安全错误合同：SCHEMA_NOT_MIGRATED 对外统一通用安全文案，不暴露迁移编号/内部细节。
+    const safeMessage = '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理';
+    assert.equal(res.body.message, safeMessage);
+    assert.doesNotMatch(String(res.body.message), /迁移|064|计费/);
     const write = await web.post('/api/v1/billing/fee-events').set('Origin', 'http://127.0.0.1:5173').set('Idempotency-Key', '11111111-1111-4111-8111-111111111111').send({ ownerCode: 'DEMO-SUPPLIER' });
     assert.equal(write.status, 409);
     assert.equal(write.body.code, 'SCHEMA_NOT_MIGRATED');
+    assert.equal(write.body.message, safeMessage);
+    assert.doesNotMatch(String(write.body.message), /迁移|064|计费/);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_fee_events'"), undefined);
   } finally { await c.dispose(); }
 });

@@ -24,6 +24,16 @@ for (const kind of ['inbound', 'outbound'] as const)
       const blocked = await c.send(dateInput(input.afterDate, 1)).expect(409);
       assert.equal(blocked.body.code, 'WAREHOUSE_STOCKTAKE_PAUSED');
       assert.ok(blocked.body.message.includes(take.number));
+      // R1 F25/F26 安全错误合同：对外 message 仅给人类可读盘点单号（take.number），
+      // 盘点单引用通过 data.number/stocktakeId 提供；UUID/内部路径不得进入 message。
+      assert.equal(blocked.body.data?.number, take.number);
+      assert.equal(blocked.body.data?.stocktakeId, take.id);
+      assert.ok(!blocked.body.message.includes(take.id), 'message 不得暴露盘点 UUID');
+      assert.doesNotMatch(
+        blocked.body.message,
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+      );
+      assert.doesNotMatch(blocked.body.message, /\/stocktakes\/|迁移|SQL/i);
       assert.deepEqual(await businessFingerprint(c.db), before);
       const replay = await c.send(input, key).expect(200);
       assert.deepEqual(replay.body.data, saved.body.data);

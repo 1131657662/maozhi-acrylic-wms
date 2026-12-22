@@ -97,8 +97,8 @@ test('B6e-2 快照与发现行重叠即阻断，不能重复入账', async () =>
   try {
     const line = (await addDiscovery(c).expect(200)).body.data;
     await c.db.run(
-      `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,packages,weight_tonnes)
-      VALUES(?,'DISC-001','冲突模拟',0,0)`,
+      `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,owner_code,packages,weight_tonnes)
+      VALUES(?,'DISC-001','冲突模拟','DEMO-SUPPLIER',0,0)`,
       [c.take.id],
     );
     const before = await businessFingerprint(c.db);

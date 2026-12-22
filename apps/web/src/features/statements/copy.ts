@@ -248,8 +248,8 @@ export const statementCopy = {
   errors: {
     notFound: '月单不存在或已删除',
     loadFailed: '月单加载失败',
-    generateFailed: '生成月单未完成',
-    correctionFailed: '生成更正版未完成',
+    generateFailed: '请先核对月单列表，确认是否已生成。',
+    correctionFailed: '请先核对月单版本与操作记录，确认是否已生成更正版。',
     versionConflictHint: '月单版本已变化，请刷新后重试。',
     backToList: '返回货主对账单',
   },

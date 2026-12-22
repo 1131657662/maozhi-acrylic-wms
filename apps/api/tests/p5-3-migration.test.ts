@@ -94,6 +94,9 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'txt-v1',X'00',0,0,JSON_OBJECT(),'owner',UTC_TIMESTAMP(3),NULL)`,
       [randomUUID(), owner],
     );
+  await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+  await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+  await migrateDown(db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
   await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
   await migrateDown(db); // 063 B9 print (empty)
   await migrateDown(db); // 062 P24 目录（空结构回退）
@@ -129,6 +132,9 @@ test('055/056 迁移：旧全局目录冻结回放、历史数据不变、down �
       'INSERT INTO owner_capability_heads(owner_code,active_version_id,revision,updated_at) VALUES(?,?,1,UTC_TIMESTAMP(3))',
       [owner, versionId],
     );
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(db); // 063 B9 print (empty)
     await migrateDown(db); // 062 P24 目录（空结构回退）

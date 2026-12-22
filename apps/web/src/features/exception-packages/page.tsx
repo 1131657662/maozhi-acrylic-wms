@@ -87,7 +87,7 @@ export function ExceptionPackageList() {
     change({ ownerCode: values.ownerCode, productKeyword: values.productKeyword || undefined, page: '1' });
 
   const errorInfo = query.error ? friendlyError(query.error) : undefined;
-  const migrated = errorInfo?.serverMessage.includes('057');
+  const migrated = errorInfo?.code === 'SCHEMA_NOT_MIGRATED';
   return (
     <PageShell
       title={copy.pageTitle}
@@ -130,7 +130,7 @@ export function ExceptionPackageList() {
           <RequestError
             error={query.error}
             retry={query.refetch}
-            title={migrated ? '数据库未应用 P6-2 迁移（057），异常包台账暂不可用' : copy.loadFailed}
+            title={migrated ? '异常包台账暂未就绪，请联系管理员完成升级' : copy.loadFailed}
           />
         ) : query.isPending ? (
           <PageDataSkeleton />

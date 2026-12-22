@@ -128,6 +128,9 @@ test('P19 060 迁移：up/down/再 up 只影响显示方案表与重量来源列
     }
     // down：先回退 061（P21，空证据），再回退 060；059 保留；再 up 结构恢复。
     await c.db.run('DELETE FROM stock_display_plan_versions');
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
@@ -146,6 +149,9 @@ test('P19 060 迁移：up/down/再 up 只影响显示方案表与重量来源列
       'applied',
     );
     // 060 down 守卫：先退 061（空证据），已有通用显示方案版本时 060 拒绝回退并保留历史方案。
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）

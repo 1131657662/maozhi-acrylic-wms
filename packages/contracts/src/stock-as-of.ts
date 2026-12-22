@@ -124,6 +124,9 @@ export const STOCK_AS_OF_SUMMARY_BY = ['owner', 'warehouse', 'product', 'none'] 
 /** P17：查询层范围。 */
 export const STOCK_AS_OF_LAYERS = ['all', 'aggregate', 'bucket'] as const;
 export const STOCK_AS_OF_TABS = ['result', 'pending-inbound', 'pending-outbound'] as const;
+/** R1-F03：截止口径原因——快照 / 无快照 / 单层自动按流水重算 / 人工选择按流水重算。 */
+export const STOCK_AS_OF_BASIS_REASONS = ['snapshot', 'no_snapshot', 'layer_scope', 'manual_recalc'] as const;
+export type StockAsOfBasisReason = (typeof STOCK_AS_OF_BASIS_REASONS)[number];
 /** P17（C1）：XLSX 布局。reconciliation=三工作表（新默认）；legacy=旧 8 列单表。 */
 export const STOCK_AS_OF_LAYOUTS = ['reconciliation', 'legacy'] as const;
 /** 旧 8 列单表（legacy 布局与 CSV 明细）列头，顺序固定。 */
@@ -177,6 +180,12 @@ export const stockAsOfCopy = {
   basisRecalc: '按流水重算',
   recalcNote: '重算结果，非关账原件',
   closeUnavailable: '该截止日没有可用的关账快照，请改用按流水重算',
+  // R1-F03：关账快照仅保存按仓库+货主+商品合并值，不能单独当聚合层/实桶层使用。
+  closeLayerUnsupported:
+    '关账记录只保存按仓库、货主、商品合并的库存，不能单独查询按包吨或按件重登记的库存。请把统计方式切换为「按流水重算」，或把层切换为「全部库存」。',
+  layerUnsupported: '当前数据库不支持按层查询截止库存，请把层切换为「全部库存」。',
+  layerRecalcNote: '关账记录只含按包吨与按件重合并后的库存；按包吨或按件重单层查询时按已入账流水重算，不是关账原件。',
+  layerScopeRecalc: '单层按流水重算',
   stale: '筛选范围或快照已变化，请重新核对后再导出',
   layoutUnsupported: '不支持的导出布局',
   scopeInvalid: '筛选组合不合法，请调整后再查询或导出',
@@ -274,6 +283,8 @@ export const stockAsOfSchema = z.strictObject({
   asOf: z.string(),
   /** P17：截止口径与关账快照来源标注；重算结果不得称「关账原件」。 */
   basis: z.enum(['close_snapshot', 'recalc']),
+  /** R1-F03：口径原因（snapshot / no_snapshot / layer_scope / manual_recalc），供页面、预览与导出统一标注。 */
+  basisReason: z.enum(STOCK_AS_OF_BASIS_REASONS),
   closePeriod: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   closeVersion: z.number().int().positive().nullable(),
   closeSnapshotAt: z.iso.datetime().nullable(),
@@ -415,6 +426,7 @@ export const stockAsOfExportPreviewSchema = z.strictObject({
   ),
   range: z.string().max(500),
   basis: z.enum(['close_snapshot', 'recalc']),
+  basisReason: z.enum(STOCK_AS_OF_BASIS_REASONS),
   closeVersion: z.number().int().positive().nullable(),
   versionToken: z.string(),
   generatedAt: z.iso.datetime({ offset: true }),
@@ -497,6 +509,7 @@ export const stockAsOfModelOptionsSchema = z.strictObject({
   date: z.iso.date(),
   layer: z.enum(STOCK_AS_OF_LAYERS),
   basis: z.enum(['close_snapshot', 'recalc']),
+  basisReason: z.enum(STOCK_AS_OF_BASIS_REASONS),
   closeVersion: z.number().int().positive().nullable(),
   options: z.array(stockAsOfModelOptionSchema),
   total: count,

@@ -5,6 +5,7 @@ import { dispatchAnchor } from '../list-copy';
 import type { OutboundDocument } from '../object-header';
 import { PrintPanelTrigger } from '../../print/print-panel';
 import { printCopy } from '../../print/copy';
+import { BusinessDateValue } from '../business-date';
 import { p51Copy as text, P51_UI } from './copy';
 import { tripDateCopy } from './trip-date-copy';
 import { BillingFeeEntry } from '../../billing/fee-entry';
@@ -49,7 +50,19 @@ export function TripHistory({
             width: 90,
             render: (_, trip) => <Tag color={statusColor[trip.status]}>{tripStatusLabels[trip.status]}</Tag>,
           },
-          { title: text.businessDate, dataIndex: 'businessDate', width: 100, render: (date) => date ?? text.noPending },
+          {
+            // R1/F10：业务日期显示本趟有效值；与原值不同时悬停/聚焦标注原业务日期。
+            title: text.businessDate,
+            key: 'effectiveBusinessDate',
+            width: 100,
+            render: (_, trip) => (
+              <BusinessDateValue
+                effective={trip.effectiveBusinessDate ?? trip.businessDate}
+                original={trip.businessDate}
+                testId={`trip-effective-date-${trip.id}`}
+              />
+            ),
+          },
           { title: text.openedAt, width: 140, render: (_, trip) => formatTime(trip.openedAt) },
           {
             title: text.closedAt,
@@ -85,7 +98,8 @@ export function TripHistory({
                     seed={{
                       ownerCode: order.ownerCode,
                       warehouseCode: order.warehouseCode,
-                      occurredOn: trip.businessDate ?? order.effectiveBusinessDate ?? undefined,
+                      occurredOn:
+                        trip.effectiveBusinessDate ?? trip.businessDate ?? order.effectiveBusinessDate ?? undefined,
                       sourceType: 'outbound_trip',
                       sourceDocumentId: order.id,
                       sourceTripId: trip.id,

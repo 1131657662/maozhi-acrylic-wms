@@ -133,6 +133,7 @@ function identityFields(row: Row, source: Record<string, unknown>) {
     nameBasis: `${source.product_name ? '商品：当时名称' : '商品：当前名称'}；${source.warehouse_name ? '仓库：当时名称' : '仓库：当前名称'}`,
     operationId: row.operation_id == null ? null : String(row.operation_id),
     originalOperationId: row.originalOperationId == null ? null : String(row.originalOperationId),
+    journalEffectiveDate: row.journalEffectiveDate == null ? null : String(row.journalEffectiveDate),
   };
 }
 export function normalizeEvent(row: Row): LedgerEvent {

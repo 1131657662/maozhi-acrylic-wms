@@ -88,7 +88,9 @@ export function InvoiceCorrectModal({
       onDone(created);
     },
     onError: (caught) => {
-      setConflict(caught instanceof ApiError && caught.status === 409);
+      setConflict(
+        caught instanceof ApiError && ['BILLING_VERSION_CONFLICT', 'BILLING_REVISION_CONFLICT'].includes(caught.code),
+      );
       setError(billingErrorText(caught));
     },
   });

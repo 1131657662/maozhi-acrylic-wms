@@ -4,6 +4,7 @@ import { reconciliationLines, type ReportMeta, type DerivedReportMeta } from '@w
 export function writeReconciliation(
   book: ExcelJS.stream.xlsx.WorkbookWriter,
   report: ReportMeta | DerivedReportMeta,
+  kind?: string,
 ): void {
   const sheet = book.addWorksheet('收发存对账');
   sheet.columns = [
@@ -35,7 +36,14 @@ export function writeReconciliation(
       `${report.unverifiedCells}/${report.totalCells} 个仓库商品单元不可验证`,
     ])
     .commit();
-  sheet.addRow(['范围说明', '仅ERP商品；对账含全部收发/调整，不受明细方向筛选影响；主表按选择方向及范围']).commit();
+  sheet
+    .addRow([
+      '范围说明',
+      kind === 'report-details'
+        ? '仅ERP商品；对账含全部收发/调整，不受明细方向筛选影响；主表按选择方向及范围'
+        : '仅ERP商品；对账含全部收发/调整，与报表筛选范围一致；方向/类型筛选不适用于本报表',
+    ])
+    .commit();
   if ('adjustmentCount' in report) {
     sheet.addRow(['公式与统计方式', report.formula]).commit();
   }

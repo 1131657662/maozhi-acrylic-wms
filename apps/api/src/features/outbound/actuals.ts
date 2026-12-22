@@ -1,4 +1,11 @@
-import type { ActualQuantity, Detail, LineDisposition } from '@wms/contracts';
+import {
+  BucketGroupInputError,
+  normalizeBucketGroups,
+  type ActualQuantity,
+  type BucketAllocation,
+  type Detail,
+  type LineDisposition,
+} from '@wms/contracts';
 import { AppError } from '../../shared/errors.ts';
 
 /**
@@ -41,6 +48,25 @@ function hasNumber(value: number | null | undefined): value is number {
 }
 
 /**
+ * R1-15：旧对象 buckets（≤200，兼容）与规范 bucketGroups（完整实际身份，≤10,000）二选一；
+ * 两者同时出现明确 422，不猜优先级。bucketGroups 规范展开为完整键条目，供后续 D3/合计校验。
+ */
+export function resolveLineBuckets(
+  input: Pick<ActualQuantity, 'buckets' | 'bucketGroups'>,
+): BucketAllocation[] | undefined {
+  if (input.buckets && input.bucketGroups)
+    throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重桶明细', 422);
+  if (input.buckets) return input.buckets;
+  if (!input.bucketGroups) return undefined;
+  try {
+    return normalizeBucketGroups(input.bucketGroups, { positive: true });
+  } catch (error) {
+    if (error instanceof BucketGroupInputError) throw new AppError(error.code, error.message, 422);
+    throw error;
+  }
+}
+
+/**
  * 把请求行归一为 shipped/not_shipped，并对 weight_pending/unrecorded/缺行给出稳定 422。
  * 空白（null/缺字段）绝不补 0；显式 0 只在两个数字都给出时作为 shipped 0 保留。
  * 旧请求省略 lineDisposition：两个显式数字（含 0）=shipped；任一空白=unrecorded。
@@ -56,6 +82,8 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
   const notReadyFields: FieldIssue[] = [];
 
   for (const [index, input] of lines.entries()) {
+    if (input.buckets && input.bucketGroups)
+      throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重桶明细', 422);
     if (seen.has(input.lineId))
       throw new AppError('ACTUAL_LINES_INVALID', '请填写每一行的实发数量，不可重复或使用其他单据的明细', 422);
     seen.add(input.lineId);
@@ -87,7 +115,13 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
       });
 
     if (disposition === 'not_shipped') {
-      if ((packages ?? 0) !== 0 || (weight ?? 0) !== 0 || input.buckets?.length || input.overageReason?.trim()) {
+      if (
+        (packages ?? 0) !== 0 ||
+        (weight ?? 0) !== 0 ||
+        input.buckets?.length ||
+        input.bucketGroups?.length ||
+        input.overageReason?.trim()
+      ) {
         issue(invalid);
         continue;
       }
@@ -121,6 +155,7 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
           });
         continue;
       }
+      const buckets = resolveLineBuckets(input);
       resolved.push({
         lineId: line.id,
         lineNo,
@@ -129,7 +164,7 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
         actualWeightGrams: weight,
         notShippedReason: null,
         ...(input.overageReason?.trim() ? { overageReason: input.overageReason.trim() } : {}),
-        ...(input.buckets ? { buckets: input.buckets } : {}),
+        ...(buckets ? { buckets } : {}),
       });
       continue;
     }

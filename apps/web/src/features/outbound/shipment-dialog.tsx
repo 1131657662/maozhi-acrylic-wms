@@ -1,7 +1,8 @@
 import { ApiError } from '../../api/client';
-import { Alert, Button, Form, Modal } from 'antd';
+import { safeBusinessReason } from '../../api/errors';
+import { Form, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import type { ActualQuantity, ShipmentList } from '@wms/contracts';
+import type { ActualQuantity, OutboundBucketOptionsLine, ShipmentList } from '@wms/contracts';
 import { z } from 'zod';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
 import { useFormErrors } from '../../components/use-form-errors';
@@ -16,12 +17,14 @@ interface Props {
   id: string;
   data: ShipmentList;
   lines: ActualQuantity[];
+  /** R1-15：按行候选实桶（仅用于把 bucketGroups 的 batchId 显示为实际批号文本，不显示 UUID）。 */
+  bucketOptions?: ReadonlyMap<string, OutboundBucketOptionsLine>;
   saved: () => void;
   awaitingResult: boolean;
   stale: boolean;
   trackResult: (pending: boolean) => void;
   /** P3-3b2a：本单是否含按件重行（含则 409 提示可用量/单据已变化）。 */
-  hasBuckets: boolean;
+  hasBuckets?: boolean;
   refreshBuckets: () => void;
   tripId: string | null;
   tripLabel: string;
@@ -58,12 +61,12 @@ export function ShipmentDialog({
   id,
   data,
   lines,
+  bucketOptions,
   saved,
   close,
   awaitingResult,
   stale,
   trackResult,
-  hasBuckets,
   refreshBuckets,
   tripId,
   tripLabel,
@@ -93,8 +96,6 @@ export function ShipmentDialog({
   const { mutateAsync: confirm, error: confirmError, reset } = useConfirm(saved);
   useFormErrors(confirmError, form);
   const migrationError = schemaNotMigratedMessage(confirmError);
-  const bucketConflict =
-    !migrationError && hasBuckets && confirmError instanceof ApiError && confirmError.status === 409;
   const rows = errorLines(confirmError);
   const apiError = confirmError instanceof ApiError ? confirmError : undefined;
   async function submit() {
@@ -119,7 +120,8 @@ export function ShipmentDialog({
         });
       });
     } catch (error) {
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) trackResult(false);
+      // R1/F25：只有明确未执行（非“结果暂时无法确认”）才结束等待核对状态。
+      if (error instanceof ApiError && error.outcome !== 'unknown') trackResult(false);
     }
   }
   return (
@@ -159,6 +161,7 @@ export function ShipmentDialog({
         <ActualConfirmContent
           data={data}
           lines={lines}
+          bucketOptions={bucketOptions}
           tripLabel={tripLabel}
           confirmBlock={confirmBlock}
           subtitle={subtitle}
@@ -166,27 +169,23 @@ export function ShipmentDialog({
         />
         {migrationError ? (
           <SchemaNotMigratedAlert error={confirmError} />
-        ) : bucketConflict ? (
-          <Alert
-            type="warning"
-            showIcon
-            title={text.bucketConflict}
-            action={
-              <Button onClick={refreshBuckets} disabled={lock.busy}>
-                {text.bucketRefresh}
-              </Button>
-            }
-          />
         ) : (
           confirmError && (
             <RequestError
               error={confirmError}
+              retry={refreshBuckets}
               description={
                 rows.length ? (
                   <div data-testid="confirm-error-lines">
                     <div>{text.errorRows}</div>
                     {rows.map((row) => (
-                      <div key={row.lineNo}>{text.errorRow(row.lineNo, row.productName ?? '', row.reason ?? '')}</div>
+                      <div key={row.lineNo}>
+                        {text.errorRow(
+                          row.lineNo,
+                          row.productName ?? '',
+                          safeBusinessReason(row.reason, '请检查此行的实发数量'),
+                        )}
+                      </div>
                     ))}
                     {apiError && apiError.fields.length > 0 && (
                       <div>{[...new Set(apiError.fields.map((field) => field.message))].join('；')}</div>

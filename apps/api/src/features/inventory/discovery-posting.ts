@@ -93,7 +93,8 @@ async function writeBatch(
 export async function postDiscoveredInventory(db: Database, operation: InventoryOperation, warehouse: string) {
   await lockDiscoveries(db, operation.targetId, warehouse);
   const table = await stockReadTable(db);
-  // P5-0：052 后盘盈行使用自身实际货主；旧库回退原有库存/默认货主解析。
+  // P5-0：052 后盘盈行使用自身实际货主；仅未应用 052 的旧库保留原有库存/默认货主解析作为兼容回退。
+  // R1-F01（066）起聚合盘点快照路径不再使用 resolvedOwnerSql；此处旧库兼容分支保留且新库不进入。
   const ownerReady = await discoveryOwnerReady(db);
   const owner = ownerReady ? 'd.owner_code' : resolvedOwnerSql('?', 'd.product_code', table);
   const ownerArgs = ownerReady ? [] : [warehouse];

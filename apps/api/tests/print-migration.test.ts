@@ -132,8 +132,11 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
     const tablesBefore = await db.all(
       "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME",
     );
-    await migrateDown(db);
-    await migrateDown(db);
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(db); // 066 R1-F01 盘点快照货主（空证据，结构回退）
+    await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
+    await migrateDown(db); // 063 B9 打印（结构回退）
     assert.equal(await printReady(db), false);
     for (const table of PRINT_TABLES) assert.equal(await db.get(`SHOW TABLES LIKE '${table}'`), undefined);
     assert.equal(
@@ -153,6 +156,9 @@ test('B9 063 down/再 up 只影响打印表；down 守卫拒绝删除打印数�
 
     // 任一打印表有数据（设置/任务历史/模板/别名）都拒绝回退。
     await db.run("INSERT INTO print_settings(id,updated_at) VALUES(1,UTC_TIMESTAMP(3))");
+    await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(db); // 066 R1-F01 盘点快照货主（空证据，结构回退）
     await migrateDown(db); // 064 计费为空时先回退；063 打印守卫仍在下一步拒绝
     await assert.rejects(() => migrateDown(db), /拒绝回退：打印配置、模板、别名或打印任务已有数据/);
     assert.equal(await printReady(db), true);
@@ -182,7 +188,9 @@ test('B9 旧库（未应用 063）打印接口 fail closed：409 + 中文原因'
       const response = await web.get(path);
       assert.equal(response.status, 409, `${path} 必须 409：${JSON.stringify(response.body)}`);
       assert.equal(response.body.code, 'SCHEMA_NOT_MIGRATED');
-      assert.ok(response.body.message.includes('打印迁移（063）'));
+      // R1 F25/F26 安全错误合同：统一通用安全文案，不暴露迁移编号/内部细节。
+      assert.equal(response.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理', path);
+      assert.doesNotMatch(String(response.body.message), /迁移|063|打印/, path);
     }
     const create = await web
       .post('/api/v1/print/jobs')
@@ -190,6 +198,8 @@ test('B9 旧库（未应用 063）打印接口 fail closed：409 + 中文原因'
       .send({});
     assert.equal(create.status, 409);
     assert.equal(create.body.code, 'SCHEMA_NOT_MIGRATED');
+    assert.equal(create.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理');
+    assert.doesNotMatch(String(create.body.message), /迁移|063|打印/);
     console.log('PRINT_MIGRATION old_db_409=ok chinese_reason=ok');
   } finally {
     await old.dispose();

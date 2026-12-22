@@ -4,7 +4,7 @@ import { Alert, Flex, Input, InputNumber, Modal, Radio, Typography } from 'antd'
 import { WORK_LIST_LIMITS, type WorkListItem, type WorkListItemInput, type WorkListLine } from '@wms/contracts';
 import { catalogKeys } from '../catalog/keys';
 import { catalogLookupUsability } from '../catalog/lookup-usable';
-import { ApiError } from '../../api/client';
+import { friendlyError } from '../../api/errors';
 import { kilogramsToGrams } from '../document-lines/measure-format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 import { itemLabel } from './format';
@@ -218,11 +218,12 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
   );
 }
 
-/** 从 ApiError 区分他货主、未知条码（200 found=false）与网络失败；不把内部码/堆栈展示给用户。 */
+/** R1/F26：按稳定业务码区分他货主、校验失败与读取失败；不把内部码/堆栈展示给用户。 */
 export function lookupFailureText(error: unknown): string {
-  if (!(error instanceof ApiError)) return copy.lookupFailed;
-  if (error.status === 0 || error.kind === 'NETWORK') return copy.lookupNetwork;
-  if (error.serverMessage.includes('其他货主')) return copy.lookupOtherOwner;
-  if (error.status === 422 && error.message) return error.message;
+  const info = friendlyError(error);
+  if (info.status === 0 || info.kind === 'NETWORK' || info.kind === 'TIMEOUT') return copy.lookupNetwork;
+  // 目录查码的他货主稳定码为 BARCODE_OTHER_OWNER；OWNER_MISMATCH 为扫码记录挂单的旧业务码，两者都给出既有他货主说明。
+  if (info.code === 'BARCODE_OTHER_OWNER' || info.code === 'OWNER_MISMATCH') return copy.lookupOtherOwner;
+  if (info.code === 'VALIDATION_ERROR' || info.kind === 'VALIDATION') return info.message;
   return copy.lookupFailed;
 }

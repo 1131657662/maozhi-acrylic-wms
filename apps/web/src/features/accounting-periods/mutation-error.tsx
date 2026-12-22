@@ -4,14 +4,20 @@ import { RequestError } from '../../components/RequestError';
 import { periodCopy as t } from './copy';
 
 /**
- * 关账/重开的失败提示。409 用业务中文说明「已经关账 / 本来就开启」，
- * 不套用通用「该单据已被修改，请刷新后重试」；其余错误仍走统一错误组件。
+ * R1/F25·F26 关账/重开失败提示：按稳定业务码区分“已关账/未关账”，
+ * 其他 409（盘点暂停、权限、期间有未入账记录等）按各自真实原因呈现，不再一律说已关账/未关账。
  */
 export function PeriodMutationError({ error, action }: { error: unknown; action: 'close' | 'reopen' }) {
   const info = friendlyError(error);
-  if (info.status === 409)
-    return (
-      <Alert type="error" showIcon title={action === 'close' ? t.closeForm.alreadyClosed : t.reopenForm.notClosed} />
-    );
-  return <RequestError error={error} description={action === 'close' ? t.closeForm.failed : t.reopenForm.failed} />;
+  if (info.code === 'ACCOUNTING_PERIOD_ALREADY_CLOSED')
+    return <Alert type="warning" showIcon data-testid="period-mutation-error" title={t.closeForm.alreadyClosed} />;
+  if (info.code === 'ACCOUNTING_PERIOD_NOT_CLOSED')
+    return <Alert type="warning" showIcon data-testid="period-mutation-error" title={t.reopenForm.notClosed} />;
+  return (
+    <RequestError
+      error={error}
+      description={action === 'close' ? t.closeForm.failed : t.reopenForm.failed}
+      data-testid="period-mutation-error"
+    />
+  );
 }

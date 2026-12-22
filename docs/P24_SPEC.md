@@ -2,6 +2,14 @@
 
 > **状态（2026-12-18 W0 requirements，T1，docs-only）**：用户已确认“按建议确认并开始 P24”；本文件登记已确认合同与实施目标，**不写实现完成、验收通过、构建通过或 L3 通过**。基线 `master`/HEAD `06d64be3`（P23 合并提交）；分支 `codex/p24-barcode-catalog`；主工作区；唯一迁移 **062**（P24 后 124 文件 / 62 组 / 最新 062）；路由/侧栏/权限点计数保持 **40 path / 15 hideInMenu / 侧栏 23 / 报表分析 7**（不新增路由/侧栏/权限点）；角色仅 `admin` / `operator`。
 > 依据：用户 2026-12-18 确认；[`.local/evidence/p23/barcode-catalog-development-handoff-prompt.md`](../.local/evidence/p23/barcode-catalog-development-handoff-prompt.md)、[`barcode-catalog-redesign-proposal-v4.md`](../.local/evidence/p23/barcode-catalog-redesign-proposal-v4.md)、[`barcode-catalog-redesign-review-v3.md`](../.local/evidence/p23/barcode-catalog-redesign-review-v3.md)、V4 原型/验证仅作界面意图参考；`DECISION_LOG` P24-1…P24-19（旧行 P23-6、P23-23、P53-6/10/15/16 已按范围标“已废弃/由 P24-x 取代”）；现状见 `P5_3_SPEC` §6、`CATALOG_PAGE_SPEC` §18/§19。
+## R1 生效补充（2026-12-20；R04 校验结果失效与 D3 work-list 兼容）
+
+> 本节由 R1-W0 写入；仅补充 R1 涉及条款，不改 P24 目录模型/发布门禁/历史结论（旧文保留）。
+
+- **R04（先复现再判定）**：导入规则/模板文件的校验结果必须绑定**当前文件身份**（文件 id/哈希/选择序号）与**请求序号**；更换或删除文件后旧校验结果立即失效，迟到响应（旧请求序号）不得把结果写回或重新启用“应用”动作；应用前再次核对当前文件与校验结果一致。失败保留证据与风险说明，不直接关闭。
+- **F16/F17 D3 work-list 兼容**：P13-WX 已在其分支为作业项输入增加实际桶 `bucket`（`batchId/grade/pieceWeightGrams`）并按 D3 校验；R1 不回退该规则/字段；R1 将 work-list 四条写路径请求上限归 `workList=1MiB`（1,048,576B）作为 P13-WX D3 合并兼容预留——按 P13 实际 `workListSaveInputSchema` 合法 200 条 `replace`（entryMethod=select 无 barcode、unitWeightGrams=bucket.pieceWeightGrams、bucket 必填、reason≤200、clientKey≤80、expectedTrip* 在顶层）控制字符最坏构造 519,393B（verifier 同口径 454,837B；旧 256KiB 会拒绝），add 合法构造 202,037B；R1 基线尚无该 D3 schema，不改 P13。实际桶身份与库存扣减权威仍在 Web 确认/更正（`REQUEST_LIMITS_SPEC` §2/§4/§6）。R1 不改 P24 目录发布/条码解释/历史快照规则。
+- **状态**：R1 已实现（`5aa11bc6` R04、`5fb20019` workList/契约）、t17/t19 独立验证通过、t24/t33 评审 pass；R24-L2 边界与 workList 1MiB 合并兼容预留见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
+
 > 配套：验收与 A01–A33 追踪 [P24_ACCEPTANCE.md](P24_ACCEPTANCE.md)；批次 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) P24；治理 [TEAM_TEST_GOVERNANCE.md](TEAM_TEST_GOVERNANCE.md) §30；需求记录 `.local/requirements/p24-barcode-catalog.md`。
 > **本文件只登记合同；不自动 merge/push/重建预览/应用迁移；不启动生产、实体设备验收或小程序新增页面；不继承 P23 FL 例外。**
 >

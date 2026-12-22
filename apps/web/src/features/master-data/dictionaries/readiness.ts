@@ -15,7 +15,7 @@ export function useMasterConfigReadiness() {
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const notReady = query.error instanceof ApiError && query.error.status === 409;
+  const notReady = query.error instanceof ApiError && query.error.code === 'SCHEMA_NOT_MIGRATED';
   return {
     ready: !notReady,
     loading: query.isLoading,

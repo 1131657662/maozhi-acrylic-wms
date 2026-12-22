@@ -106,7 +106,7 @@ export const periodCopy = {
     cancel: '取消',
     success: (period: string, version: number) => `${period} 已关账，关账版本 v${version}`,
     alreadyClosed: '该期间已关账，无需重复关账',
-    failed: '关账未完成，请刷新后重试。',
+    failed: '请刷新期间状态，确认关账结果后再操作。',
   },
   reopenForm: {
     title: (period: string) => `重开 ${period}`,
@@ -119,7 +119,7 @@ export const periodCopy = {
     cancel: '取消',
     success: (period: string) => `${period} 已重开`,
     notClosed: '该期间处于开启状态，没有可重开的关账记录',
-    failed: '重开未完成，请刷新后重试。',
+    failed: '请刷新期间状态，确认重开结果后再操作。',
   },
 } as const;
 

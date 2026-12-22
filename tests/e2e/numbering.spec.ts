@@ -46,11 +46,12 @@ test('B6a-num 固定三位只读，刷新失败保留预览并可重试', async 
     }),
   );
   await page.getByRole('button', { name: '刷新预览', exact: true }).click();
-  await expect(page.getByText(/系统出错了，已记录/)).toBeVisible();
+  // R1/F25：读请求 500 归读取失败（不承诺写结果），保留刷新重试入口。
+  await expect(page.getByText('暂时无法读取', { exact: true })).toBeVisible();
   await expect(preview).toHaveText(original);
   await page.unroute('**/api/v1/document-numbering');
   await page.getByRole('button', { name: /重\s*试/ }).click();
-  await expect(page.getByText(/系统出错了，已记录/)).toHaveCount(0);
+  await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await noPageOverflow(page);
@@ -131,9 +132,16 @@ test('B1a 配置空态、可重试错误、无权限及加载态', async ({ page
   await page.route('**/api/v1/document-numbering', async (route) => {
     if (state === 'loading') await waiting;
     const status = state === 'error' ? 500 : state === 'forbidden' ? 403 : 200;
+    // R1/F25·F26：无权限以稳定业务码 FORBIDDEN 下发；页面不再按 403 状态显示固定泛化标题。
+    const forbidden = state === 'forbidden';
     await route.fulfill({
       status,
-      json: { code: status === 200 ? 'OK' : 'TEST_ERROR', message: '测试请求失败', traceId: 'e2e-state', data: [] },
+      json: {
+        code: status === 200 ? 'OK' : forbidden ? 'FORBIDDEN' : 'TEST_ERROR',
+        message: forbidden ? '无权查看编号规则' : '测试请求失败',
+        traceId: 'e2e-state',
+        data: forbidden ? null : [],
+      },
     });
   });
   await page.goto('/system/document-numbering');
@@ -148,5 +156,10 @@ test('B1a 配置空态、可重试错误、无权限及加载态', async ({ page
   await expect(page.getByText('暂无编号规则，请刷新重试')).toBeVisible();
   state = 'forbidden';
   await page.getByRole('button', { name: '刷新预览', exact: true }).click();
-  await expect(page.getByText('无权查看编号规则')).toBeVisible();
+  // 稳定码 FORBIDDEN → 统一业务无权限标题/原因；不再显示固定标题，也不直出服务端说明原文。
+  await expect(page.getByText('没有执行此操作的权限', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('当前账号或访问方式没有此操作权限，本次操作未执行。如需此权限，请联系管理员。', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('无权查看编号规则', { exact: true })).toHaveCount(0);
 });

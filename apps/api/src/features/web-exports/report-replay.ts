@@ -1,30 +1,13 @@
-import {
-  reportQuerySchema,
-  reportTurnoverQuerySchema,
-  reportAgingQuerySchema,
-  reportStockSummaryQuerySchema,
-  reportCountVarianceQuerySchema,
-  stockJournalReportQuerySchema,
-  type ExportKind,
-} from '@wms/contracts';
-import type { z } from 'zod';
+import type { ExportKind } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { replayReportModel } from '../reports/snapshot.ts';
 import { pageResult } from '../web-lists/query.ts';
 import type { ReportExportModel } from '../reports/export-model.ts';
 import type { ExportBatch } from './read.ts';
-
-function querySchemaOf(kind: ExportKind): z.ZodType<Record<string, unknown>> {
-  if (kind === 'report-aging') return reportAgingQuerySchema;
-  if (kind === 'report-turnover') return reportTurnoverQuerySchema;
-  if (kind === 'report-stock-summary') return reportStockSummaryQuerySchema;
-  if (kind === 'report-count-variance') return reportCountVarianceQuerySchema;
-  if (kind === 'stock-journal') return stockJournalReportQuerySchema;
-  return reportQuerySchema;
-}
+import { reportQuerySchemaOf } from './report-query.ts';
 
 export function reportExportReplay(kind: ExportKind, input: Record<string, string>, token: string) {
-  const query = querySchemaOf(kind).parse(input) as Record<string, unknown> & {
+  const query = reportQuerySchemaOf(kind).parse(input) as Record<string, unknown> & {
     page: number;
     pageSize: number;
   };

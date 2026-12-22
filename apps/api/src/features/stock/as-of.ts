@@ -9,6 +9,7 @@ import {
   type StockCellKey,
   type StockOwnerProductKey,
   type StockAsOf,
+  type StockAsOfBasisReason,
   type StockAsOfQueryInput,
   type StockAsOfSummaryRow,
   type StockAsOfWarehouseTotal,
@@ -258,7 +259,33 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
   const snapshot = await closeSnapshotFor(db, query.date);
   if (basis === 'close' && !snapshot)
     throw new AppError('STOCK_AS_OF_CLOSE_UNAVAILABLE', stockAsOfCopy.closeUnavailable, 422);
-  const useClose = basis === 'close' || (basis === 'auto' && Boolean(snapshot));
+  // R1-F03（U-02 自动重算方案）：关账快照只有「仓+货主+商品」合并值，不能当聚合层或实桶层使用。
+  // - 全部层：auto/close 命中快照优先；close 无快照 422；
+  // - 单层：auto 一律按已入账流水重算并标 layer_scope；recalc 为人工重算；显式 close 422 并给切换入口；
+  // - 旧库无分层流水：单层 422，不再返回空集伪装零库存；不新增分层关账快照表/列。
+  const singleLayer = layer !== 'all';
+  const layered = await stockJournalLayersReady(db);
+  if (singleLayer && !layered)
+    throw new AppError('STOCK_AS_OF_LAYER_UNSUPPORTED', stockAsOfCopy.layerUnsupported, 422, {
+      reason: 'layer_unsupported',
+      layer,
+      actions: ['layer:all'],
+    });
+  if (singleLayer && basis === 'close')
+    throw new AppError('STOCK_AS_OF_CLOSE_LAYER_UNSUPPORTED', stockAsOfCopy.closeLayerUnsupported, 422, {
+      reason: 'close_layer_unsupported',
+      layer,
+      basis: 'close',
+      actions: ['basis:recalc', 'layer:all'],
+    });
+  const useClose = layer === 'all' && (basis === 'close' || (basis === 'auto' && Boolean(snapshot)));
+  const basisReason: StockAsOfBasisReason = useClose
+    ? 'snapshot'
+    : basis === 'recalc'
+      ? 'manual_recalc'
+      : singleLayer
+        ? 'layer_scope'
+        : 'no_snapshot';
   // P19：字段权限（全局 AND 货主）：搜索字段可搜索性、业务编码可搜索/可展示/可导出。
   const permissionOwners = owners ?? (await capabilityConfiguredOwners(db));
   const permissionSet = await loadFieldPermissions(db, permissionOwners);
@@ -283,13 +310,10 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     externalCodeSearchable,
     productModels,
   };
-  // 关账快照按仓库+货主+商品粒度保存，没有件重桶层；请求桶层时明确返回空集，不伪造。
-  const raw =
-    useClose && layer === 'bucket'
-      ? []
-      : useClose
-        ? await closeSnapshotRows(db, snapshot!.id, filters)
-        : await journalRows(db, query, filters, layer);
+  // 只有全部层才允许读取合并关账快照；任何单层（自动或人工重算）都按分层流水计算。
+  const raw = useClose
+    ? await closeSnapshotRows(db, snapshot!.id, filters)
+    : await journalRows(db, query, filters, layer);
   // P19：综合搜索在 SQL 筛选后的行集上用统一归一化/匹配与字段权限（NFKC/大小写/分组/精确）。
   let searchFiltered = raw;
   // P19 F-05：包装特征在当前库存单元格上，按行补齐后与列表/客户图使用同一搜索匹配规则。
@@ -359,6 +383,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     cells,
     layer,
     basis: basisUsed,
+    basisReason,
     closeVersion,
     summaryBy,
     allowExternalCode: visibleExternalCode && exportableExternalCode,
@@ -390,6 +415,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     version: 2,
     date: query.date,
     basis: basisUsed,
+    basisReason,
     closePeriod: period,
     closeVersion,
     closeSnapshotAt,
@@ -430,6 +456,7 @@ async function readAsOfDataset(db: Database, query: StockAsOfQueryInput, paginat
     cutoff: `${query.date}${STOCK_AS_OF_DATE_CUTOFF}`,
     asOf: isoDate(clock?.asOf),
     basis: basisUsed,
+    basisReason,
     closePeriod: period,
     closeVersion,
     closeSnapshotAt,
@@ -899,6 +926,7 @@ async function rangeText(
     cells: StockCellKey[];
     layer: 'all' | 'aggregate' | 'bucket';
     basis: 'close_snapshot' | 'recalc';
+    basisReason: StockAsOfBasisReason;
     closeVersion: number | null;
     summaryBy: 'owner' | 'warehouse' | 'product' | 'none';
     allowExternalCode: boolean;
@@ -907,9 +935,15 @@ async function rangeText(
 ): Promise<string> {
   const ownerText = await ownerNames(db, context.owners);
   const warehouseText = await warehouseNames(db, context.warehouseCodes, query.warehouse);
+  const basisText =
+    context.basis === 'close_snapshot'
+      ? `${stockAsOfCopy.basisClose} v${context.closeVersion}（快照）`
+      : context.basisReason === 'layer_scope'
+        ? `${stockAsOfCopy.basisRecalc}（${stockAsOfCopy.layerScopeRecalc}；关账记录仅保存合并库存）`
+        : stockAsOfCopy.basisRecalc;
   const parts = [
     `截止 ${query.date}`,
-    `口径：${context.basis === 'close_snapshot' ? `${stockAsOfCopy.basisClose} v${context.closeVersion}（快照）` : stockAsOfCopy.basisRecalc}`,
+    `口径：${basisText}`,
     `货主：${ownerText}`,
     `仓库：${warehouseText}`,
     `型号：${context.productModels.length ? context.productModels.join('、') : stockAsOfCopy.allModels}`,

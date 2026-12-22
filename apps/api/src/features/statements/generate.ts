@@ -146,6 +146,14 @@ async function generateForOwner(
           [String(document.id)],
         )
       : undefined;
+    // R1 F09：原版请求必须显式读取 version=1；latest 只用于并发/更正版判断，不得冒充原版。
+    const original = document
+      ? await tx.get(
+          `SELECT id,version,status FROM monthly_statements
+           WHERE document_id=? AND version=1 FOR UPDATE`,
+          [String(document.id)],
+        )
+      : undefined;
     assertOwnerGeneratable(owner, { existing: Boolean(document), mode: input.mode });
     const reason = input.mode === 'correction' ? (input.reason ?? '').trim() : null;
     const payload = {
@@ -165,7 +173,13 @@ async function generateForOwner(
         currentVersion,
       });
     if (input.mode === 'original' && latest) {
-      const existing = await readStatementDetail(tx, String(latest.id));
+      if (!original)
+        throw new AppError('STATEMENT_ORIGINAL_MISSING', statementText.originalMissing, 409, {
+          period: input.period,
+          ownerCode,
+          currentVersion,
+        });
+      const existing = await readStatementDetail(tx, String(original.id));
       const stored = statementGenerateStoredSchema.parse({
         outcome: outcomeOf('unchanged', existing, '已存在月单，未新增版本'),
         statement: existing,

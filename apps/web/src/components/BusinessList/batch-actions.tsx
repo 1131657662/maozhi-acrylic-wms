@@ -1,4 +1,4 @@
-import { errorMessage } from '../../api/errors';
+import { describeApiError, errorMessage } from '../../api/errors';
 import { RequestError } from '../RequestError';
 import { useRef, useState } from 'react';
 import type { Dayjs } from 'dayjs';
@@ -37,8 +37,28 @@ interface Props {
   selectedCount: number;
   onClear: () => void;
 }
+function resultOutcome(result: BatchReverseResponse['results'][number]) {
+  if (result.success) return 'succeeded' as const;
+  return resultPresentation(result).outcome ?? 'rejected';
+}
+/**
+ * 批量撤销的逐项结果是在 200 响应中返回的明确结果：带稳定业务码的逐项失败属于已返回的拒绝（rejected），
+ * 仅缺码或稳定码本身为结果未知（TRANSACTION_OUTCOME_UNKNOWN/INTERNAL_ERROR 等）才归“结果待确认”。
+ * 不能把 HTTP 整体成功、仅单项业务失败（如 INVALID_TRANSITION）误报为未知结果。
+ */
+function resultPresentation(result: BatchReverseResponse['results'][number]) {
+  const code = result.code ?? '';
+  return describeApiError({
+    code,
+    status: code ? 409 : 0,
+    data: null,
+    isWrite: true,
+    serverMessage: result.message ?? undefined,
+  });
+}
 function resultText(result: BatchReverseResponse['results'][number]) {
-  return result.success ? `${result.number}：已撤销` : `${result.number}：${result.message ?? '撤销失败'}`;
+  if (result.success) return `${result.number}：已撤销`;
+  return `${result.number}：${resultPresentation(result).message}`;
 }
 function selectedNumbers(rows: BatchRow[]) {
   const shown = rows.slice(0, BATCH_CONFIRM_DISPLAY_LIMIT).map((row) => row.number);
@@ -183,20 +203,33 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
         )}
         {prepareError && <Alert type="error" showIcon title={prepareError} />}
         {mutation.error && <RequestError type="error" showIcon error={mutation.error} />}
-        {result && (
-          <Alert
-            type={result.failed ? 'warning' : 'success'}
-            showIcon
-            title={`完成：成功 ${result.succeeded} 条，失败 ${result.failed} 条`}
-            description={
-              <Space orientation="vertical" size={0} data-testid={`${kind}-batch-results`}>
-                {result.results.map((item) => (
-                  <span key={item.id}>{resultText(item)}</span>
-                ))}
-              </Space>
-            }
-          />
-        )}
+        {result &&
+          (() => {
+            // R1/F25：逐项结果按稳定业务码呈现；结果暂时无法确认的条目不算“失败”，单独计数并保留核对提示。
+            const unknownCount = result.results.filter(
+              (item) => !item.success && resultOutcome(item) === 'unknown',
+            ).length;
+            const failedCount = result.results.filter(
+              (item) => !item.success && resultOutcome(item) !== 'unknown',
+            ).length;
+            return (
+              <Alert
+                type={failedCount || unknownCount ? 'warning' : 'success'}
+                showIcon
+                title={`处理结果：成功 ${result.succeeded} 条，失败 ${failedCount} 条${unknownCount ? `，结果待确认 ${unknownCount} 条` : ''}`}
+                description={
+                  <Space orientation="vertical" size={0} data-testid={`${kind}-batch-results`}>
+                    {result.results.map((item) => (
+                      <span key={item.id} data-result-outcome={resultOutcome(item)}>
+                        {resultText(item)}
+                      </span>
+                    ))}
+                  </Space>
+                }
+                data-testid={`${kind}-batch-result-summary`}
+              />
+            );
+          })()}
         {!result && (
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             {Object.keys(previews).length > 0 && (

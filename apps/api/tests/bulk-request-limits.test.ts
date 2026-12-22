@@ -6,7 +6,7 @@ import { numberingFixture, origin, newReceipt } from './numbering-fixture.ts';
 import { countingFixture } from './scan-workbench-fixture.ts';
 import { addV1Fixture } from './catalog-fixture.ts';
 
-test('F04 合法入库十行各四百字，默认路由及批量上界仍返回中文 413', async () => {
+test('F16 合法入库十行各四百字通过；按端点上限 413 新文案且未列/normal 路由不放大', async () => {
   const { db, web, dispose } = await numberingFixture();
   try {
     const lines = Array.from({ length: 10 }, (_, index) => ({
@@ -34,9 +34,13 @@ test('F04 合法入库十行各四百字，默认路由及批量上界仍返回�
       lines.map((line) => line.memo),
     );
     for (const [path, limit] of [
-      ['/api/v1/inbound', JSON_BODY_BYTES.bulk],
+      ['/api/v1/inbound', JSON_BODY_BYTES.inboundCreate],
+      ['/api/v1/outbound', JSON_BODY_BYTES.plan],
+      ['/api/v1/outbound/DEMO-001/plan-changes', JSON_BODY_BYTES.plan],
       ['/api/v1/outbound/DEMO-001/scan-records/batch', JSON_BODY_BYTES.bulk],
-      ['/api/v1/outbound', JSON_BODY_BYTES.normal],
+      ['/api/v1/outbound/DEMO-001/work-sessions', JSON_BODY_BYTES.workList],
+      ['/api/v1/outbound/DEMO-001/complete', JSON_BODY_BYTES.normal],
+      ['/api/v1/unknown-route-never-enlarged', JSON_BODY_BYTES.normal],
       // P23-12（B 决策）：存量映射 1,000 动作上限需要 bulk 体积；两个前缀（/master 与 /master-data）同路由。
       ['/api/v1/master/options/legacy/preview', JSON_BODY_BYTES.bulk],
       ['/api/v1/master/options/legacy/apply', JSON_BODY_BYTES.bulk],

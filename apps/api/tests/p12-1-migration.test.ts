@@ -79,6 +79,9 @@ test('P12-1 059 down/再 up 只影响绑定表：既有库存/流水/单据/账�
   });
   try {
     const before = await fingerprint();
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
@@ -99,6 +102,9 @@ test('P12-1 059 down/再 up 只影响绑定表：既有库存/流水/单据/账�
 test('P12-1 059 down 守卫：存在 active 或 revoked 绑定行都拒绝删除绑定证据', async () => {
   const c = await fixture();
   try {
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）

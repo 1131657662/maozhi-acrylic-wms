@@ -26,7 +26,50 @@ export function parseValues(text: string): Record<string, unknown> {
     return value;
   }) as Record<string, unknown>;
 }
-export function readDraft(key: string): { values: string; time: string } | null {
+
+/** R02：编辑草稿保存时绑定的单据基线（版本、摘要、行身份顺序与基线表单值）。 */
+export interface FormDraftBase {
+  revision: number;
+  digest: string;
+  lineIds: string[];
+  /** 保存草稿时（离开该版本时）的规范化表单基线值，用于三方比较；不是当前编辑值。 */
+  values: string;
+}
+/** R02：页面传入的当前单据基线（values 字段名统一为 baseValues）。 */
+export interface FormDraftBaseInput {
+  revision: number;
+  digest: string;
+  lineIds: string[];
+  baseValues: string;
+}
+/** 草稿记录 v2：旧记录没有 base（unbound），仍可读取但不得自动恢复。 */
+export interface FormDraftRecord {
+  values: string;
+  time: string;
+  base?: FormDraftBase;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readBase(value: unknown): FormDraftBase | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const { revision, digest, lineIds, values } = value;
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) return undefined;
+  if (typeof digest !== 'string' || !digest) return undefined;
+  if (!Array.isArray(lineIds) || !lineIds.every((id) => typeof id === 'string')) return undefined;
+  if (typeof values !== 'string') return undefined;
+  try {
+    const parsed: unknown = parseValues(values);
+    if (!isPlainObject(parsed)) return undefined;
+  } catch {
+    return undefined;
+  }
+  return { revision, digest, lineIds: [...lineIds], values };
+}
+
+export function readDraft(key: string): FormDraftRecord | null {
   try {
     const data: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (
@@ -40,7 +83,8 @@ export function readDraft(key: string): { values: string; time: string } | null 
       return null;
     const values: unknown = parseValues(data.values);
     if (!values || typeof values !== 'object' || Array.isArray(values)) return null;
-    return { values: data.values, time: data.time };
+    const base = 'base' in data ? readBase(data.base) : undefined;
+    return base ? { values: data.values, time: data.time, base } : { values: data.values, time: data.time };
   } catch {
     return null;
   }

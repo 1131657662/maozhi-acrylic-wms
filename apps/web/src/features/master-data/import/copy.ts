@@ -65,8 +65,8 @@ export const importCopy = {
   close: '关闭',
   reuploadHint: '预览已过期或内容已被他人修改，请重新上传并预览。',
   reupload: '重新预览',
-  previewFailed: '预览未完成，请按提示修改文件后重试。',
-  confirmFailed: '本次确认未完成，档案没有新增。',
+  previewFailed: '请按提示核对文件内容后重试。',
+  confirmFailed: '请先在资料列表中核对本次导入结果，再决定是否重试。',
   templateFailed: '模板下载失败',
 } as const;
 

@@ -23,7 +23,7 @@
 
 ## 3. 判定口径
 
-- **有效业务日**：与 P3-0b 截止库存、P3-0c 日期更正一致 —— 最新 `document_date_corrections.after_date` > 单据 `business_date`。没有有效业务日的历史/种子行无法归月，不参与 `unposted`/`carryover` 判定（与截止库存待确认清单同口径）。
+- **有效业务日**：与 P3-0b 截止库存、P3-0c 日期更正一致 —— 最新 `document_date_corrections.after_date` > 单据 `business_date`。没有有效业务日的历史/种子行无法归月，不参与 `unposted`/`carryover` 判定（与截止库存待确认清单同口径）。**【R1 生效注记（R1-05/R1-06）：本条旧定义仅适用于历史整单日期更正及未涉及趟级事实的关账/截止库存归月；自 R1 起，出库确认、趟/发货/打印新内容、报表/看板/重述/分析、月单/计费查询等涉及趟级事实的有效业务日必须按 F02 同源趟级口径：最新趟级更正 > 仅 `outbound_trips.closed_at <= dc.created_at` 的当时已确认趟的历史整单兼容 > `outbound_trips.business_date` > 本次发货/订单回退；整单更正不再作为趟级事实首选。F03 关账库存查询按 R1-07（全部层用快照、单层自动按流水重算并标注、单层显式关账 422+切换入口、不新增分层快照）。旧定义保留为历史，不自动改历史数据/R1-05 的只读差异清单仍适用。】**
 - **`unposted`（本月已发生待入账，阻断关账）**（关账前统计该月有效业务日）：
   - 待确认入库：`inbound_receipts.source_del_flag=0` 且 `posting_state='pending'` 且 `status='pending'`；
   - 活动趟/趟次草稿：`outbound_trips.status IN ('loading','weight_pending')`，归月日 = `COALESCE(trip.business_date, 开趟上海日期)`；

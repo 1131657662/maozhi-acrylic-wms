@@ -4,9 +4,10 @@ import { DownloadOutlined, InboxOutlined } from '@ant-design/icons';
 import type { MasterImportConfirm, MasterImportKind, MasterImportPreview } from '@wms/contracts';
 import { useLockedConfirm } from '../../../components/form-protection/use-locked-confirm';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
+import { RequestError } from '../../../components/RequestError';
 import { spacing } from '../../../theme/design-tokens';
 import { importCopy as copy, IMPORT_UI } from './copy';
-import { importErrorMessage, importNeedsRestart } from './error-message';
+import { importNeedsRestart } from './error-message';
 import { downloadImportErrors } from './error-row-csv';
 import { importImpactText } from './columns';
 import { ImportRowsTable } from './rows-table';
@@ -32,7 +33,8 @@ function FailureAlert({
   description?: ReactNode;
   action?: ReactNode;
 }) {
-  return <Alert type="error" showIcon title={importErrorMessage(error)} description={description} action={action} />;
+  // R1/F25·F26：标题/原因/结果三分与全站一致；行级错误仍在预览表格中逐行展示。
+  return <RequestError error={error} description={description} action={action} />;
 }
 
 /**

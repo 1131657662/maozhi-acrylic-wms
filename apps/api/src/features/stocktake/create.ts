@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createStocktakeSchema, stocktakeSchema, type CreateStocktake } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
-import { stockReadTable, stocktakeLayersReady } from '../../db/schema-support.ts';
+import { stocktakeLayersReady, stocktakeSnapshotOwnerReady } from '../../db/schema-support.ts';
 import { audit, type Actor } from '../../shared/audit.ts';
 import { AppError, ensure } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { lockInventoryWriter } from '../inventory/operation.ts';
 import { activeMaster } from '../master-data/catalogs.ts';
-import { assertStocktakeOwnerUnique, resolvedOwnerSql } from './owner-guard.ts';
+import { assertStocktakeOwnerUnique } from './owner-guard.ts';
+import { resolveAggregateSnapshotOwners, STOCKTAKE_OWNER_SCHEMA_MESSAGE } from './snapshot-owner.ts';
 import { assertWarehouseOpen, journalWatermark } from './window.ts';
 import { getStocktake } from './read-model.ts';
 import { isBlindHidden, publicHeader } from './visibility.ts';
@@ -29,27 +30,23 @@ async function validateProductScope(db: Database, payload: CreateStocktake) {
 async function captureAggregate(db: Database, id: string, input: CreateStocktake) {
   const codes = input.productCodes;
   if (codes) await validateProductScope(db, input);
-  const table = await stockReadTable(db);
-  const filter = codes
-    ? `p.active=1 AND p.code IN (${codes.map(() => '?').join(',')})`
-    : 's.product_code IS NOT NULL AND (p.active=1 OR s.packages<>0 OR s.weight_tonnes<>0)';
-  // G1: each product cell is resolved to exactly one owner so the snapshot never fans out per owner.
+  // R1-F01：聚合快照按商品主档货主冻结实际货主，并先核对当前聚合库存（冲突/多主/无法唯一确定均阻断，零写入）；
+  // 不再从库存行反推货主，也不再回退默认货主。
+  const rows = await resolveAggregateSnapshotOwners(db, input.warehouseCode, codes);
+  ensure(rows.length > 0, 'EMPTY_STOCKTAKE', '所选仓库暂无 商品库存；可指定商品生成零库存快照');
   await db.run(
-    `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,packages,weight_tonnes)
-    SELECT ?,p.code,p.name,COALESCE(s.packages,0),COALESCE(s.weight_tonnes,0)
-    FROM master_products p LEFT JOIN ${table} s ON s.product_code=p.code AND s.warehouse_code=? AND s.source_del_flag=0
-      AND s.owner_code=${resolvedOwnerSql('?', 'p.code', table)}
-    WHERE p.inventory_eligible=1 AND p.source_del_flag=0 AND ${filter}`,
-    [id, input.warehouseCode, input.warehouseCode, ...(codes ?? [])],
+    `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,owner_code,packages,weight_tonnes)
+    VALUES ${rows.map(() => '(?,?,?,?,?,?)').join(',')}`,
+    rows.flatMap((row) => [id, row.productCode, row.productName, row.ownerCode, row.packages, row.weightTonnes]),
   );
-  const rows = await db.all(
+  const stored = await db.all(
     'SELECT product_code,packages,weight_tonnes FROM stocktake_snapshots WHERE stocktake_id=? ORDER BY product_code',
     [id],
   );
-  ensure(rows.length > 0, 'EMPTY_STOCKTAKE', '所选仓库暂无 商品库存；可指定商品生成零库存快照');
+  // 快照 hash 旧算法保持不变（product_code/packages/weight_tonnes；owner_code 为不可变归属证据，不进旧 hash）。
   await db.run('UPDATE stocktakes SET snapshot_hash=?,line_count=? WHERE id=?', [
-    hash(JSON.stringify(rows)),
-    rows.length,
+    hash(JSON.stringify(stored)),
+    stored.length,
     id,
   ]);
   await db.run(
@@ -144,6 +141,8 @@ export async function createStocktake(db: Database, input: CreateStocktake, key:
     await assertStocktakeCreateAllowed(tx, payload.warehouseCode, payload.inventoryLayer ?? 'aggregate');
     if (payload.inventoryLayer === 'bucket' && !(await stocktakeLayersReady(tx)))
       throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用桶级盘点迁移（047），桶层盘点暂不可用', 409);
+    if (payload.inventoryLayer === 'aggregate' && !(await stocktakeSnapshotOwnerReady(tx)))
+      throw new AppError('SCHEMA_NOT_MIGRATED', STOCKTAKE_OWNER_SCHEMA_MESSAGE, 409);
     // G1 must run before the aggregate snapshot is frozen: an ambiguous cell cannot be counted by one owner.
     // 桶层每行已带明确货主，不需要也不应做「一商品一货主」推断。
     if (payload.inventoryLayer === 'aggregate')

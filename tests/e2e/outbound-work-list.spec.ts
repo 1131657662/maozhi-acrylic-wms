@@ -149,7 +149,8 @@ test('P4-1 作业清单：其他端先修改导致整单保存 409，暂存保�
   expect((await response).status()).toBe(409);
   await expect(page.locator(PANEL)).toContainText('作业清单已被其他端修改，请刷新核对后再保存');
   await expect(page.getByTestId('work-list-staging')).toContainText('暂存：新增 0、撤回 1、换包 0');
-  await page.getByText('作业清单已被其他端修改，请刷新核对后再保存').scrollIntoViewIfNeeded();
+  // R1/F25：页内错误条与全局通知同源同句（两处均保留）；此处限定到作业清单面板内的提示，避免 strict mode 选中通知节点。
+  await page.locator(PANEL).getByText('作业清单已被其他端修改，请刷新核对后再保存').scrollIntoViewIfNeeded();
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 960 });
     await page.screenshot({ path: `.local/evidence/work-list/conflict-${width}.png`, animations: 'disabled' });

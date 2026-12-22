@@ -9,7 +9,7 @@ import { confirmInbound } from '../src/features/inbound/confirm.ts';
 import { analysis, clearAnalysisCache } from '../src/features/analysis/cache.ts';
 import { readAnalysis } from '../src/features/analysis/read.ts';
 import type { Database } from '../src/db/mysql.ts';
-import { stockReadTable } from '../src/db/schema-support.ts';
+import { p52Ready, stockReadTable } from '../src/db/schema-support.ts';
 
 test('analysis coalesces and clones, keys by range/basis, expires and invalidates after writes', async (t) => {
   const c = await numberingFixture(),
@@ -51,8 +51,11 @@ test('analysis executes a fixed number of batch reads in one snapshot', async ()
   const c = await numberingFixture(),
     query = { fromDay: shanghaiToday(), toDay: shanghaiToday(), basis: 'posted' as const };
   try {
-    // 051 的表名探测按 readCacheClock.version 缓存；预热到快照外，快照内只统计业务查询（12 条）。
+    // 051/054 的表名/能力探测按 readCacheClock.version 缓存；预热到快照外，快照内只统计业务查询。
+    // R1 SR01/F09：在既有 12 条业务查询之外，readAnalysis 经 reportSnapshot 冻结趟级有效日证据，
+    // 必须新增 1 条 tripDateEvidence 业务查询（54 迁移的 5 个 SHOW TABLES 属于预热后的缓存探针，不计业务读取）。
     await stockReadTable(c.db);
+    await p52Ready(c.db);
     const sql: string[] = [];
     await c.db.readSnapshot(async (tx) => {
       const all = tx.all.bind(tx);
@@ -62,8 +65,14 @@ test('analysis executes a fixed number of batch reads in one snapshot', async ()
       };
       await readAnalysis(tx, query);
     });
-    // P3-3b2b-2：新增层/桶结构探测（SHOW）与桶余额锚点各一次常数查询（并行投影会各自探测一次层列）。
-    assert.equal(sql.length, 12);
+    // P3-3b2b-2：新增层/桶结构探测（SHOW）与桶余额锚点各一次常数查询（并行投影会各自探测一次层列）；
+    // R1 SR01/F09 追加 1 条趟级有效日证据查询 → 12 + 1 = 13。
+    assert.equal(sql.length, 13);
+    assert.equal(
+      sql.filter((statement) => statement.includes('outbound_trip_date_corrections') && statement.includes('AS tripId')).length,
+      1,
+      'R1 SR01/F09：快照内必须且只多出 1 条 tripDateEvidence 查询',
+    );
     assert.ok(!sql.some((statement) => /FROM (inbound_lines|outbound_lines)\b/.test(statement)));
   } finally {
     await c.dispose();

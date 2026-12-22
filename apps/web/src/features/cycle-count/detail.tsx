@@ -86,7 +86,7 @@ export function CycleCountDetail() {
   const voidFocus = useFocusReturn<HTMLElement>();
   const errorInfo = query.error ? friendlyError(query.error) : undefined;
   const notFound = query.error instanceof ApiError && query.error.status === 404;
-  const migrated = errorInfo?.serverMessage.includes('049') ?? false;
+  const migrated = errorInfo?.code === 'SCHEMA_NOT_MIGRATED';
   const backTo = backDestination(location.state);
   const counting = row?.status === 'counting';
   const bar = row ? statusBar(row) : undefined;

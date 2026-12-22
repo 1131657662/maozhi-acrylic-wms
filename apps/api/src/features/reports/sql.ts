@@ -37,6 +37,7 @@ export function ledgerFields(layered: boolean): string {
   COALESCE(i.created_by,hi.created_by,'') AS documentActor,COALESCE(b.vehicle_no,hb.vehicle_no,'') AS vehicleNo,
   COALESCE(i.memo,hi.memo,'') AS memo,COALESCE(b.customer_name,hb.customer_name,su.name,'') AS partner,
   COALESCE(i.owner_code,hi.owner_code,b.customer_code,hb.customer_code) AS documentPartyCode,
+  s.effective_date AS journalEffectiveDate,
   c.original_operation_id AS originalOperationId`;
 }
 export function balanceFrom(layered = false): string {

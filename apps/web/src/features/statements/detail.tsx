@@ -84,7 +84,6 @@ export function StatementDetailPage() {
             error={query.error}
             retry={query.refetch}
             title={t.errors.loadFailed}
-            description={statementErrorMessage(query.error)}
           />
           <Link to="/statements">{t.errors.backToList}</Link>
         </Space>

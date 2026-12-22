@@ -14,7 +14,7 @@ export interface AsOfExportInput {
   versionToken?: string;
 }
 
-const failureSchema = z.object({ message: z.string(), traceId: z.string().optional() });
+const failureSchema = z.object({ code: z.string().optional(), message: z.string(), traceId: z.string().optional() });
 
 export function useAsOfExport() {
   return useMutation({ mutationFn: (input: AsOfExportInput) => downloadAsOf(input) });
@@ -44,9 +44,11 @@ async function send(search: URLSearchParams): Promise<Response> {
 }
 
 async function failure(response: Response): Promise<Error> {
-  // 版本令牌失效：服务端 409 的中文说明会被统一错误映射替换，这里按业务口径单独提示。
-  if (response.status === 409) return new Error(asOfCopy.exportAction.staleDownload);
   const body = failureSchema.safeParse(await response.json().catch(() => null));
+  const code = body.success ? (body.data.code ?? '') : '';
+  // R1/F25·F26：只有稳定的版本令牌失效码才提示“重新核对范围”；其他 409 走各自真实原因。
+  if (response.status === 409 && code === 'STOCK_AS_OF_STALE')
+    return new Error(asOfCopy.exportAction.staleDownload);
   return new ApiError(
     body.success ? body.data.message : '',
     response.status,
@@ -54,6 +56,7 @@ async function failure(response: Response): Promise<Error> {
     undefined,
     undefined,
     '/stock/as-of/export',
+    { code, requestPath: '/stock/as-of/export', isWrite: false },
   );
 }
 

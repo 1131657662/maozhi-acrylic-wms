@@ -755,3 +755,70 @@ test('UIC-3 含 documentNo/containerNo 的保存/默认视图：首请求生效�
   expect(await page.evaluate(() => (window as unknown as { __resetMarker?: string }).__resetMarker)).toBe('kept');
   console.log('UIC3_VIEW default_first_request=documentNo+containerNo inputs=1 chips=1 clear=1 reset=1');
 });
+
+test('P10×F11 库存默认视图 → 查截止携带生效货主/仓库（入口链接不丢条件）', async ({ page }) => {
+  test.setTimeout(180000);
+  // 独立单跑时先等应用完成首次编译/加载，再经页面同源代理读取库存列表。
+  await page.goto('/inbound');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120000 });
+  // 以当前库存列表第一条真实货主构造默认视图，避免依赖固定的默认货主编码。
+  const listed = await (await page.request.get('/api/v1/web/lists/stock?scope=inventory&page=1&pageSize=50')).json();
+  const ownerCode = String(listed.data.items[0].ownerCode);
+  expect(ownerCode).toBeTruthy();
+  // 列表夹具商品名固定为「列表验收腈纶长规格名称」+ 6 位序号；取不含空格且只命中 000000 的关键字，
+  // 避免列表请求把含空格关键字改写为 fragments（state.params 仍保留 keyword 供截止入口承接）。
+  const keyword = '000000';
+  const productName = '列表验收腈纶长规格名称 000000';
+  const STOCK_VIEWS = `b6b-list-views:owner:stock:v${WEB_LIST_VIEW_SCHEMA_VERSION}`;
+  const STOCK_DEFAULT = `b6b-list-default-view:owner:stock:v${WEB_LIST_VIEW_SCHEMA_VERSION}`;
+  await page.addInitScript(
+    ([viewsKey, defaultKey, owner, text]) => {
+      localStorage.setItem(
+        viewsKey,
+        JSON.stringify([
+          {
+            schemaVersion: 1,
+            name: '库存截止范围',
+            params: { owner, warehouseCodes: 'DEMO-WH', keyword: text },
+            columns: {},
+          },
+        ]),
+      );
+      localStorage.setItem(defaultKey, JSON.stringify({ name: '库存截止范围' }));
+    },
+    [STOCK_VIEWS, STOCK_DEFAULT, ownerCode, keyword] as const,
+  );
+  const firstList = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/web/lists/stock' && response.status() === 200,
+  );
+  await page.goto('/stock/query');
+  const listUrl = new URL((await firstList).url());
+  // 默认视图不写 URL，但首屏列表请求已带生效条件。
+  expect(listUrl.searchParams.get('owner')).toBe(ownerCode);
+  expect(listUrl.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  expect(listUrl.searchParams.get('keyword')).toBe(keyword);
+  expect(await page.evaluate(() => location.search)).toBe('');
+  const stockBar = page.getByTestId('default-view-bar');
+  await expect(stockBar).toBeVisible();
+  await expect(page.getByTestId('default-view-name')).toHaveText('库存截止范围');
+  await expect(page.getByTestId('stock-list')).toContainText(productName);
+
+  const link = page.getByTestId('stock-as-of-link');
+  await expect(link).toBeVisible();
+  const href = new URL((await link.getAttribute('href')) ?? '', 'http://e2e.local');
+  expect(href.pathname).toBe('/stock/as-of');
+  expect(href.searchParams.get('ownerCodes')).toBe(ownerCode);
+  expect(href.searchParams.get('warehouseCodes')).toBe('DEMO-WH');
+  expect(href.searchParams.get('keyword')).toBe(keyword);
+  for (const key of ['page', 'pageSize', 'sortBy', 'direction', 'scope'])
+    expect(href.searchParams.has(key)).toBe(false);
+
+  // 清除默认视图后回到原行为：链接不再携带默认视图条件（无显式筛选为空链接）。
+  await stockBar.getByRole('button', { name: '清除默认视图筛选' }).click();
+  await expect(stockBar).toHaveCount(0);
+  await expect
+    .poll(async () => (await link.getAttribute('href')) ?? '')
+    .toBe('/stock/as-of');
+  console.log('F11_STOCK_DEFAULT asof_href_owner=' + ownerCode + ' warehouse=DEMO-WH link_scope=effective clear=empty');
+});

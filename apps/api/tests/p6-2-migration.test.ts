@@ -89,7 +89,9 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
       .expect(200);
     const blocked = await web.get('/api/v1/exception-packages').set('Origin', origin).expect(409);
     assert.equal(blocked.body.code, 'SCHEMA_NOT_MIGRATED');
-    assert.match(blocked.body.message, /057/);
+    // R1 F25/F26 安全错误合同：统一通用安全文案，不暴露迁移编号/内部细节。
+    assert.equal(blocked.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理');
+    assert.doesNotMatch(String(blocked.body.message), /迁移|057/);
 
     // up：加列 + 按当前 master_products.model 回填历史行。
     await migrateUp(c.db);
@@ -115,6 +117,9 @@ test('P6-2 057 up/down：规格快照回填、旧库 409、零库存副作用', 
     assert.equal(listed.items[0]?.productModelSnapshot, '057回填规格');
 
     // down：只删列，不删台账行；再 up 重新回填。
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）

@@ -89,7 +89,7 @@ export const PRINT_TEXT = {
   workbenchUrlInvalid: '工作台地址必须是 HTTPS 地址，且不能包含账号、密码或查询参数',
   settingsEmpty: '至少提交一个设置项',
   idempotencyRequired: '写请求必须携带幂等键（Idempotency-Key）',
-  idempotencyConflict: '幂等键已用于不同请求',
+  idempotencyConflict: '同一操作已提交过不同内容，本次操作未执行，请先核对相关记录后再处理',
   fileSignatureInvalid: '文件类型或签名校验失败，未生成可下载文件',
   mergeFailed: '积木返回的 PDF 无法合并，请按纸张拆单或联系管理员',
   catalogNotReady: '中文字段目录未就绪',

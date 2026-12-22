@@ -1,5 +1,13 @@
 # P5-2 跨月余量与货主对账单：本批理解 + 054 迁移设计
 
+## R1 生效设计补充（2026-12-20）
+
+- **有效日共享实现**：F02/SR01 抽取共享有效日 SQL/helper（沿用 `outboundTripEffectiveDateSql` 的趟级更正链语义，整单兼容分支只用于 053/054 前的历史已确认趟，不混入 mirror）；确认、月单抽取/覆盖、重述/看板/报表、分析查询统一调用，禁止各消费者各自拼口径。无迁移；旧库按 schema 守卫回退。
+- **F07 数据模型**：迁移 068 放宽 `document_correction_lines.correction_line_nonzero`；净零行由服务层校验“行 delta 非零 OR 存在逐桶非零变化且 Σ桶 delta=行 delta”；入库与出库均写行级汇总 + 桶证据；`bucketOnlyLines` 仅兼容历史无行记录；月单/报表过滤零差额行；down 存在零差额行时拒绝回退。
+- **F05/F06 设计**：067 新增 `outbound_line_closure_revisions` 追加式修订链并放宽结束量唯一/CHECK；有效结束量按包/吨分别以计划−有效实发重算；结单守卫统一抽取并覆盖 settle/complete/short-close。
+- **F09/F10 设计**：原版读取显式 `version=1`（缺失 409 `STATEMENT_ORIGINAL_MISSING`，文案见 `P5_2_SPEC` R1）；读模型双日期字段 `businessDate`+`effectiveBusinessDate`（不写回原表列）；趟/发货/打印新内容与 F02 同源 `outboundTripBusinessDateSql`（含历史整单兼容），订单级 `effectiveBusinessDate` 有已确认趟取最新已确认趟有效日、无确认趟取单据级整单日期更正投影；多趟不互相覆盖、入账事实按趟；历史重印取原版本快照；计费为最终业务验收前置（U-09），不因 R1 或四组 L3 写成已最终验收。
+- **详细规则与验收**：见 `P5_2_SPEC` R1 节与 `DECISION_LOG` R1-05/R1-06/R1-09/R1-10/R1-12。
+
 > 状态：2026-12-06 t1 规格/设计，**requirements 门禁通过**；**本文件不创建迁移、不写产品代码/测试/Web、不应用数据库、不合并 master**。
 > 上游：[P5_2_SPEC.md](P5_2_SPEC.md)、[P5_1_DESIGN.md](./archive/design/P5_1_DESIGN.md)、[P3_0D_SPEC.md](P3_0D_SPEC.md)、[PRINT_SPEC.md](PRINT_SPEC.md)「货主月度对账单」、[REPORTS_UI_OPTIMIZATION_PLAN.md](REPORTS_UI_OPTIMIZATION_PLAN.md)。
 > 分支/worktree：`codex/p5-2-owner-statements` / `.local/p5-2-work`，起点 `master@1f923f4d`。

@@ -3,7 +3,6 @@ import { Alert, Button, Card, Empty, Flex, Result, Skeleton, Space, Table, Tag, 
 import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { DOCUMENT_NUMBER_CAPACITY, type NumberingRule } from '@wms/contracts';
-import { ApiError } from '../../api/client';
 import { RequestError } from '../../components/RequestError';
 import { spacing } from '../../theme/design-tokens';
 import { numberingKeys } from '../document-numbering/queries';
@@ -11,6 +10,7 @@ import { numberingRulesCopy as t } from './copy';
 import {
   formatBusinessDate,
   numberingDateKey,
+  numberingForbiddenView,
   numberingPreviewState,
   sharedNumberingRules,
   sortNumberingRules,
@@ -25,7 +25,9 @@ import { useConfigurationPageActions } from './page-actions';
 export function NumberingRulesPanel({ active = true }: { active?: boolean }) {
   const { token } = theme.useToken();
   const query = useQuery(numberingKeys.rules);
-  const forbidden = query.error instanceof ApiError && query.error.status === 403;
+  // R1/F25·F26：无权限只认稳定业务码（FORBIDDEN / ROLE_NOT_ALLOWED 等），呈现统一业务无权限说明。
+  const forbiddenView = numberingForbiddenView(query.error);
+  const forbidden = Boolean(forbiddenView);
   const refetch = query.refetch;
   const refresh = useCallback(() => void refetch(), [refetch]);
   const rules = sortNumberingRules(query.data ?? []);
@@ -47,7 +49,7 @@ export function NumberingRulesPanel({ active = true }: { active?: boolean }) {
     ),
     [active, forbidden, query.isFetching],
   );
-  if (forbidden) return <Result status="403" title={t.forbidden} />;
+  if (forbiddenView) return <Result status="403" title={forbiddenView.title} subTitle={forbiddenView.reason} />;
   if (query.isLoading) return <Skeleton active />;
 
   const errorAlert = query.error && (

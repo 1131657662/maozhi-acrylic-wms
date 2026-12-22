@@ -100,7 +100,15 @@ test('B7a-3 expired export displays the exact refresh instruction', async ({ pag
   );
   await page.getByRole('button', { name: '导出', exact: true }).click();
   await page.getByRole('button', { name: '生成 XLSX' }).click();
-  await expect(page.getByText('数据已变化，请刷新后重新导出', { exact: true }).first()).toBeVisible();
+  // R1/F25·F26：EXPORT_VIEW_CHANGED 按稳定码呈现具体原因与刷新重选指引，不再直出旧服务端原句。
+  await expect(page.getByText('导出范围已变化', { exact: true }).first()).toBeVisible();
+  await expect(
+    page
+      .getByText('部分选中记录已不在当前筛选结果中，本次导出未执行。请刷新列表，重新选择要导出的记录。', {
+        exact: true,
+      })
+      .first(),
+  ).toBeVisible();
 });
 
 test('B7a-3 detail document link opens the original receipt with source conditions', async ({ page }) => {

@@ -2,7 +2,7 @@ import { Form, Input, Typography, type FormInstance } from 'antd';
 import type { ReactNode } from 'react';
 import { tonnes, type LineDisposition, type OutboundBucketOptionsLine, type ShipmentQuantity } from '@wms/contracts';
 import type { ActualForm } from './actual-form';
-import { selectedBucketTotals } from './bucket-picker';
+import { selectedBucketTotals, useBucketPieces } from './bucket-picker';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
 
 export function ShipmentDifference({
@@ -18,6 +18,8 @@ export function ShipmentDifference({
   bucket?: OutboundBucketOptionsLine;
 }) {
   const value = Form.useWatch(['lines', index], form) as ActualForm['lines'][number] | undefined;
+  // R1-17：桶件数从 store 读取完整对象（跨分页保留的输入全部计入差额，不因卸载当前页而丢失）。
+  const bucketValues = useBucketPieces(form, index);
   const disposition = (value?.lineDisposition as LineDisposition | undefined) ?? 'unrecorded';
   if (disposition !== 'shipped')
     return (
@@ -25,7 +27,7 @@ export function ShipmentDifference({
         <Typography.Text type="secondary">{text.blank}</Typography.Text>
       </div>
     );
-  const totals = bucket ? selectedBucketTotals(bucket, value?.bucketPieces) : null;
+  const totals = bucket ? selectedBucketTotals(bucket, bucketValues) : null;
   const packages = totals
     ? totals.pieces - line.remainingPackages
     : value?.actualPackages == null

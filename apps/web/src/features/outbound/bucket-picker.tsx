@@ -1,7 +1,6 @@
-import { Alert, Flex, Form, InputNumber, Table, Typography, theme } from 'antd';
+import { Alert, Flex, Form, InputNumber, Table, Typography, theme, type FormInstance } from 'antd';
 import {
   OUTBOUND_ACTUAL_MAX_PACKAGES,
-  type BucketAllocation,
   type LineDisposition,
   type OutboundBucketOption,
   type OutboundBucketOptionsLine,
@@ -10,6 +9,15 @@ import {
 import { gramsToKilograms } from '../document-lines/measure-format';
 import type { ActualForm } from './actual-form';
 import { shipmentCopy as text, SHIPMENT_UI as ui } from './shipment-copy';
+import {
+  bucketBatchLabel,
+  bucketGradeLabel,
+  bucketIdentityLabel,
+  bucketKey,
+  selectedBucketTotals,
+} from './bucket-identity';
+
+export * from './bucket-identity';
 
 /** 出库计划行的展示信息（商品型号与计量模式来自单据行，不来自候选桶）。 */
 export interface ActualLineInfo {
@@ -17,51 +25,18 @@ export interface ActualLineInfo {
   productModel?: string | null;
 }
 
-export interface BucketTotals {
-  pieces: number;
-  grams: number;
-}
-
-const EMPTY: BucketTotals = { pieces: 0, grams: 0 };
-
-function pieceValue(value: number | null | undefined): number {
-  const count = Math.trunc(Number(value ?? 0));
-  return Number.isFinite(count) && count > 0 ? count : 0;
-}
-
-/** 汇总本次所选桶件数与折吨（只统计候选桶，忽略脏键；候选为空时返回零）。 */
-export function selectedBucketTotals(
-  options: OutboundBucketOptionsLine | undefined,
-  values: Record<string, number | null> | undefined,
-): BucketTotals {
-  if (!options) return EMPTY;
-  return options.buckets.reduce<BucketTotals>(
-    (total, bucket) => {
-      const pieces = pieceValue(values?.[String(bucket.pieceWeightGrams)]);
-      return { pieces: total.pieces + pieces, grams: total.grams + pieces * bucket.pieceWeightGrams };
-    },
-    { pieces: 0, grams: 0 },
-  );
-}
-
-/** 提交用的桶分配：只带本次件数 > 0 的桶；批次/等级取自行范围（服务端复核）。 */
-export function selectedBucketAllocations(
-  options: OutboundBucketOptionsLine | undefined,
-  values: Record<string, number | null> | undefined,
-): BucketAllocation[] {
-  if (!options) return [];
-  return options.buckets
-    .map((bucket) => ({
-      batchId: options.batchId,
-      grade: options.grade,
-      pieceWeightGrams: bucket.pieceWeightGrams,
-      pieces: pieceValue(values?.[String(bucket.pieceWeightGrams)]),
-    }))
-    .filter((bucket) => bucket.pieces > 0);
-}
-
 function bucketLabel(bucket: OutboundBucketOption): string {
   return `${gramsToKilograms(bucket.pieceWeightGrams)} ${text.kilogramUnit}`;
+}
+
+/**
+ * 读取某行完整桶件数值（键=完整实际桶键）。
+ * R1-17 10,000 桶分页：useWatch 对嵌套对象只返回当前已挂载字段的键；分页切换会卸载其它页的输入框。
+ * 因此 useWatch 仅用于触发重渲染，真正的值始终从表单 store 读取（preserve 保留的跨页输入全部计入）。
+ */
+export function useBucketPieces(form: FormInstance<ActualForm>, index: number) {
+  Form.useWatch(['lines', index, 'bucketPieces'], form);
+  return form.getFieldValue(['lines', index, 'bucketPieces']) as Record<string, number | null> | undefined;
 }
 
 /** 件重行的「本次实发」列：由所选桶汇总，不单独录入包数/吨数，避免与桶件数不一致。 */
@@ -73,7 +48,7 @@ function useDisposition(index: number): LineDisposition {
 export function BucketActualValue({ index, options }: { index: number; options?: OutboundBucketOptionsLine }) {
   const form = Form.useFormInstance<ActualForm>();
   const disposition = useDisposition(index);
-  const values = Form.useWatch(['lines', index, 'bucketPieces'], form) as Record<string, number | null> | undefined;
+  const values = useBucketPieces(form, index);
   if (disposition !== 'shipped') return <Typography.Text type="secondary">{text.blank}</Typography.Text>;
   if (!options) return <Typography.Text type="secondary">{text.bucketLoading}</Typography.Text>;
   if (!options.buckets.length) return <Typography.Text type="secondary">{text.empty}</Typography.Text>;
@@ -83,7 +58,7 @@ export function BucketActualValue({ index, options }: { index: number; options?:
 
 function BucketSelectedTotal({ index, options }: { index: number; options: OutboundBucketOptionsLine }) {
   const form = Form.useFormInstance<ActualForm>();
-  const values = Form.useWatch(['lines', index, 'bucketPieces'], form) as Record<string, number | null> | undefined;
+  const values = useBucketPieces(form, index);
   const totals = selectedBucketTotals(options, values);
   return (
     <Typography.Text strong role="status">
@@ -92,7 +67,11 @@ function BucketSelectedTotal({ index, options }: { index: number; options: Outbo
   );
 }
 
-/** 件重行的展开区：按具体件重展示候选桶、可用件数与本次件数。 */
+/**
+ * 件重行的展开区：按完整实际库存身份（实际批号 + 实际等级 + 具体件重）逐桶展示候选并填写本次件数。
+ * 行键/输入键=稳定完整桶键；同件重不同批号/等级各自独立一行，互不串输入。
+ * 10,000 桶分页显示全部（显示总桶数、可跳页），表单值按完整桶键保留，不截断、不丢输入。
+ */
 export function BucketLinePicker({
   line,
   index,
@@ -124,15 +103,23 @@ export function BucketLinePicker({
           size="small"
           rowKey="id"
           dataSource={options.buckets}
-          pagination={false}
+          pagination={{
+            pageSize: ui.bucketPageSize,
+            hideOnSinglePage: true,
+            showSizeChanger: options.buckets.length > ui.bucketPageSize,
+            pageSizeOptions: ui.bucketPageSizeOptions,
+            showQuickJumper: options.buckets.length > ui.bucketPageSize,
+            showTotal: (total) => text.bucketTotalCount(total),
+          }}
           data-testid="bucket-options-table"
           columns={[
             {
               title: text.bucketModel,
               render: () => info?.productModel || text.empty,
             },
-            { title: text.bucketBatch, render: () => options.batchNo || text.empty },
-            { title: text.bucketGrade, render: () => options.grade || text.empty },
+            // 实际库存桶自己的批号/等级（不是计划行的限制条件，也不显示内部 UUID）。
+            { title: text.bucketBatch, render: (_, bucket) => bucketBatchLabel(bucket) },
+            { title: text.bucketGrade, render: (_, bucket) => bucketGradeLabel(bucket) },
             { title: text.bucketPieceWeight, align: 'right', render: (_, bucket) => bucketLabel(bucket) },
             {
               title: text.bucketAvailable,
@@ -144,12 +131,12 @@ export function BucketLinePicker({
               width: ui.bucketInputWidth,
               render: (_, bucket) => (
                 <Form.Item
-                  name={['lines', index, 'bucketPieces', String(bucket.pieceWeightGrams)]}
+                  name={['lines', index, 'bucketPieces', bucketKey(bucket)]}
                   noStyle
                   rules={[{ type: 'number', max: bucket.pieces, message: text.bucketExceeds }]}
                 >
                   <InputNumber
-                    aria-label={`${text.bucketPieces} ${index + 1} ${gramsToKilograms(bucket.pieceWeightGrams)}`}
+                    aria-label={`${text.bucketPieces} ${index + 1} ${gramsToKilograms(bucket.pieceWeightGrams)} ${bucketIdentityLabel(bucket)}`}
                     min={0}
                     max={OUTBOUND_ACTUAL_MAX_PACKAGES}
                     precision={0}

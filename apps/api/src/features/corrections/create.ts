@@ -14,6 +14,7 @@ import { prepareCorrection } from './prepare.ts';
 import { readCorrection } from './read.ts';
 import { settleCorrectedOutbound } from './settle-outbound.ts';
 import { AppError } from '../../shared/errors.ts';
+import { correctionNetZeroReady } from '../../db/schema-support.ts';
 
 interface Command extends CorrectionTarget {
   input: CorrectionInput;
@@ -48,16 +49,29 @@ async function saveLines(
   lines: Prepared['lines'],
 ) {
   const ref = target.kind === 'inbound' ? 'inbound_line_id' : 'outbound_line_id';
+  const netZeroReady = await correctionNetZeroReady(db);
   for (const line of lines) {
-    // P5-0 A6：行包/吨合计不变、仅逐桶件数变化的更正由 046/桶流水承载；
-    // document_correction_lines 的 correction_line_nonzero 约束不接受 0 差额行。
-    if (
-      target.kind === 'outbound' &&
-      line.delta.packages === 0 &&
-      line.delta.weightGrams === 0 &&
-      line.buckets?.length
-    )
-      continue;
+    // R1-F07（T-01）：行级 before/after/delta = Σ桶；逐桶可互相抵消导致行级包/吨差为 0。
+    // 净零逐桶更正（入/出库统一）仍写行级汇总行（068 放宽 correction_line_nonzero）作为详情/历史链/审计锚点；
+    // 服务层在此校验“包 delta≠0 OR 吨 delta≠0 OR 逐桶存在非零变化且 Σ桶 delta=行 delta”。
+    const bucketList = line.buckets ?? [];
+    const bucketChanged = bucketList.some((b) => b.delta.packages !== 0 || b.delta.weightGrams !== 0);
+    if (bucketList.length) {
+      const sumPackages = bucketList.reduce((sum, b) => sum + b.delta.packages, 0);
+      const sumWeightGrams = bucketList.reduce((sum, b) => sum + b.delta.weightGrams, 0);
+      if (sumPackages !== line.delta.packages || sumWeightGrams !== line.delta.weightGrams)
+        throw new AppError('CORRECTION_BUCKET_INVALID', '逐桶差额合计与行级差额不一致，不能保存更正', 422);
+    }
+    if (line.delta.packages === 0 && line.delta.weightGrams === 0) {
+      if (!(line.measureMode === 'piece_weight' && bucketChanged))
+        throw new AppError('CORRECTION_NO_CHANGE', '数量与逐桶明细均未变化，无需更正', 422);
+      if (!netZeroReady)
+        throw new AppError(
+          'SCHEMA_NOT_MIGRATED',
+          '当前系统版本暂不支持逐桶净额更正，请联系管理员完成升级后再试',
+          409,
+        );
+    }
     await db.run(
       `INSERT INTO document_correction_lines
     (correction_id,product_code,${ref},original_line_id,packages_before,packages_after,tonnes_before,tonnes_after,packages_delta,tonnes_delta,shipment_line_id)
@@ -234,7 +248,12 @@ async function execute(db: Database, command: Command) {
   const version = command.kind === 'outbound' ? ',revision=revision+1' : '';
   await db.run(`UPDATE ${table} SET correction_revision=correction_revision+1${version} WHERE id=?`, [command.id]);
   if (command.kind === 'outbound')
-    await settleCorrectedOutbound(db, command.id, { before: prepared.state, actor: command.actor });
+    await settleCorrectedOutbound(db, command.id, {
+      before: prepared.state,
+      actor: command.actor,
+      correctionId: id,
+      correctionReason: command.input.reason,
+    });
   const after = await readCorrection(db, id);
   await audit(db, command.actor, {
     action: 'stock.correct',

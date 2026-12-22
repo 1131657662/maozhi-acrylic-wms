@@ -5,7 +5,6 @@ import { ProDescriptions } from '@ant-design/pro-components';
 import { z } from 'zod';
 import {
   listTime,
-  ownerCapabilityCopy as contractCopy,
   type OwnerCapabilityConfig,
   type OwnerCapabilityVersion,
 } from '@wms/contracts';
@@ -106,8 +105,7 @@ export function OwnerCapabilityDrawer({
     !revisionStale;
   const conflict =
     save.error instanceof ApiError &&
-    save.error.status === 409 &&
-    save.error.serverMessage === contractCopy.baseChanged;
+    save.error.code === 'CAPABILITY_BASE_CHANGED';
   const serverIssues = issueListSchema.safeParse(save.error && (save.error as { data?: unknown }).data);
   const patch = (change: (current: CapabilityDraft) => CapabilityDraft) =>
     setDraft((current) => (current ? change(current) : current));

@@ -287,6 +287,8 @@ export const catalogTemplateCopy = {
   templateApplyConfirm: '确认应用通过项',
   templateNoPassed: '没有可应用的通过项',
   templateErrors: '下载错误组',
+  templateResultInvalidated: '文件或模板已更换，上次检查结果已失效，请重新预览检查后再应用。',
+  templateApplyInvalidated: '文件或模板已更换，请重新预览检查后再应用。',
   confirmCancel: '返回核对',
   savedMapping: (groups: number, barcodes: number) =>
     `已应用通过项：${groups} 组、影响 ${barcodes} 条码；仍需核对与发布。`,
@@ -485,7 +487,7 @@ export const catalogPublishCopy = {
   publishResultPending: '发布结果仍待处理，请稍后再次查询原请求结果；不要重复提交。',
   publishResultPublished: '发布结果已确认：新版本已生效。',
   publishResultFailed: '原发布请求未生效，当前目录未改变；可核对后重试。',
-  publishResultUnknown: '暂时无法确认原发布结果，请重试查询；不会重复生成版本。',
+  publishResultUnknown: '暂时无法确认原发布结果，请先查看版本列表与发布记录，核实前不要重复发布。',
   currentQueryStillCurrent: '候选不会改变当前查询；发布前查码/搜索仍使用当前版本。',
   publishBlocked: '暂不能发布',
   candidateEmpty: '尚无候选目录；上传文件或从版本历史继续核对后，在此查看差异并发布。',

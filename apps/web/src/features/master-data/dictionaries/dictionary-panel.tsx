@@ -38,7 +38,7 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
   const update = useUpdateMasterOption();
   const confirm = useLockedConfirm();
   const options = query.data?.items ?? [];
-  const notReady = query.error instanceof ApiError && query.error.status === 409;
+  const notReady = query.error instanceof ApiError && query.error.code === 'SCHEMA_NOT_MIGRATED';
   const forbidden = query.error instanceof ApiError && query.error.status === 403;
   const loading = query.isLoading;
   const failed = Boolean(query.error) && !notReady && !forbidden;

@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { PrintTemplate } from '@wms/contracts';
 import { ApiError } from '../src/api/errors';
 import { printCopy } from '../src/features/print/copy';
-import { printErrorText } from '../src/features/print/errors';
+import { printErrorPresentation, printErrorText } from '../src/features/print/errors';
 import {
   buildDocumentOptions,
   defaultOptionState,
@@ -136,13 +136,33 @@ test('打印任务状态：同步/异步、重试/补打/取消/下载的条件�
   assert.equal(isDocumentPrintable('outbound.task.print', 'confirmed'), false);
 });
 
-test('打印错误只显示中文业务原因：服务端说明去掉内部技术词，409 也给出具体原因', () => {
-  const validation = new ApiError('导入校验未通过，整版不生效', 422, '', undefined, undefined, '/print/aliases/import/preview');
-  assert.equal(printErrorText(validation), '导入检查未通过，整版不生效');
-  const conflict = new ApiError('已发布模板不可原地修改', 409, '', undefined, undefined, '/print/templates/1');
-  assert.equal(printErrorText(conflict), '已发布模板不可原地修改');
-  const auth = new ApiError('积木报表认证失败', 502, '', undefined, undefined, '/print/jobs');
-  assert.equal(printErrorText(auth), '积木报表认证失败');
+test('R1/F25·F26 打印错误按稳定业务码统一呈现：失败任务可查看记录，未知结果不承诺未保存', () => {
+  const validation = new ApiError('导入校验未通过，整版不生效', 422, '', undefined, undefined, '/print/aliases/import/preview', {
+    code: 'PRINT_ALIAS_IMPORT_INVALID',
+    isWrite: true,
+  });
+  assert.match(printErrorText(validation), /打印别名导入未通过检查/);
+  assert.match(printErrorText(validation), /导入校验未通过/);
+  assert.doesNotMatch(printErrorText(validation), /未保存|不会重复|未提交成功/);
+  const conflict = new ApiError('已发布模板不可原地修改', 409, '', undefined, undefined, '/print/templates/1', {
+    code: 'PRINT_TEMPLATE_PUBLISHED_READONLY',
+    isWrite: true,
+  });
+  assert.match(printErrorText(conflict), /已发布的打印模板不能直接修改/);
+  assert.doesNotMatch(printErrorText(conflict), /该单据已被修改/);
+  const failed = new ApiError('打印任务失败', 502, '', { jobId: 'j-1', jobNo: 'DY-001' }, undefined, '/print/jobs', {
+    code: 'PRINT_JOB_FAILED',
+    isWrite: true,
+  });
+  const failedText = printErrorText(failed);
+  assert.match(failedText, /打印文件未生成/);
+  assert.match(failedText, /DY-001/);
+  assert.doesNotMatch(failedText, /未保存|不会重复|暂时无法确认/);
+  assert.ok(printErrorPresentation(failed).actions.some((action) => action.href === '/print-config?tab=records'));
+  // 未识别 5xx 写操作保守归“结果暂时无法确认”，不直出原文、不承诺未保存/不会重复。
+  const unknown = new ApiError('积木报表认证失败', 502, '', undefined, undefined, '/print/jobs', { isWrite: true });
+  assert.match(printErrorText(unknown), /操作结果暂时无法确认/);
+  assert.doesNotMatch(printErrorText(unknown), /未保存|未提交成功|不会重复|认证失败/);
 });
 
 function storedZip(files: { name: string; content: string }[]): ArrayBuffer {

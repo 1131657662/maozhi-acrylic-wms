@@ -1,5 +1,6 @@
 import type { ReportWatermarks } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
+import { p52Ready } from '../../db/schema-support.ts';
 import { AppError } from '../../shared/errors.ts';
 import { hash } from '../../shared/hash.ts';
 
@@ -12,11 +13,23 @@ export interface DateCorrectionEvidence {
   documentId: string;
   afterDate: string;
   revision: number;
+  /** UTC DATETIME(3) 字符串；历史整单兼容（closed_at <= dc.created_at）比较用。 */
+  createdAt: string;
+}
+/** R1 SR01：同一快照时点冻结的已确认趟证据（原业务日、确认时间、最新趟级更正）。 */
+export interface TripDateEvidence {
+  tripId: string;
+  orderId: string;
+  operationId: string;
+  businessDate: string | null;
+  closedAt: string;
+  afterDate: string | null;
 }
 export interface ReportSnapshot {
   database: string;
   watermarks: ReportWatermarks;
   corrections: DateCorrectionEvidence[];
+  tripDates: TripDateEvidence[];
 }
 interface CachedSnapshot {
   model?: import('./export-model.ts').ReportExportModel;
@@ -90,10 +103,14 @@ export async function reportSnapshot(
   const now = new Date(String(head!.now).replace(' ', 'T') + 'Z').toISOString();
   const asOf = query.asOf ? new Date(query.asOf).toISOString() : now;
   if (asOf > now) throw new AppError('REPORT_FUTURE', '数据截止时间不能晚于当前时间', 422);
-  const corrections = await correctionEvidence(db, asOf);
+  const asOfUtc = asOf.replace('T', ' ').replace('Z', '');
+  const corrections = await correctionEvidence(db, asOfUtc);
+  // R1 SR01：旧库（未应用 054）不读取趟表，保持既有整单口径；已迁移库冻结趟级有效日证据。
+  const tripDates = (await p52Ready(db)) ? await tripDateEvidence(db, asOfUtc) : [];
   return {
     database: String(head!.name),
     corrections,
+    tripDates,
     watermarks: {
       journalMaxId: Number(head!.maximum ?? 0),
       dateCorrectionCount: corrections.length,
@@ -106,11 +123,11 @@ export async function reportSnapshot(
     },
   };
 }
-async function correctionEvidence(db: Database, asOf: string): Promise<DateCorrectionEvidence[]> {
+async function correctionEvidence(db: Database, asOfUtc: string): Promise<DateCorrectionEvidence[]> {
   const rows = await db.all(
-    `SELECT id,document_kind,document_id,after_date,revision
+    `SELECT id,document_kind,document_id,after_date,revision,created_at
     FROM document_date_corrections WHERE created_at<=? ORDER BY document_kind,document_id,revision`,
-    [asOf.replace('T', ' ').replace('Z', '')],
+    [asOfUtc],
   );
   return rows.map((row) => ({
     id: String(row.id),
@@ -118,6 +135,28 @@ async function correctionEvidence(db: Database, asOf: string): Promise<DateCorre
     documentId: String(row.document_id),
     afterDate: String(row.after_date),
     revision: Number(row.revision),
+    createdAt: String(row.created_at),
+  }));
+}
+async function tripDateEvidence(db: Database, asOfUtc: string): Promise<TripDateEvidence[]> {
+  const trips = await db.all(
+    `SELECT t.id AS tripId,t.order_id AS orderId,sh.operation_id AS operationId,
+       t.business_date AS businessDate,t.closed_at AS closedAt,
+       (SELECT c.after_date FROM outbound_trip_date_corrections c
+         WHERE c.trip_id=t.id AND c.created_at<=? ORDER BY c.seq DESC LIMIT 1) AS afterDate
+     FROM outbound_trips t JOIN outbound_shipments sh ON sh.trip_id=t.id
+     WHERE t.status='confirmed' AND sh.operation_id IS NOT NULL
+       AND t.closed_at IS NOT NULL AND t.closed_at<=?
+     ORDER BY t.id`,
+    [asOfUtc, asOfUtc],
+  );
+  return trips.map((row) => ({
+    tripId: String(row.tripId),
+    orderId: String(row.orderId),
+    operationId: String(row.operationId),
+    businessDate: row.businessDate == null ? null : String(row.businessDate),
+    closedAt: String(row.closedAt),
+    afterDate: row.afterDate == null ? null : String(row.afterDate),
   }));
 }
 export function snapshotLocalTime(snapshot: ReportSnapshot): string {

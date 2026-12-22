@@ -24,12 +24,7 @@ export function InboundConfirmation({ receipt }: { receipt: InboundReceipt }) {
         </Button>
       </Popconfirm>
       {confirm.error && (
-        <RequestError
-          type="error"
-          showIcon
-          error={confirm.error}
-          description="操作失败可重试；重复提交不会重复入账。"
-        />
+        <RequestError type="error" showIcon error={confirm.error} />
       )}
     </Space>
   );

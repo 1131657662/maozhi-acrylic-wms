@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 import { Button, Empty } from 'antd';
 import { ownerFilterCopy, type MasterItem } from '@wms/contracts';
-import { friendlyError } from '../../api/errors';
 import type { ListState } from '../BusinessList/use-list-state';
 import { LIST_EMPTY_TEXT } from '../BusinessList/config';
 import { OwnerSelect, useOwnerDirectory } from './owner-select';
 
-/** Server rejects unknown owner codes with this exact Chinese message; pages keep their own retry/clear actions. */
-export function isUnknownOwnerError(error: unknown): boolean {
-  return Boolean(error) && friendlyError(error).message === ownerFilterCopy.unknown;
-}
+// 未知货主筛选识别为纯逻辑（owner-error.ts，可被单测直接导入）；此处保留既有导出供页面继续使用。
+export { UNKNOWN_OWNER_FILTER_CODE, isUnknownOwnerError } from './owner-error';
 
 export function ownerCodes(params: { owner?: string }): string[] {
   return (params.owner ?? '')

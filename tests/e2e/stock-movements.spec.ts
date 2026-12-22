@@ -118,7 +118,7 @@ test('翻页、筛选与刷新清空 Peek 缓存，失败可重试且不显示�
       { times: 1 },
     );
     await stockRow(page, prefix, 0).getByRole('button', { name: '展开最近流水' }).click();
-    await expect(page.getByTestId('stock-peek')).toContainText('系统出错了，已记录');
+    await expect(page.getByTestId('stock-peek')).toContainText('暂时无法读取');
     await expect(page.getByTestId('stock-peek')).not.toContainText('该商品暂无流水');
     await page
       .getByTestId('stock-peek')

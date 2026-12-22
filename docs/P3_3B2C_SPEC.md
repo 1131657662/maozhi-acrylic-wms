@@ -1,5 +1,18 @@
 # P3-3b2c 入库件重单撤销/更正：本批理解 + 短规格（无迁移）
 
+## R1 生效补充（2026-12-20；F07 净零更正/068、F08、F17 完整实际桶身份）
+
+> 本节由 R1-W0 写入；**订正 §6.2 第 3 条“任何键件数变化都会改变行级件数或折吨、必满足非零 CHECK”的错误假设**，并以 R1-10/R1-11/R1-15 为准；旧文保留为历史。原批“无迁移”只指 P3-3b2c 历史批次，R1 的 F07 由 **068** 承接。
+
+- **F07 净零逐桶更正（T-01，迁移 068）**：行级 before/after/delta = Σ桶；逐桶可相互抵消致行级包/吨差为 0（如 299/300/301kg 各 2 件→1/4/1 件，前后均 6 件/1.8000 吨）。此类更正仍必须在 `document_correction_lines` 写入行级汇总（delta 可为 0，且存在逐桶非零变化），并写 `document_correction_bucket_lines`（出库 046）与桶差额流水、审计；不得以 500/跳过行级汇总处理。**入库与出库净零统一写行级汇总证据**；`bucketOnlyLines` 仅兼容历史出库无行记录。真正无变化 → 422 `CORRECTION_NO_CHANGE`。服务层校验“包 delta≠0 OR 吨 delta≠0 OR 逐桶 delta 非零且 Σ桶 delta=行 delta”，并保留完整链/撤销/后续更正证据校验。
+- **迁移 068**：仅放宽 `correction_line_nonzero`（及服务层配套校验），字段/PK/046/桶表不变；down 在存在零差额更正行时拒绝回退；不自动改历史。068 为 R1 唯一 F07 迁移（065 保留 P13-WX，不占用）。
+- **F17 完整实际身份更正载荷**：件重行提交 `bucketGroups: [{batchId, grade, amounts:[[pieceWeightGrams, absolutePieces],…]}]`（或旧 `buckets`≤200 仅兼容/重放，同一行二选一）；每行 ≤10,000 实际桶（扁平总数）；`pieces` 为更正后**绝对件数**（允许 0）。可更正键 = 该行原确认形成的实际桶键（入库按原确认写入的桶/原行批号等级；出库按所选发货批次原桶）；完整身份必须逐项命中，不存在/换桶/加桶/改批级件重 → 422 `CORRECTION_BUCKET_INVALID`（或既有稳定码）零写入；重复键 422；**未列出的原确认桶键仍按 0 件**（不改为“未列出=不变”），不引入 changed-only 语义；行级 `packages/weightGrams` 必须等于提交桶汇总；delta=0 键不写桶流水/046；净零行按上条保留证据。
+- **F08 提交/校验顺序**：前端只提交真实变化行（含仅逐桶变化）；后端先完整校验原行/商品归属/发货明细归属/桶键完整身份/逐件重量/数量合计，再过滤零变化行；零变化行不产生记录，全部零变化 422；未发未变行不得阻塞已发行更正。**ER-03（R1-25）**：更正自动结单前的结单守卫按实际处理状态判定待归行/已归行：已归入有效正式行且所属趟 confirmed 并有同趟 shipped 正实发依据的历史 assigned 不阻断（≥60 条合法历史在 SQL 过滤后再 LIMIT，不得吞真实 blocker）；pending/活动趟 assigned/异常结束趟仍 409 `OUTBOUND_SETTLE_BLOCKED` 整笔回滚；不删历史/不强制撤回/不重开趟/不改实发库存规则。
+- **L3-R2 D3 回归澄清（R1-28，t58 `f1797b40`）**：第一次完整 L3 的 U3 旧断言按 R1-03/R1-15 D3 契约修正——wildcard 计划下不存在桶为 **409 `BUCKET_ROW_MISSING`**（不是 422），非法实际身份（无批号有等级 `batchId:null,grade:'优等品'`）仍 **422 `BUCKET_SCOPE_MISMATCH`** + 零写入；未放宽校验/未改错误码/未改产品。R1-28 的读模型性能优化（t58）不改变 F07/F08 更正/净零/审计/实发规则，无迁移/合同变更；t62 合同 25/25、t63 pass；第二次完整 L3 待执行。
+- **Web**：更正桶表格/表单键使用完整实际桶键（不得只用件重）；显示实际批号（`batchNo`，无批“未分批”、缺批号“批号缺失”）、等级、件重、原/有效/更正后/差额；10,000 桶/行分页或虚拟显示全部、可定位/可填 0、不截断不丢输入；提交全量绝对件数。
+- **请求上限/预检/文案**：两类更正端点 192MiB；Web 预检实际 UTF-8 字节，超限不发请求、保留输入/草稿、不消耗 key；见 `REQUEST_LIMITS_SPEC` §2/§5。
+- **状态**：R1 已实现（`5d08f687`/068、`52eea023`+`7688bea2`；F08 Web `8af13089`）、t16/t17/t19 独立验证通过、t20/t22/t23/t35 评审 pass；R38-L1 混合 lineage 边界与低残余见 [R1_ACCEPTANCE.md](R1_ACCEPTANCE.md)。
+
 > 批次：P3-3b2c（P3-3b 收尾段），分支 `codex/p3-3b2c-inbound-bucket-reversal`，起点 `master@29e1346c`（P3-3b2b-3 合并后收尾；工作区干净）。
 > **迁移判断：本批无迁移**，下一个迁移号仍为 **048（P2-6 商品/批次导入）**；不新增 049。
 > **状态（2026-12-04）**：P3-3b2c 已完成并已按用户批准以 FL-11 例外合并 master `7bba0e1b`（parents `29e1346c` + `34821131`，origin/master 同步；代码/L3 `3ffa048c`；规格 `P3_3B2C_SPEC.md` + 验收 `archive/acceptance/P3_3B2C_ACCEPTANCE.md`）；合并后收尾 `codex/p3-3b2c-closeout` 仅 docs/.dsh。**L3 未全绿**：单测 901/901、E2E 主 425/426（唯一失败为既有 FL-11 `reports-charts:56` turnover，隔离 repeat5 10/10 未复现、保持 OPEN）+ 目录 20/20（即 901/425+20）。
@@ -135,7 +148,7 @@
 
 1. 前置校验沿用 `prepareCorrection`：原单存在且 `source_id IS NULL`、`confirmed` 且未撤销、`corrections.allowed`、revision/previous id 匹配、原确认证据完整、前序更正证据完整、货主/仓库解析、盘点锁仓/关账/归属日。
 2. **原桶键集合** = 该行（`source_line_id = 本行 id`）原确认桶行按完整桶键分组；**before(键)** = 该行原确认 + 该行前序更正该键 `pieces` 累加；**after(键)** = 请求 `pieces`；`delta = after - before`，只保留 `delta≠0` 的键。**不得把同单同商品其他行共享同一桶键的件数并入本行 before/after**。
-3. 行级 `before/after/delta` = Σ键（1 件 = 1 包；折吨 = Σ pieces × grams）。同一入库行只有单一批次/等级，桶键之间只差具体件重；任何键件数变化都会改变行级件数或折吨，行级差额非零，故仍满足 `document_correction_lines` 的非零 CHECK。
+3. 行级 `before/after/delta` = Σ键（1 件 = 1 包；折吨 = Σ pieces × grams）。同一入库行只有单一批次/等级，桶键之间只差具体件重；任何键件数变化都会改变行级件数或折吨，行级差额非零，故仍满足 `document_correction_lines` 的非零 CHECK。**【已废弃：本句“任何键件数变化都会改变行级件数或折吨、必满足非零 CHECK”被 R1-10/迁移 068 取代——逐桶可相互抵消致行级包/吨差为 0（如 299/300/301kg 各 2→1/4/1），净零行仍必须写行级汇总与桶证据；真正无变化才 422 `CORRECTION_NO_CHANGE`。R1-10 为生效口径，旧文保留为历史。】**
 4. 再校验：每个待写键存在实桶行（`pieces` 可为 0，行保留）→ 否则 409 `BUCKET_ROW_MISSING`；`after ≥ 0`；`after ≤ 2_147_483_647`；请求桶键不得跨行/跨商品；整笔所有行均无变化 → 422 `CORRECTION_NO_CHANGE`。
 5. 服务端不使用客户端 `before`；`after` 只取绝对件数，避免差额伪造。
 

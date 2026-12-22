@@ -20,11 +20,11 @@ async function addOwner(db: Database, code: string, name: string) {
   );
 }
 
-async function addProduct(db: Database, code: string, name: string) {
+async function addProduct(db: Database, code: string, name: string, ownerCode?: string) {
   await db.run(
     `INSERT INTO master_products(code,name,active,created_at,updated_at,source_kind,source_del_flag,origin_kind,inventory_eligible,owner_code)
-    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1,(SELECT code FROM master_owners WHERE is_default=1))`,
-    [code, name],
+    VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0,'legacy',1,COALESCE(?, (SELECT code FROM master_owners WHERE is_default=1)))`,
+    [code, name, ownerCode ?? null],
   );
 }
 
@@ -98,7 +98,8 @@ test('G1 正向：同仓不同商品各属一个货主可盘点，回写按商�
   const { db, dispose } = await fixture();
   try {
     await addOwner(db, 'S9001', '第二货主');
-    await addProduct(db, 'G1-P2', '第二货主商品');
+    // R1-F01：商品主档货主必须与库存货主一致（S9001），否则属于库存与商品货主冲突、按新规则阻断。
+    await addProduct(db, 'G1-P2', '第二货主商品', 'S9001');
     await addStock(db, 'S9001', 'G1-P2', 2, '0.6000');
     const take = await createStocktake(db, { warehouseCode: 'DEMO-WH' }, randomUUID(), actor);
     const lines = await db.all(

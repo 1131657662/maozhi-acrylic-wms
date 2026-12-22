@@ -88,7 +88,7 @@ export function CycleCountList() {
     change({ ...values, page: '1' });
 
   const errorInfo = query.error ? friendlyError(query.error) : undefined;
-  const migrated = errorInfo?.serverMessage.includes('049');
+  const migrated = errorInfo?.code === 'SCHEMA_NOT_MIGRATED';
   return (
     <PageShell
       title={copy.title}

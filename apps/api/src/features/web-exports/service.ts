@@ -29,6 +29,7 @@ import { XlsxWriter, type ExportWriter } from './writer.ts';
 import { newExportJob } from './job.ts';
 import { assertExportLimit } from './preflight.ts';
 import { recordExportFailure } from './audit-failure.ts';
+import { prepareReportScope } from './report-scope.ts';
 
 export class WebExports {
   private jobs = new Map<string, ExportJob>();
@@ -182,6 +183,10 @@ export class WebExports {
     let writer: ExportWriter | undefined;
     try {
       const reportKind = reportKindSchema.safeParse(request.kind);
+      // F27：导出首行/范围行与查询共用按 kind 解析后的 query，并使用当前主数据名称（不输出内部编码）。
+      const reportScope = reportKind.success
+        ? await prepareReportScope(this.db, reportKind.data, request.query)
+        : undefined;
       const customFields = await resolveCustomExportColumns(this.db, request);
       const customExport: CustomExport | undefined = customFields.length
         ? {
@@ -200,7 +205,7 @@ export class WebExports {
           ? {
               reportContext: {
                 kind: reportKind.data,
-                query: request.query,
+                scope: reportScope!,
                 actor: actor.username,
                 generatedAt: job.createdAt,
               },

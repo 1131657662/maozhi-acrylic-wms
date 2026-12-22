@@ -79,10 +79,10 @@ import {
 } from './query-selection';
 import { stockDisplayPlanQuery, stockListQuery } from './keys';
 import { request } from '../../api/client';
+import { stockAsOfHrefFromParams, type StockLayer } from './as-of-href';
 import '../../styles/p20-visual.css';
 
 const copy = stockPageCopy;
-type StockLayer = 'all' | 'aggregate' | 'bucket';
 
 const LAYER_PARAM = 'layer';
 const ALL_LAYER = 'all';
@@ -190,84 +190,7 @@ function splitFrom(search: URLSearchParams): StockSplit {
   return SPLIT_VALUES.includes(value as StockSplit) ? (value as StockSplit) : '';
 }
 
-/** 截止库存无法承接的条件：显式提示，不静默丢弃；精确商品与搜索条件可承接。 */
-const AS_OF_DROPPED_KEYS = [
-  'productMode',
-  'productList',
-  'listMode',
-  'exact',
-  'batchNo',
-  'grade',
-  'split',
-  'externalCode',
-  'hasPending',
-  'hasStock',
-  'zeroStock',
-  'planGap',
-  'agingBucket',
-  'hasUnaging',
-  'attributes',
-  'categoryCodes',
-  'packagingTraits',
-  'packageColors',
-  'units',
-  'lastMovementFrom',
-  'lastMovementTo',
-];
-
-/**
- * 查询页 → 截止库存（P19 §4.6）：
- * - 精确保留仓库+货主+商品（`cells` 仅在查询 URL 自带 cells 时转发，不做仓库×商品笛卡尔积）；
- * - 单选/多选商品转 `productCodes` 精确商品身份（不再转发模糊 `productCode`）；
- * - 原范围含批号/等级/逐桶/单层时带 `from` 标记整款全部层范围变化，由截止页提示；
- * - 无法承接的条件仍以 `dropped` 显式提示，不静默退化成全量。
- */
-export function stockAsOfHref(
-  search: URLSearchParams,
-  layer: StockLayer,
-): { href: string; dropped: string[]; rangeChange: boolean } {
-  const params = new URLSearchParams();
-  const owner = search.get('ownerCodes') ?? search.get('owner');
-  if (owner?.trim()) params.set('ownerCodes', owner.trim());
-  const warehouses = search.get('warehouseCodes');
-  if (warehouses?.trim()) params.set('warehouseCodes', warehouses.trim());
-  for (const key of ['productModel', 'keyword', 'searchText', 'searchField', 'searchExact'] as const) {
-    const value = search.get(key)?.trim();
-    if (value) params.set(key, value);
-  }
-  const rawProductCodes = search.get('productCodes')?.trim();
-  const singleProductCode = search.get('productCode')?.trim();
-  const codes = [...new Set([...(rawProductCodes ? rawProductCodes.split(',') : []), ...(singleProductCode ? [singleProductCode] : [])].map((code) => code.trim()).filter(Boolean))];
-  let overLimit = false;
-  if (codes.length) {
-    if (codes.length <= SELECTION_CELLS_MAX) params.set('productCodes', codes.join(','));
-    else overLimit = true;
-  } else {
-    const product = search.get('product')?.trim();
-    if (product) params.set('product', product);
-  }
-  if (layer !== ALL_LAYER) params.set('layer', layer);
-  const batchNo = search.get('batchNo')?.trim();
-  const grade = search.get('grade')?.trim();
-  const split = search.get('split')?.trim();
-  let from: string | undefined;
-  if (batchNo) from = 'batch';
-  else if (grade) from = 'grade';
-  else if (split === 'bucket') from = 'bucket';
-  else if (layer !== ALL_LAYER) from = 'layer';
-  if (from) params.set('from', from);
-  for (const key of ['packagesMin', 'packagesMax', 'weightGramsMin', 'weightGramsMax'] as const) {
-    const value = search.get(key)?.trim();
-    if (value) params.set(key, value);
-  }
-  if (['1', 'true'].includes(search.get('negativeStock') ?? '')) params.set('negativeOnly', '1');
-  const dropped = AS_OF_DROPPED_KEYS.filter((key) => {
-    const value = search.get(key)?.trim();
-    return Boolean(value) && value !== '0' && value !== 'false';
-  });
-  if (overLimit) dropped.push('productCodes');
-  return { href: params.size ? `/stock/as-of?${params.toString()}` : '/stock/as-of', dropped, rangeChange: Boolean(from) };
-}
+export { stockAsOfHref } from './as-of-href';
 
 /**
  * 按已选查截止入口：只读跳转 `/stock/as-of?cells=...&from=selection`（≤200 个精确组合；
@@ -441,7 +364,8 @@ export function StockWorkspace() {
   // P19 分行取消「仅单货主单商品」限制：全部层任意范围可分行；聚合层无批次/等级，禁用并说明。
   const splitReady = layer === ALL_LAYER;
   const split: StockSplit = splitReady ? requestedSplit : '';
-  const asOfLink = stockAsOfHref(search, layer);
+  // R1/F11：用列表请求同一份生效参数（URL 显式条件 / 用户默认视图 / 页面默认）生成截止入口。
+  const asOfLink = stockAsOfHrefFromParams(state.params, layer);
   const selection = useStockSelection(identity);
   const [onlySelected, setOnlySelected] = useState(false);
   const [rechecking, setRechecking] = useState(false);

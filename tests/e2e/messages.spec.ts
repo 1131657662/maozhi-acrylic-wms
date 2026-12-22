@@ -5,7 +5,6 @@ import { test } from './list-test';
 import { browserMessageSources, duePendingSource } from './messages-fixture';
 import { e2eDatabase, screenshotWidths } from './inventory-helpers';
 import { notificationFixture } from '../../apps/api/tests/messages-fixture';
-import { errorCopy } from '../../apps/web/src/text';
 import { E2E_CONTROL_ORIGIN } from '../../scripts/e2e-endpoints';
 
 test('B8c六类真实扫描、逐条跳转已读、共享角标即时减少与双宽截图', async ({ page }) => {
@@ -140,7 +139,11 @@ test('页头轮询，点击先跳转，异步标读失败在目标页提示', as
     } finally {
       release();
     }
-    await expect(page.getByRole('alert').filter({ hasText: errorCopy.UNAVAILABLE[0] }).first()).toBeVisible();
+    // R1/F25：异步标读是写请求，503 无明确未执行依据 → 结果暂时无法确认（不误报为读取失败/未保存）。
+    const readDenied = page.getByRole('alert').filter({ hasText: '操作结果暂时无法确认' }).first();
+    await expect(readDenied).toBeVisible();
+    await expect(readDenied).toContainText('未收到明确的处理结果；本次操作可能已生效，也可能尚未生效');
+    await expect(readDenied).not.toContainText('服务暂时不可用，请稍后重试');
     await expect(page).toHaveURL(/\/outbound\/DEMO-001$/);
     expect((await db.get('SELECT read_at FROM notifications WHERE id=?', [id]))?.read_at).toBeNull();
   } finally {

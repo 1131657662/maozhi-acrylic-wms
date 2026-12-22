@@ -90,7 +90,7 @@ export async function startTrip(db: Database, orderId: string, raw: unknown, key
     const previous = await replayCommand(tx, 'outbound.trip.open', key, { orderId, ...input }, actor, tripListSchema);
     if (previous) return previous;
     const order = await getOrder(tx, orderId);
-    assertTripOrder(tx, orderId, order);
+    await assertTripOrder(tx, orderId, order);
     checkRevision(order, input);
     const active = await activeTrip(tx, orderId, true);
     if (active)
@@ -153,7 +153,7 @@ export async function saveTrip(
     );
     if (previous) return previous;
     const order = await getOrder(tx, orderId);
-    assertTripOrder(tx, orderId, order);
+    await assertTripOrder(tx, orderId, order);
     checkRevision(order, input);
     const trip = await loadTrip(tx, orderId, tripId, true);
     assertTripEditable(trip);
@@ -294,7 +294,7 @@ export async function changeTripVehicle(
     );
     if (previous) return previous;
     const order = await getOrder(tx, orderId);
-    assertTripOrder(tx, orderId, order);
+    await assertTripOrder(tx, orderId, order);
     checkRevision(order, input);
     const current = await loadTrip(tx, orderId, tripId);
     const containerReady = await p61Ready(tx);

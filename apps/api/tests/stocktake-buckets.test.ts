@@ -142,7 +142,18 @@ test('P3-3b2b1 桶层建单：按完整桶键快照、同仓锁仓、盲盘与�
       .send('post', '/stocktakes', { warehouseCode: 'DEMO-WH', inventoryLayer: 'bucket' })
       .expect(409);
     assert.equal(conflict.body.code, 'WAREHOUSE_STOCKTAKE_PAUSED');
-    assert.match(String(conflict.body.message), new RegExp(take.id), '冲突须给在办单引用');
+    // R1 F25/F26 安全错误合同：message 只展示人类可读盘点单号（take.number），不得暴露 UUID/内部路径；
+    // 盘点单引用（stocktakeId）仅通过 data 供页面跳转，不进入 message。
+    assert.equal(conflict.body.data?.number, take.number);
+    assert.equal(conflict.body.data?.stocktakeId, take.id);
+    assert.match(String(conflict.body.message), new RegExp(take.number), '冲突须给在办盘点单号（安全编号）');
+    assert.doesNotMatch(String(conflict.body.message), new RegExp(take.id), 'message 不得暴露盘点 UUID');
+    assert.doesNotMatch(
+      String(conflict.body.message),
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+      'message 不得暴露任何 UUID',
+    );
+    assert.doesNotMatch(String(conflict.body.message), /\/stocktakes\/|迁移|SQL/i);
     // 盲盘桶层在建单前拒绝，零写入。
     const blindBucket = await c
       .send('post', '/stocktakes', { warehouseCode: 'DEMO-WH', inventoryLayer: 'bucket', mode: 'blind' })

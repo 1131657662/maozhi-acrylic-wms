@@ -5,7 +5,7 @@ import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { RequestError } from '../../components/RequestError';
 import { useRef } from 'react';
 import dayjs from 'dayjs';
-import { Alert, Button, Drawer, Form, Input, Space } from 'antd';
+import { Alert, App, Button, Drawer, Form, Input, Space } from 'antd';
 import { shanghaiToday, tonnes, type CorrectionSummary, type CorrectionTarget } from '@wms/contracts';
 import { gramsToTonnes } from '../../lib/weight-input';
 import { BookingDateField } from '../business-date/booking-date-field';
@@ -14,11 +14,15 @@ import {
   bucketPiecesOf,
   correctionBuckets,
   correctionTotals,
-  pieceCount,
   selectedCorrectionLine,
   type CorrectionFormValues,
+  type CorrectionLineFormValues,
 } from './fields';
+import { correctionSubmitPlan } from './changed-lines';
 import { useCorrect } from './use-correct';
+
+/** R1 F08：全未变化（含仅改原因/业务日期）不提交空更正，也不发起写请求。 */
+const noChangedLineCopy = '更正内容未发生变化，无需提交。';
 
 interface Props {
   target: CorrectionTarget;
@@ -74,31 +78,8 @@ function defaultDate(initial: CorrectionSummary, lines?: CorrectionFormValues['l
   );
 }
 
-/** 提交行：件重行按原桶键的绝对件数，按包/吨行保持包数/吨数。 */
-function submitLines(initial: CorrectionSummary, values: CorrectionFormValues) {
-  return values.lines.map((line, index) => {
-    const source = initial.lines[index]!;
-    const totals = correctionTotals(source, line);
-    const buckets =
-      source.measureMode === 'piece_weight'
-        ? correctionBuckets(source, line.shipmentLineId).map((bucket) => ({
-            batchId: bucket.batchId,
-            grade: bucket.grade,
-            pieceWeightGrams: bucket.pieceWeightGrams,
-            pieces: pieceCount(line.bucketPieces?.[String(bucket.pieceWeightGrams)]),
-          }))
-        : undefined;
-    return {
-      originalLineId: source.originalLineId,
-      ...(line.shipmentLineId ? { shipmentLineId: line.shipmentLineId } : {}),
-      packages: totals.packages,
-      weightGrams: totals.weightGrams,
-      ...(buckets ? { buckets } : {}),
-    };
-  });
-}
-
 export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
+  const { message } = App.useApp();
   const modal = useLockedConfirm(),
     mutation = useCorrect(target);
   const [form] = Form.useForm<CorrectionFormValues>();
@@ -121,22 +102,27 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
     draft.change();
   }
   async function submit(values: CorrectionFormValues) {
-    const lines = submitLines(initial, values);
-    const packages = lines.reduce(
-      (sum, line, index) =>
-        sum + line.packages - selectedCorrectionLine(initial.lines[index]!, line.shipmentLineId).effective.packages,
-      0,
-    );
-    const grams = lines.reduce(
-      (sum, line, index) =>
-        sum +
-        line.weightGrams -
-        selectedCorrectionLine(initial.lines[index]!, line.shipmentLineId).effective.weightGrams,
-      0,
-    );
-    const picked = values.effectiveBusinessDate?.format('YYYY-MM-DD');
-    const fallback = defaultDate(initial, values.lines);
-    const original = originalDatesFor(initial, values.lines);
+    // R1-17：validateFields 只返回当前已挂载字段；10,000 桶分页时其它页已填的更正后件数仍保留在表单 store，
+    // 提交前按行合并 store 的完整值，避免未挂载页的原桶被当成 0 提交（丢输入/错置零）。
+    const storeAll = form.getFieldsValue(true) as CorrectionFormValues;
+    const complete: CorrectionFormValues = {
+      ...values,
+      ...storeAll,
+      lines: initial.lines.map((_, index) => ({
+        ...(values.lines?.[index] ?? {}),
+        ...((form.getFieldValue(['lines', index]) as CorrectionLineFormValues | undefined) ?? {}),
+      })),
+    };
+    // R1 F08/R1-11：只把真实变化行（数量/吨数/逐桶件数/仅逐桶重分配）放进请求；未变化行不发送。
+    // 仅改原因或业务日期而没有任何行变化时，不发起空更正/写请求。
+    const { lines, packagesDelta: packages, gramsDelta: grams } = correctionSubmitPlan(initial, complete);
+    if (lines.length === 0) {
+      void message.warning(noChangedLineCopy);
+      return;
+    }
+    const picked = complete.effectiveBusinessDate?.format('YYYY-MM-DD');
+    const fallback = defaultDate(initial, complete.lines);
+    const original = originalDatesFor(initial, complete.lines);
     const unit = pieceWeight ? '件（1 件 = 1 包）' : '包';
     const confirmed = await modal.confirm({
       title: '确认提交数量更正？',
@@ -148,7 +134,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
         await mutation.mutateAsync({
           expectedCorrectionRevision: initial.revision,
           previousCorrectionId: initial.latest?.id ?? null,
-          reason: values.reason,
+          reason: complete.reason,
           // 未改选时不显式传日期，服务端按原确认流水业务日归集（审计 basis=original_journal）。
           ...(picked && picked !== fallback ? { effectiveBusinessDate: picked } : {}),
           lines,
@@ -196,7 +182,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
             title={pieceWeight ? '件重桶按原桶键更正件数' : '包数与吨数独立更正'}
             description={
               pieceWeight
-                ? '件重行按原桶键填写更正后件数（1 件 = 1 包，折吨随件数变化）；按包/吨行仍可独立更正包数与吨数。商品、仓库、往来单位、批次/等级/具体件重与单号不可修改；业务日期可改选，默认原业务日。'
+                ? '件重行按原确认的实际批号、等级与具体件重逐桶填写更正后件数（1 件 = 1 包，折吨随件数变化）；同一件重不同批号或等级分别填写。按包/吨行仍可独立更正包数与吨数。商品、仓库、往来单位、批次/等级/具体件重与单号不可修改；业务日期可改选，默认原业务日。'
                 : '可只改包数，保持吨数不变。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。'
             }
           />

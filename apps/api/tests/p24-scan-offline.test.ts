@@ -625,7 +625,8 @@ test('P24 A28/A29 件重桶：在线只读候选按当前仓库/货主/商品过
       await c.db.all('SELECT * FROM stock_buckets ORDER BY warehouse_code,owner_code,product_id,piece_weight_grams'),
       stockBefore,
     );
-    // A28：行批次/等级不一致的提交被服务端拒绝（422），零库存写入。
+    // A28：R1-03/R1-15 D3 后计划行未指定批次/等级为通配（不再要求等于计划空值）；
+    // 实际库存桶自身不变量仍必须成立——无批号有等级是非法实际身份，服务端 422 BUCKET_SCOPE_MISMATCH，零库存写入。
     const wrongBatch = await web
       .post(`/api/v1/outbound/${order.id}/shipments`)
       .set('Origin', origin)
@@ -637,7 +638,7 @@ test('P24 A28/A29 件重桶：在线只读候选按当前仓库/货主/商品过
             lineId: order.lines[0]!.id,
             actualPackages: 2,
             actualWeightGrams: 605000,
-            buckets: [{ batchId: randomUUID(), grade: null, pieceWeightGrams: 302500, pieces: 2 }],
+            buckets: [{ batchId: null, grade: '优等品', pieceWeightGrams: 302500, pieces: 2 }],
           },
         ],
       })

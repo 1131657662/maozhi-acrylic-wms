@@ -70,7 +70,10 @@ test('B 提交：服务端已成功但响应超时，重试同键仍一单', asy
     await route.fulfill({ response }).catch(() => undefined);
   });
   await page.getByRole('button', { name: '创建待确认入库单', exact: true }).click();
-  await expect(page.getByText('服务响应超时，本次操作未完成', { exact: true }).first()).toBeVisible({ timeout: 35000 });
+  // R1/F25：写请求超时归“结果暂时无法确认”，不再宣称操作未完成/未保存。
+  await expect(page.getByText('操作结果暂时无法确认', { exact: true }).first()).toBeVisible({ timeout: 35000 });
+  await expect(page.getByText('服务响应超时，本次操作未完成', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('未提交成功', { exact: false })).toHaveCount(0);
   expect(await countReceipts(memo)).toBe(1);
   release();
   await page.getByRole('button', { name: '创建待确认入库单', exact: true }).click();
@@ -140,7 +143,8 @@ test('B 提交：确认失败保留中文提示，重试同键且无未处理异
   await page.goto(`/inbound/${item.id}`);
   await page.getByRole('button', { name: '核对并确认入库' }).click();
   await page.getByRole('button', { name: '确认入账', exact: true }).click();
-  await expect(page.locator('.ant-alert').filter({ hasText: '服务暂时不可用，请稍后重试' })).toBeVisible();
+  // R1/F25：写请求 503 且无明确“未执行”保证 → 结果暂时无法确认（不误报未保存）。
+  await expect(page.locator('.ant-alert').filter({ hasText: '操作结果暂时无法确认' })).toBeVisible();
   await expect(page).toHaveURL(`/inbound/${item.id}`);
   await expect(page.getByRole('region', { name: '入库核对区' })).toContainText('0.3025');
   await expect(page.getByRole('button', { name: '确认入账', exact: true })).toBeHidden();

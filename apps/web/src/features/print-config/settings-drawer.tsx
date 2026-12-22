@@ -109,7 +109,6 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
       await client.invalidateQueries({ queryKey: printKeys.settings.queryKey });
     } catch (caught) {
       setError(printErrorText(caught));
-      message.error(printCopy.settings.testFailed);
     } finally {
       setTesting(false);
     }

@@ -115,7 +115,7 @@ export function AliasImportDrawer({
       onSaved();
       onClose();
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 409) {
+      if (caught instanceof ApiError && caught.code === 'PRINT_ALIAS_PREVIEW_EXPIRED') {
         setPreview(null);
         setError(copy.previewExpired);
       } else {

@@ -17,6 +17,7 @@ import { PartyContact, PartySelect } from '../inbound/party-fields';
 import { MasterSelect } from '../master-data/select';
 import { planEditorCopy as text } from './editor-copy';
 import { OutboundVehicleField } from './editor-vehicle';
+import { objectCopy } from './object-copy';
 
 /** P15-C：③ 补充信息折叠区的字段（含自定义字段值），用于「有值/报错自动展开」。 */
 const supplementFields = ['businessDate', 'billType', 'memo', 'customFields'] as const;
@@ -169,7 +170,18 @@ function PlanSupplementFields({ order, submitTick }: { order?: Detail; submitTic
             children: (
               <div className="receipt-supplement-body">
                 <div className="receipt-fields">
-                  {order ? <Snapshot label={text.date} value={order.effectiveBusinessDate} /> : <BusinessDateField compact />}
+                  {order ? (
+                    <Snapshot
+                      label={text.date}
+                      value={
+                        order.effectiveBusinessDate && order.businessDate && order.effectiveBusinessDate !== order.businessDate
+                          ? `${order.effectiveBusinessDate}（${objectCopy.originalDateValue(order.businessDate)}）`
+                          : (order.effectiveBusinessDate ?? order.businessDate)
+                      }
+                    />
+                  ) : (
+                    <BusinessDateField compact />
+                  )}
                   <ProFormSelect
                     name="billType"
                     label={documentExtraCopy.billType}

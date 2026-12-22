@@ -58,6 +58,8 @@ async function document(db: Database, target: CorrectionTarget, input: Correctio
     warehouse: data.warehouseCode,
     owner,
     summary: data.corrections,
+    // R1-F08 修正：pre-016 legacy 确认（无现代发货行归属但已真实入账）标记，供 attribution 区分真正未发货行。
+    legacyOutbound: target.kind === 'outbound' && shipment === undefined,
     state: {
       status: String(raw.status),
       shortClosedPackages: raw.short_closed_packages == null ? null : Number(raw.short_closed_packages),
@@ -73,7 +75,11 @@ export async function prepareCorrection(db: Database, target: CorrectionTarget, 
     'STALE_CORRECTION',
     '原单已被更正，请刷新有效数量后重新核对',
   );
-  const lines = await correctionLines(db, target, { summary: original.summary, input });
+  const lines = await correctionLines(db, target, {
+    summary: original.summary,
+    input,
+    legacyOutbound: original.legacyOutbound,
+  });
   if (!lines.length) throw new AppError('CORRECTION_NO_CHANGE', '包数和吨数均未变化', 422);
   const sign = target.kind === 'inbound' ? 1 : -1;
   if (target.kind === 'inbound') return { ...original, lines, posted: [] };

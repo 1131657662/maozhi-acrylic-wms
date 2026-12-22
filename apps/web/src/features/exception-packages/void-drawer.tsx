@@ -14,7 +14,8 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
   const lock = useSubmitLock();
   const voidPackage = useVoidExceptionPackage();
   const { message } = App.useApp();
-  const conflict = Boolean(voidPackage.error && friendlyError(voidPackage.error).status === 409);
+  const conflict =
+    Boolean(voidPackage.error) && friendlyError(voidPackage.error).code === 'EXCEPTION_PACKAGE_VOIDED';
   async function submit(values: { reason: string }) {
     try {
       await voidPackage.mutateAsync({ id: row.id, input: { reason: values.reason.trim() } });

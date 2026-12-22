@@ -48,7 +48,9 @@ test('053/054 旧库：owner-scoped / legacy 新接口统一 409；既有 legacy
     ]) {
       const response = await web.get(path).set('Origin', origin).expect(409);
       assert.equal(response.body.code, 'SCHEMA_NOT_MIGRATED', path);
-      assert.match(response.body.message, /迁移/);
+      // R1 F25/F26 安全错误合同：统一通用安全文案，不暴露迁移编号/内部细节。
+      assert.equal(response.body.message, '该功能暂未就绪，系统还需完成升级后才能使用，请联系管理员处理', path);
+      assert.doesNotMatch(String(response.body.message), /迁移|055|056/, path);
     }
     console.log('P53_OLDDB owner/legacy_guards=409 legacy_search=' + legacySearch.total);
   } finally {

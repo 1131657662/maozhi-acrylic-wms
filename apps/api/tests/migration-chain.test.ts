@@ -49,6 +49,12 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='066_stocktake_owner' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='067_outbound_line_closure_revisions' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='068_correction_net_zero' AND state='applied'"));
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（fixture('053') 无零差额更正行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（无关闭行/修订证据，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（fixture('053') 无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空表、旧库无 P24 字段）
@@ -68,6 +74,9 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='066_stocktake_owner' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='067_outbound_line_closure_revisions' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='068_correction_net_zero' AND state='applied'"));
     assert.ok(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"));
     assert.deepEqual(await fingerprint(), before);
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));

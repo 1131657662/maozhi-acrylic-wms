@@ -6,7 +6,8 @@ import { remainingTotal } from './policy.ts';
 import { shipmentBasis } from '../corrections/shipment-basis.ts';
 import { effectiveShipment } from '../corrections/effective.ts';
 import { shipmentDisplay } from './display.ts';
-import { correctionBucketLinesReady, p51Ready, p61Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { correctionBucketLinesReady, p51Ready, p52Ready, p61Ready, stockJournalLayersReady } from '../../db/schema-support.ts';
+import { outboundTripBusinessDateSql } from '../inventory/effective-date.ts';
 
 export async function shipmentList(db: Database, id: string) {
   return db.readSnapshot(async (tx) => {
@@ -16,15 +17,18 @@ export async function shipmentList(db: Database, id: string) {
       basis.map((sh) => [sh.shipmentLineId, effectiveShipment(sh, order.corrections?.records ?? [])]),
     );
     const tripReady = await p51Ready(tx);
+    const tripDatesReady = tripReady && (await p52Ready(tx));
     const containerReady = tripReady && (await p61Ready(tx));
     const containerTypeReady = containerReady && Boolean(await tx.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"));
     const headers = await tx.all(
       tripReady
         ? `SELECT s.*,t.trip_no AS trip_no,t.status AS trip_status,
             ${containerReady ? 't.container_no' : 'NULL'} AS trip_container_no,
-            ${containerTypeReady ? 't.container_type' : 'NULL'} AS trip_container_type FROM outbound_shipments s
+            ${containerTypeReady ? 't.container_type' : 'NULL'} AS trip_container_type,
+            ${tripDatesReady ? `COALESCE(${outboundTripBusinessDateSql('t')},s.business_date)` : 'COALESCE(t.business_date,s.business_date)'} AS effective_business_date
+            FROM outbound_shipments s
            LEFT JOIN outbound_trips t ON t.id=s.trip_id WHERE s.order_id=? ORDER BY s.seq`
-        : 'SELECT *,NULL AS trip_container_no,NULL AS trip_container_type FROM outbound_shipments WHERE order_id=? ORDER BY seq',
+        : 'SELECT s.*,NULL AS trip_container_no,NULL AS trip_container_type,s.business_date AS effective_business_date FROM outbound_shipments s WHERE s.order_id=? ORDER BY s.seq',
       [id],
     );
     const lines = await tx.all(
@@ -125,6 +129,21 @@ export async function shipmentList(db: Database, id: string) {
       'SELECT short_closed_at,short_close_reason,short_closed_packages,short_closed_grams FROM outbound_orders WHERE id=?',
       [id],
     );
+    // R1-F05：单头 short_closed_packages/grams 保留为首次短关的原始记录（不随后续更正覆盖）；
+    // 当前有效短关量由短关关闭行（plan_change_id IS NULL）有效值汇总得出；旧库（未 053）沿用单头原值。
+    const originalShort = {
+      packages: Number(closed?.short_closed_packages ?? 0),
+      weightGrams: Number(closed?.short_closed_grams ?? 0),
+    };
+    let effectiveShort = originalShort;
+    if (closed?.short_closed_at && tripReady) {
+      const sums = await tx.get(
+        `SELECT COALESCE(SUM(cancelled_packages),0) AS packages,COALESCE(SUM(cancelled_weight_grams),0) AS weightGrams
+         FROM outbound_line_closures WHERE order_id=? AND plan_change_id IS NULL`,
+        [id],
+      );
+      effectiveShort = { packages: Number(sums?.packages ?? 0), weightGrams: Number(sums?.weightGrams ?? 0) };
+    }
     const complete = await tx.get(
       `SELECT created_at FROM operation_log WHERE target_id=? AND (action='outbound.complete' OR
         (action IN ('outbound.confirm','outbound.correction') AND JSON_VALID(after_json)
@@ -153,6 +172,7 @@ export async function shipmentList(db: Database, id: string) {
  containerType: row.trip_container_type === 'large' || row.trip_container_type === 'small' ? row.trip_container_type : null,
         shippedAt: isoDate(row.shipped_at),
         businessDate: row.business_date,
+        effectiveBusinessDate: String(row.effective_business_date ?? row.business_date),
         operator: row.operator,
         packages: lines
           .filter((line) => line.shipment_id === row.id)
@@ -203,8 +223,10 @@ export async function shipmentList(db: Database, id: string) {
         ? {
             at: isoDate(closed.short_closed_at),
             reason: closed.short_close_reason,
-            packages: Number(closed.short_closed_packages),
-            weightGrams: Number(closed.short_closed_grams),
+            packages: effectiveShort.packages,
+            weightGrams: effectiveShort.weightGrams,
+            originalPackages: originalShort.packages,
+            originalWeightGrams: originalShort.weightGrams,
           }
         : null,
     });

@@ -1,4 +1,5 @@
 import type { DocumentKind, NumberingRule } from '@wms/contracts';
+import { friendlyError, presentationFor } from '../../api/errors';
 
 /** 单据编号规则纯函数（P23-17，可单测）。 */
 
@@ -46,4 +47,25 @@ export function numberingDateKey(rules: readonly NumberingRule[]): string | null
   if (!rules.length) return null;
   const first = rules[0]!.dateKey;
   return rules.every((rule) => rule.dateKey === first) ? first : null;
+}
+
+/**
+ * R1/F25·F26：只有稳定业务码明确表示“无权限”时才展示无权限结果页，
+ * 不再按 HTTP 403 或服务端原文猜测；标题与原因来自全站统一呈现。
+ */
+export const NUMBERING_FORBIDDEN_CODES = [
+  'FORBIDDEN',
+  'ROLE_NOT_ALLOWED',
+  'ACCOUNT_DISABLED',
+  'ORIGIN_NOT_ALLOWED',
+  'CLIENT_NOT_ALLOWED',
+  'PRINT_JOB_FORBIDDEN',
+] as const;
+
+export function numberingForbiddenView(error: unknown): { title: string; reason: string } | null {
+  if (error == null) return null;
+  const info = friendlyError(error);
+  if (!(NUMBERING_FORBIDDEN_CODES as readonly string[]).includes(info.code)) return null;
+  const view = presentationFor(info);
+  return { title: view.title, reason: view.reason };
 }

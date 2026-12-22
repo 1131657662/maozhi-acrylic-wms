@@ -24,7 +24,7 @@ import {
   type SwitchEvidence,
 } from './shared.ts';
 import { requireSwitchReady } from './cells.ts';
-import { assertAggregateCellsOpen } from '../../cycle-count/guard.ts';
+import { assertAggregateCellsOpen, assertBucketCellsOpen } from '../../cycle-count/guard.ts';
 
 interface ShadowRow extends Row {
   batch_id: string | null;
@@ -151,6 +151,19 @@ export async function promoteRun(
       await abortedForStale(tx, run.id, payload.reason, mismatch, actor, beforeEvidence);
       return { stale: true, blockers: mismatch };
     }
+    // R1-F04：同一全局写锁事务内、任何库存/流水写入之前，对每个目标实桶完整桶键校验循环盘点暂停（含 NULL 批次/等级归一）。
+    // 命中 409 CYCLE_COUNT_CELL_PAUSED：整笔事务回滚、run 保持 shadow（不置 aborted，盘点解除后可重试提升）。
+    await assertBucketCellsOpen(
+      tx,
+      run.warehouseCode,
+      rows.map((item) => ({
+        ownerCode: run.ownerCode,
+        productCode,
+        batchId: item.batch_id,
+        grade: item.grade,
+        pieceWeightGrams: Number(item.piece_weight_grams),
+      })),
+    );
     // 提升前冻结证据：影子行会被转正/置 0，审计必须保留原键与件数。
     const before = beforeEvidence;
     const operation = await createOperation(tx, 'stock.bucket_switch', run.id, payload.reason, actor);

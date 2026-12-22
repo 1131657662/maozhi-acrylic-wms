@@ -19,6 +19,7 @@ import { p51Copy } from './p5-1/copy';
 import type { TripHint } from './p5-1/list-hints';
 import type { ListState } from '../../components/BusinessList/use-list-state';
 import { OutboundTripSummary } from './trip-summary';
+import { BusinessDateValue } from './business-date';
 
 type PackageField = 'plannedPackages' | 'actualPackages' | 'remainingPackages';
 type WeightField = 'plannedWeightGrams' | 'actualWeightGrams' | 'remainingWeightGrams';
@@ -133,7 +134,13 @@ export const outboundColumns = (
     title: dateText.title,
     dataIndex: 'effectiveBusinessDate',
     width: DATE_CORRECTION_UI.dateWidth,
-    render: (_, row) => row.effectiveBusinessDate ?? dateText.unknown,
+    render: (_, row) => (
+      <BusinessDateValue
+        effective={row.effectiveBusinessDate}
+        original={row.businessDate}
+        testId={`outbound-row-date-${row.id}`}
+      />
+    ),
   },
   {
     title: documentExtraCopy.billType,
