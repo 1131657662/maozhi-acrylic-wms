@@ -23,6 +23,7 @@ const read = (rel) => fs.readFileSync(path.join(MINIAPP_DIR, rel), 'utf8');
 const WXML = read('pages/stock/index.wxml');
 const WXSS = read('pages/stock/index.wxss');
 const STOCK_JS = read('pages/stock/index.js');
+const APP_WXSS = read('app.wxss');
 const APP_JSON = read('app.json');
 const STOCK_JSON = JSON.parse(read('pages/stock/index.json'));
 const FIXTURE = require('./fixtures/stock-visual-real-snapshot.json');
@@ -277,8 +278,14 @@ test('WXSS 子视图段：位于 v2 段之后、全部 .stock-subviews/.label-sh
   expectIn('.stock-subviews .unknown-text', ['color: var(--color-warning);']);
 
   // 条码资料
-  expectIn('.stock-subviews .catalog-intro', ['margin: 0;', 'background: transparent;', 'border: 0;', 'box-shadow: none;']);
-  expectIn('.stock-subviews .catalog-card', ['margin-bottom: var(--space-3);', 'padding: var(--space-4) var(--space-6);']);
+  expectIn('.stock-subviews .catalog-intro', [
+    'margin: 0;',
+    'padding: var(--space-3) var(--space-page) var(--space-2);',
+    'background: transparent;',
+    'border: 0;',
+    'box-shadow: none;',
+  ]);
+  expectIn('.stock-subviews .catalog-card', ['margin-bottom: var(--space-3);', 'padding: var(--space-3) var(--space-6);']);
   expectIn('.stock-subviews .catalog-search-btn', ['min-width: 54px;', 'min-height: var(--control-height);']);
   expectIn('.stock-subviews .picker-row', ['background: var(--color-bg);', 'border: 0;', 'min-height: var(--touch-target);']);
   expectIn('.stock-subviews .picker-value', ['white-space: normal;', 'overflow: visible;', 'overflow-wrap: anywhere;']);
@@ -289,12 +296,92 @@ test('WXSS 子视图段：位于 v2 段之后、全部 .stock-subviews/.label-sh
   expectIn('.stock-subviews .catalog-result .chip', ['height: 20px;', 'font-size: var(--font-small);', 'font-weight: var(--weight-semibold);']);
 
   // 弹层独立类（两态一致；不触碰 PA-01 属性）
-  expectIn('.label-sheet-v2', ['background: var(--color-surface);', 'padding: var(--space-8) var(--space-card-inner)']);
+  expectIn('.label-sheet-v2', [
+    'background: var(--color-surface);',
+    'padding: var(--space-8) var(--space-card-inner);',
+    'padding-bottom: calc(var(--space-8) + constant(safe-area-inset-bottom));',
+    'padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));',
+  ]);
   expectIn('.label-sheet-v2 .popup-title', ['font-size: var(--font-subtitle);', 'font-weight: var(--weight-bold);']);
   expectIn('.label-sheet-v2 .sheet-field .van-field', ['min-height: var(--control-height);', 'background: var(--color-bg);']);
   expectIn('.label-sheet-v2 .sheet-actions', ['display: flex;', 'gap: var(--space-5);', 'margin-top: var(--space-7);']);
   expectIn('.label-sheet-v2 .sheet-actions .btn-grow', ['flex: 1 1 0;', 'min-width: 0;']);
   assert.equal(/overflow\s*:\s*hidden/.test(body('.label-sheet-v2 .sheet-actions .btn-grow')), false);
+});
+
+test('WXSS 条码资料 320 首屏预算：仅 catalog 间距 token 内收紧 14px（452→预期 438≤440≤446），不缩字号/不隐藏/不改宽高', () => {
+  // t4 真实 DevTools（00620083，320×568）：.catalog-submit-btn top408 / bottom452 / windowHeight446（超 6px）。
+  // 修复仅将 catalog 子视图三处 padding/margin 按既有 token 收紧（320/390 通用，不改 @media）：
+  // - catalog-intro 上下 padding：8→6（--space-4→--space-3，-2）与 6→4（--space-3→--space-2，-2）=-4；
+  // - catalog-card（货主卡 + 完整条码卡共 2 张）上下 padding：8→6（-2×2 边×2 卡）=-8；
+  // - catalog-submit-row margin-top：6→4（--space-3→--space-2）=-2；
+  // 合计 -14px：预期 bottom 452-14=438（≤440 目标，距 446 有 8px 余量；实测由 integrator 重新在 DevTools 记录，不在本测试自签）。
+  const subIdx = WXSS.indexOf(SUBVIEWS_MARKER);
+  assert.ok(subIdx > 0);
+  const rules = parseFlatRules(WXSS.slice(subIdx));
+  const bySelector = new Map(rules.map((rule) => [rule.selector, rule.body]));
+  const ruleBody = (selector) => {
+    const value = bySelector.get(normalizeWhitespace(selector));
+    assert.ok(value, `缺少规则：${selector}`);
+    return value;
+  };
+  const intro = ruleBody('.stock-subviews .catalog-intro');
+  const card = ruleBody('.stock-subviews .catalog-card');
+  const submitRow = ruleBody('.stock-subviews .catalog-submit-row');
+  assert.ok(intro.includes('padding: var(--space-3) var(--space-page) var(--space-2);'), 'catalog-intro 上下 padding 必须收紧为 6/4（保持左右 14）');
+  assert.ok(card.includes('padding: var(--space-3) var(--space-6);'), 'catalog-card 上下 padding 必须收紧为 6（保持左右 12）');
+  assert.ok(card.includes('margin-bottom: var(--space-3);'), 'catalog-card 间距保持既有 6，不再额外压缩');
+  assert.ok(submitRow.includes('margin-top: var(--space-2);'), 'catalog-submit-row 上边距必须收紧为 4');
+  assert.ok(APP_WXSS.includes('--space-2: 4px;') && APP_WXSS.includes('--space-3: 6px;'), '收紧依赖既有 space token（4/6）');
+  // 收紧只能来自 padding/margin：不得在这些规则中改字号/隐藏/裁切/按钮尺寸，也不改按钮本体。
+  [intro, card, submitRow].forEach((rule) => {
+    assert.equal(/font-size|font-weight|line-height|overflow\s*:|visibility\s*:|opacity\s*:/.test(rule), false, `间距收紧规则不得夹带字号/隐藏/裁切：${rule}`);
+    assert.equal(/display\s*:\s*none/.test(rule), false);
+    assert.equal(/margin-(top|bottom)\s*:\s*-/.test(rule), false, '不得用负 margin 规避');
+  });
+  assert.ok(ruleBody('.stock-subviews .catalog-submit-btn').includes('width: 100%;'));
+  assert.ok(ruleBody('.stock-subviews .catalog-submit-btn').includes('display: block;'));
+  assert.equal(/width\s*:|height\s*:|min-height\s*:/.test(submitRow), false, 'submit-row 不得改按钮宽度/高度');
+  // 静态预算自检（非实测）：观测 452 减去规则收紧量须 ≤440、≤446。
+  const trimIntro = (8 - 6) + (6 - 4);
+  const trimCards = 2 * ((8 - 6) * 2);
+  const trimSubmitRow = 6 - 4;
+  const totalTrim = trimIntro + trimCards + trimSubmitRow;
+  const expectedBottom = 452 - totalTrim;
+  assert.equal(totalTrim, 14);
+  assert.equal(expectedBottom, 438);
+  assert.ok(expectedBottom <= 440 && expectedBottom <= 446, `预期 catalog-submit-btn bottom=${expectedBottom} 须 ≤440（硬上限 446）`);
+});
+
+test('WXSS 标签弹层安全区：主 padding 为两值 shorthand 不含 constant/env；底部安全区独立分行覆盖（防 390/320 丢左右/上内边距贴边）', () => {
+  // integrator 发现（00620083 真实模拟器 SDK3.18.2）：原
+  // padding: var(--space-8) var(--space-card-inner) calc(... + constant(safe-area-inset-bottom));
+  // 因三值 shorthand 内含 constant() 被整条丢弃，仅剩 padding-bottom: env(...) → left/right/top=0、按钮贴边（190/155×44）。
+  // 修复：先两值 padding（top/bottom 16、left/right 13），再用两条独立 padding-bottom 覆盖安全区。
+  const subIdx = WXSS.indexOf(SUBVIEWS_MARKER);
+  assert.ok(subIdx > 0);
+  const rules = parseFlatRules(WXSS.slice(subIdx));
+  const ruleMap = new Map(rules.map((rule) => [rule.selector, rule.body]));
+  const sheet = ruleMap.get('.label-sheet-v2');
+  assert.ok(sheet, '缺少 .label-sheet-v2 规则');
+  assert.ok(sheet.includes('padding: var(--space-8) var(--space-card-inner);'), '主 padding 必须为两值 shorthand（top/bottom 16、left/right 13）');
+  assert.ok(sheet.includes('padding-bottom: calc(var(--space-8) + constant(safe-area-inset-bottom));'), 'constant 安全区必须独立 padding-bottom 分行');
+  assert.ok(sheet.includes('padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));'), 'env 安全区必须独立 padding-bottom 分行（最后一条）');
+  const mainPaddingDecl = /(?:^|;)\s*padding\s*:\s*([^;]+);/.exec(sheet);
+  assert.ok(mainPaddingDecl, '缺少主 padding 声明');
+  assert.equal(/constant\s*\(|env\s*\(|calc\s*\(/.test(mainPaddingDecl[1]), false, '主 padding shorthand 不得含 constant/env/calc（避免整条声明被模拟器丢弃）');
+  assert.equal(sheet.includes('constant(safe-area-inset-bottom)'), true);
+  assert.equal(sheet.includes('env(safe-area-inset-bottom)'), true);
+  assert.ok(APP_WXSS.includes('--space-card-inner: 13px;'), '左右内边距 token 必须保持 13px');
+  assert.ok(APP_WXSS.includes('--space-5: 10px;'), '按钮行 gap token 必须保持 10px');
+  // PA-01 结构/尺寸规则原样保留；静态预算（非实测，DevTools 由 integrator 重测）：
+  // 390：(390 - 2×13 - 10) / 2 = 177；320：(320 - 2×13 - 10) / 2 = 142。
+  const actions = ruleMap.get('.label-sheet-v2 .sheet-actions');
+  assert.ok(actions && actions.includes('display: flex;') && actions.includes('gap: var(--space-5);'));
+  const grow = ruleMap.get('.label-sheet-v2 .sheet-actions .btn-grow');
+  assert.ok(grow && grow.includes('flex: 1 1 0;') && grow.includes('min-width: 0;'));
+  assert.equal((390 - 2 * 13 - 10) / 2, 177);
+  assert.equal((320 - 2 * 13 - 10) / 2, 142);
 });
 
 test('WXML 明细：账头双列只读切片、查件重两字段并排、层卡徽标/台账行、关键名不截断、脚注常显+只读说明', () => {

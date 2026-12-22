@@ -2289,7 +2289,7 @@
 /* —— 条码资料 —— */
 .stock-subviews .catalog-intro {
   margin: 0;
-  padding: var(--space-4) var(--space-page) var(--space-3);
+  padding: var(--space-3) var(--space-page) var(--space-2);
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -2309,7 +2309,7 @@
 }
 .stock-subviews .catalog-card {
   margin-bottom: var(--space-3);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-6);
 }
 .stock-subviews .catalog-card .card-title {
   margin-bottom: var(--space-3);
@@ -2412,7 +2412,7 @@
 }
 .stock-subviews .catalog-submit-row {
   display: block;
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 .stock-subviews .catalog-submit-btn {
   display: block;
@@ -2487,7 +2487,8 @@
 .label-sheet-v2 {
   box-sizing: border-box;
   background: var(--color-surface);
-  padding: var(--space-8) var(--space-card-inner) calc(var(--space-8) + constant(safe-area-inset-bottom));
+  padding: var(--space-8) var(--space-card-inner);
+  padding-bottom: calc(var(--space-8) + constant(safe-area-inset-bottom));
   padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
 }
 .label-sheet-v2 .row-between {
