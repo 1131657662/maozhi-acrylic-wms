@@ -1,6 +1,8 @@
 # R2 全站布局、列表体验与业务文案验收记录（R2_ACCEPTANCE）
 
-> 状态：**R2-W0 规格/决策/验收门禁完成（2026-12-22，docs-only）。** 用户 2026-12-22 已确认 R2《本批理解》（`.local/review-rectification/25-R2-BATCH-UNDERSTANDING.md`），R2 分支 `codex/review-rectification-r2` / worktree `.local/r2-review-rectification-work` 从 master **`6c74d988`**（R1 本地合并）创建。**W0 只写 docs 与 `.local` 证据，未改产品/正式测试/迁移，未跑完整 test/E2E/L3，未 merge/push/预览/业务库迁移/发布；W1A/W1B/W2/W3 及后续验证/评审/收口均未开始，本记录不关闭任何发现、不写实现通过。**
+> 状态：**R2 最终收口见 §10（2026-12-22，t28 docs-only；代码候选 `0bcdf8ce`；完整 L3 未执行）。** 以下 §1–§9 为 W0/W3 中间历史记录，保留不改写。
+>
+> W0 状态：**R2-W0 规格/决策/验收门禁完成（2026-12-22，docs-only）。** 用户 2026-12-22 已确认 R2《本批理解》（`.local/review-rectification/25-R2-BATCH-UNDERSTANDING.md`），R2 分支 `codex/review-rectification-r2` / worktree `.local/r2-review-rectification-work` 从 master **`6c74d988`**（R1 本地合并）创建。**W0 只写 docs 与 `.local` 证据，未改产品/正式测试/迁移，未跑完整 test/E2E/L3，未 merge/push/预览/业务库迁移/发布；W1A/W1B/W2/W3 及后续验证/评审/收口均未开始，本记录不关闭任何发现、不写实现通过。**
 >
 > 决策依据：`DECISION_LOG` R2-01…R2-13；布局：`DESKTOP_LAYOUT_SPEC.md`；文案：`R2_COPY_GOVERNANCE.md`；相关规格 R2 生效补充：`VISUAL_SPEC`、`WEB_UX_SPEC`、`UX_STANDARDS`、`REPORTS_PAGE_SPEC`、`LIST_DEFAULT_VIEW_SPEC`、`UI_CONSISTENCY_ACCEPTANCE`（范围注记）。R1 验收见 `R1_ACCEPTANCE.md`（不重开、不改写；R1 已关闭修复不回退）。
 
@@ -96,7 +98,37 @@
 > 本节只登记 W3 文案实现与工具收口事实；**独立 verifier、文案/设计审计、最终评审与完整 L3 尚未进行**，不写成验收通过。W0 基线/范围文字保留为历史。
 
 - **产品实现**：W3 各 lane 已落盘（t9 `b2c4dd22`、t13 `1ab8eb71`、t12 `28262a00`、t11 `e19b0583`+`b0a9c8ae`、t14 `34a0c7c5`、t10 `ae43955e`、t16 `f1c44c8b`、t17 `2436daad`、t19 `94ca581f`、t18 `30678bc7`、t20 `ab017570`、t21 `ec83e3c3`、t22 `7fa653fc`、t24 `34707364`、t25 `5f190e79`、t23 `4f8d2d08`）；t15 提交位于其后，最终 SHA 由回传登记。
-- **文案门禁（t15 自检，最终 HEAD `4f8d2d08` + t15 工作树）**：`check:copy -- --strict` exit0（Web 940；禁用词 0；业务豁免 25；存量豁免 0；待清理白名单 0）；`check:copy:full` exit0（Web 940 + 契约 100 + API 626 = 1666 文件；禁用词 0；业务 25；存量 0；待清理 0；排除 53 = 44 OpenAPI 开发者文档 + 9 纯内部 db 迁移/启动/回退/样本文件，`product-eligibility.ts` 不排除）。allowlist 仅保留 3 条合法 business phrase（字段配置/自定义字段/数据与字段说明）+ 2 条 business file（2 个 custom-fields copy.ts 的“字段”）；`待接入积木报表` 已随 t19 删除未用属性并移除 phrase；6 条 legacy 与 stale 2 清零；无新增技术豁免。详见 `R2_COPY_GOVERNANCE.md` §13 与 `.local/evidence/review-rectification/r2/copy/allowlist-diff.md`。
+- **文案门禁（t15 自检，最终 HEAD `4f8d2d08` + t15 工作树）**：`check:copy -- --strict` exit0（Web 940；禁用词 0；业务豁免 25；存量豁免 0；待清理白名单 0）；`check:copy:full` exit0（Web 940 + 契约 100 + API 626 = 1666 文件；禁用词 0；业务 25；存量 0；待清理 0；排除 53 = 44 OpenAPI 开发者文档 + 8 纯内部 db 迁移/启动/回退/样本文件 + 1 内部迁移回退守卫（`billing-migration.ts`，HTTP `requireBilling` 仅委托 contracts），`product-eligibility.ts` 不排除；t31 修正分类、t32/t27 复核）。allowlist 仅保留 3 条合法 business phrase（字段配置/自定义字段/数据与字段说明）+ 2 条 business file（2 个 custom-fields copy.ts 的“字段”）；`待接入积木报表` 已随 t19 删除未用属性并移除 phrase；6 条 legacy 与 stale 2 清零；无新增技术豁免。详见 `R2_COPY_GOVERNANCE.md` §13 与 `.local/evidence/review-rectification/r2/copy/allowlist-diff.md`。
 - **旧断言/回读**：旧文案断言仅在 `apps/web/tests/`、`apps/api/tests/`、`tests/e2e/` 同步；保留 code/status/data/outcome/零写入/数字/合计/确认边界，不删/不放宽/不 retry/sleep；未改业务逻辑/契约/迁移/权限。定向 API/Web 单测与导出/打印/模板/CSV/Excel 回读结果见 `.local/evidence/review-rectification/r2/copy/`（`w3-tooling-*-final*.log`、`readback-summary.md`）；`check:preflight`、`build` exit0。E2E 定向修改已静态同步，实际受影响 E2E/L1 由独立 verifier 复核；未跑完整 L3/E2E/merge/push/预览/业务库迁移。
-- **台账**：`review-377.csv` 377 行全部有处置/理由；采纳 311、改写 32、合并 8、不适用（R1 已整改）26；状态 351 已实现-待验证/待回填 + 26 不适用/待回归，未决 0。`new-candidates.csv` 28 条已实现-待验证/待回填，未决 0。`b9-17.csv` 17 条由 t14 实施并保留证据。详见 `.local/evidence/review-rectification/r2/copy/README.md`、`review-377.csv`、`new-candidates.csv` 与各 lane REPORT。
+- **台账**：`review-377.csv` 377 行全部有处置/理由；采纳 311、改写 32、合并 8、不适用（R1 已整改）26；状态 351 已验证-已审计（t32 独立验证/t27 独立评审 PASS；带 low 残余与未实测边界）+ 26 不适用/待回归，未决 0。`new-candidates.csv` 28 条已验证-已审计（R2-N-013 处置已回填为改写），未决 0。`b9-17.csv` 17 条已验证-已审计。详见 `.local/evidence/review-rectification/r2/copy/README.md`、`review-377.csv`、`new-candidates.csv` 与各 lane REPORT。
 - **尚未关闭/后续门禁**：独立 verifier（L0 + build + 定向 API/Web + 受影响 E2E/L1 + 回读/版面量测）、非实现者文案/设计审计、最终评审、完整 L3（需用户批准）与合并/push/预览/业务库迁移均未执行；2560×1440、真实 125%、headed 原生与长表头/说明版面量测仍按 W0 边界；不得把本节自检写成 W3 验收通过或可合并。
+
+## 10. R2 最终收口（2026-12-22，t28 docs-only；基于代码候选 `0bcdf8ce`）
+
+> 状态：**R2 实现、W1A/W1B/W2/W3 定向验证、非实现者设计/文案审计、最终集成复评与独立评审均已完成（带 low 残余与未实测边界）**。本节覆盖 §3 的 W0 待验证状态与 §9 的 t15 中间状态；历史章节保留为审计轨迹。**R2 完整 L3 未执行（需用户另行明确批准）；未 merge/push/预览/业务库迁移/发布，不写整体生产验收或可合并。**
+>
+> 绑定：代码候选（含 t29/t31 最终代码与测试）`0bcdf8ce2dc0fbac2de167caff0352763d352f2d`；t28 docs-only 提交紧随其后，最终含 docs HEAD 由提交回传/台账登记。分支 `codex/review-rectification-r2`；工作区干净；`git diff --check` exit0。依据：`DECISION_LOG` R2-01…R2-17（含 2026-12-22 用户确认《本批理解》与 F03 方案 A 决定）、`R2_COPY_GOVERNANCE` §14、`DESKTOP_LAYOUT_SPEC` §9、`WEB_UX_SPEC` 修订记录、`r2-stage-review-r2.md`（t30）、`r2-stage-verify.md`（t7）、`r2-w3-verify.md`/`r2-w3-reverify.md`（t26/t32）、`r2-w3-review.md`/`r2-copy-audit.md`/`r2-final-review.md`（t27）、`.local/evidence/review-rectification/r2/`。
+
+### 10.1 逐项最终状态
+
+| 项 | 最终状态 | 证据与边界 |
+|---|---|---|
+| W0 规格/决策/验收/文案治理 | **完成**（f80570f6 + 5b02032e；docs-only） | R2-01…R2-13；377+B9 17+新候选台账；“无外部复审”的用户授权已记录。 |
+| W1A / t2 U-10 V01–V03 + F19/F23 协同 | **实现并验证通过（边界内）**；f01/f02/f03 后续修复见下 | 31576393 动态可用高度/整行取整/短列表不假填；t7：108/108 定向单测/API、headed 1920×945@100% + 兼容 1440×960/1280×800；V01/V02 原缺陷不再复现，V03 短表自然收拢；旧 480 固定高度由 R2-03 取代（历史保留）。 |
+| t6 窄屏默认折叠（W1A-narrow） | **完成**（28425091） | ≤1280 默认 64px rail（不写用户偏好），显式偏好优先/跨断点保持；t6 F23 交互验证通过；t29/t32 最终默认 1168 下 resize 2/2 + lifecycle 2/2，longTasks=[]。 |
+| t29 F01/F02/F03（t8 阶段评审发现） | **F01/F02/F03 已关闭**（601540f7；t30 pass、t32 独立复核、t27 最终复评） | F01 库龄列 168px/“不可归龄 X 吨”三档 7/7 完整可读；F02 整行取整/无残行（stock-query 7/7、summary/turnover 9/9/5、aging 7/8/4，partial=false）；F03 用户 2026-12-22 选择方案 A 轻量预览：拖动中仅参考线/表头目标宽度预览，pointerup 一次提交，取消/失捕捉清理，键盘直接提交；最终 DOM/宽度/固定列/保存/偏好/50ms 阈值不变；官方 1280 默认态不显式展开而 2/2 pass。 |
+| W1B / t3 F13/F14/F15/R05 | **完成并独立验证通过**（f3d7d5ac；t7） | F13 追加单号搜索保留来源条件；F14 参数定义统一/10 接入列表单测+六类浏览器复现；F15 保留有效 pageSize 回第1页；R05 修复前 matched_lines→422、修复后 document_summary→202；F23 审计结果列 1440/1280 完整可见（t7）。 |
+| F19 无位移/焦点/批量栏 | **通过（范围/环境内）** | t7 headed 各列表 0→1→0 首行 y 稳定 24/24、焦点/状态播报/批量栏保持；旧 AF-P22-6 由 R2-04 取代；证据见 t7/t26 与 W1A 报告。 |
+| F23 可读性/窄屏关键列 | **通过（范围/环境内）**；不宣称 2560/125% | W1A/W1B + t6 + t29：1920×945、1440×960、1280×800 三档关键列可读；≤1280 默认折叠/显式展开兼容；表内横滚允许、不降字号/不隐藏列；全站抽查报表容量满足。 |
+| W2 / t4 F20/F21/F22 | **实现并独立验证通过（带 F22 low 残余）**（d4365610；t7） | F20 基线 v3 纯 JSON、无迁移（仍 134 文件/67 组/最高 068）；v1/v2 保留解析并标未核验+整表指纹兜底；F21 单家/混合/0 家逐户结果、仅成功可跳转；F22 明确拒绝可改重试、未知保留原键/正文；**F22 未知结果原键/正文仅组件内存 ref、刷新/外部导航丢失（F05 open low）**。 |
+| W3 文案 F24/F28/F29/F30 + 工具/扫描 | **实现、独立验证与独立评审通过（带 low 残余/边界）**；代码链 b2c4dd22…b33f4740 + t31 0bcdf8ce | t9–t25 全链 + t15 b33f4740；377 行处置采纳311/改写32/合并8/不适用26（未决0）；B9 17（采纳/改写 13/4）；新候选 28（改写27+边界保留1，R2-N-013 处置已回填改写）；strict exit0（Web 940；禁用0/业务25/存量0/待清理0）；full exit0（Web940+契约100+API626=1666 文件；0/25/0/0；排除 **53=44 OpenAPI + 8 纯内部 + 1 billing-migration 内部迁移回退守卫**），allowlist 仅 3 business phrase+2 business file、无 legacy/stale/技术豁免、`待接入积木报表` 已删。t26 首轮 F-W3-01/02/03 → t31 修复 → t32 代表组 38/38、copy 23/23、t27 最终复评 PASS。 |
+| U-10 主环境/兼容/参考边界 | **主环境真实 headed 1920×1080@100%（内容区1920×945/DPR1）与兼容 headed 1440×960/1280×800 已实测** | 2560×1271/1305/1920×911/1536×695 等为 headless 参考视口，不冒充主场景；**2560×1440 原生与真实系统 125% 未实测**，不改用户系统缩放/不以 DPR/CSS zoom 模拟；不写“U-10 全部完成”。 |
+
+### 10.2 最终残余/未实测（不得写成通过）
+
+- **R2-T27-L01（open low）**：库存库龄报表 empty 提示“也不补 0。；仅…”双标点；语义不影响，留待后续文案小修。
+- **R2-T27-L02（open low，O-9 边界）**：`docs/references/print-templates/` 16 个只读参考 JSON 仍有旧技术词（`快照`24 次、`数据合同`29 次等；t14 45 行含 README/manifest）；非运行时加载、O-9 不改资产/指纹，full 仅扫 TS/TSX，不宣称模板 JSON 清零；未来对外使用需另批 B9 资产更新/重发布。
+- **F04（open low）**：reports-details 满数据截图/长文本/筛选折行独立 headed 证据仍缺（t26/t32 为加载骨架），未补拍；不写满数据详情视觉通过。
+- **F05（open low）**：F22 未知结果请求身份/正文仅内存 ref，刷新/外部导航/弹窗锁闭会丢；未修，保持风险记录。
+- **R2-T27-L03（收口动作）**：t15 旧排除口径/台账中间状态已由 t28 回填：排除分类为 44+8+1；review-377 351 行、b9-17 17 行、new-candidates 28 行状态均为已验证-已审计（带 low 边界）；历史行保留。
+- **环境/验证边界**：原生 2560×1440、真实 125% 未实测；满数据打印/计费、count-variance 满数据、reports-details 满数据截图未验；B9-0/U-09/实体套打未验；隔离快照 UMI 冷编译 E2E 首跑失败不作最终结论（t32 在最终快照隔离验证通过）；FL-09/FL-20 保持 **OPEN**（R1 既有，未关闭/不放宽/不继承 R2 例外）；完整 **npm run test / npm run test:e2e / L3 未执行**，merge/push/预览/业务库迁移/发布未执行。

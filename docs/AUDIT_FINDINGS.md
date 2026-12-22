@@ -820,3 +820,23 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 - L3 R1（`2a34b4f1`）未通过（测试夹具/共享状态）；L3 R2（`695e7a04`）未通过但仅剩 **FL-09 既有 OPEN**（`list-ux-a-resize` inbound longtask 53ms>50ms；隔离 1/4 通过）；完整单测 1204/1204、目录 38/38、主 749/750；无新增 FL。
 - 用户 2026-12-19 明确指示合并、推送、重建预览：`--no-ff` 合并 master **`02cf8092`** 并 push；预览重建到 master 当前 HEAD（`maozhi_preview_ee33f6c8441a55c0`，迁移 062 已应用）。**FL-09 保持 OPEN、不关闭、不写全绿、例外仅本批；L3 未判定通过；不合并后续批次。**
 - 残余：R-01 low/AD-03/04/05；设备现场未验；PDA 离线选桶页不做；真实样本单位/A 列/136 组对照/目录货主待确认。B9 打印独立任务未纳入 P24。
+
+## R2 全站布局/列表体验/恢复与全站文案（2026-12-22，t28 最终收口；代码候选 `0bcdf8ce`，append-only）
+
+> 本节回写 R2 最终状态；历史发现/旧 accepted deviation 保留，不覆盖 R1 历史。完整 L3 未执行，未 merge/push/预览/迁移/发布；FL-09/FL-20 保持 OPEN。
+
+| Finding/残余 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| R2-T8-F01 / G-01（库龄“不可归龄+吨数”截断） | medium/principle gap → **closed** | t29 `601540f7` 源码（库龄列 168px、ellipsis:false、正常换行）；t30 复评 pass；t32 最终 headed 三档 12 状态/截图：7/7 行完整可读；t27 最终复评确认。 |
+| R2-T8-F02 / G-02（report/stock 末行裁切、未整行取整） | medium/principle gap → **closed** | t29 contentInset + ceil；t32 三档 stock-query planned=full=7、summary/turnover 9/9/5、aging 7/8/4、partial=false；t30/t27 复核关闭。 |
+| R2-T8-F03（1280 默认 1168 拖拽 longtask>50ms；官方门禁显式展开绕过） | medium → **closed（用户方案 A 交互变更）** | 用户 2026-12-22 选择轻量预览（R2-15）；t29 `601540f7` 实现；t29 官方 dev run9 2/2、repeat3 6/6 longTasks=[]；t32 最终 HEAD 官方 `list-ux-a-resize` 2/2 + `b6i4-resize-lifecycle` 2/2（默认 sider64/clientWidth1168、longTasks=[]）；不以显式展开 1024 绕过；FL-09/20 不关闭。 |
+| R2-T8-F04（reports-details 满数据截图/长文本/筛选折行独立 headed 证据） | low → **open** | t26/t32 该页仍为加载骨架；未补拍满数据详情；不写满数据 details 视觉通过；交后续补测/F04 保留。 |
+| R2-T8-F05（F22 未知结果仅内存 ref、弹窗锁闭） | low → **open** | t29/W3 未改 F22；未知三分/同键同正文保留；刷新/外部导航丢失风险仍在，后续单独立项。 |
+| R2-W3-F-W3-01/02（W3 首轮 t26：stock-as-of 6 处、maintenance-restore 2 处旧断言/定位失败） | medium → **closed** | t31 `0bcdf8ce` 仅改两 E2E spec 新文案/定位并保留原语义/强度；t31 自测 31 passed、t32 最终代表组 38/38 pass；t27 复核关闭。 |
+| R2-W3-F-W3-03（billing-migration 排除理由不准确） | low → **closed** | t31 不改产品；scan 分 44 OpenAPI+8 纯内部+1 billing-migration 内部迁移回退守卫；HTTP requireBilling 仅委托 contracts `BILLING_TEXT.notMigrated`；防回归单测 23/23；t32/t27 复核通过。 |
+| R2-T27-L01（库存库龄报表 empty 提示“也不补 0。；仅…”双标点） | low → **open** | t27 文案审计发现；语义/验收不阻断，留后续文案小修；未声称零瑕疵。 |
+| R2-T27-L02（`docs/references/print-templates/` 16 个只读参考 JSON 旧词） | low → **open（O-9 只读边界）** | 独立统计 `快照`24/`数据合同`29（t14 45行含 README/manifest）；非运行时加载；O-9 不改资产/指纹；full 只扫 TS/TSX，不扫 JSON/二进制；未来对外使用需另批 B9 资产更新/重发布，不能称模板 JSON 清零。 |
+| R2-T27-L03（台账/文档终态收口） | low → **t28 已回填** | t28 回写 R2_COPY §13/§14、R2_ACCEPTANCE §9/§10 排除口径 44+8+1；review-377 351 行/b9-17 17/new-candidates 28 状态最终回填（历史备份保留）；R2-N-013 处置改写；历史行保留，不写全部 low 关闭。 |
+| FL-09 / FL-20（R1 既有性能 flake） | **OPEN（未关闭）** | R2 不继承 R1 例外、不放宽 50ms 阈值、不删断言/不加 retry；F03 方案 A 缓解新默认态性能，但不关闭 R1 FL-09/FL-20；详见 `E2E_FLAKE_LEDGER` R2 段。 |
+
+**其他边界/未实测（不得写通过）**：原生 2560×1440、真实系统 125% 未实测（1920×945/1440×960/1280×800 已实测；2560×1271/1305 仅 headless 参考）；满数据打印/计费、count-variance 满数据、reports-details 满数据截图（F04）、B9-0/U-09/实体套打未验；W3 扫描边界见 R2-T27-L02；完整 L3/merge/push/预览/业务库迁移/发布未执行，完整 L3 需用户另行批准。依据：`r2-final-review.md`、`r2-stage-review-r2.md`、`r2-w3-review.md`、`r2-copy-audit.md`、`r2-w3-reverify.md`、`r2-stage-verify.md`。

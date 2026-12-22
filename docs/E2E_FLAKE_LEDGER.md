@@ -761,3 +761,14 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **用户 2026-12-22 明确选择**：“授权排查/修复 F66-1，并批准第 3 次完整 L3（推荐）”及“第 3 次 FL 口径：不扩展：第 3 次若仅剩 FL-09/FL-20 仍停下报告（推荐）”；记录 `.local/review-rectification/R1-THIRD-L3-AUTHORIZATION-2026-12-22.md`。
 - **第三次完整 L3（t71）授权（预算例外）**：在含 R1-31…R1-33/t70 收口 docs 的最终 HEAD 上执行完整 `npm run test` + 完整 E2E 主/目录套件各一次（`retries=0`、`workers=1`、独立临时库、主/目录分别记录判定）。预算例外原因：默认上限 2 已到；F66-1 已完成单 spec/repeat5+trace 根因排查与修复 `ff8ccee0`、t68 独立验证 PASS、t69 评审 pass，用户明确批准第 3 次。
 - **FL-09/FL-20 例外不扩展到第三次**：仅第二次的例外不自动沿用/不扩展；第三次若出现 FL-09/FL-20（b6i4 in/out、list-ux-a in）失败，即使仅剩它们也按**未通过**停下报告；第三次出现任何其他失败（含 R69-L2 同类 hover 竞态、性能/环境/产品/测试/共享状态/目录套件）同样停下/分类；FL-09/FL-20 保持 OPEN；不预写第三次结果、不写通过/全绿/关闭；不授权 merge/push/预览重建/业务库迁移/发布，第三次通过也不自动授权上述操作。
+## R2 全站布局/文案批 E2E 记录与 FL 状态（2026-12-22，t28 收口；append-only；历史行保留）
+
+> 本节只登记 R2 批次的 E2E 发现/验证与 FL 状态；不改写 R1 历史行，不关闭任何既有 FL。R2 完整 L3（完整 `npm run test` + 完整主/目录 E2E）**未执行**，需用户另行批准。
+
+- **F66-1 历史行保留**：R1 第二次 L3 的 `list-column-fixing.spec.ts:56` 30s timeout/列设置动效竞态已由 R1 `ff8ccee0` 修复、t68 独立验证 5/5+3/3、t69 评审 pass，根因已关闭；R2 不改动该历史记录、不重新编号、不据此新增 FL。
+- **R2 首轮 W3 独立验证（t26，`b33f4740`）**：受影响代表组 E2E **30 passed / 8 failed（38 项，exit 1）**：`stock-as-of.spec.ts` 6 项（旧文案/无障碍名）、`maintenance-restore.spec.ts` 2 项（旧“库存总包数”row 定位）。根因为 **W3 文案更新后旧断言漂移**，非产品/环境 flaky，不新登记 FL；t31 `0bcdf8ce` 仅更新两 spec 文案/定位并保留原断言强度；t31 自测 `stock-as-of + maintenance-restore` 31 passed（4.6m）、代表组 `custom-fields + web-ux-b-copy` 7 passed（1.2m）。
+- **R2 修复后独立验证（t32，最终 HEAD `0bcdf8ce` 隔离快照）**：W3 代表组 `custom-fields + web-ux-b-copy + stock-as-of + maintenance-restore` **38 passed / 0 failed（exit0，5.0m，workers=1/retries=0）**；t29 官方 E2E `b6i4-resize-lifecycle.spec.ts` 2/2 + `list-ux-a-resize.spec.ts` 2/2（exit0，1.2m；默认 1280 sider64/clientWidth1168，inbound/outbound longTasks=[]、220→320）；t29 相关 Web 单测 56/56、轻量预览纯单测 3/3；t31/t32 的 F-W3-01/02/03 全关闭。t26 `30/38` 旧失败保留在证据中，不作为最终结论。
+- **R2 阶段/t29 性能观察**：t7 阶段在隔离快照曾观察到 `list-ux-a-resize` longtask（1280 默认折叠 97/69ms；显式展开 1024 下 110/89ms），为 R2-T8-F03 根因线索，最终由用户方案 A 轻量预览 t29 解决并由 t32 最终验证（longTasks=[]）；不据此关闭 FL-09/FL-20，不修改 50ms 阈值、不加 retry/skip/sleep。
+- **环境边界**：隔离快照初次 Umi 冷编译/共享 worktree 并发导致的历史 E2E 启动失败不作为最终产品失败结论；t32 在 `0bcdf8ce` 隔离快照（`r2-final-snapshot.tar`）干净环境复跑通过；真实 headed 主环境 Win11+Chrome 1920×1080@100%→1920×945/DPR1 + 兼容 1440×960/1280×800；2560×1440 原生/真实 125% 未实测。
+- **FL 状态**：**FL-09、FL-20 保持 OPEN，未关闭、不放宽阈值、不删断言、不加 retry/fixme；R2 不继承 R1 例外**；R2 本次不新增 FL 编号；F04/F05 为 open low（非 FL，见 `AUDIT_FINDINGS` R2 段）；F03 方案 A 不自动扩展任何 FL 例外。
+- 证据：`.local/review-rectification/r2-w3-verify.md`、`r2-w3-reverify.md`、`r2-stage-review-r2.md`、`r2-final-review.md`、`.local/evidence/review-rectification/r2/w3-verify/`、`t29/`、`t31/`、`r2-final-snapshot.tar`。
