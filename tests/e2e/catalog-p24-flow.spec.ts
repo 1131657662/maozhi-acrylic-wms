@@ -493,7 +493,7 @@ test('P24 F-02/F-01 目标展示系统商品编码 003（非内部 UUID），面
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile((await (await pendingDownload).path())!);
   const sheet = workbook.getWorksheet('导出记录')!;
-  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '重量（千克）', '版本']);
+  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '单件重量（千克）', '版本']);
   expect(sheet.getRow(2).getCell(3).value).toBe('003');
   expect(JSON.stringify(sheet.getSheetValues())).not.toContain(product.id);
 });

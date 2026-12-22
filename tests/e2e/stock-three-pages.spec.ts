@@ -1982,7 +1982,7 @@ test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/12
     await scopeButton.focus();
     const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
     await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(\s*\/\s*\d+\s*件/);
+    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
     await scopeButton.blur();
     await page.getByTestId('stock-advanced-open').click();
     const advanced = page.getByTestId('stock-advanced-filters');

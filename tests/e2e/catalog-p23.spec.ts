@@ -165,7 +165,7 @@ test('P23-03/16 查码状态机、同码重查、81 字符与 1280 首屏几何'
   await expect(lookup.getByText('输入过长，未查询', { exact: true })).toBeVisible();
   await expect(lookup.getByText('完整码最长 80 位，当前 81 位，未查询', { exact: true })).toBeVisible();
   await expect(lookup.getByText('301.000 千克', { exact: true })).toHaveCount(0);
-  await expect(lookup.getByText(/不按前缀推断商品/)).toBeVisible();
+  await expect(lookup.getByText(/不截短或按开头猜商品/)).toBeVisible();
   // 其他货主同码 422：保留业务中文原因，不得吞为“未找到”。
   await page.route(/\/api\/v1\/catalog\/lookup\?/, (route) =>
     route.fulfill({

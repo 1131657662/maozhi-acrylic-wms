@@ -117,7 +117,7 @@ test('catalog-no-owner：未选货主只显示选择卡；管理目录可看旧�
   await loginCatalog(page);
   await page.goto('/catalog');
   await expect(page.getByTestId('catalog-owner-picker')).toBeVisible();
-  await expect(page.getByText('请选择货主', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('请先选货主', { exact: false }).first()).toBeVisible();
   await expect(page.getByTestId('catalog-section-query')).toHaveCount(0);
   await expect(page.getByTestId('catalog-section-upload')).toHaveCount(0);
   await openCatalogManage(page);
@@ -140,7 +140,7 @@ test('F07 匿名直达目录走统一登录门禁并回原页', async ({ page, c
   await page.getByRole('button', { name: /登\s*录/ }).click();
   await expect(page).toHaveURL('/catalog');
   await expect(page.getByTestId('catalog-owner-picker')).toBeVisible();
-  await expect(page.getByText('请选择货主', { exact: false })).toBeVisible();
+  await expect(page.getByText('请先选货主', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: '管理目录', exact: true })).toBeVisible();
 });
 
