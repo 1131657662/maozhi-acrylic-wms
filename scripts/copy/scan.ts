@@ -35,6 +35,11 @@ export function isDeveloperOnlySource(file: string): boolean {
  * 这些文件不通过 HTTP/API/UI 返回消息（只由迁移脚本、启动检查、回退守卫或样本工具使用）；
  * 每项在 check:copy:full 输出中逐项列出，不加入 allowlist；其他 backend 路径一律不排除。
  * 注意：db/product-eligibility.ts 不在本清单（已按可见候选修复，仍受扫描）。
+ * db/billing-migration.ts 单独列在 INTERNAL_MIGRATION_GUARD_SOURCES：该文件被计费 HTTP guards 引用
+ * （requireBilling），但 HTTP 可见提示不是本地字面量，而是 contracts 的 BILLING_TEXT.notMigrated；
+ * 本地旧字面量仅位于 guardBillingDown 的迁移回退拒绝错误（只由 migrations down 调用，不经 HTTP/API/UI）。
+ * 因此只按“内部迁移回退守卫”分类排除并输出精确理由，不用“整文件不经 HTTP 到达”的泛化理由；
+ * contracts 全量扫描与 scan.test.ts 防回归共同覆盖 HTTP 可达文案。
  */
 export const INTERNAL_NON_USER_SOURCES: readonly string[] = [
   'apps/api/src/db/master-readiness.ts',
@@ -43,13 +48,21 @@ export const INTERNAL_NON_USER_SOURCES: readonly string[] = [
   'apps/api/src/db/owner-migration.ts',
   'apps/api/src/db/p3-0e-migration.ts',
   'apps/api/src/db/bucket-migration.ts',
-  'apps/api/src/db/billing-migration.ts',
   'apps/api/src/db/stocktake-owner-migration.ts',
   'apps/api/src/db/sample-reader.ts',
 ] as const;
 
 export function isInternalNonUserSource(file: string): boolean {
   return INTERNAL_NON_USER_SOURCES.includes(file.replaceAll('\\', '/'));
+}
+
+/** 仅内部迁移回退守卫文案文件（HTTP 可达函数只委托 contracts 文案；本地字面量只存于 down 守卫）。 */
+export const INTERNAL_MIGRATION_GUARD_SOURCES: readonly string[] = [
+  'apps/api/src/db/billing-migration.ts',
+] as const;
+
+export function isInternalMigrationGuardSource(file: string): boolean {
+  return INTERNAL_MIGRATION_GUARD_SOURCES.includes(file.replaceAll('\\', '/'));
 }
 
 interface TextNode {
@@ -169,7 +182,11 @@ export async function scanFull(
     let scanned = 0;
     for (const file of files) {
       const relativeFile = relative(repository, file).replaceAll('\\', '/');
-      if (isDeveloperOnlySource(relativeFile) || isInternalNonUserSource(relativeFile)) {
+      if (
+        isDeveloperOnlySource(relativeFile) ||
+        isInternalNonUserSource(relativeFile) ||
+        isInternalMigrationGuardSource(relativeFile)
+      ) {
         excluded.push(relativeFile);
         continue;
       }

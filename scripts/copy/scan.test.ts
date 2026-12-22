@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { FORBIDDEN_WORDS, FULL_FORBIDDEN_WORDS, R2_FORBIDDEN_WORDS, type AllowlistPhrase } from './types.ts';
-import { INTERNAL_NON_USER_SOURCES, isDeveloperOnlySource, isInternalNonUserSource, scanSource } from './scan.ts';
+import {
+  INTERNAL_MIGRATION_GUARD_SOURCES,
+  INTERNAL_NON_USER_SOURCES,
+  isDeveloperOnlySource,
+  isInternalMigrationGuardSource,
+  isInternalNonUserSource,
+  scanSource,
+} from './scan.ts';
 
 const PAGE = 'apps/web/src/pages/fixture.tsx';
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const P23_PHRASES: readonly AllowlistPhrase[] = [
   { text: '字段配置', reason: 'P2-3 已批准页签名' },
   { text: '自定义字段', reason: 'P2-3 功能名' },
@@ -111,9 +122,13 @@ test('仅明确的开发者 OpenAPI 源文件被识别为可排除；业务/API 
     assert.equal(isDeveloperOnlySource(file), false, file);
 });
 
-test('仅内部迁移/启动/样本标签清单固定为 9 项，product-eligibility 与业务/API 路径不排除', () => {
-  assert.equal(INTERNAL_NON_USER_SOURCES.length, 9);
+test('仅内部迁移/启动/样本标签清单固定为 8 项；billing-migration 单列内部迁移回退守卫，不混入纯内部清单', () => {
+  assert.equal(INTERNAL_NON_USER_SOURCES.length, 8);
   for (const file of INTERNAL_NON_USER_SOURCES) assert.equal(isInternalNonUserSource(file), true, file);
+  assert.deepEqual([...INTERNAL_MIGRATION_GUARD_SOURCES], ['apps/api/src/db/billing-migration.ts']);
+  assert.equal(isInternalMigrationGuardSource('apps/api/src/db/billing-migration.ts'), true);
+  assert.equal(isInternalNonUserSource('apps/api/src/db/billing-migration.ts'), false);
+  assert.equal(isDeveloperOnlySource('apps/api/src/db/billing-migration.ts'), false);
   for (const file of [
     'apps/api/src/db/product-eligibility.ts',
     'apps/api/src/db/migrate.test.ts',
@@ -122,4 +137,17 @@ test('仅内部迁移/启动/样本标签清单固定为 9 项，product-eligibi
     'apps/web/src/features/outbound/shipment-copy.ts',
   ])
     assert.equal(isInternalNonUserSource(file), false, file);
+});
+
+test('billing-migration 的 HTTP 可达文案仅委托 contracts（已被 full 扫描），本地旧字面量只在 guardBillingDown', () => {
+  const migration = readFileSync(join(ROOT, 'apps/api/src/db/billing-migration.ts'), 'utf8');
+  const contracts = readFileSync(join(ROOT, 'packages/contracts/src/billing.ts'), 'utf8');
+  const requireStart = migration.indexOf('export async function requireBilling');
+  const guardStart = migration.indexOf('export async function guardBillingDown');
+  assert.ok(requireStart > 0 && guardStart > requireStart);
+  const requireBilling = migration.slice(requireStart, guardStart);
+  assert.match(requireBilling, /BILLING_TEXT\.notMigrated/);
+  for (const word of FULL_FORBIDDEN_WORDS) assert.equal(requireBilling.includes(word), false, `requireBilling 本地旧词 ${word}`);
+  assert.match(contracts, /notMigrated:\s*'[^']*暂不支持计费[^']*'/);
+  assert.match(migration.slice(guardStart), /拒绝回退/);
 });

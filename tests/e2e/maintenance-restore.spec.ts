@@ -73,7 +73,9 @@ test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', as
   ]);
   expect(detail.accountLocked).toBe(true);
   await expect(page.getByRole('dialog')).not.toContainText(jobId);
-  await expect(page.getByRole('row').filter({ hasText: '库存总包数' })).toContainText('通过');
+  await expect(
+    page.getByRole('row').filter({ hasText: '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）' }),
+  ).toContainText('通过');
   await screenshotWidths(page, 'b8a2/restore-report');
   await expect
     .poll(() => page.locator('.ant-modal-body').evaluate((element) => element.scrollWidth <= element.clientWidth))
@@ -114,7 +116,9 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
     await waitForRestoreReport(page.request, (await restore.json()).data.jobId, 'limited');
     const report = page.getByTestId('restore-report');
     await expect(report.getByText('无基线，仅核验结构与可读性', { exact: true })).toBeVisible();
-    await expect(report.getByRole('row').filter({ hasText: '库存总包数' })).toContainText('未验证');
+  await expect(
+    report.getByRole('row').filter({ hasText: '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）' }),
+  ).toContainText('未验证');
     await expect(report.getByText('核验通过', { exact: true })).toHaveCount(0);
     await screenshotWidths(page, 'b8a2/restore-no-baseline');
     await expect
