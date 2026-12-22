@@ -80,5 +80,5 @@ export const updateBatchSchema = z
     productId: z.uuid().optional(),
     customFields: customFieldsInputSchema,
   })
-  .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
+.refine((input) => Object.keys(input).length > 0, '至少修改一项内容');
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;

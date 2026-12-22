@@ -69,7 +69,7 @@ export const updateMasterOptionSchema = z
     memo: optionMemo,
     active: z.boolean().optional(),
   })
-  .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
+.refine((input) => Object.keys(input).length > 0, '至少修改一项内容');
 export type UpdateMasterOption = z.infer<typeof updateMasterOptionSchema>;
 
 /** PUT 语义：名称必填（全量提交），排序/备注/状态未提交则保持原值。 */
@@ -167,4 +167,4 @@ export const masterOptionLegacyApplySchema = z.object({
 export type MasterOptionLegacyApply = z.infer<typeof masterOptionLegacyApplySchema>;
 
 /** 旧库（未应用 058）统一错误码：字典接口与 5 类新导入 fail closed。 */
-export const MASTER_OPTIONS_NOT_READY_MESSAGE = '数据库未应用 P11 迁移（058），业务字典暂不可用';
+export const MASTER_OPTIONS_NOT_READY_MESSAGE = '业务字典暂不可用，请联系系统维护人员完成升级后再试';

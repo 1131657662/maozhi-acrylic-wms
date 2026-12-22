@@ -138,14 +138,14 @@ export const CATALOG_RULE_NOTE_MAX = 500;
 export const CATALOG_CORRECTION_REASON_MAX = 500;
 
 export const catalogP24Copy = {
-  templateStale: '来源资料、商品分组规则或模板版本已变化，请重新生成模板并校验',
+  templateStale: '来源资料、商品分组规则或模板版本已变化，请重新生成模板并检查',
   revisionConflict: '候选修订已被他人修改，请重新预览后再应用',
   ruleRequired: '请选择已生效的导入规则',
   ruleInactive: '所选导入规则未生效，请先由管理员启用',
   scopeRequired: '请选择完整目录或新增/修改范围',
   unmappedHint: '未映射条码只能查询资料，不能作为有效商品扫码项',
   weightUnitUnknown: '存在重量单位未确认的条码，不能发布参考重量；请管理员确认单位后重建候选',
-  weightUnitConfirmHint: '重量单位确认后需重新校验/重建候选（原草稿保留，不自动改写）',
+  weightUnitConfirmHint: '重量单位确认后需重新检查或重建候选（原草稿保留，不自动改写）',
   referencePublishHint: '参考资料发布后，未映射条码只能查询资料，不能作为有效商品扫码项',
   scanReadyPublishHint: '商品扫码可用发布要求完整目录所有条码都唯一对应有效商品',
   clearMappingHint: '清空候选内映射会移除已继承/已保存的候选草稿，不影响全局映射记忆与当前发布目录',

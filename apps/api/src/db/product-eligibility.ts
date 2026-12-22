@@ -24,20 +24,20 @@ export async function productEligibilityReport(db: Database) {
     const references = await masterReferences(db, 'products', code);
     let originKind = 'unknown',
       eligible = false,
-      reason = '未知来源，禁止自动授予库存资格';
+      reason = '来源未确认，暂不计入库存';
     if (sourceKind === 'erp-product') {
       originKind = 'legacy';
       eligible = true;
-      reason = '已核验历史ERP商品，固定映射';
+      reason = '已核验的历史商品，按固定规则对应库存';
     } else if (sourceKind === 'sku-spec') {
-      reason = '条码规格目录，永不具备库存资格';
+      reason = '条码规格目录，不参与库存';
     } else if (sourceKind === 'app') {
       if (stockRows === 0 && bucketRows === 0 && references.length === 0) {
         originKind = 'local';
         eligible = true;
-        reason = 'app无库存行且无进行中引用';
+        reason = '本地新建商品尚无库存和进行中的业务引用';
       } else
-        reason = `app待用户确认：库存行${stockRows}，件重桶行${bucketRows}，进行中引用${references.length}`;
+        reason = `本地新建商品待确认：库存记录 ${stockRows} 行，按件重登记的库存记录 ${bucketRows} 行，进行中的业务引用 ${references.length} 个`;
     }
     decisions.push({
       code,

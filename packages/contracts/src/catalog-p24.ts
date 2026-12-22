@@ -36,7 +36,7 @@ const fieldKeySchema = z
   .trim()
   .min(1)
   .max(40)
-  .regex(/^[a-z][a-zA-Z0-9_]*$/, '字段键不合法');
+  .regex(/^[a-z][a-zA-Z0-9_]*$/, '来源项标识不合法');
 
 /* ------------------------------------------------------------------ *
  * 导入规则（catalog_import_rules / catalog_import_rule_heads）
@@ -128,19 +128,19 @@ function validateRuleConfig(
 
   const attributeKeys = new Set(columns.attributes.map((item) => item.fieldKey));
   if (attributeKeys.size !== columns.attributes.length)
-    ctx.addIssue({ code: 'custom', message: '附加字段键不能重复', path: ['columns', 'attributes'] });
+  ctx.addIssue({ code: 'custom', message: '附加资料项标识不能重复', path: ['columns', 'attributes'] });
   const seenFields = new Set<string>();
   for (const field of sourceKey.fields) {
     if (seenFields.has(field))
-      ctx.addIssue({ code: 'custom', message: '来源键字段不能重复', path: ['sourceKey', 'fields'] });
+    ctx.addIssue({ code: 'custom', message: '来源区分项不能重复', path: ['sourceKey', 'fields'] });
     seenFields.add(field);
     if (RESERVED_NON_KEY_FIELDS.has(field))
       ctx.addIssue({ code: 'custom', message: '条码和重量不能加入商品身份', path: ['sourceKey', 'fields'] });
     else if ((RESERVED_SOURCE_FIELDS as readonly string[]).includes(field)) {
       if (columns[field as (typeof RESERVED_SOURCE_FIELDS)[number]] === null)
-        ctx.addIssue({ code: 'custom', message: `来源键字段 ${field} 未映射列`, path: ['sourceKey', 'fields'] });
+      ctx.addIssue({ code: 'custom', message: `来源区分项 ${field} 未映射列`, path: ['sourceKey', 'fields'] });
     } else if (!attributeKeys.has(field))
-      ctx.addIssue({ code: 'custom', message: `来源键字段 ${field} 未定义`, path: ['sourceKey', 'fields'] });
+    ctx.addIssue({ code: 'custom', message: `来源区分项 ${field} 未定义`, path: ['sourceKey', 'fields'] });
   }
 }
 
@@ -725,7 +725,7 @@ export const catalogCorrectionCreateInputSchema = z
       if (input.sourceKeySha256 || input.newProductId)
         ctx.addIssue({
           code: 'custom',
-          message: '部分条码来源描述错误需修正来源值/增加区分字段形成独立组后重新解析',
+    message: '部分条码来源描述错误，请修正来源值或增加来源区分项形成独立组后重新解析。',
           path: ['scope'],
         });
     }
