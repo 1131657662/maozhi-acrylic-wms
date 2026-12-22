@@ -18,7 +18,7 @@ function comparison(label: string, expected: string | null, actual: string | nul
 }
 function exactDifference(expected: string | null, actual: string | null): string {
   if (!expected || !actual || !/^-?\d+(\.\d+)?$/.test(expected) || !/^-?\d+(\.\d+)?$/.test(actual))
-    return '与备份时基线不一致';
+    return '与备份时的记录不一致';
   const places = Math.max(expected.split('.')[1]?.length ?? 0, actual.split('.')[1]?.length ?? 0);
   const scaled = (value: string) =>
     BigInt(value.replace('.', '') + '0'.repeat(places - (value.split('.')[1]?.length ?? 0)));
@@ -31,15 +31,15 @@ function digestComparison(label: string, expected: string | null, actual: string
   const result = comparison(label, expected, actual);
   return {
     ...result,
-    expected: expected === null ? null : '备份时校验摘要',
+    expected: expected === null ? null : '备份时的数据结构版本记录',
     actual:
       actual === null
         ? null
         : result.conclusion === 'passed'
-          ? '校验摘要一致'
+          ? '数据结构版本一致'
           : result.conclusion === 'mismatch'
             ? '这项检查结果与备份时不一致，请联系维护人员核查。'
-            : '已采集校验摘要',
+            : '已取得数据结构版本记录',
   };
 }
 export function buildRestoreReport(
@@ -58,13 +58,13 @@ export function buildRestoreReport(
   }
   items.push(
     digestComparison(
-      '迁移版本与校验值',
+      '数据结构版本核对',
       expected ? JSON.stringify(expected.migrations) : null,
       JSON.stringify(actual.migrations),
     ),
   );
   items.push(
-    comparison('迁移版本数量', expected ? String(expected.migrations.length) : null, String(actual.migrations.length)),
+    comparison('数据结构版本数量', expected ? String(expected.migrations.length) : null, String(actual.migrations.length)),
   );
   compareDocuments(items, expected, actual);
   compareTables(items, expected, actual);
