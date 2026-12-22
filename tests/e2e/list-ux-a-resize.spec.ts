@@ -64,6 +64,12 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await page.goto(kind === 'inbound' ? '/inbound?keyword=WL-RK-' : '/?keyword=WL-CK-');
     const list = page.getByTestId(`${kind}-list`);
     await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
+    // R2-W1A-narrow / F23：≤1280 默认折叠（208→64，回收 144px）；本用例的长任务/宽屏拖拽基线沿用折叠前
+    // 1024 内容宽度，故先显式展开（属于默认折叠引起的必要同步，不改变任何阈值/断言强度）。
+    const side = page.locator('aside.ant-layout-sider');
+    await expect(side).toHaveCSS('width', '64px');
+    await side.locator('.sidebar-collapse-control').click();
+    await expect(side).toHaveCSS('width', '208px');
     const key = kind === 'inbound' ? 'receiptNo' : 'orderNo';
     const positions = await fixedPositions(page);
     expect(positions.keys).toEqual(
