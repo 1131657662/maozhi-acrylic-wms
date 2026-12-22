@@ -187,7 +187,7 @@ export const stocktakePreviewSchema = z.object({
 });
 export const stocktakePostSchema = z.strictObject({
   expectedToken: z.string().length(64),
-  reason: z.string().trim().min(1, '回写原因必填').max(500),
+  reason: z.string().trim().min(1, '盘点结果记入库存的原因必填').max(500),
   acknowledgeSnapshotBasis: z.boolean().default(false),
 });
 export const voidStocktakeSchema = z.strictObject({
