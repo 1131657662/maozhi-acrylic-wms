@@ -1,6 +1,6 @@
 # R2 全站布局、列表体验与业务文案验收记录（R2_ACCEPTANCE）
 
-> 状态：**最新状态见 §11（2026-12-22，t38 docs-only；R2 完整 L3 第一次未通过但根因全为测试侧；测试-only 修复链 t34/t35/t39/t40 后新代码候选 `d4c90c30`；第二次完整 L3 未执行/未通过，待用户另行批准）。** §10 为 t28 首次收口历史记录；以下 §1–§9 为 W0/W3 中间历史记录，均保留不改写。
+> 状态：**最新状态见 §12（2026-12-23，t48 docs-only；R2 完整 L3 第二次未通过：单测 1344/1344、catalog 39/39、main 769/783/14 fail；P01=测试时序、P02=产品 dashboard 1280 2×2 修复、12 条测试均已修复并经 t46 PASS（带 E-T46-01）/t47 PASS；新代码候选 `638159e1`；第三次完整 L3 未执行/未通过，须用户另行明确批准并登记预算原因）。** §11 为 t38 L3-R1 收口历史；§10 为 t28 首次收口历史；§1–§9 为 W0/W3 中间历史记录，均保留不改写。
 >
 > W0 状态：**R2-W0 规格/决策/验收门禁完成（2026-12-22，docs-only）。** 用户 2026-12-22 已确认 R2《本批理解》（`.local/review-rectification/25-R2-BATCH-UNDERSTANDING.md`），R2 分支 `codex/review-rectification-r2` / worktree `.local/r2-review-rectification-work` 从 master **`6c74d988`**（R1 本地合并）创建。**W0 只写 docs 与 `.local` 证据，未改产品/正式测试/迁移，未跑完整 test/E2E/L3，未 merge/push/预览/业务库迁移/发布；W1A/W1B/W2/W3 及后续验证/评审/收口均未开始，本记录不关闭任何发现、不写实现通过。**
 >
@@ -165,3 +165,52 @@
 - **残余/边界（不因测试修复关闭/改变）**：R2-T27-L01 库龄报表“也不补 0。；”双标点（open low）；R2-T27-L02 只读 `docs/references/print-templates/` 16 JSON 旧词（O-9，非运行时；full 只扫 TS/TSX，不称模板 JSON 清零）；F04 reports-details 满数据截图/长文本/筛选折行证据缺口（open low）；F05 F22 未知结果 ref 仅内存/弹窗锁闭（open low）；L03 已由 t28 回填；2560×1440 原生/真实系统 125%、满数据打印/计费、count-variance 满数据、B9-0/U-09/实体套打未实测；**FL-09/FL-20 保持 OPEN**；完整 L3 第二次未执行、未通过；未 merge/push/预览/业务库迁移/发布。
 - **第二次完整 R2 L3**：须用户明确批准后，由 verifier 在**最终含 docs HEAD**（t38 docs 提交后的 SHA）执行完整 `npm run test` + 完整 `npm run test:e2e` 主/目录套件（`retries=0`、`workers=1`、独立临时库、主/目录分别判定）；执行前确保 Umi dev 代理就绪/按 E-T41-01 预热，不把环境竞态写成产品已修/FL 关闭；不得用本次定向 7 specs/26 catalog 结果替代完整 L3。未批准前不重跑同 SHA、不开始第二次 L3。
 - 证据：`.local/review-rectification/r2-l3-r1-report.md`、`r2-l3-r1-fix-verify-r2.md`（t41）、`r2-l3-r1-fix-review.md`（t37）、`.local/evidence/review-rectification/r2/{l3,l3-fix-api,l3-fix-e2e,l3-preflight-e2e,l3-fix2,l3-fix-verify}/`；`.local/review-rectification/r2-l3-r1-ledger.md`。
+## 12. R2 完整 L3 第二次（L3-R2）结果与修复收口（2026-12-23，t48 docs-only；新代码候选 `638159e1`）
+
+> 状态：**R2 完整 L3 第二次（t42，候选 `544363a0` / 代码 `d4c90c30`）未通过（FAIL）**——单测 **1344/1344 pass**、目录 **39/39 pass** 均全绿，但 main **783 tests / 769 pass / 14 fail（exit1，96.8m）**；14 fail 经修复复验后归为 **1 条 P01 测试时序**（t42 初始按产品记录，t43 诊断后经队长同意重分类为测试时序，非产品）+ **1 条 P02 产品布局**（dashboard 1280 横向溢出 8px）+ **12 条测试旧文案/选择器/t6 兼容**。**P01/P02 与 12 条测试均已修复并由 t46 独立复验 PASS（带环境观察 E-T46-01）、t47 独立评审 PASS（无未关闭 blocker/high/medium）；新代码候选 `638159e145e55513bc10062870bf6b6265cd0a6e`。** 第二次完整 L3 的原始 FAIL 结果不因后续修复改记通过；**第三次完整 R2 L3 未执行、未通过**，须用户另行明确批准并登记预算原因（每批默认最多 2 次常规完整 L3，t33/t42 已用 2 次）后由 verifier 在最终含 docs HEAD 执行；未 merge/push/预览/迁移/发布。
+>
+> 授权：用户 2026-12-22 明确同意 **仅 R2 完整 L3 第二次**（记录 `.local/review-rectification/R2-L3-R2-AUTHORIZATION-2026-12-22.md`）；不包含第三次、合并、推送、预览重建、业务库迁移或发布。本轮未重试、未改阈值、未删/放宽断言、未享/不继承任何 FL 或性能例外；**FL-09/FL-20 保持 OPEN**；E-T41-01/E-T46-01 为环境观察，不关闭 FL、不写成产品已修。
+
+### 12.1 完整 L3 第二次（t42 @`544363a0`；代码 `d4c90c30`）原始结果
+
+| 套件 | 结果（各只完整运行一次，未重试） | 判定/证据 |
+|---|---|---|
+| 完整 `npm run test` | **1344 tests / 1344 pass / 0 fail / 0 skipped / 0 cancelled / 0 todo；exit0**；wrapper 5,450,102.7ms（约 90m50s） | 全绿（API/小程序/脚本/设计 token/copy/impact-map 等）；较第一次 1317/1344 体现 t34/t35/t39/t40 修复生效。 |
+| 完整 E2E **main** | **783 tests / 769 passed / 14 failed / 0 skipped / 0 flaky；exit1**；5,808.0s（96.8m） | 硬门禁未过；14 fail 全首跑原始失败，无环境/共享状态主因（#6 的 30s timeout 来自旧按钮名定位，不是资源/性能）；原始 logs/trace/error-context 冻结 `.local/evidence/review-rectification/r2/l3-r2/`。 |
+| 完整 E2E **catalog** | **39 tests / 39 passed / 0 failed / 0 skipped / 0 flaky；exit0**；844.1s（14.1m） | 目录独立预热后全绿，未因主套件失败跳过；与 main 分别记录、分别判定。 |
+
+- 授权与条件：t42 在 `544363a0`（含 t38 docs）上完整执行单测与 E2E 各一次；E-T41-01 经验：先预热 Umi dev/API 代理（4313/5176、4312/5175）并清缓存，正式全量中 `bucket-switch` 全部通过、**E-T41-01 本次未复现**（t41 历史观察保留，不等于 FL 关闭）。
+- 原始证据：`.local/review-rectification/r2-l3-r2-report.md`、`r2-l3-r2-ledger.md`、`.local/evidence/review-rectification/r2/l3-r2/`（`npm-test.log`、`npm-test-summary.json`、`npm-run-test-e2e.log`、`npm-e2e-meta.json`、`e2e-failure-summary.json`、`e2e-artifacts/suites/{main,summary,catalog}.*`、`e2e-artifacts/main/*`、`warmup-*` 等）。
+
+### 12.2 14 条 main 失败逐项最终分类与关闭（t42 初始明细 → t46/t47 最终）
+
+| # | t42 失败（文件:行，测试声明行） | 根因/修复 | 最终状态（t46 实际/t47 复核） |
+|---|---|---|---|
+| P01 | `b6b-resizable-columns.spec.ts:21` inbound1280 勾选后 rect.y 392→407（+15px） | t42 初始记产品；t43 `5c2d40c5` 诊断：为列设置 Popover/Tooltip 退场未完成致文档高 983→968、scrollY 23→4 的 viewport 漂移；toolbar/container/body **文档坐标 top=415/462 前后一致**、x/w/h 不变；built-dist 探针无位移/无折行 → **测试时序（非产品）**。仅 b6b spec +61/−3：`waitForColumnChromeSettled` 等 overlay 隐藏 + scrollY0 + 两帧 rAF 文档稳定 + scrollY/文档坐标/overlay 防御断言；保留原 selected.rect==unselected.rect 与全部列宽/对齐/50行/保存/导出/批量断言；displacementPx 改实测。**不写产品已修**。 | **关闭**：t43 b6b 全 4 例 **4/4 pass，exit0，1.9m**；四例 displacementPx=0、unselected/selected rect 相同、scrollY0、15列宽一致；F19 `list-ux-a-selection` 4/4、`list-status-layout` 4/4；F02 `r2-t29-table-height` 5/5 pass；t47 复核。 |
+| P02 | `owner-filter.spec.ts:288` dashboard 1280 `scrollWidth-innerWidth=8px`、右侧统计按钮被裁 | **产品布局**：`.an-filters` 固定四列，W3 统计方式 Segmented 固有宽约250px 放不进 1280 第四列（约220px），溢出到约1288。t44 `314823cd` 仅 `apps/web/src/features/analysis/dashboard.css` +7：`@media (max-width:1366px) { .an-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }`，1440 保持四列；不缩字号/不隐藏/不改权限路由文案/不新增 token。 | **关闭**：t46 owner-filter **11/11 pass**（五路径×1440/1280 共10组实际 overflow≤1；1280 2×2 筛选、两统计按钮完整单行、无裁切；页面高度 +64px 仅多一行；截图目视核对）；t47 复核并亲自看 1440/1280 截图。 |
+| 1 | `accounts.spec.ts:102` | 测试：`screenshotWidths` 后 viewport 停 1280，t6 ≤1280 默认折叠侧栏致 aside 子链接不可见；t45 仅测试恢复 1440 viewport 再走原导航（保留 1440/1280 截图/权限/隐藏断言）。 | **关闭**：accounts 3/3 pass |
+| 2 | `master-p11.spec.ts:271` | 测试：旧 `/058/` → 当前业务句 `业务字典暂不可用，请联系系统维护人员完成升级后再试`；保留旧库 058 mock、导入商品可用、导入客户 disabled。 | **关闭**：master-p11 9/9 pass |
+| 3 | `outbound-bucket-ui.spec.ts:661` | 测试：`共 10000 个实际库存桶`→`共 10000 条件重库存明细`；保留 10000 桶分页全量/跨页输入/提交不截断。 | **关闭**：outbound-bucket-ui 8/8 pass |
+| 4 | `outbound-bucket-ui.spec.ts:775` | 测试：`共 10000 个原桶`→`共 10000 条件重明细`；保留分页/跨页更正/绝对件数不截断/差额。 | 同上 |
+| 5 | `outbound-manual.spec.ts:10` | 测试：按钮 `按扫码预填`→`带入本趟扫码记录`；保留预填2包/0.6000吨、改实发1包/0.2000吨、确认/库存/扫码清单导出2/600/0.6/双宽。 | **关闭**：outbound-manual 1/1 pass |
+| 6 | `p5-2-owner-statements.spec.ts:626` | 测试：`按趟更正`→当前多趟说明 `本单分多趟发货。请在趟次记录中选择已确认的那一趟，再更正业务日期。`；保留 API 422 code/message/零写入、逐趟隔离/409/重印。 | **关闭**：p5-2 7/7 pass |
+| 7/8 | `reports-basis.spec.ts:143`；`reports-charts.spec.ts:17`×2 | 测试：N-004 不展示数值水位 `journalMaxId`；改为 `not.toContain(number)` + `not.toContain('流水水位')`；保留数据截至/日期更正/UUID禁止/报表数值/basis。 | **关闭**：reports-basis 13/13、reports-charts 8/8 pass |
+| 9 | `shipment-layout.spec.ts:6` | 测试：tooltip strict 命中2个（原始状态+长商品）；循环前 heading hover 清理至 count0，目标用 `getByRole('tooltip',{name:content,exact:true})` 再原 toHaveText(content)；保留列宽/两行省略/完整提示/双宽无溢出。 | **关闭**：shipment-layout 1/1 pass |
+| 10 | `stock-pending.spec.ts:36` | 测试：tooltip strict 命中2个（待发超过在库+库龄）；用 `getByRole('tooltip',{name:'待发超过在库',exact:true})`（hover/focus 两条路径）；保留颜色/负号/数据/无溢界/请求数。 | **关闭**：stock-pending 3/3 pass |
+| 11 | `workbench-kpi-layout.spec.ts:39` | 测试：t6 ≤1280 默认侧栏64（旧期望初始208）；t45 1280 初始断言64，UI toggle 显式展开208后做原四卡布局断言（独立 context、不直接写存储）；1440 保持208→64→208；全部布局断言保留。 | **关闭**：workbench-kpi-layout 2/2 pass |
+
+### 12.3 修复提交/验证/评审（t43→t44→t45；t46/t47）
+
+| 任务 | 提交 | 写域/范围 | 验证/结论 |
+|---|---|---|---|
+| t43 P01 | `5c2d40c5`（父 `544363a0`） | 仅 `tests/e2e/b6b-resizable-columns.spec.ts` +61/−3；无产品改动 | 官方 b6b 4/4 pass（1.9m）；F19 list-ux-a-selection 4/4 + list-status-layout 4/4；F02 5/5；t46 重跑 b6b 4/4、t47 PASS；P01 关闭（测试时序）。 |
+| t44 P02 | `314823cd`（父 `5c2d40c5`） | 仅 `apps/web/src/features/analysis/dashboard.css` +7；无 tests/其他产品 | preflight/build exit0；owner-filter 11/11 pass（1.8m）；t46 11/11、t47 PASS；P02 关闭（产品）。 |
+| t45 12 测试 | `638159e1`（父 `314823cd`；**新代码候选**） | 仅 10 个 `tests/e2e` 文件 +32/−15；无产品/API tests/scripts/docs/迁移 | t46 10 specs 全量 **55 passed / 0 failed / 0 skipped / 0 flaky，exit0，6.2m**；main `--list` 783/165 exit0；t47 PASS。 |
+| t46 独立复验 | 最终 HEAD `638159e1` | 范围/强度/实际运行复核 | **PASS（带 E-T46-01 环境观察）**：P01/P02 + t45 12 测试全关闭；t42 main 14 fail 全部关闭；t42 单测 1344/1344、catalog 39/39 因 t43–t45 无 API/contracts/catalog 改动继续适用；无未关闭 blocker/high/medium。 |
+| t47 独立评审 | 绑定 `638159e1` | 三提交范围/断言强度/无产品回归/环境观察 | **PASS（带 E-T46-01 与低风险边界；无未关闭 blocker/high/medium）**：`544363a0..638159e1` 12 files +100/−18；无 API/contracts/迁移/scripts/docs/package/权限/路由/写链/新库；无删 test/无 retry/sleep/fixme/force/放宽阈值；P01 非产品、P02 产品、t45 测试；E-T46-01 保留。 |
+
+- **修复范围合计**：`544363a0..638159e1` = **12 files +100/−18**（t43 1 test、t44 1 CSS、t45 10 tests）；相对 t38 文档 HEAD 不改变 W3 产品行为（仅 dashboard.css 窄桌面筛选 2×2 产品修复）；无其他产品/契约/迁移改动。新代码候选 `638159e145e55513bc10062870bf6b6265cd0a6e`；t48 docs-only 提交基于该 HEAD，最终含 docs HEAD 由回传/台账登记。
+- **t46 环境观察 E-T46-01**：产品/F19 四 spec 组合首跑（b6b + owner-filter + list-status-layout + list-ux-a-selection）20 passed/3 failed（23 tests，3.3m，exit1）；3 fail 全为 b6b 前三条在 `toHaveCount(50)` 读到0行（b6b beforeAll `seedListEvidence` 240 行夹具冷启动数据就绪时序，失败位于 t43 helper 之前第63行），第4条 b6b + owner-filter11 + list-status4 + list-ux4 全过；同 SHA 无代码/测试改动，b6b 单独隔离复跑 **4/4 pass exit0，1.9m**。保留为隔离快照冷启动/夹具观察项，**不关 FL、不写单次全绿、不继承例外**；第三次完整 L3 前建议预热列表夹具/代理及 Umi dev（E-T41-01 本次已预热未复现，历史保留）。
+- **残余/边界（不因本次修复关闭/改变）**：F04 reports-details 满数据截图/长文本/筛选折行证据缺口（open low）；F05 F22 未知结果 ref 仅内存/弹窗锁闭（open low）；R2-T27-L01 库龄报表双标点；R2-T27-L02 只读 `print-templates` 16 JSON 旧词（O-9；full 只扫 TS/TSX，不称模板 JSON 清零）；L03 已由 t28 回填；2560×1440 原生/真实系统 125%、满数据打印/计费、count-variance 满数据、B9-0/U-09/实体套打未实测；t39 26 main specs 未全量动态重跑（仅静态+抽样+p5-3/configuration全量）；**FL-09/FL-20 OPEN**。
+- **第三次完整 L3 申请边界**：**未执行、未通过**。每批默认最多 2 次常规完整 L3，t33/t42 已用 2 次；第三次须**用户另行明确批准并登记预算原因**，由 verifier 在**最终含 docs HEAD**（t48 docs 提交后 SHA）执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、retries=0、workers=1、独立临时库；先清端口/临时库，预热 Umi dev/API 与列表夹具、避免 E-T41-01/E-T46-01），不得以定向 55/55、b6b 4/4、owner-filter 11/11 替代完整 L3；未批准前不重跑同 SHA、不开始第三次；不授权/不执行 merge/push/预览/业务库迁移/发布。
+- 证据：`.local/review-rectification/{r2-l3-r2-report.md,r2-l3-r2-ledger.md,r2-l3-r2-fix-verify.md,r2-l3-r2-fix-review.md}`；`.local/evidence/review-rectification/r2/{l3-r2,l3-r2-fix-product-a,l3-r2-fix-product-b,l3-r2-fix-tests,l3-r2-fix-verify}/`；`.local/review-rectification/r2-final-*` 与 `.local/evidence/review-rectification/r2/README.md`。

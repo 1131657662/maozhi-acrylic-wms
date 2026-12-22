@@ -806,3 +806,32 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - t37 独立评审 **PASS**（绑定 `d4c90c30`；带 E-T41-01 与未全量复跑边界；无未关闭 blocker/high/medium）：范围/断言强度/无产品回归核实通过；L3-R1-01/02/03 与 F-L3R1-04 全关闭；t39 的 26 个 main spec 未全部动态重跑（静态+抽样+ p5-3/configuration 全量），完整 main/catalog/单测仍待用户批准完整 L3 第二次。
 - **FL 状态**：**FL-09 / FL-20 保持 OPEN**，不关闭、不放宽阈值、不删断言、不加 retry/fixme、不继承任何例外；E-T41-01 不改变 FL 状态、不写产品已修；F66-1 等历史行保留。完整 R2 L3 第二次**未执行、未通过**，须用户明确批准后由 verifier 在最终含 docs HEAD 执行完整主/目录套件与完整单测；本节不授权 merge/push/预览/业务库迁移/发布。
 - 证据：`.local/review-rectification/r2-l3-r1-fix-verify.md`（t36 FAIL 历史）、`r2-l3-r1-fix-verify-r2.md`（t41 PASS）、`r2-l3-r1-fix-review.md`（t37 PASS）、`r2-l3-r1-ledger.md`；`.local/evidence/review-rectification/r2/{l3-fix-api,l3-fix-e2e,l3-preflight-e2e,l3-fix2,l3-fix-verify}/`。
+## R2 完整 L3 第二次（L3-R2，2026-12-22 t42）与修复复验记录（t48 回填；append-only；不关 FL-09/20）
+
+> 本节登记 R2 批次完整 L3 第二次原始结果、P01/P02 修复与 12 条测试修复、t46 复验与 E-T46-01；R2 第一次（t33）与 R2 修复链 t34/t35/t39/t40、t41 t36 t37 记录见上节，保留原样。**FL-09/FL-20 保持 OPEN；E-T41-01/E-T46-01 为环境观察，不关闭 FL、不写产品已修、不继承例外；第三次 L3 未执行/未通过。**
+
+### 1. 完整 L3 第二次（t42 @`544363a0`；代码 `d4c90c30`）—— 未通过
+
+- 授权：用户 2026-12-22 明确同意 **仅 R2 完整 L3 第二次**（`.local/review-rectification/R2-L3-R2-AUTHORIZATION-2026-12-22.md`）；各完整套件仅执行一次；未重试、未改断言/阈值/测试、未使用任何性能例外；主/目录均完整执行完，不因主失败跳过目录。
+- 完整 `npm run test`：**1344 tests / 1344 pass / 0 fail / 0 skipped / 0 cancelled / 0 todo；exit0**；wrapper 5,450,102.7ms（约90m50s）。全绿；t34/t35/t39/t40 修复生效。
+- 完整 E2E **main**：**783 tests / 769 passed / 14 failed / 0 skipped / 0 flaky；exit1**；5,808.0s（96.8m）。14 fail 全部首次失败保留；无环境/共享状态主因（旧按钮定位的 30s timeout 属测试旧文案，不是资源/性能）。
+- 完整 E2E **catalog**：**39 tests / 39 passed / 0 failed / 0 skipped / 0 flaky；exit0**；844.1s（14.1m）；独立预热后全绿。总 wrapper `npm run test:e2e` exit1，整体 L3 第二次 FAIL。
+- **E-T41-01 更新**：t42 开工先清旧缓存并预热 Umi dev/API（4313/5176、4312/5175）；正式完整 E2E 中 `bucket-switch` 全部通过，**本次未复现 E-T41-01**（t41 历史冷启动失败证据保留；不关 FL、不写成产品已修/单次全绿）。E-T41-01 保留环境观察，下次完整 L3 前建议继续预热代理/夹具。
+- 原始证据：`.local/review-rectification/r2-l3-r2-report.md`、`r2-l3-r2-ledger.md`、`.local/evidence/review-rectification/r2/l3-r2/`（`npm-test.log`、`npm-test-summary.json`、`npm-run-test-e2e.log`、`npm-e2e-meta.json`、`e2e-failure-summary.json`、`e2e-artifacts/suites/{main,summary,catalog}.*`、`e2e-artifacts/main/*`、`warmup-*`；20:31–23:57）。
+
+### 2. 14 条 main 失败最终分类（P01 经 t43 重分类；P02 产品；12 测试）
+
+| 分类 | 失败（t42） | 根因/修复/验证 |
+|---|---|---|
+| P01 测试时序（1） | `b6b-resizable-columns.spec.ts:21` inbound1280 勾选后 rect.y 392→407（+15px） | t42 初记产品；t43 `5c2d40c5` 诊断重分类：列设置 Popover/Tooltip 退场未完成使 docHeight 983→968、scrollY 23→4（viewport 相对 y 差15）；文档坐标 toolbar/container/body top=415/462 前后一致、x/w/h 不变（built-dist 探针无位移/无折行）→ **测试时序非产品**。仅 b6b spec +61/−3：等待 overlay 隐藏+scrollY0+两帧 rAF 文档稳定；保留 selected.rect==unselected.rect 与全部列宽/对齐/50行/保存/导出/批量断言，新增 scrollY/文档坐标/overlay 防御；displacementPx 实测。**不写产品已修**。t46 b6b **4/4 pass，exit0，1.9m**，四例 displacementPx=0、rect/scrollY同、15列宽一致；F19 list-ux-a-selection 4/4 + list-status-layout 4/4；F02 r2-t29-table-height 5/5；t47 PASS，关闭。 |
+| P02 产品布局（1） | `owner-filter.spec.ts:288` dashboard 1280 页面 `scrollWidth-innerWidth=8px`、筛选右按钮被裁 | t44 `314823cd` 仅 `apps/web/src/features/analysis/dashboard.css` +7：`@media (max-width:1366px) .an-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }`；1440 保持四列单行；不缩字号/不隐藏/不改查询权限路由文案/token。**产品修复关闭**：owner-filter **11/11 pass（1.8m）**，五路径×双宽10组实际 overflow≤1；1280 2×2 四筛选、两统计按钮完整单行、无裁切；页面高 1112→1176 仅多一行；t46 11/11、t47 目视复核；t44 preflight/build exit0。 |
+| 测试旧文案/选择器/t6（12） | accounts:102；master-p11:271；outbound-bucket-ui:661、775；outbound-manual:10；p5-2-owner-statements:626；reports-basis:143；reports-charts:17×2；shipment-layout:6；stock-pending:36；workbench-kpi-layout:39 | t45 `638159e1` 仅 10 个 `tests/e2e` 文件 +32/−15：accounts 截图后恢复1440 viewport导航；master-p11 旧058→当前业务升级句；outbound-bucket-ui `共10000条件重库存明细`/`共10000条件重明细`；outbound-manual 按钮`带入本趟扫码记录`；p5-2 当前多趟日期说明；reports-basis/charts N-004 不再显示 journalMaxId（否定断言+不含“流水水位”；保留数据截至/日期更正/UUID禁止/数值）；shipment-layout/stock-pending tooltip 按目标 exact accessible name（shipment 循环前清理至 count0；stock hover/focus 两路径）；workbench-kpi-layout 按 t6 1280 默认64→UI toggle显式208后做原布局断言（独立 context，不直接写存储；1440 保持208→64→208）。保留全部数据/数值/权限/隐藏/预填/实发/确认/导出/布局断言，无删/放宽/retry/sleep/force。t46 10 specs **55 passed / 0 failed / 0 skipped / 0 flaky，exit0，6.2m**（accounts3、master-p119、outbound-bucket-ui8、outbound-manual1、p5-2 7、reports-basis13、reports-charts8、shipment-layout1、stock-pending3、workbench2）；main `--list` 783/165 exit0；t47 PASS，12 条全关闭。 |
+
+- 修复范围：`544363a0..638159e1` 共 **12 files +100/−18**（t43 1 test + t44 1 CSS + t45 10 tests）；无 API/契约/迁移/scripts/docs/package/权限/路由/写链/新库；无删 test/无 retry/sleep/fixme/force/放宽阈值；t46/t47 范围/强度/无产品回归复核通过。**新代码候选 `638159e145e55513bc10062870bf6b6265cd0a6e`**；t48 docs-only 提交基于此，最终含 docs HEAD 由回传/台账登记。
+
+### 3. E-T46-01（环境观察，OPEN/保留，不关 FL）与 low R2-T47-O1
+
+- **E-T46-01**：t46 在产品/F19 四 spec 组合（b6b、owner-filter、list-status-layout、list-ux-a-selection）首跑中 **20 passed/3 failed（23 tests，3.3m，exit1）**；3 fail 全为 b6b 前三条在 `toHaveCount(50)` 读到0行（`beforeAll seedListEvidence` 240行列表夹具冷启动数据就绪时序，失败位于 t43 helper 之前第63行），第4条 b6b 及其余 spec 全过；同 SHA `638159e1`、无代码/测试改动，b6b 单独隔离复跑 **4/4 pass exit0，1.9m**（非 Playwright 内部 retry）。原始失败 logs/meta/截图/trace/error-context 冻结 `.local/evidence/review-rectification/r2/l3-r2-fix-verify/e2e-fail-artifacts-product-f19/`；归类为环境/夹具冷启动观察，不是 t43 断言/F19/F02 产品失败；不关闭任何 FL、不写单次全绿、不继承例外。第三次完整 L3 前建议确保列表证据夹具与 Umi dev 代理预热/就绪（E-T41-01 本次已预热未复现）。
+- **low R2-T47-O1**：等待 overlay 退场仅加在 b6b spec；`column-helpers.ts` 未改，其他复用同 helper/同类列设置退场的 spec 仍可能有时序风险，保留为低风险边界，第三次完整 L3 观察（不阻断、不视为已修）。
+- **FL 状态**：**FL-09/FL-20 保持 OPEN**；F66-1 历史保留；E-T41-01/E-T46-01 为环境观察项；不关闭/不降阈值/不删断言/不加 retry/fixme。**第三次完整 R2 L3 未执行、未通过**：每批默认最多2次常规完整 L3（t33/t42 已用2次），第三次须**用户另行明确批准并登记预算原因**后由 verifier 在最终含 docs HEAD 执行完整单测 + 完整 E2E 主/目录（retries=0、workers=1、独立临时库；先清端口/临时库、预热 Umi dev/API 与列表夹具）；不得以定向 55/55、b6b 4/4、owner-filter 11/11 替代完整 L3；不授权/不执行 merge/push/预览/迁移/发布。
+- 证据：`.local/review-rectification/{r2-l3-r2-fix-verify.md,r2-l3-r2-fix-review.md,r2-l3-r2-ledger.md}`、`.local/evidence/review-rectification/r2/{l3-r2-fix-product-a,l3-r2-fix-product-b,l3-r2-fix-tests,l3-r2-fix-verify}/`。
