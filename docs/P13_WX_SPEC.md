@@ -1539,3 +1539,117 @@
 - **用户接受的保留项**：AD-01…04、R-01…07 及 verifier t5 残余（含 320 说明滚动 66 vs ≤60 超 6px、入库头 top36.5、长货主 pick 142×58、320 命中直达可滚、actual 成功绿未真实触发仅静态/单测、loading/error/warning/无原行/件重未实拍、computed 探针旁证、CUA 超时补拍、旧 ellipsis 覆盖、stock 无自有新截图、Vant/picker 真实 handler 等；未实拍状态不写成实测）。
 - **验收副本/保护**：验收副本 `.local/p13-wx-acceptance/project` 保留最终 `9dbf0a48` 的 12 运行时文件（app.json 仅 pages 末尾+outbound-detail；docs index.js/wxml/wxss；新增 `pages/outbound-detail/index.{js,json,wxml,wxss}`；inbound-detail index.js/wxml/wxss；新增 `utils/docs-subviews-display.js`，与并入后 P13 代码内容/blob 一致）；outbound 五文件、库存四文件+helper、受保护配置/app.*/8 图标/npm466/4336 PID34328 health200 未变；结束 390×844 单据页顶部默认出库 6 卡 3 组/已登录/无残留/guard/observer 卸载；恢复生产/采用前状态方法见 closure/close-report。
 - **未关闭/边界**：R-02（发货页跨页只读排序/分组）仍 OPEN，与本批无关；不授权 master 合并、push、上传体验版、发布、预览重建、共享/生产迁移、完整 E2E、最终 L3；不代签真机/真实微信/HTTPS/D6；后续「我的」页另立合同/团队/工作区。
+
+## 24. P13-WX 小程序商品编码与货主自定义字段动态展示修复批合同（2026-12-22，用户反馈优先修复）
+
+> 依据：用户 2026-12-22 截图反馈（发货详情 `pages/detail`）：商品编码未显示（如短纤 `H815B1.7RE64` 对应 `002`、短纤 `H815B1.7RE38` 对应 `003`），且小程序没有灵活显示各货主可能存在的专属字段。用户随后确认三项选择：① **先修这个字段问题，暂停/延后「我的」页批次**；② 修复范围**扩大到全小程序所有商品/单据展示页**（发货详情、单据/历史/作业记录、扫码/手输/选件重等）；③ 按现有系统**动态展示当前启用的对象字段定义 + 记录实际值**，**不改 DB/后端契约**（读现有只读定义接口）。台账：`P13_WX_ACCEPTANCE` §29 / WX-27；`DECISION_LOG` P13WX-54；`TEAM_TEST_GOVERNANCE` §31.43；登记报告 `.local/evidence/p13-wx/owner-fields-requirements/report.md`。**本合同登记在独立 prototype 分支 `codex/p13-wx-owner-fields` 的 worktree `.local/p13-wx-owner-fields-work`（从 P13 `codex/P13-WX` HEAD `11f76478` 新建；基线 `11f76478`），仅 docs-only 提交，不改变 P13 主分支/主 worktree。合同登记时本批全部 OPEN/进行中。** 编号避让：暂停的「我的」页批 WIP 仅在 `.local/p13-wx-visual-mine-work` 未提交 docs 草案中拟用 `P13WX-53` / SPEC §23 / ACCEPTANCE §28（WX-26），已只读备份于 `.local/evidence/p13-wx/mine-paused/contract-wip.patch`；本批使用下一可用号 SPEC §24 / ACCEPTANCE §29（WX-27）/ `P13WX-54` / GOV §31.43（§31.42 留给「我的」页批续号），**不改 mine 工作区/WIP、不把 mine 草案并入本批**。
+
+### 24.1 背景（用户截图、根因与规则依据）
+
+- **用户反馈（2026-12-22，发货详情截图）**：发货详情（`pages/detail`）商品行没有显示商品编码——如短纤 `H815B1.7RE64` 应显示商品编码 `002`、短纤 `H815B1.7RE38` 应显示商品编码 `003`（均为真实非内部 `master_products.code`，前导零必须保留）。用户同时指出：小程序没有灵活显示每个货主可能存在的专属字段；后续选择把修复扩大到全小程序所有商品/单据展示页，并按现有系统动态展示当前启用的对象自定义字段定义 + 记录实际值（不改 DB/后端契约）。
+- **根因（合同登记时只读核对基线 `11f76478` 的事实）**：
+  - 发货详情 API（出库 `getOrder`）已返回行 `productCode`、`productName`、`productModel`、`contractNo`、`customFields`，表头也有 `customFields`；真实 API 样本行 `productCode` 如 `ACR-H815B-28`（非内部 UUID 的业务商品编码）；用户示例 `002`/`003` 是同口径的真实非内部 `master_products.code`。
+  - 小程序 `apps/miniapp/utils/present.js` 的 `presentLine` 只调用 `businessCodeOf(line)`（仅认 `businessCode`/`businessProductCode`/`ownerProductCode`/`productBusinessCode` 等直接字段及少数 `customFields` key），**完全忽略 `line.productCode`**；`metaText` 只有原单行/合同/编码（businessCode）；发货详情 WXML 只渲染 `metaText`/`productNameText`/`productModelText`/数量，**没有商品编码、没有动态自定义字段**。
+  - 全小程序基线无任何页面消费 `customFields` 定义或渲染其值（仅 `present.js` 检查少数 businessCode key）；无 `master/custom-fields` 只读调用；`P2-1-展示` 提及的小程序同规则副本 `apps/miniapp/utils/product-code.js` 在基线 **不存在**（需在本批新增只读 helper，与 `packages/contracts/src/product-code.ts` 的 `isInternalProductCode` 同规则）。
+- **规则依据（均为生效口径，原文不改）**：
+  - **P24-20（商品编码语义）**：`master_products.code` 在非内部 UUID（`isInternalProductCode=false`）时是真实商品编码（如 `002`/`003`，前导零保留）；内部 UUID 表示未赋业务编码，界面/导出**不展示**、不参与匹配；`external_code` 仍为外部/业务编码，两者不同、不能互相替代。
+  - **P2-1-展示（内部 UUID 编码不展示）**：界面、导出、打印与移动端一律不显示 UUID 形态的商品编码；唯一实现 `@wms/contracts/product-code`（`isInternalProductCode`/`productLabel`/`displayProductCode`），小程序 `utils/product-code.js` 为同规则副本（改动任一须同步）；本批只在 miniapp 新增同规则只读副本，不改 contracts。
+  - **P2-4（自定义字段定义与值）**：定义全局一套，按 `objectType`（`inbound_header`/`inbound_line`/`outbound_header`/`outbound_line`/`product`/`batch`/`owner`）配置 label/类型（text/number/date/select/boolean）/单位/小数位/选项/排序/启用项；值按记录 `customFields`（`{fieldKey: 值}`）读回（无值 `{}`）；停用字段的历史值服务端保留；Web 已有只读展示（有定义有值显示 label + 格式化值、空值不显示、无定义/全停用不渲染整块）。**不存在按货主定义表、字段级权限或租户隔离**；用户所说“货主专属字段”按现有系统即“全局一套对象字段定义 + 启用项 + 各记录实际值”，本批不新建表/不改定义。
+  - **P2-4-READ/不做**：不新增 `custom_field_index`、不新增可搜索筛选/导出/打印、不写样本库、不做客户/仓库/车辆/联系人对象；本批只做小程序只读动态展示。
+  - **P13WX-10 展示口径**：只显示有真实来源/实际值的数据，不编造、不重算、不以计划量/估算冒充实际；本批字段只展示、不参与任何业务计算/确认/扣减。
+
+### 24.2 范围与不做项
+
+- **允许改动（仅 prototype 分支 `codex/p13-wx-owner-fields` / worktree `.local/p13-wx-owner-fields-work`）**：
+  - **小程序展示页**（以 design-lead 数据可达矩阵最终确认，并在 implementer 任务 `inScope` 与验收副本同步清单中逐文件列明；未列入/无数据可达的页面不得强改）：
+    - `apps/miniapp/pages/detail/`（发货详情，用户截图对象）：行增加非内部 UUID 商品编码展示与当前启用对象字段定义对应的实际值展示（objectType 以真实 API 返回结构/数据可达矩阵为准，至少 `outbound_line`，表头 `customFields` 可达时按 `outbound_header`）。
+    - `apps/miniapp/pages/outbound-detail/`（单据-出库详情独立原生页）：表头/行商品编码与自定义字段实际值。
+    - `apps/miniapp/pages/inbound-detail/`（单据-入库详情）：表头/行（`inbound_header`/`inbound_line` 可达字段）商品编码与自定义字段实际值。
+    - `apps/miniapp/pages/docs/`（单据清单）：仅在其显示的数据确实具备对应字段（含列表读模型实际返回的 `productCode`/`customFields`）时增量展示；不强行加无意义字段、不改清单主视图既有视觉/行为/几何；筛选弹层不改。
+    - `apps/miniapp/pages/history/`、`apps/miniapp/pages/review/`、`apps/miniapp/pages/line-record/`（作业记录/历史/复核/本趟/本行记录）：按实际可达的行/作业记录数据展示商品编码与对应对象字段实际值。
+    - `apps/miniapp/pages/scan/`、`apps/miniapp/pages/manual/`、`apps/miniapp/pages/bucket/`（扫码/手输/选件重）：按实际可达的订单行/作业上下文展示商品编码与对应字段实际值；不改扫码/手输/选件重业务、输入、提交、安全/恢复语义。
+    - `apps/miniapp/pages/catalog/`、`apps/miniapp/pages/stock/`：按实际可达的商品/库存/资料行数据展示商品编码与 `product`（及可达的 `batch`/`owner` 等）启用定义实际值；已采用库存页整体视觉不重做，仅增量字段展示。
+    - `apps/miniapp/pages/outbound/`（发货列表）：只读核对是否显示商品/单据字段并按实际补；若列表仅车头/任务级信息、不显示商品行或单据自定义字段，则如实说明不在展示范围、不强行加字段；已采用 C+A 发货页视觉/行为/几何不重做。
+    - 规格矩阵确认的其他商品/单据展示页面（若发现遗漏须先经 lead 批准合同补充并纳入 `inScope`）；**`pages/mine` 不属本批、不改**；`pages/login` 非商品/单据展示页、不改；`app.json` 路由/tabBar 不改。
+    - 所有新增字段展示须在**真实数据/已有 API 数据可达范围**内；确实无接口数据可读的页面在可达矩阵与收口证据中如实说明，不编造、不扩后端；若确需新增/改写后端接口，超出本批 → **停下报告 lead**。
+  - **只读 helper / 共享展示投影**：新增 `apps/miniapp/utils/product-code.js`（与 contracts `isInternalProductCode` 同规则：内部 UUID 形态隐藏、非内部 UUID 原样保留，不做 `Number`/`parseInt`/去前导零）与 `apps/miniapp/utils/custom-display.js`（纯只读：按启用定义 + 记录实际值生成 label/格式化值/排序/空值省略/降级，不 mutate、无 `wx`/网络/存储）；可按需新增其他本批专用只读 helper（如定义读取/缓存/按页投影，名称由设计规格确定并列入 `inScope`）。允许对现有只读投影（`present.js`、`docs-view.js`、`docs-display.js`、`review-view.js`、`stock-display.js`/`stock-view.js`、`outbound-hybrid.js`、`catalog-panel.js` 等页面实际使用的展示投影；`mine-view.js` 不动）做**仅增量**改动以透出 `productCode` 与 `customFields`/定义展示数据；**不得改既有 `businessCodeOf` 语义、不得把 `productCode` 塞进 businessCode、不得改搜索/排序/筛选/编码条件/业务值/文案语义**。`utils/api.js` **仅新增**只读定义 GET 方法（`GET /api/v1/master/custom-fields?objectType=…&status=active&pageSize=…`）；既有方法/参数/错误语义不变。
+  - **测试**：`apps/miniapp/tests/` 下新增本批测试（如 `tests/product-code.test.cjs`、`tests/custom-display.test.cjs`、本批页面/投影测试），必要精确更新既有测试（逐条列明；不删除/不放宽/不加 retries/fixme/固定 sleep/放宽阈值）。
+- **不改/不回归（硬边界）**：
+  - 已采用的 `pages/outbound`（C+A 发货页）、`pages/stock`（库存页整体）、`pages/docs`（清单主视图 + 筛选弹层 + 独立 `outbound-detail` + `inbound-detail`）**视觉/行为/数据/几何不重做**；仅按本规格在其内容中包含**增量商品编码/自定义字段展示**（规格确定位置追加；既有信息块/字段/顺序/文案/交互/数值/几何在剔除新增字段后与基线一致；不改变已采用页签/返回/只读说明/空错加载/搜索/筛选等）。`pages/mine` 旧页不改（批暂停）；`PA-01`/`NAV-01`/公共壳/其他非展示页不改不回归。
+  - `app.json`/`app.wxss`/`app.js`/`assets`/`config.js`/`project*.json`/`miniprogram_npm`/Vant/依赖/主题不改；不新增路由/tabBar/权限点/统计/新接口/新请求参数/写链。
+  - `apps/api`、`packages/contracts`、`apps/api/migrations`、DB/契约/后端/依赖/脚本/测试（除 `apps/miniapp/tests`）/Web/PDA 零改动；**不新增迁移、不写业务库、不写样本库**。
+  - 既有业务/数据不变量：所有既有 handlers、请求/API 参数/顺序/只读/空错加载/搜索/筛选/排序/命中/展开/返回/导航/二次确认/未确认保护/登录态保留；不新增写操作/写请求/业务计算/权限/统计；不实际退出/确认危险操作；不丢字段/顺序/前导零/实际值；不重算、不编造、不把内部 UUID/货主编码/内部 ID 显示；不把字段用于任何业务规则/计算/写。
+  - 不改主 P13 worktree `.local/p13-wx-work`（`codex/P13-WX` 仍 `11f76478` + 仅既有用户本地 ` M apps/miniapp/project.config.json`，SHA-256 `f4285f646d8ccc50b76b09ae01ca7f0eb1531d01619072fa85c7f3e3010ea35e`，不暂存/提交/还原）；不改暂停的 mine worktree `.local/p13-wx-visual-mine-work`（HEAD `11f76478` + 仅未提交 docs WIP；WIP 已备份 `.local/evidence/p13-wx/mine-paused/contract-wip.patch`，不触碰）；不触碰 root `master@6c74d988`（外部并发结果）；不合并/推送/发布/上传/预览重建。
+  - **「我的」页批暂停说明**：原「我的」页独立正式原型（树 `tree-b495…`，paused）在本批期间暂停；其 worktree 仅 docs WIP、无产品代码；本批不是我的页原型、不吸收/不完成 mine 合同；本批完成不计入 mine 完成；mine 何时恢复待用户决定。不得把本批扩展到 mine 旧页。
+
+### 24.3 字段语义与数据合同
+
+1. **商品编码（productCode）**：
+   - **展示对象**：所有在商品行/商品标题/商品资料中显示商品身份的小程序页面，展示**非内部 UUID 的 `master_products.code`**（API 行/记录字段 `productCode`，或经只读投影等价的真实商品编码）。真实样本如 `ACR-H815B-28`（沿用原值）；用户示例短纤 `H815B1.7RE64` → `002`、短纤 `H815B1.7RE38` → `003` 必须按原值显示（含前导零）。
+   - **内部 UUID 隐藏**：形态匹配 contracts `isInternalProductCode`（`/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i`）的 `productCode` 一律**不展示**；不以“—”、0、空标签或任意占位冒充；不编造。小程序新增 `utils/product-code.js` 同规则副本，不改 contracts/PDA。
+   - **空值**：`productCode` 为 `null`/`undefined`/空串/纯空白时不渲染商品编码项（不显示占位/不显示“—”、不猜编码）；不把其他字段顶替为商品编码。
+   - **与业务编码区分**：`businessCode`/`businessProductCode`/`ownerProductCode`/`productBusinessCode`（及 `customFields` 中相应 key）与 `external_code` 是外部/业务编码，**与商品编码分列/区分**；`productCode` 不进入 `businessCodeOf`，不改既有业务编码的取值优先级/展示/搜索/排序/筛选/编码条件；界面标签使用“商品编码”（与既有业务编码标签不混同）；无值不显示；不 Number/parseInt/toFixed 处理商品编码、不去前导零。
+2. **对象自定义字段定义（动态）**：
+   - 定义来源：现有只读接口 `GET /api/v1/master/custom-fields?objectType=<type>&status=active&pageSize=<n>`（所有已登录角色可读；分页时读取全部页并去重，避免静默截断）；objectType 取 `inbound_header`/`inbound_line`/`outbound_header`/`outbound_line`/`product`/`batch`/`owner` 中该页真实可达者。定义字段含 `fieldKey`/`label`/`dataType`/`unit`/`decimalPlaces`/`options`/`sortOrder`/`active` 等；只消费只读字段，不展示定义 `id`（UUID）。
+   - **当前启用口径**：仅展示 `active=true` 的定义项（`status=active`）；停用字段不展示（保留服务端历史值，本批不显示、不删除、不改历史）；“货主专属字段”按现有系统 = 该对象启用定义 + 当前记录实际值，不新建按货主定义表/不按货主名筛选定义/不新增权限。
+   - 值来源：记录自身的 `customFields`（`{fieldKey: 值}`）；表头值取表头 `customFields`，行值取行 `customFields`，不与别的行/单/对象混用、不从计划量/其他字段推算或编造。无值记录 `{}` 不渲染。
+3. **展示与格式化（`utils/custom-display.js` 纯只读）**：
+   - 仅展示 **启用定义存在且记录实际值非空** 的项：`label` 取定义 `label`（不在界面直接展示 `fieldKey`）；`null`/`undefined`/空串/纯空白视为无值 → 不渲染该项；**布尔 `false`、数字 `0` 是有效值必须展示**，不得按 truthy 过滤掉。
+   - 类型格式化：`text` 原文展示（长文本完整换行，不截断丢内容）；`number` 按定义 `decimalPlaces`（0–6）与 `unit`（可空）展示，不重算/不改业务值/不四舍五入超出定义，无法安全格式化时回退原值，不显示 `NaN`/内部值；`select` 展示记录存储的选项原文（即使不在当前选项中也不清空/不编造）；`date` 按 `YYYY-MM-DD` 原文展示，不做时区换算/不格式化错位；`boolean` 展示为“是/否”。`unit` 仅按定义附加（无单位不加）；未知/错误类型不抛错、按文本回退或省略。
+   - 单位只按定义 `unit` 展示（无单位不加、不自行臆造单位/换算）；数字 `decimalPlaces=null` 时保留原值字符串不做额外舍入。
+   - 顺序：按定义 `sortOrder` 升序（同序保持 API 返回顺序）；仅按启用定义顺序，不重排既有页面业务字段/数量/状态/行。
+   - 内部 UUID/内部 ID/货主编码（`S` + 4 位等）不因本批被展示；自定义字段值若本身是内部 UUID/内部 ID，不展示/按业务兜底（不暴露）。
+   - 字段仅用于只读展示：不参与计算、不触发校验/写操作、不改变空错加载/搜索/筛选/排序/命中/展开/导航/返回/确认/提交流程。
+4. **加载与降级**：
+   - 新增的唯一请求为只读定义 GET（可带现有 taskKey/请求序号/gate 等既有只读请求机制；不改既有请求参数/顺序/语义；不新增写请求、不轮询、不自动重试风暴）。
+   - 定义加载慢/失败/空/无启用项/响应异常时：基础详情/列表照常显示（商品编码中来自记录 `productCode` 的部分不依赖定义接口，照常显示）；动态字段区静默降级不渲染或跳过（不伪造字段/值、不阻塞核心数据、不显示技术错误/内部状态）；不因定义失败误报基础数据失败、不丢既有内容/不改变既有错误态。
+   - 仅读取现有只读接口；不修改 API/后端/DB/契约/迁移；若某页数据不可达，如实说明并在矩阵中排除，不扩后端。
+5. **数据可达矩阵（design-lead 先行只读确认）**：
+   - design-lead 在实现前逐页（全部 miniapp 展示页）只读核对真实 API/现有数据：页面是否显示商品行/标题/单据字段、可读字段（`productCode`/`customFields`/对象类型）、是否具备定义接口调用条件、需新增展示的具体位置与验收 evidence；产出范围矩阵/设计规格（先于实现交付），作为实现唯一依据与 `inScope`/同步清单/验收证据的最终依据。
+   - 矩阵须明确：`pages/detail`、`outbound-detail`、`inbound-detail`、`docs` 清单（仅可达时）、`history`、`review`、`line-record`、`scan`、`manual`、`bucket`、`catalog`、`stock`、`outbound`（列表实际字段核对说明）、`mine`（不属本批、不改）以及其余页面的“可达/展示/不适用”结论；任何“不适用/不可达”都写明依据，不做假字段、不扩后端。
+
+### 24.4 测试、预检、构建与真实 DevTools 合同
+
+- **定向测试（仅 `apps/miniapp/tests/`；不跑完整 `npm run test`/E2E/最终 L3）**：
+  - 纯函数测试：`product-code` 规则（非内部编码原样、`002`/`003`/前导零保留、内部 UUID 大小写各形态隐藏、null/空/空白/非字符串安全、不 Number/parseInt、不改 contracts/PDA）；`custom-display`（启用定义 + 实际值、label/排序、text/number/decimalPlaces/unit/select/date/boolean/长文本、`false` 与 `0` 必须显示、空值不渲染、停用不显示、定义缺失/未知类型/异常回退、不显示 fieldKey/UUID、不可变）；定义读取纯逻辑（分页聚合/去重/失败降级，可注入 fake API、不依赖真实网络）。
+  - 结构/静态：各范围页面对 `productCode`/自定义字段标签与实际值的渲染绑定、商品编码与业务编码分列、内部 UUID 隐藏条件、仅启用定义+有值项、无写入口/无新写请求、既有 handlers/绑定/请求参数与顺序保留；已采用 outbound/stock/docs 清单/outbound-detail/inbound-detail 视觉与核心内容不回归（仅允许规格中的增量字段）；PA-01/NAV-01 不回归；`app.json`/依赖/主题/配置/API/后端/契约/迁移零改动；`businessCodeOf` 语义与搜索/排序/筛选条件不变。
+  - 行为/状态回归：既有相关 miniapp 测试保持通过（如 `s2-docs`/`docs-visual`/`docs-display`/`docs-outbound-detail`/`docs-subviews-display`/`pa-fixes`/`structure`/`tabbar-icons`/`pages-smoke`/`r6-detail`/`outbound-hybrid`/`stock-visual`/`stock-subviews`/`mine` 相关等，按实际文件清单）；新增断言在基线 `11f76478` 必败（red，列失败断言/计数）→实现后通过（green）；既有测试不删除/不放宽/不加 retries/fixme/固定 sleep/放宽阈值，必要精确更新逐条列明；变异敏感性（如：忽略 `line.productCode`、把内部 UUID 显示、`Number()` 丢前导零、把 productCode 混入 businessCode、丢失/错位 label/单位/选项/日期/布尔、空值渲染、隐藏 false/0、停用字段仍显示、定义失败阻塞基础页面、漏页/未按矩阵、改既有 handlers/请求/参数/写请求、改已采用页面视觉/几何/PA/NAV 等）逐项被拦截。
+  - 命令：`apps/miniapp/tests` 显式文件清单的定向运行（`node --test apps/miniapp/tests/<列明文件>` 或 lead 批准的等价命令；基线仅作参考，不是仓库根 `npm run test`）、`npm run check:preflight`、`npm run build`、`git diff --check`；记录命令、原始 pass/fail/skipped、exit、耗时、日志路径、SHA；preflight/build 结果如实记录。**不跑**完整 `npm run test`、完整/定向 E2E、最终 L3；不把未运行写成通过、不把 L2/原型验证当 L3/可合并。
+- **真实 DevTools 运行证据（390×844 / iPhone 12/13 (Pro)，windowHeight 671；自定义 `P13-WX 320x568`，windowHeight 446；非静态 HTML）**：
+  - 环境：实际验收副本 `.local/p13-wx-acceptance/project` + API base `http://127.0.0.1:4336/api/v1` + AppID `wx539425b4fa0aacac` + DevTools 真实运行；原始截图/整窗 PNG 注明输出缩放；合成/注入状态标 `INJECTED`/`SYNTHETIC`；只读 GET（含新增定义 GET）；**0 业务写**；不写业务库/不 reset/不清库/不停服/不重启 4336；不造数；登录过期按既有开发兼容流程处理并透明记录（凭据不落盘/不回显），不退出/解绑/改密。
+  - 两视口按真实只读数据+真实启用定义取证（不预设条数/数值；状态按实际安全触发，以下全部为合同要求）：
+    - **截图对象「发货详情」`pages/detail`**：真实进入至少含用户示例商品行的发货单（如真实数据存在短纤 `H815B1.7RE64`/`H815B1.7RE38`，记录实际可见值与对应单号）；商品行显示“商品编码”`002`/`003` 或对应真实非内部编码（含前导零原样）；内部 UUID 商品编码行不显示编码；业务编码/外部编码（如有）与商品编码分别显示、不混；启用的 `outbound_line`/表头可达 `outbound_header` 自定义字段以定义 `label` + 格式化实际值显示；空值不渲染；停用定义不显示；定义加载失败/空/慢时基础发货详情不阻塞（按实际安全触发或受控注入标 `INJECTED`）；既有数量/本趟/展开/搜索/导航/只读说明/错误加载不回归。
+    - **范围矩阵页面逐页实跑**：`outbound-detail`、`inbound-detail`（表头/行商品编码与自定义字段）、`docs` 清单（仅对可达数据展示并核对已采用清单主视图不回归）、`history`、`review`、`line-record`、`scan`、`manual`、`bucket`、`catalog`、`stock`、`outbound` 列表（核对说明/按实际字段）；每页按 design-lead 矩阵记录的页面状态/objectType/可达字段逐一取证；无自定义字段数据的页面不强行展示并记录原因；每页至少核对真实商品编码/字段实际值、空值不显示、内部 UUID 隐藏、业务编码区分。
+    - **不回归**：已采用 outbound/stock/docs（清单 + 筛选弹层 + outbound-detail + inbound-detail）核心视觉/行为/数据/几何（剔除新增字段后与基线一致；新增字段按规格追加不遮挡/不溢出）、PA-01/NAV-01/公共壳/其他页面；既有搜索/筛选/排序/展开/返回/错误/加载/确认安全语义不回归。
+    - **量测/只读/日志**：每视口/每页/每状态截图 + 状态 JSON（systemInfo/scrollTop/scrollHeight/scrollWidth/clientWidth、展示字段与值、定义接口响应摘要等）+ 点击/导航日志（真实点击/受控 handler 注明）+ rect 量测（新增商品编码/自定义字段可见且不被遮挡、内部可点控件实际元素 ≥44px）；无横向溢出（scrollWidth ≤ clientWidth/视口）、无重叠/遮挡/丢字段/错值/前导零丢失；320/390 底部留白；网络仅 GET（原请求 + 只读定义 GET；无 POST/PUT/PATCH/DELETE/无业务写入/无新写接口）；console error-like 0（框架 warn/info 如实记录）；无编译错误；记录 4336 health 200、PID/startTime 前后一致、未重启/停服/reset/清库/写业务数据；不把静态 HTML/Chromium 截图当本批证据。
+  - 证据只落 `.local/evidence/p13-wx/owner-fields-*`（不进 Git）；索引/报告引用路径、SHA、渲染状态。
+
+### 24.5 交付、验收副本、独立复验、关闭与等待用户采用决定
+
+- **prototype 分支交付**：本批所有提交仅在 `codex/p13-wx-owner-fields`（worktree `.local/p13-wx-owner-fields-work`），基线 P13 `11f76478`；t1 合同登记为 docs-only 提交（仅六份 docs）；实现提交仅 `apps/miniapp` 必要文件（页面增量、只读 helpers、`utils/api.js` 只读方法、必要测试；逐文件清单、父子提交、+/- 统计）；修复与收口 docs-only 提交回填。报告实现代码 SHA 与最终 HEAD；不改 P13 主分支 `codex/P13-WX`（合同登记时 `11f76478`）/root master（`6c74d988`，外部并发不触碰）、不改主 worktree `.local/p13-wx-work`、不改暂停 mine worktree、不改已采用页面代码/文档原文、不改其他 worktree；不合并/不推送、不发布/上传/预览重建；本地分支无 upstream。
+- **验收副本最小同步与恢复**：`.local/p13-wx-acceptance/project` 仅为实际运行快照最小同步：只同步本批改动的 miniapp 运行时文件（各页面 JS/WXML/WXSS 按实际改动；新增只读 helpers；`utils/api.js`；按矩阵实际触及的共享只读投影），不整目录覆盖、不同步 tests、不动其他页面/已采用页运行时文件/配置；列明同步清单、前后哈希/内容核对。同步前做 pre-state 备份（受影响文件清单 + SHA-256 + 备份副本，落 `.local/evidence/p13-wx/owner-fields-integration/` 或等价目录），写明确切的恢复方法（从备份或基线 `11f76478` 对应文件恢复/回拷被同步文件、删除新增 helpers、`simulator_refresh` 刷新并校验 SHA；保留本地配置；运行后恢复默认状态/清理注入/guard；不 reset/不清库/不停服）。保留 AppID `wx539425b4fa0aacac`、API base `http://127.0.0.1:4336/api/v1`、自定义设备 `P13-WX 320x568`、`project.config.json`/`project.private.config.json`/`config.js`/`miniprogram_npm` 与本地配置（哈希前后对照），以及已采用 outbound/stock/docs 运行时文件（不重新同步/不修改；逐项记录前后哈希）；**4336 保护**：不重启/不停服/不 reset/不清库/不写业务数据/不共享或生产迁移（health 200/PID/startTime 前后记录）；不改用户配置（主 P13 worktree `M apps/miniapp/project.config.json` SHA-256 `f4285f64…0ea35e` 保持，绝不暂存/提交/还原）。
+- **独立功能验证（verifier，非实现者/非证据作者）**：独立核对源码/diff/范围（仅允许的 miniapp 页面/helpers/`utils/api.js` 只读方法/tests；无 API/后端/契约/迁移/依赖/主题/配置/`app.json` 改动；已采用页/其他页面/共享业务语义零改或仅授权增量）、测试基线与变异敏感性（独立复跑/独立变异）、定向/miniapp 显式全量/preflight/build 原始数字、验收副本同步与配置/4336/已采用页保护、实际 DevTools 390×844/320×568 证据与 rect/命中/只读、以及字段正确性：`002`/`003` 前导零、非内部商品编码显示、内部 UUID 隐藏、业务编码/external_code 区分且 `businessCodeOf` 语义不变、标签来自启用定义、值来自记录实际 `customFields`、类型/单位/选项/日期/布尔/长文本格式化正确、空值不渲染、false/0 显示、停用不显示、无编造、定义失败/空/慢不阻塞基础页、矩阵每页可达字段真实展示/不可达说明、既有业务 handlers/请求/参数/顺序/搜索/筛选/排序/展开/返回不回归、PA-01/NAV-01/已采用 outbound/stock/docs 不回归；给出 **PASS/needs_revision**（或 FAIL）+ findings（must-fix 必须关闭；残余 low/info 记录）；报告落 `.local/evidence/p13-wx/owner-fields-verify*/`（非实现者签署；实施者不给自己签 PASS）；不代签整体视觉/真机/HTTPS/用户验收。
+- **独立设计复验（designer，非实现者/非证据作者）**：对照 design-lead 本批范围矩阵/设计规格、已采用 outbound/stock/docs 视觉语言与真实业务关系，独立复验两视口实运行截图/量测（可自行复跑 DevTools）：商品编码在既有行/标题/资料中的层级与可读性、与业务编码清晰区分；动态自定义字段是否以定义 label + 格式化值自然呈现、仅启用有值项、不挤占/遮挡关键数量与操作、长文本/多字段换行、390/320 无横溢/无遮挡、触控与底部留白、空/加载/降级态不破坏页面；已采用 outbound/stock/docs 清单主视图/筛选弹层/出库详情/入库详情既有视觉/行为/数据/几何未被重做（仅规格内增量字段，剔除新增后与基线一致）；PA-01/NAV-01/公共壳回归；逐项 aligned/acceptable deviation/principle gap；明确未做与边界；结论 **pass/needs_revision**；设计复验通过 ≠ 用户采用/整体视觉验收/正式上线。报告落 `.local/evidence/p13-wx/owner-fields-design-review/`。
+- **关闭与采用决策**：本批内部验证与设计复验通过只代表本 prototype 分支/验收副本实跑范围通过，**独立通过不等于用户已采用**。收口：关闭证据 `.local/evidence/p13-wx/s2-review/closure-owner-fields.md` + 收口报告 `.local/evidence/p13-wx/owner-fields-close/` + 六份正式 docs 回填（SPEC 本节 §24.7、`P13_WX_ACCEPTANCE` §29 WX-27、`DECISION_LOG` P13WX-54/后续实际结果、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.43；历史只增不改）。收口后**等待用户决定是否采用本批字段修复正式原型（全小程序商品编码/动态自定义字段展示）/是否并入 P13 功能分支/何时恢复「我的」页批**；在用户明确决定前：不并入 P13 主分支 `codex/P13-WX`、不合并 master、不推送、不上传/发布/预览重建；不自动把字段修复扩成其他模块或 mine 页。
+
+### 24.6 不做项/边界
+
+- 不做/不重启「我的」页批（mine worktree 保持 11f76478 + 仅未提交 docs WIP 已备份，不写不读改其内容、不关闭、不纳入本批完成）；不改 mine 旧页。
+- 不做视觉重做：不改已采用 outbound/stock/docs（清单/筛选/出库详情/入库详情）既有视觉/行为/几何，仅按规格增量字段展示；不改 `app.*`/主题/依赖/配置/`project*.json`/`miniprogram_npm`/Vant/`app.json` 路由/tabBar。
+- 不新增或修改 API/后端/契约/数据库/迁移/权限/角色/统计/写链；不新建按货主定义表/字段级权限/多租户；不新增写请求/自动轮询/新接口参数；不写业务库/样本库、不 reset/不停 4336；不跑完整 `npm test`/完整或定向 E2E/最终 L3。
+- 不改既有 `businessCodeOf`/搜索/排序/筛选/编码条件/业务计算；不把字段用于校验/确认/扣减/提交；不把内部 UUID/货主编码/内部 ID 展示；不编造字段/值/条数/定义；不把无展示数据的页面强行加字段；不扩后端以求字段可达（超范围停下报告）。
+- 不改用户配置/不暂存用户 `project.config.json`/不写主 P13 worktree/不碰 root master/不改其他 worktree/不改已采用页面 docs 原文；不合并/推送/发布/上传/预览重建/共享或生产迁移。
+- 不代签真机/真实微信/HTTPS/整体视觉/用户实际验收/L3；不把内部通过写成用户已采用；不把本批自动推广到其他模块或恢复 mine 批。
+
+### 24.7 留待收口记录（合同登记占位，OPEN）
+
+> 以下留待收口任务按实际提交与独立报告回填；§24.1–§24.6 合同口径不变。**合同登记时本批全部 OPEN/进行中；仅 prototype 分支 docs-only；不预先宣称任何通过；采用地位待用户决定。**
+
+- 合同登记 docs-only commit SHA / 文档统计；prototype 分支实现代码 SHA / 最终 HEAD（逐文件清单、父提交、+/- 统计、tree）与合同/收口 docs-only commit：待回填。
+- design-lead 范围/数据可达矩阵与设计规格文件/结论（逐页 objectType、可达字段、展示位置、不可达说明、390×320 布局与验收 checklist）及报告指针：待回填。
+- 最终 `inScope`/改动文件清单（各范围页面 WXML/WXSS/JS、只读 helpers、`utils/api.js` 只读定义方法、共享只读投影增量、tests）与范围隔离证据（无 API/后端/契约/DB/迁移/依赖/主题/配置/`app.json` 改动；已采用 outbound/stock/docs/PA-01/NAV-01 不回归；`businessCodeOf`/搜索/排序/筛选语义不变；mine worktree 未动）：待回填。
+- 测试/基线 red→green/变异/preflight/build/diff-check 原始数字、exit、耗时、日志路径与 SHA；字段语义/格式化/前导零/内部 UUID 隐藏/空值/停用/降级证据：待回填。
+- 验收副本 pre-state 备份、最小同步清单/哈希、恢复方法/执行结果、最终验收副本状态；AppID/base/设备/`project*.json`/`config.js`/`miniprogram_npm`/已采用页运行时保护与 4336 保护记录：待回填。
+- 实际 DevTools 390×844 / 320×568 证据索引（「发货详情」`002`/`003` 等真实商品编码截图；outbound-detail/inbound-detail/docs 清单/history/review/line-record/scan/manual/bucket/catalog/stock/outbound 列表逐页按矩阵实跑；真实定义+实际值；空值不渲染、内部 UUID 隐藏、业务编码区分；空/失败/慢降级；触控/无横溢/无遮挡/底部留白/console；`INJECTED`/`SYNTHETIC` 标注；只读 GET/0 写）：待回填。
+- 独立功能验证（verifier）结论/findings 关闭、独立设计复验（designer）aligned/acceptable deviation/principle gap/未做与边界、已采用页/PA/NAV 回归：待回填。
+- 关闭证据 `.local/evidence/p13-wx/s2-review/closure-owner-fields.md`、收口报告 `.local/evidence/p13-wx/owner-fields-close/` 与六份 docs 回填；“等待用户采用决定，不并入 P13 主分支/不合并/不推送/不发布”边界：待回填。
