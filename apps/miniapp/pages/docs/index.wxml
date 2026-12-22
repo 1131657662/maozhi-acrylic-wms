@@ -1,4 +1,4 @@
-﻿<view class="page docs-page">
+<view class="page docs-page {{!detailOpen ? 'docs-list-v2' : ''}}">
   <block wx:if="{{!detailOpen}}">
     <view class="doc-tabs">
       <view
@@ -83,7 +83,7 @@
           bindtap="openCard"
         >
           <view class="doc-card-top">
-            <text class="doc-card-title ellipsis">
+            <text class="doc-card-title">
               <text wx:for="{{card.titleSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
             </text>
             <text class="status-pill status-pill-{{card.statusPillTone}}">{{card.statusLabel}}</text>
@@ -91,15 +91,32 @@
 
           <view class="doc-card-party">
             <text class="doc-key">{{card.partyLabel}}</text>
-            <text class="doc-card-party-value ellipsis">
+            <text class="doc-card-party-value">
               <text wx:for="{{card.partySegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
             </text>
+            <text wx:if="{{card.lineCountText}}" class="doc-card-lines">{{card.lineCountText}}</text>
           </view>
 
           <view class="doc-card-qty">
-            <text class="doc-card-quantity">{{card.quantityText}}</text>
-            <text wx:if="{{card.actualText}}" class="doc-card-actual">{{card.actualText}}</text>
-            <text wx:if="{{card.lineCountText}}" class="doc-card-lines">{{card.lineCountText}}</text>
+            <view wx:if="{{card.quantityView && card.quantityView.ok}}" class="doc-num-row">
+              <text class="doc-num-label">{{card.quantityView.label}}</text>
+              <view class="doc-num-values">
+                <text class="doc-num-col doc-num-col--first"><text class="doc-num">{{card.quantityView.first.numberText}}</text><text class="doc-num-unit">{{card.quantityView.first.unitText}}</text></text>
+                <text class="doc-num-sep">/</text>
+                <text class="doc-num-col doc-num-col--second"><text class="doc-num">{{card.quantityView.second.numberText}}</text><text class="doc-num-unit">{{card.quantityView.second.unitText}}</text></text>
+              </view>
+            </view>
+            <view wx:else class="doc-num-fallback">{{card.quantityText}}</view>
+
+            <view wx:if="{{card.actualText}}" class="doc-num-row doc-num-row-actual">
+              <text class="doc-num-label">{{card.actualView.label}}</text>
+              <view wx:if="{{card.actualView && card.actualView.ok}}" class="doc-num-values">
+                <text class="doc-num-col doc-num-col--first"><text class="doc-num">{{card.actualView.first.numberText}}</text><text class="doc-num-unit">{{card.actualView.first.unitText}}</text></text>
+                <text class="doc-num-sep">/</text>
+                <text class="doc-num-col doc-num-col--second"><text class="doc-num">{{card.actualView.second.numberText}}</text><text class="doc-num-unit">{{card.actualView.second.unitText}}</text></text>
+              </view>
+              <text wx:else class="doc-num-fallback">{{card.actualText}}</text>
+            </view>
           </view>
 
           <view wx:if="{{card.searchActive}}" class="doc-card-date">{{card.dateLabel}}</view>
@@ -107,15 +124,15 @@
           <view class="doc-card-foot {{card.kind === 'outbound' ? 'doc-card-foot-wrap' : ''}}">
             <view class="doc-card-foot-left">
               <block wx:if="{{card.kind === 'outbound'}}">
-                <text class="doc-card-meta ellipsis">
+                <text class="doc-card-meta">
                   <text wx:for="{{card.ownerSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
                 </text>
                 <text class="doc-sep">·</text>
-                <text class="doc-card-meta ellipsis">
+                <text class="doc-card-meta">
                   <text wx:for="{{card.warehouseSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
                 </text>
               </block>
-              <text wx:elif="{{card.footLeftText}}" class="doc-card-meta ellipsis">
+              <text wx:elif="{{card.footLeftText}}" class="doc-card-meta">
                 <text wx:for="{{card.footLeftSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
               </text>
             </view>

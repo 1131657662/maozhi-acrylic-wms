@@ -5,6 +5,7 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
+const docsDisplay = require('../../utils/docs-display');
 
 const SEARCH_DEBOUNCE_MS = 260;
 const EMPTY_FACETS = { owners: [], warehouses: [], statuses: [] };
@@ -322,11 +323,13 @@ Page({
       const incoming = result.items.map((item) => presenter(item, keyword));
       const source = reset ? [] : this.data.cards || [];
       const seen = new Set();
-      const cards = source.concat(incoming).filter((card) => {
-        if (!card || !card.id || seen.has(card.id)) return false;
-        seen.add(card.id);
-        return true;
-      });
+      const cards = docsDisplay.applyCardViews(
+        source.concat(incoming).filter((card) => {
+          if (!card || !card.id || seen.has(card.id)) return false;
+          seen.add(card.id);
+          return true;
+        }),
+      );
       const rawSource = reset ? [] : this.data.items || [];
       const seenRaw = new Set();
       const items = rawSource.concat(result.items).filter((item) => {
