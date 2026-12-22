@@ -577,8 +577,8 @@ test('P20 V09/N12：详情警告/缺口/待发依据缺失/并排与概览缺口
   assert.equal(overviewCopy.gapDetail(2, '0.5354'), '缺口合计 0.5354 吨 / 2 包');
 
   // 件重桶层吨主、件数辅，区分包与件。
-  assert.equal(stocktakeBucketCopy.postSummary(2, 1, 305_000), '差异 2 桶：+0.3050 吨 / +1 件');
-  assert.match(stocktakeBucketCopy.summary(2, 1, 305_000), /2 桶 \/ \+0\.3050 吨 \/ \+1 件$/);
+  assert.equal(stocktakeBucketCopy.postSummary(2, 1, 305_000), '差异 2 条：+0.3050 吨 / +1 件');
+  assert.match(stocktakeBucketCopy.summary(2, 1, 305_000), /盘盈\/盘亏 2 条 \/ \+0\.3050 吨 \/ \+1 件$/);
 
   // 净差异符号：正数带 +，零/负保持数值；吨四位小数。
   assert.equal(stocktakeSignedTonnes(305_000), '+0.3050');

@@ -78,14 +78,14 @@ async function createByArea(page: Page, cell: Awaited<ReturnType<typeof aggregat
   return body;
 }
 
-test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实盘、预览回写并推进到期', async ({ page }) => {
+test('循环盘点（按包数和吨数登记）：按区域抽盘、只锁抽中格、录实盘、预览回写并推进到期', async ({ page }) => {
   test.setTimeout(240000);
   await openApp(page);
   const cell = await aggregateCell('A区');
   const count = await createByArea(page, cell, 'A区');
   await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('聚合层', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('按包数和吨数登记', { exact: true }).first()).toBeVisible();
   const line = page.locator('tbody tr[data-row-key]').filter({ hasText: cell.productName });
   await expect(line).toHaveCount(1);
   await expect(line.getByTestId('cycle-line-status')).toHaveText('未盘');
@@ -174,7 +174,7 @@ test('循环盘点（聚合层）：按区域抽盘、只锁抽中格、录实�
   console.log('P3_0E_WEB_CYCLE_AGGREGATE', JSON.stringify({ count: count.number, posted: true, voided: true }));
 });
 
-test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写只改实桶', async ({ page }) => {
+test('循环盘点（按件重登记）：按完整桶键逐桶盘件数、回写只改实桶', async ({ page }) => {
   test.setTimeout(240000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
@@ -219,7 +219,7 @@ test('循环盘点（件重桶层）：按完整桶键逐桶盘件数、回写�
   const drawer = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await pickMaster(drawer, '盘点仓库', warehouseCode, `桶盘仓-${suffix}`);
   await drawer.getByLabel('盘点层', { exact: true }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '件重桶层' }).first().click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '按件重登记' }).first().click();
   await drawer.getByLabel('抽盘范围', { exact: true }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '随机抽盘' }).first().click();
   await drawer.getByLabel('随机比例（%）', { exact: true }).fill('100');

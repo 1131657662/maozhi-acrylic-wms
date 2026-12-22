@@ -55,7 +55,7 @@ test('异常包台账：tabs/筛选/7 列/展开/快照/作废权限', async ({ 
   await page.goto('/exceptions');
   await expect(page.locator('main').getByRole('heading', { name: '异常包台账', exact: true })).toBeVisible();
   await expect(page.getByText('记录包装异常的包数、原因与日期；只做台账，不改库存、不拦出库')).toBeVisible();
-  await expect(page.getByText('只登记数量，不扫码、不绑包、不影响出库与库存')).toBeVisible();
+  await expect(page.getByText('只登记异常包数，无需扫码或指定哪一包，不影响出库和库存。')).toBeVisible();
   await expect(page.getByRole('tab', { name: '全部' })).toBeVisible();
   await expect(page.getByRole('tab', { name: '已登记' })).toBeVisible();
   await expect(page.getByRole('tab', { name: '已作废' })).toBeVisible();

@@ -182,7 +182,7 @@ test('循环盘点列表/日程：全部启用仓三态、8 列、tabs/快捷/ch
   await expect(row).toHaveCount(1);
   await expect(row.getByTestId('cycle-number')).toHaveText(counting.number);
   await expect(row.getByTestId('cycle-scope')).toHaveText('按区域：A区');
-  await expect(row.getByTestId('cycle-scope-meta')).toHaveText('聚合层 · 月盘');
+  await expect(row.getByTestId('cycle-scope-meta')).toHaveText('按包数和吨数登记 · 月盘');
   await expect(row.getByTestId('cycle-progress')).toContainText('0 / 1 行');
   await expect(row.getByTestId('cycle-locked')).toHaveText('锁定 1 格');
   await expect(row.getByTestId('cycle-delta')).toContainText('0 行');
@@ -249,10 +249,10 @@ test('循环盘点列表/日程：全部启用仓三态、8 列、tabs/快捷/ch
   await expect(page).not.toHaveURL(/warehouseCode=/);
 
   // 快捷盘点层。
-  await chooseSelectOption(page, page.getByLabel('盘点层', { exact: true }), '聚合层');
+  await chooseSelectOption(page, page.getByLabel('盘点层', { exact: true }), '按包数和吨数登记');
   await page.getByRole('button', { name: /查\s*询/ }).click();
   await expect(page).toHaveURL(/inventoryLayer=aggregate/);
-  await expect(page.getByTestId('cycle-chips')).toContainText('盘点层：聚合层');
+  await expect(page.getByTestId('cycle-chips')).toContainText('盘点层：按包数和吨数登记');
 
   // 高级：单号关键词 + 单端日期；chips/清空。
   await page.getByRole('button', { name: '高级筛选', exact: true }).click();
@@ -419,10 +419,10 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   const create = page.locator('.ant-drawer').filter({ hasText: '新建循环盘点' });
   await pickMaster(create, '盘点仓库', freeName);
   const layerSelect = create.getByLabel('盘点层', { exact: true });
-  await chooseSelectOption(page, layerSelect, '件重桶层');
-  await expect(create.getByText(/件重桶层按完整桶键逐桶盘件数/)).toBeVisible();
-  await chooseSelectOption(page, layerSelect, '聚合层');
-  await expect(create.getByText(/聚合层按包\/吨抽盘/)).toBeVisible();
+  await chooseSelectOption(page, layerSelect, '按件重登记');
+  await expect(create.getByText(/按件重登记按完整桶键逐桶盘件数/)).toBeVisible();
+  await chooseSelectOption(page, layerSelect, '按包数和吨数登记');
+  await expect(create.getByText(/按包数和吨数登记按包\/吨抽盘/)).toBeVisible();
   const scopeSelect = create.getByLabel('抽盘范围', { exact: true });
   await chooseSelectOption(page, scopeSelect, '指定商品');
   await expect(create.getByLabel('指定商品', { exact: true })).toBeVisible();
@@ -452,7 +452,7 @@ test('循环盘点新建抽屉：720px 四段、范围/层、日期禁未来、�
   await expect(review).toBeVisible();
   await expect(review).toContainText(freeName);
   await expect(review).toContainText('按区域：A区');
-  await expect(review).toContainText('聚合层');
+  await expect(review).toContainText('按包数和吨数登记');
   await expect(review).toContainText('月盘');
   expect(createPosts).toBe(0);
   await review.getByRole('button', { name: '确认新建循环盘点', exact: true }).click();

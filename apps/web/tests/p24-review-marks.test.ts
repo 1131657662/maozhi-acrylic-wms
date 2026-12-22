@@ -24,7 +24,7 @@ test('F-07 待核对状态/类型/动作文案为业务中文，不依赖库值�
   assert.equal(reviewMarkStatusTone('dismissed'), 'default');
   assert.equal(reviewMarkKindLabel('scan_fact'), '扫码记录');
   assert.equal(reviewMarkKindLabel('job_item'), '作业项');
-  assert.equal(reviewMarkKindLabel('bucket_selection'), '件重桶选择');
+  assert.equal(reviewMarkKindLabel('bucket_selection'), '按件重选货');
   assert.equal(reviewMarkActionLabel('resolved'), '标记已处理');
   assert.equal(reviewMarkActionLabel('dismissed'), '忽略');
 });

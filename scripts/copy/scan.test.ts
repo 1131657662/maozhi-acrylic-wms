@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FORBIDDEN_WORDS, type AllowlistPhrase } from './types.ts';
-import { scanSource } from './scan.ts';
+import { FORBIDDEN_WORDS, FULL_FORBIDDEN_WORDS, R2_FORBIDDEN_WORDS, type AllowlistPhrase } from './types.ts';
+import { INTERNAL_NON_USER_SOURCES, isDeveloperOnlySource, isInternalNonUserSource, scanSource } from './scan.ts';
 
 const PAGE = 'apps/web/src/pages/fixture.tsx';
 const P23_PHRASES: readonly AllowlistPhrase[] = [
@@ -63,4 +63,63 @@ test('JSX 文本节点同样扫描', () => {
 test('UX_STANDARDS §11.6 的禁用词全部覆盖', () => {
   const hits = scan(`const all = '${FORBIDDEN_WORDS.join(',')}';`);
   assert.deepEqual(new Set(hits.map((hit) => hit.word)), new Set(FORBIDDEN_WORDS));
+});
+
+test('R2 全栈词表覆盖旧内部用词且注释/标识符不参与', () => {
+  const source = "// 件重桶\nconst label = '聚合层';\nconst total = `全部层${label}`;\nexport const x = () => <span>实桶</span>;";
+  const hits = scanSource(PAGE, source, [], FULL_FORBIDDEN_WORDS);
+  assert.deepEqual(
+    hits.map((hit) => [hit.word, hit.kind]),
+    [
+      ['聚合层', 'string'],
+      ['全部层', 'template'],
+      ['实桶', 'jsx-text'],
+    ],
+  );
+});
+
+test('R2 全栈词表不把已批准业务短语/自定义字段业务文件词误判', () => {
+  const hits = scanSource(
+    'apps/web/src/features/master-data/custom-fields/copy.ts',
+    "const a = '字段配置'; const b = '自定义字段'; const c = '数据与字段说明'; const d = '字段';",
+    [...P23_PHRASES, { text: '数据与字段说明', reason: 'B9 已批准业务名' }],
+    FULL_FORBIDDEN_WORDS,
+  );
+  assert.deepEqual(
+    hits.map((hit) => hit.word),
+    ['字段'],
+  );
+  assert.ok(R2_FORBIDDEN_WORDS.includes('件重桶'));
+});
+
+test('仅明确的开发者 OpenAPI 源文件被识别为可排除；业务/API 路径不排除', () => {
+  for (const file of [
+    'apps/api/src/openapi.ts',
+    'apps/api/src/openapi-schemas.ts',
+    'apps/api/src/features/stock/as-of-openapi.ts',
+    'apps/api/src/features/catalog/candidate-openapi.ts',
+    'apps/api/src/features/cycle-count/openapi.ts',
+  ])
+    assert.equal(isDeveloperOnlySource(file), true, file);
+  for (const file of [
+    'apps/api/src/features/stock/stock.ts',
+    'apps/api/src/features/print/settings.ts',
+    'apps/api/src/db/migrate.ts',
+    'apps/web/src/features/print/copy.ts',
+    'packages/contracts/src/print.ts',
+  ])
+    assert.equal(isDeveloperOnlySource(file), false, file);
+});
+
+test('仅内部迁移/启动/样本标签清单固定为 9 项，product-eligibility 与业务/API 路径不排除', () => {
+  assert.equal(INTERNAL_NON_USER_SOURCES.length, 9);
+  for (const file of INTERNAL_NON_USER_SOURCES) assert.equal(isInternalNonUserSource(file), true, file);
+  for (const file of [
+    'apps/api/src/db/product-eligibility.ts',
+    'apps/api/src/db/migrate.test.ts',
+    'apps/api/src/features/maintenance/copy.ts',
+    'apps/api/src/features/maintenance/restore-report.ts',
+    'apps/web/src/features/outbound/shipment-copy.ts',
+  ])
+    assert.equal(isInternalNonUserSource(file), false, file);
 });

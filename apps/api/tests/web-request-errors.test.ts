@@ -171,7 +171,7 @@ test('R1 F25/F26 关键业务冲突按稳定 code 呈现真实原因与结果类
     { code: 'INTERNAL_ERROR', message: '服务异常', status: 500, outcome: 'unknown', title: /操作结果暂时无法确认/, text: /查看相关单据|操作记录/ },
     { code: 'PERIOD_CLOSED', message: '所属月份 2026-11 已关账', data: { period: '2026-11' }, outcome: 'rejected', title: /该月份已关账/, text: /2026-11.*已关账.*本次操作未执行/ },
     { code: 'WAREHOUSE_STOCKTAKE_PAUSED', message: '仓库正在盘点', data: { number: 'PD-001', stocktakeId: '11111111-1111-4111-8111-111111111111' }, outcome: 'rejected', title: /仓库正在盘点/, text: /PD-001/ },
-    { code: 'INSUFFICIENT_BUCKET_STOCK', message: '所选件重桶库存不足', outcome: 'rejected', title: /所选件重库存不足/, text: /可用件数不足/ },
+    { code: 'INSUFFICIENT_BUCKET_STOCK', message: '所选单件重量的库存不足', outcome: 'rejected', title: /所选单件重量的库存不足/, text: /可用件数不足/ },
     { code: 'ACTUAL_QUANTITY_INCOMPLETE', message: '实发不完整', status: 422, outcome: 'rejected', title: /实发数量需要核对/ },
     { code: 'TRIP_ALREADY_OPEN', message: '本单第 2 趟尚未确认或取消', data: { tripNo: 2, tripId: '22222222-2222-4222-8222-222222222222' }, outcome: 'rejected', title: /上一趟尚未完成/, text: /第 2 趟/ },
     { code: 'ROLE_NOT_ALLOWED', message: '无权限', status: 403, outcome: 'rejected', title: /没有执行此操作的权限/ },

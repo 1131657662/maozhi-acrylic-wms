@@ -18,6 +18,30 @@ export const FORBIDDEN_WORDS = [
 ] as const;
 
 export type ForbiddenWord = (typeof FORBIDDEN_WORDS)[number];
+
+/**
+ * R2 全栈扫描追加词表（与 R2_COPY_GOVERNANCE §3.4/§12 对齐）。
+ * Web 默认 check:copy 继续只使用 FORBIDDEN_WORDS；check:copy:full 使用两者并集。
+ * 「件重桶」覆盖“件重桶层”；「口径」已覆盖“报表口径/统计口径”。
+ */
+export const R2_FORBIDDEN_WORDS = [
+  '件重桶',
+  '聚合层',
+  '全部层',
+  '桶键',
+  '实桶',
+  '影子桶',
+  '回写',
+  '重述视图',
+  '入账视图',
+  '流水水位',
+  '数值水位',
+  '内部对象',
+  '内部名称',
+  '数据版本号',
+] as const;
+
+export const FULL_FORBIDDEN_WORDS: readonly string[] = [...FORBIDDEN_WORDS, ...R2_FORBIDDEN_WORDS];
 export type TextKind = 'string' | 'template' | 'jsx-text';
 export type ExemptionKind = 'business' | 'legacy';
 
@@ -26,7 +50,7 @@ export interface CopyHit {
   readonly file: string;
   /** 1 起的行号。 */
   readonly line: number;
-  readonly word: ForbiddenWord;
+  readonly word: string;
   /** 归一化后的文案片段，用于定位与 allowlist 展示。 */
   readonly text: string;
   readonly kind: TextKind;

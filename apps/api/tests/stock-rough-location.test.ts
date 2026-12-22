@@ -84,13 +84,13 @@ test('P3-0e 粗位置/包装特征：信息字段不写流水、不进数量、�
     const bucketAfter = JSON.parse(String(bucketAudit?.after_json));
     for (const key of ['layer', 'batchNo', 'grade', 'pieceWeightGrams', 'roughArea', 'packagingTrait', 'updatedAt'])
       assert.ok(key in bucketBefore && key in bucketAfter, `审计缺少 ${key}`);
-    assert.equal(bucketAfter.layer, '件重桶层');
+  assert.equal(bucketAfter.layer, '按件重登记');
     assert.equal(bucketAfter.pieceWeightGrams, 305500);
     const aggregateAudit = await db.get(
       "SELECT target_id,after_json FROM operation_log WHERE action='stock.rough_location.update' AND target_id NOT LIKE '%#b=%' ORDER BY id DESC LIMIT 1",
     );
     assert.match(String(aggregateAudit?.target_id), /^DEMO-WH\/DEMO-SUPPLIER\/ACR-032$/);
-    assert.equal(JSON.parse(String(aggregateAudit?.after_json)).layer, '聚合层');
+  assert.equal(JSON.parse(String(aggregateAudit?.after_json)).layer, '按包数和吨数登记');
     assert.equal(
       Number(
         (await db.get('SELECT pieces FROM stock_buckets WHERE warehouse_code=? AND product_id=?', [
@@ -106,7 +106,7 @@ test('P3-0e 粗位置/包装特征：信息字段不写流水、不进数量、�
         { ...base, layer: 'bucket', bucket: { batchId: null, grade: null, pieceWeightGrams: 306000 }, roughArea: 'C区' },
         actor,
       ),
-      /不存在或不是实桶/,
+    /找不到可更新的货物。请刷新库存明细，核对货主、商品、批号、等级和单件重量。/,
     );
     await db.run('DELETE FROM stock_buckets WHERE warehouse_code=? AND product_id=?', ['DEMO-WH', String(product.id)]);
     console.log('P3_0E_ROUGH aggregate+bucket=ok journal=0 quantity=unchanged validation=pass');
@@ -121,9 +121,9 @@ test('P3-0e 旧库（未应用 049）粗位置接口 409 fail closed，不 500',
     await seedDemo(c.db, 'test-only-password');
     await assert.rejects(
       updateRoughLocation(c.db, { ...base, roughArea: 'A区' }, actor),
-      /未应用 P3-0e 迁移/,
+    /当前系统版本暂不支持更新区域和包装信息/,
     );
-    await assert.rejects(roughLocationOptions(c.db, 'DEMO-WH'), /未应用 P3-0e 迁移/);
+  await assert.rejects(roughLocationOptions(c.db, 'DEMO-WH'), /当前系统版本暂不支持更新区域和包装信息/);
     console.log('P3_0E_ROUGH old_db=409 fail_closed');
   } finally {
     await c.dispose();

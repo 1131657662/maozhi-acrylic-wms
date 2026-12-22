@@ -49,7 +49,7 @@ test('B5d-2 export reuses query watermarks and bridge even after a later lower-U
       row.map((_, column) => bridge.getCell(index + 2, column + 1).value ?? ''),
     );
     assert.deepEqual(actual, expectedBridge(current));
-    assert.ok(book.getWorksheet('报表口径')!.getCell(2, 2).text.includes('重述视图'));
+  assert.ok(book.getWorksheet('统计方式')!.getCell(2, 2).text.includes('按更正后的业务日期统计'));
     assert.equal((await f.read({ ...query, toDay: '2026-03-31' })).items[1]!.inboundPackages, 10);
   } finally {
     await f.dispose();

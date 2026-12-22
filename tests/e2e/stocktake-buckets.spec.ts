@@ -188,7 +188,7 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     const posted = page.waitForResponse((r) => r.url().endsWith(`/stocktakes/${take.id}/post`));
     await drawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
     expect((await posted).status()).toBe(200);
-    await expect(page.getByText('已回写完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已记入库存', { exact: true })).toBeVisible();
     expect(await bucketPieces(db, seeded.product.name)).toEqual([1, 4]);
     const after = await aggregateSnapshot(db);
     expect(Number(after?.stockRows)).toBe(Number(before?.stockRows));
@@ -407,8 +407,8 @@ test('P3-3b2b1 库存页桶级调整：管理员调件数、版本过期保留�
     // 409 时确认弹窗保持打开；先取消弹窗，再核对抽屉里的错误与保留输入。
     await confirm.getByRole('button', { name: /^取\s*消$/ }).click();
     await expect(confirm).toHaveCount(0);
-    // R1/F25·F26：统一错误条同时展示标题“件重桶件数已变化”与原因“当前件数已变化…”；分别精确断言，保留原有提示强度。
-    await expect(drawer.getByText('件重桶件数已变化', { exact: true })).toBeVisible();
+  // R1/F25·F26：统一错误条同时展示标题“库存件数已变化”与原因“当前件数已变化…”；分别精确断言，保留原有提示强度。
+  await expect(drawer.getByText('库存件数已变化', { exact: true })).toBeVisible();
     await expect(
       drawer.getByText('当前件数已变化，本次调整未执行；原有输入已保留。请刷新当前件数后核对。', { exact: true }),
     ).toBeVisible();

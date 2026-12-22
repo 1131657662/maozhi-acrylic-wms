@@ -7,12 +7,12 @@ const reports = [
   {
     kind: 'turnover',
     query: 'source=erp-product&fromDay=2026-04-01&toDay=2026-04-06&product=B3C-DAY&page=1&pageSize=20&sortBy=warehouseCode&direction=asc',
-    summary: '本期含调整 1 笔、含盘点回写 1 次',
+    summary: '本期含调整 1 笔，其中盘点结果已计入 1 次',
   },
   {
     kind: 'aging',
     query: 'source=erp-product&fromDay=2026-02-02&toDay=2026-03-03&cutoffDay=2026-03-03&product=B3C-COMP&page=1&pageSize=20&sortBy=warehouseCode&direction=asc',
-    summary: '本期含调整 0 笔、含盘点回写 0 次',
+    summary: '本期含调整 0 笔，其中盘点结果已计入 0 次',
   },
 ] as const;
 
@@ -25,7 +25,7 @@ for (const report of reports)
     await expect(page.getByTestId(testId).locator('tbody tr[data-row-key]:has(td[data-export-field])')).toHaveCount(1, {
       timeout: 20000,
     });
-    // P3-3b2b-2：报表已并入实桶，「仅聚合层」标注必须移除。
+    // P3-3b2b-2：报表已并入实桶，「仅按包数和吨数登记」标注必须移除。
     await expect(page.getByTestId('report-layer-notice')).toHaveCount(0);
     // P9 §0.7：调整/盘点说明压缩进计算校验条，不再占两行横幅。
     const value = page.getByTestId('report-adjustment-summary');

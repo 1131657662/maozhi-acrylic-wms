@@ -281,7 +281,7 @@ test('R2-W3 其它共享契约（报表/盘点/目录/账号/升级提示/截止
   assert.match(discoveryCopy.independentWeight, /包数和吨数独立填写/);
   assertNoLegacy(discoveryCopy, 'discoveryCopy');
 
-  assert.equal(catalogP24Copy.templateStale, '来源资料、商品分组规则或模板版本已变化，请重新生成模板并校验');
+  assert.equal(catalogP24Copy.templateStale, '来源资料、商品分组规则或模板版本已变化，请重新生成模板并检查');
   assert.equal(catalogP24Copy.revisionConflict, '候选修订已被他人修改，请重新预览后再应用');
   assertNoLegacy(catalogP24Copy, 'catalogP24Copy');
 

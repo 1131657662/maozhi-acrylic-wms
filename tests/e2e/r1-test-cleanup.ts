@@ -195,7 +195,7 @@ export async function cleanupR1TestData(roots: R1OwnedData, db: Database): Promi
     if (hasP) { conds.push(`product_id IN (${marks(P)})`); params.push(...P); }
     if (hasW) { conds.push(`warehouse_code IN (${marks(W)})`); params.push(...W); }
     await db.run(`DELETE FROM stock_buckets WHERE ${conds.join(' OR ')}`, params);
-    // 聚合层库存（stock_aggregate 物理表；stock 是读兼容视图）。只清自有商品/自有仓库的行，
+    // 按包数和吨数登记库存（stock_aggregate 物理表；stock 是读兼容视图）。只清自有商品/自有仓库的行，
     // 保留共享 DEMO 商品/仓库的库存；否则混合层用例的聚合库存行会以 FK 阻止删除自有商品/仓库。
     const aggregateConds: string[] = [];
     const aggregateParams: string[] = [];

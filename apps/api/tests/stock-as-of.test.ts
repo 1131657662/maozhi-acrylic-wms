@@ -557,9 +557,9 @@ test('P17 截止口径：auto 命中关账快照优先、recalc 按流水重算�
     // 非期末日期或该期无快照时明确 422，不静默回落。
     await assert.rejects(
       readStockAsOf(c.db, { date: shiftDay(previousEnd, -1), basis: 'close' }),
-      /没有可用的关账快照/,
+      /没有可用的关账记录/,
     );
-    await assert.rejects(readStockAsOf(c.db, { date: '2000-01-31', basis: 'close' }), /没有可用的关账快照/);
+    await assert.rejects(readStockAsOf(c.db, { date: '2000-01-31', basis: 'close' }), /没有可用的关账记录/);
     // auto 在非期末/无快照时回落重算并标注。
     const fallback = await readStockAsOf(c.db, { date: shiftDay(previousEnd, -1) });
     assert.equal(fallback.basis, 'recalc');

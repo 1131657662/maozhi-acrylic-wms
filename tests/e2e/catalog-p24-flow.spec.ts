@@ -431,7 +431,7 @@ test('P24 模板预览/应用/错误清单/修订变化重新预览 + 参考发�
   await page.getByLabel('扫码或输入条码', { exact: true }).press('Enter');
   await expect(lookup).toContainText('未映射商品（仅资料，不能作为有效扫码项）');
   await expect(lookup).toContainText('不能作为有效扫码项');
-  await expect(lookup).toContainText('参考资料：该条码在当前目录可用，但未映射商品，仅资料，不能作为有效扫码项。');
+  await expect(lookup).toContainText('已查到条码，但还没对应商品。只能查看资料，不能计入装车清单。');
   await expect(lookup).not.toContainText('可作为有效扫码项');
   await expect(lookup).toContainText('参考资料');
   // 已映射查码：可作有效扫码项，并显示完整目标商品。

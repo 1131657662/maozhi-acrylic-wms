@@ -102,13 +102,13 @@ test('P65 仓库库存详情：KPI 来自全仓汇总、商品表 7 列、当前
   );
   const layerSubtotal = page.getByTestId('warehouse-detail-layer-subtotal');
   await expect(layerSubtotal).toContainText(
-    `聚合层 ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨 / ${detail.layerSubtotal.aggregate.packages} 包`,
+    `按包数和吨数登记 ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨 / ${detail.layerSubtotal.aggregate.packages} 包`,
   );
   await expect(layerSubtotal).toContainText(
     `件重桶 ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨 / ${detail.layerSubtotal.bucket.packages} 件`,
   );
   await expect(layerSubtotal).not.toContainText(
-    `聚合层 ${detail.layerSubtotal.aggregate.packages} 包 / ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨`,
+    `按包数和吨数登记 ${detail.layerSubtotal.aggregate.packages} 包 / ${tonnes(detail.layerSubtotal.aggregate.weightGrams)} 吨`,
   );
   await expect(layerSubtotal).not.toContainText(
     `件重桶 ${detail.layerSubtotal.bucket.packages} 件 / ${tonnes(detail.layerSubtotal.bucket.weightGrams)} 吨`,
@@ -209,7 +209,7 @@ test('P65 商品库存详情：KPI、仓库分布、件重桶/待发条件区、
     await expect(page.getByTestId('product-buckets')).toBeVisible();
     await expect(page.getByTestId('product-bucket-more').first()).toBeVisible();
   } else {
-    await expect(page.getByTestId('product-buckets-empty')).toContainText('无件重桶明细');
+    await expect(page.getByTestId('product-buckets-empty')).toContainText('该商品按包数和吨数登记，没有单件重量明细。');
   }
   if (detail.pendingCountStatus === 'ok' && (detail.pendingTotal ?? 0) > 0)
     await expect(page.getByTestId('product-pending')).toBeVisible();
@@ -550,7 +550,7 @@ test('P65 商品详情加载/失败/空态：无库存仍有说明与流水空�
   });
   await page.goto(`/stock/products/${encodeURIComponent(row.productCode)}`);
   await expect(page.getByText('当前无库存，以下保留最近流水', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('product-buckets-empty')).toContainText('无件重桶明细');
+  await expect(page.getByTestId('product-buckets-empty')).toContainText('该商品按包数和吨数登记，没有单件重量明细。');
   await expect(page.getByTestId('product-pending-empty')).toContainText('该商品暂无待发');
   await page.unroute(pattern);
 });

@@ -708,7 +708,7 @@ test('导出预览：三工作表前 5 行、CSV 选项、文件内注明截止�
     await headerLabel(page, 1, 2);
     const dialog = await openDialog(page);
     await expect(dialog.getByTestId('as-of-export-range')).toContainText(`截止 ${mid}`);
-    await expect(dialog.getByTestId('as-of-export-range')).toContainText('全部层');
+    await expect(dialog.getByTestId('as-of-export-range')).toContainText('全部库存');
     await expect(page.getByTestId('as-of-export-filename')).toContainText(`${mid}`);
     await expect(page.getByTestId('as-of-export-filename')).toContainText('2款_2行');
     await expect(dialog.getByTestId('as-of-export-sheets')).toContainText('对账汇总');
@@ -2186,7 +2186,7 @@ test('P19 查询→截止真实来源链路：保留货主/仓库/关键词并�
       data?: { fields?: unknown[] };
     };
     expect(legacyError.code).toBe('VALIDATION_ERROR');
-    expect(legacyError.message).toContain('请求字段或格式不正确');
+  expect(legacyError.message).toContain('提交内容或格式不正确');
     // 未知参数以校验错误字段明细显式拒绝（非静默忽略）；同范围规范 owner 参数为 200。
     expect(legacyError.data?.fields?.length).toBeGreaterThan(0);
     const canonicalParam = await page.request.get(
@@ -2388,7 +2388,7 @@ test('P19 批次转整款来源一致：页头/预览/单家入口显示同一 b
     await openPage(page, `?date=${mid}&owner=${owner.code}&product=${encodeURIComponent(productCode)}&from=batch`);
     await headerLabel(page, 1, 1);
     await expect(page.getByTestId('as-of-source-line')).toContainText('批次筛选');
-    await expect(page.getByTestId('as-of-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-batch-warning')).toContainText('整款的全部库存');
     await expect(page.getByTestId('as-of-scope-warning')).toBeVisible();
     await expect(page.getByTestId('as-of-kpi-onHand-value')).toHaveText('0.6050 吨');
 
@@ -2396,16 +2396,16 @@ test('P19 批次转整款来源一致：页头/预览/单家入口显示同一 b
     await page.getByTestId('as-of-export-primary').click();
     const dialog = page.getByTestId('as-of-export-dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款的全部库存');
     await expect(page.getByTestId('as-of-export-source')).toContainText('批次筛选');
-    await expect(page.getByTestId('as-of-export-range')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-range')).toContainText('整款的全部库存');
     await expect(page.getByTestId('as-of-export-scope-warning')).toBeVisible();
     await closeDialog(page);
 
     // 行内单家入口预选该货主，并展示同一范围/批次提示。
     await page.getByTestId('as-of-summary-table').getByText('导出该货主').click();
     await expect(page.getByTestId('as-of-export-dialog')).toBeVisible();
-    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款全部层');
+    await expect(page.getByTestId('as-of-export-batch-warning')).toContainText('整款的全部库存');
     await expect(page.getByTestId('as-of-export-source')).toContainText('批次筛选');
     await expect(page.getByTestId('as-of-export-scope')).toContainText(owner.name);
     await expect(page.getByTestId('as-of-export-single-owner')).toContainText(owner.name);

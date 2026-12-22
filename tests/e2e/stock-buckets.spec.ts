@@ -59,7 +59,7 @@ async function screenshotWidths(page: Page, name: string) {
   }
 }
 
-test('库存页件重桶层：按件重确认入库后按层展示实桶、型号/批号/等级/件重/件数/吨，且只读', async ({ page }) => {
+test('库存页按件重登记：按件重确认入库后按层展示实桶、型号/批号/等级/件重/件数/吨，且只读', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
@@ -92,7 +92,7 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await confirmReceipt(page, receiptId);
   expect((await confirmed).ok()).toBe(true);
 
-  // 聚合层视图：同一筛选范围下聚合层与件重桶层分列并标层名，合计 = 聚合 + 桶（1 件 = 1 包）。
+  // 按包数和吨数登记视图：同一筛选范围下按包数和吨数登记与按件重登记分列并标层名，合计 = 聚合 + 桶（1 件 = 1 包）。
   await page.goto(`/stock?product=${encodeURIComponent(product.name)}`);
   await expect(page.getByTestId('stock-subtotal-packages')).toHaveText('0');
   await expect(page.getByTestId('stock-subtotal-tonnes')).toHaveText(tonnes(0));
@@ -100,11 +100,11 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(page.getByTestId('stock-bucket-subtotal-tonnes')).toHaveText(tonnes(611000));
   await expect(page.getByTestId('stock-total-packages')).toHaveText('2');
   await expect(page.getByTestId('stock-total-tonnes')).toHaveText(tonnes(611000));
-  await expect(page.getByTestId('stock-layer-hint')).toContainText('影子桶');
+  await expect(page.getByTestId('stock-layer-hint')).toContainText('合计包括两种计量方式');
   await screenshotWidths(page, 'p3-3b1-stock-layers');
 
-  // 切到件重桶层：同一路由页内 Segmented 切换，不新增路由/侧栏；筛选条件保留。
-  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('件重桶层', { exact: true }).click();
+  // 切到按件重登记：同一路由页内 Segmented 切换，不新增路由/侧栏；筛选条件保留。
+  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('按件重登记', { exact: true }).click();
   await expect(page).toHaveURL(/\/stock\/query\?.*layer=bucket/);
   await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
   const rows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
@@ -119,14 +119,14 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await expect(row.getByTestId('stock-bucket-tonnes')).toHaveText(tonnes(611000));
   await expect(page.getByTestId('stock-bucket-summary-pieces')).toHaveText('2');
   await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(611000));
-  await expect(page.getByTestId('stock-bucket-shadow-hint')).toContainText('影子桶');
-  // 桶层只提供管理员「调整件数」；出库扣桶在出库单确认、聚合库存调整仍走聚合层。
+  await expect(page.getByTestId('stock-bucket-shadow-hint')).toContainText('临时记录不计入合计');
+  // 桶层只提供管理员「调整件数」；出库扣桶在出库单确认、聚合库存调整仍走按包数和吨数登记。
   await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '调整件数', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /扣\s*桶|调整库存|出\s*库/ })).toHaveCount(0);
 
   // 排序/翻页等列表交互仍留在桶层视图（layer 参数不丢）。
-  await page.getByRole('columnheader', { name: /具体件重/ }).click();
+  await page.getByRole('columnheader', { name: /单件重量/ }).click();
   await expect(page).toHaveURL(/sortBy=pieceWeightGrams/);
   await expect(page).toHaveURL(/layer=bucket/);
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
@@ -159,10 +159,10 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   expect(new URL(page.url()).searchParams.get('layer')).toBe('bucket');
   await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
   await chooseMaster(page, page.getByTestId('list-filters'), '仓库', warehouse.name);
-  await page.getByLabel('具体件重', { exact: true }).fill('306');
+  await page.getByLabel('单件重量', { exact: true }).fill('306');
   await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();
-  await expect(page.getByText('没有符合条件的件重桶，可调整筛选条件或重置后重试')).toBeVisible();
-  await page.getByLabel('具体件重', { exact: true }).fill('305.5');
+  await expect(page.getByText('没有符合条件的件重库存，请修改或重置筛选条件。')).toBeVisible();
+  await page.getByLabel('单件重量', { exact: true }).fill('305.5');
   await page.getByTestId('list-filters').getByRole('button', { name: /查\s*询/ }).click();
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
 
@@ -182,8 +182,8 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   await panel.getByRole('treeitem').filter({ hasText: '库存层' }).locator('.ant-tree-checkbox').click();
   await page.keyboard.press('Escape');
   await expect(recent.locator('thead th[data-column-key="inventoryLayerLabel"]')).toBeVisible();
-  const bucketRow = recent.locator('tbody tr[data-row-key]').filter({ hasText: '件重桶层' }).first();
-  await expect(bucketRow.locator('td[data-export-field="inventoryLayerLabel"]')).toHaveText('件重桶层');
+  const bucketRow = recent.locator('tbody tr[data-row-key]').filter({ hasText: '按件重登记' }).first();
+  await expect(bucketRow.locator('td[data-export-field="inventoryLayerLabel"]')).toHaveText('按件重登记');
   const deltaCell = bucketRow.locator('td[data-export-field="packagesDelta"]');
   await expect(deltaCell.locator(':scope > span > span').nth(0)).toHaveText('2');
   await expect(deltaCell.locator(':scope > span > span').nth(1)).toHaveText(`${tonnes(611000)} 吨`);
@@ -193,7 +193,7 @@ test('库存页件重桶层：按件重确认入库后按层展示实桶、型�
   );
 });
 
-test('件重桶层错误/无桶状态：请求失败可重试，空范围显示空态且不出现聚合表', async ({ page }) => {
+test('按件重登记错误/无桶状态：请求失败可重试，空范围显示空态且不出现聚合表', async ({ page }) => {
   test.setTimeout(120000);
   await openApp(page);
   let failing = true;
@@ -222,10 +222,10 @@ test('件重桶层错误/无桶状态：请求失败可重试，空范围显示�
   await expect(page.getByTestId('stock-bucket-table')).toHaveCount(0);
   failing = false;
   await page.getByRole('button', { name: /重\s*试/ }).click();
-  await expect(page.getByText('当前范围还没有件重桶；按件重确认入库后会在这里生成。')).toBeVisible();
+  await expect(page.getByText('当前范围暂无按件重登记的库存。按件重登记入库并确认入账后，可在这里查看。')).toBeVisible();
   await expect(page.getByTestId('stock-bucket-summary-pieces')).toHaveText('0');
   await expect(page.getByTestId('stock-bucket-summary-tonnes')).toHaveText(tonnes(0));
-  // 桶层视图不渲染聚合层列表，也不提供出库扣桶。
+  // 桶层视图不渲染按包数和吨数登记列表，也不提供出库扣桶。
   await expect(page.getByTestId('stock-list')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '调整件数', exact: true })).toHaveCount(0);

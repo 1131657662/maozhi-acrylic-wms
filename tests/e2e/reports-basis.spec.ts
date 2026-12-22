@@ -50,7 +50,7 @@ for (const report of reports)
       return url.pathname.endsWith(`/web/reports/${report.kind}`) && url.searchParams.get('basis') === 'restated';
     });
 
-    await page.getByText('重述视图', { exact: true }).click();
+    await page.getByText('按更正后的业务日期统计', { exact: true }).click();
     const response = await responsePromise;
     expect(response.status()).toBe(200);
 
@@ -149,7 +149,7 @@ test('B7a-1 restated context shows snapshot watermarks', async ({ page }) => {
   const context = page.getByTestId('report-context-bar'),
     watermarks = page.getByTestId('report-watermarks');
   await expect(context).toBeVisible();
-  await expect(page.getByTestId('report-basis-label')).toContainText('重述视图 · 按有效业务日期');
+  await expect(page.getByTestId('report-basis-label')).toContainText('按更正后的业务日期统计');
   await expect(watermarks).toContainText('数据截至');
   const response = await responsePromise;
   const result = await response.json(),
@@ -171,7 +171,7 @@ test('B7a-1 context keeps the selected basis visible while loading', async ({ pa
   await page.goto(`/reports/stock-summary?${sharedQuery}&basis=restated`);
 
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
-  await expect(page.getByTestId('report-basis-label')).toContainText('重述视图 · 按有效业务日期');
+  await expect(page.getByTestId('report-basis-label')).toContainText('按更正后的业务日期统计');
   await expect(page.getByTestId('report-watermarks')).toContainText('读取中');
 });
 

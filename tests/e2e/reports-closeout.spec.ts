@@ -75,7 +75,7 @@ for (const report of reports) {
     await page.goto(`/reports/${report.kind}?scope=inventory&basis=restated&${report.query}`);
     const watermarks = page.getByTestId('report-watermarks');
     await expect(watermarks).toContainText('日期更正：2 条');
-    await expect(watermarks).toContainText(/流水水位：\s*\d+/);
+    await expect(watermarks).not.toContainText('流水水位');
     await expect(watermarks).toContainText(/数据截至：\s*\d{4}-\d{2}-\d{2}/);
     await expect(page.getByTestId(`report-${report.kind}-list`)).toBeVisible();
     for (const width of [1440, 1280]) {

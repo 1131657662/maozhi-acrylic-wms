@@ -138,10 +138,10 @@ test('R2-W3 BackendA2 恢复报告：库存合计标签/缺基线/摘要提示�
   assert.equal(packageItem.difference, '无差异');
   assert.equal(report.outcome, 'mismatch');
   // 摘要不一致只是提示改写，结论仍 mismatch。
-  const digest = report.items.find((item) => item.label === '迁移版本与校验值');
+  const digest = report.items.find((item) => item.label === '数据结构版本核对');
   assert.equal(digest?.conclusion, 'mismatch');
   assert.equal(digest?.actual, '这项检查结果与备份时不一致，请联系维护人员核查。');
-  assert.equal(digest?.expected, '备份时校验摘要');
+  assert.equal(digest?.expected, '备份时的数据结构版本记录');
 
   // 无基线：说明改为可理解句子，不伪造通过。
   const limited = buildRestoreReport(null, actual as unknown as OwnerBaseline);

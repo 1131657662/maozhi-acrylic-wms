@@ -90,3 +90,13 @@
 ## 8. 修订记录
 
 - 2026-12-22 R2-W0（docs-only，分支 `codex/review-rectification-r2`，基线 `master 6c74d988`）：用户已确认《本批理解》；新建 `R2_ACCEPTANCE`、`DESKTOP_LAYOUT_SPEC`、`R2_COPY_GOVERNANCE`；回写 `VISUAL_SPEC`/`WEB_UX_SPEC`/`UX_STANDARDS`/`REPORTS_PAGE_SPEC`/`LIST_DEFAULT_VIEW_SPEC`/`UI_CONSISTENCY_ACCEPTANCE` 范围注记/`PRODUCT_MASTER`/`IMPLEMENTATION_PLAN`/`AUDIT_FINDINGS`/`DECISION_LOG`（R2-01…R2-13）；建立只读证据与 377+B9 17 台账（`.local`）。未改产品/正式测试/迁移；未跑完整 L3/E2E；未合并/推送/预览/业务库迁移/发布。历史行保留，凡被取代在对应 R2 生效补充与 `DECISION_LOG` 注明。
+
+## 9. W3 文案实现/工具收口状态（2026-12-22，requirements t15；待独立验证/评审）
+
+> 本节只登记 W3 文案实现与工具收口事实；**独立 verifier、文案/设计审计、最终评审与完整 L3 尚未进行**，不写成验收通过。W0 基线/范围文字保留为历史。
+
+- **产品实现**：W3 各 lane 已落盘（t9 `b2c4dd22`、t13 `1ab8eb71`、t12 `28262a00`、t11 `e19b0583`+`b0a9c8ae`、t14 `34a0c7c5`、t10 `ae43955e`、t16 `f1c44c8b`、t17 `2436daad`、t19 `94ca581f`、t18 `30678bc7`、t20 `ab017570`、t21 `ec83e3c3`、t22 `7fa653fc`、t24 `34707364`、t25 `5f190e79`、t23 `4f8d2d08`）；t15 提交位于其后，最终 SHA 由回传登记。
+- **文案门禁（t15 自检，最终 HEAD `4f8d2d08` + t15 工作树）**：`check:copy -- --strict` exit0（Web 940；禁用词 0；业务豁免 25；存量豁免 0；待清理白名单 0）；`check:copy:full` exit0（Web 940 + 契约 100 + API 626 = 1666 文件；禁用词 0；业务 25；存量 0；待清理 0；排除 53 = 44 OpenAPI 开发者文档 + 9 纯内部 db 迁移/启动/回退/样本文件，`product-eligibility.ts` 不排除）。allowlist 仅保留 3 条合法 business phrase（字段配置/自定义字段/数据与字段说明）+ 2 条 business file（2 个 custom-fields copy.ts 的“字段”）；`待接入积木报表` 已随 t19 删除未用属性并移除 phrase；6 条 legacy 与 stale 2 清零；无新增技术豁免。详见 `R2_COPY_GOVERNANCE.md` §13 与 `.local/evidence/review-rectification/r2/copy/allowlist-diff.md`。
+- **旧断言/回读**：旧文案断言仅在 `apps/web/tests/`、`apps/api/tests/`、`tests/e2e/` 同步；保留 code/status/data/outcome/零写入/数字/合计/确认边界，不删/不放宽/不 retry/sleep；未改业务逻辑/契约/迁移/权限。定向 API/Web 单测与导出/打印/模板/CSV/Excel 回读结果见 `.local/evidence/review-rectification/r2/copy/`（`w3-tooling-*-final*.log`、`readback-summary.md`）；`check:preflight`、`build` exit0。E2E 定向修改已静态同步，实际受影响 E2E/L1 由独立 verifier 复核；未跑完整 L3/E2E/merge/push/预览/业务库迁移。
+- **台账**：`review-377.csv` 377 行全部有处置/理由；采纳 311、改写 32、合并 8、不适用（R1 已整改）26；状态 351 已实现-待验证/待回填 + 26 不适用/待回归，未决 0。`new-candidates.csv` 28 条已实现-待验证/待回填，未决 0。`b9-17.csv` 17 条由 t14 实施并保留证据。详见 `.local/evidence/review-rectification/r2/copy/README.md`、`review-377.csv`、`new-candidates.csv` 与各 lane REPORT。
+- **尚未关闭/后续门禁**：独立 verifier（L0 + build + 定向 API/Web + 受影响 E2E/L1 + 回读/版面量测）、非实现者文案/设计审计、最终评审、完整 L3（需用户批准）与合并/push/预览/业务库迁移均未执行；2560×1440、真实 125%、headed 原生与长表头/说明版面量测仍按 W0 边界；不得把本节自检写成 W3 验收通过或可合并。

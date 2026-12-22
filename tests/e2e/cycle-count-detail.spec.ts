@@ -71,7 +71,7 @@ async function aggregateSeed() {
   }
 }
 
-test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘盈、唯一回写与只写差异', async ({ page }) => {
+test('循环盘点详情（按包数和吨数登记）：4 KPI、三态信息条、零账面盘盈、唯一回写与只写差异', async ({ page }) => {
   test.setTimeout(240000);
   await openApp(page);
   const seed = await aggregateSeed();
@@ -92,7 +92,7 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   await expect(page.getByRole('link', { name: '循环盘点记录', exact: true })).toBeVisible();
   await expect(page.getByTestId('pro-page-header').getByText(count.number, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('进行中', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('聚合层', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('按包数和吨数登记', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('月盘', { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('pro-page-header')).not.toContainText(seed.warehouseCode);
 
@@ -194,7 +194,7 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   await expect(menuItems.first()).toHaveText('作废');
   await page.keyboard.press('Escape');
 
-  // 1440/1280 页面无横滚；聚合层 9 列在 1280 完整可见。
+  // 1440/1280 页面无横滚；按包数和吨数登记 9 列在 1280 完整可见。
   await screenshotWidths(page, 'p6-4-cycle-detail-counting');
   for (const title of ['货主', '商品', '系统包数', '系统吨数', '实盘包数', '实盘吨数', '差异（包 / 吨）', '状态', '操作'])
     await expect(page.getByRole('columnheader', { name: title })).toBeVisible();
@@ -263,7 +263,7 @@ test('循环盘点详情（聚合层）：4 KPI、三态信息条、零账面盘
   console.log('P6_4_WEB_CYCLE_DETAIL_AGGREGATE', JSON.stringify({ count: count.number, posted: true }));
 });
 
-test('循环盘点详情（件重桶层）：桶键只读、0 件、409 保留输入并按完整行身份刷新', async ({ page }) => {
+test('循环盘点详情（按件重登记）：桶键只读、0 件、409 保留输入并按完整行身份刷新', async ({ page }) => {
   test.setTimeout(240000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);

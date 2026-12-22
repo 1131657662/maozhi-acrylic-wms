@@ -14,7 +14,8 @@ const cases = [
       source: 'erp-product', fromDay: '2026-04-01', toDay: '2026-04-06', product: 'B3C-DAY',
       page: '1', pageSize: '20', sortBy: 'warehouseCode', direction: 'asc',
     },
-    expected: '本期含调整 1 笔、含盘点回写 1 次',
+    expected: '本期含调整 1 笔、含盘点更新库存 1 次',
+    exportExpected: '本期有 1 笔库存调整，另有 1 次盘点结果入账。',
   },
   {
     kind: 'report-aging',
@@ -23,7 +24,8 @@ const cases = [
       source: 'erp-product', fromDay: '2026-02-02', toDay: '2026-03-03', cutoffDay: '2026-03-03',
       product: 'B3C-COMP', page: '1', pageSize: '20', sortBy: 'warehouseCode', direction: 'asc',
     },
-    expected: '本期含调整 0 笔、含盘点回写 0 次',
+    expected: '本期含调整 0 笔、含盘点更新库存 0 次',
+    exportExpected: '本期有 0 笔库存调整，另有 0 次盘点结果入账。',
   },
 ] as const;
 
@@ -58,6 +60,6 @@ async function verifySummary(
   assert.equal(ready.state, 'ready', ready.error ?? '');
   const { book } = await workbook(f, job.id), sheet = book.getWorksheet('收发存对账')!;
   assert.equal(sheet.getCell(3, 1).value, '本期库存变化说明');
-  assert.equal(sheet.getCell(3, 2).value, entry.expected);
+  assert.equal(sheet.getCell(3, 2).value, entry.exportExpected);
   assert.equal(sheet.getCell(3, 3).value, null);
 }

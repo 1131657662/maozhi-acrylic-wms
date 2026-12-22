@@ -608,7 +608,7 @@ test('P2-3 导出字段清单：与筛选一致、中文表头/标签、无 UUID
     const lines = csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
     assert.equal(
       lines[0],
-      '对象类型,字段标签,数据类型,单位,小数位,必填,可搜索,可导出,下拉选项,排序,状态,说明',
+  '对象类型,自定义字段名称,数据类型,单位,小数位,必填,可搜索,可导出,下拉选项,排序,状态,说明',
     );
     assert.equal(lines.length, 4);
     assert.equal(lines[1], '商品,旦数导出,数字,dtex,2,是,是,是,—,3,启用,"纤维,纤度"""');
@@ -674,7 +674,7 @@ test('P2-3 导出字段清单：= + - @ 公式注入防护，文本列加前缀�
 
     const csv = (await web.get(`${ENDPOINT}/export`).expect(200)).text;
     const lines = csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
-    assert.equal(lines[0]?.includes('对象类型,字段标签,数据类型'), true);
+  assert.equal(lines[0]?.includes('对象类型,自定义字段名称,数据类型'), true);
     // 文本列（标签/单位/下拉/说明）全部加 ' 前缀；排序 -5 是数字列，不加前缀。
     assert.equal(lines[1], "商品,'=1+1,数字,'=unit,2,否,否,否,—,-5,启用,'+cmd");
     assert.equal(lines[2], "批次,'-cmd,下拉,—,—,否,否,否,'@opt、+opt,0,启用,'@cmd");

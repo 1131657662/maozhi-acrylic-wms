@@ -207,8 +207,8 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
     await openDetailMore(page);
     await page.getByRole('button', { name: '核对撤销误确认' }).click();
     const drawer = page.getByRole('dialog', { name: /撤销误确认/ });
-    await expect(drawer).toContainText('件重桶 · 305.5 kg');
-    await expect(drawer).toContainText('件重桶 · 306 kg');
+    await expect(drawer).toContainText('按件重登记 · 305.5 kg');
+    await expect(drawer).toContainText('按件重登记 · 306 kg');
     await expect(drawer).toContainText(`批号 ${seed.batch.batchNo}`);
     await expect(drawer).toContainText('+1 件');
     await drawer.getByLabel('误确认原因', { exact: true }).fill('件重桶确认复核：撤销后回原桶键');
@@ -248,7 +248,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
   }
 });
 
-test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层', async ({ page }) => {
+test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走按包数和吨数登记', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const seed = await seedBuckets(page, [305500]);
@@ -306,7 +306,7 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
       bucket: 1,
       aggregate: 1,
     });
-    // 件重行只扣桶、不写聚合 stock；包/吨行只扣聚合层。
+    // 件重行只扣桶、不写聚合 stock；包/吨行只扣按包数和吨数登记。
     expect(
       Number((await db.get(`SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code=?`, [seed.product.id])).count),
     ).toBe(0);
@@ -424,7 +424,7 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
     await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
     expect((await response).status()).toBe(409);
     // R1/F25·F26：按稳定业务码呈现真实原因（件重桶库存不足），不再统一说“未保存/单据已变化”；保留刷新可用量动作。
-    await expect(dialog).toContainText('所选件重库存不足');
+  await expect(dialog).toContainText('所选单件重量的库存不足');
     await expect(dialog).toContainText('本次操作未执行');
     await expect(dialog).not.toContainText('本次发货未保存');
     // 输入保留：306 的本次件数仍在，未生成发货记录。

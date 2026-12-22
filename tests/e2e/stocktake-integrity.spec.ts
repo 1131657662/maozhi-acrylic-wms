@@ -66,7 +66,7 @@ test('B6e-3 部分发货ACK显示未收妥；计划变化拒绝回写，刷新�
     await expect(submit).toBeDisabled();
     await ack.check();
     await submit.click();
-    await expect(page.getByText('已回写完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已记入库存', { exact: true })).toBeVisible();
   } finally {
     if (takeId) {
       const take = await db.get('SELECT status,revision FROM stocktakes WHERE id=?', [takeId]);

@@ -129,7 +129,7 @@ test('P3-3b2b3 影子→提升：成对流水净额 0、聚合置 0、影子转�
     const read = (await c.get(`/stock/bucket-switch/runs/${detail.run.id}`).expect(200)).body.data;
     assert.equal(read.run.status, 'promoted');
     assert.equal(read.events.length, 2);
-    assert.equal(read.events[0].action, '提升库存切换');
+  assert.equal(read.events[0].action, '确认将按包记录的库存改为按单件重量记录');
     assert.equal(read.events[0].reason, '验收提升');
     // F3：提升审计 before 保留影子键/件数与 expected/水位，after 含聚合置 0 与提升件数。
     const promoteLog = await c.db.get(
@@ -169,7 +169,7 @@ test('P3-3b2b3 水位前进：提升 409 并自动中止，库存零写入', asy
     assert.equal(response.body.code, 'BUCKET_SWITCH_STALE');
     const detail = (await c.get(`/stock/bucket-switch/runs/${created.run.id}`).expect(200)).body.data;
     assert.equal(detail.run.status, 'aborted');
-    assert.ok(detail.events.some((item: { action: string }) => item.action === '中止库存切换'));
+  assert.ok(detail.events.some((item: { action: string }) => item.action === '中止库存计量方式变更（按包改为按单件重量）'));
     assert.deepEqual(await stockOf(c.db), { packages: 6, tonnes: '1.8000' });
     assert.equal(await journalCount(c.db), 1);
     assert.equal(

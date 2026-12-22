@@ -338,7 +338,7 @@ test('R1 F27 真实 XLSX 回读：五类报表信息行/范围行/列头/行数�
       assert.equal(book.worksheets[0]!.name, '导出记录');
       const info = sheet.getRow(1).getCell(1).text;
       const filters = sheet.getRow(2).getCell(1).text;
-      assert.match(info, /^[^；]+；统计方式：入账视图·按入账日期；数据截至：\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}；/, entry.kind);
+    assert.match(info, /^[^；]+；统计方式：按入账日期统计；数据截至：\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}；/, entry.kind);
       assert.match(info, /生成时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}；操作人：owner$/, entry.kind);
       assert.doesNotMatch(info, /流水水位|journalMaxId|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}|Z；/, entry.kind);
       assert.match(filters, /^日期范围：2026-01-01 至 2026-03-31；/, entry.kind);

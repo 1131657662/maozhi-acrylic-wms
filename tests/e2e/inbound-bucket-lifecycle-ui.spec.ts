@@ -130,7 +130,7 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   await modal.getByRole('button', { name: '确认更正并入账' }).click();
   await expect(drawer).toHaveCount(0);
 
-  // 桶层只改原桶键件数；聚合层与 046 不参与入库更正。
+  // 桶层只改原桶键件数；按包数和吨数登记与 046 不参与入库更正。
   expect(await bucketPieces(page, product.id)).toEqual([
     [305500, 1],
     [306000, 1],
@@ -195,10 +195,10 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   await expect(panel.getByTestId('correction-bucket-summary')).toContainText('305.5 kg 1 件');
   await expect(panel.getByTestId('correction-bucket-record')).toContainText('305.5 kg：2 → 1 件（-1）');
 
-  // 撤销预览按层列出原桶键的当前/反向/补偿后件数，执行后逐桶净额归零、聚合层仍为零。
+  // 撤销预览按层列出原桶键的当前/反向/补偿后件数，执行后逐桶净额归零、按包数和吨数登记仍为零。
   await page.getByRole('button', { name: '核对撤销误确认' }).click();
   const undo = page.getByRole('dialog', { name: /撤销误确认/ });
-  await expect(undo).toContainText('件重桶按原桶键反向补偿，不写聚合层，不改原桶件重。');
+  await expect(undo).toContainText('撤销后，按原货主、仓库、商品、批号、等级和单件重量恢复件数。按包数和吨数登记的库存不变。');
   await expect(undo).toContainText('当前件数');
   await expect(undo).toContainText('反向件数');
   await expect(undo).toContainText('补偿后件数');
@@ -237,7 +237,7 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   );
 });
 
-test('P3-3b2c 混合入库单撤销预览同时列出聚合层与件重桶层，执行后两层各自归零', async ({ page }) => {
+test('P3-3b2c 混合入库单撤销预览同时列出按包数和吨数登记与按件重登记，执行后两层各自归零', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
@@ -268,7 +268,7 @@ test('P3-3b2c 混合入库单撤销预览同时列出聚合层与件重桶层，
   await page.goto(`/inbound/${receiptId}`);
   await page.getByRole('button', { name: '核对撤销误确认' }).click();
   const undo = page.getByRole('dialog', { name: /撤销误确认/ });
-  await expect(undo).toContainText('件重桶按原桶键反向补偿，不写聚合层，不改原桶件重。');
+  await expect(undo).toContainText('撤销后，按原货主、仓库、商品、批号、等级和单件重量恢复件数。按包数和吨数登记的库存不变。');
   await expect(undo.getByText('当前件数', { exact: true })).toHaveCount(1);
   await expect(undo.getByText('当前库存', { exact: true })).toHaveCount(1);
   await expect(undo).toContainText('当前库存');

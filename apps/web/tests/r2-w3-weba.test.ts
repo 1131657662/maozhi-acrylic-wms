@@ -172,9 +172,8 @@ test('W3-WebA 库存/截止/概览文案：两类计量、合计规则与截止�
   assert.equal(layerLabel({ inventoryLayer: 'bucket' }), '按件重登记');
   assert.equal(layerLabel({ inventoryLayer: 'aggregate' }), '按包数和吨数登记');
   // 转换（库存切换）仅管理员工具：不泄露旧术语；确认转换前后数量/总重量与清零语义保留。
-  // 说明：switchCopy.status / sourceLabels 直接展开共享契约标签（t9 写域），本 lane 只校验自有文案。
-  const { status: _statusLabels, sourceLabels: _sourceLabels, ...ownSwitchCopy } = switchCopy;
-  assertNoOldTerms(textOf(ownSwitchCopy), 'switchCopy(own)');
+  // t16 后共享 status/sourceLabels 也已为业务新词，整个 switchCopy 一并校验，不再排除共享标签。
+  assertNoOldTerms(textOf(switchCopy), 'switchCopy');
   includesAll(
     textOf(switchCopy),
     [

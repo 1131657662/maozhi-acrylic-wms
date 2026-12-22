@@ -37,7 +37,7 @@ test('B7a-3 exports original screen rows and reconciliation after later posting 
     const first = sheet.getCell(1, 1).text;
     for (const expected of [
       '收发存汇总',
-      '统计方式：重述视图·按有效业务日期',
+    '统计方式：按更正后的业务日期统计',
       '数据截至：',
       '已计入日期更正 1 条',
       '生成时间：',

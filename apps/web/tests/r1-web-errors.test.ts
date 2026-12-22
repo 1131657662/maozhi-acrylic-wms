@@ -45,7 +45,7 @@ test('R1/F25·F26 写请求保留稳定业务码与结果分类：关账/盘点�
   assert.doesNotMatch(paused.message, /\/stocktakes\/|未保存|该单据已被修改/);
 
   const bucket = await failure('/outbound/o-1/confirm', 409, envelope('INSUFFICIENT_BUCKET_STOCK', '所选件重桶库存不足'));
-  assert.equal(bucket.presentation.title, '所选件重库存不足');
+  assert.equal(bucket.presentation.title, '所选单件重量的库存不足');
   assert.equal(bucket.outcome, 'rejected');
   assert.equal(bucket.category, 'bucket');
   assert.doesNotMatch(bucket.message, /未保存|未提交成功|不会重复|该单据已被修改/);

@@ -185,10 +185,10 @@ test('analysis dashboard presets and basis update the URL and query key', async 
   expect((await previousMonth).status()).toBe(200);
 
   const restated = analysisResponse(page, '2026-03-01/2026-03-31', 'restated');
-  await page.getByTestId('analysis-filters').getByText('按重述后', { exact: true }).click();
+  await page.getByTestId('analysis-filters').getByText('按更正后的业务日期', { exact: true }).click();
   expect((await restated).status()).toBe(200);
   await expect(page).toHaveURL(/basis=restated/);
-  await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('按重述后');
+  await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('按更正后的业务日期');
   await periodSelect.click();
   await page.getByText('自定义', { exact: true }).click();
   await expect(page).toHaveURL(/preset=custom/);
@@ -457,7 +457,7 @@ test('P14 known balances survive unknown aging, restated movements still reconci
   await expect(summary).toContainText('库龄待核验');
   await expect(summary).toContainText('45.8%');
   await expect(page.locator('[data-testid^="analysis-sparkline-"]')).toHaveCount(0);
-  await expect(page.getByTestId(TREND)).toContainText('按重述后');
+  await expect(page.getByTestId(TREND)).toContainText('按更正后的业务日期');
   const age = page.getByTestId(AGE);
   await expect(age).toContainText('按入账日期');
   await expect(age.getByTestId('chart')).toHaveCount(0);

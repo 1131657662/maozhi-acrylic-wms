@@ -70,7 +70,10 @@ test('F20 基线 v3：同仓同品同删除标志不同货主逐格比较，不�
       ],
     );
     assert.ok(mismatches.every((item) => !item.label.includes('DEMO-SUPPLIER') && !item.label.includes('R2-OWNER')));
-    assert.equal(report.items.find((item) => item.label === '库存总包数')?.conclusion, 'passed');
+  assert.equal(
+    report.items.find((item) => item.label === '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）')?.conclusion,
+    'passed',
+  );
   } finally {
     await dispose();
   }
@@ -145,7 +148,7 @@ test('F20 旧 v1/v2 基线保留解析但库存明细标未核验，整表内容
       const unverified = report.items.filter((item) => item.conclusion === 'unverified');
       assert.equal(unverified.length, 1);
       assert.equal(unverified[0]?.label, '库存逐货主及按件重登记明细');
-      assert.match(unverified[0]?.difference ?? '', /旧版基线未记录.*货主.*按件重登记明细/);
+      assert.match(unverified[0]?.difference ?? '', /旧备份未记录.*货主.*按件重登记明细/);
       // 旧基线仍不能对按货主逐格结果误报通过。
       assert.equal(
         report.items.some((item) => item.conclusion === 'mismatch'),

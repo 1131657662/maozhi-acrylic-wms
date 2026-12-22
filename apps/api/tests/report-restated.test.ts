@@ -26,7 +26,7 @@ test('B5d-2 default posted fields equal the pre-change 3348e30 baseline', async 
     // 新增字段显式断言（不重生成基线）：聚合行层名为“聚合层”，桶键字段为空。
     const detail = (await f.details()).items[0]!;
     assert.equal(detail.inventoryLayer, 'aggregate');
-    assert.equal(detail.inventoryLayerLabel, '聚合层');
+  assert.equal(detail.inventoryLayerLabel, '按包数和吨数登记');
     assert.equal(detail.pieceWeightGrams, null);
   } finally {
     await f.dispose();
@@ -126,7 +126,7 @@ test('B5d-2 switching basis preserves actual balances and keeps unproved restate
         assert.equal(row.restatedBalance![field], null);
       }
     }
-    assert.ok(restated.restatedBalance!.reasons.some((reason) => reason.includes('锚点')));
+  assert.ok(restated.restatedBalance!.reasons.some((reason) => reason.includes('切账起点')));
   } finally {
     await f.dispose();
   }

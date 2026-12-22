@@ -426,7 +426,7 @@ test('P20 S07/S08：只看已选只读无写入口；退出与浏览器返回恢
   await page.getByTestId('stock-selection-only').dispatchEvent('click');
   await expect(page.getByTestId('stock-only-selected-readonly')).toBeVisible();
   // 视图内排序产生新的历史条目：返回该条目仍应留在只看已选（不误退出）。
-  await page.getByRole('columnheader', { name: /库存包数（合计）|件数（实桶）/ }).first().click();
+  await page.getByRole('columnheader', { name: /库存包数（合计）|件数（按件重登记库存）/ }).first().click();
   await expect.poll(() => new URL(page.url()).searchParams.get('sortBy')).toBe('packages');
   await expect(page.getByTestId('stock-only-selected-readonly')).toBeVisible();
   await page.goBack();

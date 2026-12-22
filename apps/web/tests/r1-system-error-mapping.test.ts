@@ -54,8 +54,8 @@ test('R1/F25·F26 系统维护错误统一取 presentation：健康数据库不�
   assert.equal(maintenanceDatabaseUnavailable(dbDown), true);
   assert.equal(maintenanceDatabaseUnavailable(new ApiError('服务不可用', 503, '', null, undefined, '/maintenance/health')), false);
   assert.equal(maintenanceDatabaseUnavailable(new ApiError('空', 500, '', null, undefined, '/maintenance/health', { code: 'INTERNAL_ERROR' })), false);
-  const healthView = maintenanceErrorView(dbDown, '数据库连接异常，无法校验当前健康状态');
-  assert.equal(healthView.title, '数据库连接异常，无法校验当前健康状态');
+  const healthView = maintenanceErrorView(dbDown, '数据库连接异常，暂时无法检查当前健康状态');
+  assert.equal(healthView.title, '数据库连接异常，暂时无法检查当前健康状态');
   assert.equal(healthView.alertType, 'error');
   assert.equal(healthView.login, false);
   assert.match(healthView.reason, /服务暂时不可用，请稍后重试；已显示内容可能不是最新。/);

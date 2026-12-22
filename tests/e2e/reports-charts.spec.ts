@@ -29,7 +29,7 @@ for (const report of chartReports) {
       await route.continue();
     });
     const response = reportResponse(page, report.kind, 'restated');
-    await page.getByText('重述视图', { exact: true }).click();
+    await page.getByText('按更正后的业务日期统计', { exact: true }).click();
     await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'loading');
     await expect(page.getByTestId(`report-${report.kind}-list`)).toHaveCount(0);
     await expect(cards.locator('strong')).toHaveText(Array(report.cards).fill('—'));
