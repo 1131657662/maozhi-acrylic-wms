@@ -104,7 +104,7 @@ test('库存页按件重登记：按件重确认入库后按层展示实桶、�
   await screenshotWidths(page, 'p3-3b1-stock-layers');
 
   // 切到按件重登记：同一路由页内 Segmented 切换，不新增路由/侧栏；筛选条件保留。
-  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('按件重登记', { exact: true }).click();
+  await page.getByRole('radiogroup', { name: '库存计量方式视图' }).getByText('按件重登记', { exact: true }).click();
   await expect(page).toHaveURL(/\/stock\/query\?.*layer=bucket/);
   await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
   const rows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
@@ -229,6 +229,6 @@ test('按件重登记错误/无桶状态：请求失败可重试，空范围显�
   await expect(page.getByTestId('stock-list')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: '操作' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: '调整件数', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('radiogroup', { name: '库存层视图' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: '库存计量方式视图' })).toBeVisible();
   await screenshotWidths(page, 'p3-3b1-stock-buckets-empty');
 });

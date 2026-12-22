@@ -148,9 +148,11 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
       take = await takeFor(page, cell.warehouseCode),
       pending = await receipt(page, cell);
     await page.goto('/stocktakes?status=counting');
-    await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
-    await screenshotWidths(page, 'b3a-list');
-    await page.goto('/');
+  await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
+  await screenshotWidths(page, 'b3a-list');
+  // screenshotWidths 会把 viewport 留在 1280（R2 t6 ≤1280 默认折叠侧栏）；恢复桌面宽度后再走侧栏导航。
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
     const side = page.locator('aside.ant-layout-sider');
     await side.getByRole('menuitem', { name: '库存', exact: true }).click();
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText('1');
@@ -249,7 +251,7 @@ test('P17 盘点列表：筛选外的进行中摘要、状态页签与只看未�
     await expect(row).toContainText('未盘');
 
     // 页签写 URL，并回到该单据。
-    await page.getByRole('tab', { name: '进行中' }).click();
+  await page.getByRole('tab', { name: '盘点中', exact: true }).click();
     await expect(page).toHaveURL(/status=counting/);
     await row.getByRole('link', { name: '继续盘点' }).click();
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);

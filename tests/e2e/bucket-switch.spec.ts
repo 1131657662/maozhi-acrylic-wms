@@ -199,7 +199,7 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   await expect(reconcileModal.getByTestId('switch-reconcile')).toContainText('可以确认转换');
   await reconcileModal.getByRole('button', { name: '关闭', exact: true }).click();
 
-  await run.getByRole('button', { name: /提\s*升/ }).click();
+  await run.getByRole('button', { name: /转\s*换/ }).click();
   const promoteModal = page.getByRole('dialog');
   await expect(promoteModal).toContainText('转换后原计量方式库存将清零');
   await expect(promoteModal.getByTestId('switch-promote-summary')).toContainText('2 包 / 0.6000 吨');

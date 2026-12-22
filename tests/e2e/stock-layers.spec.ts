@@ -103,7 +103,7 @@ test('库存页默认全部库存：一行显示聚合+桶合计，展开看分�
   await expect(page.getByRole('columnheader', { name: /可发（合计）/ })).toBeVisible();
   await expect(page.getByTestId('stock-layer-hint')).toContainText('总重量按各件实际重量合计');
   await expect(page.getByTestId('stock-layer-hint')).toContainText('合计包括两种计量方式');
-  const layers = page.getByRole('radiogroup', { name: '库存层视图' });
+  const layers = page.getByRole('radiogroup', { name: '库存计量方式视图' });
   for (const label of ['全部库存', '按包数和吨数登记', '按件重登记'])
     await expect(layers.getByText(label, { exact: true })).toBeVisible();
 
@@ -115,7 +115,7 @@ test('库存页默认全部库存：一行显示聚合+桶合计，展开看分�
   await expect(breakdown.getByTestId('stock-layer-aggregate')).toContainText(`3 包 / ${tonnes(916500)} 吨`);
   await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText('按件重登记');
   await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText(`3 件 / ${tonnes(917500)} 吨`);
-  await expect(breakdown.getByTestId('stock-layer-total')).toContainText('合计');
+  await expect(breakdown.getByTestId('stock-layer-total')).toContainText('全部库存');
   await expect(breakdown.getByTestId('stock-layer-total')).toContainText(`6 包 / ${tonnes(916500 + 917500)} 吨`);
   await expect(page.getByTestId('stock-peek')).toBeVisible();
   await screenshotWidths(page, 'p3-3b2b2-stock-all-layers');
@@ -138,7 +138,7 @@ test('库存页默认全部库存：一行显示聚合+桶合计，展开看分�
   await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBe(product.name);
 
   // 回到全部库存：URL 缺省 layer，合并行恢复合计。
-  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('全部库存', { exact: true }).click();
+  await page.getByRole('radiogroup', { name: '库存计量方式视图' }).getByText('全部库存', { exact: true }).click();
   await expect(page).not.toHaveURL(/layer=/);
   await expect(stockRow(page, product.name).getByTestId('stock-row-packages')).toHaveText('6');
 

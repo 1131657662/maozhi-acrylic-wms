@@ -429,7 +429,7 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('stock-multi-product-open')).toBeVisible();
   await expect(page.locator('[data-summary-field="productName"]')).toHaveText('当前页合计');
-  const layers = page.getByRole('radiogroup', { name: '库存层视图' });
+    const layers = page.getByRole('radiogroup', { name: '库存计量方式视图' });
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
   await layers.getByText('按包数和吨数登记', { exact: true }).click();
   await expect(page).toHaveURL(/layer=aggregate/);
