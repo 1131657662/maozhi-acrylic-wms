@@ -73,7 +73,7 @@ test('真实XLSX接口完整流式导出100000行，100001行在发文件前返�
   );
   const rejected = await web.get('/api/v1/catalog/export').query({ q: 'BOUND-', versionId: 1 }).expect(422);
   assert.equal(rejected.body.code, 'EXPORT_TOO_LARGE');
-  assert.match(rejected.body.message, /缩小搜索或筛选条件/);
+  assert.match(rejected.body.message, /缩小搜索范围或增加筛选条件/);
   assert.match(rejected.headers['content-type'] ?? '', /application\/json/);
   assert.equal(rejected.headers['content-disposition'], undefined);
   const after = await f.db.all(

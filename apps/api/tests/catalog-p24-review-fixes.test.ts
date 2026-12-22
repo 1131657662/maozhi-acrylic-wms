@@ -296,7 +296,7 @@ test('F-03 目录导出增加商品编码列：快照优先、旧行回退当前
     await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
     const sheet = workbook.worksheets[0]!;
     const header = (sheet.getRow(1).values as unknown[]).slice(1);
-    assert.deepEqual(header, ['条码', '规格', '商品编码', '重量（千克）', '版本']);
+  assert.deepEqual(header, ['条码', '规格', '商品编码', '单件重量（千克）', '版本']);
     const codeCol = header.indexOf('商品编码') + 1;
     const rows = new Map<string, string>();
     sheet.eachRow((row, rowNumber) => {

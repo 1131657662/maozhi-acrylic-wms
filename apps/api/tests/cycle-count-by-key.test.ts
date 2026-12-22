@@ -124,7 +124,7 @@ test('P6-4 by-key：件重桶层按完整桶键取行；缺件重 422；不在�
 
     await assert.rejects(
       cycleCountLineByKey(db, created.id, { ownerCode: 'DEMO-SUPPLIER', productCode: 'ACR-032' }),
-      /完整桶键|件重桶层/,
+    /请在这张循环盘点单中选中要清点的商品，核对批号、等级和单件重量/,
     );
     await assert.rejects(
       cycleCountLineByKey(db, created.id, {
@@ -167,7 +167,7 @@ test('P6-4 by-key：048 旧库 409 SCHEMA_NOT_MIGRATED，不 500', async () => {
   try {
     await assert.rejects(
       cycleCountLineByKey(context.db, randomUUID(), { ownerCode: 'DEMO-SUPPLIER', productCode: 'ACR-032' }),
-      /未应用 P3-0e 迁移/,
+    /当前系统还需完成升级后才能使用循环盘点功能/,
     );
     console.log('P64_BY_KEY old_db=409 fail_closed');
   } finally {

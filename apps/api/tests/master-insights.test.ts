@@ -270,7 +270,7 @@ test('P11-1 导入扩展：分类/仓库/客户/货主/车辆（模板/预览/�
       ).expect(200)
     ).body.data;
     assert.equal(badCustomers.valid, 0);
-    assert.match(String(badCustomers.rows[0].message), /联系人必填/);
+  assert.match(String(badCustomers.rows[0].message), /这一行填了电话或地址，请补填联系人姓名/);
     const customers = (
       await preview(
         web,

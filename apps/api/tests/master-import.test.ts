@@ -111,7 +111,7 @@ test('P2-6 商品导入：模板含自定义字段列、预览不落库、确认
     assert.equal(messages[3], 'ready');
     assert.match(String(messages[4]), /同货主同品名同规格/);
     assert.match(String(messages[5]), /「色号」为必填项/);
-    assert.match(String(messages[6]), /货主不存在/);
+  assert.match(String(messages[6]), /找不到该货主，请核对表格中的货主名称是否与货主档案一致/);
     assert.deepEqual(await fingerprint(db), before, '预览不得创建档案或改库存');
     assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM master_products WHERE name='导入一'"))?.n), 0);
 
@@ -222,7 +222,7 @@ test('P2-6 批次导入：复用/自动建商品、文件内重复、生产日�
       ]),
     ).expect(422);
     assert.equal(rejected.body.code, 'MASTER_IMPORT_HEADER');
-    assert.match(String(rejected.body.message), /不含「等级」列/);
+  assert.match(String(rejected.body.message), /本模板不导入等级，请勿自行添加等级列/);
     console.log('P2_6_BATCH_IMPORT', JSON.stringify({ created: confirmed.created, productsCreated: confirmed.productsCreated }));
   } finally {
     await dispose();
@@ -329,7 +329,7 @@ test('P2-6 逐行校验：重名/停用货主、分类停用、外部编码冲�
         row.message ?? row.status,
       ]),
     );
-    assert.match(String(messages[2]), /名称不唯一/);
+  assert.match(String(messages[2]), /有多个同名货主，请先到货主档案核对/);
     assert.match(String(messages[3]), /分类不存在或已停用/);
     assert.match(String(messages[4]), /已被「占码商品」占用/);
     assert.equal(messages[5], 'ready');
@@ -511,7 +511,10 @@ test('P2-6 F2 软删/历史档案重复在预览阶段判错误，不出现 read
     assert.equal(data.errors, 2);
     const rows = data.rows as { row: number; status: string; message?: string }[];
     assert.equal(rows.find((row) => row.row === 2)?.status, 'error');
-    assert.match(String(rows.find((row) => row.row === 2)?.message), /历史档案（含已删除）/);
+  assert.match(
+    String(rows.find((row) => row.row === 2)?.message),
+    /这位货主已有相同品名和规格的历史档案，可能已删除/,
+  );
     assert.match(String(rows.find((row) => row.row === 3)?.message), /EXT-SOFT|历史档案/);
     // 旧口径会在确认时 409 并再次预览仍 ready；现在预览即错误行，确认只落正常行。
     const confirmed = (await confirm(web, 'products', data.jobId).expect(200)).body.data;
@@ -531,7 +534,10 @@ test('P2-6 F2 软删/历史档案重复在预览阶段判错误，不出现 read
       ]),
     ).expect(200);
     assert.equal(batch.body.data.valid, 0);
-    assert.match(String((batch.body.data.rows as { message?: string }[])[0]?.message), /历史档案（含已删除）/);
+  assert.match(
+    String((batch.body.data.rows as { message?: string }[])[0]?.message),
+    /商品不存在，但该货主下有同品名同规格的历史档案（含已删除）/,
+  );
     console.log('P2_6_F2_SOFT_DELETED', JSON.stringify({ valid: data.valid, created: confirmed.created }));
   } finally {
     await dispose();

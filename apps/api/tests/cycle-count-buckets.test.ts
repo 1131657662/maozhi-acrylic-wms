@@ -138,7 +138,7 @@ test('P3-0e 循环盘点（件重桶层）：完整桶键抽盘、只暂停抽�
         key: randomUUID(),
         actor,
       }),
-      /聚合层录入|件重桶层/,
+    /这张单按件重盘点，请逐项填写实盘件数/,
     );
 
     // 逐桶录入：305500 2→3；306000 2→2（保持）。
@@ -283,7 +283,7 @@ test('P3-0e 循环盘点（件重桶层）：完整桶键抽盘、只暂停抽�
         key: randomUUID(),
         actor,
       }),
-      /禁止覆盖|已变化/,
+    /抽盘期间件数或批号、等级、单件重量被外部修改，暂不能覆盖/,
     );
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBeforeDrift);
     assert.equal(

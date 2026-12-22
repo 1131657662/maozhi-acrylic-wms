@@ -261,7 +261,7 @@ test('P2-1 商品导入（P2-6 两步式）：预览逐行报错，确认只落�
     const rows = result.rows as { row: number; status: string; message?: string }[];
     const messages = Object.fromEntries(rows.map((row) => [row.row, row.message ?? row.status]));
     assert.equal(messages[2], 'ready');
-    assert.match(String(messages[3]), /货主不存在/);
+  assert.match(String(messages[3]), /找不到该货主，请核对表格中的货主名称是否与货主档案一致/);
     assert.match(String(messages[4]), /品名为空/);
     assert.match(String(messages[5]), /规格为空/);
     assert.match(String(messages[6]), /同货主同品名同规格/);

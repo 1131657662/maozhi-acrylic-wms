@@ -255,7 +255,7 @@ test('F01-F 历史快照 owner_code 为 NULL：预览/回写 422 STOCKTAKE_OWNER
     await assert.rejects(stocktakePreview(c.db, id), (error: Error & { code?: string; status?: number }) => {
       assert.equal(error.code, 'STOCKTAKE_OWNER_UNKNOWN');
       assert.equal(error.status, 422);
-      assert.match(error.message, /历史快照/);
+  assert.match(error.message, /这张盘点单是旧版记录，未保存商品货主归属/);
       assert.match(error.message, /作废后重新发起盘点/);
       assert.doesNotMatch(error.message, /S0002|DEMO-SUPPLIER|067|066/);
       return true;

@@ -108,7 +108,7 @@ test('B8a-1 已有维护持锁时自动任务跳过，不排队或重复建任�
     await withMaintenanceLock(c.db, () => scheduler.check());
     const run = await c.db.get('SELECT status,detail FROM scheduler_runs');
     assert.equal(run?.status, 'skipped');
-    assert.match(JSON.stringify(run?.detail), /不排队/);
+  assert.match(JSON.stringify(run?.detail), /不会排队补做/);
     await scheduler.check();
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM maintenance_jobs'))?.n), 0);
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM scheduler_runs'))?.n), 1);

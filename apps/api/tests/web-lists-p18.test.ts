@@ -725,7 +725,10 @@ test('P19 客户图只读数据：单货主全量分组、在库/可发、分行
       split: 'batch',
       stockBasis: 'available',
     });
-    assert.ok(availableBatch.batchWarning?.includes('暂无可发分配依据'), '按批可发无依据时提示');
+  assert.ok(
+    availableBatch.batchWarning?.includes('按批号、等级或单件重量暂无法确定可发数量'),
+    '按批可发无依据时提示',
+  );
     assert.ok(availableBatch.rows.every((row) => row.available === null));
     assert.ok(availableBatch.rows.every((row) => row.pendingAllocation === 'unallocated'));
     const aggregateSplit = await context.web

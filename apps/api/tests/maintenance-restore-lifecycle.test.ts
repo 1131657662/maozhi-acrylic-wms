@@ -22,7 +22,10 @@ test('B8a-2 幂等重试复用，换正文及不同键并发拒绝', async () =>
       c.service.restores.create(c.actor, key, body),
     ]);
     assert.deepEqual(one, two);
-    await assert.rejects(c.service.restores.create(c.actor, key, { ...body, artifactId: randomUUID() }), /请求已用于/);
+  await assert.rejects(
+    c.service.restores.create(c.actor, key, { ...body, artifactId: randomUUID() }),
+    /这次提交已对应另一项维护任务/,
+  );
     await assert.rejects(c.service.restores.create(c.actor, randomUUID(), body), /维护操作/);
     await c.service.settled();
     assert.deepEqual(await c.service.restores.create(c.actor, key, body), one);

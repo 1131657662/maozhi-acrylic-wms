@@ -40,7 +40,7 @@ test('上传422返回全部三条错误，CSV保留对应行号、原文与原�
   });
   assert.equal(
     uploadErrorCsv(report),
-    '\uFEFF"行号","原始行内容","原因"\r\n' +
+    '\uFEFF"原文件行号","原文件中这一行的内容","原因"\r\n' +
       '"1","规格 A nope","重量必须为正十进制 千克"\r\n' +
       '"2","规格 B 0","重量为零、负数或超出支持范围"\r\n' +
       '"3","坏行","缺少规格、条码或重量"\r\n',
@@ -64,7 +64,11 @@ test('上传错误500条保留全部，501条只返回前500条并提示', async
     assert.equal(report.errors.length, CATALOG_ERROR_MAX_ROWS);
     assert.equal(report.truncated, count > CATALOG_ERROR_MAX_ROWS);
     assert.equal(report.errors.at(-1)?.line, CATALOG_ERROR_MAX_ROWS);
-    if (report.truncated) assert.equal(response.body.message, '错误过多，仅显示前 500 条');
+      if (report.truncated)
+        assert.equal(
+          response.body.message,
+          '有超过 500 条错误，清单只列出前 500 条。请先修改这些行，再重新上传。',
+        );
   }
   assert.deepEqual(await catalogSnapshot(f.db), before);
 });

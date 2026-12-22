@@ -54,7 +54,10 @@ test('B3a 未入账默认阻断，显式确认留审计；预览后新单使确�
     const preview = await stocktakePreview(db, id),
       command = postCommand(preview);
     const before = await businessFingerprint(db);
-    await assert.rejects(postStocktake(db, command), /默认禁止回写/);
+  await assert.rejects(
+    postStocktake(db, command),
+    /盘点开始后还有未入账的收发货，默认不能将盘点结果记入库存/,
+  );
     assert.deepEqual(await businessFingerprint(db), before);
     await createInbound(db, newReceipt(), randomUUID(), actor);
     await assert.rejects(
@@ -82,7 +85,10 @@ test('B3a 零差异需人工完成但不制造流水；空原因422契约、漂�
       command = postCommand(preview);
     await assert.rejects(postStocktake(db, { ...command, input: { ...command.input, reason: '  ' } }));
     await db.run("UPDATE stock_aggregate SET packages=7 WHERE warehouse_code='DEMO-WH'");
-    await assert.rejects(postStocktake(db, command), /外部修改/);
+  await assert.rejects(
+    postStocktake(db, command),
+    /盘点期间库存或流水发生变化，暂不能按实盘结果更新库存/,
+  );
     await db.run("UPDATE stock_aggregate SET packages=6 WHERE warehouse_code='DEMO-WH'");
     const after = await postStocktake(db, command);
     assert.equal(after.status, 'completed');
