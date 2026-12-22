@@ -7,6 +7,7 @@ import { AdvancedFilters } from './advanced-filters';
 import { conditions, type DocumentKind } from './document-conditions';
 import { filterText } from './filter-text';
 import { filterValues, toParams } from './filters';
+import { preservedSourceParams } from './list-params';
 import type { ListState } from './use-list-state';
 import { useCustomFieldIndexStatus } from '../../features/custom-fields/queries';
 
@@ -89,8 +90,12 @@ function FilterForm({ id, state, kind, children, advanced, initial, open, close,
     const values: Record<string, unknown> = form.getFieldsValue(true);
     const chosen = nextRange === undefined ? range : nextRange;
     submitted.current = rangeKey(chosen);
-    const filters = toParams({ ...values, dateRange: chosen?.map((date) => date?.format('YYYY-MM-DD')) });
-    if (state.params.quickStatus) filters.quickStatus = state.params.quickStatus;
+    // R2 F13：来源条件（快捷状态 / 已扫码超时 / 不含历史来源）不在表单里，重建查询时必须保留；
+    // 移除来源标签、切换来源范围或重置仍通过 state.searchFor/state.reset 去掉它们。
+    const filters = {
+      ...preservedSourceParams(state.params),
+      ...toParams({ ...values, dateRange: chosen?.map((date) => date?.format('YYYY-MM-DD')) }),
+    };
     delete filters.keyword;
     if (open) close();
     state.searchFor(filters);

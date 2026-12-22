@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from '@umijs/max';
-import { useListState, type ListState, type ListStateOptions } from '../../components/BusinessList/use-list-state';
+import {
+  useListState,
+  validPageSize,
+  type ListState,
+  type ListStateOptions,
+} from '../../components/BusinessList/use-list-state';
 import type { ListParams } from '../web-lists/keys';
 import {
   mergeNotices,
@@ -57,8 +62,10 @@ export function useReportState(
   const state = useMemo<ListState>(() => {
     const base: ListState = { ...raw, params: normalized.params as ListState['params'] };
     if (asOf) {
-      base.viewAll = () => raw.searchFor({ ...defaults, asOf });
-      base.reset = () => raw.searchFor({ ...defaults, asOf });
+      // R2 F15：固定数据时点（asOf）与当前有效 pageSize 在查看全部/重置后都保留，只清业务筛选并回第 1 页。
+      const pageSize = validPageSize(raw.params.pageSize, defaults.pageSize);
+      base.viewAll = () => raw.searchFor({ ...defaults, asOf, pageSize });
+      base.reset = () => raw.searchFor({ ...defaults, asOf, pageSize });
     }
     return base;
   }, [raw, paramsKey, asOf, JSON.stringify(defaults)]);

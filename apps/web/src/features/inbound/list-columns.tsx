@@ -43,7 +43,8 @@ export const inboundColumns = (offset: number): ProColumns<WebInboundRow>[] => [
   {
     title: '登记时间',
     dataIndex: 'createdAt',
-    width: 180,
+    // R2 F23：非锁定列宽收窄，减少窄屏右侧固定列对关键数量/重量列的遮挡（既有固定列宽保持不变）。
+    width: 160,
     sorter: true,
     // 保留列自定义 render 仍是纯文本：真实截断时才用 antd Tooltip 展示全文（UI-CONSISTENCY T-02）。
     render: (_, row) => <OverflowText text={listMinute(row.createdAt)} />,

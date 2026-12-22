@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
 import type { ColumnStates } from './column-settings';
-import type { ListParams } from '../../features/web-lists/keys';
 import type { ListState } from './use-list-state';
 import { viewCopy } from './view-copy';
+import { saveableViewParams } from './list-params';
 import {
   clearDefaultViewName,
   LIST_VIEW_LIMIT,
@@ -22,10 +22,6 @@ interface Options {
   state: ListState;
   columns: () => ColumnStates;
   applyColumns: (next: ColumnStates) => void;
-}
-
-function viewParams(params: ListParams): ListParams {
-  return Object.fromEntries(Object.entries(params).filter(([key]) => key !== 'page' && key !== 'traceId'));
 }
 
 /**
@@ -55,7 +51,8 @@ export function useListViews({ kind, identity, state, columns, applyColumns }: O
     const view: ListView = {
       schemaVersion: WEB_LIST_VIEW_SCHEMA_VERSION,
       name: name.trim(),
-      params: viewParams(state.params),
+      // R2 F14：保存与默认视图入口共用 list-params 的 per-kind 参数定义（含排序/页大小/自定义筛选）。
+      params: saveableViewParams(kind, state.params),
       columns: columns(),
       ...(state.params.unit ? { unit: state.params.unit } : {}),
     };

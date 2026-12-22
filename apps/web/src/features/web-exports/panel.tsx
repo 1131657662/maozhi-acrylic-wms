@@ -2,7 +2,7 @@ import { useSubmitLock } from '../../components/form-protection/use-submit-lock'
 import { ExportScope } from './scope';
 import { RequestError } from '../../components/RequestError';
 import { friendlyError } from '../../api/errors';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Checkbox, Drawer, Radio, Space, Typography } from 'antd';
 import {
   matchedLineFields,
@@ -65,10 +65,22 @@ export function ExportPanel({
   );
 }
 function ExportControls({ context, refreshing }: { context: ExportContext; refreshing: boolean }) {
-  const [scope, setScope] = useState<ExportRequest['scope']>('all');
-  const supportsMatchedLines =
+  const [scopeChoice, setScopeChoice] = useState<ExportRequest['scope']>('all');
+  // R2 R05：导出方式必须随时服从「当前有效筛选 + 当前有效选择」，不能沿用抽屉未销毁前的旧选择。
+  const matchedLinesSupported =
     (context.kind === 'inbound' || context.kind === 'outbound') && Boolean(context.query.productCodes);
-  const [schema, setSchema] = useState<NonNullable<ExportRequest['schema']>>('document_summary');
+  const [schemaChoice, setSchemaChoice] = useState<NonNullable<ExportRequest['schema']>>('document_summary');
+  // 商品反查条件消失的同一渲染立即回落到单据汇总，绝不把旧 matched_lines 提交给服务端（422）。
+  const schema: NonNullable<ExportRequest['schema']> = matchedLinesSupported ? schemaChoice : 'document_summary';
+  useEffect(() => {
+    if (!matchedLinesSupported && schemaChoice !== 'document_summary') setSchemaChoice('document_summary');
+  }, [matchedLinesSupported, schemaChoice]);
+  const selectedUsable =
+    context.selected.length > 0 && context.selected.length <= WEB_EXPORT_SELECTED_MAX;
+  const scope: ExportRequest['scope'] = scopeChoice === 'selected' && !selectedUsable ? 'all' : scopeChoice;
+  useEffect(() => {
+    if (scopeChoice === 'selected' && !selectedUsable) setScopeChoice('all');
+  }, [scopeChoice, selectedUsable]);
   const [format, setFormat] = useState<NonNullable<ExportRequest['format']>>('xlsx');
   const [selectedCustom, setSelectedCustom] = useState<string[]>([]);
   // P2-5：自定义字段列只用于入库/出库单据汇总导出；只列 active + exportable 的字段。
@@ -106,7 +118,7 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
       {context.kind.startsWith('report-') && (
         <p>{copy.reportNote}</p>
       )}
-      <ExportScope context={context} scope={scope} setScope={setScope} schema={schema} extraFields={extraFields} />
+      <ExportScope context={context} scope={scope} setScope={setScopeChoice} schema={schema} extraFields={extraFields} />
       {objectType && schema === 'document_summary' && (
         <div data-testid="custom-export-fields">
           <Space orientation="vertical" size={4}>
@@ -127,11 +139,11 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
           </Space>
         </div>
       )}
-      {supportsMatchedLines && (
+      {matchedLinesSupported && (
         <Radio.Group
           aria-label={copy.schemaGroup}
           value={schema}
-          onChange={(event) => setSchema(event.target.value)}
+          onChange={(event) => setSchemaChoice(event.target.value)}
           options={[
             { value: 'document_summary', label: copy.schemaSummary },
             { value: 'matched_lines', label: copy.schemaMatched(context.matchedLineTotal ?? 0) },
@@ -154,7 +166,7 @@ function ExportControls({ context, refreshing }: { context: ExportContext; refre
           lock.busy ||
           refreshing ||
           !context.total ||
-          (scope === 'selected' && (!context.selected.length || context.selected.length > WEB_EXPORT_SELECTED_MAX))
+          (scope === 'selected' && !selectedUsable)
         }
         onClick={() => void lock.run(async () => generate())}
       >
