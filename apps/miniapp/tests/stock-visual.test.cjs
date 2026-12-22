@@ -69,14 +69,23 @@ function parseFlatRules(source) {
 // 静态不变量
 // ---------------------------------------------------------------------------
 
-test('库存默认列表 v2 隔离：根类仅在 inventory+list+非 labelActive 出现一次，子视图/旧概览分支保留', () => {
-  assert.ok(
-    WXML.includes(
-      '<view class="page stock-page {{tab === \'inventory\' && view === \'list\' && !labelActive ? \'stock-list-v2\' : \'\'}}">',
-    ),
-    '根节点必须按 inventory && list && !labelActive 条件带 stock-list-v2',
-  );
+test('库存默认列表 v2 隔离：默认严格 stock-list-v2，labelActive 继承 v2+stock-subviews，detail/catalog 为 stock-subviews', () => {
+  const ROOT =
+    '<view class="page stock-page {{tab === \'inventory\' && view === \'list\' ? \'stock-list-v2\' : \'stock-subviews\'}}{{tab === \'inventory\' && view === \'list\' && labelActive ? \' stock-subviews\' : \'\'}}">';
+  assert.ok(WXML.startsWith(ROOT), '根节点必须使用库存子视图统一作用域表达式');
   assert.equal((WXML.match(/stock-list-v2/g) || []).length, 1, 'stock-list-v2 只能出现在根节点表达式');
+  assert.equal((WXML.match(/stock-subviews/g) || []).length, 2, 'stock-subviews 只在根表达式出现两次');
+  assert.equal(WXML.slice(WXML.indexOf('\n')).includes('stock-subviews'), false, '子视图块内不得再写 stock-subviews 类名');
+
+  // 根类渲染结果：默认列表严格等价采用版；标签结果继承 v2 再叠加子视图；detail/catalog 只带子视图作用域。
+  const rootClassExpr = /^<view class="([^"]+)">/.exec(WXML.split('\n')[0])[1];
+  const template = rootClassExpr.replace(/\{\{([\s\S]*?)\}\}/g, (_, expression) => `\${${expression}}`);
+  const renderRootClass = new Function('tab', 'view', 'labelActive', `return \`${template}\`;`);
+  assert.equal(renderRootClass('inventory', 'list', false), 'page stock-page stock-list-v2');
+  assert.equal(renderRootClass('inventory', 'list', true), 'page stock-page stock-list-v2 stock-subviews');
+  assert.equal(renderRootClass('inventory', 'detail', false), 'page stock-page stock-subviews');
+  assert.equal(renderRootClass('inventory', 'detail', true), 'page stock-page stock-subviews');
+  assert.equal(renderRootClass('catalog', 'list', false), 'page stock-page stock-subviews');
 
   const catalogBlock = sliceBetween(WXML, '<!-- ======================= 条码资料', '<!-- 按标签找货弹层 -->');
   assert.equal(catalogBlock.includes('stock-list-v2'), false);
@@ -111,12 +120,29 @@ test('库存默认列表 v2 隔离：根类仅在 inventory+list+非 labelActive
   assert.equal(popupBlock.includes('stock-list-v2'), false);
   assert.ok(popupBlock.includes('labelDialogOpen'));
 
-  // 概览：外层保持精确类，内部新结构在前、旧结构在 wx:else 原样保留（labelActive 旧样式）。
+  // 概览：外层保持精确类；labelActive 与默认列表统一为同一 v2 记账结构，旧 overview-line 分支移除。
   assert.ok(WXML.includes('wx:if="{{snapshotReady}}" class="overview card"'));
   const overviewBlock = sliceBetween(WXML, 'wx:if="{{snapshotReady}}" class="overview card"', '<view class="list-head">');
-  assert.ok(overviewBlock.includes('<block wx:if="{{!labelActive}}">'));
-  assert.ok(overviewBlock.includes('<block wx:else>'));
-  assert.equal((overviewBlock.match(/class="overview-line"/g) || []).length, 2, 'labelActive 旧概览两行必须保留');
+  assert.equal(overviewBlock.includes('wx:if="{{!labelActive}}"'), false, '概览不得再按 labelActive 分叉');
+  assert.equal(overviewBlock.includes('<block wx:else>'), false, '概览旧 wx:else 分支必须移除');
+  assert.equal(WXML.includes('class="overview-line"'), false, '旧 overview-line 概览结构不再出现');
+  assert.equal((overviewBlock.match(/class="ov-row"/g) || []).length, 2, '概览固定两行 .ov-row，不插入合计/小计行');
+  [
+    'overviewView.aggregate.ok',
+    'overviewView.aggregate.packages.numberText',
+    'overviewView.buckets.ok',
+    'overviewView.buckets.pieces.numberText',
+    'overviewAggregateProductCountText',
+    'overviewBucketProductCountText',
+    'overviewAsOfText',
+  ].forEach((needle) => {
+    assert.ok(overviewBlock.includes(needle), `统一概览缺少只读切片/计数绑定：${needle}`);
+  });
+  assert.ok(overviewBlock.includes('<text class="ov-note">两类库存分别统计，不相加</text>'));
+  assert.ok(overviewBlock.includes('<text wx:if="{{overviewAsOfText !== \'—\'}}" class="ov-asof">更新 {{overviewAsOfText}}</text>'));
+  ['overview-line', 'layer-tag', 'overview-main', '合计', '总计', '329', '105.6014'].forEach((needle) => {
+    assert.equal(overviewBlock.includes(needle), false, `统一概览不得复用旧结构或出现合计：${needle}`);
+  });
   [
     '<text class="layer-tag">按包/吨</text>',
     '<text class="overview-main grow">{{overviewAggregatePackagesText}} · {{overviewAggregateWeightText}}</text>',
@@ -127,14 +153,13 @@ test('库存默认列表 v2 隔离：根类仅在 inventory+list+非 labelActive
     '<text>两类库存分别统计，不相加</text>',
     '<text wx:if="{{overviewAsOfText !== \'—\'}}">更新 {{overviewAsOfText}}</text>',
   ].forEach((needle) => {
-    assert.ok(overviewBlock.includes(needle), `旧概览节点必须原样保留：${needle}`);
+    assert.equal(overviewBlock.includes(needle), false, `旧概览节点应随统一结构移除：${needle}`);
   });
-  const elseIndex = overviewBlock.indexOf('<block wx:else>');
-  assert.ok(overviewBlock.indexOf('class="overview-line"') > elseIndex, '旧概览结构必须位于 wx:else 分支内');
 });
 
 test('默认列表新结构：概览/卡片两层分列只读切片，无合计、无车头/同车/收货方/任务优先级照搬', () => {
-  const newOverview = sliceBetween(WXML, '<block wx:if="{{!labelActive}}">', '<block wx:else>');
+  // 概览为默认列表与 labelActive 共用的唯一结构（无旧 wx:else 分支）。
+  const newOverview = sliceBetween(WXML, 'wx:if="{{snapshotReady}}" class="overview card"', '<view class="list-head">');
   [
     'overviewView.aggregate.ok',
     'overviewView.aggregate.packages.numberText',
@@ -323,7 +348,7 @@ test('WXML 既有精确串/子视图/空错加载只读说明/PA-01/NAV-01 保�
   assert.ok(APP_WXSS.includes('--touch-target: 44px;'));
 });
 
-test('WXSS：新规则全部限定 .stock-list-v2、旧基础规则保留、无裸色/字体、唯一 340 媒体块', () => {
+test('WXSS：v2 段规则全部限定 .stock-list-v2（止于子视图段标记）、旧基础规则保留、无裸色/字体、唯一 340 媒体块', () => {
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(WXSS), false, 'WXSS 不得出现裸 hex 色值（含注释）');
   assert.equal(/rgba?\s*\(|hsla?\s*\(/.test(WXSS), false, 'WXSS 不得出现 rgb/hsl 色值');
   assert.equal(/font-family\s*:|@font-face/.test(WXSS), false, 'WXSS 不得引入字体');
@@ -366,11 +391,17 @@ test('WXSS：新规则全部限定 .stock-list-v2、旧基础规则保留、无�
   assert.equal((WXSS.match(/\.empty-wrap \.van-empty__image\s*\{/g) || []).length, 1);
   assert.equal(WXSS.includes('.stock-list-v2 .empty-wrap .van-empty__image'), false);
 
-  // 追加块全部限定 .stock-list-v2。
+  // v2 追加块全部限定 .stock-list-v2（显式止于子视图统一段标记，v2 断言不弱化）。
   const marker = '/* ===== P13-WX 库存页默认列表视觉';
+  const subviewsMarker = '/* ===== P13-WX 库存子视图视觉';
   const markerIdx = WXSS.indexOf(marker);
   assert.ok(markerIdx > 0, '缺少 v2 追加样式块标记');
-  const appendixInsideNarrow = WXSS.slice(markerIdx).replace(/@media \(max-width: 340px\)\s*\{[\s\S]*?\n\}/g, '');
+  const subviewsMarkerIdx = WXSS.indexOf(subviewsMarker);
+  assert.ok(subviewsMarkerIdx > markerIdx, '缺少库存子视图统一追加样式段标记（必须位于 v2 段之后）');
+  const v2Only = WXSS.slice(markerIdx, subviewsMarkerIdx);
+  assert.equal(v2Only.includes('.stock-subviews'), false, 'v2 段内不得混入 .stock-subviews 规则');
+  assert.equal(v2Only.includes('.label-sheet-v2'), false, 'v2 段内不得混入 .label-sheet-v2 规则');
+  const appendixInsideNarrow = v2Only.replace(/@media \(max-width: 340px\)\s*\{[\s\S]*?\n\}/g, '');
   const rules = parseFlatRules(appendixInsideNarrow);
   assert.ok(rules.length >= 40, `v2 规则数量不足：${rules.length}`);
   rules.forEach((rule) => {
