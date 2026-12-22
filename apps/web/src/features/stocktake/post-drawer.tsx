@@ -165,7 +165,7 @@ export function StocktakePostDrawer({
   return (
     <Drawer
       open
-      title={`人工核对回写 · ${take.number}`}
+      title={`人工核对并更新库存 · ${take.number}`}
       size={960}
       maxSize={1100}
       mask={{ closable: false }}
@@ -208,7 +208,7 @@ export function StocktakePostDrawer({
             type="warning"
             showIcon
             title={copy.postPreview.unrecordedBlocker}
-            description="未录不等于零；补齐全部行后才能回写，筛选不会缩小回写范围。"
+            description="未录不等于零；补齐全部行后才能更新库存，筛选不会缩小本次更新范围。"
           />
         )}
         <UnpostedTable rows={preview.unposted} />
@@ -216,7 +216,7 @@ export function StocktakePostDrawer({
           <Alert
             type="warning"
             showIcon
-            title="存在未入账收发货，默认禁止回写"
+            title="还有收发记录未入账。请先核对未入账清单和盘点开始时的库存，再决定是否按实盘结果更新库存。"
             description={businessCopy.stocktakePostDrawer1}
           />
         )}
@@ -233,11 +233,11 @@ export function StocktakePostDrawer({
           <Alert
             type="error"
             title={refreshError || postError?.message}
-            description="原因与输入保留；网络失败可原键重试。清单或实盘变化须刷新预览，重新核对并勾选。"
+            description="请先查看盘点单状态。若仍在盘点，请刷新差异预览，核对明细和实盘数量。"
           />
         )}
         <Button onClick={() => void refresh()} disabled={lock.busy || isPosting}>
-          刷新回写预览
+          刷新差异预览
         </Button>
         <ProForm<{ reason: string }>
           form={form}
@@ -249,19 +249,19 @@ export function StocktakePostDrawer({
         >
           <ProFormTextArea
             name="reason"
-            label="回写原因"
-            rules={[{ required: true, whitespace: true, message: '请填写回写原因' }]}
+            label="更新库存原因"
+            rules={[{ required: true, whitespace: true, message: '请填写更新库存原因' }]}
             fieldProps={{ maxLength: 500, rows: 3 }}
           />
           <Button
             type="primary"
             htmlType="submit"
-            aria-label="人工确认并回写库存"
+            aria-label="人工确认并更新库存"
             aria-busy={isPosting}
             loading={lock.busy || isPosting}
             disabled={lock.busy || preview.blockers.length > 0 || (preview.unposted.length > 0 && !acknowledged)}
           >
-            {lock.text('人工确认并回写库存')}
+            {lock.text('人工确认并更新库存')}
           </Button>
         </ProForm>
       </Space>

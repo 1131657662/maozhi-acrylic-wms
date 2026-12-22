@@ -34,17 +34,18 @@ export const objectCopy = {
   completeTime: '整单完成时间',
   tripShippedAt: '本趟发货时间',
   total: '计划合计（不扣库）',
-  hint: '计划不扣库，确认本次实发后计入库存。',
-  posted: '本单已发清，可按资格核对更正或撤销。',
+  hint: '出库计划不扣库存。网页确认发货后，按本趟实发数量扣减库存。',
+  posted: '本单已发完。需要更正或撤销时，请先核对发货记录。',
   terminal: '单据已终结，可查阅发货和操作记录。',
-  multiTripDateHint: '该出库单有多个趟次，整单业务日期更正不可用；请在已确认趟次上按趟更正；各趟业务日期以趟次记录和发货记录为准。',
+  multiTripDateHint:
+    '本单分多趟发货。请在趟次记录中选择已确认的那一趟，再更正业务日期。各趟业务日期以趟次记录和发货记录为准。',
   multiTripDateNote: '多趟订单的整单业务日期以已确认趟次为准；各趟业务日期以趟次记录和发货记录为准。',
   balance: (label: string, packs: number, grams: number) => `${label} ${packs} 包 · ${tonnes(grams)} 吨`,
 };
 export const progressLabels = new Map([
-  ['open', '待发货'],
-  ['partially_shipped', '部分已发'],
-  ['confirmed', '已发清'],
-  ['short_closed', '已终结'],
-  ['voided', '未出库'],
+  ['open', '计划中'],
+  ['partially_shipped', '部分发货'],
+  ['confirmed', '已出库'],
+  ['short_closed', '已短关'],
+  ['voided', '已作废'],
 ]);

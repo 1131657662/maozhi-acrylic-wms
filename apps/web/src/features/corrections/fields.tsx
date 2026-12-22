@@ -33,20 +33,20 @@ const CORRECTION_BUCKET_PAGE_SIZE = 50;
 const CORRECTION_BUCKET_PAGE_SIZES = [20, 50, 100, 200];
 
 const text = {
-  correctionBuckets: '件重桶更正',
+  correctionBuckets: '更正件重明细',
   correctionBucketsHint:
-    '按原桶的实际批号、等级与件重填写更正后件数；同一件重的不同批号/等级分别填写；未列出的原桶键按 0 件处理。不得换桶或改批号、等级、具体件重，要换桶请撤销重录。',
+    '请按原单的批号、等级和单件重量，分别填写更正后件数；同一单件重量下的不同批号或等级请分别填写；未列出的按 0 件处理。不能更改批号、等级或单件重量；如需修改，请撤销后重新登记。',
   batch: '批号',
   grade: '等级',
   unbatched: '未分批',
   batchMissing: '批号缺失',
   ungraded: '未分级',
-  pieceWeight: '具体件重',
+  pieceWeight: '单件重量',
   originalPieces: '原单件数',
   effectivePieces: '当前有效件数',
   afterPieces: '更正后件数',
   bucketTotal: (pieces: number, grams: number) => `更正后 ${pieces} 件 / ${tonnes(grams)} 吨`,
-  bucketTotalCount: (total: number) => `共 ${total} 个原桶`,
+  bucketTotalCount: (total: number) => `共 ${total} 条件重明细`,
   original: '原单值',
   effective: '更正前有效值',
   afterPackages: '更正后包数',

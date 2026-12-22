@@ -152,7 +152,7 @@ export function ProductDetailPage() {
               tonnes(data.totals.onHand.weightGrams),
               overviewTime(data.asOf),
             )
-          : '查看单个商品的跨仓分布、件重桶、待发明细与最近流水。'
+          : '查看该商品在各仓库的库存、件重明细、待发数量和最近变动。'
       }
       actions={
         <Space size={spacing[8]} wrap>

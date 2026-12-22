@@ -1660,12 +1660,12 @@ function StockDensitySummary({
         content={
           <div style={{ display: 'grid', gap: 4 }}>
             <span>
-              聚合层 {tonnes(subtotal?.weightGrams ?? 0)} 吨 / {subtotal?.packages ?? 0} 包
+              按包数和吨数登记 {tonnes(subtotal?.weightGrams ?? 0)} 吨 / {subtotal?.packages ?? 0} 包
             </span>
             <span>
-              件重桶 {tonnes(bucket.weightGrams)} 吨 / {bucket.packages} 件
+              按件重登记 {tonnes(bucket.weightGrams)} 吨 / {bucket.packages} 件
             </span>
-            <span>合计 = 聚合层 + 件重桶（1 件 = 1 包；影子桶不计）</span>
+            <span>两种计量方式的已入账库存合计，1 件按 1 包计。</span>
             <span>{split ? copy.split.hint : bucketCopy.mergedHint}</span>
           </div>
         }

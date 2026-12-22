@@ -35,7 +35,7 @@ export function CycleCountPostPanel({ id, label = copy.post }: { id: string; lab
         {label}
       </Button>
       {error && (
-        <RequestError type="error" error={error} description="预览未载入，未执行回写。请重试。" />
+      <RequestError type="error" error={error} description="未能加载盘点差异，库存尚未更新。请重试。" />
       )}
       {open && preview && <PostCycleCountDrawer initial={preview} onClose={close} />}
     </>

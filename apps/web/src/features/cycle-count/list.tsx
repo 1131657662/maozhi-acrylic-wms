@@ -123,7 +123,7 @@ export function CycleCountList() {
           <RequestError
             error={query.error}
             retry={query.refetch}
-            title={migrated ? '数据库未应用 P6-3 迁移（049），循环盘点暂不可用' : copy.loadFailed}
+                title={migrated ? '暂时无法使用循环盘点，请联系系统维护人员。' : copy.loadFailed}
           />
         ) : query.isPending ? (
           <PageDataSkeleton />
