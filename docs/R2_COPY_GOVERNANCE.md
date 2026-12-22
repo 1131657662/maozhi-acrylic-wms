@@ -216,3 +216,19 @@
 - 术语/文案字典与共享文案改动清单；旧规格冲突修订、`DECISION_LOG` 条目、`UX_STANDARDS`/`REPORTS_PAGE_SPEC` 等更新。
 - allowlist 变更说明（新增/移除豁免原因）；旧文案断言更新；测试/扫描/截图/回读证据。
 - `R2_ACCEPTANCE.md` 文案章节回填/结论与指针（证据只落 `.local`，不进 Git）。
+
+## 12. W3 复核准备结果与补充口径（2026-12-22，requirements 静态复核 6c74d988；docs + `.local`）
+
+> 本节记录 W3 代码实施前的逐条复核结果、补充术语与实施边界；**不表示 W3 已实施/已验收**。证据只落 `.local/evidence/review-rectification/r2/copy/` 与 `.local/review-rectification/r2-w3/`（不进 Git），仓库只登记口径与指针。
+
+- **逐条复核（静态，代码树 6c74d988）**：`review-377.csv` 377 行全部有处置/理由/目标文案/模块簇/风险/复核人/状态/当前定位；统计：**采纳 311、改写 32、合并 8、不适用（R1 已整改旧句已不存在）26、超出范围 0、未决 0**。合并关系：T162→T161、T245→T243、T246→T244、T250/T252→T247、T251→T248、T334→T120、T349→T155（两处文件仍分别修改）。不适用 26 条仅指旧句在合并后代码已不存在、R1-18/R1-20/F25/F26/F27 已整改，不纳入 R2 写域、不重开 R1；不代表全站文案已清零。`b9-17.csv` 17 行（T361–T377）已按当前文件重核：采纳 13、改写 4（T365、T371、T372、T373）、未决 0。台账“已复核-X（待W3实施）”不等于已实施/已验收，W3 后回填实际证据。
+- **新候选初筛**：`new-candidates.csv` 28 条（R2-N-001…R2-N-028），来自 6c74d988 定向复扫与 backend-a 热点（reports/copy、report-view-sheet、business-copy/context-bar 数值水位、contracts 报表/关账/盘点/目录/打印/计费、billing excel 与费用单错误、print copy/settings、error-presentation 残余旧词、audit changes、stock/selection 后端错误、inventory-layer 映射等）；W3 仍须实现并运行全栈扩展扫描，继续追加新候选（不限于 377 或 28）；初筛“待定”项（如 R2-N-013 打印内部错误可见性）由 W3 扫描/运行时确认，不预写完成。
+- **补充术语/场景口径（并入 §3）**：
+  - “关账快照”→“**关账记录/关账版本**”（如 `stock-as-of` 的 basisClose/closeUnavailable/stale、`accounting-periods` 的“未重复生成关账记录”）；保留“关账记录只保存按仓库/货主/商品合并的库存、单层按流水重算不是关账原件”的业务差异。
+  - 计费/打印语境“费用单据快照/公开快照/单价快照/打印快照/冻结快照”→按场景“**已确认费用单版本/已确认内容/费用单据记录/适用单价记录/打印数据**”；不改版本/不可变/冻结/权限/打印任务语义。
+  - “回写（业务提示）”→“**更新库存/记入库存**”；“影子桶键数/切换临时键”→“**切换临时记录项数**”；“数据合同版本”（仅管理员配置页的必要业务解释）可写“**数据格式版本**”，不得进入业务打印/导出件。
+  - 报表/上下文条不只移除“流水水位”标签，**数值水位/内部序号本身也不得渲染**（如 `reports/context-bar.tsx` 的 `journalMaxId` 值）；保留可读“数据截至：YYYY-MM-DD HH:mm（上海时间）/统计方式/统计依据/筛选范围/日期更正：N 条”。内部 API/审计保留 asOf/watermarks/序号。
+- **文案改写技术约束（不新增业务规则）**：保留模板变量、插值标识与条件分支（如 `${n}`、`${total}`、`${reason}`、`${limit}`、`${version}`），不改代码标识/键名/枚举/函数名；阈值/上限/单号用既有常量/数据，不在可见文案新增魔法数；错误呈现按 `outcome` 分支（明确拒绝→未执行/未保存/未提交：<原因>；结果未知→暂时无法确认…先查看记录，核实前不要重复；读取失败≠提交失败），不得把明确拒绝改成未知或反之；不得改变 code/status/data/HTTP/零写入/业务计算。
+- **写域与并行**：按 `.local/review-rectification/r2-w3/W3-WRITE-DOMAINS.md` 分簇：共享契约/术语先行；WebA（入出库/装车/撤销更正/库存/盘点）、WebB（报表/看板/对账单/系统管理/维护恢复/资料目录/导入 UI/公共错误呈现）、BackendA（API 库存/出库/更正/报表/操作 + 维护恢复/导入模板/导出）、PrintB9+Billing（打印/计费，含 contracts/print/billing、API settings/excel、Web print/billing copy）、工具/allowlist/测试收口子批。`error-presentation.ts` 只归一名 Web owner（建议 WebB，T343 与 R2-N-025 :352 去重）；`inventory-layer.ts`/层名映射由契约 owner 统一改（aggregate/all 分支同时改，不得只改 bucket）；共享契约可能触发 impact-map `all`，子批按合同定向 spec 清单，不提前全量；W3 开始/每波按最终 HEAD 重定位，行号漂移以文件/键为准。
+- **allowlist 提案（t5 未改代码）**：保留已批准 business“字段配置/自定义字段/数据与字段说明”；“待接入积木报表”W3 先核实是否仍为明确占位（B9 已可用则改写/移除；若保留须限定位置/理由，不作通用“积木”豁免）；legacy 6 条全部清理（口径→统计方式/统计依据；校验→检查），目标 strict 下 legacy=0 或逐条经批准说明；不新增豁免，技术泄露/内部字段/迁移号/DB 名/env/Token 绝不入 allowlist；`allowlist.test.ts` 校验 reason/规格引用/kind/精确范围/禁止通配/空理由/stale；产出 `allowlist-diff.md`。`check:copy -- --strict` + 全栈扩展扫描（合同定名如 `check:copy:full`）为 W3 L2/收口必跑，preflight 保留 Web check:copy + 词表/allowlist 结构校验（O-7）。
+- **高风险/布局**：高风险 135 行（导出回读/共享契约/计量身份/错误三分/B9/长文表头），完整清单见 `W3-WRITE-DOMAINS.md` §3 与逐行 CSV 风险列；W3 文案变更涉及表头/按钮/长说明的页面（入出库、库存/截止/盘点、6 报表、audit、print-config/打印面板、billing 四页、statements、catalog、master-data/import、maintenance/restore、accounts/messages 等）在 1440×960/1280×800 兼容 + 1920×945 实测（2560×1440/真实 125% 未实测写明）下补证据与非实现者设计/文案审计；不缩字号/不隐藏列/不改列数据；不得回退 W1A/W1B 布局结论。W3 只改文案/词表/扫描/断言，不改业务写链/权限/路由/迁移/allowlist 以外的工程配置；W3 代码任务在 W1A/W1B/W2 与最终 HEAD 稳定后由队长派发；完整 L3/merge/push/预览/迁移/发布另批。
