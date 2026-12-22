@@ -44,7 +44,7 @@ export function deriveEventPricing(input: PricingInput): PricingResult {
       unitPrice: unitPrice == null ? null : formatD(unitPrice), receivable: null, pricingState: 'pending_price',
     };
   }
-  if (unitPrice == null) throw new AppError('BILLING_FEE_PRICE_REQUIRED', '数量×单价费用必须提供适用单价快照', 422);
+  if (unitPrice == null) throw new AppError('BILLING_FEE_PRICE_REQUIRED', '数量×单价费用必须提供适用单价记录', 422);
   const computed = roundD(mulD(quantity, unitPrice), 2);
   if (receivable == null) receivable = computed;
   else if (cmpD(receivable, computed) !== 0)

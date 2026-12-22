@@ -14,46 +14,46 @@ export async function exportInvoiceExcel(db: Database, id: string, actor: Actor)
   const invoice = await db.get('SELECT * FROM billing_invoices WHERE id=?', [id]);
   if (!invoice) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据不存在', 404);
   const snap = await db.get('SELECT * FROM billing_invoice_snapshots WHERE invoice_id=?', [id]);
-  if (!snap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据快照不存在', 404);
+  if (!snap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据记录不存在', 404);
   const publicSnapshot = (jsonOf(snap.public_snapshot_json) ?? null) as Record<string, any> | null;
   const internalSnapshot = (jsonOf(snap.internal_snapshot_json) ?? null) as Record<string, any> | null;
   if (!publicSnapshot || !internalSnapshot || publicSnapshot.documentKind !== 'billing_invoice')
-    throw new AppError('BILLING_EXCEL_SNAPSHOT_INVALID', '费用单冻结快照无效，未生成文件', 422);
+    throw new AppError('BILLING_EXCEL_SNAPSHOT_INVALID', '费用单已确认内容无效，未生成文件', 422);
   if (hash(stableJson({ publicSnapshot, internalSnapshot })) !== String(snap.snapshot_hash))
-    throw new AppError('BILLING_EXCEL_SNAPSHOT_INVALID', '费用单冻结快照完整性校验失败，未生成文件', 422);
+    throw new AppError('BILLING_EXCEL_SNAPSHOT_INVALID', '费用单已确认内容完整性检查失败，未生成文件', 422);
   if (snap.template_excel_key && (String(snap.template_excel_key) !== BILLING_EXCEL_KEY || String(snap.template_excel_version) !== BILLING_EXCEL_VERSION))
-    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '该版本绑定的历史受控模板在当前部署不可用，不能生成文件', 409);
+    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '历史核对用 Excel 模板在当前系统不可用，不能生成文件', 409);
   if (!(await excelTemplateAvailable()))
-    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '尚未配置可用的公式核对 Excel 受控模板，暂不能导出；出账不受影响', 409);
+    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '尚未配置可用的核对用 Excel 模板，暂不能导出；出账不受影响', 409);
   let manifestIndex: any;
   try { manifestIndex = JSON.parse(await readFile(billingExcelManifestIndexPath(), 'utf8')); }
-  catch { throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '受控模板清单不可读取，暂不能导出', 409); }
+  catch { throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '核对用 Excel 模板清单不可读取，未生成文件', 409); }
   const active = manifestIndex?.active;
   const entry = Array.isArray(manifestIndex?.versions) ? manifestIndex.versions.find((v: any) => v.templateKey === active?.templateKey && v.templateVersion === active?.templateVersion) : null;
   if (!active || active.templateKey !== BILLING_EXCEL_KEY || active.templateVersion !== BILLING_EXCEL_VERSION || !entry)
-    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '受控模板清单版本不匹配或缺少模板条目，暂不能导出', 409);
+    throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '核对用 Excel 模板清单版本不匹配或缺少模板条目，未生成文件', 409);
   const templateBytes = await readFile(controlledTemplatePath());
   const templateSha = createHash('sha256').update(templateBytes).digest('hex');
   if (entry.templateSha256 !== templateSha)
-    throw new AppError('BILLING_EXCEL_TEMPLATE_INVALID', '受控模板文件校验失败，未生成文件', 422);
+    throw new AppError('BILLING_EXCEL_TEMPLATE_INVALID', '核对用 Excel 模板文件检查失败，未生成文件', 422);
   let engine: Awaited<ReturnType<typeof billingExcelEngine>>;
   try { engine = await billingExcelEngine(); }
-  catch { throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '公式核对 Excel 生成引擎不可用，未生成文件', 409); }
+  catch { throw new AppError('BILLING_EXCEL_TEMPLATE_MISSING', '核对用 Excel 生成服务暂不可用，未生成文件', 409); }
   const frozen = buildFrozenInvoiceV11(invoice, publicSnapshot);
   frozen.snapshotSha256 = engine.computeSnapshotSha256(frozen);
   try { engine.validateFrozenInvoice(frozen); }
   catch (error) {
-    const reason = error instanceof Error ? error.message : '冻结输入校验失败';
-    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', `核对 Excel 冻结输入校验失败，未生成文件：${reason}`, 422);
+    const reason = error instanceof Error ? error.message : '已确认内容检查未通过';
+    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', `核对用 Excel 已确认内容检查失败，未生成文件：${reason}`, 422);
   }
   let generated: { buffer: Buffer; fileName: string };
   try { generated = await engine.generateWorkbookBuffer(frozen, { cacheMode: 'export' }); }
   catch (error) {
     const reason = error instanceof Error ? error.message : '生成失败';
-    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', `核对 Excel 生成失败，未生成文件：${reason}`, 422);
+    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', `核对用 Excel 生成失败，未生成文件：${reason}`, 422);
   }
   if (!generated.buffer?.length || generated.buffer.subarray(0, 2).toString() !== 'PK')
-    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', '核对 Excel 输出文件无效，未生成文件', 422);
+    throw new AppError('BILLING_EXCEL_GENERATION_FAILED', '核对用 Excel 输出文件无效，未生成文件', 422);
   const fileSha = createHash('sha256').update(generated.buffer).digest('hex');
   const invoiceNo = String(publicSnapshot.invoiceNo ?? invoice.invoice_no).replace(/[^A-Za-z0-9._-]/g, '_');
   const fileName = `billing-invoice-${invoiceNo}-v${Number(invoice.version_no)}.xlsx`;

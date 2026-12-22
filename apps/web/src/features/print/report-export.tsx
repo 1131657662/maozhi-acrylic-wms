@@ -7,7 +7,7 @@ import { RequestError } from '../../components/RequestError';
 import { useIsAdmin } from '../auth/role-gate';
 import { submitPrintJob } from './api';
 import { printCopy } from './copy';
-import { printErrorText } from './errors';
+import { printSubmitErrorText } from './errors';
 import { PRINT_PANEL_WIDTH } from './constants';
 import { usePrintTemplates } from './keys';
 import { PrintJobProgressModal } from './job-progress';
@@ -135,7 +135,7 @@ function ReportExportPanel({
       launcher.handleResult(result, () => printCopy.reportExport.asyncStarted);
       onExecuted();
     } catch (caught) {
-      setErrorText(printErrorText(caught));
+      setErrorText(printSubmitErrorText(caught, 'reportExport'));
     } finally {
       setSubmitting(null);
     }

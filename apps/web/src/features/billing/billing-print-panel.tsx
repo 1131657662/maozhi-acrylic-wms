@@ -17,6 +17,7 @@ import { PRINT_PANEL_WIDTH } from '../print/constants';
 import { usePrintJob, usePrintJobs } from '../print/keys';
 import { usePrintLauncher } from '../print/use-launch';
 import { PrintJobProgressModal } from '../print/job-progress';
+import { printSubmitErrorText } from '../print/errors';
 import { submitPrintReprint } from '../print/api';
 import '../print/print.css';
 
@@ -156,7 +157,7 @@ export function BillingPrintTrigger({
       launcher.handleResult({ kind: 'accepted', accepted });
       void history.refetch();
     } catch (caught) {
-      setError(billingErrorText(caught, copy.submitFailed));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmitting(null);
     }
@@ -185,7 +186,7 @@ export function BillingPrintTrigger({
       launcher.handleResult(result);
       void history.refetch();
     } catch (caught) {
-      setError(billingErrorText(caught, copy.submitFailed));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmitting(null);
     }

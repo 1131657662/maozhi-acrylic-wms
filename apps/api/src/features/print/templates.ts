@@ -240,7 +240,7 @@ export async function validateTemplate(
   let reportError: unknown = null;
   try {
     info = await jimu.inspectReport(input.reportId, timeoutMs);
-    check('report', '目标报表', true, `已找到目标报表（数值 ID ${input.reportId}）`);
+    check('report', '目标报表', true, `已找到目标报表（报表编号 ${input.reportId}）`);
   } catch (error) {
     reportError = error;
     const message = publicJimuMessage(error);
@@ -249,15 +249,15 @@ export async function validateTemplate(
   }
   const required = catalogRequiredFields(input.buttonKey);
   if (!info) {
-    check('fields', '中文字段', false, '未能读取目标报表字段，无法核对中文字段');
+    check('fields', '中文数据项', false, '未能读取目标报表的数据项，无法核对中文数据项');
   } else if (!info.fields?.length) {
     // B9-5 R-01：Jimu 2.3.0 不返回独立字段元数据。存在目标报表但无法取得字段引用时，
     // 不因元数据缺口阻断发布/新任务；以 WMS 数据合同版本、模板适配清单与真实导出验证兜底。
     check(
       'fields',
-      '中文字段',
+      '中文数据项',
       true,
-      `目标实例未返回字段元数据或设计引用，按 WMS 数据合同版本 ${contractVersion} 与模板适配清单核对；发布后需以真实导出验证`,
+      `目标报表未返回可核对的数据项，按数据格式版本 ${contractVersion} 与模板适配清单核对；发布后需以真实导出验证`,
     );
   } else {
     const aliasToContract = new Map(required.map((field) => [jimuFieldAlias(field), field]));
@@ -265,11 +265,11 @@ export async function validateTemplate(
     const missing = required.filter((field) => !present.has(field));
     check(
       'fields',
-      '中文字段',
+      '中文数据项',
       missing.length === 0,
       missing.length
-        ? `缺少打印所需字段：${missing.slice(0, 12).join('、')}${missing.length > 12 ? ` 等 ${missing.length} 项` : ''}`
-        : `中文字段齐全（${required.length} 项）`,
+        ? `缺少打印所需数据项：${missing.slice(0, 12).join('、')}${missing.length > 12 ? ` 等 ${missing.length} 项` : ''}`
+        : `中文数据项齐全（${required.length} 项）`,
     );
   }
   if (info?.paper && info.paper !== input.paper) {

@@ -14,7 +14,7 @@ export function requireAdmin(actor: Actor): void {
 export function idempotencyKey(req: Request): string {
   const raw = req.get('idempotency-key');
   if (!raw || !/^[A-Za-z0-9_-]{8,128}$/.test(raw))
-    throw new AppError('BILLING_IDEMPOTENCY_REQUIRED', '写请求必须携带有效的幂等键（Idempotency-Key）', 422);
+    throw new AppError('BILLING_IDEMPOTENCY_REQUIRED', '本次提交缺少必要标识，请刷新页面后重新提交', 422);
   return raw;
 }
 export function uuidOrThrow(value: unknown, message = '资源标识格式不正确'): string {

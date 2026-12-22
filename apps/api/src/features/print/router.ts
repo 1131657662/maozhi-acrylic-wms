@@ -209,7 +209,7 @@ export function printRouter(db: Database, origins: string[], runtime?: PrintRunt
     ok(res, await saveAlias(db, req.body, actorFrom(res), 'update')),
   );
   router.post('/print/aliases/import/preview', web, admin, async (req, res) =>
-    ok(res, await previewAliasImport(db, req.body, actorFrom(res)), '校验预览完成'),
+    ok(res, await previewAliasImport(db, req.body, actorFrom(res)), '预览检查完成'),
   );
   router.post('/print/aliases/import/commit', web, admin, async (req, res) =>
     ok(res, await commitAliasImport(db, req.body, actorFrom(res)), '导入完成'),

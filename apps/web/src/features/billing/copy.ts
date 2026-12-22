@@ -446,7 +446,7 @@ export const billingCopy = {
       confirmedBy: '确认人',
       confirmedAt: '确认时间',
       templateVersion: '公式核对模板',
-      templateVersionValue: (version: number | null | undefined) => (version ? `受控模板 v${version}` : '未配置'),
+      templateVersionValue: (version: number | null | undefined) => (version ? `核对用 Excel 模板 v${version}` : '未配置'),
       sourceChanged: '确认后来源业务已发生变化；本单不自动修改，如需调整请由管理员发起更正。',
       tabs: {
         summary: '费用汇总',

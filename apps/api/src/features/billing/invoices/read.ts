@@ -73,7 +73,7 @@ export async function getPublicPreview(db: Database, id: string) {
 export async function getInvoiceDetail(db: Database, id: string) {
   const row = await getInvoiceRow(db, id);
   const snap = await db.get('SELECT * FROM billing_invoice_snapshots WHERE invoice_id=?', [id]);
-  if (!snap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据快照不存在', 404);
+  if (!snap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据记录不存在', 404);
   const item = await baseListItem(db, row, snap);
   const publicPreview = publicOfSnapshot(snap);
   const internalSnapshot = (jsonOf(snap.internal_snapshot_json) ?? {}) as Record<string, any>;
