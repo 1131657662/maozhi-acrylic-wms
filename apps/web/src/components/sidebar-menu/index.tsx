@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useLocation } from '@umijs/max';
 import type { MenuDataItem } from '@ant-design/pro-components';
@@ -117,11 +117,12 @@ export function SidebarMenuHost({ collapsed, onCollapse, children }: SidebarMenu
   const onCollapseRef = useRef(onCollapse);
   onCollapseRef.current = onCollapse;
 
-  const defaultOpenKeys = useMemo(() => {
-    const remembered = loadOpenKeys(identity) ?? [];
-    const currentGroup = sidebarGroupKeyForPathname(pathname);
-    return currentGroup && !remembered.includes(currentGroup) ? [currentGroup, ...remembered] : remembered;
-  }, [identity, pathname]);
+  // R2-W1A-narrow：折叠切换会按 key 重挂载 BaseMenu；每次渲染读取最新已记忆分组，
+  // 避免同会话自动折叠→显式展开时延用初始挂载时的旧 defaultOpenKeys（只展开当前组）。
+  const rememberedOpenKeys = loadOpenKeys(identity) ?? [];
+  const currentGroup = sidebarGroupKeyForPathname(pathname);
+  const defaultOpenKeys =
+    currentGroup && !rememberedOpenKeys.includes(currentGroup) ? [currentGroup, ...rememberedOpenKeys] : rememberedOpenKeys;
 
   /**
    * R2-W1A-narrow / F23：≤1280 默认折叠侧栏（208→64，回收 144px），>1280 默认展开。
