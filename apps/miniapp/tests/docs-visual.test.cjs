@@ -24,6 +24,11 @@ const WXML = read('pages/docs/index.wxml');
 const WXSS = read('pages/docs/index.wxss');
 const DOCS_JS = read('pages/docs/index.js');
 const DOCS_JSON = JSON.parse(read('pages/docs/index.json'));
+const OUTBOUND_DETAIL_WXML = exists('pages/outbound-detail/index.wxml') ? read('pages/outbound-detail/index.wxml') : '';
+const OUTBOUND_DETAIL_WXSS = exists('pages/outbound-detail/index.wxss') ? read('pages/outbound-detail/index.wxss') : '';
+const OUTBOUND_DETAIL_JS = exists('pages/outbound-detail/index.js') ? read('pages/outbound-detail/index.js') : '';
+const OUTBOUND_DETAIL_JSON = exists('pages/outbound-detail/index.json') ? JSON.parse(read('pages/outbound-detail/index.json')) : {};
+const APP_JSON = JSON.parse(read('app.json'));
 const HELPER_JS = read('utils/docs-display.js');
 const VIEW_JS = read('utils/docs-view.js');
 const FIXTURE = require('./fixtures/docs-visual-real.json');
@@ -43,18 +48,17 @@ afterEach(() => {
 const BASELINE = {
   oldWxssHash: '6d69809700d185099f51cc7877e7ada7b168e8259ac3254a8f30cdb05827f12d',
   oldCardStart: '        <view\n          wx:for="{{group.items}}"',
-  wxmlHeaderHash: 'd60b3b2b1749be00b2d94cd6074bb9f37b4e167f102c921c7fd77816335cc032',
+  wxmlHeaderHash: 'a3acadc388a6ca6773b0099797e5237dec48d98477c30ebcb163832ede210f7f',
   wxmlHitHash: 'ca2154db41b1e33ccd342b901f6ed5969249f04ef8fd5aae7b5196bc34bec656',
-  wxmlTailHash: '76088d9ca203832bde191f283ab74e44c8e7dbe77f220aeea9dc7ba0eaefdd3c',
+  wxmlTailHash: 'a7fc292f74f07c81a0e2d21b54104cc9c5220747ac80182f7a8cdbce5423fd69',
   wxmlPopupHash: '1eb86ae98a951e98fba3aa749c482263933087c9cde7c59c1764c1719107ddf1',
-  wxmlDetailHash: '46c60c07f85f9f268fe9e6b684d935d965576245f6da7d5fa7a96d5ba08201c6',
 };
 
 const V2_MARKER =
   '/* ===== P13-WX 单据页默认清单视觉：按日归档 · 单据凭证（仅 .docs-list-v2；不改旧规则） ===== */';
 
 const SUBVIEW_MARKER =
-  '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层/出库详情；仅 .docs-sheet-v2/.docs-detail-v2；不改旧基础与列表 v2 规则） ===== */';
+  '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层；仅 .docs-sheet-v2；不改旧基础与列表 v2 规则） ===== */';
 
 const UNCHANGED_TEXT_FILES = {
   'pages/outbound/index.wxml': '65ee4c8eb2c15c5bd49ab1fc20fa842bb2e087f6a29aaaebd0193805e92d496b',
@@ -64,7 +68,6 @@ const UNCHANGED_TEXT_FILES = {
   'pages/stock/index.wxss': '91982a65f42b550acdcc7303198899c27c8548dd188381456454451523d3100e',
   'pages/stock/index.js': '3d373d3f332666233e3779785045c1c35cb5ce28f1956354de1d41988e35f942',
   'app.wxss': 'a3403d42d8514bca6b68563d55d092284e6fedf9ab3a0ae1cec954f37a9c34a6',
-  'app.json': '9657c5e5289d2f1adc726e6f418a06d8dd95a5c6509ca4f07a7b82d67fb741ad',
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
   'utils/docs-view.js': 'afef7a8561e27a19807cd1dd8fdb7df30042173fd95ed8e880ed10da1c703c3c',
@@ -151,7 +154,7 @@ function sliceBetween(source, startMarker, endMarker) {
 }
 
 function wxmlSections() {
-  const headerStart = WXML.indexOf('  <block wx:if="{{!detailOpen}}">');
+  const headerStart = WXML.indexOf('    <view class="doc-tabs">');
   assert.ok(headerStart > 0);
   const cardStart = WXML.indexOf(BASELINE.oldCardStart);
   assert.ok(cardStart > headerStart, '缺少卡片循环起始');
@@ -163,15 +166,12 @@ function wxmlSections() {
   assert.ok(tailStart > hitStart);
   const popStart = WXML.indexOf('    <van-popup');
   const popEnd = WXML.indexOf('    </van-popup>') + '    </van-popup>'.length;
-  const detailStart = WXML.indexOf('    <view class="doc-detail-nav">');
-  const detailEnd = WXML.indexOf('\n  </block>\n</view>');
   return {
     header: WXML.slice(headerStart, cardStart),
     cardBlock: WXML.slice(cardStart, hitStart),
     hit: WXML.slice(hitStart, hitEnd),
     tail: WXML.slice(tailStart),
     popup: WXML.slice(popStart, popEnd),
-    detail: WXML.slice(detailStart, detailEnd),
     beforePopup: WXML.slice(headerStart, popStart),
   };
 }
@@ -468,24 +468,22 @@ function inboundResult(items, total, extra) {
 // 静态：根类隔离、WXSS 追加段、WXML 旧区域/精确串、范围保护
 // ---------------------------------------------------------------------------
 
-test('根类隔离：列表态 docs-list-v2 / 详情态 docs-detail-v2；详情分支与筛选弹层不被列表 v2 选择器命中', () => {
+test('根类隔离：docs 清单根固定 docs-list-v2、无详情 DOM/状态；弹层与新详情 scope 各自独立', () => {
   const lines = WXML.split('\n');
-  assert.equal(lines[0], '<view class="page docs-page {{!detailOpen ? \'docs-list-v2\' : \'docs-detail-v2\'}}">');
+  assert.equal(lines[0], '<view class="page docs-page docs-list-v2">');
   assert.equal((WXML.match(/docs-list-v2/g) || []).length, 1);
-  assert.equal((WXML.match(/docs-detail-v2/g) || []).length, 1);
-  const detailOpenAt = WXML.indexOf('<block wx:if="{{!detailOpen}}">');
-  const detailElseAt = WXML.indexOf('  <block wx:else>');
-  assert.ok(detailOpenAt > 0 && detailElseAt > detailOpenAt);
-  const listRegion = WXML.slice(detailOpenAt, detailElseAt);
-  const detailRegion = WXML.slice(detailElseAt);
-  assert.ok(listRegion.includes('<view class="doc-tabs">'));
-  assert.ok(detailRegion.includes('class="doc-detail-nav"'));
-  assert.equal(detailRegion.includes('docs-list-v2'), false);
-  assert.equal(listRegion.includes('docs-detail-v2'), false);
-  assert.equal(DOCS_JS.includes('docs-list-v2'), false, '根类由模板条件表达式决定，JS 不得另设');
-  assert.equal(DOCS_JS.includes('docs-detail-v2'), false, '根类由模板条件表达式决定，JS 不得另设详情类');
+  assert.equal((WXML.match(/docs-detail-v2/g) || []).length, 0);
+  for (const forbidden of ['detailOpen', 'doc-detail-nav', 'doc-detail-back', 'doc-detail-title', 'docs-detail-v2', '返回单据', '出库单详情', 'closeOutboundDetail', 'loadDetail', 'detailLoading', '只读查看 · 不修改单据']) {
+    assert.equal(WXML.includes(forbidden), false, `docs WXML 不得残留页内详情：${forbidden}`);
+  }
+  assert.equal(DOCS_JS.includes('detailOpen'), false, 'docs JS 不得保留 detailOpen');
+  assert.equal(DOCS_JS.includes('selectedOrderId'), false, 'docs JS 不得保留 selectedOrderId');
+  assert.equal(DOCS_JS.includes('docs-detail-v2'), false, 'docs JS 不得设详情根类');
+  assert.equal(DOCS_JS.includes('docs-list-v2'), false, '根类由模板静态决定，JS 不得另设');
+  assert.ok(OUTBOUND_DETAIL_WXML.includes('page outbound-detail-v2'));
+  assert.equal(/doc-detail-nav|doc-detail-back|doc-detail-nav-title|chevron-left|返回单据|出库单详情|closeOutboundDetail/.test(OUTBOUND_DETAIL_WXML), false, '新页 WXML 无自绘导航/返回/标题');
 
-  const { v2 } = extractV2();
+  const { v2, subviews } = extractV2();
   const blocks = parseCssBlocks(stripComments(v2));
   const selectors = [];
   for (const block of blocks) {
@@ -497,48 +495,28 @@ test('根类隔离：列表态 docs-list-v2 / 详情态 docs-detail-v2；详情�
     assert.ok(selector.startsWith('.docs-list-v2 '), `v2 选择器必须以 .docs-list-v2 限定：${selector}`);
   }
   for (const forbidden of [
-    '.doc-sheet',
-    '.doc-filter-popup',
-    '.doc-filter-cell',
-    '.doc-filter-label',
-    '.doc-filter-pair',
-    '.doc-filter-hint',
-    '.doc-pick',
-    '.doc-date-',
-    '.doc-range',
-    '.btn-outline',
-    '.btn-primary',
-    '.btn-link',
-    '.doc-detail',
-    '.doc-line',
-    '.doc-reference',
-    '.doc-find',
-    '.van-button',
+    '.doc-sheet', '.doc-filter-popup', '.doc-filter-cell', '.doc-filter-label', '.doc-filter-pair', '.doc-filter-hint',
+    '.doc-pick', '.doc-date-', '.doc-range', '.btn-outline', '.btn-primary', '.btn-link', '.doc-detail', '.doc-line',
+    '.doc-reference', '.doc-find', '.van-button',
   ]) {
-    assert.equal(
-      selectors.some((selector) => selector.includes(forbidden)),
-      false,
-      `v2 不得作用于旧弹层/详情/按钮：${forbidden}`,
-    );
+    assert.equal(selectors.some((selector) => selector.includes(forbidden)), false, `v2 不得作用于旧弹层/详情/按钮：${forbidden}`);
   }
 
-  // 子视图新段独立作用域：只允许 .docs-sheet-v2 / .docs-detail-v2；不新增 @media；不作用于列表 v2
-  const { subviews } = extractV2();
+  // 子视图新段只保留筛选弹层 .docs-sheet-v2；出库详情活跃规则已迁独立页 .outbound-detail-v2
+  assert.equal(WXSS.includes('.docs-detail-v2'), false, 'docs WXSS 不得保留旧 detail scope 规则');
   const subBlocks = parseCssBlocks(stripComments(subviews));
-  assert.equal(subBlocks.some((block) => block.header.startsWith('@media')), false, '子视图新段不新增 @media');
+  assert.equal(subBlocks.some((block) => block.header.startsWith('@media')), false, '筛选弹层新段不新增 @media');
   const subSelectors = [];
-  for (const block of subBlocks) {
-    subSelectors.push(...block.header.split(',').map((s) => normalizeWs(s)));
-  }
-  assert.ok(subSelectors.length > 60);
+  for (const block of subBlocks) subSelectors.push(...block.header.split(',').map((s) => normalizeWs(s)));
+  assert.ok(subSelectors.length >= 15);
   for (const selector of subSelectors) {
-    assert.ok(
-      selector === '.docs-sheet-v2' || selector === '.docs-detail-v2' || selector.startsWith('.docs-sheet-v2 ') || selector.startsWith('.docs-detail-v2 '),
-      `子视图新段选择器必须以 .docs-sheet-v2/.docs-detail-v2 限定：${selector}`,
-    );
+    assert.ok(selector === '.docs-sheet-v2' || selector.startsWith('.docs-sheet-v2 '), `筛选弹层选择器必须以 .docs-sheet-v2 限定：${selector}`);
   }
-  assert.equal(subviews.includes('.docs-list-v2'), false, '子视图新段不得复用列表 v2 作用域');
+  assert.equal(subviews.includes('.docs-list-v2'), false);
+  assert.equal(subviews.includes('.docs-detail-v2'), false);
+  assert.equal(OUTBOUND_DETAIL_WXSS.includes('.docs-'), false, '新页 WXSS 不依赖 docs scope');
 });
+
 
 test('WXSS：旧基础规则与列表 v2 段一字未改；子视图新段独立 scope、token-only、无新增媒体块', () => {
   const { oldPart, v2, subviews } = extractV2();
@@ -643,17 +621,6 @@ test('WXSS：旧基础规则与列表 v2 段一字未改；子视图新段独立
     '.docs-sheet-v2 .doc-filter-cell.docs-sheet-group-start': [/border-top:\s*var\(--border-width\) solid var\(--color-border-soft\)/],
     '.docs-sheet-v2 .doc-date-clear': [/min-width:\s*var\(--touch-target\)/, /min-height:\s*var\(--touch-target\)/, /color:\s*var\(--color-primary-dark\)/],
     '.docs-sheet-v2 .doc-sheet-actions .btn-grow': [/flex:\s*1 1 0/, /min-width:\s*0/],
-    '.docs-detail-v2 .doc-detail-head': [/border-left:\s*var\(--border-accent\) solid var\(--color-primary\)/, /border-radius:\s*var\(--radius-card\)/, /box-shadow:\s*var\(--shadow-card\)/],
-    '.docs-detail-v2 .doc-detail-title': [/font-size:\s*var\(--font-title\)/, /line-height:\s*24px/, /font-weight:\s*var\(--weight-bold\)/, /overflow-wrap:\s*anywhere/],
-    '.docs-detail-v2 .doc-detail-head .status-pill': [/height:\s*24px/, /font-size:\s*var\(--font-small\)/, /font-weight:\s*var\(--weight-semibold\)/],
-    '.docs-detail-v2 .doc-metric-num': [/font-size:\s*var\(--font-kpi\)/, /line-height:\s*28px/, /font-weight:\s*var\(--weight-bold\)/, /font-variant-numeric:\s*tabular-nums/],
-    '.docs-detail-v2 .doc-metric-unit': [/font-size:\s*var\(--font-small\)/, /font-weight:\s*var\(--weight-regular\)/],
-    '.docs-detail-v2 .doc-lines-title-row::before': [/width:\s*3px/, /height:\s*12px/, /background:\s*var\(--color-primary\)/],
-    '.docs-detail-v2 .doc-line-no': [/min-width:\s*18px/, /color:\s*var\(--color-primary-dark\)/, /font-weight:\s*var\(--weight-bold\)/],
-    '.docs-detail-v2 .doc-line-body': [/border-left:\s*var\(--border-accent\) solid var\(--color-primary\)/],
-    '.docs-detail-v2 .doc-qty-num': [/font-size:\s*var\(--font-subtitle\)/, /font-weight:\s*var\(--weight-bold\)/],
-    '.docs-detail-v2 .doc-qty-row.is-actual .doc-qty-label': [/color:\s*var\(--color-success\)/, /font-weight:\s*var\(--weight-semibold\)/],
-    '.docs-detail-v2 .doc-readonly-note': [/color:\s*var\(--color-text-secondary\)/, /font-size:\s*var\(--font-small\)/, /text-align:\s*center/],
   };
   for (const [selector, patterns] of Object.entries(subMust)) {
     const body = cssRule(subviews, selector);
@@ -661,13 +628,12 @@ test('WXSS：旧基础规则与列表 v2 段一字未改；子视图新段独立
   }
 });
 
-test('WXML：列表骨架/命中区保持基线；筛选弹层/detailOpen 仅按规格加作用域类与展示包装', () => {
+test('WXML：列表骨架/命中区/弹层保持基线；无页内详情 DOM，活跃出库详情在新页', () => {
   const sec = wxmlSections();
   assert.equal(sha256(sec.header), BASELINE.wxmlHeaderHash, 'tabs/toolbar/chips/状态链/结果/组头/卡片循环头应保持基线');
   assert.equal(sha256(sec.hit), BASELINE.wxmlHitHash, '命中行区结构与表达式应保持基线');
-  assert.equal(sha256(sec.tail), BASELINE.wxmlTailHash, '加载更多/列表尾/筛选弹层/detailOpen 新基线');
-  assert.equal(sha256(sec.popup), BASELINE.wxmlPopupHash, '筛选弹层新基线（仅加 .docs-sheet-v2 与分组类）');
-  assert.equal(sha256(sec.detail), BASELINE.wxmlDetailHash, '出库详情新基线（仅去 ellipsis 与 qtyView 展示包装）');
+  assert.equal(sha256(sec.tail), BASELINE.wxmlTailHash, '加载更多/列表尾/筛选弹层新基线（无详情块）');
+  assert.equal(sha256(sec.popup), BASELINE.wxmlPopupHash, '筛选弹层新基线（同 43ab79dd 弹层结构）');
   assert.equal(sec.beforePopup.includes('class="doc-detail-nav"'), false);
   assert.equal(sec.cardBlock.includes('class="doc-hit-list"'), false);
 
@@ -675,28 +641,15 @@ test('WXML：列表骨架/命中区保持基线；筛选弹层/detailOpen 仅按
   assert.ok(WXML.includes('class="doc-chip-body"'));
   assert.ok(WXML.includes('class="doc-card-foot {{card.kind === \'outbound\' ? \'doc-card-foot-wrap\' : \'\'}}"'));
   assert.ok(WXML.includes('{{card.actualText}}'));
-  assert.ok(WXML.includes('{{item.metrics.actual.label}}'));
   assert.ok(WXML.includes('scroll-into-view="{{filterScrollIntoView}}"'));
   assert.ok(WXML.includes('id="doc-date-error"'));
-  assert.ok(WXML.includes('class="doc-detail-back" bindtap="closeOutboundDetail"'));
-  assert.ok(WXML.includes('class="doc-find-toggle {{detailSearchOpen ? \'is-active\' : \'\'}}" bindtap="toggleDetailSearch"'));
   // 子视图新结构：作用域类/分组起始/去 ellipsis/qtyView 包装/实发仅按 available 染色
   assert.ok(WXML.includes('<view class="doc-sheet docs-sheet-v2">'));
   assert.ok(WXML.includes('<view class="doc-filter-cell docs-sheet-group-start">'));
-  assert.ok(WXML.includes('<text class="doc-detail-title">{{detail.titleRaw}}</text>'));
-  assert.ok(WXML.includes('<text class="doc-detail-party">{{detail.customerName}}</text>'));
-  assert.ok(WXML.includes('<text class="doc-scope-value">{{detail.ownerName}}</text>'));
-  assert.ok(WXML.includes('<text class="doc-scope-value">{{detail.warehouseName}}</text>'));
-  assert.ok(WXML.includes('wx:if="{{detail.qtyView.planPackages.ok}}"'));
-  assert.ok(WXML.includes('wx:if="{{detail.qtyView.planWeight.ok}}"'));
-  assert.ok(WXML.includes('{{detail.metrics.plan.packagesText}}</view>'));
-  assert.ok(WXML.includes('{{detail.metrics.plan.weightText}}</view>'));
-  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.plan.ok}}"'));
-  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.registered.ok}}"'));
-  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.actual.ok}}"'));
-  assert.ok(WXML.includes('<view class="doc-qty-row {{item.metrics.actual.available ? \'is-actual\' : \'\'}}">'));
-  assert.equal(sec.detail.includes('ellipsis'), false, '出库详情关键文本不再使用 ellipsis 截断');
-  assert.equal((WXML.match(/is-actual/g) || []).length, 1, 'is-actual 仅由既有 available 条件驱动');
+  // 页内详情已迁出：新页保留凭证头/条目卡/qtyView 包装/实发条件（静态锁在新页测试）
+  assert.equal(OUTBOUND_DETAIL_WXML.includes('<text class="doc-detail-title">{{detail.titleRaw}}</text>'), true);
+  assert.equal(OUTBOUND_DETAIL_WXML.includes('<view class="doc-qty-row {{item.metrics.actual.available ? \'is-actual\' : \'\'}}">'), true);
+  assert.equal((OUTBOUND_DETAIL_WXML.match(/is-actual/g) || []).length, 1);
 
   // 卡片内部新结构（两模式共用；数据全部来自 docs-view 既有字段/只读视图）
   const card = sec.cardBlock;
@@ -776,18 +729,8 @@ test('WXML：列表骨架/命中区保持基线；筛选弹层/detailOpen 仅按
     'openInbound',
     'navigateInbound',
     'openOutboundDetail',
-    'closeOutboundDetail',
-    'loadDetail',
-    'detailSearchNow',
-    'clearDetailQuery',
-    'retryDetail',
-    'toggleDetailDates',
-    'toggleDetailSearch',
-    'detailQueryChanged',
-    'toggleDetailLine',
     'openFilter',
     'closeFilter',
-    'retryDetail',
   ]) {
     assert.equal(typeof config[handler], 'function', `既有 handler 丢失：${handler}`);
   }
@@ -818,7 +761,6 @@ test('WXML 状态链/只读文案/只读入口保留，且默认清单不引入�
     '<text class="doc-filter-text">筛选</text>',
     '<text wx:if="{{filterCount > 0}}" class="doc-filter-count">{{filterCount}}</text>',
     '<view class="loading-row"><van-loading size="24px" /><text>正在加载{{modeTitle}}</text></view>',
-    '只读查看 · 不修改单据，实发确认与库存扣减仅在网页端完成',
   ]) {
     assert.ok(WXML.includes(literal), `WXML 缺少既有节点/文案：${literal}`);
   }
@@ -826,10 +768,12 @@ test('WXML 状态链/只读文案/只读入口保留，且默认清单不引入�
   for (const forbidden of ['车头', '同车', '任务优先级', '作业状态', '任务状态', '趟次', '第N趟', '合计', '总计', '双层', '库存层', 'FAB', '保留待确认']) {
     assert.equal(beforePopup.includes(forbidden), false, `默认清单不得出现 ${forbidden}`);
   }
-  // 旧详情只读说明、详情日期折叠/单内搜索/行折叠仍完整保留
-  assert.ok(WXML.includes('class="doc-reference" bindtap="toggleDetailDates"'));
-  assert.ok(WXML.includes('class="doc-line-head" data-key="{{item.key}}" bindtap="toggleDetailLine"'));
-  assert.ok(WXML.includes('class="doc-lines-clear" bindtap="clearDetailQuery"'));
+  // docs 清单不再含详情只读说明/日期折叠/单内搜索/行折叠；新页保留原文
+  assert.equal(WXML.includes('只读查看 · 不修改单据'), false);
+  assert.ok(OUTBOUND_DETAIL_WXML.includes('只读查看 · 不修改单据，实发确认与库存扣减仅在网页端完成'));
+  assert.ok(OUTBOUND_DETAIL_WXML.includes('class="doc-reference" bindtap="toggleDetailDates"'));
+  assert.ok(OUTBOUND_DETAIL_WXML.includes('class="doc-line-head" data-key="{{item.key}}" bindtap="toggleDetailLine"'));
+  assert.ok(OUTBOUND_DETAIL_WXML.includes('class="doc-lines-clear" bindtap="clearDetailQuery"'));
 });
 
 test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采用页/库存页/公共壳/PA-01/NAV-01 零改动', () => {
@@ -838,10 +782,22 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
   assert.ok(DOCS_JS.indexOf("const docsDisplay = require('../../utils/docs-display');") > DOCS_JS.indexOf("const docsView = require('../../utils/docs-view');"));
   assert.equal((DOCS_JS.match(/docsDisplay/g) || []).length, 2, '仅 require 与 load() 包一层 applyCardViews');
   assert.ok(DOCS_JS.includes('const cards = docsDisplay.applyCardViews('));
-  assert.equal((DOCS_JS.match(/docsSubviewsDisplay/g) || []).length, 2, '仅 require 与 loadDetail() 包一层只读 qtyView');
-  assert.ok(DOCS_JS.includes("const docsSubviewsDisplay = require('../../utils/docs-subviews-display');"));
-  assert.equal((DOCS_JS.match(/presentOutboundDetailView\(/g) || []).length, 1);
-  assert.ok(DOCS_JS.indexOf('docsSubviewsDisplay.presentOutboundDetailView(') > DOCS_JS.indexOf('docsView.presentOutboundDocDetail('));
+  assert.equal((DOCS_JS.match(/docsSubviewsDisplay/g) || []).length, 0, 'docs JS 不再接入详情 helper');
+  assert.equal(DOCS_JS.includes('getOrder'), false, 'docs JS 不再直接读详情接口');
+  assert.equal(DOCS_JS.includes('getWorkList'), false, 'docs JS 不再直接读作业清单接口');
+  assert.equal(DOCS_JS.includes('loadDetail'), false);
+  assert.equal(DOCS_JS.includes('closeOutboundDetail'), false);
+  assert.equal(DOCS_JS.includes('_listScrollTop'), false);
+  assert.equal(DOCS_JS.includes('onPageScroll'), false);
+  assert.equal(OUTBOUND_DETAIL_JS.includes("const docsSubviewsDisplay = require('../../utils/docs-subviews-display');"), true);
+  assert.equal((OUTBOUND_DETAIL_JS.match(/presentOutboundDetailView\(/g) || []).length, 1);
+  assert.equal(DOCS_JS.includes('wx.navigateTo('), true);
+  const outboundOpenAt = DOCS_JS.indexOf('openOutboundDetail(id, lineNo)');
+  assert.ok(outboundOpenAt > 0);
+  const outboundOpenBody = DOCS_JS.slice(outboundOpenAt, DOCS_JS.indexOf('\n  },', outboundOpenAt));
+  assert.ok(outboundOpenBody.includes('wx.navigateTo({ url })'));
+  assert.ok(outboundOpenBody.includes('/pages/outbound-detail/index?id='));
+  assert.equal(/setData|detailOpen|loadDetail|selectedOrderId|scrollTo/.test(outboundOpenBody), false, '出库 opener 仅导航，不改详情状态/不请求');
   assert.ok(DOCS_JS.includes('groups: docsView.groupCards(cards, mode, keyword)'));
   assert.equal(/Number\s*\(|parseFloat|parseInt|toFixed|Math\.|reduce\(/.test(stripComments(HELPER_JS)), false);
   assert.equal(HELPER_JS.replace(/\/\*[\s\S]*?\*\//g, '').includes('wx.'), false, 'helper 不得依赖 wx');
@@ -852,12 +808,15 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
   for (const forbidden of ['openDocument', 'shareFileMessage', 'downloadFile', 'saveFile', 'jsPDF', 'xlsx', 'exceljs', 'writeFile', 'FileSystemManager', 'print(']) {
     assert.equal(DOCS_JS.includes(forbidden), false, `docs JS 不应出现文件生成调用 ${forbidden}`);
   }
-  // 只读接口入口不新增：仍仅 listDocOrders/listDocInbounds/getOrder/getWorkList（及既有 recent 记录）
-  for (const call of ['listDocOrders', 'listDocInbounds', 'getOrder', 'getWorkList']) {
+  // 只读接口入口：docs 仅列表 2 项；详情 2 个 GET 迁到独立新页
+  for (const call of ['listDocOrders', 'listDocInbounds']) {
     assert.ok(DOCS_JS.includes(`api.${call}(`), `docs JS 缺少既有只读调用 ${call}`);
   }
   const apiMentions = [...DOCS_JS.matchAll(/api\.([A-Za-z]+)\(/g)].map((m) => m[1]);
-  assert.deepEqual(Array.from(new Set(apiMentions)).sort(), ['getOrder', 'getWorkList', 'listDocInbounds', 'listDocOrders'].sort());
+  assert.deepEqual(Array.from(new Set(apiMentions)).sort(), ['listDocInbounds', 'listDocOrders'].sort());
+  const outboundApis = [...OUTBOUND_DETAIL_JS.matchAll(/api\.([A-Za-z]+)\(/g)].map((m) => m[1]);
+  assert.deepEqual(Array.from(new Set(outboundApis)).sort(), ['getOrder', 'getWorkList'].sort());
+  assert.equal(/Number\s*\(|parseFloat|parseInt|toFixed|Math\.|reduce\(/.test(stripComments(HELPER_JS)), false);
   // 静态禁词/内部字段
   const wxmlForbidden = ['ownerCode', 'warehouseCode', 'productCode', 'owner_code', 'warehouse_code', '供应商', 'B9', '排期', '模拟', '回传', 'UUID', '数据库'];
   for (const forbidden of wxmlForbidden) {
@@ -877,11 +836,20 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
     assert.ok(wxml.includes('custom-style="width: 100% !important; min-width: 0 !important;"'), `${file} 缺 PA-01 custom-style`);
     assert.ok(/\bblock\b/.test(wxml), `${file} 缺 PA-01 block`);
   }
-  // NAV-01：四 Tab 图标/配置/PNG 全保留
-  const app = JSON.parse(read('app.json'));
+  // app.json 唯一批准变更：pages 末尾追加 outbound-detail；其余配置/NAV-01 四 Tab/8 PNG 全保留
+  const app = APP_JSON;
+  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index']);
   assert.deepEqual(app.tabBar.list.map((i) => i.text), ['发货', '库存', '单据', '我的']);
+  assert.deepEqual(app.tabBar.list.map((i) => i.pagePath), ['pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index']);
   assert.notEqual(app.tabBar.custom, true);
+  assert.equal(app.tabBar.custom, undefined);
   assert.equal(exists('custom-tab-bar'), false);
+  assert.deepEqual(app.pages.slice(0, 14), ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index'], 'app.json 原 14 页顺序不变');
+  assert.equal(app.pages[14], 'pages/outbound-detail/index', '仅末尾追加新页');
+  assert.equal(sha256FileText('app.json'), 'e40665ac48889d1649d1f85d85174e3ec2197ac5d627dde041d6bbca353d9269', 'app.json 批准后新哈希（仅 pages 追加）');
+  assert.equal(OUTBOUND_DETAIL_JSON.navigationBarTitleText, '出库单详情');
+  assert.equal(OUTBOUND_DETAIL_JSON.enablePullDownRefresh, true);
+  assert.deepEqual(Object.keys(OUTBOUND_DETAIL_JSON.usingComponents), ['van-icon']);
   for (const [file, hash] of Object.entries(UNCHANGED_TABBAR_PNG)) {
     assert.equal(sha256Buffer(file), hash, `${file} 不得改动`);
   }
@@ -1904,12 +1872,9 @@ test('加载更多/触底：page+1、去重并入同日组并更新组 count/has
   assert.deepEqual(page.data.cards.map((c) => c.id), ['wx-out-01', 'wx-out-02'], '重拉后第 1 页替换旧累积');
   assert.equal(page.data.hasMore, true);
 
-  // detailOpen 时触底/加载更多不触发列表请求
-  page.data.detailOpen = true;
-  page.onReachBottom();
-  page.loadMore();
-  await flush();
-  assert.equal(requests(env).length, 4);
+  // 详情已迁为独立页：docs 不再持有 detailOpen / 触底守卫状态；全部请求仍为 GET
+  assert.equal('detailOpen' in page.data, false, 'docs 不得恢复 detailOpen 内联状态');
+  assert.equal('detail' in page.data, false);
   assert.ok(requests(env).every((r) => r.method === 'GET'));
 });
 
@@ -1943,58 +1908,62 @@ test('基础行为：无 token 时 onShow 跳转登录且不请求；onUnload �
 // 运行态：旧视图边界（出库详情进入/返回；入库跳转）与筛选弹层无回归
 // ---------------------------------------------------------------------------
 
-test('旧出库详情/入库跳转边界：openCard/openHit 行为不变，detailOpen 期间列表状态保留且无 v2 根类', async () => {
+test('出库卡片/命中行 → 独立出库详情页 wx.navigateTo 精确 URL；docs 0 详情请求/0 内联状态；返回 onShow 不重载且清单状态保留；入库导航不变', async () => {
   const { env, page } = await openDocsPage();
-  const listSnapshot = clone({ cards: page.data.cards, groups: page.data.groups, total: page.data.total });
-  page.openCard({ currentTarget: { dataset: { id: 'wx-out-01', line: 0 } } });
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailId, 'wx-out-01');
-  assert.equal(page.data.detailLoading, true);
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailError, '');
-  assert.ok(page.data.detail, '旧详情数据应加载');
-  assert.equal(page.data.detail.orderNo, 'P13WX-20261220-01');
-  assert.equal(page.data.detailLoading, false);
-  const detailReqs = requests(env).slice(1);
-  assert.ok(detailReqs.length >= 2);
-  assert.ok(detailReqs.every((r) => r.method === 'GET'));
-  assert.ok(detailReqs.some((r) => /\/outbound\/wx-out-01(\?|$)/.test(r.url)));
-  assert.ok(detailReqs.some((r) => /\/outbound\/wx-out-01\/work-list/.test(r.url)));
-  // detailOpen 列表数据不被破坏
-  assert.deepEqual(clone({ cards: page.data.cards, groups: page.data.groups, total: page.data.total }), listSnapshot);
-  // 返回：旧详情态清空，列表 v2 状态保留
-  page.closeOutboundDetail();
-  assert.equal(page.data.detailOpen, false);
-  assert.equal(page.data.detail, null);
-  assert.deepEqual(clone({ cards: page.data.cards, groups: page.data.groups, total: page.data.total }), listSnapshot);
+  const snapshot = () => clone({
+    cards: page.data.cards,
+    groups: page.data.groups,
+    total: page.data.total,
+    keyword: page.data.keyword,
+    searchText: page.data.searchText,
+    filters: page.data.filters,
+    chips: page.data.chips,
+    mode: page.data.mode,
+  });
+  const listSnapshot = snapshot();
+  const reqBefore = requests(env).length;
+  assert.equal('detailOpen' in page.data, false);
+  assert.equal('detail' in page.data, false);
 
-  // 出库命中行直达：带 keyword 才写入 detailQuery/detailSearchOpen；仅命中单头不带
+  // 出库整卡（无命中行）：仅 id；不请求详情
+  page.openCard({ currentTarget: { dataset: { id: 'wx-out-01', line: 0 } } });
+  let navs = callsOf(env, 'navigateTo');
+  assert.equal(navs.length, 1);
+  assert.equal(navs[0].opts.url, '/pages/outbound-detail/index?id=wx-out-01');
+  await flush();
+  assert.equal(requests(env).length, reqBefore, '点击出库卡不得发详情请求');
+  assert.equal(requests(env).some((r) => /\/outbound\/wx-out-01/.test(r.url)), false);
+  assert.deepEqual(snapshot(), listSnapshot);
+  assert.equal(page.data.detail, undefined);
+  assert.equal(page.data.detailLines, undefined);
+
+  // 返回（原生 pop 后 onShow）：不重载、列表全保留
+  page.onShow();
+  await flush();
+  assert.equal(requests(env).length, reqBefore, '返回后 onShow 不重发列表请求');
+  assert.deepEqual(snapshot(), listSnapshot);
+
+  // 出库搜索命中行：带 line/q（keyword trim 后 encode）
   page.searchChanged({ detail: 'ZX-01' });
   page.searchNow();
   await flush();
+  const reqAfterSearch = requests(env).length;
   page.openHit({ currentTarget: { dataset: { id: 'wx-out-03', line: 2 } } });
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailQuery, 'ZX-01');
-  assert.equal(page.data.detailSearchOpen, true);
-  assert.equal(page.data.detailTargetLineNo, 2);
-  await flush();
-  page.closeOutboundDetail();
-  page.data.keyword = '';
-  const before = requests(env).length;
+  navs = callsOf(env, 'navigateTo');
+  assert.equal(navs[navs.length - 1].opts.url, `/pages/outbound-detail/index?id=wx-out-03&line=2&q=${encodeURIComponent('ZX-01')}`);
+  assert.equal(requests(env).length, reqAfterSearch, '命中行导航不请求详情');
+  // 仅命中单头（line=0）：不带 q
   page.openCard({ currentTarget: { dataset: { id: 'wx-out-01', line: 0 } } });
-  assert.equal(page.data.detailQuery, '');
-  assert.equal(page.data.detailSearchOpen, false);
-  await flush();
-  assert.ok(requests(env).length > before);
-  page.closeOutboundDetail();
+  navs = callsOf(env, 'navigateTo');
+  assert.equal(navs[navs.length - 1].opts.url, '/pages/outbound-detail/index?id=wx-out-01');
+  assert.equal(requests(env).length, reqAfterSearch);
 
-  // 入库：整卡 navigateTo 不带 q；命中行带 line 与 q
+  // 入库：整卡 navigateTo 不带 q；命中行带 line 与 q（URL 规则不变）
   selectMode(page, 'inbound');
   await flush();
   const navBefore = callsOf(env, 'navigateTo').length;
   page.openCard({ currentTarget: { dataset: { id: 'wx-in-01', line: 0 } } });
-  let navs = callsOf(env, 'navigateTo');
+  navs = callsOf(env, 'navigateTo');
   assert.equal(navs.length, navBefore + 1);
   assert.equal(navs[navs.length - 1].opts.url, '/pages/inbound-detail/index?id=wx-in-01');
 
@@ -2007,6 +1976,6 @@ test('旧出库详情/入库跳转边界：openCard/openHit 行为不变，detai
   page.openHit({ currentTarget: { dataset: { id: 'wx-in-01', line: 1 } } });
   navs = callsOf(env, 'navigateTo');
   assert.equal(navs[navs.length - 1].opts.url, '/pages/inbound-detail/index?id=wx-in-01&line=1&q=JC260312A');
-  assert.equal(page.data.detailOpen, false, '入库跳转不进入内联出库详情');
+  assert.equal('detailOpen' in page.data, false, '入库跳转不进入出库详情页态');
   assert.ok(requests(env).every((r) => r.method === 'GET'));
 });

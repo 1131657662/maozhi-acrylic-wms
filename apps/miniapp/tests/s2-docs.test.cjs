@@ -1117,22 +1117,19 @@ test('批量列表投影：列表项无 lines 仍渲染摘要与命中行摘要�
   assert.equal(requests(env).length, 2);
   assert.equal(requests(env).filter((call) => /\/outbound\/order-1|\/work-sessions/.test(call.url)).length, 0);
 
-  // 命中行直达：此时才从 /outbound/:id + 共享清单读取完整行，并定位回原行。
+  // 命中行直达：docs 仅导航到独立出库详情页（不拉详情、不再内联），由新页按 id/line/q 读取并定位。
   page.openHit({ currentTarget: { dataset: { id: 'order-1', line: 1 } } });
   await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailQuery, 'ZX-01');
-  assert.equal(page.data.detailLines.length, 1);
-  assert.equal(page.data.detailLines[0].lineNo, 1);
-  assert.equal(page.data.detailLines[0].expanded, true);
-  assert.equal(page.data.detailTotalCount, 3);
-  assert.equal(page.data.detailCountText, '匹配 1 / 3 行');
+  const nav = env.calls.filter((call) => call.kind === 'navigateTo').pop();
+  assert.ok(nav);
+  assert.equal(nav.opts.url, `/pages/outbound-detail/index?id=order-1&line=1&q=${encodeURIComponent('ZX-01')}`);
+  assert.equal('detailOpen' in page.data, false);
+  assert.equal('detailLines' in page.data, false);
+  assert.equal(page.data.keyword, 'ZX-01');
   const detailCalls = requests(env).filter((call) => /\/outbound\/order-1/.test(call.url));
-  assert.equal(detailCalls.length, 2);
-  assert.equal(detailCalls.every((call) => call.method === 'GET'), true);
-  assert.equal(detailCalls.some((call) => /\/outbound\/order-1\/work-sessions/.test(call.url)), false);
-  const scroll = env.calls.filter((call) => call.kind === 'pageScrollTo').pop();
-  assert.equal(scroll.opts.selector, '#doc-line-1');
+  assert.equal(detailCalls.length, 0, 'docs 只有列表请求；详情接口由独立页按 URL 只读发起');
+  assert.equal(requests(env).length, 2);
+  assert.equal(requests(env).every((call) => call.method === 'GET'), true);
 
   // 入库列表同样只吃摘要投影：无 lines 也能渲染卡片，列表阶段不拉入库详情。
   const inbound = await openDocsPage({
@@ -1420,113 +1417,9 @@ test('单据页：未登录 onShow 回登录页，不请求单据接口', () => 
   assert.equal(requests(env).length, 0);
 });
 
-// ===== 单据页内联出库只读详情 =====
+// ===== 单据页 → 独立出库只读详情页（导航与清单状态保持；详细行为在 docs-outbound-detail.test.cjs） =====
 
-test('出库只读详情：仅 GET 单据与共享清单，三组数量只读，记录最近查看，不触发任何写接口', async () => {
-  const { env, page } = await openDocsPage({ recent: [] });
-  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailId, 'order-1');
-  assert.equal(page.data.detailLoading, false);
-  assert.equal(page.data.detailError, '');
-  assert.equal(page.data.detailWorkListWarning, false);
-  assert.ok(page.data.detail);
-  assert.equal(page.data.detail.titleRaw, '浙B·31268');
-  assert.equal(page.data.detail.metrics.plan.displayText, '27 包 / 9.1550 吨');
-  assert.equal(page.data.detail.lines.length, 3);
-  assert.equal(page.data.detailTotalCount, 3);
-  assert.equal(page.data.detailVisibleCount, 3);
-  assert.equal(page.data.detailCountText, '共 3 行');
-  assert.deepEqual(page.data.detailLines.map((line) => line.expanded), [false, false, false]);
-
-  const detailCalls = requests(env).filter((call) => /\/outbound\/order-1/.test(call.url));
-  assert.equal(detailCalls.length, 2);
-  assert.equal(detailCalls.every((call) => call.method === 'GET'), true);
-  assert.equal(detailCalls.some((call) => /work-sessions|items|save|replace|confirm/.test(call.url)), false);
-  assert.equal(requests(env).every((call) => call.method === 'GET'), true);
-
-  const recent = readRecent();
-  assert.equal(recent.length, 1);
-  assert.equal(recent[0].type, 'outbound');
-  assert.equal(recent[0].id, 'order-1');
-  assert.equal(typeof recent[0].viewedAt, 'string');
-  assert.equal(remainingWriteData(page), undefined);
-});
-
-function remainingWriteData(page) {
-  const methods = Object.keys(page).filter((key) => typeof page[key] === 'function');
-  const forbidden = methods.filter((name) =>
-    /ensureSession|createWorkSession|addWorkItem|saveWorkList|removeWorkItem|replaceWorkItem|confirm/.test(name),
-  );
-  return forbidden.length ? forbidden.join(',') : undefined;
-}
-
-test('出库只读详情：日期折叠显示计划日期待确认与出库业务日期；行折叠展开三组数量与行资料', async () => {
-  const { page } = await openDocsPage();
-  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  assert.equal(page.data.detailDatesOpen, false);
-  page.toggleDetailDates();
-  assert.equal(page.data.detailDatesOpen, true);
-  assert.equal(page.data.detail.planDateText, '待确认');
-  assert.equal(page.data.detail.businessDateText, '2026-12-04');
-  assert.equal(page.data.detail.createdDateText, '2026-12-04 10:00');
-
-  page.toggleDetailLine({ currentTarget: { dataset: { key: 'line-1' } } });
-  assert.equal(page.data.detailLines[0].expanded, true);
-  assert.equal(page.data.detailLines[0].metrics.plan.displayText, '15 包 / 5.0000 吨');
-  assert.equal(page.data.detailLines[0].metrics.registered.displayText, '2 包 / 0.0500 吨');
-  assert.equal(page.data.detailLines[0].metrics.actual.displayText, '1 包 / 0.0250 吨');
-  assert.equal(page.data.detailLines[1].expanded, false);
-
-  page.toggleDetailLine({ currentTarget: { dataset: { key: 'line-1' } } });
-  assert.equal(page.data.detailLines[0].expanded, false);
-});
-
-test('出库只读详情：单内搜索只留命中行并默认展开、高亮，空结果与查看全单', async () => {
-  const { env, page } = await openDocsPage();
-  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  const requestsBefore = requests(env).length;
-  page.toggleDetailSearch();
-  assert.equal(page.data.detailSearchOpen, true);
-  page.detailQueryChanged({ detail: { value: 's611' } });
-  assert.equal(page.data.detailVisibleCount, 1);
-  assert.equal(page.data.detailTotalCount, 3);
-  assert.equal(page.data.detailCountText, '匹配 1 / 3 行');
-  assert.equal(page.data.detailHasQuery, true);
-  assert.equal(page.data.detailLines[0].key, 'line-1');
-  assert.equal(page.data.detailLines[0].expanded, true);
-  assert.equal(page.data.detailLines[0].nameSegments.filter((seg) => seg.hit).map((seg) => seg.text).join(''), 'S611');
-
-  page.toggleDetailLine({ currentTarget: { dataset: { key: 'line-1' } } });
-  assert.equal(page.data.detailLines[0].expanded, false);
-  page.toggleDetailLine({ currentTarget: { dataset: { key: 'line-1' } } });
-  assert.equal(page.data.detailLines[0].expanded, true);
-
-  page.detailQueryChanged({ detail: { value: '没有这个商品' } });
-  assert.equal(page.data.detailVisibleCount, 0);
-  assert.equal(page.data.detailCountText, '匹配 0 / 3 行');
-  page.clearDetailQuery();
-  assert.equal(page.data.detailQuery, '');
-  assert.equal(page.data.detailVisibleCount, 3);
-  assert.equal(page.data.detailCountText, '共 3 行');
-
-  page.toggleDetailSearch();
-  assert.equal(page.data.detailSearchOpen, false);
-  assert.equal(requests(env).length, requestsBefore);
-
-  // 搜索后收起再打开搜索框，已清空
-  page.toggleDetailSearch();
-  page.detailQueryChanged({ detail: { value: 'FL' } });
-  assert.equal(page.data.detailVisibleCount, 2);
-  page.toggleDetailSearch();
-  assert.equal(page.data.detailQuery, '');
-  assert.equal(page.data.detailVisibleCount, 3);
-});
-
-test('出库只读详情：从命中行直达定位原行并带入搜索词；返回列表保留原搜索与筛选', async () => {
+test('单据页出库导航：点卡/命中行仅 wx.navigateTo 到独立出库详情页，按 id/line/q 规则传参；docs 0 详情请求/无 detail 状态', async () => {
   const { env, page } = await openDocsPage({
     listResponder(kind, url) {
       if (kind !== 'outbound') return undefined;
@@ -1543,125 +1436,122 @@ test('出库只读详情：从命中行直达定位原行并带入搜索词；�
       return undefined;
     },
   });
-  page.searchChanged({ detail: { value: 'ZX-01' } });
+  assert.equal(requests(env).length, 1);
+  assert.equal('detailOpen' in page.data, false);
+
+  // 整卡无命中：仅 id
+  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
+  let navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, 1);
+  assert.equal(navs[0].opts.url, '/pages/outbound-detail/index?id=order-1');
+  assert.equal(requests(env).length, 1, '进入出库详情导航本身不发请求');
+
+  // 搜索后整卡带匹配行 line>0：line + trim 后的 q
+  page.searchChanged({ detail: { value: '  ZX-01  ' } });
   page.searchNow();
   await flush();
-  page.openHit({ currentTarget: { dataset: { id: 'order-1', line: 1 } } });
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailQuery, 'ZX-01');
-  assert.equal(page.data.detailSearchOpen, true);
-  assert.equal(page.data.detailVisibleCount, 1);
-  assert.equal(page.data.detailCountText, '匹配 1 / 3 行');
-  assert.equal(page.data.detailLines[0].lineNo, 1);
-  assert.equal(page.data.detailLines[0].expanded, true);
-  const scroll = env.calls.filter((call) => call.kind === 'pageScrollTo').pop();
-  assert.ok(scroll);
-  assert.equal(scroll.opts.selector, '#doc-line-1');
-
+  assert.equal(requests(env).length, 2);
   page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 1 } } });
-  assert.equal(requests(env).filter((call) => /\/outbound\/order-1$/.test(call.url)).length, 1);
+  navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, 2);
+  assert.equal(navs[1].opts.url, `/pages/outbound-detail/index?id=order-1&line=1&q=${encodeURIComponent('ZX-01')}`);
 
-  page.closeOutboundDetail();
-  assert.equal(page.data.detailOpen, false);
-  assert.equal(page.data.keyword, 'ZX-01');
-  assert.equal(page.data.searchText, 'ZX-01');
-  assert.equal(page.data.cards.length, 1);
-  assert.equal(page.data.groups.length, 1);
-});
+  // 命中行：line + 编码中文 keyword
+  page.searchChanged({ detail: { value: '半光 S611' } });
+  page.searchNow();
+  await flush();
+  page.openHit({ currentTarget: { dataset: { id: 'order-1', line: 2 } } });
+  navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs[2].opts.url, `/pages/outbound-detail/index?id=order-1&line=2&q=${encodeURIComponent('半光 S611')}`);
 
-test('出库只读详情：仅命中单头（无匹配行）时点卡打开全单，不带入搜索词；产品编码/包装类型可被单内搜索命中', async () => {
-  const { page } = await openDocsPage({
-    listResponder(kind, url) {
-      if (kind !== 'outbound') return undefined;
-      const params = parseQuery(url);
-      if (params.keyword === '浙B·31268') {
-        return {
-          items: [listProjection(docOutboundFrozen, [])],
-          total: 1,
-          page: 1,
-          pageSize: 10,
-          facets: facetsFixture,
-        };
-      }
-      return undefined;
-    },
-    outboundDetail: Object.assign({}, outboundDetailOrder, {
-      lines: [
-        Object.assign({}, outboundDetailOrder.lines[0], { productCode: 'ACR-032', packageType: '大包' }),
-        outboundDetailOrder.lines[1],
-        outboundDetailOrder.lines[2],
-      ],
-    }),
-  });
+  // line>0 无 keyword：只带 line，不带 q
+  page.clearSearch();
+  await flush();
+  page.openHit({ currentTarget: { dataset: { id: 'order-2', line: 3 } } });
+  navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs[3].opts.url, '/pages/outbound-detail/index?id=order-2&line=3');
+
+  // 仅命中单头（无匹配行，line=0）：只带 id，不带 q
   page.searchChanged({ detail: { value: '浙B·31268' } });
   page.searchNow();
   await flush();
-  assert.equal(page.data.cards[0].matches.length, 0);
   page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailQuery, '');
-  assert.equal(page.data.detailSearchOpen, false);
-  assert.equal(page.data.detailVisibleCount, 3);
+  navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs[4].opts.url, '/pages/outbound-detail/index?id=order-1');
 
-  page.toggleDetailSearch();
-  page.detailQueryChanged({ detail: { value: 'acr-032' } });
-  assert.equal(page.data.detailVisibleCount, 1);
-  assert.equal(page.data.detailLines[0].lineNo, 1);
-  page.detailQueryChanged({ detail: { value: '大包' } });
-  assert.equal(page.data.detailVisibleCount, 1);
-  page.detailQueryChanged({ detail: { value: '大包 不存在' } });
-  assert.equal(page.data.detailVisibleCount, 0);
-});
-
-test('出库只读详情：作业清单读取失败时仍展示单据与计划量，现场/确认显示待确认并提示；重试恢复', async () => {
-  let failWork = true;
-  const { page } = await openDocsPage({
-    get workListError() {
-      return failWork;
-    },
-  });
-  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detailWorkListWarning, true);
-  assert.equal(page.data.detailError, '');
-  assert.equal(page.data.detail.metrics.plan.displayText, '27 包 / 9.1550 吨');
-  assert.equal(page.data.detail.metrics.registered.displayText, '待确认');
-  assert.equal(page.data.detail.metrics.actual.displayText, '待确认');
-  assert.equal(page.data.detailLines[0].metrics.registered.displayText, '待确认');
-  assert.equal(page.data.detailLines[0].metrics.actual.displayText, '待确认');
-
-  failWork = false;
-  page.onPullDownRefresh();
-  await flush();
-  assert.equal(page.data.detailWorkListWarning, false);
-  assert.equal(page.data.detail.metrics.registered.displayText, '2 件 / 0.0500 吨');
-  assert.equal(page.data.detail.metrics.actual.displayText, '1 包 / 0.0250 吨');
-});
-
-test('出库只读详情：单据读取失败显示错误态可重试，不写入最近查看', async () => {
-  let fail = true;
-  const { env, page } = await openDocsPage({
-    get orderError() {
-      return fail;
-    },
-  });
-  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
-  await flush();
-  assert.equal(page.data.detailOpen, true);
-  assert.equal(page.data.detail, null);
-  assert.equal(page.data.detailLoading, false);
-  assert.ok(page.data.detailError.length > 0);
-  assert.equal(readRecent().length, 0);
-  fail = false;
-  page.retryDetail();
-  await flush();
-  assert.equal(page.data.detailError, '');
-  assert.ok(page.data.detail);
-  assert.equal(readRecent().length, 1);
+  // 无任何 /outbound/:id 或 work-list 请求；全部为 GET；docs 无 detail 状态
+  const detailCalls = requests(env).filter((call) => /\/outbound\/order-\d+/.test(call.url));
+  assert.equal(detailCalls.length, 0);
   assert.equal(requests(env).every((call) => call.method === 'GET'), true);
+  for (const key of ['detailOpen', 'detailId', 'detail', 'detailLines', 'detailQuery', 'detailSearchOpen', 'detailDatesOpen', 'detailWorkListWarning', 'detailTargetLineNo']) {
+    assert.equal(key in page.data, false, `docs data 不应残留 ${key}`);
+  }
+  const config = instantiate('pages/docs/index');
+  for (const handler of ['closeOutboundDetail', 'retryDetail', 'toggleDetailDates', 'toggleDetailSearch', 'detailQueryChanged', 'detailSearchNow', 'clearDetailQuery', 'toggleDetailLine', 'loadDetail']) {
+    assert.equal(typeof config[handler], 'undefined', `docs 不应保留详情 handler ${handler}`);
+  }
+});
+
+test('单据页出库打开/原生返回：onShow 再次触发不重载，列表 cards/groups/items/total/搜索/筛选/chips/展开命中行全保留', async () => {
+  const { env, page } = await openDocsPage();
+  page.searchChanged({ detail: { value: 'ZX-01' } });
+  page.searchNow();
+  await flush();
+  // 设置已应用筛选（通过真实草稿/applyFilter）与搜索关键词
+  page.openFilter();
+  const ownerIndex = page.data.ownerPickerLabels.indexOf('加成');
+  page.draftOwnerChanged({ detail: { value: String(ownerIndex) } });
+  page.applyFilter();
+  await flush();
+  // 命中行折叠状态（expandedHits）保留
+  page.toggleCardHits({ currentTarget: { dataset: { id: 'order-1' } } });
+  const snapshot = JSON.parse(JSON.stringify({
+    cards: page.data.cards,
+    groups: page.data.groups,
+    items: page.data.items,
+    total: page.data.total,
+    mode: page.data.mode,
+    searchText: page.data.searchText,
+    keyword: page.data.keyword,
+    filters: page.data.filters,
+    chips: page.data.chips,
+    filterCount: page.data.filterCount,
+    expandedHits: page.data.cards.map((card) => Boolean(card.expandedHits)),
+  }));
+  assert.ok(page.data.keyword === 'ZX-01');
+  assert.ok(page.data.chips.length >= 1);
+
+  // 点击出库卡 → 仅导航
+  const beforeReq = requests(env).length;
+  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
+  const nav = env.calls.filter((call) => call.kind === 'navigateTo').pop();
+  assert.equal(nav.opts.url, '/pages/outbound-detail/index?id=order-1');
+  assert.equal(requests(env).length, beforeReq);
+
+  // 原生返回：新页弹出后 docs 再次 onShow；_shownOnce 为 true → 不 load、不重算、状态全等
+  page.onShow();
+  page.onShow();
+  await flush();
+  assert.equal(requests(env).length, beforeReq, '返回单据页不得重发列表请求');
+  const after = JSON.parse(JSON.stringify({
+    cards: page.data.cards,
+    groups: page.data.groups,
+    items: page.data.items,
+    total: page.data.total,
+    mode: page.data.mode,
+    searchText: page.data.searchText,
+    keyword: page.data.keyword,
+    filters: page.data.filters,
+    chips: page.data.chips,
+    filterCount: page.data.filterCount,
+    expandedHits: page.data.cards.map((card) => Boolean(card.expandedHits)),
+  }));
+  assert.deepEqual(after, snapshot, '返回后清单状态/搜索/筛选/chips 全保留');
+  assert.equal('detailOpen' in page.data, false);
+  assert.equal(typeof page.onPageScroll, 'undefined', 'docs 已删除手写滚动恢复；由原生页面栈保留');
+  // 再次点击仍再次 navigateTo（无 selectedOrderId 锁）
+  page.openCard({ currentTarget: { dataset: { id: 'order-1', line: 0 } } });
+  assert.equal(env.calls.filter((call) => call.kind === 'navigateTo').length, 2);
 });
 
 // ===== 入库单据：从单据页进入入库详情 =====
@@ -1852,7 +1742,10 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
   const inboundWxml = read('pages/inbound-detail/index.wxml');
   const docsWxss = read('pages/docs/index.wxss');
   const inboundWxss = read('pages/inbound-detail/index.wxss');
-  const allJs = [docsJs, inboundJs, viewJs].join('\n');
+  const outboundDetailJs = read('pages/outbound-detail/index.js');
+  const outboundDetailWxml = read('pages/outbound-detail/index.wxml');
+  const outboundDetailWxss = read('pages/outbound-detail/index.wxss');
+  const allJs = [docsJs, inboundJs, viewJs, outboundDetailJs].join('\n');
 
   for (const forbidden of [
     'work-client',
@@ -1878,8 +1771,9 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
   for (const forbidden of ['B9', '排期', '暂不可用', '文件预览', '明细 Excel', '单据 PDF', '模拟', '回传', '未装', '计划变更', 'ensureSession', 'UUID', '数据库']) {
     assert.equal(docsWxml.includes(forbidden), false, `单据页 WXML 不应出现 ${forbidden}`);
     assert.equal(inboundWxml.includes(forbidden), false, `入库详情 WXML 不应出现 ${forbidden}`);
+    assert.equal(outboundDetailWxml.includes(forbidden), false, `出库详情 WXML 不应出现 ${forbidden}`);
   }
-  for (const text of [docsWxml, inboundWxml]) {
+  for (const text of [docsWxml, inboundWxml, outboundDetailWxml]) {
     assert.equal(/van-button[^>]*bind:click="[^"]*(file|export|print|download)/i.test(text), false);
     for (const binding of ['ownerCode', 'warehouseCode', 'productCode', 'owner_code', 'warehouse_code']) {
       assert.equal(text.includes(binding), false, `WXML 不应绑定内部字段 ${binding}`);
@@ -1888,7 +1782,7 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
     assert.equal(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i.test(text), false);
     assert.equal(/供应商/.test(text), false);
   }
-  for (const css of [docsWxss, inboundWxss]) {
+  for (const css of [docsWxss, inboundWxss, outboundDetailWxss]) {
     assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(css), false, '页面样式颜色应使用主题 token');
     assert.equal(/rgba?\(/.test(css), false, '页面样式不应写裸色值');
     const opens = (css.match(/\{/g) || []).length;
@@ -1897,7 +1791,7 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
   }
 
   // WXML 标签粗配对（避免模板结构破损）
-  for (const text of [docsWxml, inboundWxml]) {
+  for (const text of [docsWxml, inboundWxml, outboundDetailWxml]) {
     const openViews = (text.match(/<view\b/g) || []).length;
     const closeViews = (text.match(/<\/view>/g) || []).length;
     const selfClosingViews = (text.match(/<view\b[^>]*\/>/g) || []).length;
@@ -1976,11 +1870,45 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
     assert.match(rule, /height:\s*var\(--touch-target\)/, '.idoc-find-toggle 高度应为 44px');
   }
 
+  // 活跃出库详情规则已迁独立页：触控 44 / 只读说明 / 实发仅 available / 无自绘导航；旧 docs 详情规则为冻结 legacy 保留
+  for (const selector of ['.outbound-detail-v2 .inline-error-action', '.outbound-detail-v2 .doc-lines-clear', '.outbound-detail-v2 .doc-no-hit-action']) {
+    const rule = cssRule(outboundDetailWxss, selector);
+    assert.match(rule, /min-height:\s*var\(--touch-target\)/, `${selector} 实际最小高度应为 44px`);
+    assert.match(rule, /min-width:\s*var\(--touch-target\)/, `${selector} 实际最小宽度应为 44px`);
+  }
+  for (const selector of ['.outbound-detail-v2 .doc-reference', '.outbound-detail-v2 .doc-line-head']) {
+    assert.match(cssRule(outboundDetailWxss, selector), /min-height:\s*var\(--touch-target\)/, `${selector} 最小高度应为 44px`);
+  }
+  {
+    const rule = cssRule(outboundDetailWxss, '.outbound-detail-v2 .doc-find-toggle');
+    assert.match(rule, /width:\s*var\(--touch-target\)/, '.outbound-detail-v2 .doc-find-toggle 宽度应为 44px');
+    assert.match(rule, /height:\s*var\(--touch-target\)/, '.outbound-detail-v2 .doc-find-toggle 高度应为 44px');
+  }
+  assert.match(cssRule(outboundDetailWxss, '.outbound-detail-v2 .doc-readonly-note'), /text-align:\s*center/, '只读说明居中');
+  assert.match(cssRule(outboundDetailWxss, '.outbound-detail-v2 .doc-readonly-note'), /font-size:\s*var\(--font-small\)/);
+  assert.match(outboundDetailWxss, /\.outbound-detail-v2 \.doc-qty-row\.is-actual \.doc-qty-label \{ color: var\(--color-success\); font-weight: var\(--weight-semibold\); \}/);
+  assert.equal(outboundDetailWxss.includes('.doc-detail-nav'), false, '新页不得含自绘导航样式');
+  assert.equal(outboundDetailWxml.includes('返回单据'), false, '新页不得含自绘返回文案');
+  assert.equal(outboundDetailWxml.includes('doc-detail-nav'), false);
+  assert.ok(outboundDetailWxml.includes('只读查看 · 不修改单据，实发确认与库存扣减仅在网页端完成'));
+  assert.equal(docsWxml.includes('doc-detail-nav'), false, 'docs 清单不得残留页内详情导航');
+  assert.equal(docsWxml.includes('doc-reference'), false, 'docs 清单不得残留页内详情结构');
+  assert.ok(docsWxss.includes('.docs-detail-v2') === false, 'docs WXSS detail scope 规则已迁出');
+  assert.equal(outboundDetailJs.includes('detailOpen'), false);
+
   // 页面 json 注册 van-icon，且保持路由/配置不变
   const docsJson = JSON.parse(read('pages/docs/index.json'));
   const inboundJson = JSON.parse(read('pages/inbound-detail/index.json'));
+  const outboundDetailJson = JSON.parse(read('pages/outbound-detail/index.json'));
+  const appJson = JSON.parse(read('app.json'));
   assert.equal(docsJson.usingComponents['van-icon'], '/miniprogram_npm/@vant/weapp/icon/index');
   assert.equal(inboundJson.usingComponents['van-icon'], '/miniprogram_npm/@vant/weapp/icon/index');
+  assert.equal(outboundDetailJson.usingComponents['van-icon'], '/miniprogram_npm/@vant/weapp/icon/index');
   assert.equal(docsJson.navigationBarTitleText, '单据');
   assert.equal(inboundJson.navigationBarTitleText, '入库单详情');
+  assert.equal(outboundDetailJson.navigationBarTitleText, '出库单详情');
+  assert.equal(outboundDetailJson.enablePullDownRefresh, true);
+  assert.deepEqual(Object.keys(outboundDetailJson.usingComponents), ['van-icon']);
+  assert.equal(appJson.pages[appJson.pages.length - 1], 'pages/outbound-detail/index');
+  assert.equal(appJson.pages.length, 15);
 });

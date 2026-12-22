@@ -21,6 +21,7 @@ const REQUIRED_PAGES = [
   'pages/inbound-detail/index',
   'pages/history/index',
   'pages/catalog/index',
+  'pages/outbound-detail/index',
 ];
 
 test('原生外壳：app.json 四入口原生 tabBar、原生导航、无 custom tabBar、仅 Vant 1.11.7 组件', () => {

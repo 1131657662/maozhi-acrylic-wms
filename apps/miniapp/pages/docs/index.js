@@ -3,10 +3,8 @@ const { createAppError, errorText, isCancelled } = require('../../utils/errors')
 const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
-const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
 const docsDisplay = require('../../utils/docs-display');
-const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
 
 const SEARCH_DEBOUNCE_MS = 260;
 const EMPTY_FACETS = { owners: [], warehouses: [], statuses: [] };
@@ -74,36 +72,14 @@ Page({
       dateError: '',
       filterScrollIntoView: '',
       today: todayText(),
-      // 出库单只读详情（单据页内联，不进入可编辑的发货详情）
-      detailOpen: false,
-      detailId: '',
-      detailLoading: false,
-      detailRefreshing: false,
-      detailError: '',
-      detail: null,
-      detailLines: [],
-      detailCountText: '共 0 行',
-      detailVisibleCount: 0,
-      detailTotalCount: 0,
-      detailHasQuery: false,
-      detailQuery: '',
-      detailSearchOpen: false,
-      detailDatesOpen: false,
-      detailWorkListWarning: false,
-      detailTargetLineNo: 0,
     },
     INITIAL_FACET_DATA,
   ),
 
   onLoad() {
     this.gate = createRequestGate();
-    this.detailGate = createRequestGate();
     this._shownOnce = false;
     this._searchTimer = null;
-    this._listScrollTop = 0;
-    this._detailBaseLines = [];
-    this._expandedKeys = {};
-    this._collapsedKeys = {};
   },
 
   onShow() {
@@ -121,52 +97,20 @@ Page({
     if (this._searchTimer) clearTimeout(this._searchTimer);
     this._searchTimer = null;
     if (this.gate) this.gate.invalidate();
-    if (this.detailGate) this.detailGate.invalidate();
   },
 
   onPullDownRefresh() {
-    if (this.data.detailOpen) {
-      this.loadDetail(true);
-      return;
-    }
     this.load(true);
   },
 
   onReachBottom() {
-    if (this.data.detailOpen) return;
     if (this.data.hasMore && !this.data.loading && !this.data.loadingMore) this.load(false);
-  },
-
-  onPageScroll(event) {
-    if (!this.data.detailOpen) {
-      this._listScrollTop = Number(event && event.scrollTop) || 0;
-    }
   },
 
   noop() {},
 
   stopRefresh() {
     if (typeof wx.stopPullDownRefresh === 'function') wx.stopPullDownRefresh();
-  },
-
-  scrollTo(top) {
-    try {
-      if (typeof wx.pageScrollTo === 'function') {
-        wx.pageScrollTo({ scrollTop: Math.max(0, Number(top) || 0), duration: 0 });
-      }
-    } catch (error) {
-      // 滚动定位失败不影响只读内容。
-    }
-  },
-
-  scrollToLine(lineNo) {
-    try {
-      if (typeof wx.pageScrollTo === 'function') {
-        wx.pageScrollTo({ selector: `#doc-line-${lineNo}`, duration: 0 });
-      }
-    } catch (error) {
-      // 滚动定位失败不影响只读内容。
-    }
   },
 
   // ===== 列表：搜索 / 标签 / 加载 =====
@@ -272,15 +216,10 @@ Page({
   },
 
   retry() {
-    if (this.data.detailOpen) {
-      this.loadDetail(Boolean(this.data.detail));
-      return;
-    }
     this.load(true);
   },
 
   loadMore() {
-    if (this.data.detailOpen) return;
     if (!this.data.hasMore || this.data.loading || this.data.loadingMore) return;
     this.load(false);
   },
@@ -568,179 +507,15 @@ Page({
 
   openOutboundDetail(id, lineNo) {
     if (!id) return;
-    if (this.selectedOrderId) return;
     // 命中行直达时带入搜索词定位原行；仅命中单头（无匹配行）时打开全单明细。
-    const keyword = Number(lineNo) > 0 ? docsView.trimText(this.data.keyword) : '';
-    this.selectedOrderId = id;
-    this._detailBaseLines = [];
-    this._expandedKeys = {};
-    this._collapsedKeys = {};
-    this.setData({
-      detailOpen: true,
-      detailId: id,
-      detail: null,
-      detailLines: [],
-      detailCountText: '共 0 行',
-      detailVisibleCount: 0,
-      detailTotalCount: 0,
-      detailHasQuery: false,
-      detailQuery: keyword,
-      detailSearchOpen: Boolean(keyword),
-      detailDatesOpen: false,
-      detailLoading: true,
-      detailRefreshing: false,
-      detailError: '',
-      detailWorkListWarning: false,
-      detailTargetLineNo: Number(lineNo) || 0,
-    });
-    this.scrollTo(0);
-    this.loadDetail(false);
-  },
-
-  closeOutboundDetail() {
-    if (this.detailGate) this.detailGate.begin();
-    this.selectedOrderId = '';
-    this._detailBaseLines = [];
-    this._expandedKeys = {};
-    this._collapsedKeys = {};
-    this.setData({
-      detailOpen: false,
-      detailId: '',
-      detail: null,
-      detailLines: [],
-      detailLoading: false,
-      detailRefreshing: false,
-      detailError: '',
-      detailQuery: '',
-      detailSearchOpen: false,
-      detailDatesOpen: false,
-      detailWorkListWarning: false,
-      detailTargetLineNo: 0,
-      detailVisibleCount: 0,
-      detailTotalCount: 0,
-      detailCountText: '共 0 行',
-      detailHasQuery: false,
-    });
-    if (this._listScrollTop > 0) this.scrollTo(this._listScrollTop);
-  },
-
-  retryDetail() {
-    this.loadDetail(Boolean(this.data.detail));
-  },
-
-  toggleDetailDates() {
-    this.setData({ detailDatesOpen: !this.data.detailDatesOpen });
-  },
-
-  toggleDetailSearch() {
-    const next = !this.data.detailSearchOpen;
-    if (next) {
-      this.setData({ detailSearchOpen: true });
-      return;
+    const targetLineNo = Number(lineNo) || 0;
+    const keyword = targetLineNo > 0 ? docsView.trimText(this.data.keyword) : '';
+    let url = `/pages/outbound-detail/index?id=${encodeURIComponent(id)}`;
+    if (targetLineNo > 0) {
+      url += `&line=${targetLineNo}`;
+      if (keyword) url += `&q=${encodeURIComponent(keyword)}`;
     }
-    this.setData({ detailSearchOpen: false, detailQuery: '' });
-    this.applyDetailLineView();
+    wx.navigateTo({ url });
   },
 
-  detailQueryChanged(event) {
-    const value = String(eventValue(event) || '');
-    this.setData({ detailQuery: value });
-    this.applyDetailLineView();
-  },
-
-  detailSearchNow() {
-    this.applyDetailLineView();
-  },
-
-  clearDetailQuery() {
-    if (!this.data.detailQuery && !this.data.detailHasQuery) return;
-    this.setData({ detailQuery: '' });
-    this.applyDetailLineView();
-  },
-
-  toggleDetailLine(event) {
-    const key = event && event.currentTarget && event.currentTarget.dataset
-      ? event.currentTarget.dataset.key
-      : '';
-    if (!key) return;
-    const query = docsView.trimText(this.data.detailQuery);
-    if (query) {
-      this._collapsedKeys[key] = !this._collapsedKeys[key];
-    } else {
-      this._expandedKeys[key] = !this._expandedKeys[key];
-    }
-    this.applyDetailLineView();
-  },
-
-  applyDetailLineView() {
-    const view = docsView.buildDocLineView(
-      this._detailBaseLines || [],
-      this.data.detailQuery,
-      this._expandedKeys || {},
-      this._collapsedKeys || {},
-    );
-    this.setData({
-      detailLines: view.lines,
-      detailVisibleCount: view.visibleCount,
-      detailTotalCount: view.totalCount,
-      detailCountText: view.countText,
-      detailHasQuery: view.hasQuery,
-    });
-  },
-
-  async loadDetail(silent) {
-    const id = this.data.detailId;
-    if (!id) return;
-    if (!this.detailGate) this.detailGate = createRequestGate();
-    const ticket = this.detailGate.begin();
-    if (silent) this.setData({ detailRefreshing: true, detailError: '' });
-    else this.setData({ detailLoading: true, detailRefreshing: false, detailError: '' });
-    try {
-      const orderPromise = api.getOrder(id, { taskKey: 'docs-detail-order' });
-      const workPromise = api.getWorkList(id, undefined, { taskKey: 'docs-detail-work-list' }).then(
-        (value) => ({ ok: true, value }),
-        (error) => ({ ok: false, error }),
-      );
-      const [order, work] = await Promise.all([orderPromise, workPromise]);
-      if (!this.detailGate.isCurrent(ticket)) return;
-      if (!order || !Array.isArray(order.lines)) {
-        throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
-      }
-      const presented = docsView.presentOutboundDocDetail(order, work.ok ? work.value : null);
-      if (!presented) throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
-      const detail = docsSubviewsDisplay.presentOutboundDetailView(presented);
-      const baseLines = detail.lines || [];
-      const targetNo = Number(this.data.detailTargetLineNo) || 0;
-      const expandedKeys = {};
-      if (baseLines.length === 1) expandedKeys[baseLines[0].id] = true;
-      if (targetNo > 0) {
-        const target = baseLines.find((line) => line.lineNo === targetNo);
-        if (target) expandedKeys[target.id] = true;
-      }
-      this._detailBaseLines = baseLines;
-      this._expandedKeys = expandedKeys;
-      this._collapsedKeys = {};
-      try {
-        recordRecent('outbound', order.id);
-      } catch (recentError) {
-        // 本机最近查看写入失败不影响只读详情查看。
-      }
-      this.setData({
-        detail,
-        detailLoading: false,
-        detailRefreshing: false,
-        detailError: '',
-        detailWorkListWarning: !work.ok,
-      });
-      this.applyDetailLineView();
-      if (targetNo > 0) this.scrollToLine(targetNo);
-    } catch (error) {
-      if (isCancelled(error) || !this.detailGate.isCurrent(ticket)) return;
-      const message = errorText(error);
-      this.setData({ detailLoading: false, detailRefreshing: false, detailError: message });
-      if (!this.data.detail) wx.showToast({ title: message, icon: 'none' });
-    } finally {
-      if (this.detailGate.isCurrent(ticket)) this.stopRefresh();
-    }
-  },
 });
