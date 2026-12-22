@@ -130,7 +130,6 @@ export const shipmentCopy = {
   effective: '本次有效数量',
   recordEmpty: '暂无发货记录，确认本次发货后将在这里显示。',
   print: '打印送货单',
-  printUnavailable: '待接入积木报表',
   actions: '操作',
   checkResult: '尚未取得明确结果；请先查看本单发货记录和操作记录，核实前不要再次提交。',
   stale: '单据已更新，当前输入已保留；请返回核对后重新录入。',
