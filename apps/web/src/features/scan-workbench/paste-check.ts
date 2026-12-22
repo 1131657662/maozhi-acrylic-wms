@@ -41,10 +41,10 @@ function failReason(error: unknown): string {
 
 function applyResult(targets: PasteRow[], result: ScanCandidateCheckResult) {
   if (result.items.length !== targets.length)
-    throw new Error(`校验结果与请求条数不一致：${result.items.length}/${targets.length}`);
+    throw new Error(`检查结果与提交的条码数量不一致：${result.items.length}/${targets.length}`);
   targets.forEach((row, index) => {
     const item = result.items[index]!;
-    if (item.barcode !== row.barcode) throw new Error(`校验结果顺序不一致：${item.barcode}`);
+    if (item.barcode !== row.barcode) throw new Error(`检查结果与提交的条码顺序不一致：${item.barcode}`);
     row.state = item.acceptable
       ? 'valid'
       : item.reasonCode === 'already_recorded' || item.reasonCode === 'duplicate_in_request'

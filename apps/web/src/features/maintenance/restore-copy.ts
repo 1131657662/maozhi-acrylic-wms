@@ -6,7 +6,7 @@ export const restoreCopy = {
   close: '关闭',
   warning: '先备份当前数据库，再恢复到独立副本。不会覆盖当前数据库，不会自动切换。',
   confirmation: '输入 RECOVER 确认',
-  checked: '导入前将重新核验文件大小和校验摘要',
+  checked: '导入前会再次检查文件大小和文件摘要',
   baseline: '含备份时核验基线',
   noBaseline: '无基线，仅核验结构与可读性',
   legacyLimited: '旧备份未记录库存行是否已删除及货主区分，这部分暂未核验。',
