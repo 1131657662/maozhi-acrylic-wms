@@ -1653,3 +1653,92 @@
 - 实际 DevTools 390×844 / 320×568 证据索引（「发货详情」`002`/`003` 等真实商品编码截图；outbound-detail/inbound-detail/docs 清单/history/review/line-record/scan/manual/bucket/catalog/stock/outbound 列表逐页按矩阵实跑；真实定义+实际值；空值不渲染、内部 UUID 隐藏、业务编码区分；空/失败/慢降级；触控/无横溢/无遮挡/底部留白/console；`INJECTED`/`SYNTHETIC` 标注；只读 GET/0 写）：待回填。
 - 独立功能验证（verifier）结论/findings 关闭、独立设计复验（designer）aligned/acceptable deviation/principle gap/未做与边界、已采用页/PA/NAV 回归：待回填。
 - 关闭证据 `.local/evidence/p13-wx/s2-review/closure-owner-fields.md`、收口报告 `.local/evidence/p13-wx/owner-fields-close/` 与六份 docs 回填；“等待用户采用决定，不并入 P13 主分支/不合并/不推送/不发布”边界：待回填。
+
+### 24.8 全链路方案决议与合同修订（2026-12-22，用户确认 D1–D5；取代暂定前提）
+
+> **修订性质与优先级**：用户 2026-12-22 审阅全链路方案报告后明确选择 D1–D5，记录见 `.local/evidence/p13-wx/owner-fields-research/USER_DECISION_RECORD.md`。**原 t1 暂定前提「小程序可读现有 `GET /api/v1/master/custom-fields`（只读定义接口可用）/ 动态字段只改小程序且不改后端契约」经全链路只读分析证实为错误：`master` 路由整体 `requireChannel('web')`，小程序会话（`channel=miniapp`）调用必 403 `CLIENT_NOT_ALLOWED`，且 docs/stock/work-history/work-list/bucket-options 等读模型未返回 `customFields`；因此该暂定前提不可用，按本节与用户 D1=A 批准的 R1 及 Phase 2 后端/契约授权取代。** 本节为 §24 的现行有效口径；§24.1–§24.7 原文保留为历史，与本节冲突之处（只读现有 `/master/custom-fields`、不改后端/契约、全页对象字段仅改小程序、范围一次性覆盖等）均以本节为准。本修订不写实现完成/不等同验收通过/不写用户已采用；本批仍 **OPEN、待实现/验证/待用户采用**。
+
+#### 24.8.1 报告依据与勘误
+
+- **决策依据文档**（只读/方案，证据边界见各自报告；均不在 `.local/evidence` 之外落盘）：`OWNER_FIELDS_SOLUTION_REPORT.md`（374 行，2026-12-22 20:02：§0 决策摘要、§1.2 改动层矩阵、§2 逻辑链、§3 搜索全链路/S-A…S-D、§4 按货主模型 A/B/C、§5 展示搜索矩阵、§6 Phase 0–3、§7 D1–D5/Q6–Q8、§8.4 合同修订建议）；`solution_notes/USER_DECISION_SUMMARY.md`（39 行）；`BACKEND_DATA_CHAIN.md`（616 行：迁移 036/037/038/034/035/044/055/056、API/索引/回填、R1/R2、S-01…S-12）；`WEB_CHAIN.md`（451 行：Web 配置/表单/详情/列表/导出/搜索、owner capability 仅 product、D1–D5）；以及 design-lead 只读矩阵 `OWNER_FIELDS_RELATIONSHIPS.md`/`OWNER_FIELDS_SPEC.md`/`OWNER_FIELDS_DECISIONS.md`（候选 v0.9，待按本节修订为 v1.0）。
+- **已证实的关键事实（取代暂定假设）**：
+  1. **定义接口 403**：`GET /api/v1/master/custom-fields` 虽所有已登录角色只读可读，但整个 `master-data` 路由挂 `requireChannel('web')`；小程序会话 `channel='miniapp'` 调用 403 `CLIENT_NOT_ALLOWED`（基线 `11f76478` 源码核对；运行态 403→R1 200 须由实现阶段渠道测试验证）。
+  2. **数据可达修正**：`GET /outbound` 列表经 `listSchema.parse` 只保留**表头 `customFields`**，**无行数据/无行字段**（`outboundListItemSchema=orderSchema.extend` 剥掉 `lines`）；`catalog-lookup.productCode` 已由服务端 `businessProductCode()` 对内部 UUID→`null`，小程序仍须用 `product-code` helper 做防御净化；`pages/stock` 的 `apps/miniapp/utils/stock-view.js` 有 **5 处 `subTitle` 原样拼接 `productCode`**，内部 UUID 形态时存在可见泄漏，必须净化展示（字段原始值仍可保留供分组/定位）。
+  3. **数据可达**：`GET /outbound/:id`、`GET /inbound/:id` 已返回头/行 `customFields` + 行 `productCode`（原始快照）；出库列表仅表头 `customFields`；docs/stock/stock snapshot/work-history/catalog-lookup/work-list/bucket-options **无 `customFields`**；`work-history` 且无 `productCode`（作业历史默认不改）；商品/批次/货主对象字段与单据行不自动关联，需按 `product_id`/`batch_id`/`owner_code` 关联投影并做 owner 可见裁剪；`/miniapp/stock*` 等原始 `productCode` 多数未掩码。
+  4. **搜索现状**：小程序全部搜索 SQL/契约**不匹配 `customFields`/`external_code`**；docs `keyword` 与库存 `product/productCode/keyword` 仅被动匹配原始行 `product_code`/`p.code`（可命中内部 UUID，需按新规则收敛）；发货列表 `search/keyword` 不搜商品/字段；单内搜索不搜自定义字段；Web 仅部分 `cf.*`（表头/商品/批次/货主，行级无入口）与库存 `searchText`（商品字段按 owner 能力）；Web 本批不改。
+  5. **按货主差异**：定义全局一套 7 类对象，仅 `product` 可经 owner capability（055/056）收紧 visible/required/searchable/exportable/sortOrder；其他 6 类无按货主配置；不存在按货主定义表（Phase 3 才另立项，不在本批）。
+  6. **验收数据**：真实克隆库只读核对 `002 → 短纤 H815B1.7RE64`、`003 → 短纤 H815B1.7RE38`（`external_code=NULL`；出库单 `CK-20261112-001` 行 1 为 `002`；入库 `RK-20261121-001` 含 `003/011/014`）可用真实数据验证商品编码；但 `custom_field_defs` 0 行、各单 `custom_fields` 全 NULL、569 商品无 UUID 形态 → 动态字段/UUID 隐藏/搜索命中/降级证据须按 D5 在**独立合成库或验收副本受控注入**中采集，逐项标注 `INJECTED`/`SYNTHETIC`，不写业务库、不重置/不重启 4336。
+
+#### 24.8.2 用户决定（2026-12-22，D1–D5；原文记录见 `USER_DECISION_RECORD.md`）
+
+- **D1 = A（批准 R1）**：新增 miniappOnly 只读 `GET /api/v1/miniapp/custom-fields`；复用现有 `customFieldListQuerySchema`/`listCustomFields`/`customFieldPageSchema`；只读、**无 DB 迁移**、**不放宽 `/master*`**、写/回填仍仅 Web 管理员；补 OpenAPI 与渠道/权限测试。
+- **D2 = A + B（本批不做 C/D）**：采用「全局字段定义 + 各记录实际值」+ 沿用现有 `product` 货主能力（visible/required/searchable/exportable/sortOrder 收紧）；本批无迁移；所有对象按货主模板（C）、每货主独立定义/不同标签类型（D）不选，另立项。
+- **D3A（搜索页面范围，分阶段）**：先单据清单（入库/出库 `/miniapp/docs/outbound|inbound`）→ 库存（`/miniapp/stock*`，含 `/miniapp/stock/snapshot` 一致口径）→ 发货列表（`/outbound`）；**作业历史（work-history/history）默认不改/另定**；不新增小程序 `cf.<fieldKey>` 独立字段筛选 UI（用户选择的是 keyword 顺带匹配，S-A；若需要另经批准并补合同）。
+- **D3B（搜索方式/口径）**：`keyword` 顺带匹配 `active && searchable && 回填成功（succeeded）` 的字段值（沿用 P2-5 规则）；命中显示字段 **label + 值**（后端返回命中字段信息，前端展示/高亮）；商品对象字段按每行所属货主的现有能力（可见且可搜）过滤；**商品编码只匹配非内部 UUID 的真实 `master_products.code`**（UUID 形态不命中/不返回/不高亮；旧 raw `product_code`/`p.code` 的 UUID 命中一并收敛）；`external_code` 按能力处理、不与商品编码混同；**停用字段的历史值不参与搜索**；**保留旧 `keyword` 既有匹配语义（既有单号/客户/商品名/型号/合同/批号/等级/包装等命中不丢失），只在其上做加性命中并排除内部 UUID**；未回填/失败/不可搜不命中且不得静默漏搜（提示/口径由设计规格明确）。
+- **D4（后端/契约批准层；Web 不同批）**：批准 **R1 + Phase 2 的 miniapp 搜索/读模型后端与 `packages/contracts` 变更（均无 DB 迁移）**；**Web 不在本批、另排期**（现有 Web 配置/表单/详情/搜索继续可用、不改 Web 文件/行为）；Phase 3 的 DB/Web 配置不在批准范围。
+- **D5（分阶段/展示口径/验收）**：接受分阶段（Phase 1A → 1B → 2a → 2b）；小程序只显示**当前启用 + 有实际值**的字段（空值不渲染、停用历史不显示；`false`/`0` 为有效值必须显示）；`pages/mine` 不改（批暂停）；`history` 默认不改；批准在**独立合成库或验收副本受控注入**定义/值/UUID 形态商品做验收，并标 `INJECTED`/`SYNTHETIC`；**不写业务库、不重启 4336**；不把合成/注入证据冒充实库真实存在。
+
+#### 24.8.3 分阶段范围与改动层（本批批准范围；Phase 3 不做）
+
+- **总原则**：本批是「商品编码 + 动态自定义字段只读展示 + 小程序搜索」修复批，**不是视觉重做**；Web 不同批；不改 DB schema/迁移/数据；不新增写链/写权限/回填接口/迁移；只读 GET + 现有数据 + 经批准的加性读模型与契约；所有改动仅在 prototype 分支 `codex/p13-wx-owner-fields` / worktree `.local/p13-wx-owner-fields-work`；主 P13/mine/root 不触碰。最终允许文件清单以 design-lead 按本节修订的 `OWNER_FIELDS_SPEC` v1.0 与 lead 派发的任务 `inScope`/验收副本同步清单为准。
+- **Phase 1A — 纯小程序商品编码展示 + 内部 UUID 净化（可先实现）**：
+  - 新增 `apps/miniapp/utils/product-code.js`（与 contracts `product-code.ts` 同规则：`isInternalProductCode`/`productLabel`/`displayProductCode` 等价只读；不 Number/parseInt/toFixed、不去前导零、不改 contracts/PDA）。
+  - 全小程序所有可达商品编码页面增量展示非内部 UUID 商品编码：`pages/detail`（行）、`pages/outbound-detail`（行头）、`pages/inbound-detail`（行头）、`pages/docs`（仅 `matchedLines[].productCode` 命中行）、`pages/review`、`pages/line-record`、`pages/scan`、`pages/manual`、`pages/bucket`、`pages/catalog`（结果增加“商品编码”行，区分外部编码）、`pages/stock`（含条码资料 sheet 可选商品编码行；已采用视觉不重做、仅规格内增量字段）；`pages/outbound` 发货列表在 Phase 1A 不显示行/商品编码（仅表头数据，表头字段在 1B 可选）。`pages/history`/`pages/mine` 不改（不可达/暂停）。
+  - **内部 UUID 泄漏净化**：除各页展示统一走 `product-code` helper 外，必须修复 `apps/miniapp/utils/stock-view.js` 5 处 `subTitle` 原样拼 `productCode` 的泄漏（内部 UUID 不显示、不占位；分组/明细定位可保留原始内部值但不外显）；docs/stock/outbound/inbound/work-list 等前端投影同样做防御净化；`presentLine`/`presentCatalogResult`/`docs-view`/`ops-present`/`review-view` 等只读投影仅增量透出商品编码（保留 `businessCodeOf` 既有业务/外部编码语义与展示，不改搜索/排序/筛选/数量/状态/展开/返回/导航）；`GET /outbound` 列表仅表头字段、不得依赖列表行数据。
+  - Phase 1A 不请求定义接口、不显示自定义字段；不写业务数据、不改后端/契约/DB/Web。
+- **Phase 1B — R1 只读定义端点 + 小程序已有头/行 `customFields` 动态展示（需 R1）**：
+  - 后端新增 R1（见 §24.8.4）；miniapp `utils/api.js` 新增只读 `listCustomFieldDefinitions`（或等价命名），新增 `utils/custom-definitions.js`（按 objectType/分页读取/去重/缓存/失败静默，具体命名以设计规格为准）与 `utils/custom-display.js`（纯只读格式化）。
+  - 页面（仅有真实 `customFields` 的页面）：`pages/detail`（行 `outbound_line` 展开区 + 表头 `outbound_header` 有值才显示）、`pages/outbound-detail`（头/行）、`pages/inbound-detail`（`inbound_header`/`inbound_line`）、`pages/review`（头+行）、`pages/line-record`/`pages/scan`/`pages/manual`/`pages/bucket`（仅当前行 `outbound_line`；不动扫码/手输/选件重/换包/数量/提交语义）；`pages/outbound` 列表**可选**仅表头 `outbound_header` 字段（有值才显示；无行字段，不得依赖列表行）；`pages/docs`/`pages/stock`/`pages/catalog` 在 Phase 1B 仍只做商品编码（它们无 `customFields` 数据，字段读取/展示留 Phase 2a）；`pages/history`/`pages/mine` 不改。
+  - 展示口径：仅当前启用（`active=true`）定义 + 记录实际非空值；label 取定义；text/number（`decimalPlaces` 0–6 + `unit`）/select/date（`YYYY-MM-DD` 原样）/boolean（是/否）/长文本完整换行按定义；`false`/`0` 显示；空/null/空白不渲染；停用不显示；不显示 fieldKey/定义 id/UUID/内部 ID/货主编码；按 `sortOrder` 排序；字段只读、不参与计算/校验/写；仅当记录存在非空 `customFields` 时才请求定义（避免无谓请求）；定义失败/慢/空静默降级，不阻塞基础页/不伪造/不显示技术错误；不轮询、不新增写请求；分页读取全部定义避免静默截断。
+  - **边界声明**：Phase 1B 是「已有数据的动态展示」，不是「全页对象字段」；docs/stock/work-history/work-list/bucket-options 等无字段投影的页面不得声称已动态展示，全页投影见 Phase 2a。
+- **Phase 2a — 全页对象字段投影（后端 read model + contracts + miniapp；无 DB 迁移）**：
+  - 后端/契约加性扩展（严格 schema；旧客户端忽略新字段；不改既有字段语义）：`/miniapp/docs/outbound|inbound` 卡片/命中行补表头/行 `customFields` 与必要 label 归属；`/miniapp/stock` 与 `/miniapp/stock/snapshot` 行补 `product` 对象 `customFields`（按每行 owner 的 effective `visible` 裁剪，沿用 product owner capability），`batch`/`owner` 对象字段按 `batch_id`/`owner_code` 关联并做可见裁剪；`product/batch/owner` 字段不自动关联，不得编造；`/miniapp/stock/snapshot` 的 `snapshotVersion`、`summary`、`complete`、`labelMatch` 等因 payload 变化须同口径重算/版本更新并测试；`/miniapp/work-history` 默认不改（若未来纳入，按 line_id 关联与历史口径另经用户确认）；`outbound` 列表仅表头可达，不含行投影。
+  - 小程序：消费新增投影，在 `pages/docs`（卡片/命中行字段）、`pages/stock`（行/明细/条码资料 sheet 按可达字段）等展示启用定义 + 实际非空值；`pages/history`/`pages/mine` 不改；`pages/outbound` 列表仅表头可达项（若 1B 未做表头，可在此补）；仍只读、无写、不改已采用页既有视觉/几何核心（仅规格内增量）。
+  - 契约：`packages/contracts/src/miniapp.ts`（及 docs/stock 相关严格 schema/共享类型）加性新增响应字段/DTO；OpenAPI 同步；无 DB 迁移（复用 036/037/038/055/056）。
+- **Phase 2b — 小程序搜索（D3A 顺序 + D3B 口径；后端 SQL/契约 + miniapp；无 DB 迁移）**：
+  - 顺序与范围：① `/miniapp/docs/outbound|inbound` 的 `keyword` 顺带匹配表头/行启用可搜字段值（`outbound_header`/`outbound_line`、`inbound_header`/`inbound_line`），并在 `matchedLines` 等命中 DTO 返回命中字段 `label`+值（加性）供命中显示/高亮；如纳入行匹配商品/批次/货主对象字段，按 `product_id`/`batch_id`/`owner_code` 关联并应用 owner `visible && searchable` 裁剪。② `/miniapp/stock*` 搜索扩自定义字段（商品字段按每行 owner 能力 `visible && searchable`；固定 `productCode` 仅非内部 UUID；`external_code` 若纳入按 owner 能力）、保持 `/miniapp/stock/snapshot` 的 `total`/`summary`/`complete`/`labelMatch`/`snapshotVersion` 同口径重算；③ `/outbound` 发货列表 `search/keyword` 扩表头字段匹配（表头 `customFields` 可达；不依赖不存在的行字段），保持旧列表参数/响应与 Web 既有调用语义不变；④ `work-history`/history 默认不改；单内搜索不扩自定义字段（现状保留）。
+  - 搜索口径：仅 `active && searchable && 回填 succeeded` 的字段参与（P2-5）；停用字段历史值不搜；`searchable=false` 不搜；商品字段按 owner 能力；商品编码只匹配非内部 UUID 真实编码（UUID 不命中/不返回/不高亮；旧 raw `product_code`/`p.code` 的 UUID 命中按此收敛）；`external_code` 与商品编码分列、按能力；旧 `keyword` 既有匹配语义保留（仅加性命中字段 + 排除内部 UUID）；文本匹配转义 `! % _`；数字/日期/布尔/下拉精确匹配与 `filter.ts` 一致；所有关键字 WHERE 与 COUNT/分页/facets/`matchedLines`/结果摘要/库存 `snapshot` 的 total/summary/complete/snapshotVersion/labelMatch 同一口径，不能只过滤当前页；未回填/失败/不可搜不命中且页面/规格明确提示口径，不得静默漏搜或冒充已搜全；命中显示 label+值（真实值、按定义格式化、不显示 UUID/内部 ID/fieldKey）。
+  - 不新增 `cf.<fieldKey>` 独立条件筛选 UI；不新增 Web 搜索改动；不改数据库索引/迁移；性能/索引回填一致性风险由设计与验证共同核对（文本 `%包含%` 性能上限与受控回退按设计规格）。
+- **Web：不在本批、另排期**。现有 Web 字段配置（`/configuration?tab=fields`）、商品/批次/货主作业设置、表单/详情/搜索继续可用；本批不修改 `apps/web/**`、不改变 Web 行为/测试/页面；Phase 2c/Web 同批不在授权范围。若实现中发现必须改 Web 才能满足已批 miniapp 范围 → 停下报告 lead。
+- **Phase 3：不在本批**。按货主字段模板/所有对象按货主启用隐藏/每货主独立定义（需迁移 066+、契约/后端/Web 配置等）未被用户选择；不建 066、不改 `custom_field_defs` 结构、不做 owner 定义作用域；C/D 另立项。
+
+#### 24.8.4 API/契约变更授权（R1 + Phase 2 后端/contracts；均无 DB 迁移；本修订不实现）
+
+- **R1（Phase 1B 前置，已授权）**：
+  - 端点：`GET /api/v1/miniapp/custom-fields`（miniappOnly）。鉴权：需已登录小程序会话（`operator`/`admin` 均可读）；Web 会话、PDA 通道、未登录按既有渠道/鉴权规则拒绝（预期 403/401，运行态由渠道测试验证）；读操作不新增权限点。查询参数复用 `customFieldListQuerySchema`（`objectType`/`status`/`page`/`pageSize` 等既有定义查询语义）；响应复用 `customFieldPageSchema`（`items` 定义含 `fieldKey`/`label`/`dataType`/`unit`/`decimalPlaces`/`options`/`sortOrder`/`active` 等，不新增/不裁剪字段语义，若需裁剪单独评审并在契约严格定义）；服务层复用 `listCustomFields`；只读、不触发写/回填/索引变更；`/master/custom-fields` 及 `/master*` 全部既有行为/门禁保持不变；写/回填仍仅 Web 管理员。
+  - OpenAPI/文档：为 R1 补 OpenAPI 操作、渠道与分页/status/objectType 过滤/未授权/错误响应测试。
+  - 拟改范围（不实现，最终以设计规格与任务 `inScope` 为准）：`apps/api/src/features/miniapp/` 只读路由/挂载/OpenAPI（如 `read-router.ts`/`openapi.ts` 或等价文件）；`apps/api/tests/` 或既有 miniapp API 测试目录新增渠道/权限/分页/响应 schema 测试；一般无需改 `packages/contracts`（复用 `customFieldPageSchema`；若导出/类型引用需加性调整则限于类型导出并评审）。
+  - **明确不改**：`apps/api/src/features/master-data/router.ts`（不放宽 `requireChannel('web')`）、`apps/api/src/features/custom-fields/router.ts` 的写/回填路由与权限、`custom_field_defs`/`custom_fields`/索引表结构、迁移、Web。
+- **Phase 2a/2b（已授权，无 DB 迁移）**：
+  - 接口类型（加性/向后兼容）：`GET /miniapp/docs/outbound|inbound` 读模型响应加 `customFields`/对象字段投影与命中字段 DTO；`GET /miniapp/stock`/`snapshot` 响应加商品/批次/货主对象字段投影并按 owner 可见裁剪；`GET /miniapp/stock*`、`/miniapp/docs/*`、`/outbound` 查询的 `keyword`（或设计确认的可选参数）扩展搜索匹配与 `matchedLines` 命中字段 `label`+值；保持旧 `keyword` 语义与旧调用兼容；`stock/snapshot` 的 `total/summary/complete/labelMatch/snapshotVersion` 与新口径一致。具体字段名/结构/可选参数以设计规格 v1.0 与 `inScope` 为准，须用严格 schema 并在 OpenAPI 同步。
+  - 拟改范围（不实现，最终以设计规格与任务 `inScope` 为准）：`apps/api/src/features/miniapp/{read-router,docs,stock,...}.ts`（及对应搜索/读模型/OpenAPI 模块）；`apps/api/src/features/outbound/*` 仅在 `/outbound` 发货列表搜索经确认需要时做加性/范围化调整（不得改变 Web 既有调用语义）；`packages/contracts/src/miniapp.ts` 及 docs/stock 相关 schema（加性、严格）；`apps/miniapp/utils/api.js`、只读 helpers、范围页面/投影/测试；OpenAPI 生成物按仓库流程更新；API/contracts/miniapp 定向测试。
+  - **明确不做**：任何 DB 迁移/DDL/数据回填脚本修改/索引重建；不放宽 `/master*`；不新增写/回填/支付/确认/扣库存接口；不改 Web 文件；不改 Phase 3 按货主定义模型；不改 `custom_field_defs` 的 owner 作用域；不新增 `cf.<key>` miniapp 独立筛选 UI（除非另批批准）；不改 `work-history`/history（默认）；不改 `pages/mine`。
+  - 若实现中发现授权范围不足以完成已批 Phase 2（例如需要 DB 迁移、Web 改动、新增写权限/回填任务）→ **停下报告 lead/用户，不擅自扩层**。
+
+#### 24.8.5 验收口径（全部仍 OPEN/待实现后验证；不预写 PASS/CLOSED）
+
+- **字段展示口径**：商品编码非内部 UUID 显示（`002`/`003` 等前导零保留）、内部 UUID 隐藏、空值不渲染、与 `businessCode`/`external_code` 业务/外部编码分列区分；`stock-view.js` 5 处副标题 UUID 泄漏净化纳入 Phase 1A 验收；`presentLine`/`businessCodeOf` 既有业务编码/搜索/排序/筛选语义不变。自定义字段仅当前启用 + 实际非空值（`false`/`0` 必须显示）；停用历史不显示（与 Web 现有「启用空值—/停用历史已停用」不同，Web 不在本批）；定义失败/慢/空降级不阻塞基础页；无新写操作。
+- **R1 渠道/权限验收**：运行态证明原 `/master/custom-fields` 对 miniapp 仍 403（不放宽），R1 `GET /api/v1/miniapp/custom-fields` 对 miniapp operator/admin 返回 200 且分页/过滤与 `listCustomFields` 一致；Web/PDA/未登录按规则拒绝；写/回填仍仅 Web 管理员；无 DB 变更/无迁移；OpenAPI 与实际一致。
+- **搜索验收（D3A/D3B）**：覆盖顺序 `/miniapp/docs/outbound|inbound` → `/miniapp/stock*` → `/outbound`；命中字段必须 `active && searchable && succeeded`（停用历史不搜/不可搜不搜/未回填按规格提示且不静默漏搜）；命中显示字段 label+真实值（命中字段 DTO/`matchedLines`）；商品字段按每行 owner 的 `visible && searchable` 收紧；商品编码仅非内部 UUID（内部 UUID 不命中/不返回/不高亮）；`external_code` 按能力且不与商品编码混同；旧 keyword 既有匹配保留；COUNT/分页/facets/matchedLines/结果摘要/库存 `snapshot` 的 `total/summary/complete/labelMatch/snapshotVersion` 同口径；文本转义 `! % _`；数字/日期/布尔/下拉精确匹配；分页跨页一致；无 DB 迁移/无写。
+- **证据口径**：真实验收副本（`.local/p13-wx-acceptance/project` + API base `http://127.0.0.1:4336/api/v1` + AppID `wx539425b4fa0aacac` + 自定义设备 `P13-WX 320x568`）实跑收货详情等真实 `002`/`003` 商品编码；真实克隆库 0 定义/全空/无 UUID 商品，动态字段/UUID 隐藏/搜索命中/降级在**独立合成库或验收副本受控注入**中验收，所有注入状态/数据/截图明确标 `INJECTED`/`SYNTHETIC` 并在报告列明注入方式与范围；**不写业务库（4336 对应库）**、不重置/不清库/不停服/不重启 4336；合成数据不得进入业务库或冒充真实存在；合成库/隔离端口临时库按既有临时库规则管理，不写验收业务库；只读 GET + 受控注入准备，不新增业务写请求。
+- **DevTools 两视口**：390×844 / `P13-WX 320x568` 覆盖 Phase 1A/1B/2a/2b 实际完成范围；截图对象 `pages/detail` 显示 `002`/`003`、内部 UUID 隐藏、业务编码分列；各页按可达矩阵逐页实跑；搜索页面展示 keyword 命中字段 label+值、无命中/降级态；触控 ≥44、无横溢/无遮挡/底部留白/console error-like 0；已采用 outbound/stock/docs 既有视觉/行为/几何不回归（仅增量字段/搜索命中呈现按规格；不重做视觉）；PA-01/NAV-01 不回归。
+- **测试/交付边界**：`apps/miniapp/tests` 显式文件清单定向 + 本批相关 API/contracts 定向测试 + `npm run check:preflight` + `npm run build` + `git diff --check`（按实际改动层；preflight/build 不因后端/契约改动省略）；新增断言在基线 `11f76478`（或实现前基线）red→green；变异敏感性；既有测试不删除/不放宽/不加 retries/fixme/固定 sleep/阈值；**不跑完整 `npm run test`、完整/定向 E2E、最终 L3**（如实际需要 E2E 例外须 lead 批准并在任务补充）；验收副本仅最小同步被改动的 miniapp 运行时文件 + helpers/`utils/api.js`/只读投影（不同步 tests、不整目录覆盖、不碰 Web/后端运行时服务/配置；后端 R1/Phase 2 变更通过 API 服务生效由 lead 决定重载/隔离方式，**不重启 4336 验收服务**——如 R1/搜索需运行态验证，必须按 lead 批准的隔离 API/合成库方案进行，不重启/不停服 4336；若无法在不重启 4336 下验证，停下报告由 lead 定方案）；pre-state 备份 + 恢复方法 + AppID/base/设备/`project*.json`/`config.js`/`miniprogram_npm`/已采用页运行时保护；主 P13 仍 `11f76478` + 仅既有 ` M apps/miniapp/project.config.json`（SHA-256 `f4285f64…0ea35e` 不触碰）；mine worktree 不动；root master 不动；不合并/不推送/不发布/不预览重建。
+- **独立复验**：verifier 覆盖后端/契约 R1 渠道权限、无 DB 迁移、无 `/master*` 放宽、Phase 1A 商品编码/UUID 净化、Phase 1B 动态字段口径/降级、Phase 2a 投影/owner 裁剪、Phase 2b 搜索口径/命中/分页/snapshot 一致性、旧 keyword 回归、真实 DevTools、合成/注入标注、保护；designer 独立复验跨页字段与搜索命中的呈现/层级/可读性/不回归/PA-01/NAV-01；均非实现者/非证据作者；给 PASS/needs_revision（或 pass/needs_revision）+ findings；不签采用/整体视觉/真机/HTTPS/正式上线/L3。报告路径沿用 `.local/evidence/p13-wx/owner-fields-verify*/`、`owner-fields-design-review/`。
+
+#### 24.8.6 报告 §8.4 修订建议落实对照与当前状态
+
+- **§8.4-1 删除/改写“读现有只读定义接口可用、只改小程序不改后端”前提** → 本节引言 + §24.8.1-1 + §24.8.4 R1；`DECISION_LOG` P13WX-55、`ACC` §29 修订注记与 §29.1、GOV §31.44、PLAN/PM 修订记录均明确「原前提 403 不可用，由 D1=A 的 R1 取代」。
+- **§8.4-2 显式拆分 Phase 1A/1B/2a/2b/Phase 3** → §24.8.3 全节；Phase 3 标明不在本批；Web 不同批另排期；历史默认不改、mine 不改；任务 `inScope` 最终按设计规格 v1.0 更新。
+- **§8.4-3 更新数据可达表（outbound 列表仅表头无行字段、catalog-lookup 已掩码、history 无 productCode 等）** → §24.8.1-2/3（勘误）；Phase 1A/1B/2a 逐页范围按此约束；ACC §29.1 验收子项要求按 corrected 可达矩阵核对，不允许依赖列表行字段/未返回字段。
+- **§8.4-4 增加搜索验收条款** → §24.8.2 D3A/D3B、§24.8.3 Phase 2b、§24.8.5 搜索验收、ACC §29.1 WX27-B4。
+- **§8.4-5 验收证据口径（0 定义/全空/无 UUID → 合成/注入标 INJECTED）** → §24.8.1-6、§24.8.2 D5、§24.8.5 证据口径/DevTools、ACC §29.1 WX27-D1；保留 403→200 运行态渠道测试要求。
+- **§8.4-6 保留暂停项** → §24.8.3/§24.8.5（`pages/mine` 不改不验收；history 默认不改；不合并/不推送/不发布/等待用户采用）；§24.8.7 收口占位保留。
+- **当前状态**：`P13WX-54` 与 §24.1–§24.7 是 t1 时点的暂定候选合同（历史保留）；本次 `§24.8` 为按用户 D1–D5 修订后的**新版有效合同/方案**。设计-lead 据此修订 `OWNER_FIELDS_SPEC` 至 v1.0（先于实现）；t3 实现、t4 验收副本/DevTools、t5/t6 独立复验在规格修订与任务合同更新后放行。**本批未实现、未验收、未采用；所有 WX27 项保持 OPEN；不合并/不推送/不发布/不预览重建；Web 另排期；Phase 3 不做；我的页批暂停。**
+
+#### 24.8.7 修订后留待收口记录（2026-12-22 修订，全部 OPEN）
+
+- design-lead `OWNER_FIELDS_SPEC` v1.0 / 数据可达矩阵修订（含 `outbound` 仅表头、`catalog-lookup` 已掩码、`stock-view.js` 5 处副标题泄漏净化、history/mine 不改、Phase 1A/1B/2a/2b 验收 checklist 与测试更新清单）：待回填。
+- 分阶段实现提交与 `inScope` 文件清单（原仅允许 miniapp → 经 D4 授权增加 R1/Phase 2 的 miniapp-only 后端/contracts 文件；无 DB 迁移/无 Web 文件/无 `/master*` 放宽/无新写链）；各阶段代码 SHA/最终 HEAD、父提交/tree/+/- 统计；合同修订/收口 docs-only commit：待回填。
+- R1 运行态 403→200 渠道/权限/分页/OpenAPI 证据；Phase 2 搜索口径/owner 能力/UUID 排除/转义/旧 keyword 回归/分页计数摘要/snapshotVersion 同口径证据；preflight/build/定向测试/red→green/变异原始数字：待回填。
+- 验收副本 pre-state/最小同步/恢复/配置与 4336 保护；合成库/受控注入方案与全部 `INJECTED`/`SYNTHETIC` 证据清单（不写业务库/不重启 4336）；真实 390×844/320×568 DevTools 证据（发货详情 `002`/`003` + Phase 1B/2a 字段页 + Phase 2b 搜索命中/无命中/降级 + 已采用页/PA-01/NAV-01 回归）：待回填。
+- 独立 verifier/designer 报告与 findings 关闭、关闭证据 `s2-review/closure-owner-fields.md`、收口报告 `owner-fields-close/`、六份 docs 回填（本 §24.8.7、ACC §29.1、DECISION_LOG P13WX-55/后续、PLAN、PM、GOV §31.44）、最终验收副本状态与「等待用户采用决定，不并入 P13 主分支/不合并/不推送/不发布」边界：待回填。
