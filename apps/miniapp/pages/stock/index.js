@@ -100,6 +100,7 @@ Page(
 
           // 商品库存明细（页内，独立窄查询快照）
           detail: null,
+          detailDisplay: null,
           detailLoading: false,
           detailError: '',
           detailCheckOpen: false,
@@ -162,6 +163,7 @@ Page(
           this.setData({
             view: 'list',
             detail: null,
+            detailDisplay: null,
             detailLoading: false,
             detailError: '',
             detailCheckOpen: false,
@@ -194,6 +196,7 @@ Page(
           this.setData({
             view: 'list',
             detail: null,
+            detailDisplay: null,
             detailLoading: false,
             detailError: '',
             detailCheckOpen: false,
@@ -973,6 +976,7 @@ Page(
         this.setData({
           view: 'detail',
           detail: null,
+          detailDisplay: null,
           detailLoading: true,
           detailError: '',
           detailCheckOpen: false,
@@ -987,7 +991,7 @@ Page(
         if (!this.gate) this.gate = createRequestGate();
         const ticket = this.gate.begin();
         const seq = ++this._detailSeq;
-        this.setData({ detailLoading: true, detailError: '', detail: null });
+        this.setData({ detailLoading: true, detailError: '', detail: null, detailDisplay: null });
         try {
           const params = this.snapshotParams({
             ownerCode: selection.ownerCode,
@@ -1007,6 +1011,7 @@ Page(
             this.setData({
               detailLoading: false,
               detail: null,
+              detailDisplay: null,
               detailError:
                 checked.kind === 'incomplete' ? SNAPSHOT_TEXT.detailBlockedText : SNAPSHOT_TEXT.detailInvalidText,
             });
@@ -1019,6 +1024,7 @@ Page(
             this.setData({
               detailLoading: false,
               detail: null,
+              detailDisplay: null,
               detailError: checked.labelProblem.message,
             });
             return;
@@ -1037,6 +1043,7 @@ Page(
             this.setData({
               detailLoading: false,
               detail: null,
+              detailDisplay: null,
               detailError: SNAPSHOT_TEXT.detailInvalidText,
             });
             return;
@@ -1049,6 +1056,7 @@ Page(
             this.setData({
               detailLoading: false,
               detail: null,
+              detailDisplay: null,
               detailError: SNAPSHOT_TEXT.detailGoneText,
             });
             return;
@@ -1060,7 +1068,7 @@ Page(
         } catch (error) {
           if (isCancelled(error)) return;
           if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
-          this.setData({ detailLoading: false, detail: null, detailError: errorText(error) });
+          this.setData({ detailLoading: false, detail: null, detailDisplay: null, detailError: errorText(error) });
         }
       },
 
@@ -1078,6 +1086,7 @@ Page(
         this.setData({
           view: 'list',
           detail: null,
+          detailDisplay: null,
           detailLoading: false,
           detailError: '',
           detailCheckOpen: false,
@@ -1123,7 +1132,8 @@ Page(
             warehouseOptions: this.data.warehouseOptions,
           },
         );
-        this.setData({ detail });
+        const detailDisplay = stockDisplay.buildDetailDisplay(detail);
+        this.setData({ detail, detailDisplay });
       },
 
       detailBatchChanged(event) {

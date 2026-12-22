@@ -1,4 +1,4 @@
-<view class="page stock-page {{tab === 'inventory' && view === 'list' && !labelActive ? 'stock-list-v2' : ''}}">
+<view class="page stock-page {{tab === 'inventory' && view === 'list' ? 'stock-list-v2' : 'stock-subviews'}}{{tab === 'inventory' && view === 'list' && labelActive ? ' stock-subviews' : ''}}">
   <view class="tabs stock-tabs" role="group" aria-label="查询维度">
     <view
       wx:for="{{tabs}}"
@@ -64,64 +64,46 @@
 
       <!-- 两类库存的服务端汇总：分列展示，不相加；只有完整一致快照才显示 -->
       <view wx:if="{{snapshotReady}}" class="overview card">
-        <block wx:if="{{!labelActive}}">
-          <view class="ov-row">
-            <view class="ov-id">
-              <text class="ov-tag ov-tag-agg">按包/吨</text>
-              <text class="ov-count">{{overviewAggregateProductCountText}}</text>
+        <view class="ov-row">
+          <view class="ov-id">
+            <text class="ov-tag ov-tag-agg">按包/吨</text>
+            <text class="ov-count">{{overviewAggregateProductCountText}}</text>
+          </view>
+          <view wx:if="{{overviewView.aggregate.ok}}" class="ov-values">
+            <view class="ov-col ov-col--packages">
+              <text class="ov-num">{{overviewView.aggregate.packages.numberText}}</text>
+              <text class="ov-unit">{{overviewView.aggregate.packages.unitText}}</text>
             </view>
-            <view wx:if="{{overviewView.aggregate.ok}}" class="ov-values">
-              <view class="ov-col ov-col--packages">
-                <text class="ov-num">{{overviewView.aggregate.packages.numberText}}</text>
-                <text class="ov-unit">{{overviewView.aggregate.packages.unitText}}</text>
-              </view>
-              <view class="ov-sep"></view>
-              <view class="ov-col ov-col--weight">
-                <text class="ov-num">{{overviewView.aggregate.weight.numberText}}</text>
-                <text class="ov-unit">{{overviewView.aggregate.weight.unitText}}</text>
-              </view>
+            <view class="ov-sep"></view>
+            <view class="ov-col ov-col--weight">
+              <text class="ov-num">{{overviewView.aggregate.weight.numberText}}</text>
+              <text class="ov-unit">{{overviewView.aggregate.weight.unitText}}</text>
             </view>
-            <text wx:else class="ov-fallback">{{overviewView.aggregate.fallbackText}}</text>
           </view>
-          <view class="ov-row">
-            <view class="ov-id">
-              <text class="ov-tag ov-tag-bucket">按件重</text>
-              <text class="ov-count">{{overviewBucketProductCountText}}</text>
+          <text wx:else class="ov-fallback">{{overviewView.aggregate.fallbackText}}</text>
+        </view>
+        <view class="ov-row">
+          <view class="ov-id">
+            <text class="ov-tag ov-tag-bucket">按件重</text>
+            <text class="ov-count">{{overviewBucketProductCountText}}</text>
+          </view>
+          <view wx:if="{{overviewView.buckets.ok}}" class="ov-values">
+            <view class="ov-col ov-col--pieces">
+              <text class="ov-num">{{overviewView.buckets.pieces.numberText}}</text>
+              <text class="ov-unit">{{overviewView.buckets.pieces.unitText}}</text>
             </view>
-            <view wx:if="{{overviewView.buckets.ok}}" class="ov-values">
-              <view class="ov-col ov-col--pieces">
-                <text class="ov-num">{{overviewView.buckets.pieces.numberText}}</text>
-                <text class="ov-unit">{{overviewView.buckets.pieces.unitText}}</text>
-              </view>
-              <view class="ov-sep"></view>
-              <view class="ov-col ov-col--weight">
-                <text class="ov-num">{{overviewView.buckets.weight.numberText}}</text>
-                <text class="ov-unit">{{overviewView.buckets.weight.unitText}}</text>
-              </view>
+            <view class="ov-sep"></view>
+            <view class="ov-col ov-col--weight">
+              <text class="ov-num">{{overviewView.buckets.weight.numberText}}</text>
+              <text class="ov-unit">{{overviewView.buckets.weight.unitText}}</text>
             </view>
-            <text wx:else class="ov-fallback">{{overviewView.buckets.fallbackText}}</text>
           </view>
-          <view class="ov-foot">
-            <text class="ov-note">两类库存分别统计，不相加</text>
-            <text wx:if="{{overviewAsOfText !== '—'}}" class="ov-asof">更新 {{overviewAsOfText}}</text>
-          </view>
-        </block>
-        <block wx:else>
-          <view class="overview-line">
-            <text class="layer-tag">按包/吨</text>
-            <text class="overview-main grow">{{overviewAggregatePackagesText}} · {{overviewAggregateWeightText}}</text>
-            <text class="overview-count">{{overviewAggregateProductCountText}}</text>
-          </view>
-          <view class="overview-line">
-            <text class="layer-tag layer-tag-bucket">按件重</text>
-            <text class="overview-main grow">{{overviewBucketPiecesText}} · {{overviewBucketWeightText}}</text>
-            <text class="overview-count">{{overviewBucketProductCountText}}</text>
-          </view>
-          <view class="overview-foot">
-            <text>两类库存分别统计，不相加</text>
-            <text wx:if="{{overviewAsOfText !== '—'}}">更新 {{overviewAsOfText}}</text>
-          </view>
-        </block>
+          <text wx:else class="ov-fallback">{{overviewView.buckets.fallbackText}}</text>
+        </view>
+        <view class="ov-foot">
+          <text class="ov-note">两类库存分别统计，不相加</text>
+          <text wx:if="{{overviewAsOfText !== '—'}}" class="ov-asof">更新 {{overviewAsOfText}}</text>
+        </view>
       </view>
 
       <!-- 结果头：商品卡数量 + 按标签找货 -->
@@ -135,7 +117,7 @@
       <view wx:if="{{labelActive}}" class="label-applied">
         <view class="label-applied-main grow">
           <text class="label-applied-key">标签条件</text>
-          <text class="label-applied-text ellipsis">{{labelCaption}}</text>
+          <text class="label-applied-text">{{labelCaption}}</text>
         </view>
         <text class="btn-link" bindtap="clearLabelFilter">清除条件</text>
       </view>
@@ -192,9 +174,9 @@
           data-index="{{item.index}}"
           bindtap="openGroup"
         >
-          <view class="hit-owner ellipsis">{{item.ownerName}}</view>
+          <view class="hit-owner">{{item.ownerName}}</view>
           <view class="stock-card-name">{{item.productName}}</view>
-          <view class="stock-card-sub ellipsis">{{item.subTitle}}</view>
+          <view class="stock-card-sub">{{item.subTitle}}</view>
           <view class="hit-foot">
             <text class="hit-breakdown">{{item.breakdownText}}</text>
             <text class="hit-known">{{item.knownText}}</text>
@@ -214,7 +196,7 @@
               data-index="{{item.index}}"
               bindtap="openGroup"
             >
-              <view class="unknown-scope ellipsis">{{item.scopeLine}}</view>
+              <view class="unknown-scope">{{item.scopeLine}}</view>
               <view class="unknown-product">{{item.productName}} · {{item.subTitle}}</view>
               <view class="unknown-text">{{item.text}}</view>
             </view>
@@ -328,16 +310,26 @@
 
       <block wx:elif="{{detail}}">
         <view class="card detail-head-card">
-          <view class="detail-scope ellipsis">{{detail.scopeText}}</view>
+          <view class="detail-scope">{{detail.scopeText}}</view>
           <view class="detail-name">{{detail.productName}}</view>
-          <view class="detail-sub ellipsis">{{detail.subTitle}}</view>
-          <view wx:if="{{detail.aggregateLayer}}" class="detail-total-row">
-            <text class="layer-tag">按包/吨</text>
-            <text class="detail-total-value grow">{{detail.aggregateLayer.totalText}}</text>
+          <view class="detail-sub">{{detail.subTitle}}</view>
+          <view wx:if="{{detail.aggregateLayer}}" class="sv-total-row">
+            <text class="sv-tag sv-tag--agg">按包/吨</text>
+            <view wx:if="{{detailDisplay.aggregateTotal.ok}}" class="sv-total-values">
+              <view class="sv-total-col sv-total-col--qty"><text class="sv-total-num">{{detailDisplay.aggregateTotal.first.numberText}}</text><text class="sv-total-unit">{{detailDisplay.aggregateTotal.first.unitText}}</text></view>
+              <view class="sv-sep"></view>
+              <view class="sv-total-col sv-total-col--weight"><text class="sv-total-num">{{detailDisplay.aggregateTotal.second.numberText}}</text><text class="sv-total-unit">{{detailDisplay.aggregateTotal.second.unitText}}</text></view>
+            </view>
+            <text wx:else class="sv-total-fallback">{{detailDisplay.aggregateTotal.fallbackText}}</text>
           </view>
-          <view wx:if="{{detail.bucketLayer.exists}}" class="detail-total-row">
-            <text class="layer-tag layer-tag-bucket">按件重</text>
-            <text class="detail-total-value grow">{{detail.bucketLayer.totalText}}</text>
+          <view wx:if="{{detail.bucketLayer.exists}}" class="sv-total-row">
+            <text class="sv-tag sv-tag--bucket">按件重</text>
+            <view wx:if="{{detailDisplay.bucketTotal.ok}}" class="sv-total-values">
+              <view class="sv-total-col sv-total-col--qty"><text class="sv-total-num">{{detailDisplay.bucketTotal.first.numberText}}</text><text class="sv-total-unit">{{detailDisplay.bucketTotal.first.unitText}}</text></view>
+              <view class="sv-sep"></view>
+              <view class="sv-total-col sv-total-col--weight"><text class="sv-total-num">{{detailDisplay.bucketTotal.second.numberText}}</text><text class="sv-total-unit">{{detailDisplay.bucketTotal.second.unitText}}</text></view>
+            </view>
+            <text wx:else class="sv-total-fallback">{{detailDisplay.bucketTotal.fallbackText}}</text>
           </view>
           <view wx:if="{{detail.noBucketNote}}" class="detail-note">{{detail.noBucketNote}}</view>
         </view>
@@ -345,27 +337,29 @@
         <!-- 查件重明细：批号或等级 + 件重（千克）即时筛选 -->
         <view wx:if="{{detail.bucketLayer.exists}}" class="card detail-search-card">
           <view class="card-title">查件重明细</view>
-          <view class="sheet-field">
-            <text class="sheet-label">批号或等级</text>
-            <van-field
-              value="{{labelBatch}}"
-              placeholder="输入批号或等级"
-              maxlength="64"
-              clearable
-              border="{{false}}"
-              bind:change="detailBatchChanged"
-            />
-          </view>
-          <view class="sheet-field">
-            <text class="sheet-label">件重（千克）</text>
-            <van-field
-              value="{{labelKg}}"
-              placeholder="如 348.0"
-              maxlength="12"
-              clearable
-              border="{{false}}"
-              bind:change="detailKgChanged"
-            />
+          <view class="sv-field-row">
+            <view class="sheet-field">
+              <text class="sheet-label">批号或等级</text>
+              <van-field
+                value="{{labelBatch}}"
+                placeholder="输入批号或等级"
+                maxlength="64"
+                clearable
+                border="{{false}}"
+                bind:change="detailBatchChanged"
+              />
+            </view>
+            <view class="sheet-field">
+              <text class="sheet-label">件重（千克）</text>
+              <van-field
+                value="{{labelKg}}"
+                placeholder="如 348.0"
+                maxlength="12"
+                clearable
+                border="{{false}}"
+                bind:change="detailKgChanged"
+              />
+            </view>
           </view>
           <view wx:if="{{detail.invalid}}" class="field-error">{{detail.invalidText}}</view>
           <view wx:elif="{{detail.validActive}}" class="detail-match-row">
@@ -398,11 +392,11 @@
           <!-- 按包/吨库存（账面）：按仓拆分 -->
           <view wx:if="{{detail.aggregateLayer}}" class="card layer-card">
             <view class="layer-card-head">
-              <text class="layer-card-title grow">按包/吨库存</text>
+              <view class="sv-layer-title"><text class="sv-tag sv-tag--agg">按包/吨</text><text class="layer-card-title grow">按包/吨库存</text></view>
               <text class="layer-card-total">{{detail.aggregateLayer.totalText}}</text>
             </view>
             <view wx:for="{{detail.aggregateLayer.warehouses}}" wx:key="key" class="agg-row">
-              <text class="agg-wh ellipsis grow">{{item.name}}</text>
+              <text class="agg-wh grow">{{item.name}}</text>
               <text class="agg-value">{{item.text}}</text>
             </view>
             <view wx:if="{{detail.aggregateLayer.pendingText}}" class="detail-note detail-note-warning">{{detail.aggregateLayer.pendingText}}</view>
@@ -411,19 +405,19 @@
           <!-- 按件重库存：按仓 → 批号/等级 → 单包件重 -->
           <view wx:if="{{detail.bucketLayer.exists}}" class="card layer-card">
             <view class="layer-card-head">
-              <text class="layer-card-title grow">按件重库存</text>
+              <view class="sv-layer-title"><text class="sv-tag sv-tag--bucket">按件重</text><text class="layer-card-title grow">按件重库存</text></view>
               <text class="layer-card-total">{{detail.bucketLayer.totalText}}</text>
             </view>
             <view wx:if="{{detail.bucketLayer.warehouses.length === 0}}" class="detail-note">已登记明细中没有符合条件的货。</view>
             <view wx:for="{{detail.bucketLayer.warehouses}}" wx:key="key" class="wh-block">
               <view class="wh-head">
-                <text class="wh-name ellipsis grow">{{item.name}}</text>
+                <text class="wh-name grow">{{item.name}}</text>
                 <text class="wh-total">{{item.totalText}}</text>
               </view>
               <view wx:if="{{item.emptyKnownText}}" class="detail-note">{{item.emptyKnownText}}</view>
               <view wx:for="{{item.batchGroups}}" wx:for-item="batch" wx:key="key" class="batch-block">
                 <view class="batch-head" data-key="{{batch.toggleKey}}" bindtap="toggleBatch">
-                  <text class="batch-label ellipsis grow">{{batch.label}}</text>
+                  <text class="batch-label grow">{{batch.label}}</text>
                   <text class="batch-pieces">{{batch.piecesText}}</text>
                   <view class="chevron {{batch.expanded ? 'is-up' : ''}}"></view>
                 </view>
@@ -439,8 +433,9 @@
             </view>
           </view>
 
-          <view wx:if="{{detail.reconciliation}}" class="detail-note detail-note-foot">两类库存分别核对，不相加；资料不足不等于零。</view>
+          <view class="detail-note detail-note-foot">两类库存分别核对，不相加；资料不足不等于零。</view>
         </block>
+        <view class="stock-readonly-note">库存仅查看，不在此调整；扣减以电脑端确认发货为准。</view>
       </block>
     </block>
   </block>
@@ -452,7 +447,7 @@
       <view class="description">选择包装上标明的货主，输入完整条码，查询该货主的条码资料。</view>
     </view>
 
-    <view class="card">
+    <view class="card catalog-card">
       <view class="card-title">选择货主</view>
       <view class="catalog-search-row">
         <view class="grow">
@@ -476,7 +471,7 @@
         <picker wx:if="{{catOwners.length}}" mode="selector" range="{{catOwnerNames}}" value="{{catOwnerIndex}}" bindchange="catOwnerChange">
           <view class="picker-row">
             <text class="picker-label">货主</text>
-            <text class="picker-value ellipsis grow">{{catOwnerDisplayName}}</text>
+            <text class="picker-value grow">{{catOwnerDisplayName}}</text>
             <view class="chevron-down"></view>
           </view>
         </picker>
@@ -485,7 +480,7 @@
           <text wx:if="{{catOwnerKeyword}}" class="btn-link" bindtap="catResetOwnerSearch">清空关键词</text>
         </view>
         <view wx:if="{{catOwnersTotal > 0}}" class="catalog-count">货主共 {{catOwnersTotal}} 个，已显示 {{catOwners.length}} 个</view>
-        <view wx:if="{{catOwnersHasMore}}" class="btn-row">
+        <view wx:if="{{catOwnersHasMore}}" class="btn-row catalog-more-row">
           <van-button
             size="small"
             plain
@@ -498,7 +493,7 @@
       </block>
     </view>
 
-    <view class="card">
+    <view class="card catalog-card">
       <view class="card-title">完整条码</view>
       <van-field
         value="{{catBarcode}}"
@@ -513,10 +508,12 @@
         <text class="inline-error-text">{{catError}}</text>
         <text class="inline-error-action" bindtap="catRetry">重试</text>
       </view>
-      <view class="btn-row">
+      <view class="btn-row catalog-submit-row">
         <van-button
           type="primary"
           block
+          class="catalog-submit-btn"
+          custom-style="width:100% !important;min-width:0 !important;"
           loading="{{catLoading}}"
           disabled="{{catLoading || catOwnersLoading || !catOwners.length}}"
           bind:click="catLookup"
@@ -546,7 +543,7 @@
 
   <!-- 按标签找货弹层 -->
   <van-popup show="{{labelDialogOpen}}" position="bottom" round bind:close="closeLabelDialog">
-    <view class="popup-content label-sheet">
+    <view class="popup-content label-sheet label-sheet-v2">
       <view class="row-between">
         <view class="popup-title">按标签找货</view>
         <text class="btn-link" bindtap="closeLabelDialog">关闭</text>

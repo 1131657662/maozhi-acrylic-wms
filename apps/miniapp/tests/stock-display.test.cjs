@@ -341,3 +341,193 @@ test('stock-display 源码静态：纯函数、无网络/wx/存储/数值重算�
     assert.equal(source.includes(token), false, `stock-display 不得出现数值重算/网络/存储能力：${token}`);
   });
 });
+
+// ---------------------------------------------------------------------------
+// P13-WX 库存子视图统一：明细账头两层总额只读切片（仅精确 " / " 原串切片）
+// ---------------------------------------------------------------------------
+
+function loadSubviewsDisplay() {
+  const display = loadDisplay();
+  ['splitSlashPair', 'buildDetailDisplay'].forEach((name) => {
+    assert.equal(typeof display[name], 'function', `stock-display 缺子视图账头投影函数：${name}`);
+  });
+  return display;
+}
+
+test('splitSlashPair：明细账头真实两层原串精确切分并可逐字拼回原文', () => {
+  const display = loadSubviewsDisplay();
+  const cases = [
+    ['15 包 / 4.8000 吨', '15', '包', '4.8000', '吨'],
+    ['57 件 / 18.5118 吨', '57', '件', '18.5118', '吨'],
+    ['258 包 / 82.5600 吨', '258', '包', '82.5600', '吨'],
+    ['65 包 / 20.8000 吨', '65', '包', '20.8000', '吨'],
+    ['71 件 / 23.0414 吨', '71', '件', '23.0414', '吨'],
+  ];
+  cases.forEach(([text, n1, u1, n2, u2]) => {
+    const result = display.splitSlashPair(text);
+    assert.deepEqual(result, {
+      ok: true,
+      first: { numberText: n1, unitText: u1 },
+      second: { numberText: n2, unitText: u2 },
+      fallbackText: text,
+    });
+    assert.equal(
+      `${result.first.numberText} ${result.first.unitText} / ${result.second.numberText} ${result.second.unitText}`,
+      text,
+      `明细账头切片拼回必须与原文逐字一致："${text}"`,
+    );
+  });
+});
+
+test('splitSlashPair：服务端零值/尾零/多位精度原样保留，不去尾零不补零不换算', () => {
+  const display = loadSubviewsDisplay();
+  const cases = [
+    ['0 件 / 0.0000 吨', '0', '件', '0.0000', '吨'],
+    ['0 包 / 0.0000 吨', '0', '包', '0.0000', '吨'],
+    ['15.00 包 / 4.8000 吨', '15.00', '包', '4.8000', '吨'],
+    ['1.2800 吨 / 0.5 吨', '1.2800', '吨', '0.5', '吨'],
+    ['1000 包 / 320.0000 吨', '1000', '包', '320.0000', '吨'],
+  ];
+  cases.forEach(([text, n1, u1, n2, u2]) => {
+    const result = display.splitSlashPair(text);
+    assert.equal(result.ok, true, `应可精确切片："${text}"`);
+    assert.deepEqual(result.first, { numberText: n1, unitText: u1 });
+    assert.deepEqual(result.second, { numberText: n2, unitText: u2 });
+    assert.equal(result.fallbackText, text);
+  });
+});
+
+test('splitSlashPair：非精确 " / " 两段/缺单位/空值全部回退原串且不抛异常', () => {
+  const display = loadSubviewsDisplay();
+  const cases = [
+    '',
+    '—',
+    '待确认',
+    '15 包',
+    '15 包/4.8000 吨',
+    '15 包 / ',
+    ' / ',
+    '15 包 · 4.8000 吨',
+    '15 包 / 4.8000 吨 / 额外',
+    '15 包 / 待确认',
+  ];
+  cases.forEach((input) => {
+    assert.deepEqual(display.splitSlashPair(input), {
+      ok: false,
+      first: null,
+      second: null,
+      fallbackText: input,
+    });
+  });
+  [null, undefined].forEach((input) => {
+    assert.deepEqual(display.splitSlashPair(input), {
+      ok: false,
+      first: null,
+      second: null,
+      fallbackText: '',
+    });
+  });
+});
+
+test('buildDetailDisplay：真实双层明细头两层分别切片、不修改入参、不生成跨层合计', () => {
+  const display = loadSubviewsDisplay();
+  const stockView = require('../utils/stock-view');
+  const groups = stockView.buildGroups(FIXTURE.aggregate.items, FIXTURE.buckets.items);
+  const detail = stockView.buildDetail(groups[1], {}, {
+    expandedKeys: {},
+    labelMatch: null,
+    warehouseOptions: [],
+  });
+  assert.equal(detail.aggregateLayer.totalText, '15 包 / 4.8000 吨');
+  assert.equal(detail.bucketLayer.totalText, '57 件 / 18.5118 吨');
+  const before = clone(detail);
+  const view = display.buildDetailDisplay(detail);
+  assert.deepEqual(view, {
+    aggregateTotal: {
+      ok: true,
+      first: { numberText: '15', unitText: '包' },
+      second: { numberText: '4.8000', unitText: '吨' },
+      fallbackText: '15 包 / 4.8000 吨',
+    },
+    bucketTotal: {
+      ok: true,
+      first: { numberText: '57', unitText: '件' },
+      second: { numberText: '18.5118', unitText: '吨' },
+      fallbackText: '57 件 / 18.5118 吨',
+    },
+  });
+  assert.deepEqual(detail, before, 'buildDetailDisplay 不得修改入参 detail 或嵌套层对象');
+  assert.equal(
+    `${view.aggregateTotal.first.numberText} ${view.aggregateTotal.first.unitText} / ${view.aggregateTotal.second.numberText} ${view.aggregateTotal.second.unitText}`,
+    detail.aggregateLayer.totalText,
+  );
+  assert.equal(
+    `${view.bucketTotal.first.numberText} ${view.bucketTotal.first.unitText} / ${view.bucketTotal.second.numberText} ${view.bucketTotal.second.unitText}`,
+    detail.bucketLayer.totalText,
+  );
+  const serialized = JSON.stringify(view);
+  ['329', '105.6014', '合计', '总计', '两层合计'].forEach((needle) => {
+    assert.equal(serialized.includes(needle), false, `明细账头投影不得出现跨层合计/相加值：${needle}`);
+  });
+});
+
+test('buildDetailDisplay：缺失层返回 null 不补 0；非对象入参安全返回；仅读展示原串', () => {
+  const display = loadSubviewsDisplay();
+  const stockView = require('../utils/stock-view');
+  const groups = stockView.buildGroups(FIXTURE.aggregate.items, FIXTURE.buckets.items);
+  const onlyAggregate = stockView.buildDetail(groups[0], {}, {
+    expandedKeys: {},
+    labelMatch: null,
+    warehouseOptions: [],
+  });
+  assert.equal(onlyAggregate.bucketLayer.exists, false);
+  const aggView = display.buildDetailDisplay(onlyAggregate);
+  assert.equal(aggView.bucketTotal, null, '无按件重层的商品不得渲染/投影为 0 件');
+  assert.equal(aggView.aggregateTotal.ok, true);
+  assert.deepEqual(aggView.aggregateTotal.first, { numberText: '65', unitText: '包' });
+  assert.deepEqual(aggView.aggregateTotal.second, { numberText: '20.8000', unitText: '吨' });
+  assert.equal(aggView.aggregateTotal.fallbackText, '65 包 / 20.8000 吨');
+  assert.equal(JSON.stringify(aggView).includes('0 件'), false);
+  assert.equal(JSON.stringify(aggView).includes('0.0000'), false);
+
+  [null, undefined, '', 0, [], '待确认'].forEach((input) => {
+    assert.deepEqual(display.buildDetailDisplay(input), { aggregateTotal: null, bucketTotal: null });
+  });
+  assert.deepEqual(
+    display.buildDetailDisplay({ aggregateLayer: null, bucketLayer: { exists: false, totalText: '57 件 / 18.5118 吨' } }),
+    { aggregateTotal: null, bucketTotal: null },
+    'bucketLayer.exists=false 时不得读取或生成假读数',
+  );
+
+  // 只读展示原串：即使对象上另有数值字段也不参与（不重算、不换算、不改精度）。
+  const withRawNumbers = {
+    aggregateLayer: { totalText: '15.00 包 / 4.8000 吨', packages: 999, weightGrams: 999999999 },
+    bucketLayer: { exists: true, totalText: '0 件 / 0.0000 吨', pieces: 999, weightGrams: 999999999 },
+  };
+  const rawBefore = clone(withRawNumbers);
+  const rawView = display.buildDetailDisplay(withRawNumbers);
+  assert.deepEqual(rawView, {
+    aggregateTotal: {
+      ok: true,
+      first: { numberText: '15.00', unitText: '包' },
+      second: { numberText: '4.8000', unitText: '吨' },
+      fallbackText: '15.00 包 / 4.8000 吨',
+    },
+    bucketTotal: {
+      ok: true,
+      first: { numberText: '0', unitText: '件' },
+      second: { numberText: '0.0000', unitText: '吨' },
+      fallbackText: '0 件 / 0.0000 吨',
+    },
+  });
+  assert.deepEqual(withRawNumbers, rawBefore);
+
+  const degraded = display.buildDetailDisplay({
+    aggregateLayer: { totalText: '—' },
+    bucketLayer: { exists: true, totalText: '待确认' },
+  });
+  assert.deepEqual(degraded, {
+    aggregateTotal: { ok: false, first: null, second: null, fallbackText: '—' },
+    bucketTotal: { ok: false, first: null, second: null, fallbackText: '待确认' },
+  });
+});

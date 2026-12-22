@@ -110,9 +110,53 @@ function buildListDisplay(input) {
   return { overviewView: overviewView, groups: projected };
 }
 
+/**
+ * P13-WX 库存子视图统一（双层库存账 · 分列核对）只读账头投影。
+ * 把明细层合计展示原串（如「15 包 / 4.8000 吨」）按精确分隔符「 / 」切成两段；
+ * 只做原文字符串切片/trim 匹配，不换算、不补零、不去尾零、不四舍五入、不重排。
+ * 任一失败整体回退原串 fallbackText（ok:false）；不读取原始克/包/件字段。
+ */
+function splitSlashPair(text) {
+  const raw = rawText(text);
+  const parts = raw.split(' / ');
+  if (parts.length !== 2) {
+    return { ok: false, first: null, second: null, fallbackText: raw };
+  }
+  const first = splitUnit(parts[0]);
+  const second = splitUnit(parts[1]);
+  if (!first.ok || !second.ok) {
+    return { ok: false, first: null, second: null, fallbackText: raw };
+  }
+  return {
+    ok: true,
+    first: { numberText: first.numberText, unitText: first.unitText },
+    second: { numberText: second.numberText, unitText: second.unitText },
+    fallbackText: raw,
+  };
+}
+
+/**
+ * 明细账头两层总额只读投影：
+ * - aggregateLayer 存在时切分其 totalText；缺失层返回 null（不伪造 0/空串读数）；
+ * - bucketLayer 仅在 exists 为真时切分其 totalText；缺失层返回 null；
+ * - 两层互不引用/不相加，不生成任何合计；不修改传入 detail 及其嵌套对象。
+ */
+function buildDetailDisplay(detail) {
+  const source = detail && typeof detail === 'object' ? detail : {};
+  const aggregateLayer =
+    source.aggregateLayer && typeof source.aggregateLayer === 'object' ? source.aggregateLayer : null;
+  const bucketLayer = source.bucketLayer && typeof source.bucketLayer === 'object' ? source.bucketLayer : null;
+  return {
+    aggregateTotal: aggregateLayer ? splitSlashPair(aggregateLayer.totalText) : null,
+    bucketTotal: bucketLayer && bucketLayer.exists ? splitSlashPair(bucketLayer.totalText) : null,
+  };
+}
+
 module.exports = {
   splitUnit: splitUnit,
   splitLayerText: splitLayerText,
   buildOverviewView: buildOverviewView,
   buildListDisplay: buildListDisplay,
+  splitSlashPair: splitSlashPair,
+  buildDetailDisplay: buildDetailDisplay,
 };
