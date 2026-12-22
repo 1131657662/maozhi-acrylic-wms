@@ -356,15 +356,19 @@ test('LINK-UX-01 模板覆盖：列表/详情/单据详情/复核标签均取动
   const outboundWxml = read('pages/outbound/index.wxml');
   const detailWxml = read('pages/detail/index.wxml');
   const docsWxml = read('pages/docs/index.wxml');
+  const outboundDetailWxml = read('pages/outbound-detail/index.wxml');
   const reviewWxml = read('pages/review/index.wxml');
   assert.ok(outboundWxml.includes('{{item.metrics.actual.label}}'));
   assert.ok(detailWxml.includes('{{order.metrics.actual.label}}'));
-  assert.ok(docsWxml.includes('{{item.metrics.actual.label}}'));
+  assert.ok(outboundDetailWxml.includes('{{item.metrics.actual.label}}'), '出库详情独立页必须保留动态趟次标签');
   assert.ok(reviewWxml.includes('{{view.metrics.actual.label}}'));
   assert.ok(docsWxml.includes('{{card.actualText}}'));
+  assert.equal(docsWxml.includes('{{item.metrics.actual.label}}'), false, 'docs 清单页不再渲染详情行动态标签');
+  assert.equal(docsWxml.includes('>Web 确认实发<'), false);
   for (const [name, source] of [
     ['outbound', outboundWxml],
     ['detail', detailWxml],
+    ['outbound-detail', outboundDetailWxml],
     ['docs', docsWxml],
     ['review', reviewWxml],
   ]) {

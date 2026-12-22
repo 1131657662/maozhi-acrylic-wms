@@ -1,4 +1,4 @@
-﻿<view class="page idoc-page">
+﻿<view class="page idoc-page docs-inbound-v2">
   <view wx:if="{{loading && !receipt}}" class="state-box">
     <view class="loading-row"><van-loading size="24px" /><text>正在加载入库单详情</text></view>
   </view>
@@ -16,22 +16,24 @@
 
     <view class="card idoc-head">
       <view class="idoc-top">
-        <text class="idoc-title ellipsis">{{receipt.titleRaw}}</text>
+        <text class="idoc-title">{{receipt.titleRaw}}</text>
         <text class="status-pill status-pill-{{receipt.statusPillTone}}">{{receipt.statusLabel}}</text>
       </view>
       <view class="idoc-party">
         <text class="idoc-key">仓库</text>
-        <text class="idoc-party-value ellipsis">{{receipt.warehouseName}}</text>
+        <text class="idoc-party-value">{{receipt.warehouseName}}</text>
       </view>
 
       <view class="idoc-metrics">
         <view class="idoc-metric">
-          <view class="idoc-metric-label">{{receipt.packagesLabel}}</view>
-          <view class="idoc-metric-value">{{receipt.packagesText}}</view>
+          <text class="idoc-metric-label">{{receipt.packagesLabel}}</text>
+          <view wx:if="{{receipt.qtyView.packages.ok}}" class="idoc-metric-value"><text class="idoc-metric-num">{{receipt.qtyView.packages.numberText}}</text><text class="idoc-metric-unit">{{receipt.qtyView.packages.unitText}}</text></view>
+          <view wx:else class="idoc-metric-value idoc-metric-fallback">{{receipt.packagesText}}</view>
         </view>
         <view class="idoc-metric">
-          <view class="idoc-metric-label">{{receipt.weightLabel}}</view>
-          <view class="idoc-metric-value">{{receipt.weightText}}</view>
+          <text class="idoc-metric-label">{{receipt.weightLabel}}</text>
+          <view wx:if="{{receipt.qtyView.weight.ok}}" class="idoc-metric-value"><text class="idoc-metric-num">{{receipt.qtyView.weight.numberText}}</text><text class="idoc-metric-unit">{{receipt.qtyView.weight.unitText}}</text></view>
+          <view wx:else class="idoc-metric-value idoc-metric-fallback">{{receipt.weightText}}</view>
         </view>
       </view>
 
@@ -123,7 +125,8 @@
         <view wx:if="{{item.expanded}}" class="idoc-line-body">
           <view class="idoc-qty-row">
             <text class="idoc-qty-label">{{receipt.quantityLabel}}</text>
-            <text class="idoc-qty-value">{{item.displayText}}</text>
+            <view wx:if="{{item.qtyView && item.qtyView.ok}}" class="idoc-qty-value idoc-qty-value--num"><text class="idoc-qty-num">{{item.qtyView.first.numberText}}</text><text class="idoc-qty-unit">{{item.qtyView.first.unitText}}</text><text class="idoc-qty-sep">/</text><text class="idoc-qty-num">{{item.qtyView.second.numberText}}</text><text class="idoc-qty-unit">{{item.qtyView.second.unitText}}</text></view>
+            <view wx:else class="idoc-qty-value">{{item.displayText}}</view>
           </view>
           <view class="idoc-qty-row">
             <text class="idoc-qty-label">计量方式</text>

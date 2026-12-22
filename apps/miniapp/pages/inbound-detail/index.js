@@ -4,6 +4,7 @@ const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
+const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
 
 const WEIGHT_PREVIEW_COUNT = 8;
 
@@ -173,7 +174,7 @@ Page({
       if (!receipt || !receipt.receiptNo || !Array.isArray(receipt.lines)) {
         throw createAppError('INVALID_RESPONSE', '入库单详情响应格式异常，请重试');
       }
-      const detail = docsView.presentInboundDocDetail(receipt);
+      const detail = docsSubviewsDisplay.presentInboundDetailView(docsView.presentInboundDocDetail(receipt));
       this._baseLines = detail.lines || [];
       this._weightsExpanded = {};
       const expandedKeys = {};

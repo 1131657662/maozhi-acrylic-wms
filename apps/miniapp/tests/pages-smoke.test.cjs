@@ -867,6 +867,17 @@ test('详情、扫码、手输、选件重、复核、库存、单据、入库�
       assert.equal(data.receipt.receiptNo, 'IN-001');
       assert.equal(data.receipt.lines[0].pieceWeightsText, '25.0 千克、25.3 千克');
     } },
+    { pagePath: 'pages/outbound-detail/index', options: { id: 'order-1' }, check: (data) => {
+      assert.equal(data.detailError, '');
+      assert.equal(data.detailLoading, false);
+      assert.equal(data.detailRefreshing, false);
+      assert.ok(data.detail, '出库详情应加载成功');
+      assert.ok(data.detail.orderNo);
+      assert.ok(data.detail.lines.length >= 1);
+      assert.ok(data.detail.qtyView);
+      assert.ok(data.detailLines.length >= 1);
+      assert.equal(data.id, 'order-1');
+    } },
     { pagePath: 'pages/history/index', options: {}, check: (data) => {
       assert.equal(data.error, '');
       assert.equal(data.groups.length, 1);
