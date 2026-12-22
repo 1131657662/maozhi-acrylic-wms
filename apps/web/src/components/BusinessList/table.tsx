@@ -16,6 +16,7 @@ import { BatchReverseActions, type BatchRow } from './batch-actions';
 import type { ListSelectionRow } from './use-list-selection';
 import { documentNumber, isEligible, exclusionReason, isInteractiveTarget, isTextEntry } from './table-helpers';
 import { useRowInteractions } from './use-row-interactions';
+import { tableMinRowsFor, useTableBodyHeight } from './use-table-height';
 import { tableChange } from './table-change';
 import { internalDestination, outboundDetailPath } from '../../features/outbound/list-route';
 import { listFeedback } from './list-feedback';
@@ -119,6 +120,8 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
   });
   const expansion = useMatchedExpansion(configured, reverseLookup && Boolean(state.params.productCodes));
   const layout = useColumnLayout(expansion.columns, columnPrefs, state);
+  // R2/U-10：表体高度按真实可用高度（视口底边 − 表体顶边 − 分页/合计实际占高 − 底部边距）动态取整完整行。
+  const bodyHeight = useTableBodyHeight(layout.root, skeleton ? 0 : data.items.length, tableMinRowsFor(name));
   useEffect(() => {
     if (skeleton) return;
     const root = layout.root.current;
@@ -218,6 +221,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
       role={skeleton ? 'status' : undefined}
       aria-label={skeleton ? listFeedback.loading : undefined}
       data-testid={skeleton ? 'list-skeleton' : `${name}-table-shell`}
+      data-table-body-height={bodyHeight}
       style={skeleton ? { pointerEvents: 'none' } : undefined}
     >
       {skeleton && <span className="wms-loading-visually-hidden">{listFeedback.loading}</span>}
@@ -318,7 +322,7 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                       : []),
                   ]
             }
-            scroll={{ x: layout.width, y: 480, scrollToFirstRowOnChange: false }}
+            scroll={{ x: layout.width, y: bodyHeight, scrollToFirstRowOnChange: false }}
             locale={{ emptyText: skeleton ? ' ' : (props.emptyText ?? LIST_EMPTY_TEXT) }}
             rowSelection={
               skeleton
@@ -338,6 +342,9 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     getCheckboxProps: () => ({ disabled: props.placeholder }),
                     preserveSelectedRowKeys: true,
                     columnWidth: COLUMN_WIDTH.selection,
+                    // F19：非 resultBar 列表常驻选择提示条（0 条也占位），首次勾选/取消不再推挤表体；
+                    // resultBar 列表由固定高度结果栏承载选择态，不渲染该提示条。
+                    alwaysShowAlert: !resultBar && !props.hideEmptySelectionAlert,
                     renderCell: (_checked, _row, _index, node) => (
                       <span onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
                         {node}
@@ -346,9 +353,8 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                   }
             }
             {...(resultBar || props.hideEmptySelectionAlert
-              ? { alwaysShowAlert: false, tableAlertRender: false, tableAlertOptionRender: false }
+              ? { tableAlertRender: false, tableAlertOptionRender: false }
               : {
-                  alwaysShowAlert: !props.hideEmptySelectionAlert && !props.disableSelection,
                   tableAlertRender: () => (
                     <span role="status">{`已选择 ${selected.length} 条；${props.selectionHint ?? '变更筛选将清空选择'}`}</span>
                   ),

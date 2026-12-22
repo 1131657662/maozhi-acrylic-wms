@@ -92,6 +92,13 @@
   overflow: visible;
   white-space: normal;
 }
+/*
+ * F19：非 resultBar 列表的常驻选择提示条（rowSelection.alwaysShowAlert）在 0 条与多选间切换时
+ * 只更新文案、不改变行盒高度；提示单行展示，避免已选数量变化引起换行把表体向下推。
+ */
+.business-list .ant-pro-table-alert-info-content > [role='status'] {
+  white-space: nowrap;
+}
 .business-list-selection-hint {
   color: var(--wms-color-text-secondary);
   font-size: var(--wms-font-size-auxiliary);
