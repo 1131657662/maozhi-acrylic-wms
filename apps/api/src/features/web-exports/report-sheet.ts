@@ -8,7 +8,7 @@ export function writeReconciliation(
 ): void {
   const sheet = book.addWorksheet('收发存对账');
   sheet.columns = [
-    { header: '全部筛选区间对账（不随导出行范围缩小）', width: 54 },
+    { header: '所选期间全部记录的对账结果（只导出部分明细时，对账范围不变）', width: 64 },
     { header: '包数', width: 22 },
     { header: '吨数', width: 24 },
   ];
@@ -17,7 +17,10 @@ export function writeReconciliation(
   sheet.addRow([`库存商品 · ${report.fromDay} 至 ${report.toDay}`, report.timeStatus]).commit();
   if ('adjustmentCount' in report)
     sheet
-      .addRow(['本期库存变化说明', `本期含调整 ${report.adjustmentCount} 笔、含盘点回写 ${report.stocktakeCount} 次`])
+      .addRow([
+        '本期库存变化说明',
+        `本期有 ${report.adjustmentCount} 笔库存调整，另有 ${report.stocktakeCount} 次盘点结果入账。`,
+      ])
       .commit();
   for (const item of reconciliationLines(report.reconciliation)) {
     const row = sheet.addRow([
@@ -33,7 +36,7 @@ export function writeReconciliation(
     .addRow([
       '完整性',
       report.reconciliation.checkState,
-      `${report.unverifiedCells}/${report.totalCells} 个仓库商品单元不可验证`,
+      `共 ${report.totalCells} 个仓库与商品组合，其中 ${report.unverifiedCells} 个无法核对。`,
     ])
     .commit();
   sheet
@@ -50,10 +53,10 @@ export function writeReconciliation(
   sheet
     .addRow([
       '诊断',
-      `排除软删 ${report.excludedDeleted}；缺时间 ${report.missingTime}；来源未识别 ${report.unassignedRows}`,
+      `已排除标记为删除的记录 ${report.excludedDeleted} 条，缺少时间 ${report.missingTime} 条，无法确定来源 ${report.unassignedRows} 条。`,
     ])
     .commit();
   for (const reason of report.reconciliation.reasons) sheet.addRow(['不可验证/差额原因', reason]).commit();
-  sheet.addRow(['期初/期末为边界证据；未知不是零；未生成补平调整']).commit();
+  sheet.addRow(['期初和期末库存按相应时点的记录核对。缺少依据时不能按零计算。系统没有为抵消差额生成调整记录。']).commit();
   sheet.commit();
 }

@@ -103,7 +103,7 @@ function resolveColumns(kind: MasterImportKind, headerRow: SheetRow, active: Cus
   if (unknown.length) {
     if (kind === 'batches' && unknown.includes(BATCH_LEVEL_HEADER))
       headerError(
-        '批次导入不含「等级」列：等级属单据行信息（P3-3 起录入），批次主数据不保存等级；请删除该列后重新导入',
+        '本模板不导入等级，请勿自行添加等级列。需要记录等级时，请在入库单或出库单明细中选择批号后填写。',
       );
     headerError(`表头含未识别的列：${unknown.join('、')}；可用列：${availableColumns(kind, active)}`);
   }

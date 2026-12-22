@@ -100,7 +100,7 @@ export async function uploadResult(db: Database, id: string, username: string) {
   const row = await db.get('SELECT result_json FROM idempotent_commands WHERE command_key=?', [
     `catalog.upload:${username}:${id}`,
   ]);
-  if (!row) throw new AppError('NOT_FOUND', '未找到上传结果，请使用原文件与原幂等键重试', 404);
+  if (!row) throw new AppError('NOT_FOUND', '未找到上传结果，请使用原文件重新上传并重试。', 404);
   // P23-19 K1b 兼容（T8 F-01）：旧 result_json 的版本时间可能是库内 UTC 文本，先归一为 ISO 再按契约校验。
   const result = persistedCatalogUploadResultSchema.parse(JSON.parse(String(row.result_json)));
   return projectUploadResult(db, result);
@@ -121,7 +121,7 @@ export async function versionDiff(
 export async function manifest(db: Database, ownerCode?: string) {
   const p24 = await p24CatalogReady(db);
   if (ownerCode) {
-    if (!p24) throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录 P24 迁移尚未完成，请先完成迁移', 409);
+    if (!p24) throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录还没完成系统升级，请联系维护人员处理后再试。', 409);
     const owner = await loadOwnerPreferences(db, ownerCode);
     if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
     const current = await ownerHead(db, ownerCode);

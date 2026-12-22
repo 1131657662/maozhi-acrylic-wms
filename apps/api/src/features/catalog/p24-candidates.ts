@@ -327,7 +327,7 @@ export async function computeReadiness(
       blockers.push({ code: 'CATALOG_RULE_INACTIVE', message: '该候选的导入规则已被取代或停用，请管理员确认规则后重建候选' });
     const rule = await getRule(db, version.ruleId);
     if (rule && rule.sourceKeyDefSha256 !== (ruleConfig ? (await import('./p24/source.ts')).sourceKeyDefinitionSha256(ruleConfig.sourceKey, ruleConfig.normalization) : rule.sourceKeyDefSha256))
-      blockers.push({ code: 'CATALOG_CANDIDATE_STALE', message: '候选规则来源键定义不一致，请重建候选' });
+    blockers.push({ code: 'CATALOG_CANDIDATE_STALE', message: '候选的识别规则已变化，请重新生成待核对的目录。' });
   }
   const correction = await db.get('SELECT scope FROM catalog_corrections WHERE correction_version_id=?', [version.versionId]);
   if (correction?.scope === 'partial_barcodes')
@@ -583,9 +583,14 @@ export async function saveCandidateMappings(
         });
       const product = productById.get(item.productId);
       if (!product || product.deleted || !product.active || product.ownerCode !== ownerCode)
-        throw new AppError('CATALOG_MAPPING_TARGET_INVALID', '映射目标必须是同货主有效系统商品', 422, {
+        throw new AppError(
+          'CATALOG_MAPPING_TARGET_INVALID',
+          '请选择这位货主名下可用的库存商品，再核对条码对应关系。',
+          422,
+          {
           productId: item.productId,
-        });
+          },
+        );
       updatedProducts.set(item.sourceKeySha256, product);
     }
     const groupBarcodes = await tx.all(
@@ -790,6 +795,6 @@ export async function assertCandidateIsP24(db: Database, version: CatalogVersion
   ensure(
     version.contentSchemaVersion !== null || version.ruleId !== null || version.importScope !== null || (await p24CatalogReady(db)),
     'SCHEMA_NOT_MIGRATED',
-    'P24 目录迁移尚未完成',
+    '条码目录还需完成升级，请联系系统维护人员处理后再试',
   );
 }

@@ -60,7 +60,7 @@ export interface CopyLegacyCommand {
  */
 export async function copyLegacyVersion(db: Database, command: CopyLegacyCommand) {
   if (!(await p53CatalogReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录迁移尚未完成，请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录还未完成升级，请联系系统维护人员处理后再试', 409);
   const owner = await loadOwnerPreferences(db, command.input.ownerCode);
   if (!owner) throw new AppError('OWNER_NOT_FOUND', '货主不存在', 404);
   if (!owner.active) throw new AppError('OWNER_INACTIVE', '货主已停用，不能复制目录', 422);

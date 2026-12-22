@@ -32,11 +32,11 @@ const EXAMPLES: Record<MasterImportKind, string[]> = {
 
 function kindRules(kind: MasterImportKind): string[][] {
   if (kind === 'products')
-    return [['5. 品名与规格必填；外部编码可空、同一货主内唯一；商品分类与包装/单位必须是已启用字典或分类。']];
+    return [['5. 请填写品名和规格。外部编码可以不填，填写时不能与同一货主的其他商品重复。分类、包装和单位请使用系统中已启用的选项。']];
   if (kind === 'batches')
     return [
       ['5. 批号必填；生产日期按 YYYY-MM-DD 填写，晚于今天只提示、不阻断。'],
-      ['6. 批次导入不含「等级」列：等级属单据行信息（P3-3 起录入），批次主数据不保存等级。'],
+      ['6. 本模板不导入等级，请勿自行添加等级列。需要记录等级时，请在入库单或出库单明细中选择批号后填写。'],
     ];
   if (kind === 'categories')
     return [
@@ -55,7 +55,7 @@ function kindRules(kind: MasterImportKind): string[][] {
     ];
   if (kind === 'owners')
     return [
-      ['5. 名称必填；货主编码是内部标识，界面不展示，导入也不提供编码列。'],
+      ['5. 请填货主名称，此列必填。'],
       ['6. 联系人/电话/地址为选填；填电话或地址时必须填联系人（导入为该货主的联系人档案，不设为默认）。'],
     ];
   return [['5. 车牌必填；按归一化车牌去重，已存在车牌的行走「跳过」，不覆盖既有档案。']];
@@ -69,7 +69,7 @@ export async function masterImportTemplate(
   await requireMasterImportReady(db);
   const catalogKind = requiresMasterConfigMigration(kind);
   if (catalogKind && !(await masterConfigReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P11 迁移（058），基础资料导入暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用基础资料导入功能，请联系管理员处理。', 409);
   const definitions = catalogKind
     ? { all: [], active: [] }
     : await importDefinitions(db, kind === 'products' ? 'product' : 'batch');
@@ -91,9 +91,9 @@ export async function masterImportTemplate(
     [
       catalogKind
         ? '2. 每行一份基础资料档案；导入只新增、不更新已有档案，重复键作为「跳过」行报告（不覆盖、不报错）。'
-        : '2. 每行一份商品/批次档案；导入只新增、不更新已有档案，重复品名+规格或批号会作为错误行报告。',
+        : '2. 每行填一个商品或批次。导入只新增档案，已有档案保持不变。品名和规格重复或批号重复的行会列入错误清单。',
     ],
-    ['3. 先预览再确认：预览不创建档案，确认只落库预览通过行；跳过/错误行不落库，可导出错误行清单。'],
+    ['3. 先预览，再确认。预览时不新增档案，确认后只导入检查通过的行。跳过和报错的行均不导入，可下载错误行清单。'],
     [`4. 单次最多 ${MASTER_IMPORT_MAX_ROWS} 行，文件不超过 ${MASTER_IMPORT_MAX_BYTES / 1024 / 1024} MB；支持 .xlsx / .csv。`],
     ...kindRules(kind),
   ];

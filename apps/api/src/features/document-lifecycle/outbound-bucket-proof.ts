@@ -9,11 +9,11 @@ const incomplete: LifecycleBlocker = {
 };
 const downstream: LifecycleBlocker = {
   code: 'DOWNSTREAM_DEPENDENCY',
-  message: '该件重桶存在后续库存动作，禁止自动撤销。',
+  message: '这批货后来还有库存变动，不能直接撤销。请联系管理员核对后续流水。',
 };
 const mismatch: LifecycleBlocker = {
   code: 'STOCK_EVIDENCE_MISMATCH',
-  message: '件重桶当前件数或流水前后值不一致，需先核实台账。',
+  message: '当前件数与库存流水不符，请先核对该批货的件重明细和库存流水。',
 };
 
 interface BucketKeyRow {

@@ -6,7 +6,7 @@ export async function publicationGate(db: Database, enabled: boolean) {
   const reasons: string[] = [];
   if (!enabled) reasons.push('目录发布尚未开放：须先完成设备及待补传队列清点');
   const migration = await db.get("SELECT state FROM schema_migrations WHERE id='006_catalog_versioning'");
-  if (migration?.state !== 'applied') reasons.push('目录迁移尚未完成');
+  if (migration?.state !== 'applied') reasons.push('条码目录还需完成升级，请联系系统维护人员处理');
   const missing = await db.get(
     'SELECT COUNT(*) AS n FROM scan_facts f LEFT JOIN scan_fact_context c ON c.fact_id=f.id WHERE c.fact_id IS NULL',
   );

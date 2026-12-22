@@ -10,7 +10,7 @@ function comparison(label: string, expected: string | null, actual: string | nul
     conclusion,
     difference:
       conclusion === 'unverified'
-        ? '缺少备份时基线'
+        ? '缺少备份时的记录，无法核对这一项。'
         : conclusion === 'passed'
           ? '无差异'
           : exactDifference(expected, actual),
@@ -38,7 +38,7 @@ function digestComparison(label: string, expected: string | null, actual: string
         : result.conclusion === 'passed'
           ? '校验摘要一致'
           : result.conclusion === 'mismatch'
-            ? '校验摘要不一致'
+            ? '这项检查结果与备份时不一致，请联系维护人员核查。'
             : '已采集校验摘要',
   };
 }
@@ -49,8 +49,8 @@ export function buildRestoreReport(
   const items: VerificationItem[] = [
     comparison('数据表数量', expected ? String(expected.tableCount) : null, String(actual.tableCount)),
   ];
-  items.push(comparison('库存总包数', expected?.inventory.packages ?? null, actual.inventory.packages));
-  items.push(comparison('库存总吨数', expected?.inventory.tonnes ?? null, actual.inventory.tonnes));
+  items.push(comparison('按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）', expected?.inventory.packages ?? null, actual.inventory.packages));
+  items.push(comparison('按包数和吨数登记的吨数合计（含已删除记录，不含按件重登记）', expected?.inventory.tonnes ?? null, actual.inventory.tonnes));
   for (const [label, expectedValue, actualValue, difference] of inventoryComparisons(expected, actual)) {
     const item = comparison(label, expectedValue, actualValue);
     if (difference && item.conclusion !== 'mismatch') item.difference = difference;

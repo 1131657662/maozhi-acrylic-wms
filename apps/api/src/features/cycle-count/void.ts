@@ -19,7 +19,7 @@ export async function voidCycleCount(db: Database, command: VoidCommand) {
   const { id, key, actor } = command;
   return db.transaction(async (tx) => {
     if (!(await p3_0eReady(tx)))
-      throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+      throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
     await lockInventoryWriter(tx);
     await tx.get('SELECT id FROM cycle_counts WHERE id=? FOR UPDATE', [id]);
     const replay = await replayCommand(tx, 'cycle_count.void', key, { id, ...payload }, actor, cycleCountRowSchema);

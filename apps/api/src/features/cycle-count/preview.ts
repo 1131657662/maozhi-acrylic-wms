@@ -76,7 +76,7 @@ export async function cycleCountPreview(db: Database, id: string): Promise<Cycle
   const invalidProducts = await invalidProductCount(db, id, bucket);
   const closed = await periodClosed(db);
   const blockers: { code: string; message: string }[] = [];
-  if (head.status !== 'counting') blockers.push({ code: 'CYCLE_COUNT_CLOSED', message: '循环盘点已终结，不能再次回写' });
+  if (head.status !== 'counting') blockers.push({ code: 'CYCLE_COUNT_CLOSED', message: '循环盘点已完成或已作废，不能将盘点结果记入库存' });
   if (head.recordedCount !== head.lineCount)
     blockers.push({
       code: 'CYCLE_COUNT_INCOMPLETE',
@@ -88,18 +88,18 @@ export async function cycleCountPreview(db: Database, id: string): Promise<Cycle
     blockers.push({
       code: 'CYCLE_COUNT_STALE',
       message: bucket
-        ? '抽盘期间桶件数或桶键被外部修改，禁止覆盖；请作废重建'
-        : '抽盘期间库存或流水被外部修改，禁止覆盖；请保全记录并核对',
+        ? '抽盘期间件数或批号、等级、单件重量被外部修改，暂不能覆盖；请作废重建'
+        : '抽盘期间库存或流水被外部修改，暂不能按实盘结果更新库存；请保留实盘记录并核对',
     });
   if (invalidProducts > 0)
     blockers.push({
       code: 'CYCLE_COUNT_PRODUCT_INVALID',
-      message: '抽盘商品已停用/删除或没有库存资格，禁止回写；请作废重建',
+      message: '本次抽盘有商品已停用、已删除或不能记入库存。请先核对商品资料，再联系管理员处理盘点单。',
     });
   if (closed)
     blockers.push({
       code: 'PERIOD_CLOSED',
-      message: '当前月已关账，回写会失败；请由管理员重开后再回写',
+      message: '当前月已关账，暂不能将盘点结果记入库存；请由管理员重开后重试',
     });
   return cycleCountPreviewSchema.parse({
     cycleCount: head,

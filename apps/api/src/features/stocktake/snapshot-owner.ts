@@ -14,7 +14,7 @@ import { AppError } from '../../shared/errors.ts';
  * - 绝不在盘点路径回退默认货主。
  */
 
-export const STOCKTAKE_OWNER_SCHEMA_MESSAGE = '当前系统版本暂不支持聚合盘点，请联系管理员完成升级后再使用';
+export const STOCKTAKE_OWNER_SCHEMA_MESSAGE = '当前系统版本暂不支持按包数和吨数盘点，请联系管理员完成升级后再使用';
 
 export interface SnapshotOwnerRow {
   productCode: string;
@@ -168,7 +168,7 @@ export async function assertSnapshotOwnersPostable(db: Database, stocktakeId: st
   if (Number(unknown?.n ?? 0) > 0)
     throw new AppError(
       'STOCKTAKE_OWNER_UNKNOWN',
-      '该盘点为历史快照，未记录商品货主归属，不能回写；请作废后重新发起盘点（不会自动猜测货主）',
+      '这张盘点单是旧版记录，未保存商品货主归属，暂不能将盘点结果记入库存；请作废后重新发起盘点（不会自动猜测货主）',
       422,
       { unknownLines: Number(unknown?.n ?? 0) },
     );
@@ -182,7 +182,7 @@ export async function assertSnapshotOwnersPostable(db: Database, stocktakeId: st
   if (mismatched.length)
     throw conflictError(
       mismatched.map((row) => ({ productCode: String(row.product_code), productName: String(row.product_name) })),
-      '的盘点冻结货主与当前商品主档货主不一致',
+      '的盘点所记货主与当前商品主档货主不一致',
     );
   const table = await stockReadTable(db);
   const others = (await db.all(
@@ -198,6 +198,6 @@ export async function assertSnapshotOwnersPostable(db: Database, stocktakeId: st
   if (others.length)
     throw conflictError(
       others.map((row) => ({ productCode: String(row.product_code), productName: String(row.product_name) })),
-      '的盘点冻结货主与当前库存货主不一致',
+      '的盘点所记货主与当前库存货主不一致',
     );
 }

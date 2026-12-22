@@ -22,7 +22,7 @@ interface PostCommand {
 
 const INT_MAX = 2_147_483_647;
 const notMigrated = () =>
-  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
 
 async function aggregateChanges(db: Database, id: string): Promise<Row[]> {
   return db.all(
@@ -57,7 +57,7 @@ async function postAggregate(
     const beforeTonnes = String(row.weight_tonnes);
     const afterPackages = Number(row.actual_packages);
     const afterTonnes = String(row.actual_tonnes);
-    ensureStatus(afterPackages >= 0 && afterPackages <= INT_MAX, 'STOCK_OVERFLOW', '库存包数超过数据库上限，操作未执行');
+    ensureStatus(afterPackages >= 0 && afterPackages <= INT_MAX, 'STOCK_OVERFLOW', '库存包数超过系统允许的上限，本次操作未执行');
     const update = await db.run(
       `UPDATE stock_aggregate SET packages=?,weight_tonnes=?
        WHERE warehouse_code=? AND owner_code=? AND product_code=? AND source_del_flag=0
@@ -137,7 +137,7 @@ async function postBuckets(
   for (const row of rows) {
     const before = Number(row.pieces);
     const after = Number(row.actual_pieces);
-    ensureStatus(after >= 0 && after <= INT_MAX, 'BUCKET_OVERFLOW', '调整后件数超过数据库上限，操作未执行');
+    ensureStatus(after >= 0 && after <= INT_MAX, 'BUCKET_OVERFLOW', '调整后件数超过系统允许的上限，本次操作未执行');
     const update = await db.run(
       `UPDATE stock_buckets SET pieces=?,updated_at=UTC_TIMESTAMP(3)
        WHERE warehouse_code=? AND owner_code=? AND product_id=? AND batch_key=IFNULL(?,'') AND grade_key=IFNULL(?,'')
@@ -153,7 +153,7 @@ async function postBuckets(
         before,
       ],
     );
-    ensureStatus(update.changes === 1, 'CYCLE_COUNT_STALE', '桶件数或桶键已变化，禁止覆盖；请作废重建');
+    ensureStatus(update.changes === 1, 'CYCLE_COUNT_STALE', '件数或批号、等级、单件重量已变化，暂不能覆盖；请作废重建');
     journal.push({
       ownerCode: String(row.owner_code),
       productCode: String(row.product_code),
@@ -181,23 +181,23 @@ export async function postCycleCount(db: Database, command: PostCommand) {
     const replay = await replayCommand(tx, 'cycle_count.post', key, { id, ...payload }, actor, cycleCountRowSchema);
     if (replay) return replay;
     const head = await getCycleCount(tx, id);
-    ensureStatus(head.status === 'counting', 'CYCLE_COUNT_CLOSED', '循环盘点已完成或作废，不能回写');
+    ensureStatus(head.status === 'counting', 'CYCLE_COUNT_CLOSED', '循环盘点已完成或已作废，不能将盘点结果记入库存');
     ensureStatus(head.revision === payload.expectedRevision, 'CYCLE_COUNT_STALE', '循环盘点已变化，请刷新核对；原因保留');
     const cells = await tx.all(
       `SELECT cycle_count_id FROM cycle_count_cells WHERE cycle_count_id=? AND released_at IS NULL ORDER BY owner_code,product_code,
         batch_key,grade_key,piece_weight_grams FOR UPDATE`,
       [id],
     );
-    ensureStatus(cells.length === head.lineCount, 'CYCLE_COUNT_STALE', '库存格暂停归属异常，禁止回写；请作废重建');
+    ensureStatus(cells.length === head.lineCount, 'CYCLE_COUNT_STALE', '库存格暂停归属异常，暂不能将盘点结果记入库存；请作废重建');
     const preview = await cycleCountPreview(tx, id);
     ensureStatus(
       preview.blockers.length === 0,
       preview.blockers[0]?.code ?? 'CYCLE_COUNT_STALE',
-      preview.blockers[0]?.message ?? '循环盘点无法回写',
+      preview.blockers[0]?.message ?? '循环盘点暂不能将盘点结果记入库存',
     );
-    ensureStatus(preview.token === payload.expectedToken, 'CYCLE_COUNT_STALE', '预览已过期，请重新核对后回写；输入保留');
+    ensureStatus(preview.token === payload.expectedToken, 'CYCLE_COUNT_STALE', '预览已过期，请重新核对后再记入库存；输入保留');
     const reason = `循环盘点 ${head.number}：${payload.reason}`;
-    ensureStatus(reason.length <= 500, 'CYCLE_COUNT_REASON_TOO_LONG', '回写原因过长，请精简后重试', 422);
+    ensureStatus(reason.length <= 500, 'CYCLE_COUNT_REASON_TOO_LONG', '记入库存原因过长，请精简后重试', 422);
     const operation = await createOperation(tx, 'stocktake.post', id, reason, actor);
     const effective = await effectiveDateFor(tx, operation);
     await assertPeriodsOpen(tx, [effective.date]);

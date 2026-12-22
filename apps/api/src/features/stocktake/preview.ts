@@ -70,7 +70,7 @@ async function countedProducts(db: Database, id: string): Promise<string[]> {
 
 function blockersFor(take: Stocktake, drift: boolean) {
   const blockers: { code: string; message: string }[] = [];
-  if (take.status !== 'counting') blockers.push({ code: 'STOCKTAKE_CLOSED', message: '盘点已终结，不能再次回写' });
+  if (take.status !== 'counting') blockers.push({ code: 'STOCKTAKE_CLOSED', message: '盘点已完成或已作废，不能将盘点结果记入库存' });
   if (take.recordedCount !== take.lineCount)
     blockers.push({
       code: 'STOCKTAKE_INCOMPLETE',
@@ -79,7 +79,7 @@ function blockersFor(take: Stocktake, drift: boolean) {
   if (drift)
     blockers.push({
       code: 'STOCKTAKE_STOCK_DRIFT',
-      message: '暂停期间库存或流水被外部修改，禁止覆盖；请保全记录并核对',
+      message: '盘点期间库存或流水发生变化，暂不能按实盘结果更新库存。请保留实盘记录，联系管理员核对库存流水。',
     });
   return blockers;
 }

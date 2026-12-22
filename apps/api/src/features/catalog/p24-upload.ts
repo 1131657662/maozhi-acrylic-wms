@@ -224,13 +224,13 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
     if (String(rebuilt.owner_code) !== command.ownerCode)
       throw new AppError('CATALOG_OWNER_MISMATCH', '只能重建本货主的历史版本', 422);
     if (Number(rebuilt.is_legacy) !== 0)
-      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已冻结，不能重建', 422);
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已停止更新，不能重建', 422);
   }
   const effective = await effectiveOwnerCapability(db, command.ownerCode);
   if (!effective.catalog.enabled)
     throw new AppError('OWNER_CATALOG_DISABLED', '该货主已关闭条码目录', 422);
   const rule = command.ruleId ? await getRule(db, command.ruleId) : await activeRule(db, command.ownerCode);
-  if (!rule) throw new AppError('CATALOG_RULE_INACTIVE', '该货主尚未启用导入规则', 409);
+  if (!rule) throw new AppError('CATALOG_RULE_INACTIVE', '这位货主还没启用条码导入规则，请联系管理员设置后再上传。', 409);
   if (rule.ownerCode !== command.ownerCode) throw new AppError('CATALOG_RULE_INVALID', '导入规则不属于当前货主', 404);
   if (rule.status !== 'active')
     throw new AppError('CATALOG_RULE_INACTIVE', '所选导入规则未生效，请先由管理员启用', 409);
@@ -256,7 +256,7 @@ export async function uploadP24Catalog(db: Database, command: P24UploadCommand):
       String(existingTask.file_name) === command.fileName &&
       (String(existingTask.status) !== 'candidate_created' || existingRebuild === requestedRebuild);
     if (!sameInput)
-      throw new AppError('IDEMPOTENCY_CONFLICT', '幂等键已用于不同请求', 409);
+      throw new AppError('IDEMPOTENCY_CONFLICT', '这次提交已用于另一项不同的操作，请刷新页面后重新提交。', 409);
     if (String(existingTask.status) === 'failed') {
       const err = existingTask.error_json
         ? (typeof existingTask.error_json === 'string' ? JSON.parse(String(existingTask.error_json)) : existingTask.error_json)
@@ -509,7 +509,7 @@ export async function uploadLegacyCatalogWithTask(
       String(existing.file_sha256) !== fileSha ||
       String(existing.format) !== 'whitespace_txt_v1'
     )
-      throw new AppError('IDEMPOTENCY_CONFLICT', '幂等键已用于不同请求', 409);
+      throw new AppError('IDEMPOTENCY_CONFLICT', '这次提交已用于另一项不同的操作，请刷新页面后重新提交。', 409);
     if (String(existing.status) === 'failed') {
       const err = existing.error_json
         ? typeof existing.error_json === 'string'

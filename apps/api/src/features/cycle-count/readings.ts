@@ -15,7 +15,7 @@ import { aggregateLine, aggregateReadingLine, bucketLine, bucketReadingLine, get
 import { validateEstimatedWeight } from '../stocktake/weight-source.ts';
 
 const notMigrated = () =>
-  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
 
 interface ReadingCommand<T> {
   id: string;
@@ -51,7 +51,7 @@ export async function saveCycleReading(db: Database, command: ReadingCommand<unk
     ensureStatus(
       head.inventoryLayer === 'aggregate',
       'CYCLE_COUNT_LAYER_MISMATCH',
-      '该单是件重桶层循环盘点，请使用桶层录入',
+      '这张单按件重盘点，请逐项填写实盘件数。',
       422,
     );
     const row = await aggregateReadingLine(tx, id, input.ownerCode, input.productCode);
@@ -121,11 +121,16 @@ export async function saveCycleBucketReading(db: Database, command: ReadingComma
     ensureStatus(
       head.inventoryLayer === 'bucket',
       'CYCLE_COUNT_LAYER_MISMATCH',
-      '该单是聚合层循环盘点，请使用聚合层录入',
+      '这张单按包数和吨数盘点，请填写实盘包数和总吨数。',
       422,
     );
     const row = await bucketReadingLine(tx, id, input);
-    ensureStatus(row, 'CYCLE_COUNT_LINE_MISSING', '该桶不在本次抽盘范围中', 422);
+    ensureStatus(
+      row,
+      'CYCLE_COUNT_LINE_MISSING',
+      '这项件重明细不在本次抽盘范围内。请刷新盘点单，核对要录入的商品和单件重量。',
+      422,
+    );
     ensureStatus(Number(row.revision) === input.expectedRevision, 'STALE_READING', '该行已被修改，输入已保留；请刷新并核对后重试');
     const before = bucketLine(row);
     await tx.run(

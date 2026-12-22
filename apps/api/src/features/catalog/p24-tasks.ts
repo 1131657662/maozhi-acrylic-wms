@@ -124,7 +124,7 @@ export async function uploadTaskResult(db: Database, idOrKey: string, username: 
   const legacy = await db.get('SELECT result_json FROM idempotent_commands WHERE command_key=?', [
     `catalog.upload:${username}:${idOrKey}`,
   ]);
-  if (!legacy) throw new AppError('NOT_FOUND', '未找到上传结果，请使用原文件与原幂等键重试', 404);
+  if (!legacy) throw new AppError('NOT_FOUND', '未找到上传结果，请使用原文件重新上传并重试。', 404);
   // 旧成功幂等结果兼容（时间归一、重新水合当前版本）。
   const { persistedCatalogUploadResultSchema } = await import('./read.ts');
   const { projectUploadResult } = await import('./upload-projection.ts');

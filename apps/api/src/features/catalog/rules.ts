@@ -25,7 +25,7 @@ import { computeKeyMigrationPlan, migrateSafeGroupMappings } from './rule-key-mi
 
 export async function assertP24CatalogReady(db: Database): Promise<void> {
   if (!(await p24CatalogReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录 P24 迁移尚未完成，请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录还需完成升级，请联系系统维护人员处理后再试', 409);
 }
 
 function parseJson(value: unknown): unknown {

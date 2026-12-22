@@ -45,7 +45,7 @@ export async function previewMasterImport(
   const catalogKind = requiresMasterConfigMigration(kind);
   const configReady = await masterConfigReady(db);
   if (catalogKind && !configReady)
-    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P11 迁移（058），基础资料导入暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用基础资料导入功能，请联系管理员处理。', 409);
   const objectType = kind === 'products' ? 'product' : 'batch';
   const definitions = catalogKind ? { all: [], active: [] } : await importDefinitions(db, objectType);
   const productRequired = kind === 'batches' ? await requiredProductDefinitions(db) : [];

@@ -33,7 +33,7 @@ async function captureAggregate(db: Database, id: string, input: CreateStocktake
   // R1-F01：聚合快照按商品主档货主冻结实际货主，并先核对当前聚合库存（冲突/多主/无法唯一确定均阻断，零写入）；
   // 不再从库存行反推货主，也不再回退默认货主。
   const rows = await resolveAggregateSnapshotOwners(db, input.warehouseCode, codes);
-  ensure(rows.length > 0, 'EMPTY_STOCKTAKE', '所选仓库暂无 商品库存；可指定商品生成零库存快照');
+  ensure(rows.length > 0, 'EMPTY_STOCKTAKE', '所选仓库暂无可盘商品库存；可指定商品生成零库存盘点行');
   await db.run(
     `INSERT INTO stocktake_snapshots(stocktake_id,product_code,product_name,owner_code,packages,weight_tonnes)
     VALUES ${rows.map(() => '(?,?,?,?,?,?)').join(',')}`,
@@ -76,7 +76,11 @@ async function captureBuckets(db: Database, id: string, input: CreateStocktake) 
     [id],
   );
   if (!rows.length)
-    throw new AppError('EMPTY_BUCKET_STOCKTAKE', '所选范围暂无件重桶库存；桶层盘点只盘已有实桶', 422);
+    throw new AppError(
+      'EMPTY_BUCKET_STOCKTAKE',
+      '这里暂无按件重登记的库存。请核对仓库和商品，或改选按包数和吨数盘点。',
+      422,
+    );
   await db.run('UPDATE stocktakes SET snapshot_hash=?,line_count=? WHERE id=?', [
     hash(JSON.stringify(rows)),
     rows.length,
@@ -126,7 +130,7 @@ async function insertHeader(db: Database, input: CreateStocktake, actor: Actor) 
 export async function createStocktake(db: Database, input: CreateStocktake, key: string, actor: Actor) {
   const payload = createStocktakeSchema.parse(input);
   if (payload.inventoryLayer === 'bucket' && payload.mode === 'blind')
-    throw new AppError('STOCKTAKE_BUCKET_BLIND_UNSUPPORTED', '件重桶层盘点暂不支持盲盘', 422);
+    throw new AppError('STOCKTAKE_BUCKET_BLIND_UNSUPPORTED', '按件重盘点暂不支持盲盘，请选择明盘。', 422);
   // Preserve the pre-024 (and pre-047) idempotency fingerprint for default aggregate creates.
   const { mode, inventoryLayer, ...legacyPayload } = payload;
   const intent =
@@ -140,7 +144,7 @@ export async function createStocktake(db: Database, input: CreateStocktake, key:
     await assertNoActiveCycleCount(tx, payload.warehouseCode);
     await assertStocktakeCreateAllowed(tx, payload.warehouseCode, payload.inventoryLayer ?? 'aggregate');
     if (payload.inventoryLayer === 'bucket' && !(await stocktakeLayersReady(tx)))
-      throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用桶级盘点迁移（047），桶层盘点暂不可用', 409);
+      throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用按件重盘点功能，请联系管理员处理。', 409);
     if (payload.inventoryLayer === 'aggregate' && !(await stocktakeSnapshotOwnerReady(tx)))
       throw new AppError('SCHEMA_NOT_MIGRATED', STOCKTAKE_OWNER_SCHEMA_MESSAGE, 409);
     // G1 must run before the aggregate snapshot is frozen: an ambiguous cell cannot be counted by one owner.

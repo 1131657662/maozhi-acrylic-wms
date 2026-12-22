@@ -19,7 +19,7 @@ import { assertNoActiveCycleCount, assertNoWarehouseStocktake } from './guard.ts
 import { getCycleCount } from './read-model.ts';
 
 const notMigrated = () =>
-  new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+  new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
 
 async function validateProducts(db: Database, payload: CycleCountPayload): Promise<string[]> {
   const codes = [...new Set(payload.productCodes ?? [])];
@@ -76,7 +76,7 @@ async function captureAggregate(db: Database, id: string, payload: CycleCountPay
       )
     )?.n ?? 0,
   );
-  ensureStatus(total > 0, 'CYCLE_COUNT_SCOPE_EMPTY', '该仓库没有可盘的正余额聚合库存', 422);
+  ensureStatus(total > 0, 'CYCLE_COUNT_SCOPE_EMPTY', '该仓库按包、吨管理的库存没有可抽盘的余额。请核对仓库和盘点方式。', 422);
   const take = Math.max(1, Math.ceil((total * Number(payload.samplePercent)) / 100));
   ensureStatus(take <= CYCLE_COUNT_MAX_LINES, 'CYCLE_COUNT_SCOPE_INVALID', `抽盘行数超过上限 ${CYCLE_COUNT_MAX_LINES}`, 422);
   await db.run(
@@ -123,7 +123,7 @@ async function captureBuckets(db: Database, id: string, payload: CycleCountPaylo
       )
     )?.n ?? 0,
   );
-  ensureStatus(total > 0, 'CYCLE_COUNT_SCOPE_EMPTY', '该仓库没有可盘的正件数实桶', 422);
+  ensureStatus(total > 0, 'CYCLE_COUNT_SCOPE_EMPTY', '该仓库没有件数大于零的件重库存。请核对仓库和盘点方式。', 422);
   const take = Math.max(1, Math.ceil((total * Number(payload.samplePercent)) / 100));
   ensureStatus(take <= CYCLE_COUNT_MAX_LINES, 'CYCLE_COUNT_SCOPE_INVALID', `抽盘行数超过上限 ${CYCLE_COUNT_MAX_LINES}`, 422);
   await db.run(
@@ -259,7 +259,7 @@ export async function createCycleCount(db: Database, input: unknown, key: string
         number,
         businessDate,
         cycleType: payload.cycleType,
-        inventoryLayer: bucket ? '件重桶层' : '聚合层',
+        inventoryLayer: bucket ? '按件重盘点' : '按包数和吨数盘点',
         scopeKind: payload.scopeKind,
         scopeArea: payload.scopeArea,
         samplePercent: payload.samplePercent,

@@ -86,7 +86,7 @@ export async function createDiscovery(db: Database, command: Command) {
     if (replay) return replay;
     const take = await lockCounting(tx, command.id);
     if (String(take.inventory_layer) === 'bucket')
-      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '桶层盘点不支持盘盈发现行', 422);
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '按件重盘点暂不支持登记盘盈发现行', 422);
     const after = await insert(tx, command, input, String(take.warehouse_code));
     await changed(tx, command, action, null, after);
     await saveCommand(tx, action, command.key, payload, command.actor, after);
@@ -117,7 +117,7 @@ export async function updateDiscovery(db: Database, command: Command) {
     if (replay) return replay;
     const take = await lockCounting(tx, command.id);
     if (String(take.inventory_layer) === 'bucket')
-      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '桶层盘点不支持盘盈发现行', 422);
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '按件重盘点暂不支持登记盘盈发现行', 422);
     const after = await update(tx, command, input);
     await saveCommand(tx, action, command.key, payload, command.actor, after);
     return after;
@@ -134,7 +134,7 @@ export async function deleteDiscovery(db: Database, command: Command) {
     if (replay) return replay;
     const take = await lockCounting(tx, command.id);
     if (String(take.inventory_layer) === 'bucket')
-      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '桶层盘点不支持盘盈发现行', 422);
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '按件重盘点暂不支持登记盘盈发现行', 422);
     const before = await current(tx, command.id, command.lineId!);
     ensure(before.version === input.version, 'STALE_DISCOVERY', discoveryCopy.stale);
     await tx.run('DELETE FROM stocktake_discovery_lines WHERE stocktake_id=? AND id=?', [command.id, command.lineId!]);

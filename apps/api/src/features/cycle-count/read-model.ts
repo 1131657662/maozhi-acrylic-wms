@@ -93,7 +93,7 @@ export function cycleCountHeader(row: Row) {
 
 export async function getCycleCount(db: Database, id: string) {
   if (!(await p3_0eReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
   const row = await db.get(`${headerSelect()} WHERE t.id=?`, [id]);
   if (!row) throw new AppError('CYCLE_COUNT_NOT_FOUND', '循环盘点不存在', 404);
   return cycleCountHeader(row);
@@ -101,7 +101,7 @@ export async function getCycleCount(db: Database, id: string) {
 
 export async function listCycleCounts(db: Database, query: CycleCountQuery) {
   if (!(await p3_0eReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
   const where = ['1=1'],
     values: (string | number)[] = [];
   if (query.status) {
@@ -337,7 +337,7 @@ export async function cycleCountLineByKey(
     ensureStatus(
       key.batchId === undefined && key.grade === undefined && key.pieceWeightGrams === undefined,
       'CYCLE_COUNT_LAYER_MISMATCH',
-      '该单是聚合层循环盘点，按完整行身份查询不需要桶键',
+      '这张单按包数和吨数盘点，按完整行身份查询不需要填写批号、等级或单件重量。',
       422,
     );
     const row = await aggregateReadingLine(db, id, key.ownerCode, key.productCode);
@@ -347,7 +347,7 @@ export async function cycleCountLineByKey(
   ensureStatus(
     key.pieceWeightGrams !== undefined,
     'CYCLE_COUNT_LAYER_MISMATCH',
-    '该单是件重桶层循环盘点，请提供完整桶键',
+    '请在这张循环盘点单中选中要清点的商品，核对批号、等级和单件重量。',
     422,
   );
   const row = await bucketReadingLine(db, id, {
