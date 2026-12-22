@@ -137,6 +137,9 @@ test('WebB CSV 47 条：导出文案表按目标业务用语改写', () => {
     '请逐项现场核实。这份清单不显示实时状态，也不能证明已准备就绪。操作时仍须通过系统检查并确认。',
   );
   assert.ok(!/tab|URL/i.test(maintenanceCopy.advanced.footer), '高级页脚不再出现 tab 开发词');
+  // T160（W3 BackendA2 移交）：旧基线说明改为业务口径，不再说“库存行标志”。
+  assert.equal(restoreCopy.legacyLimited, '旧备份未记录库存行是否已删除及货主区分，这部分暂未核验。');
+  assert.ok(!JSON.stringify(restoreCopy).includes('库存行标志'));
   // T086
   assert.equal(
     accountCopy.pageDescription,
