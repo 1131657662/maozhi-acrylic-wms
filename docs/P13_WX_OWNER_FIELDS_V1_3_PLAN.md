@@ -1,0 +1,398 @@
+# 小程序货主字段全链路整合方案 v1.3
+
+## 1. 状态与结论
+
+产品为茂智云仓 · 腈纶仓储管理系统，简称茂智腈纶仓。
+
+本文按用户要求整理为可交开发审阅的完整方案候选。用户已明确要求小程序消费 Web 已有货主商品字段显示和搜索配置，并要求覆盖全部相关页面与全链路。本文不代表已授权启动产品实现，也不签实现通过、独立复审通过、整套新增范围已采纳或门 B 通过。产品实现、测试数据写入、服务启动、合并和推送均未进行。
+
+此前已复核的纸面基线为 `P13_WX_SPEC.md` §24.10、`P13_WX_ACCEPTANCE.md` §29.3 与 `DECISION_LOG.md` P13WX-57，提交为 `6c2f9511`。本轮 docs-only 候选新增 §24.11、§29.4 与 P13WX-58。P13WX-58 记录已明确的 owner effective 配置要求和 v1.3 建议范围，全部实现验收 OPEN。与既有 D1–D5 决策冲突时，正式 §24.11 说明优先口径。
+
+既有 v1.2 的核心技术路线、R1、字段模型、搜索方向和隔离边界已经齐备。需要补齐的是统一交付范围、剩余展示取舍、阶段依赖、命中说明、库存内部定位兼容和逐项验收归属。此前将纸面基线齐备概括为全部实施细节定稿，容易混淆两者，本文予以展开。
+
+用户进一步要求全面检查所有相关小程序页面，以及 Web 前后端、数据库、API 和配置必要性。本文据此把整批建议扩展为全链路方案，逐项说明需要改、复用和不改的原因。不能先以“Web 不改”或“某页面不改”过滤必要依赖。
+
+建议一次批准覆盖 Phase 1A、1B、2a、2b 与必要 Web 配置链修补的实施合同，按顺序完成工作包，最终整体交付。批准整个范围后，常规包间切换由队长核对证据后继续。用户也可以明确只批准部分工作包，交付报告须如实注明剩余范围。
+
+## 2. 只读核对与保护范围
+
+| 项目 | 编制时核对结果 |
+|---|---|
+| 产品代码基线 | P13 `11f76478` |
+| prototype | `codex/p13-wx-owner-fields`，编制起点 `6c2f9511`，编制前干净 |
+| root | `master@6c74d988`，干净，仅读 |
+| 主 P13 | `codex/P13-WX@11f76478`，仅既有 `apps/miniapp/project.config.json` 本地改动，保持不动 |
+| 迁移目录 | P13 分支最新 065，root 已有 068，本批不申请或使用迁移编号 |
+| 当前验收 | WX27 各实施验收项 OPEN，尚无本批代码、构建、模拟器、实体设备或生产通过结论 |
+| 决策依据 | D1–D5、P13WX-55 至 P13WX-57、`DOMAIN_RULES.md`、`DEVICE_ENDPOINT_SPEC.md` 与 §24.10 |
+
+所有产品实现只在经批准的 prototype 工作树执行。主 P13、暂停的 mine 工作树、root、`docs/references`、旧系统、4336 及原验收副本均不修改。当前文档编制预计提交数为 0，不自动创建团队或恢复 cancelled 任务。
+
+## 3. 全链路核对与最终结果
+
+### 3.1 配置到显示搜索的数据链
+
+Web 管理员定义字段 → 管理员配置货主的商品字段能力 → Web 业务表单录值 → 后端按对象和能力校验 → 业务事务保存实际值并维护索引 → 小程序只读 API 读取有效定义、当前值和货主有效能力 → 所有适用页面显示 → 搜索使用同一字段资格 → Web 配置变更后刷新端侧呈现。
+
+现有代码证据包括 `features/master-data/custom-fields/*`、`features/master-data/owner-capability/*`、Web `features/custom-fields/*`、商品/批次/货主和出入库表单、API `features/custom-fields/*`、`owner-capability/service.ts`、各对象写服务，以及迁移 036、037、038、055、056、060。以下结论均为源码和既有证据核对，本轮没有连库重测。
+
+| 层 | 现有能力与实际缺口 | 本稿建议 |
+|---|---|---|
+| 数据库定义 | 036 的定义按 object_type+field_key 全局唯一，支持七类对象，未有 owner 作用域 | 沿用，不新增全局定义表或 owner 列 |
+| 数据库值 | 037 已在七张对象表加入 custom_fields | 沿用实际值，不复制商品字段进单据行，不造历史字段值 |
+| 搜索派生数据 | 038 已有 typed 索引和按字段回填任务，业务服务同事务维护 | 复用，新增读查询，不改索引写算法 |
+| 货主配置 | 055/056 已有版本化商品能力，Web 可设可见、必填、可搜、可导出和顺序；P19 另有有效库存显示 `display.viewFields` | 复用配置入口。商品相关页面使用 effective visible/searchable/order。库存列表额外遵守 effective `display.viewFields`。必填继续由 Web 保存校验执行，导出规则不用于小程序只读显示 |
+| Web 字段配置 | 已有定义维护、启停、回填进度和重试 | 保留入口，修补定义保存后的关联缓存失效，不另造一套手机配置 |
+| Web 表单与详情 | 七类对象已有字段录值或显示能力，入库/出库头行分别有组件 | 复用，验证七对象完整往返、停用保留与 owner 商品字段限制 |
+| Web 定义读取 | `features/custom-fields/queries.ts` 的共享 hook 固定只取 page=1/pageSize=200 | 补按 total 的完整分页、取消和失败状态，防止配置超过一页时 Web 录入与小程序显示不一致 |
+| Web 查询缓存 | 管理列表 `customFieldDefs`、表单/详情 `customFieldValues`、索引状态和 owner capability effective 为不同 query key；定义 CRUD 只刷新部分 key | 定义 CRUD 刷新所有定义副本与相关 capability effective；回填 retry 另外刷新 index-status |
+| Web 商品 owner 搜索 | `master-data/read.ts` 仅有显式 owner 才检查 product capability | 混合 owner 或未选择 owner 的 `cf.*` 按每行 owner 安全收紧，不要求用户新增配置 |
+| Web 其他搜索 | 出入库、batch、owner 有既有显式字段筛选；stock 有 searchText 与商品属性查询。主商品关键词、batch/owner keyword 未统一扩展 CF，行级 list 过滤入口也有限 | 保持现有 Web 搜索入口；不宣称与 miniapp 搜索范围等同。跨 Web 增加通用字段关键词或行级筛选另立 Web UX/后端项目 |
+| API 渠道 | master 全组 Web 守卫，小程序不能直接读定义或货主配置 | 增 R1 与 miniapp 专属字段上下文，保留 master 守卫 |
+| API 投影 | 详情已有自身头行值，其他读模型缺自身或关联字段，目录映射和作业数据有各自身份 | 按页面矩阵补值、分组、有效字段顺序、库存显示字段和搜索资格，不靠小程序拼数据库关系 |
+| 小程序 | 共 15 个登记页面，包含列表、详情、当前趟、单行作业、查码、历史和账号 | 逐页及库存内部子视图列出适用字段和搜索，保留明确排除项 |
+
+### 3.2 是否新增配置或数据库迁移
+
+在已确认 D2=A+B 下，目标是全局定义和各记录实际值，商品字段允许货主收紧。现有 DB 和 Web 配置能表达，建议不新增配置开关、不新增表、不做迁移。通过新增读投影和端侧适用规则消费既有配置。
+
+若真实目标改成七类对象都按货主分别启用、隐藏、必填、搜索，或同一 key 在不同货主下有不同标签、类型、选项，则现有模型不能完整表达。那需要扩展 owner 配置契约与 Web 配置、后端值校验/有效定义/导入导出/索引回填；采用 owner 字段绑定表时还需 DB 迁移。版本化 JSON 扩展也需要同等全链路设计，不能声称零成本。本稿保留 D2=A+B，不擅自把该更大业务模型视为已经获批。
+
+### 3.3 用户最终获得的结果
+
+1. 发货详情和其他可达商品页面显示商品编码，例如 `002`、`003`，保留前导零。
+2. 详情和作业页按启用定义显示记录的头、行字段，包含正确的标签、单位、小数位和布尔值。
+3. 单据清单、出入库详情、当前趟和行作业上下文、库存及已映射查码结果获得其适用的商品、批次和货主关联字段，按对象分组展示。
+4. 单据清单、库存和发货列表的服务端搜索匹配各自范围内的启用、可搜、回填成功字段，并显示命中字段名称和值。全局关键词范围沿用 D3A docs → stock → outbound。已加载的单据详情行过滤与选件重候选过滤可在完整返回的当前文档/候选集合内匹配启用且 searchable 的字段，不读取集合之外的 JSON。作业条码输入保持条码语义。
+5. 未完成索引回填时给出业务中文提示。字段加载失败时基础单据和作业页仍可使用。
+6. Web 已有字段定义、表单、详情和多类显式字段搜索保持原有交互。本稿仅补齐 Web 超 200 个定义时的完整读取和定义修改后的缓存失效；修复商品跨货主 `cf.*` 筛选没有按每行 owner 权限收紧的缺口。Web 不新增字段模板，也不把字段值默认加到所有 Web 列表。
+
+“货主专属字段”在本批的准确含义是全局定义、记录实际值和商品字段按货主能力收紧。每货主独立字段模板、不同标签或类型继续属于 Phase 3，本文不纳入。
+
+## 4. 固定范围与页面矩阵
+
+本矩阵取代整合建议稿中的可选展示措辞。用户采纳本文后，实施者按本表执行，无需逐项再询问常规展示取舍。
+
+| 页面 | 商品编码 | 动态字段与落点 | 搜索范围 |
+|---|---|---|---|
+| 发货详情 `detail` | 行标题区常显有效编码 | 1B 为 outbound header/line 自身字段；2a 增 owner/product/batch 字段。表头在头卡数量开关前，行在展开区 | 单据内逐行搜索匹配非 UUID 商品编码、outbound_line、effective 可搜 product 与可搜 batch 值。表头/owner 字段不伪装成行字段。全局关键词搜索通过 docs 清单 |
+| 出库详情 `outbound-detail` | 品名、型号后 | 1B 为 outbound header/line 自身字段；2a 增 owner/product/batch 字段，行块在展开区末尾 | 单内逐行搜索匹配净化商品编码、outbound_line、effective 可搜 product 与可搜 batch 值。全局关键词搜索通过 docs 清单 |
+| 入库详情 `inbound-detail` | 同上 | 1B 为 inbound header/line 自身字段；2a 增 owner/product/batch 字段，保持逐件重量展示 | 单内逐行搜索匹配净化商品编码、inbound_line、effective 可搜 product 与可搜 batch 值。全局关键词搜索通过 docs 清单 |
+| 本趟记录 `review` | 原行分组标题内 | 1B 为 outbound header/line 自身字段；2a 增货主/product/batch 字段，不混入其他趟值 | 既有状态筛选保持，不新增任意关键词输入 |
+| 本行记录 `line-record` | 当前行上下文中 | 当前 outbound_line 自身、关联 product/batch/owner 字段，位于上下文卡规格后 | 原记录筛选、撤回、换包和恢复语义保持 |
+| 扫码 `scan` | 当前行上下文中 | 与当前行一致的自身及关联字段 | 输入仍按条码校验，不把自定义字段值当条码或自动归行 |
+| 手输 `manual` | 同上 | 同上 | 原条码输入、校验、提交和切单语义保持 |
+| 选件重 `bucket` | 当前行上下文显示 line/product/owner；候选桶行显示实际 candidate batch 字段，不把计划批次值套到通配候选 | 行上下文显示自身及关联字段；每个候选桶按 bucket-options 的实际 batchId 显示其批次字段 | 原标签、件重、批号、等级过滤保持；可附加匹配当前行 effective 可搜 product 字段和候选实际 batch 的启用可搜字段，只影响可见候选列表，不改变可选身份、件数或提交正文 |
+| 条码资料 `catalog` | 映射成功且有效编码时显示，外部编码独立保留 | 2a/2b 增加 mapped 且同 owner 商品及 owner 字段；目录没有可信 batch 身份时不编造批次 | 原条码查询保持，任意字段关键词检索通过库存/单据搜索入口 |
+| 单据清单 `docs` | 搜索命中行中单独显示 | 2a 卡片显示自身表头与 owner，命中行显示自身行及 product/batch 字段 | 2b 搜索头、行、product、batch、owner 字段，出入库各自对应 |
+| 库存 `stock` | 五处副标题净化，内部编码保留 | 2a 商品卡中的 product 字段同时满足 owner effective visible 与 `display.viewFields`；显示顺序沿用该货主有效显示方案。owner/batch 关联字段按真实身份分组，标签结果携带适用字段 | 2b 搜索 product 字段、可见可搜外部编码和既有固定字段。搜索资格按 owner visible && searchable。搜索可匹配的字段不因此自动出现在非搜索态商品卡 |
+| 发货列表 `outbound` | 列表无商品行，不新增商品行 | 1B 纳入常态 outbound_header 自身有值块；owner 关联值由 2a/2b 附加并标明对象 | 2b 仅搜索 outbound_header 自身字段和原固定字段。关联 owner 展示不扩展搜索范围 |
+| 作业历史 `history` | 维持既有回执 | 只读审计覆盖，按 D3/D5 保持本次不改，不将当前字段伪装成历史快照 | 保持，后续纳入须先确定历史值来源 |
+| 我的 `mine` | 账号和仓库概览 | 无单据或商品字段适用位置，既有批继续暂停 | 保持 |
+| 登录 `login` | 无商品上下文 | 无业务字段适用位置 | 保持 |
+
+### 4.1 展示取舍
+
+- 所有字段块仅在启用且有非空实际值时渲染。`false`、`0` 有效，停用、未定义、空白值不显示。
+- 库存纳入货主与批次分组字段。商品卡不重复显示货主字段，批次字段只出现在对应批次块，聚合层无批次时不生成批次块。
+- 同一货主和商品跨仓合并时，商品与货主字段按对象身份去重。批次值按真实批次身份保留，禁止取第一行的批次值代表整张商品卡。
+- 库存条码资料 sheet 复用独立 catalog 的映射字段投影和格式化，补有效商品编码与适用字段，避免同一码两个入口信息不一致。
+- 发货列表常态表头字段纳入本稿，位于订单原摘要后，仅有值渲染。它来自表头和货主，不能由不存在的列表商品行推断。商品字段仍通过进入详情查看。
+- 字段值采用多行自然换行，不截断。仅使用既有主题 token 和组件，不增加主题、字体、路由、页面或依赖。
+- 头、行、商品、批次、货主字段保持对象归属。同名标签可加“商品”“批次”“货主”等业务前缀，不直接展示 `objectType` 或 `fieldKey`。
+- 商品字段按当前 owner effective `sortOrder` 排序。API 只返回有可显示实际值的可见 fieldKey 顺序列表，且与相同响应中的 product 值键取交集。未配置 owner 使用全局排序；batch/owner/header/line 继续全局定义排序。不返回隐藏字段键。
+- 商品详情、单据行和作业上下文按 owner effective `visible` 与 `sortOrder`。库存列表商品字段另与 owner effective `display.viewFields` 取交集，显示次序按 viewFields，不将 `searchable` 自动等同于库存列可见。未配置 owner 按 owner capability 的默认有效配置处理。batch/owner/header/line 继续全局定义排序。不返回隐藏字段键。
+- 本次只同步 Web owner capability 中与商品字段显示/搜索直接对应的 `product.fields.visible/searchable/sortOrder` 和库存 `display.viewFields`。`product.search.resultFields` 属 Web 商品选择器结果摘要，`required` 属表单校验，`exportable` 属导出；当前 miniapp 没有对应 selector/form/export 呈现。本次也不映射 stock `shareFields`、`groupMode`、`stockBasis`、`imageSplit`。
+- Phase 1B 详情与作业页显示已有头/行自身字段；关联商品/批次/货主字段与 owner 顺序元数据由 Phase 2a context/读模型补齐。Phase 2a 完成后，页面表中对应块显示全部已定义且有值的适用对象字段。
+- `pages/outbound` 发货卡片常态表头/货主字段纳入，空值不渲染。表头搜索命中但自定义字段本身为空时，命中数组为空且不造假的 label/value 行。
+- 小程序的空值/停用显示遵循已确认的 D5，只显示当前启用且有非空实际值的字段。与 Web 字段详情的空值占位/停用历史展示存在端侧呈现差异。两端对商品字段的 owner effective visible、searchable 和 sortOrder，以及库存 `viewFields` 采用同一配置结果。
+
+### 4.2 固定搜索提示
+
+三张搜索页都把 `searchNotice.message` 放在搜索及已应用条件区下方、结果计数上方。搜索无结果时仍保留该提示，不弹 toast，不使用原始状态枚举拼文案。
+
+固定提示为“部分自定义字段尚未完成索引，暂未参与搜索”。界面仅显示这句业务中文，不默认列出管理状态。接口里的 `unindexedFields` 用于验证和后续解释，仍按货主有效范围裁剪。
+
+字段定义请求失败时详情基础内容保留，不展示技术诊断。分页超限或不完整时整类字段不渲染，诊断留在内存测试接口，不将部分定义渲染成完整结果。
+
+### 4.3 Web / 后端 / 数据库结论
+
+**数据库与写入链不需修改。** 036/037/038 已分别支持全局定义、七对象值存储及 typed 搜索索引。Web 的定义编辑、商品货主能力、七对象表单保存和 details 读值已存在。写入仍由既有 Web API 做事务校验和索引同步。本稿不引入新的 per-owner definition 表或 owner scope。
+
+**小程序 API 和契约需要修改。** 需要 R1、两个详情字段上下文接口、catalog lookup 关联字段、docs/stock 字段投影、outbound miniapp 专属搜索分支以及对应严格 contracts/OpenAPI。权限只扩大指定 read-only miniapp paths，master Web 守卫和所有写路由不动。
+
+**Web 前端需最小的定义链完整性修补。** 现有 `apps/web/src/features/custom-fields/queries.ts` 的共享业务 hook 对配置、商品编辑、货主设置、详情和导出面板固定读首 200 条。数据模型没有定义数硬上限，因此可能有超过 200 个合法字段。用 `total` 读取全部页，沿用 v1.2 的总上限 2000，超限/分页不完整时整类失败并显示可恢复错误，不能提交缺失必填字段的表单。
+
+定义 CRUD 当前至少有两组 React Query keys：`master-data/custom-fields/use-custom-fields.ts` 的 `customFieldKeys` 与 `features/custom-fields/queries.ts` 的 `customFieldDefinitionKeys`。定义创建、改名、改类型元数据、启停后，需统一失效配置表、表单/详情定义、owner capability effective、商品表及搜索相关查询。回填 retry/状态转移还需失效 index-status 和字段搜索依赖。使用共享的自定义字段失效 helper，避免逐个调用端点重复管理，不改变现有写权限和缓存结果口径。
+
+**Web 后端需修补一个 owner 搜索边界。** `features/master-data/read.ts` 在商品列表带 `cf.*` 但未指定货主时，`assertOwnerFiltersSearchable` 当前直接跳过 owner 检查。若某 owner 关闭了某字段，混合 owner 查询仍可能按该值筛出其商品。建议商品列表与同源商品导出按每行 owner 的有效 `visible && searchable` 收紧谓词，复用 §5.2 安全读取路径。多 owner 时逐 owner 资格过滤；不因无货主筛选而全局放宽，也不要求用户额外选一个 owner 才能搜索。新增同查询 A 可搜/B 关闭的列表与导出正负测试。Web 库存现有 owner capability 语义保持。
+
+**Web 的其他既有搜索与展示语义保持。** Web 入出库表头 `cf.*`、商品/批次/货主显式字段筛选、库存 `searchText/searchField` 已有入口。本稿不把 miniapp 搜索改为 Web 全站自由关键词，也不新增 Web 行级字段筛选 UI 或七对象列表字段列。Web 现有详情对启用空值显示占位、展示停用历史值的口径也保留，不套用 miniapp D5 展示规则。
+
+## 5. 技术架构与严格边界
+
+### 5.1 R1 定义端点
+
+新增 `GET /api/v1/miniapp/custom-fields`，复用 `miniappOnly`、`listCustomFields`、`customFieldListQuerySchema`、`customFieldPageSchema`。miniapp 的 admin 和 operator 可读，Web、PDA 拒绝，未登录按既有规则返回 401。不放宽 `/master*`，不新增写入或回填路径。
+
+wire 响应仍保留既有定义 schema。客户端白名单仅保留 `objectType`、`fieldKey`、`label`、`dataType`、`unit`、`decimalPlaces`、`options`、`sortOrder`、`active`。定义元数据不进入字段展示块或日志。页面原有单据 `id` 属业务定位数据，不纳入“定义 id 不外显”的全页禁键扫描。
+
+客户端定义读取按类型、total 驱动分页，单页 200，最多 2000，60 秒内存缓存，只缓存成功结果，在途按类型去重。非数或变化到无法验证完整性的 total、重复导致不足、短页不足、任一页失败或超限均返回该类空结果并记录诊断。参数与阈值使用命名常量。
+
+可选定义请求显式使用 `skipRelogin` 与 `skipAuthRedirect`。401 仍执行既有清会话，不触发本次可选请求的重登或跳转。其他业务请求 401 不变。定义缓存与在途结果按当前会话代际隔离，切换账号或环境后不能复用上一次会话结果，不将 token 存入诊断或缓存键日志。
+
+R1 的全局 label/type/options 内存缓存最长 60 秒，过期或手动刷新后重新获取。商品 owner effective visible/searchable/sortOrder 和库存 `viewFields` 每次对应 read API 请求计算并应用，不在不同账号间缓存。Web 保存配置后，小程序下一次详情/库存/列表 API 读取生效；definition metadata 的可见更新时间上限是缓存 TTL。
+
+### 5.2 读模型
+
+单据自身字段使用 `customFields`。关联字段使用可选 `customFieldsByObject`，键限 `product`、`batch`、`owner`。空对象、无关联对象或对应值全空时省略关联键。空自身字段返回空 map。商品 owner 排序用 `customFieldOrderByObject.product` 单独表达，不靠 JSON map 键顺序。
+
+关联使用已有 `product_id`、`batch_id`、`owner_code`。owner 对象索引身份是 `master_owners.code`，其余对象按既有索引表定义使用 id。仅有效行参与本批列表，历史缺关联按缺失处理，不伪造主数据、不搬迁历史单据。
+
+商品值在服务端按每条记录的货主能力裁剪。使用现有安全能力读取路径，显示检查 `visible`，搜索、命中和未回填提示检查 `visible && searchable`。本稿建议新增 `loadMiniappFieldPresentationContext(db, ownerCodes)` 作为只读 shared helper：它内部复用 `loadFieldPermissions` 等现有路径，并在安全就绪后一次取得各 owner 的有效商品字段顺序；缺表/无配置沿用默认；明确可识别配置缺失时按默认；未知 DB 错误不能包装成成功或放宽隐藏字段。按每个 owner 的定义优先序、有效 owner 顺序和全局定义顺序作稳定排序，最后用 fieldKey 去重。
+
+此 helper 必须避免为每行重复查询，也不能对同一 owner 先后重复调用 `effectiveOwnerCapability`。实施时可在 owner-field-access 的单次 owner 扫描中加性返回只读的 effective product order 与 stock `viewFields`，或新增同等批量 helper。数据库不含 P53 capability 结构时使用 schema-ready 检查后的 global defaults。表结构已就绪时，无 capability head 属有效未配置状态，使用 service 返回的 owner defaults。未知 owner/关联缺失不返回 product 字段。预期外数据库错误应向上抛出并让该只读请求失败，不能通过 defaults 回退扩大可见面。
+
+API 显示过滤通过 JSON `customFieldsByObject.product` 只返回有效且该 owner 可见的 actual value。`customFieldOrderByObject.product` 只列同一值 map 中真实返回的 key，无值/隐藏键不发送。库存响应是例外，`customFields` 只返回该 owner effective `display.viewFields` 与 visible 的有序交集，以匹配 Web 库存显示方案。`customFieldSearchKeysByObject` 只列当前 owner 可见且可搜的 key，供已加载详情/候选集合本地过滤。未配置 owner 使用 service 计算的默认有效顺序和库存显示方案。`required` 只作为 Web 表单保存校验规则，不在 miniapp 读显示/API 执行必填校验。
+
+`/outbound` 新搜索仅会话 channel 为 miniapp 时走 `features/outbound/miniapp-list.ts`。Web/PDA 的原查询、投影、计数、排序、分页和原始 schema 保持。表头命中从 `outbound_header` 索引解析，禁止搜索行或商品字段后伪装成表头命中。
+
+Web 端当前已拥有定义 CRUD、owner product capability、七对象保存/校验、部分详情展示及若干 `cf.*` / stock `searchText` 查询。全局写入路径已按定义校验、在同一业务事务保存对象 JSON 与 searchable 索引，本稿不改该路径。Web 仍缺共享定义 hook 的完整分页和跨 hook cache invalidation。另有商品主列表 `cf.*` 在 owner 未显式传入时绕过 per-owner searchable 检查的风险；本稿建议加 owner-aware per-row predicate，列表、计数和商品导出复用同一限定谓词。Web 搜索不扩展为新自由关键词，且不增加 outbound/inbound 行级 Web 筛选。由此 Web 只做支持正确性和货主边界所需的最小修补，不更改既有页面视觉、筛选入口、表格展示或字段模板。
+
+新 miniapp field-context API 如读到当前有效 owner 配置，应在同一只读 snapshot 中按 `owner_code` 返回每条记录所需的有效可见键顺序。没有自定义字段值时允许回空上下文。该 API 不返回 capability config、版本 id、owner code、不可见 fieldKey 或写入要求。它只供受限的 miniapp 页面使用，避免 Web/PDA 共享 schema 变化。
+
+### 5.3 命中说明补齐
+
+共享命中项保留 `objectType`、`fieldKey`、`label`、`valueText` 四项。稳定去重身份使用对象类型与字段键组合，字段键只用于内部定位。
+
+| 返回位置 | 类型范围 | 无命中时 |
+|---|---|---|
+| docs `items[].matchedHeaderFields` | 对应 inbound/outbound header 与 owner | 空数组 |
+| docs `matchedLines[].matchedFields` | 对应 line、product、batch | 空数组 |
+| outbound `items[].matchedHeaderFields` | 仅 outbound_header | 空数组 |
+| stock 行 `matchedFields` | 仅 product | 空数组 |
+
+docs 的表头命中项是对 v1.2 的加性补充，用于落实“命中展示标签和值”。表头命中但行无命中时，卡片显示 `matchedHeaderFields`，`matchedLines` 仍为空，不能制造命中行。固定字段命中不填自定义字段命中数组。
+
+`searchNotice` 保持 v1.2 结构，`code` 和固定 `message` 用字面量约束，`unindexedFields` 至少一项，项含对象类型、业务标签与 pending/queued/running/failed 状态。无未回填项时省略根字段。非空搜索才计算提示，不能用已命中结果页的货主集合代表搜索前的完整适用范围。
+
+### 5.4 商品编码净化与内部定位
+
+界面、可见副标题、用户关键词匹配和高亮一律排除 UUID 形态商品编码。真实编码保留前导零和原大小写，不用数值转换。业务编码、外部编码保持独立语义。
+
+库存选中商品后，现有页面使用 `ownerCode + productCode` 发起明细窄查询。`stock/index.js` 约 972–1053 行和 `miniappStockSnapshotQuerySchema` 明确把该参数用于身份定位。
+
+因此建议修正 v1.2 的“stock `productCode` 精确入参 UUID 一律无命中”要求。原始 `productCode` 作为内部定位参数继续精确可用，不外显、不高亮、不新增供用户输入的 UUID 搜索控件。用户可输入的 `keyword` 与 `product` 中的商品编码分支仍排除 UUID。内部定位不会绕过 owner、warehouse、库存有效性、商品字段可见性或已应用关键词条件。
+
+Phase 1A 不改 stock 页面 JS/WXML/WXSS，原始内部编码继续用于分组和定位。Phase 2a/2b 因字段渲染和搜索提示会修改这些页面文件，不能把 1A 的文件禁改约束延伸到整个批次。
+
+本项为待采纳建议。v1.2 的对应精确查询负向验收在采纳前保持历史效力，不能在实施中静默改掉断言。采纳后用“UUID 关键词不命中 + UUID 商品从列表进入详情成功 + 定位仍受货主范围约束”替代。
+
+## 6. 搜索实现规则
+
+### 6.1 范围与状态
+
+| 搜索入口 | 新增自定义字段范围 | 兼容约束 |
+|---|---|---|
+| docs 出库 | outbound_header、outbound_line、关联 product/batch/owner | 保留原单号、客户、合同、品名、型号、批号等匹配 |
+| docs 入库 | inbound_header、inbound_line、关联 product/batch/owner | 保留原单号、送货单、仓库、商品等匹配 |
+| stock legacy 与 snapshot | product | 外部编码仅此处按 owner 能力加入，batch/owner 字段可显示且本轮不参与关键词搜索 |
+| outbound miniapp | outbound_header | 保留 `search` 综合表头搜索与 `keyword` 单号前缀条件 |
+| detail、outbound-detail、inbound-detail 行内搜索 | 当前单据行自己的 inbound_line/outbound_line + 关联 product/batch | 非 UUID 商品编码；owner/header 级字段不作为单行命中条件 |
+| bucket 候选过滤 | 当前行 product + 各候选实际 bucket 的 batch | 只过滤已完整返回的候选集合；批次字段按真实 candidate batchId 对应 |
+
+docs、stock、outbound 的服务端全局关键词仅 active、searchable 且索引 job succeeded 的字段参与。无 job 视为 pending。停用、不可搜、未定义历史值不命中。服务端全局搜索只读 `custom_field_index`，不扫整个 JSON 作为宽匹配回退，不改变回填任务或索引写算法。
+
+详情与 bucket 的本地搜索范围是一个已完整返回、数量有界的单据/候选集。它们可直接在当前对象的已投影字段值上过滤，但只允许当前定义 active+searchable 且 owner effective visible+searchable 的键。字段数据缺失/加载失败时退化为既有固定字段搜索，不保留旧响应的字段值到新上下文。该局部过滤不访问原始 JSON，不查询集合之外的对象，不触发搜索索引回填，也不影响选桶/库存。
+
+### 6.2 SQL 与命中说明一致
+
+- 统一归一化关键词，保留一份未作 SQL 转义的 needle 给内存匹配器。
+- text/select 使用大小写归一后的包含匹配。SQL 为 `LOWER(value_text) LIKE ? ESCAPE '!'`，参数按 `!`、`%`、`_` 顺序转义后添加前后通配符。JS `includes` 使用原始 needle，不使用加了 SQL escape 字符的模式。
+- number、date、boolean 按 v1.2 的合法输入规则精确绑定，日期使用日历校验，布尔接受 true/false、1/0、是/否。
+- SQL 的 COUNT、页 id、行命中和命中 DTO 使用同一组定义、索引值和能力快照。匹配器不以格式化展示值代替 typed 索引值。
+- 命中项的展示值按记录实际值与当前定义格式化。索引列只用于判断命中，避免 DATE、DECIMAL 驱动返回形状直接传给 UI。回填与值不一致的合成夹具须显式标注，不据此声称正常数据通过。
+- 所有 EXISTS 子查询保留 object_type、field_key、object_id 条件，商品关联保留当前记录的 owner 身份，不能仅按字段键全局匹配。
+- docs facets 保持全局筛选选项。outbound `withFacets.counts` 保持排除当前 taskState 的既有计数规则，应用新的 miniapp 搜索条件。
+
+## 7. 快照、缓存与页面生命周期
+
+库存的 total、summary、complete、items、labelMatch 都在过滤后的同一 DB readSnapshot 内计算。聚合层和实桶层各自汇总，禁止相加。任一层超限时仍按现有合同清空所有 items，不能返回截断数据。
+
+保留现有 snapshotVersion 算法及规范输入 `complete`、`limits`、`aggregate`、`buckets`、`labelMatch`。新增的行字段与 matchedFields 位于这些对象内，参与哈希。根级 `asOf`、`snapshotVersion`、`searchNotice` 不进入该哈希。禁止把 SQL COUNT 前的整份数据与筛选后的行混合计算版本。
+
+`utils/stock-snapshot.js` 与 `utils/stock-view.js` 的完整性、同集合及本地 scope 检查纳入测试。若现有检查只认固定列，会误删自定义字段命中的结果，须改为验证请求身份与服务端 matchedFields 的一致性，禁止用固定列本地过滤替代服务端搜索。
+
+已有 gate 的页面沿用主 ticket。四作业页新增独立字段 token、context 身份检查与 onUnload 失效。token 在主数据刷新开始、切单开始、上下文变化和离页时失效。回调只更新字段视图，不覆盖提交中状态、扫码文本、选桶结果、进度或当前冻结身份。
+
+定义缓存命中也必须走生命周期检查。异步缓存回调与新上下文交错、离页后主请求才完成、先前登录请求延迟返回均纳入定向竞态测试。
+
+### 7.1 新增 API 端点与投影契约
+
+| Method/path | Channel | 用途及响应 |
+|---|---|---|
+| `GET /api/v1/miniapp/custom-fields` | miniapp only | 全局启用定义分页。仍按 v1.2 schema 返回，客户端白名单归一化 |
+| `GET /api/v1/miniapp/docs/outbound/:id/fields` | miniapp only | 单一出库单头、当前有效行以及关联 owner/product/batch 的已裁剪值；按 lineId 返回行映射和排序 |
+| `GET /api/v1/miniapp/docs/inbound/:id/fields` | miniapp only | 同结构的入库单字段上下文 |
+| `GET /api/v1/outbound/:id/bucket-options` | 当前三端共享路径；miniapp channel 分支使用专用 response | 候选实桶附加当前候选真实 batch 与 product/owner 字段及本地过滤 key；Web/PDA 保持原 response 和选择语义 |
+| `GET /api/v1/miniapp/catalog-lookup` | miniapp only，扩既有 query | mapped 且同 owner 的 product 与 owner 字段。无 batch id 时不返回 batch |
+| 既有 `GET /api/v1/miniapp/docs/outbound|inbound` | miniapp only | 加列表 header/owner 值、命中行 line/product/batch 值与两类命中 DTO |
+| 既有 `GET /api/v1/miniapp/stock` / `snapshot` | miniapp only | 两层商品值按 per-owner `display.viewFields` 裁剪、对象分组字段、命中 DTO、searchNotice |
+| 既有 `GET /api/v1/outbound` | 现有 Web/PDA/miniapp 登录 | controller 仅 miniapp 分支扩展合同；Web/PDA 保持原响应 |
+
+新增字段上下文响应示意如下。它只含当下有值且有效可见的字段，不复制原始 JSON，不返回 capability 版本、内部字段 id、货主编码、token 或写权限。
+
+```json
+{
+  "documentId": "业务单据标识",
+  "asOf": "2026-12-22T00:00:00.000Z",
+  "header": { "customFields": {}, "customFieldsByObject": { "owner": { "trade_name": "客户货主名称" } } },
+  "lines": [{
+    "lineId": "当前单据已有行标识",
+    "customFields": {},
+    "customFieldsByObject": { "product": { "color": "本白" }, "batch": { "grade_note": "A 级" } },
+    "customFieldOrderByObject": { "product": ["color"] },
+    "customFieldSearchKeysByObject": { "outbound_line": ["urgent"], "product": ["color"], "batch": ["grade_note"] }
+  }]
+}
+```
+
+`customFieldSearchKeysByObject` 的 key 与值均为内部机器数据，不得绑定到可见文案。回包只列可见、可搜且当前对象有值的键。对单据详情/候选桶等完整已加载集合的本地过滤，该 key 列表是本次搜索白名单，不依赖 `custom_field_index` 回填。docs/stock/outbound 的服务器关键词搜索仍严格要求回填 succeeded，并按 `searchNotice` 提示未参与字段。
+
+客户端将 header/line map 分别与当前页面已校验的同单数据合并。未找到一致 documentId 或 lineId 的行不显示。`customFieldSearchKeysByObject` 按对象类型区分，不能把同名 key 的值放到另一个对象 haystack。端侧字段值只做只读格式化，不进入作业正文、实发量、条码归行、库存计算或写入请求。
+
+API/OpenAPI 测试须验证 admin/operator、Web/PDA、未认证、陌生 id、错误方法、定义过滤、owner capability 裁剪和 strict response schemas。两个字段上下文路由与 catalog lookup 均在 miniapp namespace 中登记，既有 `/outbound/:id`、`/inbound/:id`、`/work-list` 共用响应不增字段。
+
+`bucket-options` 当前对 Web、PDA、小程序共用。实现时按 session channel 让 miniapp 使用加性专用 schema 与 read projection，原 Web/PDA response 逐字段保持。候选桶 `batchId` 是真实库存桶身份，必须以实际 batchId 读取 batch fields；计划行的 batchId 为空或通配时不得将某个批次字段复制到全部候选。候选字段只进显示和本地搜索，不改 bucket key、selectable、availablePieces、submit payload 或服务端扣减语义。对 `/outbound` 与 bucket-options 的 OpenAPI 同路径渠道差异，现有 generator 每个 method/path 只留最后一个 operation，需要修改 generator 或使用明确的 union response schema，使文档覆盖所有渠道结果并用 contract test 固定；仅添加重复 operation 会被覆盖。
+
+## 8. 文件级实施合同
+
+### 8.1 Phase 1A
+
+新增 `apps/miniapp/utils/product-code.js`、`tests/product-code.test.cjs` 与 `tests/owner-fields-pages.test.cjs`。
+
+修改 `utils/present.js`、`docs-view.js`、`ops-present.js`、`review-view.js`、`stock-view.js`。修改 detail、outbound-detail、inbound-detail、review、line-record、scan、manual、bucket 的 WXML/WXSS，docs/catalog 的 WXML。stock 页面文件不改。
+
+展示投影白名单保留所有既有数量、行状态、展开和导航必需字段，只移除展示对象中的原始编码透传。`goodsCodeText` 独立显示，`businessCodeOf` 与既有业务编码排序不改。详情本地搜索的编码项用净化值。
+
+### 8.2 Phase 1B
+
+后端修改 `features/miniapp/read-router.ts`、`openapi.ts`，新增 `apps/api/tests/miniapp-custom-fields.test.ts` 和 `custom-field-format-parity.test.ts`。生成 OpenAPI 两份文档。
+
+小程序新增 `utils/custom-definitions.js`、`custom-display.js` 与对应单测。修改 `utils/api.js` 和九个接入页面的 JS、WXML、WXSS（detail、outbound-detail、inbound-detail、review、line-record、scan、manual、bucket、outbound）。catalog、docs、stock 在 Phase 1A 与 2a/2b 各自修改。为会话代际隔离允许在 `utils/session.js` 增加缓存失效通知或只读会话代际接口，禁止改变原有认证语义。新增 `utils/owner-fields-copy.js` 与 `utils/owner-fields-constants.js` 集中放本批文案和阈值。
+
+### 8.3 Phase 2a/2b
+
+后端修改 `features/miniapp/docs.ts`、`stock.ts`、`read-router.ts`、`openapi.ts`、`outbound/controller.ts`、`features/shipments/controller.ts`、`features/shipments/bucket-options.ts` 与 `features/catalog/query.ts`。新增 `features/miniapp/custom-field-projection.ts`、`custom-field-search.ts`、`features/outbound/miniapp-list.ts`、miniapp bucket-option read projection 和 miniapp-only detail field-context read helper。读投影、搜索、渠道隔离和详情关联分别负责，避免复制旧业务写逻辑。
+
+契约修改 `packages/contracts/src/miniapp.ts` 和 `packages/contracts/src/outbound-buckets.ts` 的小程序专用 bucket-options schema，必要时仅为导出修改 `index.ts`。原 Web/PDA `listSchema`、`outboundBucketOptionsSchema` 和详情 schema 不改变。miniapp `/outbound` 与 bucket-options 使用 channel-specific 加性响应。更新 `apps/api/src/openapi.ts`、`features/shipments/openapi.ts` 与 `tests/openapi-schemas.test.ts`，让 generator 对同 method/path 渠道 variants 输出可校验的 union response。当前 generator 对同 method/path 后写 operation 会覆盖前一个，实施者需要修正生成方式并以生成物测试固定结果，不能靠重复声明两条 operation。
+
+小程序修改 detail、outbound-detail、inbound-detail、review、line-record、scan、manual、bucket、outbound、docs、stock、catalog 页面 JS/WXML/WXSS 及 `utils/docs-view.js`、`stock-view.js`、`stock-snapshot.js`、`bucket-view.js`、`custom-definitions.js`、`custom-display.js`。三个详情页的本地行过滤新增启用 searchable 字段与关联 product/batch 的当前行匹配。bucket 的候选过滤新增当前 product effective searchable 字段和实际候选 bucket batch searchable 字段匹配。review 继续只使用现有状态筛选。scan/manual 条码输入和 catalog 精确条码查询保持各自语义。`docs-display.js`、`docs-subviews-display.js`、`stock-display.js` 保持既有纯数量显示职责，新增字段由外层投影保留，不为加字段改写数量格式化。
+
+新增 API 定向测试覆盖 R1、detail field-context、bucket-options channel projection、catalog、docs projection/search、stock projection/search、outbound search、owner mixed-scope 和 channel isolation。新增 miniapp 字段分组、详情本地搜索、候选桶本地搜索/实际 batch 关联、页面命中、过期 context、保留库存定位定向用例。修改已有测试时保留语义覆盖，更新实际改动文件和 WXML 片段的 hash，新增断言独立证明增量。
+
+### 8.4 Web 正确性补丁
+
+- 修改 `apps/web/src/features/custom-fields/queries.ts`，将表单、详情、owner 配置和导出使用的 definitions hook 改为 total 驱动分页，pageSize=200，最多 2000。缺 total、重复后不足、短页不完整、超限、失败都整类失败，不交付部分 definitions。使用共享常量，避免各页面硬编码上限。
+- 修改 `apps/web/src/features/master-data/custom-fields/use-custom-fields.ts`、`features/custom-fields/queries.ts` 及 `features/master-data/invalidation.ts`。创建、改名、更新、启停后刷新管理列表和跨对象 definitions/owner effective cache；回填重试刷新 index-status。缓存失效覆盖在开的表单和 owner capability drawer。
+- 修改 `apps/api/src/features/master-data/read.ts`、`owner-fields.ts`、`export-catalog.ts`。商品列表与商品导出显式限定 `cf.*` 时，即使未选 owner，也按每行 owner effective `visible && searchable` 收紧。混合 owner 需按每个 owner 生成分组谓词，让 COUNT、分页、导出和 item 使用同一条件，禁止当前页后置过滤。能力表缺失复用 v1.2 安全回退，显式 owner 行为保持。
+- Web 单测覆盖分页、缓存刷新、混合 owner A 开放/B 关闭的 product `cf.*` 筛选和导出。现有 Web 字段维护、owner 配置和页面 E2E 做定向兼容回归。
+- 不扩展 Web 自由关键词、不增加出入库行级筛选、不增加所有列表的字段列，不改变既有表单/详情文案、停用历史与空值占位口径。不新增 DB schema 或 Web 角色权限。
+
+### 8.5 其他固定不改项
+
+`apps/pda`、数据库迁移、custom-fields 写入及回填实现、master 渠道守卫、库存写入和审计写链、角色权限模型、路由/tabBar、项目配置、主题、依赖、mine/history 均不改。除 §8.4 指明的 Web 定义一致性与商品 owner 搜索收紧外，Web 不做其它改造。`/stock/buckets` 与按货主独立字段模板不纳入。`/outbound/:id/bucket-options` 保持原实际候选和写入语义，仅 miniapp response 增加已校验的显示字段。允许 catalog lookup 只读响应增量投影；不增加 catalog 字段关键词搜索。
+
+## 9. 工作包、组织与预计提交
+
+| 工作包 | 完成条件 | 后续依赖 | 预计产品或测试提交 |
+|---|---|---|---|
+| 1A 编码与净化 | 有效编码全落点、UUID 可见文案净化、旧交互回归 | 无后端前置 | 1 |
+| 1B R1 与已有字段 | 鉴权矩阵、定义完整读取、八个原详情/作业页面及 outbound 常态表头动态显示、降级和生命周期 | 1A 投影 | 2 |
+| 2a 全面只读字段投影 | detail contexts、docs、stock、mapped catalog、outbound list 表头；能力裁剪、关联分组、排序元数据与快照 | R1、1B helper | 3 |
+| 2b 搜索 | docs → stock → outbound，命中说明和提示全部落点 | 2a | 3 |
+| W1 Web 配置/查询一致性 | 定义分页/缓存刷新及混合 owner product 搜索/导出安全收紧 | 可并行只读分析，代码按单独归属合入整批 | 2 |
+| 独立验证与收口 | 问题修复、隔离运行、证据、独立复核、整批验收 | 1A+1B+2a+2b+W1 | 修复按发现单独提交 |
+
+预计 11 个实现提交，修复和收口 docs 另记，不承诺为了凑数合并或拆分。粗估合计 12–18 人日，包含全端代码、定向验证和独立复核，不包含真机、平台登录材料或生产验收等待。估算无现成性能及 DevTools 运行证据支持，实施时按实际记录。
+
+本轮不建团队、不复用旧 t3。用户采纳并授权实现后，新建该批团队，合同逐成员显式声明档位。队长 high，仅计划、核对、派发和汇总。后端与小程序实现成员各 high，独立 verifier、reviewer/designer 各 high，registrar low。角色可以分时占位，最多四个活动成员，同一时间仅一个重负载验证进程。成员工作树与文件归属由开工合同写明，禁止同时修改共享文件。
+
+整批获批后，工作包间由队长核对定向证据继续，不因正常阶段切换反复要求批准。新增 DB 迁移、新库、Web 行为改变、业务冲突、库存正确性风险、保护对象操作或已确认测试预算例外仍按项目规则处理。
+
+## 10. 验证与隔离运行
+
+### 10.1 实现过程验证
+
+实现者按显式文件清单先定向用例，再跑 `npm run check:preflight`。每包定向覆盖其改动，不跑完整 test/E2E 调试。整批 L2 跑 build、定向 API/miniapp/Web 测试和受影响 E2E。
+
+impact 先用 `npm run test:e2e:impact -- --base=origin/master --dry-run` 审核路径映射。未知路径仍 fail closed，新增 spec 或目录同步 impact-map。v1.3 正式实施合同必须先更新 impact-map，把 miniapp contracts 路径映射到本方案受影响的现有 E2E 集，并审查映射覆盖。若治理仍将路径展开为 all，L2 不得直接跑全量 E2E，也不得私自绕过 impact-map；需在本批正式合同/TEAM_TEST_GOVERNANCE 中记明被批准的显式 spec 清单与原因。主套件、目录套件与最后 L3 分开记录，定向结果不能写成完整 E2E。
+
+本批 Web 兼容回归候选为 `custom-fields.spec.ts`、`custom-field-values.spec.ts`、`custom-field-search.spec.ts`、`p24-stock-search.spec.ts`、`product-code-hidden.spec.ts`、`outbound-list.spec.ts`、`outbound-detail.spec.ts`、`inbound-detail.spec.ts`。最终清单按 impact-map dry-run、具体 diff 和正式合同定稿。均使用现有夹具与治理参数，不为截图改测试数据来源。
+
+现有 API 回归至少覆盖 `miniapp.test.ts`、`custom-fields.test.ts`、`account-role-matrix.test.ts`、`p13-wx-backend.test.ts`、`p13-wx-s2-readmodel.test.ts`、`p13-wx-r5-list.test.ts` 与 `openapi-schemas.test.ts`。新增专项覆盖 miniapp field context、catalog、related fields、搜索三入口、Web 混合 owner 商品筛选/导出与 contracts/OpenAPI。
+
+miniapp 回归覆盖 present、r5/r6、docs 及其子视图、stock、stock-snapshot、catalog、outbound、ops、结构、导航、恢复、PA/NAV；以开工合同列出的实际文件名执行，新增和旧 hash 更新均需独立评审。Web 定向测试需覆盖定义分页、缓存失效、owner capability 配置刷新、混合货主 product `cf.*` 过滤和导出。
+
+### 10.2 运行态隔离
+
+- API 仅监听 `127.0.0.1:4391`，独立 launcher 使用 `createTestDatabase()` 与分支现有 migrateUp。仅创建本次随机 `maozhi_test_<24hex>` 库，不运行全局临时库 sweep，不写共享 E2E 数据库指针。
+- 启动准备、运行验证和清理分段记账。state 文件尽早记录库名和进程身份，记录端口、OS 进程 startTime、HEAD、基线健康状态及隔离目录，避免 seed 或监听失败后丢失清理目标。
+- 复制原验收副本到独立证据目录，仅修改新副本 develop API base。将授权运行时文件按清单同步到副本，原验收目录和用户项目配置保持不动。
+- DevTools 原有可用自动化能力优先复用。无法安全打开隔离副本时只完成可独立进行的 API/单测，明确留下模拟器未验收项，不伪造整体通过。
+- 合成数据使用正常 API 或临时库夹具。覆盖两个以上货主、全部字段类型、停用、空值、零、false、回填状态、UUID 编码、真实形态编码、缺关联和 owner 缺配置，全部标 `SYNTHETIC`。受控状态注入标 `INJECTED`。
+- 390×844 和 320×568 验证适用页面的有值、空值、失败、慢响应、搜索命中和无命中。记录截图、状态、网络和 console，模拟器通过不等于实体设备或生产验收。
+- 验证 GET 前后核对定义、对象值、索引、库存及审计无业务写入。登录、夹具准备、原有作业操作与新只读请求分开统计，不能要求含写入拒绝负测的整段日志“没有任何非 GET”。
+- 清理用 `dispose()`，只处理记录且核对过的精确库名和 PID，关闭本进程 HTTP。清理失败保留 state 与证据，不盲杀其他 node 进程，不删并发测试库。4336 健康、PID 和 startTime 前后一致。
+
+### 10.3 L3、合并与发布
+
+本方案内部工作包完成和门 B 复核记录按 L2/定向测试。完整 `npm run test` 与完整 `npm run test:e2e` 主/目录在经用户授权的最终候选 SHA 各跑一次，作为最终 L3 候选证据；不用于日常调试。完整 L3 是合并硬门禁，不能省略或用本批 L2 替代。执行后的合并、推送、发布仍另需用户批准。
+
+合并前先将实际收口文档纳入候选 SHA，按当前 P13/团队治理冻结与运行。全量失败冻结证据、归因、隔离和修复新 SHA，不以同 SHA 反复全量碰绿。L3、flaky 状态、用户合并批准分别记录。
+
+## 11. 整批验收矩阵
+
+本表定义整体完成条件。v1.2 的 139 项仍保留追溯，采用本文时由合同将受影响项明确映射到本表，不把计数或纸面审查当作功能通过。
+
+| ID | 必须达到的结果 | 主要证据 |
+|---|---|---|
+| V13-01 | 所有范围内页面有效编码显示正确，前导零保留，UUID 不出现在可见编码文案 | 纯函数、页面投影、两视口 |
+| V13-02 | R1 鉴权、只读、分页、非法参数和 master 原门禁全覆盖 | API 正负矩阵、OpenAPI、前后数据对照 |
+| V13-03 | 八个原详情/作业页及 outbound 表头块显示启用有值字段，false/0、类型、单位、排序和长文一致 | 同输入表格式化 parity、页面用例 |
+| V13-04 | 生命周期和会话代际阻断过期字段结果，原作业、输入、恢复和切单不变 | 离页、切单、刷新、换账号竞态 |
+| V13-05 | detail field-context、实际 bucket-options、docs、stock、catalog 返回并显示正确对象字段，不混同名 key、不伪造缺关联、不把计划批次值当实际候选批次 | 关联夹具、页面映射、分组和重复仓库测试 |
+| V13-06 | product 字段显示/搜索按记录 owner effective visible/searchable/sortOrder；stock product 列再按 effective display.viewFields。A/B 货主差异不泄漏；未知 owner/缺关联不返回 product fields；预期外 DB 错误不按 defaults 放宽 | A/B 货主四组合、不同 sortOrder/viewFields、合法无配置 owner、未知 owner、缺表旧库和错误注入 |
+| V13-07 | docs 表头命中说明可见且 matchedLines 为空，真实行命中含标签和值 | API、卡片 UI、零假行断言 |
+| V13-08 | stock 自定义字段和外部编码搜索可用，UUID 关键词排除，内部 UUID 商品可进入库存详情 | 同数据列表→详情、错 owner、特殊字符 |
+| V13-09 | outbound 仅表头新搜索可用，Web/PDA 请求保持原行为及返回字段 | 三渠道同数据正负测试 |
+| V13-10 | 未回填提示在三页固定位置可见，无隐藏字段泄漏，无 JSON 宽匹配 | job 状态矩阵、无结果提示 |
+| V13-11 | COUNT、分页、摘要、两层库存、labelMatch、complete 和版本同口径 | 跨页、超限、同快照、独立哈希复算 |
+| V13-12 | docs facets 与基线一致，outbound 计数应用新搜索且保留 taskState 语义 | 有无搜索、无命中、分页回归 |
+| V13-13 | SQL 参数绑定正确，JS 用未转义 needle，typed 值与展示值匹配 | `! % _`、中文、大小写、数字/日期/布尔 |
+| V13-14 | 0 定义旧库与可选请求失败不损害基础展示，分页不完整不显示部分定义 | 空库、401/403/404/5xx/超时、总数边界 |
+| V13-15 | 数量、库存写链、角色、PDA、导航、PA/NAV、保护文件及 Web 除 W1 外行为保持 | 定向回归、L0、build、diff、独立审查 |
+| V13-16 | 隔离流程无串库、无 4336 重启、无原副本污染，证据正确标注 | state、日志、哈希、前后对照、清理结果 |
+| V13-17 | Web definitions hook 完整读取至 2000 条；CRUD 后 definitions/capability cache 刷新，回填后 index-status 更新 | 分页边界、缓存失效、配置页及表单定向测试 |
+| V13-18 | Web 商品 `cf.*` 混合 owner 搜索/导出按每行 effective visible&&searchable 同一谓词收紧 | 两货主 A 开/B 关的列表、COUNT、导出正负测试 |
+| V13-19 | miniapp field-context 与 catalog 只返回正确 document/line/mapped product 的关联字段 | route/auth/schema、错 id、切单、未映射/跨 owner 测试 |
+| V13-20 | detail/outbound-detail/inbound-detail 本地行搜索与 bucket 完整候选过滤可匹配适用 searchable 字段。local 搜索不影响行身份、实际批次、可选数量或写入正文 | 本地过滤正负用例、候选实际 batchId、现有作业请求体深比较 |
+| V13-21 | miniapp `/outbound` 与 `/outbound/:id/bucket-options` 增量 DTO 在 OpenAPI union/channel contract 中可见，Web/PDA response 与原渠道合同保持 | OpenAPI 生成快照、三渠道同查询 schema 与 payload 对照 |
+
+门 B 要求上述适用项有真实证据、独立 verifier 与 reviewer/designer 结论、未关闭问题和未做项清单，用户采用另记。若缺模拟器或性能证据，交付明确标为部分验证，不写整体通过。
+
+## 12. 与 v1.2 的取舍及用户一次决策范围
+
+| 项目 | 本文建议 | 是否已获用户采纳 |
+|---|---|---|
+| 整体范围 | 一份合同覆盖 1A+1B+2a+2b 与 W1 Web 完整性/owner 搜索安全补丁，按依赖顺序整体交付 | 本文建议，待用户采纳 |
+| 页面展示 | 所有适用 miniapp 页面按矩阵覆盖；库存商品字段服从 `viewFields`，owner/batch 按关联对象展示；mapped catalog fields；outbound header 常态值；候选桶批次按实际 bucketId 显示 | 本文建议，待用户采纳 |
+| 搜索范围 | 服务端 docs → stock → outbound；详情行内搜索与 bucket 候选过滤纳入完整已加载集合的本地 active/searchable 搜索 | 本文建议，需更新 §24/§29 |
+| API 补充 | miniapp field-context 两端点、miniapp bucket-options 分支、catalog 关联值、docs header 命中 DTO、owner effective 商品顺序与库存 viewFields 元数据 | 本文建议，需更新 §24/§29/contracts/OpenAPI |
+| Web 改动 | definitions 分页/cache invalidation；商品混合 owner `cf.*` 搜索和导出 per-row capability 收紧 | 本文建议，不重设计 Web UI |
+| UUID 内部定位 | 保留 stock productCode 身份窄查询，用户关键词中的编码匹配继续排除 UUID | 本文建议，需替代 v1.2 精确查询负测 |
+| 数据库与配置 | 复用 036/037/038/055/056；无迁移、无新 owner 模板设置 | 按 D2=A+B，不增加配置决定 |
+| 阶段授权 | 用户可一次授权整套范围，内部工作包按定向证据继续 | 本文建议，仍须满足 §24.10 门 A |
+
+本文提供可直接审阅并交接开发的完整建议版本。正式实施仍须按 §24.11 与项目 AGENTS.md 完成授权范围、只读开工核对、实施理解/合同和相应确认。本轮只整理 docs，没有创建代码任务或启动产品实现。
+
