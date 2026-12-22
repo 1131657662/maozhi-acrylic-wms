@@ -60,10 +60,18 @@ export async function dragResize(page: Page, key: string, delta: number) {
     await page.mouse.move(x + (delta * step) / RESIZE_SAMPLE.steps, y);
     await page.waitForTimeout(RESIZE_SAMPLE.stepMs);
   }
-  expect(await handle.evaluate((node) => node.closest('th')!.getBoundingClientRect().width)).toBe(before + delta);
+  // R2-T8-F03 方案 A：拖动中只预览参考线/表头目标宽度框，实际表头与表体保持原宽，不提前重排；
+  expect(await handle.evaluate((node) => node.closest('th')!.getBoundingClientRect().width)).toBe(before);
   await expect(handle).toHaveAttribute('aria-valuenow', String(before));
+  const band = page.getByTestId('resize-preview-band');
+  const guide = page.getByTestId('resize-preview-guide');
+  await expect(band).toBeVisible();
+  await expect(guide).toBeVisible();
+  expect(Math.round((await band.boundingBox())!.width)).toBe(before + delta);
   await markResize(page, 'up');
   await page.mouse.up();
+  await expect(band).toHaveCount(0);
+  await expect(guide).toHaveCount(0);
   await markResize(page, 'end');
   await expect(handle).toHaveAttribute('aria-valuenow', String(before + delta));
   return before + delta;

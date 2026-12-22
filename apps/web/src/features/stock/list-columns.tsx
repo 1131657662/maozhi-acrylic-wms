@@ -300,8 +300,10 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',
-      width: 80,
+      // F23/R2-T8-F01：库龄列需完整显示「不可归龄」状态与吨数，不靠省略号/Tooltip 兜底；较长的吨数在列内换行。
+      width: 168,
       hideInTable: !show.has('aging'),
+      ellipsis: false,
       render: (_, row) =>
         splitRow ? (
           <span data-testid="stock-aging-split" style={{ color: 'inherit' }}>

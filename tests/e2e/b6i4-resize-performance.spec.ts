@@ -28,6 +28,8 @@ for (const kind of ['inbound', 'outbound'] as const) {
     test.setTimeout(90000);
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto(kind === 'inbound' ? '/inbound?keyword=WL-RK-' : '/?keyword=WL-CK-');
+    // 仅容忍 Umi dev 冷启动首次 Bundling 的数据到达等待；10 次拖拽/保存的 50ms 长任务阈值与覆盖不变。
+    await page.getByTestId(`${kind}-list`).locator('tbody tr[data-row-key]').first().waitFor({ timeout: 30000 });
     await expect(page.getByTestId(`${kind}-list`).locator('tbody tr[data-row-key]')).toHaveCount(50);
     await expect(page.getByTestId(`${kind}-table-shell`)).toHaveAttribute('aria-busy', 'false');
     const key = kind === 'inbound' ? 'receiptNo' : 'orderNo';

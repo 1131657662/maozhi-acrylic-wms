@@ -27,6 +27,8 @@ export interface TableHeightInput {
   viewportHeight: number;
   /** 表体 `.ant-table-body` 顶边在文档坐标中的位置（视口坐标 + scrollY，不随页面滚动漂移）。 */
   bodyTop: number;
+  /** 表体顶边到首行实际内容起点的 inset（如报表表体顶部的内边距）；计入 maxHeight 并从可用高度中扣除。 */
+  contentInset?: number;
   /** 表体底边到分页/合计/页脚最下沿的实际距离（含其自身外边距）。 */
   footerHeight: number;
   /** 实测行高；<=0 时退回 44px 兜底。 */
@@ -59,17 +61,21 @@ export function computeTableBodyHeight(input: TableHeightInput): TableHeightResu
   const minRows = input.minRows ?? TABLE_FIT_MIN_ROWS;
   const bottomGap = input.bottomGap ?? TABLE_BOTTOM_GAP;
   const rowHeight = input.rowHeight > 0 ? input.rowHeight : TABLE_ROW_HEIGHT_FALLBACK;
+  const contentInset = Math.max(0, input.contentInset ?? 0);
   const scrollbarHeight = Math.max(0, input.scrollbarHeight ?? 0);
+  // 浮点误差只用于避免 6.999999999 被 floor 成 6 / 7.000000001 被多算一行；真实不足时仍按小数行高向下取整。
+  const FLOAT_EPSILON = 1e-6;
   const available = Math.max(0, input.viewportHeight - input.bodyTop - input.footerHeight - bottomGap);
-  const fittingRows = Math.floor(Math.max(0, available - scrollbarHeight) / rowHeight);
+  const fittingRows = Math.floor(Math.max(0, available - scrollbarHeight - contentInset) / rowHeight + FLOAT_EPSILON);
   // 视口本身能完整容纳的行数：可用高度不足时，至少保留视口内原本可见的完整行（避免小高度下把可见行数压低），
   // 但表体较高（视口底边几乎看不到表体）时仍保底最小行数，分页由页面纵向滚动可达。
-  const viewportRows = Math.floor(Math.max(0, input.viewportHeight - input.bodyTop) / rowHeight);
+  const viewportRows = Math.floor(Math.max(0, input.viewportHeight - input.bodyTop - contentInset) / rowHeight + FLOAT_EPSILON);
   const stableRows = viewportRows >= 3 ? Math.min(minRows, viewportRows) : minRows;
   const rows = Math.max(1, fittingRows, stableRows);
   const loadedRows = input.loadedRows ?? 0;
   return {
-    maxHeight: Math.floor(rows * rowHeight) + scrollbarHeight,
+    // 向上取整到整像素：行高可能带小数（实测布局），inset/横向滚动条也占用表体盒高；向下取整会裁掉最后一行。
+    maxHeight: Math.ceil(rows * rowHeight + contentInset + scrollbarHeight - FLOAT_EPSILON),
     rows,
     visibleRows: loadedRows > 0 ? Math.min(rows, loadedRows) : rows,
     available,
@@ -93,10 +99,14 @@ function measureBodyHeight(element: HTMLElement, minRows: number): number | null
   const bodyRect = body.getBoundingClientRect();
   if (bodyRect.height <= 0) return null;
   const firstRow = body.querySelector<HTMLElement>('tbody tr[data-row-key]');
-  const measuredRowHeight = firstRow?.getBoundingClientRect().height ?? 0;
+  const firstRowRect = firstRow?.getBoundingClientRect();
+  const measuredRowHeight = firstRowRect?.height ?? 0;
+  // 取内容坐标中的首行起点：body 滚动后 rect.top 会随 scrollTop 上移，需要加回 scrollTop 才是稳定的 inset。
+  const contentInset = firstRowRect ? Math.max(0, firstRowRect.top - bodyRect.top + body.scrollTop) : 0;
   const result = computeTableBodyHeight({
     viewportHeight: window.innerHeight,
     bodyTop: bodyRect.top + window.scrollY,
+    contentInset,
     footerHeight: footerHeightOf(element, bodyRect.bottom),
     rowHeight: measuredRowHeight > 0 ? measuredRowHeight : TABLE_ROW_HEIGHT_FALLBACK,
     scrollbarHeight: Math.max(0, body.offsetHeight - body.clientHeight),

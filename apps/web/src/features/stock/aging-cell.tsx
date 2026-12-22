@@ -55,9 +55,8 @@ export function StockAgingCell(props: StockAging) {
             data-testid="stock-unaging"
             style={{
               color: token.colorWarningText,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere',
             }}
           >
             <WarningOutlined /> {stockPageCopy.unaging} {tonnes(props.unagingGrams)} {stockPageCopy.tonnes}
