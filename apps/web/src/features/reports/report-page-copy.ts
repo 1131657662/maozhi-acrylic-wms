@@ -6,14 +6,14 @@ export const reportPageCopy = {
   expandReconciliation: '展开对账明细',
   collapseReconciliation: '收起对账明细',
   stockLedgerBasis:
-    '每笔库存变动的变动前、变动后与依据来自同一时点的库存流水；本页只读，不在此调整库存或确认单据。流水按业务类型与方向展示（入库/出库含各自撤销），与出入库明细的类型统计方式不同；相关分析仅显示目标页可按相同范围承接的链接。',
+    '每笔流水的变动依据和变动前后库存取自同一时间点。本页只供查询，不能调整库存或确认单据。入库和出库各自包含对应的撤销记录，分类方式与出入库明细不同。这里只列出能保留当前查询范围的相关报表。',
   ledgerDoubleClickHint: '双击行查看变动依据',
   agingBasis:
-    '截至截止日按先进先出计算剩余库存的存放天数；五档与不可归龄合计等于截止库存，未知年龄不推测、不补 0。',
+    '按先进先出计算截至所选日期的库龄。五档库存加上无法确定库龄的库存，等于截止库存。库龄不明的单独列出，不按 0 天计算。',
   turnoverBasis:
-    '按净出库吨数 ÷ 完整日逐日日终平均库存计算；调整与盘点回写计入日终余额，但不计入净出库分子。不足 2 个完整月不画趋势。',
+    '周转率＝净出库吨数 ÷ 已结束各日的平均日终库存。调整和盘点差异计入日终库存，不计入净出库量。不足两个完整月时不显示趋势。',
   countVarianceBasis:
-    '数据来自现有库存盘点与循环盘点，排除已作废，保留进行中与已确认；盘点日期取盘点开始日/业务日（上海自然日）。本页只读，不在此调整、复核或作废。',
+    '列出进行中和已确认的库存盘点、循环盘点，已作废的单据不计。盘点日期按盘点开始日或业务日计算，以上海时间为准。本页只供查询，不能调整、复核或作废。',
   varianceScopeDiff: '只看有差异',
   varianceScopeAll: '全部盘点行',
   varianceDirectionAll: '全部差异',
@@ -80,7 +80,7 @@ export const reportPageCopy = {
   turnoverCategoryEmpty: '次数为空',
   turnoverEmptySplit: (notApplicable: string, unverifiable: string) =>
     `次数为空再分不适用 ${notApplicable} 行、不可验证 ${unverifiable} 行，并给出原因。`,
-  turnoverOverallNote: '整体次数/天数不计算；调整与盘点回写计入日终余额，但不计入净出库分子。',
+  turnoverOverallNote: '整体次数/天数不计算；调整和盘点差异计入日终库存，但不计入净出库量。',
   turnoverTrendUnavailable: '趋势暂不绘制',
   turnoverTrendReasons: (count: number) => `查看具体原因（${count}）`,
   turnoverTrendCompact: '所选范围不足 2 个完整月；不画大坐标轴，也不补 0。调整与盘点计入余额，但不计入净出库。',
@@ -88,7 +88,7 @@ export const reportPageCopy = {
   turnoverNoteCalculable: '可算周转天数',
   turnoverNoteNoOutbound: '无出库，天数无法估计',
   turnoverNoteNotApplicable: '无库存且无出库，不适用',
-  turnoverCheckNote: '调整与盘点回写计入日终余额，不计入净出库。',
+  turnoverCheckNote: '调整和盘点差异计入日终库存，不计入净出库量。',
   // P18 库龄
   agingVerdict: (cutoffDay: string, closing: string, coverage: string) =>
     `截止 ${cutoffDay} 库存 ${closing} 吨，可归龄覆盖率 ${coverage}`,

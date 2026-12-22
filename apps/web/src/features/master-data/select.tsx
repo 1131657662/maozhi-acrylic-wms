@@ -187,7 +187,7 @@ export function MasterSelect({
             );
           }}
           showSearch={{ filterOption: false, onSearch: search.onSearch }}
-          placeholder={props.placeholder ?? searchText.placeholder}
+          placeholder={props.placeholder ?? searchText.placeholderByCatalog[catalog] ?? searchText.placeholder}
           notFoundContent={
             <SearchFeedback catalog={catalog} loading={loading} hasInput={search.hasInput || enabled} error={list.error} />
           }

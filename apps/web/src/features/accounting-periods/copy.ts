@@ -96,8 +96,8 @@ export const periodCopy = {
     intro: '关账后该月不能再新增、撤销或更正库存流水，确需补单时要先重开。',
     recordNote: '关账时会按仓库、货主、商品记录当时在库的包数与吨数，作为该月的关账记录。',
     version: (version: number) => `本次关账将生成关账版本 v${version}。`,
-    blocked: '该月还有本月已发生待入账作业，不能关账',
-    blockedHint: '先确认入库、确认趟次、归入待归行或关闭作业会话后再关账。',
+    blocked: '本月还有作业未入账，暂不能关账。请先处理下方列出的单据和作业。',
+    blockedHint: '请逐项核对待确认的入库单、未完成的装车趟次、未对应计划的货物和未结束的作业。',
     carryoverNote: (count: number, packages?: number, weight?: string) =>
       packages === undefined || weight === undefined
         ? `该月还有 ${count} 单余量待提；只提示，不阻断关账。`

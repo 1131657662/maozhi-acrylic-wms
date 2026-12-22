@@ -7,7 +7,7 @@ import { ACCOUNT_POLICY, AUTH_POLICY, accountRoleLabels, type AccountRole } from
 export const accountCopy = {
   pageTitle: '账号管理',
   pageDescription:
-    '只有管理员和仓管员两种角色；新建账号设置独立密码，重置后 Web/PDA/小程序全部退出，小程序需重新绑定。',
+    '账号分为管理员和仓管员。新账号需单独设置密码。重置密码后，该账号在网页、手持终端和小程序上都将退出，小程序还需重新绑定。',
   tab: '账号',
   description:
     '账号只有管理员与仓管员两种角色。管理员可以新建账号、停用或启用、重置密码与调整角色；仓管员只做出入库作业、库存查询与盘点，不能撤销、更正、改基础资料、关账或管理账号。',

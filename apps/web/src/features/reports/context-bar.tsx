@@ -35,7 +35,6 @@ function BalanceWarning({ view }: { view?: ReportSnapshot }) {
 
 function ReportWatermarks({ view, status }: { view?: ReportSnapshot; status: string }) {
   const asOf = view ? localTimestamp(view.watermarks.asOf) : status,
-    journalMaxId = view?.watermarks.journalMaxId ?? status,
     dateCorrections = view
       ? view.watermarks.dateCorrectionCount === 0
         ? businessCopy.reportsNoDateCorrections
@@ -46,17 +45,15 @@ function ReportWatermarks({ view, status }: { view?: ReportSnapshot; status: str
       <span>
         {businessCopy.reportsAsOf} {asOf}（{businessCopy.reportsShanghaiTime}）
       </span>
-      <span>
-        {businessCopy.reportsJournalWatermark} {journalMaxId}
-      </span>
       <span>{dateCorrections}</span>
     </span>
   );
 }
 
 /**
- * P18 口径条：当前口径、数据截至、流水水位、日期更正压成一行（1280 可折行）；
- * 公式/层口径说明收进「口径说明」popover，异常余额告警仍显式展示。
+ * 统计依据条：统计依据、数据截至、日期更正压成一行（1280 可折行）；
+ * 公式/计量方式说明收进「统计方式」popover，异常余额告警仍显式展示。
+ * R2 N-004：不渲染内部流水水位/序号，只保留可读的数据截止时间与日期更正数。
  */
 export function ReportContextBar({
   view,

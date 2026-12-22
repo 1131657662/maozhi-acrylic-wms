@@ -321,7 +321,7 @@ export function detailMetricCards(
       value: differenceText,
       detail:
         differenceValue === null
-          ? (difference?.reason ?? '期初/期末证据不足')
+          ? (difference?.reason ?? '期初和期末数量暂时无法核实，请核对相关记录')
           : differenceValue === 0
             ? '期末与计算值一致'
             : '查看对账与原因',
@@ -345,7 +345,7 @@ export function stockSummaryMetricCards(
   const quantity = (grams: number | null | undefined, packages: number | null | undefined) => ({
     value: gramsText(grams),
     detail:
-      grams === null || grams === undefined ? '边界证据不足' : copy.packagesDetail(countText(packages)),
+      grams === null || grams === undefined ? '暂时无法核实' : copy.packagesDetail(countText(packages)),
   });
   const difference = balance?.differenceGrams ?? null;
   const withTon = (value: string) => (value === copy.unknown ? copy.unknown : `${value} ${copy.tonnes}`);
@@ -364,7 +364,7 @@ export function stockSummaryMetricCards(
       key: 'openingGrams',
       label: withTonLabel(copy.opening),
       ...quantity(balance?.openingGrams, balance?.openingPackages),
-      reason: balance?.openingGrams == null ? '期初/期末边界证据不足，不补 0' : undefined,
+      reason: balance?.openingGrams == null ? '暂时无法核实期初数量。请核对上期末库存和相关流水。' : undefined,
       formula: copy.openingFormula,
     },
     {
@@ -387,7 +387,7 @@ export function stockSummaryMetricCards(
       key: 'adjustmentGrams',
       label: withTonLabel(copy.adjustment),
       ...adjustment,
-      reason: balance?.adjustmentGrams == null ? '调整证据不足，不补 0' : undefined,
+      reason: balance?.adjustmentGrams == null ? '现有记录无法核实本期调整量。请核对库存调整和盘点记录。' : undefined,
       formula: copy.adjustmentFormula,
       href: hrefs.all,
       ariaLabel: kpiLinkLabel(
@@ -404,7 +404,7 @@ export function stockSummaryMetricCards(
         difference === null
           ? '差额 —'
           : `差额 ${gramsText(difference)} ${copy.tonnes}`,
-      reason: balance?.closingGrams == null ? '期初/期末边界证据不足，不补 0' : undefined,
+      reason: balance?.closingGrams == null ? '暂时无法核实期末库存。请核对期初、本期收发和调整记录。' : undefined,
       formula: copy.closingFormula,
       href: hrefs.closing,
       tone: difference !== null && difference !== 0 ? 'error' : 'default',

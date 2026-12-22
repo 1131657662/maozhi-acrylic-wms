@@ -44,7 +44,7 @@ export const dashboardCopy = {
   period: '日期范围',
   basis: '统计方式',
   basisPosted: '按入账日期',
-  basisRestated: '按重述后',
+  basisRestated: '按更正后的业务日期',
   preset: {
     currentMonth: '本月',
     previousMonth: '上月',
