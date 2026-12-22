@@ -207,7 +207,7 @@ export const errors: ErrorRequestHandler = (error: unknown, _req, res, _next) =>
           ? '文件不能超过 5 MiB'
           : payloadTooLargeMessage()
         : invalid
-          ? '请求字段或格式不正确'
+      ? '提交内容或格式不正确'
           : '处理结果待确认，请先查看相关单据和操作记录，核实前请勿重复提交';
   const body = {
     code,

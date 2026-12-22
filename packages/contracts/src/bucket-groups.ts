@@ -31,7 +31,7 @@ export const bucketGroupsSchema = z
     if (total > PIECE_WEIGHT_BUCKETS_MAX_PER_LINE)
       context.addIssue({
         code: 'custom',
-        message: `每行件重桶合计不能超过 ${PIECE_WEIGHT_BUCKETS_MAX_PER_LINE} 个`,
+        message: `每行单件重量明细合计不能超过 ${PIECE_WEIGHT_BUCKETS_MAX_PER_LINE} 条`,
       });
   });
 
@@ -80,24 +80,28 @@ export function normalizeBucketGroups(
     const batchId = group.batchId ?? null;
     const grade = group.grade == null ? null : group.grade.trim() || null;
     if (batchId === null && grade !== null)
-      throw new BucketGroupInputError('BUCKET_SCOPE_MISMATCH', '所选件重桶的批次/等级组合无效：未分批的桶不能有等级');
+      throw new BucketGroupInputError(
+        'BUCKET_SCOPE_MISMATCH',
+        '所选货物的批号和等级组合无效：未选择批号时不能填写等级。',
+      );
     const identity = `${batchId ?? ''}\u0000${grade ?? ''}`;
     if (identities.has(identity))
-      throw new BucketGroupInputError('BUCKET_KEY_INVALID', '同一批号和等级的件重桶不能拆成多组提交');
+      throw new BucketGroupInputError('BUCKET_KEY_INVALID', '同一批号和等级的货物不能拆成多组提交。');
     identities.add(identity);
     for (const amount of group.amounts) {
       const [pieceWeightGrams, pieces] = amount;
       if (options.positive && pieces <= 0)
-        throw new BucketGroupInputError('BUCKET_KEY_INVALID', '所选件重桶的件数必须大于 0');
+        throw new BucketGroupInputError('BUCKET_KEY_INVALID', '所选单件重量的件数必须大于 0。');
       const key = `${identity}\u0000${pieceWeightGrams}`;
-      if (keys.has(key)) throw new BucketGroupInputError('BUCKET_KEY_INVALID', '同一行内不能重复选择同一个件重桶');
+      if (keys.has(key))
+        throw new BucketGroupInputError('BUCKET_KEY_INVALID', '同一批号、等级和单件重量只能选一次，请合并件数。');
       keys.add(key);
       buckets.push({ batchId, grade, pieceWeightGrams, pieces });
     }
     if (buckets.length > PIECE_WEIGHT_BUCKETS_MAX_PER_LINE)
       throw new BucketGroupInputError(
         'BUCKET_KEY_INVALID',
-        `每行件重桶合计不能超过 ${PIECE_WEIGHT_BUCKETS_MAX_PER_LINE} 个`,
+        `每行单件重量明细合计不能超过 ${PIECE_WEIGHT_BUCKETS_MAX_PER_LINE} 条`,
       );
   }
   return buckets;

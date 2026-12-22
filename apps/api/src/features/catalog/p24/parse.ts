@@ -88,7 +88,7 @@ function assertZipExpansion(bytes: Buffer): void {
   if (eocd < 0) throw new AppError('CATALOG_UNZIP_LIMIT', '无法识别工作簿压缩结构，请另存为 .xlsx 后重试', 422);
   const totalEntries = bytes.readUInt16LE(eocd + 10);
   const directoryOffset = bytes.readUInt32LE(eocd + 16);
-  if (totalEntries > 5000) throw new AppError('CATALOG_UNZIP_LIMIT', '工作簿内部条目过多，已拒绝解析', 422);
+  if (totalEntries > 5000) throw new AppError('CATALOG_UNZIP_LIMIT', '工作簿包含的条目过多，已拒绝解析', 422);
   let offset = directoryOffset;
   let total = 0;
   for (let index = 0; index < totalEntries; index += 1) {

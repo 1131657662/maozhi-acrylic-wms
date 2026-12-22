@@ -148,7 +148,7 @@ export async function createCorrection(
     if (!head || head.versionId !== base.versionId)
       throw new AppError('CATALOG_BASE_CHANGED', '只能从当前已发布目录创建纠错候选，请刷新后重试', 409);
     if (!base.ruleId || !base.sourceSnapshotSha256)
-      throw new AppError('CATALOG_RULE_INACTIVE', '当前目录缺少导入规则或原始资料，无法直接纠错。请先重新生成待核对的目录。', 409);
+    throw new AppError('CATALOG_RULE_INACTIVE', '当前目录缺少导入规则或来源资料，无法直接纠错。请先重新生成待核对的目录。', 409);
     const rule = await ruleForVersion(tx, base);
     if (!rule) throw new AppError('CATALOG_RULE_INACTIVE', '导入规则不存在，不能纠错', 409);
     const baseRaw = await tx.get('SELECT * FROM catalog_versions WHERE version_id=?', [versionId]);

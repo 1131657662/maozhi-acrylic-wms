@@ -17,7 +17,7 @@ export async function readCatalogSource(db: Database, versionId: number): Promis
     [versionId],
   );
   if (!row || !Buffer.isBuffer(row.source_bytes) || row.source_bytes.length === 0)
-    throw new AppError('CATALOG_VERSION_UNAVAILABLE', '该目录版本没有可下载的原始文件', 404);
+    throw new AppError('CATALOG_VERSION_UNAVAILABLE', '该目录版本没有可下载的源文件', 404);
   return {
     versionId: Number(row.version_id),
     bytes: row.source_bytes,

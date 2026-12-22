@@ -74,7 +74,7 @@ export async function getVersion(db: Database, id: number): Promise<CatalogVersi
     `SELECT ${await versionFields(db)} FROM ${versionSource} WHERE v.version_id=? AND v.status<>'staging'`,
     [id],
   );
-  if (!row) throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本不存在或尚未校验', 409);
+  if (!row) throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本不存在或尚未检查', 409);
   return versionRow(row);
 }
 export async function readEntries(db: Database, id: number): Promise<CatalogEntry[]> {

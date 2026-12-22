@@ -23,7 +23,7 @@ export type CustomFieldExportQuery = z.infer<typeof customFieldExportQuerySchema
 export const CUSTOM_FIELD_EXPORT_FILE_NAME = '自定义字段清单.csv';
 export const CUSTOM_FIELD_EXPORT_HEADERS = [
   '对象类型',
-  '字段标签',
+  '自定义字段名称',
   '数据类型',
   '单位',
   '小数位',

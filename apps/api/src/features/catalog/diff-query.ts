@@ -25,7 +25,7 @@ async function comparableVersion(db: Database, id: number): Promise<Row> {
   );
   if (!row) throw new AppError('NOT_FOUND', '目录版本不存在', 404);
   if (!['validated', 'published'].includes(String(row.status)))
-    throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本尚未通过校验，不能对比', 422);
+  throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本尚未通过检查，不能对比', 422);
   return row;
 }
 function diffFilter(kind: CatalogDiffQuery['kind']): string {

@@ -87,7 +87,7 @@ const fieldKeySchema = z
   .trim()
   .min(1)
   .max(60)
-  .regex(new RegExp(`^(?:${builtinKeyPattern}|cf:[a-z][a-z0-9_]{1,39})$`), '字段键不合法');
+  .regex(new RegExp(`^(?:${builtinKeyPattern}|cf:[a-z][a-z0-9_]{1,39})$`), '配置项标识不合法');
 
 export const ownerCapabilityFieldConfigSchema = z.strictObject({
   fieldKey: fieldKeySchema,
@@ -177,12 +177,12 @@ export const stockDisplayFieldKeySchema = z
   .max(60)
   .regex(
     /^(?:externalCode|categoryCode|packageType|packageColor|strapColor|unit|cf:[a-z][a-z0-9_]{1,39})$/,
-    '显示字段不合法',
+    '显示项不合法',
   );
 const stockDisplayFieldListSchema = z
   .array(stockDisplayFieldKeySchema)
   .max(OWNER_CAPABILITY_FIELDS_MAX)
-  .refine((values) => new Set(values).size === values.length, '显示字段不能重复');
+  .refine((values) => new Set(values).size === values.length, '显示项不能重复');
 const stockDisplayPlanShape = {
   viewFields: stockDisplayFieldListSchema.default([]),
   shareFields: stockDisplayFieldListSchema.default([]),
@@ -284,18 +284,18 @@ export const ownerCapabilityConfigSchema = z
     const seen = new Set<string>();
     for (const [index, field] of config.product.fields.entries()) {
       if (seen.has(field.fieldKey))
-        ctx.addIssue({ code: 'custom', message: '字段重复配置', path: ['product', 'fields', index, 'fieldKey'] });
+    ctx.addIssue({ code: 'custom', message: '资料项重复配置', path: ['product', 'fields', index, 'fieldKey'] });
       seen.add(field.fieldKey);
       if (!field.visible && field.required)
         ctx.addIssue({
           code: 'custom',
-          message: '隐藏字段不能同时设为必填',
+        message: '已隐藏的资料项不能同时设为必填',
           path: ['product', 'fields', index, 'required'],
         });
     }
     const results = config.product.search.resultFields;
     if (new Set(results).size !== results.length)
-      ctx.addIssue({ code: 'custom', message: '搜索结果字段不能重复', path: ['product', 'search', 'resultFields'] });
+  ctx.addIssue({ code: 'custom', message: '搜索结果项不能重复', path: ['product', 'search', 'resultFields'] });
     const modes = config.measure.allowedModes;
     if (new Set(modes).size !== modes.length)
       ctx.addIssue({ code: 'custom', message: '允许的计量方式不能重复', path: ['measure', 'allowedModes'] });
@@ -462,17 +462,17 @@ export const ownerCapabilityCopy = {
   ownerInactive: '货主已停用，不能修改作业设置',
   schemaNotMigrated: '货主作业设置暂不可用，请联系系统维护人员完成升级后再试',
   fieldNotAllowed: (label: string) => `「${label}」不能由货主配置开启或关闭`,
-  fieldRequiredImmutable: (label: string) => `「${label}」是全局必填字段，不能取消必填`,
-  fieldSearchImmutable: (label: string) => `「${label}」是系统字段，不能设为可搜索`,
-  fieldExportImmutable: (label: string) => `「${label}」是系统字段，不能设为可导出`,
+  fieldRequiredImmutable: (label: string) => `「${label}」是全局必填项，不能取消必填`,
+  fieldSearchImmutable: (label: string) => `「${label}」是系统固定项，不能设为可搜索`,
+  fieldExportImmutable: (label: string) => `「${label}」是系统固定项，不能设为可导出`,
   fieldHiddenRequired: (label: string) => `「${label}」隐藏时不能设为必填`,
-  identityMustStayVisible: (label: string) => `「${label}」是商品身份字段，必须可见且必填`,
+  identityMustStayVisible: (label: string) => `「${label}」是商品身份信息，必须可见且必填`,
   fieldInactive: (label: string) => `「${label}」已停用，不能进入作业设置`,
-  fieldUnknown: (key: string) => `字段「${key}」不存在或已停用`,
-  searchFieldHidden: (key: string) => `搜索结果字段「${key}」不可见`,
+  fieldUnknown: (key: string) => `资料项「${key}」不存在或已停用`,
+  searchFieldHidden: (key: string) => `搜索结果项「${key}」不可见`,
   productOverrideUnknown: '商品覆盖引用的商品不存在或不属于该货主',
   ownerCatalogDisabled: '该货主已关闭条码目录',
-  displayFieldUnknown: (key: string) => `显示字段「${key}」不存在或已停用`,
+  displayFieldUnknown: (key: string) => `显示项「${key}」不存在或已停用`,
   displayFieldHidden: (label: string) => `「${label}」已隐藏，不能进入显示方案`,
   displayFieldNotExportable: (label: string) => `「${label}」不可导出，不能进入客户图显示方案`,
 } as const;
@@ -547,12 +547,12 @@ export const stockDisplayPlanSaveResultSchema = z.strictObject({
 export type StockDisplayPlanSaveResult = z.infer<typeof stockDisplayPlanSaveResultSchema>;
 export const stockDisplayPlanCopy = {
   forbidden: '仅管理员可以保存公共显示方案',
-  invalid: '显示方案不合法，请检查字段与模式后重试',
+  invalid: '显示方案不合法，请检查显示项与模式后重试',
   unchanged: '显示方案与当前版本一致，未生成新版本',
   baseChanged: '显示方案已被其他人更新，请刷新后重试',
   schemaNotMigrated: '通用显示方案暂不可用，请联系系统维护人员完成升级后再试',
   sizeExceeded: '显示方案超过 16 KiB 上限',
-  fieldUnknown: '显示方案引用了不存在或已停用的字段',
-  fieldHidden: '显示方案引用了当前不可见的字段',
-  fieldNotExportable: '客户图显示方案引用了当前不可导出的字段',
+  fieldUnknown: '显示方案引用了不存在或已停用的显示项',
+  fieldHidden: '显示方案引用了当前不可见的显示项',
+  fieldNotExportable: '客户图显示方案引用了当前不可导出的显示项',
 } as const;

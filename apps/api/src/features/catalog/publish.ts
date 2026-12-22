@@ -211,7 +211,7 @@ async function publishP24(
   if (correction?.scope === 'partial_barcodes')
     throw new AppError(
       'CATALOG_CORRECTION_REQUIRED',
-      '部分条码来源描述错误需修正来源值或增加区分字段形成独立组后重新解析',
+    '部分条码来源描述错误需修正来源值或增加来源区分项形成独立组后重新解析',
       409,
     );
   if (counts.conflictGroups > 0 || counts.invalidGroups > 0)

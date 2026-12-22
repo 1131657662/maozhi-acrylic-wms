@@ -37,26 +37,26 @@ function normalizeText(value: string | null | undefined): string | null {
 function assertSemantics(definition: CustomFieldDefinition): void {
   if (definition.dataType === 'number') {
     if (definition.decimalPlaces === null)
-      throw new AppError('CUSTOM_FIELD_DECIMAL_REQUIRED', '数字字段的小数位必须在 0 到 6 之间', 422);
+      throw new AppError('CUSTOM_FIELD_DECIMAL_REQUIRED', '数字型自定义字段的小数位必须在 0 到 6 之间', 422);
     if (definition.unit !== null && definition.unit.length > 16)
       throw new AppError('CUSTOM_FIELD_UNIT_TOO_LONG', '单位最多 16 个字符', 422);
   } else if (definition.unit !== null || definition.decimalPlaces !== null) {
-    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字字段', 422);
+    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字型自定义字段', 422);
   }
   if (definition.dataType === 'select') {
     if (definition.options.length === 0)
-      throw new AppError('CUSTOM_FIELD_OPTIONS_REQUIRED', '下拉字段至少需要一个选项', 422);
+      throw new AppError('CUSTOM_FIELD_OPTIONS_REQUIRED', '下拉型自定义字段至少需要一个选项', 422);
   } else if (definition.options.length > 0) {
-    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉字段可以设置选项', 422);
+    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉型自定义字段可以设置选项', 422);
   }
 }
 
 function createDefinition(input: CreateCustomFieldInput): CustomFieldDefinition {
   const options = normalizeOptions(input.options);
   if (input.dataType !== 'number' && (input.unit != null || input.decimalPlaces != null))
-    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字字段', 422);
+    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字型自定义字段', 422);
   if (input.dataType !== 'select' && options && options.length > 0)
-    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉字段可以设置选项', 422);
+    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉型自定义字段可以设置选项', 422);
   const definition: CustomFieldDefinition = {
     objectType: input.objectType,
     fieldKey: input.fieldKey,
@@ -142,13 +142,13 @@ function mergedDefinition(
   if (input.objectType !== undefined && input.objectType !== before.objectType)
     throw new AppError('CUSTOM_FIELD_OBJECT_IMMUTABLE', '对象类型创建后不可修改', 422);
   if (input.fieldKey !== undefined && input.fieldKey !== before.fieldKey)
-    throw new AppError('CUSTOM_FIELD_KEY_IMMUTABLE', '字段键创建后不可修改', 422);
+    throw new AppError('CUSTOM_FIELD_KEY_IMMUTABLE', '自定义字段标识创建后不可修改', 422);
   if (input.dataType !== undefined && input.dataType !== before.dataType)
     throw new AppError('CUSTOM_FIELD_TYPE_IMMUTABLE', '数据类型创建后不可修改', 422);
   if (before.dataType !== 'number' && (input.unit != null || input.decimalPlaces != null))
-    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字字段', 422);
+    throw new AppError('CUSTOM_FIELD_NUMBER_META_ONLY', '单位与小数位只适用于数字型自定义字段', 422);
   if (before.dataType !== 'select' && input.options && input.options.length > 0)
-    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉字段可以设置选项', 422);
+    throw new AppError('CUSTOM_FIELD_OPTIONS_ONLY_SELECT', '只有下拉型自定义字段可以设置选项', 422);
   const options = normalizeOptions(input.options);
   const definition: CustomFieldDefinition = {
     objectType: before.objectType,
@@ -236,7 +236,7 @@ function customFieldWriteError(error: unknown): never {
     if (error.code === 'ER_DUP_ENTRY')
       throw new AppError('CUSTOM_FIELD_EXISTS', '该对象下已存在相同键名', 422);
     if (error.code === 'ER_CHECK_CONSTRAINT_VIOLATED')
-      throw new AppError('CUSTOM_FIELD_INVALID', '字段定义不符合规则', 422);
+    throw new AppError('CUSTOM_FIELD_INVALID', '自定义字段定义不符合规则', 422);
   }
   throw error;
 }

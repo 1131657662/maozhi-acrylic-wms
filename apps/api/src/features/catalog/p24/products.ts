@@ -138,7 +138,7 @@ export function resolveTemplateTarget(
         ok: false,
         code: 'CATALOG_MAPPING_TARGET_INVALID',
         reason: isInternalProductCode(systemProductCode)
-          ? '系统商品编码不能使用内部标识；请填写业务商品编码'
+    ? '系统商品编码不能使用系统保留的编号；请填写业务商品编码'
           : `未找到系统商品编码「${systemProductCode}」的商品`,
       };
     if (own.length > 1)

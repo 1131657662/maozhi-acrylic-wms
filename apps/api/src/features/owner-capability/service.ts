@@ -292,7 +292,7 @@ export async function capabilityIssues(
     if (!visibleFields.has(key)) issues.push({ path: 'product.search.resultFields', reason: ownerCapabilityCopy.searchFieldHidden(key) });
   }
   if (config.product.search.resultFields.length > 6)
-    issues.push({ path: 'product.search.resultFields', reason: '搜索结果字段最多 6 个' });
+    issues.push({ path: 'product.search.resultFields', reason: '搜索结果项最多 6 个' });
   for (const [index, override] of config.measure.productOverrides.entries()) {
     const product = await db.get(
       `SELECT id FROM master_products WHERE id=? AND owner_code=? AND source_del_flag=0 FOR SHARE`,

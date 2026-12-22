@@ -27,7 +27,11 @@ async function commitPosting(db: Database, command: PostCommand, before: Stockta
       ? await postCountedBuckets(db, operation, before.stocktake.warehouseCode, id)
       : (await postCountedInventory(db, operation, before.stocktake.warehouseCode)) +
         (await postDiscoveredInventory(db, operation, before.stocktake.warehouseCode));
-  ensure(changed === before.stocktake.changedCount, 'STOCKTAKE_CHANGE_MISMATCH', '差异行数变化，操作已回滚');
+  ensure(
+    changed === before.stocktake.changedCount,
+    'STOCKTAKE_CHANGE_MISMATCH',
+    '差异行数已变化，本次操作未保存任何变更，请刷新后重试。',
+  );
   await db.run(
     `UPDATE stocktakes SET status='completed',revision=revision+1,closed_at=UTC_TIMESTAMP(3),
     close_reason=?,operation_id=? WHERE id=?`,

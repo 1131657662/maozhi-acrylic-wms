@@ -21,7 +21,7 @@ function weightGrams(text: string, unit: OwnerCatalogConfig['weightUnit'], lineN
   }
   if (unit === 't') {
     if (!/^\d+(?:\.\d+)?$/.test(text)) invalidCatalogLine(lineNo, '重量必须为正十进制 t');
-    if (text.length > 64) invalidCatalogLine(lineNo, '原始重量文本不能超过 64 个字符');
+    if (text.length > 64) invalidCatalogLine(lineNo, '重量填写内容不能超过 64 个字符');
     const [whole, fraction = ''] = text.split('.');
     // 100g 精度 = 0.0001 吨：超过 4 位小数的非零数字视为不可舍入。
     if (/[1-9]/.test(fraction.slice(4))) invalidCatalogLine(lineNo, '重量必须能精确到 0.1kg，禁止舍入');
@@ -30,7 +30,7 @@ function weightGrams(text: string, unit: OwnerCatalogConfig['weightUnit'], lineN
     return Number(grams);
   }
   if (!/^\d+(?:\.\d+)?$/.test(text)) invalidCatalogLine(lineNo, '重量必须为正十进制 kg');
-  if (text.length > 64) invalidCatalogLine(lineNo, '原始重量文本不能超过 64 个字符');
+    if (text.length > 64) invalidCatalogLine(lineNo, '重量填写内容不能超过 64 个字符');
   const [whole, fraction = ''] = text.split('.');
   if (/[1-9]/.test(fraction.slice(1))) invalidCatalogLine(lineNo, '重量必须能精确到 0.1kg，禁止舍入');
   const grams = BigInt(whole!) * 1000n + BigInt(fraction.slice(0, 1) || '0') * 100n;

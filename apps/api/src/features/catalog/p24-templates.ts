@@ -610,7 +610,7 @@ export async function validateTemplate(
     ]);
     if (!templateRow) throw new AppError('CATALOG_TEMPLATE_STALE', '模板记录不存在，请重新生成模板', 409);
     const rule = await ruleForVersion(tx, version);
-    if (!rule) throw new AppError('CATALOG_TEMPLATE_STALE', '候选缺少导入规则，不能校验模板', 409);
+  if (!rule) throw new AppError('CATALOG_TEMPLATE_STALE', '候选缺少导入规则，不能检查模板', 409);
     const processed = await validateRows(tx, {
       version,
       templateRow,
@@ -694,17 +694,17 @@ export async function applyTemplate(
       'SELECT * FROM catalog_template_apply_runs WHERE run_id=? AND template_id=? AND version_id=?',
       [input.runId, templateId, versionId],
     );
-    if (!run) throw new AppError('NOT_FOUND', '校验记录不存在，请先校验预览', 404);
+  if (!run) throw new AppError('NOT_FOUND', '检查记录不存在，请先预览检查', 404);
     const runBase = Number(run.base_revision);
     if (input.expectedBaseRevision !== runBase || version.candidateRevision !== runBase)
       throw new AppError(
         'CATALOG_CANDIDATE_REVISION_CONFLICT',
-        '候选修订已变化，请重新校验预览后再应用（原映射保持不变）',
+    '候选修订已变化，请重新预览检查后再应用（原映射保持不变）',
         409,
         { currentRevision: version.candidateRevision, baseRevision: runBase, expectedBaseRevision: input.expectedBaseRevision },
       );
     if (run.result_revision !== null)
-      throw new AppError('CATALOG_CANDIDATE_REVISION_CONFLICT', '该次校验已应用，请重新校验预览', 409);
+  throw new AppError('CATALOG_CANDIDATE_REVISION_CONFLICT', '该次检查已应用，请重新预览检查', 409);
     const templateRow = await tx.get('SELECT * FROM catalog_templates WHERE template_id=? AND version_id=?', [
       templateId,
       versionId,
@@ -808,7 +808,7 @@ export async function templateRunErrors(
     input.runId,
     input.versionId,
   ]);
-  if (!run) throw new AppError('NOT_FOUND', '校验记录不存在', 404);
+  if (!run) throw new AppError('NOT_FOUND', '检查记录不存在', 404);
   const payload = (typeof run.result_json === 'string' ? JSON.parse(String(run.result_json)) : run.result_json) as ValidationRunPayload;
   const validation = payload.validation;
   if (input.format === 'json') {

@@ -55,7 +55,11 @@ export async function enqueueCustomFieldBackfill(
     [input.objectType, input.fieldKey],
   );
   if (existing?.status === 'running')
-    throw new AppError('CUSTOM_FIELD_BACKFILL_RUNNING', '该字段索引正在回填，请等回填完成后再修改', 409);
+    throw new AppError(
+      'CUSTOM_FIELD_BACKFILL_RUNNING',
+      '该自定义字段的搜索记录正在更新，请等更新完成后再修改',
+      409,
+    );
   if (existing) {
     await db.run(
       `UPDATE custom_field_index_jobs SET status='queued',total=0,processed=0,attempts=attempts+1,error=NULL,
@@ -138,7 +142,7 @@ async function runBackfillJob(db: Database, job: BackfillJobRow): Promise<void> 
       (candidate) => candidate.fieldKey === fieldKey,
     );
     if (!definition)
-      throw new AppError('CUSTOM_FIELD_BACKFILL_UNAVAILABLE', '字段已停用或不再可搜索，索引未回填', 422);
+      throw new AppError('CUSTOM_FIELD_BACKFILL_UNAVAILABLE', '该自定义字段已停用或不再可搜索，搜索记录未更新', 422);
     const { table, idColumn } = customFieldIndexObjectTables[objectType];
     // field_key 受 038 CHECK 约束（^[a-z][a-z0-9_]{1,39}$），作为 JSON 路径字面量安全。
     const path = `$."${fieldKey}"`;
@@ -202,7 +206,7 @@ export async function retryCustomFieldBackfill(db: Database, fieldId: string, ac
     );
     if (!field) throw new AppError('CUSTOM_FIELD_NOT_FOUND', '自定义字段不存在', 404);
     if (!Number(field.searchable) || !Number(field.active))
-      throw new AppError('CUSTOM_FIELD_NOT_SEARCHABLE', '该字段未启用可搜索，不能回填索引', 422);
+    throw new AppError('CUSTOM_FIELD_NOT_SEARCHABLE', '该自定义字段未启用可搜索，不能更新搜索记录', 422);
     await enqueueCustomFieldBackfill(tx, {
       objectType: field.object_type as CustomFieldObjectType,
       fieldKey: String(field.field_key),

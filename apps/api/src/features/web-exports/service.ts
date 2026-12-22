@@ -99,14 +99,14 @@ export class WebExports {
     const existing = this.jobs.get(request.requestId);
     if (existing) {
       if (existing.requestHash !== hash(JSON.stringify(request)))
-        throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求键不能改变导出参数', 409);
+        throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求不能改变导出条件，请重新发起导出。', 409);
       return this.get(existing.id);
     }
     const requestHash = hash(JSON.stringify(request));
     if (this.starting) {
       if (this.starting.requestId === request.requestId) {
         if (this.starting.requestHash !== requestHash)
-          throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求键不能改变导出参数', 409);
+          throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求不能改变导出条件，请重新发起导出。', 409);
         return this.starting.promise;
       }
       throw new AppError('EXPORT_BUSY', '已有导出在进行，请查看进度或取消后再试', 409);

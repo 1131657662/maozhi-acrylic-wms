@@ -25,7 +25,11 @@ export async function startHandoff(db: Database, input: HandoffStart, actor: Act
       "SELECT content_sha256 FROM catalog_versions WHERE version_id=? AND status='published'",
       [input.catalogVersion],
     );
-    ensure(version?.content_sha256 === input.catalogSha, 'CATALOG_NOT_VERIFIED', '本机目录版本或校验摘要不符');
+  ensure(
+    version?.content_sha256 === input.catalogSha,
+    'CATALOG_NOT_VERIFIED',
+    '本机保存的目录与当前发布目录不一致，请重新同步目录后再试。',
+  );
     await tx.run(
       `INSERT INTO pda_handoffs(id,device_id,app_version,expected_count,manifest_sha,catalog_version,catalog_sha,created_at)
       VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,

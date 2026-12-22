@@ -205,7 +205,11 @@ export async function postCycleCount(db: Database, command: PostCommand) {
       head.inventoryLayer === 'bucket'
         ? await postBuckets(tx, operation, head.warehouseCode, id, effective)
         : await postAggregate(tx, operation, head.warehouseCode, id, effective);
-    ensureStatus(changed === preview.cycleCount.changedCount, 'CYCLE_COUNT_CHANGE_MISMATCH', '差异行数变化，操作已回滚');
+  ensureStatus(
+    changed === preview.cycleCount.changedCount,
+    'CYCLE_COUNT_CHANGE_MISMATCH',
+    '差异行数已变化，本次操作未保存任何变更，请刷新后重试。',
+  );
     await tx.run('UPDATE cycle_count_cells SET released_at=UTC_TIMESTAMP(3) WHERE cycle_count_id=? AND released_at IS NULL', [
       id,
     ]);

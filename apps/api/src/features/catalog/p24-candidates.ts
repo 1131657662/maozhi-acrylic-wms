@@ -333,7 +333,7 @@ export async function computeReadiness(
   if (correction?.scope === 'partial_barcodes')
     blockers.push({
       code: 'CATALOG_CORRECTION_REQUIRED',
-      message: '部分条码来源描述错误需修正来源值或增加区分字段形成独立组后重新解析',
+    message: '部分条码来源描述错误需修正来源值或增加来源区分项形成独立组后重新解析',
     });
   if (counts.conflictGroups > 0)
     blockers.push({

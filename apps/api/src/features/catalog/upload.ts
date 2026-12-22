@@ -163,7 +163,7 @@ async function createCandidate(
     uploadId: command.key,
     duplicate: false,
     matchedVersionId: null,
-    message: '完整目录已校验，请核对差异后发布',
+    message: '完整目录已检查，请核对差异后发布',
     version,
     ownerCode: command.ownerCode,
     ownerVersionNo,
