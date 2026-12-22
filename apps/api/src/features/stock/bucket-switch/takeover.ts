@@ -48,20 +48,20 @@ export async function retryRun(
     if (replay) return replay;
     await requireSwitchReady(tx);
     const old = await tx.get('SELECT * FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
-  if (!old) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换记录不存在', 404);
+    if (!old) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
     const oldStatus = String(old.status);
     if (oldStatus !== 'aborted' && oldStatus !== 'shadow')
-    throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '已完成的切换不能再次继续处理。', 409);
+      throw new AppError('BUCKET_SWITCH_NOT_RETRYABLE', '已确认转换的切换运行不能再次重新处理。', 409);
     if (oldStatus === 'shadow' && !payload.abandonShadow)
     throw new AppError(
       'BUCKET_SWITCH_NOT_RETRYABLE',
-      '切换临时记录仍在进行；如确认放弃，请勾选“放弃本次切换”后再继续处理。',
+      '切换临时记录仍在核对中；如确认放弃当前核对记录，请勾选确认后再重新处理。',
       409,
     );
     // 接管会原地改写旧影子行；先把旧 run 的键/件数/expected/水位冻结进审计证据（F3）。
     const oldEvidence = evidenceFromDetail(await readRunDetail(tx, id));
     const product = await tx.get('SELECT code FROM master_products WHERE id=?', [String(old.product_id)]);
-    if (!product) throw new AppError('BUCKET_SWITCH_NOT_LIVE', '商品不存在，不能继续处理这次切换。', 422);
+    if (!product) throw new AppError('BUCKET_SWITCH_NOT_LIVE', '商品不存在，不能重新处理这次切换。', 422);
     const productCode = String(product.code);
     await activeMaster(tx, 'warehouses', String(old.warehouse_code));
     await activeMaster(tx, 'owners', String(old.owner_code));

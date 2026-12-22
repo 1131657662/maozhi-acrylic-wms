@@ -87,9 +87,9 @@ export async function promoteRun(
     await requireSwitchReady(tx);
     // F4：锁顺序固定为 run → cell（run 状态是提升唯一闸门；写入由 lockInventoryWriter 全局串行）。
     const row = await tx.get('SELECT * FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
-  if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换记录不存在', 404);
+    if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
     if (String(row.status) !== 'shadow')
-    throw new AppError('BUCKET_SWITCH_NOT_PROMOTABLE', '只有尚未完成的库存计量方式切换可以完成。', 409);
+      throw new AppError('BUCKET_SWITCH_NOT_PROMOTABLE', '只有仍在临时记录核对中的切换运行可以确认转换。', 409);
     const run = {
       id: String(row.id),
       warehouseCode: String(row.warehouse_code),
@@ -121,9 +121,9 @@ export async function promoteRun(
       : null;
     const blockers: BucketSwitchBlocker[] = [];
     if (!product || Number(product.active) !== 1 || Number(product.inventory_eligible) !== 1)
-    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '商品不存在或已停用，不能完成切换。'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '商品不存在或已停用，不能确认转换。'));
   if (!stock)
-    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已没有可按包数和吨数登记的余额，不能完成切换。'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已没有可按包数和吨数登记的余额，不能确认转换。'));
     if (stock) {
       const currentGrams = decimalToGrams(stock.weight_tonnes);
       if (Number(stock.packages) !== run.expectedPackages || currentGrams !== run.expectedWeightGrams)

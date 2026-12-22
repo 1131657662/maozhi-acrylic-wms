@@ -15,7 +15,7 @@ import { emptyEvidence, evidenceFromDetail, readRunDetail, watermarkOf } from '.
 function inProgress(): AppError {
   return new AppError(
     'BUCKET_SWITCH_IN_PROGRESS',
-    '该库存已有进行中的切换，请先完成、中止或继续处理这次切换。',
+  '该库存已有进行中的切换，请先确认转换、中止或重新处理这次切换。',
     409,
   );
 }
@@ -67,7 +67,7 @@ export async function createShadowRun(
     if (orphan)
       throw new AppError(
         'BUCKET_SWITCH_IN_PROGRESS',
-        '该库存存在未完成的切换临时记录，请从历史切换记录中继续处理。',
+  '该库存存在未完成的切换临时记录，请从历史切换记录中重新处理。',
         409,
       );
     const resolved = await resolveCandidates(tx, cell, payload.sourceType, payload.candidates);

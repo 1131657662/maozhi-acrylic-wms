@@ -40,7 +40,7 @@ function decodeCursor(value: string | undefined): [string, string, string] | nul
       throw new Error('bad cursor');
     return parsed as [string, string, string];
   } catch {
-    throw new AppError('BUCKET_SWITCH_CURSOR_INVALID', '分页游标无效，请刷新后重试', 422);
+    throw new AppError('BUCKET_SWITCH_CURSOR_INVALID', '分页位置无效，请刷新后重试', 422);
   }
 }
 
@@ -200,9 +200,9 @@ export async function previewSwitch(db: Database, input: BucketSwitchPreviewInpu
   const blockers: BucketSwitchBlocker[] = [...resolved.blockers];
       if (run)
         blockers.unshift(
-          blocker('BUCKET_SWITCH_IN_PROGRESS', '该库存正在切换库存计量方式，请先完成、中止或继续处理这次切换。'),
+      blocker('BUCKET_SWITCH_IN_PROGRESS', '该库存正在切换库存计量方式，请先确认转换、中止或重新处理这次切换。'),
         );
-  if (paused) blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停切换与提升'));
+  if (paused) blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停切换与确认转换'));
   return {
     cell: {
       warehouseCode: cell.warehouseCode,

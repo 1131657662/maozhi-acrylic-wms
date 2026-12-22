@@ -190,7 +190,7 @@ export async function rebuildCandidates(
       continue;
     }
     if (productLines.some((line) => String(line.measure_mode) !== 'piece_weight')) {
-      blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '存在按包/吨入库，不能按件重证据重建'));
+  blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '存在按包数和吨数登记的入库，不能按件重入库证据重建'));
       continue;
     }
     const receiptJournals = journals.filter((row) => String(row.inbound_receipt_id) === receiptId);
@@ -199,7 +199,7 @@ export async function rebuildCandidates(
     const linePackages = productLines.reduce((sum, line) => sum + Number(line.packages), 0);
     const lineGrams = productLines.reduce((sum, line) => sum + decimalToGrams(line.weight_tonnes), 0);
     if (journalPackages !== linePackages || journalGrams !== lineGrams) {
-      blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '聚合流水与入库行数量不一致，不能按证据重建'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '按包数和吨数登记的库存流水与入库行数量不一致，不能按证据重建'));
       continue;
     }
     for (const line of productLines) {
