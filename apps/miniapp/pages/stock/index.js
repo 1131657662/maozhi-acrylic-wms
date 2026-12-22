@@ -7,6 +7,7 @@ const { presentStockLayers } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
 const stockSnapshot = require('../../utils/stock-snapshot');
 const stockView = require('../../utils/stock-view');
+const stockDisplay = require('../../utils/stock-display');
 const {
   initialCatalogState,
   ensureCatalogInternals,
@@ -86,6 +87,8 @@ Page(
           overviewBucketWeightText: '—',
           overviewBucketProductCountText: '—',
           overviewAsOfText: '—',
+          // P13-WX 正式原型（双层库存账 · 分列核对）：概览两层只读显示切片；仅完整快照投影，中性态清空。
+          overviewView: null,
           snapshotReady: false,
           snapshotComplete: false,
           snapshotVersion: '',
@@ -659,6 +662,7 @@ Page(
           overviewBucketWeightText: '—',
           overviewBucketProductCountText: '—',
           overviewAsOfText: '—',
+          overviewView: null,
           aggregateItems: [],
           bucketItems: [],
           aggregateTotal: 0,
@@ -698,6 +702,8 @@ Page(
           asOf: snapshot.asOf,
           warehouseOptions: this.data.warehouseOptions,
         });
+        // 只读显示投影：在副本上把既有展示原文切片；不改变 overview/groups 的服务端口径、顺序与旧字段。
+        const display = stockDisplay.buildListDisplay({ overview, groups: overview.groups });
         const compat = presentStockLayers({
           asOf: snapshot.asOf,
           aggregate: {
@@ -718,7 +724,8 @@ Page(
           item.sourceLabel = '按件重库存';
         });
         return {
-          groups: overview.groups,
+          groups: display.groups,
+          overviewView: display.overviewView,
           groupCountText: overview.countText,
           listHasRows: overview.groups.length > 0,
           overviewAggregatePackagesText: overview.summary.aggregate.packagesText,

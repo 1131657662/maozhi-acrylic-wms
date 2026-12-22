@@ -1036,6 +1036,11 @@
   .empty-reset {
     margin-top: 0;
   }
+
+  /* P13-WX 正式原型：仅默认列表（.stock-list-v2）隐藏空态装饰插图，保证 320 零结果+草稿脏时清除入口仍在首屏。 */
+  .stock-list-v2 .van-empty__image {
+    display: none;
+  }
 }
 
 .load-more,
@@ -1060,4 +1065,489 @@
   display: flex;
   gap: var(--space-5);
   margin-top: var(--space-7);
+}
+
+/* ===== P13-WX 库存页默认列表视觉：双层库存账 · 分列核对（仅 .stock-list-v2；不改旧规则） ===== */
+
+/* —— 顶部维度切换（无计数） —— */
+.stock-list-v2 .stock-tabs {
+  box-sizing: border-box;
+  height: 45px;
+  min-height: 45px;
+  padding: 0 var(--space-page);
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.stock-list-v2 .stock-tabs .tab {
+  min-height: 44px;
+  font-size: var(--font-body);
+  line-height: 22px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+.stock-list-v2 .stock-tabs .tab.is-active {
+  color: var(--color-primary-dark);
+  font-weight: var(--weight-bold);
+}
+.stock-list-v2 .stock-tabs .tab.is-active::after {
+  left: 50%;
+  right: auto;
+  width: 28px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 0 0;
+  background: var(--color-primary);
+}
+
+/* —— 搜索带 + 筛选触发器 —— */
+.stock-list-v2 .stock-tools {
+  background: var(--color-surface);
+  padding-bottom: 0;
+}
+.stock-list-v2 .stock-search-row {
+  /* t8 V-01：实测 Vant 输入内容高 44px；上下各 4px（--space-2）→ 搜索行 52px。 */
+  padding: var(--space-2) var(--space-page);
+}
+.stock-list-v2 .filter-trigger {
+  box-sizing: border-box;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  gap: var(--space-1);
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+}
+.stock-list-v2 .filter-trigger.is-applied {
+  color: var(--color-primary-dark);
+}
+
+/* —— 筛选面板外观（结构/事件不动） —— */
+.stock-list-v2 .filter-panel {
+  margin: 0 var(--space-page) var(--space-4);
+  padding: 0 var(--space-6);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.stock-list-v2 .filter-row {
+  min-height: 48px;
+}
+.stock-list-v2 .filter-picker {
+  min-height: 48px;
+}
+.stock-list-v2 .filter-panel-foot {
+  min-height: var(--touch-target);
+  padding-top: 0;
+  color: var(--color-text-secondary);
+}
+
+/* —— 已生效条件带（仅生效且面板收起时渲染；节点与文案沿用） —— */
+.stock-list-v2 .applied-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--touch-target);
+  margin: 0;
+  padding: 0 0 0 var(--space-page);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+}
+.stock-list-v2 .applied-line .applied-text {
+  min-width: 0;
+  color: var(--color-primary-dark);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stock-list-v2 .applied-line .btn-link {
+  flex: none;
+  min-width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0 var(--space-5);
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+}
+
+/* —— 草稿未应用提示（仅外观；原文案/只读节点沿用） —— */
+.stock-list-v2 .draft-hint {
+  box-sizing: border-box;
+  margin: 0 var(--space-page) var(--space-1);
+  padding: var(--space-2) var(--space-5);
+  border-left: var(--border-accent) solid var(--color-warning);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+}
+
+/* —— 两层库存概览（账头） —— */
+.stock-list-v2 .overview {
+  box-sizing: border-box;
+  margin: var(--space-4) var(--space-page) var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-left: var(--border-accent) solid var(--color-primary);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.stock-list-v2 .ov-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 36px;
+}
+.stock-list-v2 .ov-row + .ov-row {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+.stock-list-v2 .ov-id {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.stock-list-v2 .ov-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-chip);
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.stock-list-v2 .ov-tag-agg {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+.stock-list-v2 .ov-tag-bucket {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary-dark);
+}
+.stock-list-v2 .ov-count {
+  margin-top: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 14px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+.stock-list-v2 .ov-values {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  row-gap: var(--space-1);
+}
+.stock-list-v2 .ov-col {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.stock-list-v2 .ov-col--packages,
+.stock-list-v2 .ov-col--pieces {
+  min-width: 64px;
+}
+.stock-list-v2 .ov-col--weight {
+  min-width: 112px;
+}
+.stock-list-v2 .ov-num {
+  font-size: var(--font-kpi);
+  line-height: 28px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.stock-list-v2 .ov-unit {
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+.stock-list-v2 .ov-sep {
+  flex: none;
+  align-self: center;
+  width: var(--border-width);
+  height: 14px;
+  margin: 0 var(--space-4);
+  background: var(--color-border);
+}
+.stock-list-v2 .ov-fallback {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: var(--font-body);
+  line-height: 28px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.stock-list-v2 .ov-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border-soft);
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+.stock-list-v2 .ov-note {
+  font-weight: var(--weight-medium);
+}
+.stock-list-v2 .ov-asof {
+  margin-left: auto;
+  font-size: var(--font-mini);
+  line-height: 16px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* —— 结果头 —— */
+.stock-list-v2 .list-head {
+  min-height: var(--touch-target);
+  gap: var(--space-4);
+  background: transparent;
+}
+.stock-list-v2 .list-head-title {
+  font-size: var(--font-subtitle);
+  line-height: 23px;
+  white-space: normal;
+}
+.stock-list-v2 .label-trigger {
+  box-sizing: border-box;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-6);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+}
+
+/* —— 商品库存卡（仅默认列表根 .stock-card 在 .stock-list-v2 内） —— */
+.stock-list-v2 .stock-card {
+  box-sizing: border-box;
+  margin: 0 var(--space-page) var(--space-4);
+  padding: var(--space-4) var(--space-6) 0;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.stock-list-v2 .stock-card:active {
+  background: var(--color-bg);
+}
+.stock-list-v2 .inv-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  min-height: 22px;
+}
+.stock-list-v2 .inv-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-subtitle);
+  line-height: 22px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.stock-list-v2 .inv-owner {
+  flex: 0 1 auto;
+  max-width: 46%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.stock-list-v2 .inv-sub {
+  margin-top: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.stock-list-v2 .inv-layers {
+  margin-top: var(--space-2);
+}
+.stock-list-v2 .inv-layer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 26px;
+}
+.stock-list-v2 .inv-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-chip);
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.stock-list-v2 .inv-tag-agg {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+.stock-list-v2 .inv-tag-bucket {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-primary-dark);
+}
+.stock-list-v2 .inv-amounts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+}
+.stock-list-v2 .inv-col {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.stock-list-v2 .inv-col--first {
+  min-width: 48px;
+}
+.stock-list-v2 .inv-col--weight {
+  min-width: 88px;
+}
+.stock-list-v2 .inv-num {
+  font-size: var(--font-number);
+  line-height: 24px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.stock-list-v2 .inv-unit {
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+.stock-list-v2 .inv-sep {
+  flex: none;
+  align-self: center;
+  width: var(--border-width);
+  height: 12px;
+  margin: 0 var(--space-3);
+  background: var(--color-border);
+}
+.stock-list-v2 .inv-fallback {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: var(--font-desc);
+  line-height: 24px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.stock-list-v2 .inv-foot {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 30px;
+  margin-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+.stock-list-v2 .inv-scope {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.stock-list-v2 .inv-more {
+  flex: none;
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-primary-dark);
+  white-space: nowrap;
+}
+
+/* —— 列表尾 / 只读说明 / 空态（v2；旧子视图不受影响） —— */
+.stock-list-v2 .list-end {
+  padding: var(--space-5) var(--space-page) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-desc);
+  line-height: 20px;
+  text-align: center;
+}
+.stock-list-v2 .stock-readonly-note {
+  padding: var(--space-2) var(--space-page) 0;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.stock-list-v2 .empty-wrap {
+  padding: 0 var(--space-page);
+}
+.stock-list-v2 .empty-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 144px;
+  min-width: 144px;
+  height: var(--touch-target);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
 }
