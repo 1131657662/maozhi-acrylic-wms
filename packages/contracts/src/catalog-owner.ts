@@ -55,12 +55,12 @@ export const catalogSourceInfoSchema = z.object({
 });
 
 export const catalogLegacyCopy = {
-  immutable: '旧全局目录已冻结，只能只读查看或复制为货主候选',
+  immutable: '旧全局目录已停止更新，只能只读查看或复制为货主候选',
   notLegacy: '只有旧全局目录版本可以复制为货主候选',
   ownerRequired: '请选择要复制到的货主',
   ownerInactive: '货主已停用，不能复制目录',
   ownerCatalogDisabled: '该货主已关闭条码目录',
   noSource: '该版本没有可下载的原始文件',
   notFound: '目录版本不存在',
-  schemaNotMigrated: '条码目录迁移尚未完成，请先完成迁移',
+  schemaNotMigrated: '条码目录还未完成升级，请联系系统维护人员处理后再试',
 } as const;

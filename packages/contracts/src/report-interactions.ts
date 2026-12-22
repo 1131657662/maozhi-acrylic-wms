@@ -3,7 +3,7 @@ export const REPORT_EXPORT_EXPIRED = '数据已变化，请刷新后重新导出
 export function publicReportText(value: string): string {
   return value
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '（追踪信息已隐藏）')
-    .replace(/\b[0-9a-f]{64}\b/gi, '（快照信息已隐藏）');
+    .replace(/\b[0-9a-f]{64}\b/gi, '（已隐藏的数据标识）');
 }
 
 /**

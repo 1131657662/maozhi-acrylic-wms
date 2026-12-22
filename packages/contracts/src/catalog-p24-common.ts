@@ -138,7 +138,7 @@ export const CATALOG_RULE_NOTE_MAX = 500;
 export const CATALOG_CORRECTION_REASON_MAX = 500;
 
 export const catalogP24Copy = {
-  templateStale: '来源快照、规则键定义或模板版本已变化，请重新生成模板并校验',
+  templateStale: '来源资料、商品分组规则或模板版本已变化，请重新生成模板并校验',
   revisionConflict: '候选修订已被他人修改，请重新预览后再应用',
   ruleRequired: '请选择已生效的导入规则',
   ruleInactive: '所选导入规则未生效，请先由管理员启用',

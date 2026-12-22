@@ -15,9 +15,9 @@ export const ACCOUNTING_PERIOD_REOPEN_REASON_MAX = 500;
 
 export const accountingPeriodText = {
   invalid: '会计期间必须为 YYYY-MM（2000-01 至 2100-12）',
-  future: '不能关账上海当前月之后的月份',
+  future: '只能对本月或更早的月份关账，请重新选择月份。',
   pending: '该月仍有本月已发生待入账作业，不能关账；余量待提只提示、不影响关账',
-  alreadyClosed: '该期间已关账，未重复生成快照',
+  alreadyClosed: '该期间已关账，未重复生成关账记录',
   notClosed: '该期间处于开启状态，没有可重开的关账记录',
   reason: '重开必须填写原因',
   confirm: '重开必须二次确认',

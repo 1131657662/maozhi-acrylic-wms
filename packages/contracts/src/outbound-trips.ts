@@ -187,7 +187,7 @@ export const tripVehicleChangeListSchema = z.object({ items: z.array(tripVehicle
 export const TRIP_DATE_CORRECTION_REASON_MIN = 2;
 export const TRIP_DATE_CORRECTION_REASON_MAX = 500;
 export const tripDateCorrectionText = {
-  notMigrated: '当前数据库未应用 054，趟级业务日期更正暂不可用；请先完成迁移',
+  notMigrated: '当前系统暂不支持修改趟次业务日期，请联系管理员升级后再试',
   notCorrectable: '仅已确认趟次可更正业务日期',
   dateUnchanged: '新业务日期与当前有效业务日期相同，未新增更正记录',
   documentLevelRequired: '该出库单有多个趟次，请按趟更正业务日期',

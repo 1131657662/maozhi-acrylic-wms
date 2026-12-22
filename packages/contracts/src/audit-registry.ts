@@ -147,7 +147,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
   'scan.freeze': entry('结束扫码', 'outbound', false, ['scanClosedAt']),
   'scan.reopen': entry('重新扫码', 'outbound', false, ['scanClosedAt']),
   // P24：同 UUID 改正文/上下文冲突证据留存（不覆盖原事实、不静默丢弃）。
-  'scan.conflict': entry('留存扫码冲突证据', 'outbound', false, ['factId', 'reasonCode']),
+  'scan.conflict': entry('记录同一次扫码提交的内容不一致', 'outbound', false, ['factId', 'reasonCode']),
   // P24：待核对标记处理（业务更正/核对关闭）。
   'catalog.review': entry('处理目录待核对', 'catalog', false, [
     'subjectKind',
@@ -322,7 +322,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
     'lockedCellCount',
   ]),
   'cycle_count.reading': entry('保存循环盘点实盘', 'cycle-count', false, ['packages', 'weightGrams']),
-  'cycle_count.post': entry('循环盘点回写', 'cycle-count', true),
+  'cycle_count.post': entry('将循环盘点结果记入库存账', 'cycle-count', true),
   'cycle_count.void': entry('作废循环盘点', 'cycle-count', true, ['status', 'reason']),
   'cycle_count.read': entry('查看循环盘点', 'cycle-count', false, []),
   'auth.login': entry('登录', 'account', false, ['channel', 'method', 'role']),
@@ -356,9 +356,9 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
   'message.read_all': entry('全部消息已读', 'message', false, []),
   'auth.sessions': entry('查看登录会话', 'account', false, []),
   'maintenance.backup': entry('创建备份任务', 'maintenance', false, []),
-  'maintenance.restore': entry('创建隔离恢复任务', 'maintenance', true, []),
+  'maintenance.restore': entry('创建单独恢复备份的任务', 'maintenance', true, []),
   'maintenance.restore.account': entry('创建恢复专用账号', 'maintenance', false, []),
-  'maintenance.restore.import': entry('完成隔离导入', 'maintenance', false, []),
+  'maintenance.restore.import': entry('备份已导入单独的恢复副本', 'maintenance', false, []),
   'maintenance.restore.import.failed': entry('隔离导入失败', 'maintenance', false, []),
   'maintenance.restore.failed': entry('恢复失败并保留证据', 'maintenance', false, []),
   'maintenance.restore.complete': entry('完成恢复核验', 'maintenance', false, []),
@@ -521,7 +521,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
     'failed',
     'cancelled',
   ]),
-  'stock.bucket_switch.create': entry('创建库存切换运行', 'stock', false, [
+  'stock.bucket_switch.create': entry('准备将按包记录的库存改为按单件重量记录', 'stock', false, [
     'status',
     'packages',
     'weightGrams',
@@ -535,7 +535,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
     'shadowKeys',
     'reason',
   ]),
-  'stock.bucket_switch.promote': entry('提升库存切换', 'stock', true, [
+  'stock.bucket_switch.promote': entry('确认将按包记录的库存改为按单件重量记录', 'stock', true, [
     'status',
     'packages',
     'weightGrams',
@@ -553,7 +553,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
     'bucketWeightGrams',
     'reason',
   ]),
-  'stock.bucket_switch.abort': entry('中止库存切换', 'stock', true, [
+  'stock.bucket_switch.abort': entry('中止库存计量方式变更（按包改为按单件重量）', 'stock', true, [
     'status',
     'warehouseName',
     'ownerName',
@@ -565,7 +565,7 @@ const auditActionDefinitions: Record<string, AuditActionDefinitionSeed> = {
     'shadowKeys',
     'reason',
   ]),
-  'stock.bucket_switch.supersede': entry('接管库存切换', 'stock', true, [
+  'stock.bucket_switch.supersede': entry('接手库存计量方式变更（按包改为按单件重量）', 'stock', true, [
     'status',
     'packages',
     'weightGrams',

@@ -10,15 +10,15 @@ export const STATEMENT_BATCH_LIMIT = 100;
 export const STATEMENT_UNATTRIBUTED_LIMIT = 50;
 
 export const statementText = {
-  notMigrated: '当前数据库未应用 054，货主对账单暂不可用；请先完成迁移',
+  notMigrated: '当前系统暂不支持货主对账单。请联系管理员升级后再试。',
   notFound: '货主对账单不存在',
   ownerNotFound: '货主不存在，无法生成月单',
   ownerInactive: '货主已停用，不能生成月单；请先启用货主',
   reasonRequired: '更正版必须填写 2–500 字原因',
-  noChanges: '与上一版没有差异，未生成空更正版',
+  noChanges: '本月明细与上一版相同，无需生成更正版。请核对业务月份和更正记录。',
   correctionRequiresOriginal: '该货主本业务月还没有原版月单，不能直接生成更正版',
   originalMissing: '原版月度对账单不存在或未保留，不能打开；请重新生成原版月度对账单。',
-  versionConflict: '月单版本已被他人推进，请刷新后重试',
+  versionConflict: '这份月单已有新版本。请刷新查看最新版，核对后再决定是否生成更正版。',
   busy: '该货主本月月单正在生成，请稍后重试',
   batchLimit: `批量生成最多 ${STATEMENT_BATCH_LIMIT} 个货主`,
   invalidTarget: '生成月单必须且只能指定一个货主、货主列表或本月有数据货主',
