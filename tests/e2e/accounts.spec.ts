@@ -127,6 +127,8 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   await expect(page.getByText('只有管理员可以进入系统维护', { exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: '账号', exact: true })).toHaveCount(0);
   await screenshotWidths(page, 'multi-user-operator-maintenance');
+  // screenshotWidths 会把 viewport 留在 1280（R2 t6 ≤1280 默认折叠侧栏）；恢复桌面宽度后再走侧栏导航。
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/system/accounts');
   await expect(page.getByText('只有管理员可以管理账号', { exact: true })).toBeVisible();
   await expect(page.getByTestId('account-table')).toHaveCount(0);

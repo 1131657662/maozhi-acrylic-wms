@@ -288,7 +288,10 @@ test('P11 旧库 058 未应用：商品导入仍可用，5 类新导入禁用', 
   const customerImport = page.getByRole('button', { name: '导入客户', exact: true });
   await expect(customerImport).toBeDisabled();
   // F-10：禁用原因改由可聚焦包装承载（antd Tooltip / aria-label），不再使用不可聚焦的原生 title。
-  await expect(customerImport.locator('xpath=..')).toHaveAttribute('aria-label', /058/);
+  await expect(customerImport.locator('xpath=..')).toHaveAttribute(
+    'aria-label',
+    /业务字典暂不可用，请联系系统维护人员完成升级后再试/,
+  );
 });
 
 test('P11 六类导出 CSV、质量筛选导出与 cf.* 导出', async ({ page }) => {

@@ -57,7 +57,7 @@ test('可发负值保留负号、主题错误色与提示，1440/1280 无页面�
     await page.setViewportSize({ width, height: 960 });
     await revealTableCell(page.getByTestId('stock-available-tonnes'));
     await page.getByTestId('stock-available').hover();
-    await expect(page.getByRole('tooltip')).toHaveText('待发超过在库');
+    await expect(page.getByRole('tooltip', { name: '待发超过在库', exact: true })).toHaveText('待发超过在库');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({
       path: `.local/evidence/b6f-2a-stock-shortage-${width}.png`,
@@ -84,6 +84,6 @@ test('前端直接展示服务端可发值，仅负数维度标红', async ({ pa
     '',
   );
   await page.getByTestId('stock-available').focus();
-  await expect(page.getByRole('tooltip')).toHaveText('待发超过在库');
+  await expect(page.getByRole('tooltip', { name: '待发超过在库', exact: true })).toHaveText('待发超过在库');
 });
 

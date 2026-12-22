@@ -50,11 +50,17 @@ for (const [width, height] of [
     ]);
     const side = page.locator('aside.ant-layout-sider');
     const toggle = side.locator('.sidebar-collapse-control');
-    await expect(side).toHaveCSS('width', '208px');
-    await toggle.click();
-    await expect(side).toHaveCSS('width', '64px');
-    await toggle.click();
-    await expect(side).toHaveCSS('width', '208px');
+    await expect(side).toHaveCSS('width', width === 1280 ? '64px' : '208px');
+    if (width === 1280) {
+      // t6：≤1280 默认折叠 64px；显式展开后保持 208px 再核对四卡布局（不直接写存储）。
+      await toggle.click();
+      await expect(side).toHaveCSS('width', '208px');
+    } else {
+      await toggle.click();
+      await expect(side).toHaveCSS('width', '64px');
+      await toggle.click();
+      await expect(side).toHaveCSS('width', '208px');
+    }
     const content = page.getByTestId('workbench-content');
     const inbound = page.getByTestId('workbench-inbound');
     const value = inbound.getByText('2143.31', { exact: true });

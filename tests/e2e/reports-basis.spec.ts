@@ -154,7 +154,8 @@ test('B7a-1 restated context shows snapshot watermarks', async ({ page }) => {
   const response = await responsePromise;
   const result = await response.json(),
     text = await watermarks.innerText();
-  expect(text).toContain(String(result.data.watermarks.journalMaxId));
+  expect(text).not.toContain(String(result.data.watermarks.journalMaxId));
+  expect(text).not.toContain('流水水位');
   expect(text).toContain(
     result.data.watermarks.dateCorrectionCount === 0
       ? '无日期更正'

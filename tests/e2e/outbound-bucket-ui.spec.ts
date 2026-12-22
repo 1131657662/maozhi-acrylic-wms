@@ -706,7 +706,7 @@ test('R1-17 10,000 桶大表格：分页显示全部、跨页输入保留、提�
   await enterShipment(page);
   const picker = page.getByTestId(`bucket-picker-${order.lines[0]!.id}`);
   // 分页：默认每页 50 行，显示总桶数 10,000，全部可定位（不是只返回/只渲染前 200）。
-  await expect(picker).toContainText('共 10000 个实际库存桶');
+  await expect(picker).toContainText('共 10000 条件重库存明细');
   await expect(picker.locator('.ant-table-tbody tr[data-row-key]')).toHaveCount(50);
   const labels = await picker.getByRole('spinbutton').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   expect(labels[0]).toBe('本次件数 1 0.1 批号 未分批 等级 未分级');
@@ -847,7 +847,7 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
   const pager = drawer.locator('.ant-table-pagination');
   // 10,000 桶初始化/首次渲染在开发模式较慢：显式放宽“出现”的等待，不改变任何断言口径。
   await expect(table).toBeVisible({ timeout: 30000 });
-  await expect(pager).toContainText('共 10000 个原桶', { timeout: 20000 });
+  await expect(pager).toContainText('共 10000 条件重明细', { timeout: 20000 });
   await expect(table.locator('tbody tr[data-row-key]')).toHaveCount(50);
   // 第 1 页：0.1kg 原桶 1 → 0；差额立即可见（-1 件 / -0.0001 吨）。
   const firstInput = table.getByRole('spinbutton', { name: /^0\.1 千克 更正后件数/ });

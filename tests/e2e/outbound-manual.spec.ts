@@ -31,7 +31,7 @@ test('B4d 预填、修改实发、确认及扫码清单导出', async ({ page })
       });
     }
     await page.goto(`/outbound/${order.id}`);
-    await page.getByRole('button', { name: '按扫码预填', exact: true }).click();
+    await page.getByRole('button', { name: '带入本趟扫码记录', exact: true }).click();
     await expect(page.getByRole('spinbutton', { name: '本次实发包数 1' })).toHaveValue('2');
     await page.getByRole('spinbutton', { name: '本次实发包数 1' }).fill('1');
     await page.getByRole('spinbutton', { name: '本次实发吨数 1' }).fill('0.2000');

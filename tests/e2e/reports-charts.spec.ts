@@ -38,7 +38,8 @@ for (const report of chartReports) {
     await expect(page.getByTestId('report-visualization')).toHaveAttribute('data-view-token', restated.viewToken);
     await expect(page.getByTestId(`report-${report.kind}-list`)).toBeVisible();
     expect(new URL(page.url()).searchParams.get('basis')).toBe('restated');
-    await expect(page.getByTestId('report-watermarks')).toContainText(String(restated.watermarks.journalMaxId));
+    await expect(page.getByTestId('report-watermarks')).not.toContainText(String(restated.watermarks.journalMaxId));
+    await expect(page.getByTestId('report-watermarks')).not.toContainText('流水水位');
     if (report.kind === 'stock-summary')
       await expect(page.getByTestId('chart')).not.toHaveAttribute('data-state', 'loading');
     else {
