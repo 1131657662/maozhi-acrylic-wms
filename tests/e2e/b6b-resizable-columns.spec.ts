@@ -1,11 +1,48 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './list-test';
 import { e2eDatabase } from './inventory-helpers';
 import { seedListEvidence } from '../../scripts/e2e-list-fixtures';
 import { columnMetrics, resizeColumn, toggleColumn, resetColumns, reorderColumn } from './column-helpers';
 
 const root = '.local/evidence/b6b-followup';
+/**
+ * R2 t43：列设置 Popover/Tooltip 退场动画结束前，浮层仍占文档高度，先前自动滚动到的页面位置会被浏览器 clamp，
+ * 导致同一表体在 viewport 坐标中“看似位移”。F19 选择无位移的基线必须在浮层已隐藏、页面滚动稳定后采集。
+ */
+async function waitForColumnChromeSettled(page: Page) {
+  await expect(page.locator('.ant-popover:visible')).toHaveCount(0);
+  await expect(page.locator('[role="tooltip"]:visible')).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
+  // 两个连续 rAF 中文档高度与滚动位置一致，确认退场后的浏览器滚动 clamp 已稳定。
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const measure = () => ({
+              scrollHeight: document.documentElement.scrollHeight,
+              clientHeight: document.documentElement.clientHeight,
+              scrollY: Math.round(window.scrollY),
+            });
+            const first = measure();
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const second = measure();
+                resolve(
+                  first.scrollHeight === second.scrollHeight &&
+                    first.clientHeight === second.clientHeight &&
+                    first.scrollY === 0 &&
+                    second.scrollY === 0,
+                );
+              }),
+            );
+          }),
+      ),
+    )
+    .toBe(true);
+}
 test.beforeAll(async () => {
   const db = e2eDatabase();
   try {
@@ -84,10 +121,18 @@ for (const kind of ['inbound', 'outbound'])
       expect((await columnMetrics(page, kind)).widths.productModels).toBe(130);
       await toggleColumn(page, kind, '商品型号');
 
+      await waitForColumnChromeSettled(page);
       const unselected = await columnMetrics(page, kind);
+      const unselectedScrollY = await page.evaluate(() => Math.round(window.scrollY));
       await list.locator('tbody tr[data-row-key]').first().getByRole('checkbox').check();
       const selected = await columnMetrics(page, kind);
+      const selectedScrollY = await page.evaluate(() => Math.round(window.scrollY));
+      const displacementPx = Math.round(selected.rect.y - unselected.rect.y);
       expect(selected.rect).toEqual(unselected.rect);
+      expect(selectedScrollY).toBe(unselectedScrollY);
+      expect(selected.rect.y + selectedScrollY).toBe(unselected.rect.y + unselectedScrollY);
+      await expect(page.locator('.ant-popover:visible')).toHaveCount(0);
+      await expect(page.locator('[role="tooltip"]:visible')).toHaveCount(0);
       expect(selected.pageScrollWidth).toBe(width);
       await page.screenshot({ path: `${root}/${kind}-batch-${width}.png`, fullPage: true, animations: 'disabled' });
       await list.getByRole('button', { name: '批量导出', exact: true }).click();
@@ -114,7 +159,20 @@ for (const kind of ['inbound', 'outbound'])
         .evaluate((body) => ({ scroll: body.scrollWidth, client: body.clientWidth }));
       expect(narrow.scroll).toBe(narrow.client);
       await resetColumns(page, kind);
-      const evidence = { kind, width, defaults, before, resized, shown, reordered, selected, displacementPx: 0 };
+      const evidence = {
+        kind,
+        width,
+        defaults,
+        before,
+        resized,
+        shown,
+        reordered,
+        unselected,
+        selected,
+        unselectedScrollY,
+        selectedScrollY,
+        displacementPx,
+      };
       await writeFile(`${root}/${kind}-${width}-columns.json`, JSON.stringify(evidence, null, 2));
       console.log(
         'B6B_COLUMNS ' +
@@ -127,7 +185,7 @@ for (const kind of ['inbound', 'outbound'])
             totalAfter: resized.scrollWidth,
             clientWidth: resized.clientWidth,
             hiddenWidth: shown.widths.productModels,
-            displacementPx: 0,
+            displacementPx,
           }),
       );
     });
