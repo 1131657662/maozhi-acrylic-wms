@@ -45,13 +45,16 @@ const BASELINE = {
   oldCardStart: '        <view\n          wx:for="{{group.items}}"',
   wxmlHeaderHash: 'd60b3b2b1749be00b2d94cd6074bb9f37b4e167f102c921c7fd77816335cc032',
   wxmlHitHash: 'ca2154db41b1e33ccd342b901f6ed5969249f04ef8fd5aae7b5196bc34bec656',
-  wxmlTailHash: 'd7ec2cad875eefba2f351e8fe463f0fcd184630bf93ca525673e8d85b5220b29',
-  wxmlPopupHash: 'ce15f05fdcd3d17116791ba40712964e6d140d46c2a5ae25be995facf8149e49',
-  wxmlDetailHash: '49ab0fa237d791317a1a422709183e51ada5e3fc5cfac04da43e87f120b8afa6',
+  wxmlTailHash: '76088d9ca203832bde191f283ab74e44c8e7dbe77f220aeea9dc7ba0eaefdd3c',
+  wxmlPopupHash: '1eb86ae98a951e98fba3aa749c482263933087c9cde7c59c1764c1719107ddf1',
+  wxmlDetailHash: '46c60c07f85f9f268fe9e6b684d935d965576245f6da7d5fa7a96d5ba08201c6',
 };
 
 const V2_MARKER =
   '/* ===== P13-WX 单据页默认清单视觉：按日归档 · 单据凭证（仅 .docs-list-v2；不改旧规则） ===== */';
+
+const SUBVIEW_MARKER =
+  '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层/出库详情；仅 .docs-sheet-v2/.docs-detail-v2；不改旧基础与列表 v2 规则） ===== */';
 
 const UNCHANGED_TEXT_FILES = {
   'pages/outbound/index.wxml': '65ee4c8eb2c15c5bd49ab1fc20fa842bb2e087f6a29aaaebd0193805e92d496b',
@@ -65,10 +68,10 @@ const UNCHANGED_TEXT_FILES = {
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
   'utils/docs-view.js': 'afef7a8561e27a19807cd1dd8fdb7df30042173fd95ed8e880ed10da1c703c3c',
+  'utils/docs-display.js': '85d1b9f61b2847834910b2962a310d5f8fcff072b9454016463d2df4ec3444e3',
+  'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  'pages/inbound-detail/index.wxml': 'ec913823241582d214f446cfcf62bb082f2612cf8994b98056a35e119ab78590',
-  'pages/inbound-detail/index.js': '757a847c4344dd2359ca6c5fa7090a23d796e385f724d24fcbb923459e52971e',
   'pages/bucket/index.wxml': '9ce41ae891bf462eb679272b72529b7293f4cdb16965161875cdfb12c5f25758',
   'pages/line-record/index.wxml': '56eceba86d612e3036b16f606fcd936da925afe619f83ae85b8686ddffb550fa',
   'config.js': 'bc121046fc590b42573dba812310ca329dfea3a4a1a644760dbc3bde008b0f5e',
@@ -134,7 +137,9 @@ function parseCssBlocks(text) {
 function extractV2() {
   const at = WXSS.indexOf(V2_MARKER);
   assert.ok(at > 0, 'WXSS 缺少 v2 追加段标记');
-  return { oldPart: WXSS.slice(0, at), v2: WXSS.slice(at) };
+  const subAt = WXSS.indexOf(SUBVIEW_MARKER);
+  assert.ok(subAt > at, 'WXSS 缺少子视图追加段标记');
+  return { oldPart: WXSS.slice(0, at), v2: WXSS.slice(at, subAt), subviews: WXSS.slice(subAt) };
 }
 
 function sliceBetween(source, startMarker, endMarker) {
@@ -463,10 +468,11 @@ function inboundResult(items, total, extra) {
 // 静态：根类隔离、WXSS 追加段、WXML 旧区域/精确串、范围保护
 // ---------------------------------------------------------------------------
 
-test('根类隔离：仅 !detailOpen 默认清单带 docs-list-v2；详情分支与筛选弹层不被 v2 选择器命中', () => {
+test('根类隔离：列表态 docs-list-v2 / 详情态 docs-detail-v2；详情分支与筛选弹层不被列表 v2 选择器命中', () => {
   const lines = WXML.split('\n');
-  assert.equal(lines[0], '<view class="page docs-page {{!detailOpen ? \'docs-list-v2\' : \'\'}}">');
+  assert.equal(lines[0], '<view class="page docs-page {{!detailOpen ? \'docs-list-v2\' : \'docs-detail-v2\'}}">');
   assert.equal((WXML.match(/docs-list-v2/g) || []).length, 1);
+  assert.equal((WXML.match(/docs-detail-v2/g) || []).length, 1);
   const detailOpenAt = WXML.indexOf('<block wx:if="{{!detailOpen}}">');
   const detailElseAt = WXML.indexOf('  <block wx:else>');
   assert.ok(detailOpenAt > 0 && detailElseAt > detailOpenAt);
@@ -475,7 +481,9 @@ test('根类隔离：仅 !detailOpen 默认清单带 docs-list-v2；详情分支
   assert.ok(listRegion.includes('<view class="doc-tabs">'));
   assert.ok(detailRegion.includes('class="doc-detail-nav"'));
   assert.equal(detailRegion.includes('docs-list-v2'), false);
+  assert.equal(listRegion.includes('docs-detail-v2'), false);
   assert.equal(DOCS_JS.includes('docs-list-v2'), false, '根类由模板条件表达式决定，JS 不得另设');
+  assert.equal(DOCS_JS.includes('docs-detail-v2'), false, '根类由模板条件表达式决定，JS 不得另设详情类');
 
   const { v2 } = extractV2();
   const blocks = parseCssBlocks(stripComments(v2));
@@ -513,12 +521,30 @@ test('根类隔离：仅 !detailOpen 默认清单带 docs-list-v2；详情分支
       `v2 不得作用于旧弹层/详情/按钮：${forbidden}`,
     );
   }
+
+  // 子视图新段独立作用域：只允许 .docs-sheet-v2 / .docs-detail-v2；不新增 @media；不作用于列表 v2
+  const { subviews } = extractV2();
+  const subBlocks = parseCssBlocks(stripComments(subviews));
+  assert.equal(subBlocks.some((block) => block.header.startsWith('@media')), false, '子视图新段不新增 @media');
+  const subSelectors = [];
+  for (const block of subBlocks) {
+    subSelectors.push(...block.header.split(',').map((s) => normalizeWs(s)));
+  }
+  assert.ok(subSelectors.length > 60);
+  for (const selector of subSelectors) {
+    assert.ok(
+      selector === '.docs-sheet-v2' || selector === '.docs-detail-v2' || selector.startsWith('.docs-sheet-v2 ') || selector.startsWith('.docs-detail-v2 '),
+      `子视图新段选择器必须以 .docs-sheet-v2/.docs-detail-v2 限定：${selector}`,
+    );
+  }
+  assert.equal(subviews.includes('.docs-list-v2'), false, '子视图新段不得复用列表 v2 作用域');
 });
 
-test('WXSS：旧基础规则一字未改；新增段全部 .docs-list-v2 限定、token-only、唯一窄屏媒体块', () => {
-  const { oldPart, v2 } = extractV2();
+test('WXSS：旧基础规则与列表 v2 段一字未改；子视图新段独立 scope、token-only、无新增媒体块', () => {
+  const { oldPart, v2, subviews } = extractV2();
   const oldNormalized = `${oldPart.replace(/\n+$/, '')}\n`;
   assert.equal(sha256(oldNormalized), BASELINE.oldWxssHash, '旧 WXSS（基线 994 行）不得被改写/删除');
+  assert.equal(sha256(`${v2.replace(/\n+$/, '')}\n`), 'ff86aeeb38f466386c98fc2e56326f3dd5566f25a47d1b3a78ba4353eb4b3a7e', '已采用列表 v2 段不得被改写/删除');
   assert.equal(WXSS.length > oldPart.length, true);
   assert.equal((WXSS.match(/\{/g) || []).length, (WXSS.match(/\}/g) || []).length);
 
@@ -600,15 +626,48 @@ test('WXSS：旧基础规则一字未改；新增段全部 .docs-list-v2 限定�
     for (const pattern of patterns) assert.match(body, pattern, `${selector} 缺 ${pattern}`);
   }
   assert.equal(/height:\s*45px/.test(cssRule(v2, '.docs-list-v2 .doc-tab')), false, '.doc-tab 不设固定高度以免超出');
+
+  // 子视图新段 token-only / 无裸色 / 字号 >=12 / 无 --font-mini / 无新增 overflow:hidden / 关键数值抽查
+  const subNoComments = stripComments(subviews);
+  for (const forbidden of ['!important', 'linear-gradient', 'radial-gradient', 'url(', 'overflow: hidden', 'overflow:hidden']) {
+    assert.equal(subNoComments.includes(forbidden), false, `子视图新段不应使用 ${forbidden}`);
+  }
+  for (const match of subNoComments.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+    assert.ok(parseFloat(match[1]) >= 12, `子视图新段出现小于 12px 的字号：${match[0]}`);
+  }
+  assert.equal(/font-size:\s*var\(--font-mini\)/.test(subNoComments), false);
+  const subMust = {
+    '.docs-sheet-v2 .doc-sheet-title': [/font-size:\s*var\(--font-subtitle\)/, /font-weight:\s*var\(--weight-bold\)/],
+    '.docs-sheet-v2 .doc-pick-value': [/white-space:\s*normal/, /overflow:\s*visible/, /text-overflow:\s*clip/, /overflow-wrap:\s*anywhere/],
+    '.docs-sheet-v2 .doc-date-box.is-error': [/border-color:\s*var\(--color-danger\)/, /background:\s*var\(--color-danger-soft\)/],
+    '.docs-sheet-v2 .doc-filter-cell.docs-sheet-group-start': [/border-top:\s*var\(--border-width\) solid var\(--color-border-soft\)/],
+    '.docs-sheet-v2 .doc-date-clear': [/min-width:\s*var\(--touch-target\)/, /min-height:\s*var\(--touch-target\)/, /color:\s*var\(--color-primary-dark\)/],
+    '.docs-sheet-v2 .doc-sheet-actions .btn-grow': [/flex:\s*1 1 0/, /min-width:\s*0/],
+    '.docs-detail-v2 .doc-detail-head': [/border-left:\s*var\(--border-accent\) solid var\(--color-primary\)/, /border-radius:\s*var\(--radius-card\)/, /box-shadow:\s*var\(--shadow-card\)/],
+    '.docs-detail-v2 .doc-detail-title': [/font-size:\s*var\(--font-title\)/, /line-height:\s*24px/, /font-weight:\s*var\(--weight-bold\)/, /overflow-wrap:\s*anywhere/],
+    '.docs-detail-v2 .doc-detail-head .status-pill': [/height:\s*24px/, /font-size:\s*var\(--font-small\)/, /font-weight:\s*var\(--weight-semibold\)/],
+    '.docs-detail-v2 .doc-metric-num': [/font-size:\s*var\(--font-kpi\)/, /line-height:\s*28px/, /font-weight:\s*var\(--weight-bold\)/, /font-variant-numeric:\s*tabular-nums/],
+    '.docs-detail-v2 .doc-metric-unit': [/font-size:\s*var\(--font-small\)/, /font-weight:\s*var\(--weight-regular\)/],
+    '.docs-detail-v2 .doc-lines-title-row::before': [/width:\s*3px/, /height:\s*12px/, /background:\s*var\(--color-primary\)/],
+    '.docs-detail-v2 .doc-line-no': [/min-width:\s*18px/, /color:\s*var\(--color-primary-dark\)/, /font-weight:\s*var\(--weight-bold\)/],
+    '.docs-detail-v2 .doc-line-body': [/border-left:\s*var\(--border-accent\) solid var\(--color-primary\)/],
+    '.docs-detail-v2 .doc-qty-num': [/font-size:\s*var\(--font-subtitle\)/, /font-weight:\s*var\(--weight-bold\)/],
+    '.docs-detail-v2 .doc-qty-row.is-actual .doc-qty-label': [/color:\s*var\(--color-success\)/, /font-weight:\s*var\(--weight-semibold\)/],
+    '.docs-detail-v2 .doc-readonly-note': [/color:\s*var\(--color-text-secondary\)/, /font-size:\s*var\(--font-small\)/, /text-align:\s*center/],
+  };
+  for (const [selector, patterns] of Object.entries(subMust)) {
+    const body = cssRule(subviews, selector);
+    for (const pattern of patterns) assert.match(body, pattern, `${selector} 缺 ${pattern}`);
+  }
 });
 
-test('WXML：旧骨架/命中区/筛选弹层/detailOpen 区块逐字保留；仅替换卡片内部与根类条件', () => {
+test('WXML：列表骨架/命中区保持基线；筛选弹层/detailOpen 仅按规格加作用域类与展示包装', () => {
   const sec = wxmlSections();
   assert.equal(sha256(sec.header), BASELINE.wxmlHeaderHash, 'tabs/toolbar/chips/状态链/结果/组头/卡片循环头应保持基线');
   assert.equal(sha256(sec.hit), BASELINE.wxmlHitHash, '命中行区结构与表达式应保持基线');
-  assert.equal(sha256(sec.tail), BASELINE.wxmlTailHash, '加载更多/列表尾/筛选弹层/detailOpen 整段应保持基线');
-  assert.equal(sha256(sec.popup), BASELINE.wxmlPopupHash, '筛选弹层旧 chrome 不得改动');
-  assert.equal(sha256(sec.detail), BASELINE.wxmlDetailHash, '出库详情旧版块不得改动');
+  assert.equal(sha256(sec.tail), BASELINE.wxmlTailHash, '加载更多/列表尾/筛选弹层/detailOpen 新基线');
+  assert.equal(sha256(sec.popup), BASELINE.wxmlPopupHash, '筛选弹层新基线（仅加 .docs-sheet-v2 与分组类）');
+  assert.equal(sha256(sec.detail), BASELINE.wxmlDetailHash, '出库详情新基线（仅去 ellipsis 与 qtyView 展示包装）');
   assert.equal(sec.beforePopup.includes('class="doc-detail-nav"'), false);
   assert.equal(sec.cardBlock.includes('class="doc-hit-list"'), false);
 
@@ -621,6 +680,23 @@ test('WXML：旧骨架/命中区/筛选弹层/detailOpen 区块逐字保留；�
   assert.ok(WXML.includes('id="doc-date-error"'));
   assert.ok(WXML.includes('class="doc-detail-back" bindtap="closeOutboundDetail"'));
   assert.ok(WXML.includes('class="doc-find-toggle {{detailSearchOpen ? \'is-active\' : \'\'}}" bindtap="toggleDetailSearch"'));
+  // 子视图新结构：作用域类/分组起始/去 ellipsis/qtyView 包装/实发仅按 available 染色
+  assert.ok(WXML.includes('<view class="doc-sheet docs-sheet-v2">'));
+  assert.ok(WXML.includes('<view class="doc-filter-cell docs-sheet-group-start">'));
+  assert.ok(WXML.includes('<text class="doc-detail-title">{{detail.titleRaw}}</text>'));
+  assert.ok(WXML.includes('<text class="doc-detail-party">{{detail.customerName}}</text>'));
+  assert.ok(WXML.includes('<text class="doc-scope-value">{{detail.ownerName}}</text>'));
+  assert.ok(WXML.includes('<text class="doc-scope-value">{{detail.warehouseName}}</text>'));
+  assert.ok(WXML.includes('wx:if="{{detail.qtyView.planPackages.ok}}"'));
+  assert.ok(WXML.includes('wx:if="{{detail.qtyView.planWeight.ok}}"'));
+  assert.ok(WXML.includes('{{detail.metrics.plan.packagesText}}</view>'));
+  assert.ok(WXML.includes('{{detail.metrics.plan.weightText}}</view>'));
+  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.plan.ok}}"'));
+  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.registered.ok}}"'));
+  assert.ok(WXML.includes('wx:if="{{item.qtyView && item.qtyView.actual.ok}}"'));
+  assert.ok(WXML.includes('<view class="doc-qty-row {{item.metrics.actual.available ? \'is-actual\' : \'\'}}">'));
+  assert.equal(sec.detail.includes('ellipsis'), false, '出库详情关键文本不再使用 ellipsis 截断');
+  assert.equal((WXML.match(/is-actual/g) || []).length, 1, 'is-actual 仅由既有 available 条件驱动');
 
   // 卡片内部新结构（两模式共用；数据全部来自 docs-view 既有字段/只读视图）
   const card = sec.cardBlock;
@@ -762,6 +838,10 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
   assert.ok(DOCS_JS.indexOf("const docsDisplay = require('../../utils/docs-display');") > DOCS_JS.indexOf("const docsView = require('../../utils/docs-view');"));
   assert.equal((DOCS_JS.match(/docsDisplay/g) || []).length, 2, '仅 require 与 load() 包一层 applyCardViews');
   assert.ok(DOCS_JS.includes('const cards = docsDisplay.applyCardViews('));
+  assert.equal((DOCS_JS.match(/docsSubviewsDisplay/g) || []).length, 2, '仅 require 与 loadDetail() 包一层只读 qtyView');
+  assert.ok(DOCS_JS.includes("const docsSubviewsDisplay = require('../../utils/docs-subviews-display');"));
+  assert.equal((DOCS_JS.match(/presentOutboundDetailView\(/g) || []).length, 1);
+  assert.ok(DOCS_JS.indexOf('docsSubviewsDisplay.presentOutboundDetailView(') > DOCS_JS.indexOf('docsView.presentOutboundDocDetail('));
   assert.ok(DOCS_JS.includes('groups: docsView.groupCards(cards, mode, keyword)'));
   assert.equal(/Number\s*\(|parseFloat|parseInt|toFixed|Math\.|reduce\(/.test(stripComments(HELPER_JS)), false);
   assert.equal(HELPER_JS.replace(/\/\*[\s\S]*?\*\//g, '').includes('wx.'), false, 'helper 不得依赖 wx');

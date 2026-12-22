@@ -1,4 +1,4 @@
-<view class="page docs-page {{!detailOpen ? 'docs-list-v2' : ''}}">
+<view class="page docs-page {{!detailOpen ? 'docs-list-v2' : 'docs-detail-v2'}}">
   <block wx:if="{{!detailOpen}}">
     <view class="doc-tabs">
       <view
@@ -184,7 +184,7 @@
       custom-class="doc-filter-popup"
       bind:close="closeFilter"
     >
-      <view class="doc-sheet">
+      <view class="doc-sheet docs-sheet-v2">
         <view class="doc-sheet-head">
           <text class="doc-sheet-title">筛选{{modeTitle}}</text>
           <view class="doc-sheet-close" bindtap="closeFilter"><van-icon name="cross" size="18px" /></view>
@@ -224,7 +224,7 @@
               </view>
             </picker>
           </view>
-          <view class="doc-filter-cell">
+          <view class="doc-filter-cell docs-sheet-group-start">
             <text class="doc-filter-label">日期类型</text>
             <picker mode="selector" range="{{dateFieldLabels}}" value="{{draftDateFieldIndex}}" bindchange="draftDateFieldChanged">
               <view class="doc-pick">
@@ -291,28 +291,30 @@
 
       <view class="card doc-detail-head">
         <view class="doc-card-top">
-          <text class="doc-detail-title ellipsis">{{detail.titleRaw}}</text>
+          <text class="doc-detail-title">{{detail.titleRaw}}</text>
           <text class="status-pill status-pill-{{detail.statusPillTone}}">{{detail.statusLabel}}</text>
         </view>
         <view class="doc-card-party">
           <text class="doc-key">收货方</text>
-          <text class="doc-detail-party ellipsis">{{detail.customerName}}</text>
+          <text class="doc-detail-party">{{detail.customerName}}</text>
         </view>
         <view class="doc-detail-scope">
           <text class="doc-key">货主</text>
-          <text class="doc-scope-value ellipsis">{{detail.ownerName}}</text>
+          <text class="doc-scope-value">{{detail.ownerName}}</text>
           <text class="doc-key doc-key-gap">仓库</text>
-          <text class="doc-scope-value ellipsis">{{detail.warehouseName}}</text>
+          <text class="doc-scope-value">{{detail.warehouseName}}</text>
         </view>
 
         <view class="doc-detail-metrics">
           <view class="doc-detail-metric">
-            <view class="doc-metric-label">计划包数</view>
-            <view class="doc-metric-value">{{detail.metrics.plan.packagesText}}</view>
+            <text class="doc-metric-label">计划包数</text>
+            <view wx:if="{{detail.qtyView.planPackages.ok}}" class="doc-metric-value"><text class="doc-metric-num">{{detail.qtyView.planPackages.numberText}}</text><text class="doc-metric-unit">{{detail.qtyView.planPackages.unitText}}</text></view>
+            <view wx:else class="doc-metric-value doc-metric-fallback">{{detail.metrics.plan.packagesText}}</view>
           </view>
           <view class="doc-detail-metric">
-            <view class="doc-metric-label">计划吨位</view>
-            <view class="doc-metric-value">{{detail.metrics.plan.weightText}}</view>
+            <text class="doc-metric-label">计划吨位</text>
+            <view wx:if="{{detail.qtyView.planWeight.ok}}" class="doc-metric-value"><text class="doc-metric-num">{{detail.qtyView.planWeight.numberText}}</text><text class="doc-metric-unit">{{detail.qtyView.planWeight.unitText}}</text></view>
+            <view wx:else class="doc-metric-value doc-metric-fallback">{{detail.metrics.plan.weightText}}</view>
           </view>
         </view>
 
@@ -389,15 +391,18 @@
           <view wx:if="{{item.expanded}}" class="doc-line-body">
             <view class="doc-qty-row">
               <text class="doc-qty-label">计划</text>
-              <text class="doc-qty-value">{{item.metrics.plan.displayText}}</text>
+              <view wx:if="{{item.qtyView && item.qtyView.plan.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.plan.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.plan.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.plan.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.plan.second.unitText}}</text></view>
+              <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.plan.displayText}}</view>
             </view>
             <view class="doc-qty-row">
               <text class="doc-qty-label">本趟现场已记</text>
-              <text class="doc-qty-value">{{item.metrics.registered.displayText}}</text>
+              <view wx:if="{{item.qtyView && item.qtyView.registered.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.registered.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.registered.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.registered.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.registered.second.unitText}}</text></view>
+              <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.registered.displayText}}</view>
             </view>
-            <view class="doc-qty-row">
+            <view class="doc-qty-row {{item.metrics.actual.available ? 'is-actual' : ''}}">
               <text class="doc-qty-label">{{item.metrics.actual.label}}</text>
-              <text class="doc-qty-value">{{item.metrics.actual.displayText}}</text>
+              <view wx:if="{{item.qtyView && item.qtyView.actual.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.actual.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.actual.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.actual.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.actual.second.unitText}}</text></view>
+              <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.actual.displayText}}</view>
             </view>
             <view class="doc-line-extra">
               <text>计量方式：{{item.measureModeLabel}}</text>

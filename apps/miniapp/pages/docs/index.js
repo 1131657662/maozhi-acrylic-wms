@@ -6,6 +6,7 @@ const { getToken } = require('../../utils/session');
 const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
 const docsDisplay = require('../../utils/docs-display');
+const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
 
 const SEARCH_DEBOUNCE_MS = 260;
 const EMPTY_FACETS = { owners: [], warehouses: [], statuses: [] };
@@ -705,8 +706,9 @@ Page({
       if (!order || !Array.isArray(order.lines)) {
         throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
       }
-      const detail = docsView.presentOutboundDocDetail(order, work.ok ? work.value : null);
-      if (!detail) throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
+      const presented = docsView.presentOutboundDocDetail(order, work.ok ? work.value : null);
+      if (!presented) throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
+      const detail = docsSubviewsDisplay.presentOutboundDetailView(presented);
       const baseLines = detail.lines || [];
       const targetNo = Number(this.data.detailTargetLineNo) || 0;
       const expandedKeys = {};
