@@ -11,7 +11,7 @@ const types = new Map([
   ['correction', '数量更正'],
   ['inbound.reverse', '入库误确认撤销'],
   ['outbound.reverse', '出库误确认撤销'],
-  ['stocktake.post', '盘点差异回写'],
+  ['stocktake.post', '盘点结果记入库存'],
 ]);
 export function JournalTypeTag({ type }: { type: string | null }) {
   return (

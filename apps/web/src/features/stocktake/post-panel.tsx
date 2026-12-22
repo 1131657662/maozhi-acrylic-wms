@@ -37,7 +37,7 @@ export function StocktakePostPanel({ id, onViewUnrecorded }: { id: string; onVie
         {copy.actionBar.post}
       </Button>
       {previewError && (
-        <RequestError type="error" error={previewError} description="预览未载入，未执行回写。请重试。" />
+        <RequestError type="error" error={previewError} description="预览未载入，库存尚未更新。请重试。" />
       )}
       {open && preview && (
         <StocktakePostDrawer

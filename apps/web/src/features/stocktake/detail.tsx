@@ -134,7 +134,7 @@ export function StocktakeDetail() {
               />
             )}
             {take.status === 'completed' && (
-              <Alert type="success" showIcon title="盘点已回写完成，库存已更新" description="终态只读；需要再次盘点请新建单据。" />
+              <Alert type="success" showIcon title="盘点结果已记入库存" description="终态只读；需要再次盘点请新建单据。" />
             )}
             {take.status === 'voided' && (
               <Alert
@@ -201,7 +201,7 @@ export function StocktakeDetail() {
               <div className="stocktake-action-bar" data-testid="stocktake-action-bar">
                 <span>
                   {take.recordedCount === take.lineCount
-                    ? `已录 ${take.recordedCount} / ${take.lineCount} ${bucket ? '桶' : '行'} · 已全部录入，可核对差异并回写`
+                    ? `已录 ${take.recordedCount} / ${take.lineCount} ${bucket ? '桶' : '行'} · 已全部录入，可核对差异并更新库存`
                     : `已录 ${take.recordedCount} / ${take.lineCount} ${bucket ? '桶' : '行'} · 还有 ${Math.max(take.lineCount - take.recordedCount, 0)} ${bucket ? '桶' : '行'}未盘`}
                 </span>
                 <div className="stocktake-action-bar-actions">

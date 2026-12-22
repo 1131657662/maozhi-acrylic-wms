@@ -95,7 +95,7 @@ export function CycleAdvancedFilters(props: {
         <Form.Item
           name="filter"
           label={copy.filterReading}
-          extra="按单据是否存在未盘行/差异行筛选；整单统计与回写范围不变。"
+          extra="按单据是否存在未盘行/差异行筛选；整单统计与记入库存的范围不变。"
         >
           <Select aria-label={copy.filterReading} options={READING_FILTER_OPTIONS} />
         </Form.Item>
