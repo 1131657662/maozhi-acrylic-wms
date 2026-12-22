@@ -10,6 +10,8 @@ export const formCopy = {
   unavailable: '本机草稿暂时无法保存，请勿关闭页面',
   pendingUnavailable: '本机暂时无法保存这次提交记录，刷新页面后可能无法核对是否已生成单据，请先在单据列表核对。',
   submitting: '提交中…',
+  batchReverseReasonRequired: '请填写批量撤销原因',
+  batchReverseUnknownHint: '批量撤销结果暂时无法确认。已保留本次提交内容，请先核对单据与操作记录。',
 };
 export const DRAFT_DELAY_MS = 2_000;
 export const slotCopy = {

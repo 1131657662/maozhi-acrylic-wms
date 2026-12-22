@@ -1,4 +1,4 @@
-import type { BackupBaseline, RestoreReport, VerificationItem } from '@wms/contracts';
+import type { BackupBaseline, OwnerBaseline, RestoreReport, VerificationItem } from '@wms/contracts';
 import { inventoryComparisons } from './restore-inventory.ts';
 
 function comparison(label: string, expected: string | null, actual: string | null): VerificationItem {
@@ -44,22 +44,18 @@ function digestComparison(label: string, expected: string | null, actual: string
 }
 export function buildRestoreReport(
   expected: BackupBaseline | null,
-  actual: Extract<BackupBaseline, { version: 2 }>,
+  actual: OwnerBaseline,
 ): RestoreReport {
   const items: VerificationItem[] = [
     comparison('数据表数量', expected ? String(expected.tableCount) : null, String(actual.tableCount)),
   ];
   items.push(comparison('库存总包数', expected?.inventory.packages ?? null, actual.inventory.packages));
   items.push(comparison('库存总吨数', expected?.inventory.tonnes ?? null, actual.inventory.tonnes));
-  for (const args of inventoryComparisons(expected, actual)) items.push(comparison(...args));
-  if (expected?.version === 1)
-    items.push({
-      label: '库存行归属',
-      expected: null,
-      actual: null,
-      conclusion: 'unverified',
-      difference: '旧基线未记录库存行标志',
-    });
+  for (const [label, expectedValue, actualValue, difference] of inventoryComparisons(expected, actual)) {
+    const item = comparison(label, expectedValue, actualValue);
+    if (difference && item.conclusion !== 'mismatch') item.difference = difference;
+    items.push(item);
+  }
   items.push(
     digestComparison(
       '迁移版本与校验值',

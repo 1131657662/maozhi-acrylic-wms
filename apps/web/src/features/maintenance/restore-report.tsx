@@ -29,7 +29,8 @@ export function RestoreReport({ report }: { report: Report }) {
         ]}
       />
       <Table<VerificationItem>
-        rowKey="label"
+        // 同名货主可能映射到多条核验项；行 key 不能被可见标签重复值覆盖。
+        rowKey={(row, index) => `${row.label}:${index ?? 0}`}
         size="small"
         tableLayout="fixed"
         scroll={{ y: componentSize.reportTable }}

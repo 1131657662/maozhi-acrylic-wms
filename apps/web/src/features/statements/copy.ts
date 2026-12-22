@@ -149,6 +149,9 @@ export const statementCopy = {
     success: (number: string, version: number) => `已生成 ${number} 第 ${version} 版`,
     unchanged: (number: string) => `${number} 已存在，本次未新增版本`,
     resultTitle: '生成结果',
+    resultEmpty: '所选范围没有可生成月单的启用货主，本次未生成月单。',
+    resultSummary: (counts: { created: number; unchanged: number; skipped: number; failed: number }) =>
+      `已生成 ${counts.created} 家 · 无变化 ${counts.unchanged} 家 · 已跳过 ${counts.skipped} 家 · 失败 ${counts.failed} 家`,
     resultHint: '逐货主显示生成结果；失败原因会保留在下方，可修正后重试。',
     resultView: '查看月单',
     close: '关闭',
