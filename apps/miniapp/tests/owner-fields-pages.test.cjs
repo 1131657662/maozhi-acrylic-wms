@@ -562,9 +562,16 @@ afterEach(() => {
 });
 
 function stubApi(overrides) {
-  Object.keys(overrides).forEach((key) => {
+  const withDefaults = Object.assign(
+    {
+      getOutboundFieldContext: async () => null,
+      getInboundFieldContext: async () => null,
+    },
+    overrides,
+  );
+  Object.keys(withDefaults).forEach((key) => {
     if (!apiOriginals.has(key)) apiOriginals.set(key, api[key]);
-    api[key] = overrides[key];
+    api[key] = withDefaults[key];
   });
 }
 
@@ -1290,20 +1297,20 @@ test('1B outbound 列表：仅表头 outbound_header 常规字段，卡片/分�
 
 test('1B WXML/WXSS/JS 静态约束：节点位置/绑定/仅只读；docs/stock/catalog 不请求定义', () => {
   const expectations = [
-    ['pages/detail/index', ['headerFieldRows', 'item.fieldRows'], 2],
-    ['pages/outbound-detail/index', ['detail.headerFieldRows', 'item.fieldRows'], 2],
-    ['pages/inbound-detail/index', ['receipt.headerFieldRows', 'item.fieldRows'], 2],
-    ['pages/review/index', ['rv.headerFieldRows', 'item.fieldRows'], 2],
-    ['pages/line-record/index', ['context.fieldRows'], 1],
-    ['pages/scan/index', ['context.fieldRows'], 1],
-    ['pages/manual/index', ['context.fieldRows'], 1],
-    ['pages/bucket/index', ['context.fieldRows'], 1],
+    ['pages/detail/index', ['headerFieldRows', 'item.fieldRows', 'headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
+    ['pages/outbound-detail/index', ['detail.headerFieldRows', 'item.fieldRows', 'detail.headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
+    ['pages/inbound-detail/index', ['receipt.headerFieldRows', 'item.fieldRows', 'receipt.headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
+    ['pages/review/index', ['rv.headerFieldRows', 'item.fieldRows'], 2, 2],
+    ['pages/line-record/index', ['context.fieldRows'], 1, 1],
+    ['pages/scan/index', ['context.fieldRows'], 1, 1],
+    ['pages/manual/index', ['context.fieldRows'], 1, 1],
+    ['pages/bucket/index', ['context.fieldRows', 'group.productFieldRows', 'group.batchFieldRows', 'group.ownerFieldRows'], 4, 1],
   ];
-  for (const [base, bindings, blockCount] of expectations) {
+  for (const [base, bindings, blockCount, ownTitleCount] of expectations) {
     const wxml = read(base + '.wxml');
     const js = read(base + '.js');
     assert.equal((wxml.match(/class="cf-block"/g) || []).length, blockCount, `${base} cf-block 数量/位置`);
-    assert.equal((wxml.match(/<text class="cf-title">自定义字段<\/text>/g) || []).length, blockCount);
+    assert.equal((wxml.match(/<text class="cf-title">自定义字段<\/text>/g) || []).length, ownTitleCount);
     for (const binding of bindings) assert.ok(wxml.includes(`{{${binding}}}`), `${base} 缺绑定 ${binding}`);
     assert.ok(wxml.includes('wx:for-item="row" wx:key="key"'), `${base} 字段行 wx:for/wx:key`);
     assert.ok(wxml.includes('{{row.label}}：'), `${base} 展示定义 label`);
@@ -1350,16 +1357,16 @@ test('1B WXML/WXSS/JS 静态约束：节点位置/绑定/仅只读；docs/stock/
   assert.equal(outboundWxml.includes('item.fieldRows'), false);
   assert.equal(read('pages/outbound/index.js').includes('outbound_line'), false, 'outbound 不请求行定义');
 
-  for (const base of ['pages/docs/index', 'pages/stock/index', 'pages/catalog/index']) {
+  for (const base of ['pages/docs/index', 'pages/stock/index']) {
     const js = read(base + '.js');
     const wxml = read(base + '.wxml');
-    for (const forbidden of ['custom-definitions', 'loadActiveDefinitions', 'listCustomFieldDefinitions']) {
-      assert.equal(js.includes(forbidden), false, `${base}.js Phase 1B 不请求定义 (${forbidden})`);
-    }
-    for (const forbidden of ['fieldRows', 'headerFieldRows', 'customFieldRows', 'cf-block']) {
-      assert.equal(wxml.includes(forbidden), false, `${base}.wxml Phase 1B 不显示动态字段 (${forbidden})`);
-    }
+    assert.ok(js.includes('loadActiveDefinitions'), `${base}.js Phase 2a 经 helper 读取定义`);
+    assert.equal(js.includes('listCustomFieldDefinitions'), false, `${base}.js 不直接调用定义 API`);
+    assert.match(wxml, /FieldRows/, `${base}.wxml Phase 2a 显示动态字段`);
   }
+  assert.ok(read('pages/catalog/index.wxml').includes('productFieldRows'));
+  assert.ok(read('pages/catalog/index.wxml').includes('ownerFieldRows'));
+  assert.ok(read('utils/catalog-panel.js').includes('loadActiveDefinitions'));
 
   // WXSS：所有新 cf 规则 token-only；outbound-detail/inbound-detail 作用域与分段；outbound 轻量列表样式。
   const plainCssPages = ['detail', 'review', 'line-record', 'scan', 'manual', 'bucket'];

@@ -101,6 +101,8 @@
     <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">参考件重</text><text class="kv-value">{{result.weightText}}</text></view>
     <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">原始规格</text><text class="kv-value">{{result.sourceSpecText}}</text></view>
     <view wx:if="{{result.mapped && result.externalCodeText !== '—'}}" class="kv-row"><text class="kv-label">商品外部编码</text><text class="kv-value">{{result.externalCodeText}}</text></view>
+    <view wx:for="{{result.productFieldRows}}" wx:if="{{result.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">商品 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+    <view wx:for="{{result.ownerFieldRows}}" wx:if="{{result.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">货主 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
     <view class="divider"></view>
     <view class="description">{{result.remark}}</view>
   </view>

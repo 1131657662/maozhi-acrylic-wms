@@ -203,6 +203,16 @@ function createEnv(config = {}) {
         fail(405, 'METHOD_NOT_ALLOWED', '只读详情不允许写请求');
         return task;
       }
+      if (/\/miniapp\/docs\/outbound\/order-1\/fields(\?|$)/.test(url)) {
+        ok({
+          documentType: 'outbound',
+          documentId: 'order-1',
+          asOf: '2026-12-19T00:00:00.000Z',
+          header: { customFields: {}, customFieldsByObject: {} },
+          lines: [],
+        });
+        return task;
+      }
       if (/\/outbound\/order-1\/work-list(\?|$)/.test(url)) {
         if (config.workListError) {
           fail(500, 'INTERNAL_ERROR', '作业清单读取失败');
@@ -327,7 +337,7 @@ test('新页静态约束：根 page outbound-detail-v2；WXML/JS 无自绘导航
 
 // ===== 运行态：加载 / 数据 / 请求 / 最近查看 =====
 
-test('新页 onLoad({id})：仅 2 个只读 GET（订单 + 作业清单）全部 200；真实 #1 字段/三组数量 qtyView 全保真；最近查看仅 {type,id,viewedAt}；无写方法', async () => {
+test('新页 onLoad({id})：3 个只读 GET（订单 + 作业清单 + 字段上下文）全部 200；真实 #1 字段/三组数量 qtyView 全保真；最近查看仅 {type,id,viewedAt}；无写方法', async () => {
   const { env, page } = await openDetail({}, { id: 'order-1' });
   assert.equal(page.data.id, 'order-1');
   assert.equal(page.data.detailLoading, false);
@@ -346,12 +356,13 @@ test('新页 onLoad({id})：仅 2 个只读 GET（订单 + 作业清单）全部
   assert.equal(page.data.detailVisibleCount, 3);
   assert.equal(page.data.detailCountText, '共 3 行');
 
-  // 仅 2 个 GET、顺序与路径原样；无写/无会话接口
+  // 3 个 GET（Phase 2a 字段上下文为只读辅助）；原订单/作业清单顺序与路径保持；无写/无会话接口
   const reqs = requests(env);
-  assert.equal(reqs.length, 2);
+  assert.equal(reqs.length, 3);
   assert.equal(reqs.every((call) => call.method === 'GET'), true);
   assert.match(reqs[0].url, /\/outbound\/order-1(\?|$)/);
   assert.match(reqs[1].url, /\/outbound\/order-1\/work-list(\?|$)/);
+  assert.match(reqs[2].url, /\/miniapp\/docs\/outbound\/order-1\/fields$/);
   assert.equal(reqs.some((call) => /work-sessions|items|save|replace|confirm|\/confirm/.test(call.url)), false);
   assert.equal(callsOf(env, 'navigateTo').length, 0);
 
@@ -410,7 +421,7 @@ test('新页日期折叠/行展开折叠：三行日期与三组数量/附注原
   assert.equal(page.data.detailLines[0].metrics.actual.available, true);
   page.toggleDetailLine({ currentTarget: { dataset: { key: 'line-1' } } });
   assert.equal(page.data.detailLines[0].expanded, false);
-  assert.equal(requests(env).length, 2, '日期/行折叠零请求');
+  assert.equal(requests(env).length, 3, '日期/行折叠零请求');
 
   // 单行默认展开
   const single = Object.assign({}, clone(ORDER), {
@@ -421,7 +432,7 @@ test('新页日期折叠/行展开折叠：三行日期与三组数量/附注原
   const one = await openDetail({ outboundDetail: single, workList: WORK_LIST });
   assert.equal(one.page.data.detailLines.length, 1);
   assert.equal(one.page.data.detailLines[0].expanded, true, '单行默认展开');
-  assert.equal(requests(one.env).length, 2);
+  assert.equal(requests(one.env).length, 3);
 });
 
 test('新页单内搜索：打开/输入即时 0 请求，仅命中行默认展开并高亮；可收起再展开；无命中/查看全单/清除/关闭清词；产品编码/包装类型可命中；显示「查看全单」条件', async () => {
@@ -490,7 +501,7 @@ test('新页单内搜索：打开/输入即时 0 请求，仅命中行默认展�
   assert.equal(coded.page.data.detailVisibleCount, 1);
   coded.page.detailQueryChanged({ detail: { value: '大包 不存在' } });
   assert.equal(coded.page.data.detailVisibleCount, 0);
-  assert.equal(requests(coded.env).length, 2);
+  assert.equal(requests(coded.env).length, 3);
 });
 
 test('新页 onLoad({id,line,q})：safeDecode ID/q、trim、80 截断、line 解析；目标行默认展开+高亮并 scrollToLine(#doc-line-N)；无 line 无滚动', async () => {
@@ -507,7 +518,7 @@ test('新页 onLoad({id,line,q})：safeDecode ID/q、trim、80 截断、line 解
   assert.ok(scroll);
   assert.equal(scroll.opts.selector, '#doc-line-2');
   assert.equal(scroll.opts.duration, 0);
-  assert.equal(requests(env).length, 2);
+  assert.equal(requests(env).length, 3);
 
   // q 80 截断 + trim（长串不会越界；无命中显示 0 / 3）
   const longQ = `  ${'X'.repeat(100)}  `;
@@ -549,7 +560,7 @@ test('新页工作清单失败：warning 原文条件 + 计划正常 + 待确认
   assert.equal(page.data.detail.lines[0].qtyView.registered.ok, false);
   assert.equal(page.data.detail.lines[0].qtyView.plan.ok, true);
   assert.equal(page.data.detailDatesOpen, false);
-  assert.equal(requests(env).length, 2);
+  assert.equal(requests(env).length, 3);
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
 
   config.workListError = false;
@@ -561,7 +572,7 @@ test('新页工作清单失败：warning 原文条件 + 计划正常 + 待确认
   assert.equal(page.data.detail.metrics.registered.displayText, '2 件 / 0.0500 吨');
   assert.equal(page.data.detail.metrics.actual.displayText, '1 包 / 0.0250 吨');
   assert.equal(page.data.detail.lines[0].metrics.actual.available, true);
-  assert.equal(requests(env).length, 4);
+  assert.equal(requests(env).length, 6);
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
 });
 

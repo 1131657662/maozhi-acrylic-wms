@@ -536,6 +536,30 @@ function presentBucketOptions(options, lineId, orderLine, workList, excludeItemI
     const alreadySelectedPieces = selected.get(mapKey) || 0;
     const pieces = Number(bucket.pieces) || 0;
     const availablePieces = Math.max(pieces - alreadySelectedPieces, 0);
+    const bucketByObject =
+      bucket.customFieldsByObject &&
+      typeof bucket.customFieldsByObject === 'object' &&
+      !Array.isArray(bucket.customFieldsByObject)
+        ? bucket.customFieldsByObject
+        : {};
+    const bucketOrder =
+      bucket.customFieldOrderByObject &&
+      typeof bucket.customFieldOrderByObject === 'object' &&
+      Array.isArray(bucket.customFieldOrderByObject.product)
+        ? { product: bucket.customFieldOrderByObject.product.slice() }
+        : { product: [] };
+    const bucketSearchKeys =
+      bucket.customFieldSearchKeysByObject &&
+      typeof bucket.customFieldSearchKeysByObject === 'object'
+        ? {
+            product: Array.isArray(bucket.customFieldSearchKeysByObject.product)
+              ? bucket.customFieldSearchKeysByObject.product.slice()
+              : [],
+            batch: Array.isArray(bucket.customFieldSearchKeysByObject.batch)
+              ? bucket.customFieldSearchKeysByObject.batch.slice()
+              : [],
+          }
+        : { product: [], batch: [] };
     return {
       key,
       batchId,
@@ -554,6 +578,9 @@ function presentBucketOptions(options, lineId, orderLine, workList, excludeItemI
         alreadySelectedPieces > 0
           ? `候选可用 ${pieces} 件；本趟已选 ${alreadySelectedPieces} 件；还可选 ${availablePieces} 件`
           : `候选可用 ${pieces} 件`,
+      customFieldsByObject: Object.assign({}, bucketByObject),
+      customFieldOrderByObject: bucketOrder,
+      customFieldSearchKeysByObject: bucketSearchKeys,
     };
   });
   return {

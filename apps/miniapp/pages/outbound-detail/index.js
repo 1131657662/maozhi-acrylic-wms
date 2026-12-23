@@ -6,7 +6,12 @@ const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
 const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
-const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  buildCustomFieldRows,
+  buildObjectFieldRows,
+  hasAnyCustomFieldValue,
+} = require('../../utils/custom-display');
+const { loadDocumentFieldContext } = require('../../utils/field-context');
 
 function safeDecode(value) {
   const text = String(value === null || value === undefined ? '' : value);
@@ -208,7 +213,9 @@ Page({
       });
       this.applyDetailLineView();
       if (targetNo > 0) this.scrollToLine(targetNo);
+      this._fieldContextTicket = null;
       this.loadFieldRows(ticket);
+      this.loadFieldContext(ticket);
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
@@ -233,6 +240,7 @@ Page({
     if (!types.length) return;
     loadActiveDefinitions(types).then((defs) => {
       if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      if (this._fieldContextTicket === ticket) return;
       const headerRows = buildCustomFieldRows(defs.outbound_header || [], rawHeader);
       const baseLines = needLine
         ? (this._detailBaseLines || []).map((line) =>
@@ -253,6 +261,73 @@ Page({
       if (headerRows.length) detail.headerFieldRows = headerRows;
       this.setData({ detail });
       this.applyDetailLineView();
+    });
+  },
+
+  loadFieldContext(ticket) {
+    loadDocumentFieldContext('outbound', this.data.id).then((context) => {
+      if (!context || !this.gate || !this.gate.isCurrent(ticket)) return;
+      const header = context.header;
+      const linesById = context.linesById;
+      const types = [];
+      if (hasAnyCustomFieldValue(header.customFields)) types.push('outbound_header');
+      if (hasAnyCustomFieldValue(header.ownerValues)) types.push('owner');
+      let needLine = false;
+      let needProduct = false;
+      let needBatch = false;
+      linesById.forEach((line) => {
+        if (hasAnyCustomFieldValue(line.customFields)) needLine = true;
+        if (hasAnyCustomFieldValue(line.productValues)) needProduct = true;
+        if (hasAnyCustomFieldValue(line.batchValues)) needBatch = true;
+      });
+      if (needLine) types.push('outbound_line');
+      if (needProduct) types.push('product');
+      if (needBatch) types.push('batch');
+      if (!types.length) return;
+      loadActiveDefinitions(types).then((defs) => {
+        if (!this.gate || !this.gate.isCurrent(ticket)) return;
+        const headerRows = buildCustomFieldRows(defs.outbound_header || [], header.customFields);
+        const ownerRows = buildCustomFieldRows(defs.owner || [], header.ownerValues);
+        const baseLines = needLine || needProduct || needBatch
+          ? (this._detailBaseLines || []).map((line) => {
+              const rawLine = linesById.get(line.id) || {
+                customFields: {},
+                productValues: {},
+                batchValues: {},
+                productOrder: [],
+              };
+              return Object.assign({}, line, {
+                fieldRows: buildCustomFieldRows(defs.outbound_line || [], rawLine.customFields),
+                productFieldRows: buildObjectFieldRows(
+                  defs,
+                  'product',
+                  rawLine.productValues,
+                  rawLine.productOrder,
+                ),
+                batchFieldRows: buildCustomFieldRows(defs.batch || [], rawLine.batchValues),
+              });
+            })
+          : this._detailBaseLines || [];
+        const hasLineRows = baseLines.some(
+          (line) =>
+            (Array.isArray(line.fieldRows) && line.fieldRows.length > 0) ||
+            (Array.isArray(line.productFieldRows) && line.productFieldRows.length > 0) ||
+            (Array.isArray(line.batchFieldRows) && line.batchFieldRows.length > 0),
+        );
+        if (!headerRows.length && !ownerRows.length && !hasLineRows) {
+          this._fieldContextTicket = ticket;
+          return;
+        }
+        this._fieldContextTicket = ticket;
+        if (needLine || needProduct || needBatch) this._detailBaseLines = baseLines;
+        const detail = Object.assign({}, this.data.detail, {
+          lines: needLine || needProduct || needBatch ? baseLines : this.data.detail.lines,
+          headerFieldRows: headerRows,
+          headerOwnerFieldRows: ownerRows,
+        });
+        this.setData({ detail });
+        this.applyDetailLineView();
+      });
     });
   },
 });

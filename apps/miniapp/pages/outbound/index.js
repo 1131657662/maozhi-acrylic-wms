@@ -122,7 +122,9 @@ Page({
     this._ownerHasMore = false;
     this._searchTimer = null;
     this._headerFieldsById = new Map();
+    this._ownerFieldsById = new Map();
     this._outboundHeaderDefs = null;
+    this._outboundOwnerDefs = null;
   },
 
   onShow() {
@@ -508,6 +510,23 @@ Page({
       rawHeaderEntries.forEach(([orderId, fields]) => {
         if (orderId) this._headerFieldsById.set(orderId, fields);
       });
+      const rawOwnerEntries = result.items.map((order) => {
+        const byObject =
+          order.customFieldsByObject &&
+          typeof order.customFieldsByObject === 'object' &&
+          !Array.isArray(order.customFieldsByObject)
+            ? order.customFieldsByObject
+            : {};
+        const owner = byObject.owner;
+        return [
+          order.id,
+          owner && typeof owner === 'object' && !Array.isArray(owner) ? owner : {},
+        ];
+      });
+      if (reset || !this._ownerFieldsById) this._ownerFieldsById = new Map();
+      rawOwnerEntries.forEach(([orderId, fields]) => {
+        if (orderId) this._ownerFieldsById.set(orderId, fields);
+      });
       const workListEntries = await Promise.all(
         result.items.map(async (order) => {
           try {
@@ -521,11 +540,16 @@ Page({
       if (!this.gate.isCurrent(ticket)) return;
       const workListMap = new Map(workListEntries.map((entry) => [entry.id, entry.workList]));
       const headerDefs = Array.isArray(this._outboundHeaderDefs) ? this._outboundHeaderDefs : null;
+      const ownerDefs = Array.isArray(this._outboundOwnerDefs) ? this._outboundOwnerDefs : null;
       const incoming = result.items.map((order) => {
         const summary = presentOrderSummary(order, workListMap.get(order.id) || null);
         if (headerDefs) {
           const rows = buildCustomFieldRows(headerDefs, this._headerFieldsById.get(order.id) || {});
           if (rows.length) summary.customFieldRows = rows;
+        }
+        if (ownerDefs) {
+          const rows = buildCustomFieldRows(ownerDefs, this._ownerFieldsById.get(order.id) || {});
+          if (rows.length) summary.ownerCustomFieldRows = rows;
         }
         return summary;
       });
@@ -570,10 +594,18 @@ Page({
         loadingMore: false,
         error: '',
       });
+      const fieldTypes = [];
       if (rawHeaderEntries.some(([, fields]) => hasAnyCustomFieldValue(fields))) {
-        loadActiveDefinitions(['outbound_header']).then((defs) => {
+        fieldTypes.push('outbound_header');
+      }
+      if (rawOwnerEntries.some(([, fields]) => hasAnyCustomFieldValue(fields))) {
+        fieldTypes.push('owner');
+      }
+      if (fieldTypes.length) {
+        loadActiveDefinitions(fieldTypes).then((defs) => {
           if (!this.gate || !this.gate.isCurrent(ticket)) return;
-          this._outboundHeaderDefs = defs.outbound_header || [];
+          if (defs.outbound_header) this._outboundHeaderDefs = defs.outbound_header;
+          if (defs.owner) this._outboundOwnerDefs = defs.owner;
           this.applyHeaderFieldRows();
         });
       }
@@ -602,19 +634,28 @@ Page({
   applyHeaderFieldRows() {
     const defs = Array.isArray(this._outboundHeaderDefs) ? this._outboundHeaderDefs : [];
     const fieldsById = this._headerFieldsById || new Map();
+    const ownerDefs = Array.isArray(this._outboundOwnerDefs) ? this._outboundOwnerDefs : [];
+    const ownerFieldsById = this._ownerFieldsById || new Map();
     const expandedById = new Map(
       (this.data.cards || []).map((card) => [card.id, Boolean(card.expanded)]),
     );
     const orders = (this.data.orders || []).map((order) => {
       const rows = buildCustomFieldRows(defs, fieldsById.get(order.id) || {});
-      return rows.length ? Object.assign({}, order, { customFieldRows: rows }) : order;
+      const ownerRows = buildCustomFieldRows(ownerDefs, ownerFieldsById.get(order.id) || {});
+      if (!rows.length && !ownerRows.length) return order;
+      const next = Object.assign({}, order);
+      if (rows.length) next.customFieldRows = rows;
+      if (ownerRows.length) next.ownerCustomFieldRows = ownerRows;
+      return next;
     });
     const cards = orders.map((order) =>
       Object.assign({}, order, { expanded: Boolean(expandedById.get(order.id)) }),
     );
     if (
       !cards.some(
-        (card) => Array.isArray(card.customFieldRows) && card.customFieldRows.length > 0,
+        (card) =>
+          (Array.isArray(card.customFieldRows) && card.customFieldRows.length > 0) ||
+          (Array.isArray(card.ownerCustomFieldRows) && card.ownerCustomFieldRows.length > 0),
       )
     ) {
       return;

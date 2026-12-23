@@ -79,22 +79,46 @@ function resetCustomFieldDefinitionCache() {
   states.clear();
 }
 
-function beginFieldLoad(page) {
+function fieldLoadNamespace(namespace) {
+  return typeof namespace === 'string' && namespace ? namespace : 'default';
+}
+
+function beginFieldLoad(page, namespace) {
   const target = page && typeof page === 'object' ? page : null;
   if (!target) return 0;
-  const next = (fieldLoadTokens.get(target) || 0) + 1;
-  fieldLoadTokens.set(target, next);
+  let store = fieldLoadTokens.get(target);
+  if (!store) {
+    store = new Map();
+    fieldLoadTokens.set(target, store);
+  }
+  const key = fieldLoadNamespace(namespace);
+  const next = (store.get(key) || 0) + 1;
+  store.set(key, next);
   return next;
 }
 
-function isFieldLoadCurrent(page, token) {
+function isFieldLoadCurrent(page, token, namespace) {
   if (!page || typeof page !== 'object' || !token) return false;
-  return fieldLoadTokens.get(page) === token;
+  const store = fieldLoadTokens.get(page);
+  if (!store) return false;
+  return store.get(fieldLoadNamespace(namespace)) === token;
 }
 
-function invalidateFieldLoads(page) {
+function invalidateFieldLoads(page, namespace) {
   if (!page || typeof page !== 'object') return;
-  fieldLoadTokens.set(page, (fieldLoadTokens.get(page) || 0) + 1);
+  let store = fieldLoadTokens.get(page);
+  if (!store) {
+    store = new Map();
+    fieldLoadTokens.set(page, store);
+  }
+  if (typeof namespace === 'string' && namespace) {
+    const key = fieldLoadNamespace(namespace);
+    store.set(key, (store.get(key) || 0) + 1);
+    return;
+  }
+  const keys = new Set(Array.from(store.keys()));
+  keys.add('default');
+  keys.forEach((key) => store.set(key, (store.get(key) || 0) + 1));
 }
 
 async function loadOneType(objectType, generation, epoch, now) {

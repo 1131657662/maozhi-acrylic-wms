@@ -114,6 +114,24 @@
             <text class="caption">{{group.expanded ? '收起' : '展开'}}</text>
           </view>
         </view>
+        <view wx:if="{{group.productFieldRows.length}}" class="cf-block">
+          <text class="cf-title">商品字段</text>
+          <view wx:for="{{group.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{group.batchFieldRows.length}}" class="cf-block">
+          <text class="cf-title">批次字段</text>
+          <view wx:for="{{group.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{group.ownerFieldRows.length}}" class="cf-block">
+          <text class="cf-title">货主字段</text>
+          <view wx:for="{{group.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
         <block wx:if="{{group.expanded}}">
           <view
             wx:for="{{group.rows}}"

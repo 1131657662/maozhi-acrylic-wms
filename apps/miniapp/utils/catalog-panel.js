@@ -16,6 +16,12 @@ const { createRequestGate } = require('./request-sequence');
 const { validateBarcodeInput } = require('./barcode-entry');
 const { presentCatalogResult } = require('./present');
 const { mergeCatalogOwnerOptions, ownerNames } = require('./owner-directory');
+const { loadActiveDefinitions } = require('./custom-definitions');
+const {
+  buildCustomFieldRows,
+  buildOrderedFieldRows,
+  hasAnyCustomFieldValue,
+} = require('./custom-display');
 
 function stateKey(prefix, name) {
   return prefix ? prefix + name.charAt(0).toUpperCase() + name.slice(1) : name;
@@ -54,6 +60,7 @@ function ensureCatalogInternals(page, prefix) {
       ownerPage: 1,
       ownerTotal: 0,
       selectedOwnerCode: '',
+      lookupSeq: 0,
       gate: createRequestGate(),
     };
   }
@@ -217,6 +224,7 @@ function createCatalogMethods(prefix) {
 
   methods[m('ownerChange')] = function ownerChange(event) {
     const ctx = ensureCatalogInternals(this, p);
+    ctx.lookupSeq = (ctx.lookupSeq || 0) + 1;
     const index = Number(eventValue(event)) || 0;
     const owners = this.data[k('owners')] || [];
     const owner = index > 0 ? owners[index - 1] : null;
@@ -230,6 +238,8 @@ function createCatalogMethods(prefix) {
   };
 
   methods[m('barcodeChanged')] = function barcodeChanged(event) {
+    const ctx = ensureCatalogInternals(this, p);
+    ctx.lookupSeq = (ctx.lookupSeq || 0) + 1;
     this.setData({
       [k('barcode')]: String(eventValue(event) || ''),
       [k('result')]: null,
@@ -258,6 +268,8 @@ function createCatalogMethods(prefix) {
       return;
     }
     const ticket = ctx.gate.begin();
+    const lookupSeq = (ctx.lookupSeq || 0) + 1;
+    ctx.lookupSeq = lookupSeq;
     this.setData({ [k('loading')]: true, [k('error')]: '', [k('result')]: null });
     try {
       const result = await api.catalogLookup(owner.code, barcode, {
@@ -287,6 +299,43 @@ function createCatalogMethods(prefix) {
         [k('loading')]: false,
         [k('error')]: '',
         [k('result')]: presented,
+      });
+      if (!presented.mapped) return;
+      const productValues =
+        result.customFields && typeof result.customFields === 'object' && !Array.isArray(result.customFields)
+          ? result.customFields
+          : {};
+      const byObject =
+        result.customFieldsByObject &&
+        typeof result.customFieldsByObject === 'object' &&
+        !Array.isArray(result.customFieldsByObject)
+          ? result.customFieldsByObject
+          : {};
+      const ownerValues =
+        byObject.owner && typeof byObject.owner === 'object' && !Array.isArray(byObject.owner)
+          ? byObject.owner
+          : {};
+      const productOrder =
+        result.customFieldOrderByObject && Array.isArray(result.customFieldOrderByObject.product)
+          ? result.customFieldOrderByObject.product
+          : [];
+      const types = [];
+      if (hasAnyCustomFieldValue(productValues)) types.push('product');
+      if (hasAnyCustomFieldValue(ownerValues)) types.push('owner');
+      if (!types.length) return;
+      loadActiveDefinitions(types).then((defs) => {
+        if (!ctx.gate.isCurrent(ticket)) return;
+        if (ctx.lookupSeq !== lookupSeq) return;
+        const productFieldRows = buildOrderedFieldRows(
+          (defs && defs.product) || [],
+          productValues,
+          productOrder,
+        );
+        const ownerFieldRows = buildCustomFieldRows((defs && defs.owner) || [], ownerValues);
+        if (!productFieldRows.length && !ownerFieldRows.length) return;
+        this.setData({
+          [k('result')]: Object.assign({}, presented, { productFieldRows, ownerFieldRows }),
+        });
       });
     } catch (error) {
       if (isCancelled(error) || !ctx.gate.isCurrent(ticket)) return;

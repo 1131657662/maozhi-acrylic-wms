@@ -202,6 +202,15 @@ function getInbound(id, options) {
   return request(`/inbound/${pathId(id)}`, options);
 }
 
+/** Phase 2a：单据字段上下文（只读；header/line 自身 + owner/product/batch 投影与顺序）。 */
+function getOutboundFieldContext(id, options) {
+  return request(`/miniapp/docs/outbound/${pathId(id)}/fields`, options);
+}
+
+function getInboundFieldContext(id, options) {
+  return request(`/miniapp/docs/inbound/${pathId(id)}/fields`, options);
+}
+
 function catalogLookup(ownerCode, barcode, options) {
   const query = toQuery({ ownerCode, barcode });
   return request(`/miniapp/catalog-lookup${query}`, options);
@@ -309,4 +318,6 @@ module.exports = {
   catalogLookup,
   listWorkHistory,
   listCustomFieldDefinitions,
+  getOutboundFieldContext,
+  getInboundFieldContext,
 };

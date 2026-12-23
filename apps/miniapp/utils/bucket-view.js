@@ -1,6 +1,11 @@
 const { formatDateTime, toFiniteNumber } = require('./format');
 const { normalizeGrade } = require('./ops-present');
 const { newUuid } = require('./uuid');
+const {
+  buildCustomFieldRows,
+  buildObjectFieldRows,
+  isBlankCustomFieldValue,
+} = require('./custom-display');
 
 /**
  * R5 选件重展示与原子数量计划（纯函数）：
@@ -34,9 +39,21 @@ function groupKeyOf(bucket) {
 }
 
 /** 把 presentBucketOptions 的扁平实际桶列表按「批号 + 等级」分组，组内保留具体件重行。 */
-function groupBuckets(bucketLine) {
+function mergeFieldValues(target, source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return;
+  Object.keys(source).forEach((key) => {
+    if (isBlankCustomFieldValue(source[key])) return;
+    if (!Object.prototype.hasOwnProperty.call(target, key) || isBlankCustomFieldValue(target[key])) {
+      target[key] = source[key];
+    }
+  });
+}
+
+function groupBuckets(bucketLine, definitions) {
   const groups = [];
   const index = new Map();
+  const accumulators = new Map();
+  const defs = definitions && typeof definitions === 'object' ? definitions : {};
   const buckets = bucketLine && Array.isArray(bucketLine.buckets) ? bucketLine.buckets : [];
   buckets.forEach((bucket) => {
     const gk = groupKeyOf(bucket);
@@ -53,8 +70,24 @@ function groupBuckets(bucketLine) {
       };
       index.set(gk, group);
       groups.push(group);
+      accumulators.set(gk, { productValues: {}, productOrder: [], batchValues: {}, ownerValues: {} });
     }
     const group = index.get(gk);
+    const acc = accumulators.get(gk);
+    const byObject =
+      bucket.customFieldsByObject && typeof bucket.customFieldsByObject === 'object'
+        ? bucket.customFieldsByObject
+        : {};
+    mergeFieldValues(acc.productValues, byObject.product);
+    mergeFieldValues(acc.batchValues, byObject.batch);
+    mergeFieldValues(acc.ownerValues, byObject.owner);
+    const order =
+      bucket.customFieldOrderByObject && Array.isArray(bucket.customFieldOrderByObject.product)
+        ? bucket.customFieldOrderByObject.product
+        : [];
+    order.forEach((key) => {
+      if (typeof key === 'string' && !acc.productOrder.includes(key)) acc.productOrder.push(key);
+    });
     const pieces = Math.max(0, Number(bucket.pieces) || 0);
     const selected = Math.max(0, Number(bucket.alreadySelectedPieces) || 0);
     const available = Math.max(0, Number(bucket.availablePieces) || 0);
@@ -87,6 +120,23 @@ function groupBuckets(bucketLine) {
   groups.forEach((group) => {
     group.subtitle = `等级 ${group.gradeText} · 库存 ${group.stockPieces} 件`;
     group.selectedText = `已选 ${group.selectedPieces} 件`;
+    const acc = accumulators.get(group.key) || {
+      productValues: {},
+      productOrder: [],
+      batchValues: {},
+      ownerValues: {},
+    };
+    const productFieldRows = buildObjectFieldRows(
+      defs,
+      'product',
+      acc.productValues,
+      acc.productOrder,
+    );
+    const batchFieldRows = buildCustomFieldRows(defs.batch || [], acc.batchValues);
+    const ownerFieldRows = buildCustomFieldRows(defs.owner || [], acc.ownerValues);
+    if (productFieldRows.length) group.productFieldRows = productFieldRows;
+    if (batchFieldRows.length) group.batchFieldRows = batchFieldRows;
+    if (ownerFieldRows.length) group.ownerFieldRows = ownerFieldRows;
   });
   return groups;
 }

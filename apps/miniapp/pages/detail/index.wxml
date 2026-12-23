@@ -50,6 +50,12 @@
           <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
         </view>
       </view>
+      <view wx:if="{{headerOwnerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{headerOwnerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
 
       <view class="detail-more-toggle" bindtap="toggleOrderMetrics">
         <text>{{orderMetricsOpen ? '收起数量明细' : '数量明细'}}</text>
@@ -181,6 +187,18 @@
         <view wx:if="{{item.expanded && item.fieldRows.length}}" class="cf-block">
           <text class="cf-title">自定义字段</text>
           <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded && item.productFieldRows.length}}" class="cf-block">
+          <text class="cf-title">商品字段</text>
+          <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded && item.batchFieldRows.length}}" class="cf-block">
+          <text class="cf-title">批次字段</text>
+          <view wx:for="{{item.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
             <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
           </view>
         </view>

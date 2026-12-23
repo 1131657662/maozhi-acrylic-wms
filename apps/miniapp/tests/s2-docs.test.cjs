@@ -580,6 +580,16 @@ function createEnv(config = {}) {
         ok(config.inboundDetail || inboundDetailReceipt);
         return task;
       }
+      if (method === 'GET' && /\/miniapp\/docs\/inbound\/in-1\/fields$/.test(url)) {
+        ok({
+          documentType: 'inbound',
+          documentId: 'in-1',
+          asOf: '2026-12-19T00:00:00.000Z',
+          header: { customFields: {}, customFieldsByObject: {} },
+          lines: [],
+        });
+        return task;
+      }
       throw new Error(`未路由的请求: ${method} ${url}`);
     },
   };
@@ -1618,7 +1628,7 @@ test('入库详情页：只读 GET 加载并记录入库最近查看（与出库
   // 多行默认折叠；单行默认展开
   assert.deepEqual(page.data.visibleLines.map((line) => line.expanded), [false, false]);
   assert.equal(page.data.datesOpen, false);
-  assert.equal(requests(env).length, 1);
+  assert.equal(requests(env).length, 2);
   assert.equal(requests(env)[0].method, 'GET');
   assert.equal(requests(env)[0].url.endsWith('/api/v1/inbound/in-1'), true);
 
@@ -1663,7 +1673,7 @@ test('入库详情页：单行默认展开、日期折叠、行折叠与逐包�
   assert.equal(page.data.datesOpen, true);
   page.toggleDates();
   assert.equal(page.data.datesOpen, false);
-  assert.equal(requests(env).length, 1);
+  assert.equal(requests(env).length, 2);
 });
 
 test('入库详情页：单内搜索只留命中行、高亮、查看全单；支持直达原行与关键词', async () => {
@@ -1704,7 +1714,7 @@ test('入库详情页：单内搜索只留命中行、高亮、查看全单；�
   page.lineSearchNow();
   page.clearLineQuery();
   assert.equal(page.data.visibleLines.length, 2);
-  assert.equal(requests(env).length, 1);
+  assert.equal(requests(env).length, 2);
 });
 
 test('入库详情页：错误态、重试与非法引用提示；无写请求', async () => {

@@ -177,6 +177,18 @@
           <view class="hit-owner">{{item.ownerName}}</view>
           <view class="stock-card-name">{{item.productName}}</view>
           <view class="stock-card-sub">{{item.subTitle}}</view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+            <text class="cf-title">货主字段</text>
+            <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
           <view class="hit-foot">
             <text class="hit-breakdown">{{item.breakdownText}}</text>
             <text class="hit-known">{{item.knownText}}</text>
@@ -199,6 +211,18 @@
               <view class="unknown-scope">{{item.scopeLine}}</view>
               <view class="unknown-product">{{item.productName}} · {{item.subTitle}}</view>
               <view class="unknown-text">{{item.text}}</view>
+              <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+                <text class="cf-title">商品字段</text>
+                <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
+              <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+                <text class="cf-title">货主字段</text>
+                <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
             </view>
           </block>
         </view>
@@ -247,6 +271,18 @@
             <text class="inv-owner">{{item.ownerName}}</text>
           </view>
           <view class="inv-sub">{{item.subTitle}}</view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+            <text class="cf-title">货主字段</text>
+            <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
           <view class="inv-layers">
             <view wx:if="{{item.aggregateView}}" class="inv-layer">
               <text class="inv-tag inv-tag-agg">按包/吨</text>
@@ -313,6 +349,18 @@
           <view class="detail-scope">{{detail.scopeText}}</view>
           <view class="detail-name">{{detail.productName}}</view>
           <view class="detail-sub">{{detail.subTitle}}</view>
+          <view wx:if="{{detail.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{detail.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{detail.ownerFieldRows.length}}" class="cf-block">
+            <text class="cf-title">货主字段</text>
+            <view wx:for="{{detail.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
           <view wx:if="{{detail.aggregateLayer}}" class="sv-total-row">
             <text class="sv-tag sv-tag--agg">按包/吨</text>
             <view wx:if="{{detailDisplay.aggregateTotal.ok}}" class="sv-total-values">
@@ -420,6 +468,12 @@
                   <text class="batch-label grow">{{batch.label}}</text>
                   <text class="batch-pieces">{{batch.piecesText}}</text>
                   <view class="chevron {{batch.expanded ? 'is-up' : ''}}"></view>
+                </view>
+                <view wx:if="{{batch.batchFieldRows.length}}" class="cf-block">
+                  <text class="cf-title">批次字段</text>
+                  <view wx:for="{{batch.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                    <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                  </view>
                 </view>
                 <view wx:if="{{batch.expanded}}" class="batch-weights">
                   <view wx:for="{{batch.weights}}" wx:for-item="weight" wx:key="key" class="weight-row">
@@ -535,6 +589,8 @@
       <view wx:if="{{catResult.mapped}}" class="kv-row"><text class="kv-label">参考件重</text><text class="kv-value">{{catResult.weightText}}</text></view>
       <view wx:if="{{catResult.mapped}}" class="kv-row"><text class="kv-label">原始规格</text><text class="kv-value">{{catResult.sourceSpecText}}</text></view>
       <view wx:if="{{catResult.mapped && catResult.externalCodeText !== '—'}}" class="kv-row"><text class="kv-label">商品外部编码</text><text class="kv-value">{{catResult.externalCodeText}}</text></view>
+      <view wx:for="{{catResult.productFieldRows}}" wx:if="{{catResult.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">商品 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+      <view wx:for="{{catResult.ownerFieldRows}}" wx:if="{{catResult.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">货主 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
       <view class="divider"></view>
       <view class="description">{{catResult.remark}}</view>
     </view>

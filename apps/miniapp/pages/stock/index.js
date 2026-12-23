@@ -8,6 +8,8 @@ const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory')
 const stockSnapshot = require('../../utils/stock-snapshot');
 const stockView = require('../../utils/stock-view');
 const stockDisplay = require('../../utils/stock-display');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const { hasAnyCustomFieldValue } = require('../../utils/custom-display');
 const {
   initialCatalogState,
   ensureCatalogInternals,
@@ -126,7 +128,8 @@ Page(
       ),
 
       onLoad() {
-        this.gate = createRequestGate();
+    this.gate = createRequestGate();
+    this._stockFieldDefs = {};
         this._ownerDirectoryRequested = false;
         this._ownerPage = 1;
         this._ownerLoaded = 0;
@@ -704,6 +707,7 @@ Page(
           bucketSummary: snapshot.buckets.summary,
           asOf: snapshot.asOf,
           warehouseOptions: this.data.warehouseOptions,
+          definitions: this._stockFieldDefs || {},
         });
         // 只读显示投影：在副本上把既有展示原文切片；不改变 overview/groups 的服务端口径、顺序与旧字段。
         const display = stockDisplay.buildListDisplay({ overview, groups: overview.groups });
@@ -791,10 +795,64 @@ Page(
         this.ensureFilterDirectories();
       },
 
+      stockFieldTypes(snapshot) {
+        const types = [];
+        const need = { product: false, owner: false, batch: false };
+        const rows = []
+          .concat(snapshot && snapshot.aggregate && Array.isArray(snapshot.aggregate.items) ? snapshot.aggregate.items : [])
+          .concat(snapshot && snapshot.buckets && Array.isArray(snapshot.buckets.items) ? snapshot.buckets.items : []);
+        rows.forEach((row) => {
+          if (!row || typeof row !== 'object') return;
+          if (hasAnyCustomFieldValue(row.customFields)) need.product = true;
+          const byObject =
+            row.customFieldsByObject && typeof row.customFieldsByObject === 'object'
+              ? row.customFieldsByObject
+              : {};
+          if (hasAnyCustomFieldValue(byObject.owner)) need.owner = true;
+          if (hasAnyCustomFieldValue(byObject.batch)) need.batch = true;
+        });
+        if (need.product) types.push('product');
+        if (need.owner) types.push('owner');
+        if (need.batch) types.push('batch');
+        return types;
+      },
+
+      loadStockFieldDefs(snapshot, ticket) {
+        const types = this.stockFieldTypes(snapshot);
+        if (!types.length) {
+          this._stockFieldDefs = {};
+          return;
+        }
+        loadActiveDefinitions(types).then((defs) => {
+          if (!this.gate || !this.gate.isCurrent(ticket)) return;
+          this._stockFieldDefs = defs || {};
+          this.onStockFieldDefsReady(snapshot);
+        });
+      },
+
+      onStockFieldDefsReady(snapshot) {
+        if (!snapshot) return;
+        if (this.data.view === 'detail') {
+          if (this._detailSnapshot === snapshot && this._detailGroup) this.rebuildDetail();
+          return;
+        }
+        if (this._snapshot !== snapshot) return;
+        const patch = this.buildListPatch(snapshot);
+        const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
+        const labelRequested = stockView.filterActive(filter) && !stockView.filterInvalid(filter);
+        if (labelRequested && this.data.labelResult) {
+          const labelResult = this.buildSnapshotLabelResult(snapshot, filter);
+          this.setData(Object.assign({}, patch, { labelResult }));
+        } else {
+          this.setData(patch);
+        }
+      },
+
       applyListFailure(message) {
         this._snapshot = null;
         this._snapshotKey = '';
         this._groups = [];
+        this._stockFieldDefs = {};
         this.setData(
           Object.assign({}, this.neutralListData(), {
             loading: false,
@@ -879,6 +937,7 @@ Page(
         this._snapshot = null;
         this._snapshotKey = '';
         this._groups = [];
+        this._stockFieldDefs = {};
         this.setData(
           Object.assign({}, this.neutralListData(), {
             loading: true,
@@ -926,6 +985,7 @@ Page(
           } else {
             this.setData({ labelResult: null, labelError: '', labelLoading: false });
           }
+          this.loadStockFieldDefs(snapshot, ticket);
           this.updateFilterMeta();
         } catch (error) {
           if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
@@ -992,6 +1052,7 @@ Page(
         const ticket = this.gate.begin();
         const seq = ++this._detailSeq;
         this.setData({ detailLoading: true, detailError: '', detail: null, detailDisplay: null });
+        this._stockFieldDefs = {};
         try {
           const params = this.snapshotParams({
             ownerCode: selection.ownerCode,
@@ -1065,6 +1126,7 @@ Page(
           this._detailSnapshot = snapshot;
           this.setData({ detailLoading: false, detailError: '' });
           this.rebuildDetail();
+          this.loadStockFieldDefs(snapshot, ticket);
         } catch (error) {
           if (isCancelled(error)) return;
           if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
@@ -1091,6 +1153,7 @@ Page(
           detailError: '',
           detailCheckOpen: false,
         });
+        this._stockFieldDefs = {};
         // 返回列表时重新读取一致快照：明细窄查询之后库存可能已变化，避免把新旧时点混在一起。
         this._snapshot = null;
         this._snapshotKey = '';
@@ -1130,6 +1193,7 @@ Page(
             expandedKeys: this._expandedBatch,
             labelMatch: this._detailSnapshot ? this._detailSnapshot.labelMatch : null,
             warehouseOptions: this.data.warehouseOptions,
+            definitions: this._stockFieldDefs || {},
           },
         );
         const detailDisplay = stockDisplay.buildDetailDisplay(detail);
@@ -1264,6 +1328,7 @@ Page(
             bucketSummary: snapshot.buckets.summary,
             aggregateSummary: snapshot.aggregate.summary,
             warehouseOptions: this.data.warehouseOptions,
+            definitions: this._stockFieldDefs || {},
           });
         }
         return stockView.buildLabelResult({
@@ -1272,6 +1337,7 @@ Page(
           bucketSummary: snapshot.buckets.summary,
           aggregateSummary: snapshot.aggregate.summary,
           warehouseOptions: this.data.warehouseOptions,
+          definitions: this._stockFieldDefs || {},
         });
       },
 
@@ -1300,6 +1366,7 @@ Page(
         this._snapshot = null;
         this._snapshotKey = '';
         this._groups = [];
+        this._stockFieldDefs = {};
         this.setData(
           Object.assign({}, this.neutralListData(), {
             loading: false,
@@ -1340,6 +1407,7 @@ Page(
             }),
           );
           this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
+          this.loadStockFieldDefs(snapshot, ticket);
           this.updateFilterMeta();
         } catch (error) {
           if (isCancelled(error)) {

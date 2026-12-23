@@ -118,6 +118,13 @@
             </view>
           </view>
 
+          <view wx:if="{{card.headerFieldRows.length}}" class="doc-card-meta">
+            <view wx:for="{{card.headerFieldRows}}" wx:for-item="row" wx:key="key" class="doc-card-meta">{{row.label}}：{{row.valueText}}</view>
+          </view>
+          <view wx:if="{{card.ownerFieldRows.length}}" class="doc-card-meta">
+            <view wx:for="{{card.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="doc-card-meta">{{row.label}}：{{row.valueText}}</view>
+          </view>
+
           <view wx:if="{{card.searchActive}}" class="doc-card-date">{{card.dateLabel}}</view>
 
           <view class="doc-card-foot {{card.kind === 'outbound' ? 'doc-card-foot-wrap' : ''}}">
@@ -159,6 +166,15 @@
                   </view>
                   <view wx:if="{{hit.hasMeta}}" class="doc-hit-meta">
                     <text wx:for="{{hit.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                  </view>
+                  <view wx:if="{{hit.ownFieldRows.length}}" class="doc-hit-meta">
+                    <view wx:for="{{hit.ownFieldRows}}" wx:for-item="row" wx:key="key" class="doc-hit-meta">{{row.label}}：{{row.valueText}}</view>
+                  </view>
+                  <view wx:if="{{hit.productFieldRows.length}}" class="doc-hit-meta">
+                    <view wx:for="{{hit.productFieldRows}}" wx:for-item="row" wx:key="key" class="doc-hit-meta">{{row.label}}：{{row.valueText}}</view>
+                  </view>
+                  <view wx:if="{{hit.batchFieldRows.length}}" class="doc-hit-meta">
+                    <view wx:for="{{hit.batchFieldRows}}" wx:for-item="row" wx:key="key" class="doc-hit-meta">{{row.label}}：{{row.valueText}}</view>
                   </view>
                 </view>
                 <view class="chevron-right"></view>

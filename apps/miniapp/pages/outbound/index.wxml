@@ -137,6 +137,11 @@
               <text class="order-cf-label">{{row.label}}：</text><text class="order-cf-value">{{row.valueText}}</text>
             </view>
           </view>
+          <view wx:if="{{item.ownerCustomFieldRows.length}}" class="order-cf-list">
+            <view wx:for="{{item.ownerCustomFieldRows}}" wx:for-item="row" wx:key="key" class="order-cf-row">
+              <text class="order-cf-label">货主 · {{row.label}}：</text><text class="order-cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
 
           <!-- 条件行：仅同车货主/仓库不一致（车头未上提共享行）时各订单体自显 -->
           <view wx:if="{{item.showOwnAux}}" class="order-own-aux">{{item.ownerName}} · {{item.warehouseName}}</view>

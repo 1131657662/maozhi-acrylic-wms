@@ -118,6 +118,7 @@ Page({
     const replaceSessionId = options && options.sessionId ? decodeURIComponent(options.sessionId) : '';
     this._expanded = {};
     this._expandedInitialized = false;
+    this._bucketFieldDefs = {};
     this.setData(
       Object.assign(
         { orderId, lineId, replaceItemId, replaceSessionId, replaceMode: Boolean(replaceItemId) },
@@ -309,6 +310,7 @@ Page({
       }
       this._order = order;
       this._options = options;
+      this._bucketFieldDefs = {};
       this._lineRawFields =
         orderLine.customFields &&
         typeof orderLine.customFields === 'object' &&
@@ -401,7 +403,7 @@ Page({
         this.data.replaceMode ? this.data.replaceItemId : '',
       );
       this._bucketLine = bucketLine;
-      this._allGroups = bucketView.groupBuckets(bucketLine);
+      this._allGroups = bucketView.groupBuckets(bucketLine, this._bucketFieldDefs || {});
       this.initExpanded();
       let emptyText = '';
       if (!bucketLine) emptyText = '未找到该原行的件重候选，请返回详情重新进入或刷新重试';
@@ -428,6 +430,7 @@ Page({
         }),
       );
       this.loadLineFieldRows();
+      this.loadBucketFieldRows();
       this.refreshGroups();
       if (!this.data.replaceMode) this.loadSameVehicle(header.vehicleNo);
       else this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
@@ -464,7 +467,7 @@ Page({
       this.data.replaceMode ? this.data.replaceItemId : '',
     );
     this._bucketLine = bucketLine;
-    this._allGroups = bucketView.groupBuckets(bucketLine);
+    this._allGroups = bucketView.groupBuckets(bucketLine, this._bucketFieldDefs || {});
     this.initExpanded();
     invalidateFieldLoads(this);
     this.setData({
@@ -473,7 +476,40 @@ Page({
       replaceSource: this.buildReplaceSource(shownList, header),
     });
     this.loadLineFieldRows();
+    this.loadBucketFieldRows();
     this.refreshGroups();
+  },
+
+  loadBucketFieldRows() {
+    const bucketLine = this._bucketLine;
+    invalidateFieldLoads(this, 'bucket');
+    const buckets = bucketLine && Array.isArray(bucketLine.buckets) ? bucketLine.buckets : [];
+    const need = { product: false, owner: false, batch: false };
+    buckets.forEach((bucket) => {
+      const byObject =
+        bucket && bucket.customFieldsByObject && typeof bucket.customFieldsByObject === 'object'
+          ? bucket.customFieldsByObject
+          : {};
+      if (hasAnyCustomFieldValue(byObject.product)) need.product = true;
+      if (hasAnyCustomFieldValue(byObject.batch)) need.batch = true;
+      if (hasAnyCustomFieldValue(byObject.owner)) need.owner = true;
+    });
+    const types = [];
+    if (need.product) types.push('product');
+    if (need.batch) types.push('batch');
+    if (need.owner) types.push('owner');
+    if (!types.length) {
+      this._bucketFieldDefs = {};
+      return;
+    }
+    const token = beginFieldLoad(this, 'bucket');
+    loadActiveDefinitions(types).then((defs) => {
+      if (!isFieldLoadCurrent(this, token, 'bucket')) return;
+      this._bucketFieldDefs = defs || {};
+      if (!this._bucketLine) return;
+      this._allGroups = bucketView.groupBuckets(this._bucketLine, this._bucketFieldDefs);
+      this.refreshGroups();
+    });
   },
 
   loadLineFieldRows() {

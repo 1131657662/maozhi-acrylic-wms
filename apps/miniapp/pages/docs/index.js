@@ -5,9 +5,106 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const docsView = require('../../utils/docs-view');
 const docsDisplay = require('../../utils/docs-display');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const {
+  buildCustomFieldRows,
+  buildObjectFieldRows,
+  hasAnyCustomFieldValue,
+} = require('../../utils/custom-display');
 
 const SEARCH_DEBOUNCE_MS = 260;
 const EMPTY_FACETS = { owners: [], warehouses: [], statuses: [] };
+
+function docFieldTypes(items, mode) {
+  const headerType = mode === docsView.DOC_MODES.INBOUND ? 'inbound_header' : 'outbound_header';
+  const lineType = mode === docsView.DOC_MODES.INBOUND ? 'inbound_line' : 'outbound_line';
+  const need = { header: false, owner: false, line: false, product: false, batch: false };
+  (Array.isArray(items) ? items : []).forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    if (hasAnyCustomFieldValue(item.customFields)) need.header = true;
+    const byObject =
+      item.customFieldsByObject && typeof item.customFieldsByObject === 'object'
+        ? item.customFieldsByObject
+        : {};
+    if (hasAnyCustomFieldValue(byObject.owner)) need.owner = true;
+    (Array.isArray(item.matchedLines) ? item.matchedLines : []).forEach((line) => {
+      if (!line || typeof line !== 'object') return;
+      if (hasAnyCustomFieldValue(line.customFields)) need.line = true;
+      const lineByObject =
+        line.customFieldsByObject && typeof line.customFieldsByObject === 'object'
+          ? line.customFieldsByObject
+          : {};
+      if (hasAnyCustomFieldValue(lineByObject.product)) need.product = true;
+      if (hasAnyCustomFieldValue(lineByObject.batch)) need.batch = true;
+    });
+  });
+  const types = [];
+  if (need.header) types.push(headerType);
+  if (need.owner) types.push('owner');
+  if (need.line) types.push(lineType);
+  if (need.product) types.push('product');
+  if (need.batch) types.push('batch');
+  return types;
+}
+
+function enrichDocCards(cards, items, definitions, mode) {
+  const headerType = mode === docsView.DOC_MODES.INBOUND ? 'inbound_header' : 'outbound_header';
+  const lineType = mode === docsView.DOC_MODES.INBOUND ? 'inbound_line' : 'outbound_line';
+  const defs = definitions && typeof definitions === 'object' ? definitions : {};
+  const rawById = new Map();
+  (Array.isArray(items) ? items : []).forEach((item) => {
+    if (item && item.id) rawById.set(item.id, item);
+  });
+  let any = false;
+  const nextCards = (Array.isArray(cards) ? cards : []).map((card) => {
+    const rawItem = card && rawById.get(card.id);
+    if (!rawItem) return card;
+    const headerRows = buildCustomFieldRows(defs[headerType] || [], rawItem.customFields || {});
+    const headerByObject =
+      rawItem.customFieldsByObject && typeof rawItem.customFieldsByObject === 'object'
+        ? rawItem.customFieldsByObject
+        : {};
+    const ownerRows = buildCustomFieldRows(defs.owner || [], headerByObject.owner || {}).map((row) =>
+      Object.assign({}, row, { label: `货主 · ${row.label}` }),
+    );
+    const rawLines = Array.isArray(rawItem.matchedLines) ? rawItem.matchedLines : [];
+    let cardHasRows = headerRows.length > 0 || ownerRows.length > 0;
+    const rawHits = Array.isArray(card.matches) ? card.matches : [];
+    const matches = rawHits.map((hit, index) => {
+      const rawLine = rawLines[index];
+      if (!rawLine) return hit;
+      const byObject =
+        rawLine.customFieldsByObject && typeof rawLine.customFieldsByObject === 'object'
+          ? rawLine.customFieldsByObject
+          : {};
+      const order =
+        rawLine.customFieldOrderByObject && Array.isArray(rawLine.customFieldOrderByObject.product)
+          ? rawLine.customFieldOrderByObject.product
+          : [];
+      const ownFieldRows = buildCustomFieldRows(defs[lineType] || [], rawLine.customFields || {});
+      const productFieldRows = buildObjectFieldRows(defs, 'product', byObject.product || {}, order).map(
+        (row) => Object.assign({}, row, { label: `商品 · ${row.label}` }),
+      );
+      const batchFieldRows = buildCustomFieldRows(defs.batch || [], byObject.batch || {}).map((row) =>
+        Object.assign({}, row, { label: `批次 · ${row.label}` }),
+      );
+      if (!ownFieldRows.length && !productFieldRows.length && !batchFieldRows.length) return hit;
+      cardHasRows = true;
+      const mergedHit = Object.assign({}, hit);
+      if (ownFieldRows.length) mergedHit.ownFieldRows = ownFieldRows;
+      if (productFieldRows.length) mergedHit.productFieldRows = productFieldRows;
+      if (batchFieldRows.length) mergedHit.batchFieldRows = batchFieldRows;
+      return mergedHit;
+    });
+    if (!cardHasRows) return card;
+    any = true;
+    const next = Object.assign({}, card, { matches });
+    if (headerRows.length) next.headerFieldRows = headerRows;
+    if (ownerRows.length) next.ownerFieldRows = ownerRows;
+    return next;
+  });
+  return { cards: nextCards, any };
+}
 
 function modeTitle(mode) {
   return mode === docsView.DOC_MODES.INBOUND ? '入库单' : '出库单';
@@ -302,6 +399,19 @@ Page({
           initialFacetData(mode, facets, filters),
         ),
       );
+      const fieldTypes = docFieldTypes(items, mode);
+      if (fieldTypes.length) {
+        loadActiveDefinitions(fieldTypes).then((defs) => {
+          if (!this.gate || !this.gate.isCurrent(ticket)) return;
+          if (this.data.mode !== mode) return;
+          const enriched = enrichDocCards(this.data.cards || [], this.data.items || [], defs, mode);
+          if (!enriched.any) return;
+          this.setData({
+            cards: enriched.cards,
+            groups: docsView.groupCards(enriched.cards, this.data.mode, this.data.keyword),
+          });
+        });
+      }
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);

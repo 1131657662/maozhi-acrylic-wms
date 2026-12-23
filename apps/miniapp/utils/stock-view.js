@@ -9,6 +9,11 @@
  */
 const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
 const { productCodeText } = require('./product-code');
+const {
+  buildCustomFieldRows,
+  buildOrderedFieldRows,
+  rawFieldKeysFromViewFields,
+} = require('./custom-display');
 
 const STOCK_VIEW = {
   maxRowsPerLayer: 200,
@@ -51,6 +56,75 @@ function toGrams(value) {
 function toCount(value) {
   const number = toFiniteNumber(value);
   return number === null ? 0 : Math.round(number);
+}
+
+function plainFieldValues(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function mergeStockFieldValues(target, source) {
+  const src = plainFieldValues(source);
+  Object.keys(src).forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(target, key)) target[key] = src[key];
+  });
+}
+
+/** 收集一组库存行对应的 product（按 display.viewFields 顺序裁剪）/owner/batch 原始值；不修改入参。 */
+function stockRowFieldAccumulator(rows) {
+  const acc = { productValues: {}, productOrder: [], ownerValues: {}, batchValues: {} };
+  const seenOrder = new Set();
+  (Array.isArray(rows) ? rows : []).forEach((row) => {
+    if (!row || typeof row !== 'object') return;
+    const order = rawFieldKeysFromViewFields(row.display && row.display.viewFields);
+    const customFields = plainFieldValues(row.customFields);
+    order.forEach((key) => {
+      if (!seenOrder.has(key)) {
+        seenOrder.add(key);
+        acc.productOrder.push(key);
+      }
+      if (
+        Object.prototype.hasOwnProperty.call(customFields, key) &&
+        !Object.prototype.hasOwnProperty.call(acc.productValues, key)
+      ) {
+        acc.productValues[key] = customFields[key];
+      }
+    });
+    const byObject = plainFieldValues(row.customFieldsByObject);
+    mergeStockFieldValues(acc.ownerValues, byObject.owner);
+    mergeStockFieldValues(acc.batchValues, byObject.batch);
+  });
+  return acc;
+}
+
+function stockFieldRowsFor(rows, definitions) {
+  const defs = definitions && typeof definitions === 'object' ? definitions : {};
+  const acc = stockRowFieldAccumulator(rows);
+  return {
+    productFieldRows: buildOrderedFieldRows(defs.product || [], acc.productValues, acc.productOrder),
+    ownerFieldRows: buildCustomFieldRows(defs.owner || [], acc.ownerValues),
+    batchFieldRows: buildCustomFieldRows(defs.batch || [], acc.batchValues),
+    acc,
+  };
+}
+
+function attachStockRows(target, fieldRows, options) {
+  if (!fieldRows || typeof fieldRows !== 'object') return target;
+  const opts = options || {};
+  if (opts.product !== false && fieldRows.productFieldRows.length) {
+    target.productFieldRows = fieldRows.productFieldRows;
+  }
+  if (opts.owner !== false && fieldRows.ownerFieldRows.length) {
+    target.ownerFieldRows = fieldRows.ownerFieldRows;
+  }
+  if (opts.batch === true && fieldRows.batchFieldRows.length) {
+    target.batchFieldRows = fieldRows.batchFieldRows;
+  }
+  return target;
+}
+
+function stockFieldValueSignature(values) {
+  const source = plainFieldValues(values);
+  return JSON.stringify(Object.keys(source).sort().map((key) => [key, source[key]]));
 }
 
 // ---------------------------------------------------------------------------
@@ -444,13 +518,13 @@ function buildGroups(aggregateRows, bucketRows) {
   return groups;
 }
 
-function groupDisplay(group, index, warehouseOptions) {
+function groupDisplay(group, index, warehouseOptions, definitions) {
   const warehouses = groupWarehouses(group, warehouseOptions);
   const aggregateSum = group.aggregateRows.length ? sumAggregateRows(group.aggregateRows) : null;
   const bucketSum = group.bucketRows.length ? sumRows(group.bucketRows) : null;
   const warehouseText =
     warehouses.length === 1 ? warehouses[0] : `${warehouses.length} 个仓库`;
-  return {
+  const display = {
     key: `g-${index}`,
     index,
     ownerName: group.ownerName,
@@ -480,6 +554,9 @@ function groupDisplay(group, index, warehouseOptions) {
     warehouseText,
     scopeText: `${group.ownerName} · ${warehouseText}`,
   };
+  const rows = (group.aggregateRows || []).concat(group.bucketRows || []);
+  const fieldRows = stockFieldRowsFor(rows, definitions);
+  return attachStockRows(display, fieldRows, { owner: true, product: true });
 }
 
 /**
@@ -530,7 +607,9 @@ function buildOverview(input) {
     blocked: false,
     countText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
     fullCountText: `${groups.length} 项商品 · ${warehouseSet.length} 个仓库`,
-    groups: groups.map((group, index) => groupDisplay(group, index, labeler)),
+    groups: groups.map((group, index) =>
+      groupDisplay(group, index, labeler, input && input.definitions),
+    ),
     warehouseCount: warehouseSet.length,
     summary: {
       aggregate,
@@ -599,6 +678,7 @@ function classifyGroups(groups, filter, knownKeySet) {
 function buildDetail(group, filter, options) {
   const f = normalizeFilter(filter);
   const expandedKeys = (options && options.expandedKeys) || {};
+  const definitions = (options && options.definitions) || {};
   const active = filterActive(f);
   const invalid = filterInvalid(f);
   const validActive = active && !invalid;
@@ -677,7 +757,8 @@ function buildDetail(group, filter, options) {
       whKnown.forEach((row) => {
         const batchNo = plainText(row.batchNo);
         const grade = plainText(row.grade);
-        const batchKey = `${batchNo}\u0001${grade}`;
+        const byObject = plainFieldValues(row.customFieldsByObject);
+        const batchKey = `${batchNo}\u0001${grade}\u0001${stockFieldValueSignature(byObject.batch)}`;
         if (!batchMap.has(batchKey)) {
           batchMap.set(batchKey, { batchKey, batchNo, grade, rows: [] });
         }
@@ -690,7 +771,7 @@ function buildDetail(group, filter, options) {
         const pieces = rows.reduce((total, row) => total + toCount(row.pieces), 0);
         const label = [batch.batchNo, batch.grade].filter(Boolean).join(' · ') || '未登记批号等级';
         const toggleKey = `${name}|${batch.batchNo}|${batch.grade}`;
-        return {
+        const batchView = {
           key: `bg-${whIndex}-${batchIndex}`,
           label,
           piecesText: `${pieces} 件`,
@@ -705,6 +786,12 @@ function buildDetail(group, filter, options) {
             piecesText: `${toCount(row.pieces)} 件`,
           })),
         };
+        const batchFieldRows = buildCustomFieldRows(
+          definitions.batch || [],
+          stockRowFieldAccumulator(rows).batchValues,
+        );
+        if (batchFieldRows.length) batchView.batchFieldRows = batchFieldRows;
+        return batchView;
       });
       const whSum = sumRows(allRows);
       const whUnknownSum = sumRows(whUnknown);
@@ -797,6 +884,11 @@ function buildDetail(group, filter, options) {
       : null,
     noBucketNote: bucketRows.length ? '' : '此商品仅有按包/吨库存汇总，暂无按件重库存明细。',
   };
+  attachStockRows(
+    detail,
+    stockFieldRowsFor(aggregateRows.concat(bucketRows), definitions),
+    { owner: true, product: true },
+  );
   return detail;
 }
 
@@ -815,6 +907,7 @@ function buildDetail(group, filter, options) {
  */
 function buildLabelResult(input) {
   const groups = (input && input.groups) || [];
+  const definitions = (input && input.definitions) || {};
   const filter = normalizeFilter(input && input.filter);
   const overrideKnown = input && input.knownRows;
   const override = Array.isArray(overrideKnown) ? overrideKnown : null;
@@ -848,8 +941,11 @@ function buildLabelResult(input) {
   // 已知匹配：按 货主×商品 聚合，附分仓件数
   const hitMap = new Map();
   const hitOrder = [];
+  const hitRows = new Map();
   knownRows.forEach((row) => {
     const key = groupRawKey(plainText(row.ownerCode), plainText(row.productCode));
+    if (!hitRows.has(key)) hitRows.set(key, []);
+    hitRows.get(key).push(row);
     if (!hitMap.has(key)) {
       hitMap.set(key, {
         key,
@@ -890,7 +986,7 @@ function buildLabelResult(input) {
         if (byName !== 0) return byName;
         return left.code.localeCompare(right.code);
       });
-      return {
+      const hitView = {
         key: `hit-${index}`,
         index: groupIndexByKey.has(key) ? groupIndexByKey.get(key) : -1,
         ownerName: hit.ownerName,
@@ -901,6 +997,10 @@ function buildLabelResult(input) {
         pieces: hit.pieces,
         weightGrams: hit.weightGrams,
       };
+      return attachStockRows(hitView, stockFieldRowsFor(hitRows.get(key) || [], definitions), {
+        owner: true,
+        product: true,
+      });
     })
     .sort((left, right) => {
       const owner = left.ownerName.localeCompare(right.ownerName, 'zh-Hans-CN');
@@ -911,6 +1011,10 @@ function buildLabelResult(input) {
   // 资料不足：按件重库存（缺批号/等级字段，无法判断）+ 按包/吨库存（天然无件重标签明细）
   const unresolved = [];
   groups.forEach((group, index) => {
+    const groupFieldRows = stockFieldRowsFor(
+      (group.aggregateRows || []).concat(group.bucketRows || []),
+      definitions,
+    );
     const warehouseUnknown = new Map();
     (group.bucketRows || []).forEach((row) => {
       if (knownKeySet && knownKeySet.has(stockRowKey(row, 'bucket'))) return;
@@ -927,7 +1031,7 @@ function buildLabelResult(input) {
     });
     warehouseUnknown.forEach((value, warehouseKey) => {
       if (value.pieces <= 0) return;
-      unresolved.push({
+      unresolved.push(attachStockRows({
         key: `unknown-b-${index}-${warehouseKey}`,
         index,
         kind: 'bucket',
@@ -935,7 +1039,7 @@ function buildLabelResult(input) {
         productName: group.productName,
         subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `资料不足 ${value.pieces} 件 / ${formatTonnesText(value.weightGrams)}`,
-      });
+      }, groupFieldRows, { owner: true, product: true }));
     });
     const warehouseAggregate = new Map();
     (group.aggregateRows || []).forEach((row) => {
@@ -952,7 +1056,7 @@ function buildLabelResult(input) {
     });
     warehouseAggregate.forEach((value, warehouseKey) => {
       if (value.packages <= 0) return;
-      unresolved.push({
+      unresolved.push(attachStockRows({
         key: `unknown-a-${index}-${warehouseKey}`,
         index,
         kind: 'aggregate',
@@ -960,7 +1064,7 @@ function buildLabelResult(input) {
         productName: group.productName,
         subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `按包/吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
-      });
+      }, groupFieldRows, { owner: true, product: true }));
     });
   });
 

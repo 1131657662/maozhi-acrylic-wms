@@ -65,17 +65,18 @@ const PROTECTED = {
   'app.wxss': 'a3403d42d8514bca6b68563d55d092284e6fedf9ab3a0ae1cec954f37a9c34a6',
   'config.js': 'bc121046fc590b42573dba812310ca329dfea3a4a1a644760dbc3bde008b0f5e',
   'project.config.json': 'e264aada38836920349be356f741995354daa05a0fadb158285f5ddac6abf2a0',
-  // P13-WX owner fields Phase 1B（用户批准范围）：outbound 仅追加 outbound_header 表头常规字段只读节点/行内加载与轻量样式；旧结构断言保留。
-  'pages/outbound/index.wxml': '70711ab9f9af6a093e428f40ef215a8218b919ce80f4b55cbfb1119d932f7c5e',
+  // P13-WX owner fields Phase 1B/2a：outbound 仅追加 outbound_header 表头常规字段及 owner 对象只读行；旧结构断言保留。
+  'pages/outbound/index.wxml': '9e9238b1a0d7fd7a0ca9f820cc4d75c1fe7102e862c329913a8106088b038402',
   'pages/outbound/index.wxss': '4675c9a6a79eeb9fc4c10359a37598d51b90ec404695a33fbd18d8d7a80e92ed',
-  'pages/outbound/index.js': '264318abbfbf06df2faf5f2690ab8f6b5ceaa2ffadc62d7573c972e631a1e49e',
-  'pages/stock/index.wxml': 'bc0a25bc3b496eebe13e427a6c87cde265f3747b95709aebf1c636f3c2474fbe',
-  'pages/stock/index.wxss': '91982a65f42b550acdcc7303198899c27c8548dd188381456454451523d3100e',
-  'pages/stock/index.js': '3d373d3f332666233e3779785045c1c35cb5ce28f1956354de1d41988e35f942',
+  'pages/outbound/index.js': '1927b09ea9124ad333d5d00eab8d81befe4de4c390bbfe884175f2aaf5bffd36',
+  // Phase 2a：stock 追加 product/owner/batch 字段只读节点（product 按 display.viewFields 裁剪，batch 仅真实批次块），仅新增 .cf-* token 规则。
+  'pages/stock/index.wxml': '3d73d8d9380483e82259fcbcd7d64dc80ef2e0013305e5db1267d108f90881de',
+  'pages/stock/index.wxss': '8a28f5ce011f44398eb2b9bcb32659cf91f64a381864db723b3e1252593d1688',
+  'pages/stock/index.js': '55e916e3b5f3fe34041108becdabc36a0455864be67fb09c625e5d147c4bce3a',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  // Phase 1A 追加只读「商品编码」节点、Phase 1B 追加只读自定义字段块；PA-01 按钮原文/属性不在改动范围。
-  'pages/bucket/index.wxml': '00fd787b92aa7e4b666802bdd5b665dd1b8b1fcb6290ca77f25d3a7ef7998275',
+  // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选商品/批次/货主字段块；PA-01 按钮原文/属性不在改动范围。
+  'pages/bucket/index.wxml': 'f040e145c9f64f80157f59571df57ed4bbc999b81f0332f8ca9647f2ea52fab7',
   'pages/line-record/index.wxml': '58a710ee43219d174c75cc0479c99a604dcf9896f088b851a1aab25b69188c95',
 };
 
@@ -445,6 +446,17 @@ function createEnv(config = {}) {
           page: 1,
           pageSize: 10,
           facets: clone(FIXTURE.inboundFacets),
+        });
+        return task;
+      }
+      const fieldContextMatch = url.match(/\/miniapp\/docs\/(outbound|inbound)\/([^/?]+)\/fields(\?|$)/);
+      if (method === 'GET' && fieldContextMatch) {
+        ok({
+          documentType: fieldContextMatch[1],
+          documentId: decodeURIComponent(fieldContextMatch[2]),
+          asOf: '2026-12-19T00:00:00.000Z',
+          header: { customFields: {}, customFieldsByObject: {} },
+          lines: [],
         });
         return task;
       }
@@ -1353,7 +1365,7 @@ test('docs 出库导航：整卡/命中行/搜索态整卡/仅命中单头 → w
 
 test('出库详情独立页运行态：onLoad({id}) 仅 2 个只读 GET；qtyView/原文全保真；日期/展开/搜索/清除/80 截断/单行默认展开/行定位；onUnload 使在途失效；无写', async () => {
   const { env, page } = await openOutboundDetailPage({ detail: ORDER_CONFIRMED, workList: WORK_CONFIRMED }, { id: 'wx-out-01' });
-  assert.equal(requests(env).length, 2, '打开出库详情仅 2 个 GET');
+  assert.equal(requests(env).length, 3, '打开出库详情：订单 + 作业清单 + 只读字段上下文 3 个 GET');
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
   assert.match(requests(env)[0].url, /\/outbound\/wx-out-01(\?|$)/);
   assert.match(requests(env)[1].url, /\/outbound\/wx-out-01\/work-list(\?|$)/);
@@ -1477,7 +1489,7 @@ test('出库详情独立页运行态：onLoad({id}) 仅 2 个只读 GET；qtyVie
   const one = await openOutboundDetailPage({ detail: single, workList: singleWork }, { id: 'wx-out-01' });
   assert.equal(one.page.data.detailLines.length, 1);
   assert.equal(one.page.data.detailLines[0].expanded, true, '单行默认展开');
-  assert.equal(requests(one.env).length, 2);
+  assert.equal(requests(one.env).length, 3);
 
   // URL 入参：safeDecode id/q、trim、80 截断、line 解析、目标行默认展开并 pageScrollTo
   const longQ = `  ${'A'.repeat(100)}  `;
@@ -1494,7 +1506,7 @@ test('出库详情独立页运行态：onLoad({id}) 仅 2 个只读 GET；qtyVie
   assert.ok(scroll);
   assert.equal(scroll.opts.selector, '#doc-line-2');
   assert.equal(scroll.opts.duration, 0);
-  assert.equal(requests(target.env).length, 2);
+  assert.equal(requests(target.env).length, 3);
   const trunc = await openOutboundDetailPage({ detail: ORDER_CONFIRMED, workList: WORK_CONFIRMED }, { id: 'wx-out-01', q: encodeURIComponent(longQ) });
   assert.equal(trunc.page.data.detailQuery.length, 80, 'q 截断到 80');
   assert.equal(trunc.page.data.detailSearchOpen, true);
@@ -1520,7 +1532,7 @@ test('出库详情独立页异常态：工作清单失败 warning + 待确认中
   assert.equal(page.data.detail.lines[0].qtyView.actual.fallbackText, '待确认');
   assert.equal(page.data.detail.lines[0].qtyView.plan.ok, true, '计划仍正常');
   assert.equal(page.data.detailLines.every((line) => line.qtyView.registered.ok === false), true);
-  assert.equal(requests(env).length, 2, 'order 成功 + work-list 失败仍仅 2 GET');
+  assert.equal(requests(env).length, 3, 'order 成功 + work-list 失败：含字段上下文共 3 个只读 GET');
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
 
   // 下拉刷新：loadDetail(true) 静默刷新，清 error 保留内容 → 恢复数字与 warning 清除
@@ -1535,7 +1547,7 @@ test('出库详情独立页异常态：工作清单失败 warning + 待确认中
   assert.equal(page.data.detail.lines[0].metrics.actual.available, true);
   assert.equal(page.data.detail.lines[0].qtyView.actual.ok, true);
   assert.deepEqual(page.data.detail.lines[0].qtyView.actual.first, { numberText: '1', unitText: '包' });
-  assert.equal(requests(env).length, 4, '下拉刷新仅新增 2 个 GET');
+  assert.equal(requests(env).length, 6, '下拉刷新新增 3 个 GET（订单 + 作业清单 + 字段上下文）');
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
 
   // 首载失败：detail null、错误原文、toast、不写最近查看；重试成功进详情
@@ -1607,7 +1619,7 @@ test('入库详情运行态：仅 1 次只读 GET；qtyView 只读投影与既�
   assert.equal(page.data.loading, false);
   assert.equal(page.data.error, '');
   assert.ok(page.data.receipt);
-  assert.equal(requests(env).length, 1, '入库详情仅 1 次 GET');
+  assert.equal(requests(env).length, 2, '入库详情：入库单 + 只读字段上下文 2 次 GET');
   assert.equal(requests(env)[0].method, 'GET');
   assert.match(requests(env)[0].url, /\/inbound\/wx-in-01$/);
   const receipt = page.data.receipt;
@@ -1706,7 +1718,7 @@ test('入库详情运行态：仅 1 次只读 GET；qtyView 只读投影与既�
   const scroll = callsOf(env2, 'pageScrollTo').pop();
   assert.ok(scroll);
   assert.equal(scroll.opts.selector, '#doc-line-2');
-  assert.equal(requests(env2).length, 1);
+  assert.equal(requests(env2).length, 2);
   assert.equal(requests(env2)[0].method, 'GET');
 
   // 返回：native 页面卸载不重建/不重载；onUnload 使 gate 失效；无残留额外请求
@@ -1759,7 +1771,7 @@ test('入库详情：确认入库口径/按件重单行默认展开与 8 个预�
   assert.equal(page.data.visibleLines[0].weightsExpanded, false);
   assert.equal(page.data.visibleLines[0].weightsToggleText, '展开全部 10 包件重');
   assert.equal(page.data.visibleLines[0].pieceWeights.filter((w) => w.shown).length, 8);
-  assert.equal(requests(env).length, 1);
+  assert.equal(requests(env).length, 2);
   assert.equal(requests(env)[0].method, 'GET');
   // 确认入库口径文本无“实发”字段
   assert.equal(JSON.stringify(receipt).includes('实发'), false);
@@ -1793,7 +1805,7 @@ test('入库详情异常态：非法/缺失 id 原文错误卡零请求；首载
   assert.ok(page.data.receipt);
   assert.equal(page.data.receipt.qtyView.packages.ok, true);
   assert.equal(page.data.visibleLines.length, 2);
-  assert.equal(requests(env).length, 2);
+  assert.equal(requests(env).length, 3);
   // 已有 receipt 刷新失败：保留内容，错误原文，inline-error 条件数据
   cfg.inboundError = true;
   page.onPullDownRefresh();
@@ -1804,7 +1816,7 @@ test('入库详情异常态：非法/缺失 id 原文错误卡零请求；首载
   assert.equal(page.data.loading, false);
   assert.equal(page.data.refreshing, false);
   assert.equal(page.data.visibleLines.length, 2);
-  assert.equal(requests(env).length, 3);
+  assert.equal(requests(env).length, 4);
   assert.equal(requests(env).every((r) => r.method === 'GET'), true);
   // 缺失 id：原文错误，零请求，不 toast
   const noIdEnv = createEnv({});

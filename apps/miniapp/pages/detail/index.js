@@ -5,7 +5,12 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { presentDetail } = require('../../utils/present');
 const { recordRecent } = require('../../utils/recent');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
-const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  buildCustomFieldRows,
+  buildObjectFieldRows,
+  hasAnyCustomFieldValue,
+} = require('../../utils/custom-display');
+const { loadDocumentFieldContext } = require('../../utils/field-context');
 
 const LINE_FILTER_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -108,6 +113,7 @@ Page({
     id: '',
     order: null,
     headerFieldRows: [],
+    headerOwnerFieldRows: [],
     lines: [],
     displayLines: [],
     selectedLineId: '',
@@ -225,6 +231,7 @@ Page({
       this.setData({
         order: view,
         headerFieldRows: [],
+        headerOwnerFieldRows: [],
         lines: view.lines,
         selectedLine,
         selectedLineId,
@@ -240,7 +247,9 @@ Page({
         error: '',
       });
       this.applyLineView({ selectedLineId, lineSort });
+      this._fieldContextTicket = null;
       this.loadFieldRows(ticket);
+      this.loadFieldContext(ticket);
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = detailErrorText(error);
@@ -265,6 +274,7 @@ Page({
     if (!types.length) return;
     loadActiveDefinitions(types).then((defs) => {
       if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      if (this._fieldContextTicket === ticket) return;
       const headerRows = buildCustomFieldRows(defs.outbound_header || [], rawHeader);
       const lines = needLine
         ? (this.data.lines || []).map((line) =>
@@ -285,6 +295,74 @@ Page({
       const order = Object.assign({}, this.data.order, { headerFieldRows: headerRows });
       this.setData({ order, lines, selectedLine, headerFieldRows: headerRows });
       this.applyLineView({ selectedLineId, lineSort: this.data.lineSort });
+    });
+  },
+
+  loadFieldContext(ticket) {
+    loadDocumentFieldContext('outbound', this.data.id).then((context) => {
+      if (!context || !this.gate || !this.gate.isCurrent(ticket)) return;
+      const header = context.header;
+      const linesById = context.linesById;
+      const types = [];
+      if (hasAnyCustomFieldValue(header.customFields)) types.push('outbound_header');
+      if (hasAnyCustomFieldValue(header.ownerValues)) types.push('owner');
+      let needLine = false;
+      let needProduct = false;
+      let needBatch = false;
+      linesById.forEach((line) => {
+        if (hasAnyCustomFieldValue(line.customFields)) needLine = true;
+        if (hasAnyCustomFieldValue(line.productValues)) needProduct = true;
+        if (hasAnyCustomFieldValue(line.batchValues)) needBatch = true;
+      });
+      if (needLine) types.push('outbound_line');
+      if (needProduct) types.push('product');
+      if (needBatch) types.push('batch');
+      if (!types.length) return;
+      loadActiveDefinitions(types).then((defs) => {
+        if (!this.gate || !this.gate.isCurrent(ticket)) return;
+        const headerRows = buildCustomFieldRows(defs.outbound_header || [], header.customFields);
+        const ownerRows = buildCustomFieldRows(defs.owner || [], header.ownerValues);
+        const lines = (this.data.lines || []).map((line) => {
+          const rawLine = linesById.get(line.id) || {
+            customFields: {},
+            productValues: {},
+            batchValues: {},
+            productOrder: [],
+          };
+          return Object.assign({}, line, {
+            fieldRows: buildCustomFieldRows(defs.outbound_line || [], rawLine.customFields),
+            productFieldRows: buildObjectFieldRows(
+              defs,
+              'product',
+              rawLine.productValues,
+              rawLine.productOrder,
+            ),
+            batchFieldRows: buildCustomFieldRows(defs.batch || [], rawLine.batchValues),
+          });
+        });
+        const hasLineRows = lines.some(
+          (line) =>
+            line.fieldRows.length > 0 || line.productFieldRows.length > 0 || line.batchFieldRows.length > 0,
+        );
+        if (!headerRows.length && !ownerRows.length && !hasLineRows) {
+          this._fieldContextTicket = ticket;
+          return;
+        }
+        this._fieldContextTicket = ticket;
+        const selectedLineId = this.data.selectedLineId;
+        const selectedLine = selectedLineId
+          ? lines.find((line) => line.id === selectedLineId) || this.data.selectedLine
+          : this.data.selectedLine;
+        const order = Object.assign({}, this.data.order, { headerFieldRows: headerRows });
+        this.setData({
+          order,
+          lines,
+          selectedLine,
+          headerFieldRows: headerRows,
+          headerOwnerFieldRows: ownerRows,
+        });
+        this.applyLineView({ selectedLineId, lineSort: this.data.lineSort });
+      });
     });
   },
 

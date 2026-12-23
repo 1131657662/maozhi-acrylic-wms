@@ -49,6 +49,12 @@
           <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
         </view>
       </view>
+      <view wx:if="{{detail.headerOwnerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{detail.headerOwnerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
 
       <view class="doc-reference" bindtap="toggleDetailDates">
         <text class="doc-reference-no">{{detail.orderNo}}</text>
@@ -149,6 +155,18 @@
           <view wx:if="{{item.fieldRows.length}}" class="cf-block">
             <text class="cf-title">自定义字段</text>
             <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.batchFieldRows.length}}" class="cf-block">
+            <text class="cf-title">批次字段</text>
+            <view wx:for="{{item.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
               <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
             </view>
           </view>

@@ -1552,6 +1552,51 @@
   font-weight: var(--weight-semibold);
 }
 
+
+/* P13-WX Phase 2a：库存默认列表动态自定义字段（只读增量，token-only） */
+.stock-list-v2 .cf-block {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.stock-list-v2 .cf-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+.stock-list-v2 .cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+
+.stock-list-v2 .cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.stock-list-v2 .cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 /* ===== P13-WX 库存子视图视觉：双层库存账 · 分列核对（子视图统一；不改默认列表 v2 规则） ===== */
 
 /* —— 子视图外壳（detail / catalog；labelActive 由 stock-list-v2 继承同款） —— */
@@ -2546,4 +2591,48 @@
 .label-sheet-v2 .sheet-actions .btn-grow {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* P13-WX Phase 2a：库存子视图/标签命中动态自定义字段（只读增量，token-only） */
+.stock-subviews .cf-block {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.stock-subviews .cf-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+.stock-subviews .cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+
+.stock-subviews .cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.stock-subviews .cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

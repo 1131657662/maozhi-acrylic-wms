@@ -50,7 +50,7 @@ const BASELINE = {
   oldCardStart: '        <view\n          wx:for="{{group.items}}"',
   wxmlHeaderHash: 'a3acadc388a6ca6773b0099797e5237dec48d98477c30ebcb163832ede210f7f',
   // P13-WX owner fields Phase 1A（用户批准范围）：命中行区仅新增独立只读「商品编码」行，其余结构/表达式不变。
-  wxmlHitHash: '72f8bfbb58ea6043c91af8fce9aed3396083fd6422e6e0d4972a2210aeb91c41',
+  wxmlHitHash: 'b452ae82218181eb46636fd2cb83509dfa9acc966882f58ea69d7a867de421e9',
   wxmlTailHash: 'a7fc292f74f07c81a0e2d21b54104cc9c5220747ac80182f7a8cdbce5423fd69',
   wxmlPopupHash: '1eb86ae98a951e98fba3aa749c482263933087c9cde7c59c1764c1719107ddf1',
 };
@@ -62,13 +62,14 @@ const SUBVIEW_MARKER =
   '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层；仅 .docs-sheet-v2；不改旧基础与列表 v2 规则） ===== */';
 
 const UNCHANGED_TEXT_FILES = {
-  // P13-WX owner fields Phase 1B（用户批准范围）：outbound 仅追加 outbound_header 表头常规字段只读节点/行内加载与轻量样式；旧结构断言保留。
-  'pages/outbound/index.wxml': '70711ab9f9af6a093e428f40ef215a8218b919ce80f4b55cbfb1119d932f7c5e',
+  // P13-WX owner fields Phase 1B/2a：outbound 仅追加 outbound_header 表头常规字段及 owner 对象只读行；旧结构断言保留。
+  'pages/outbound/index.wxml': '9e9238b1a0d7fd7a0ca9f820cc4d75c1fe7102e862c329913a8106088b038402',
   'pages/outbound/index.wxss': '4675c9a6a79eeb9fc4c10359a37598d51b90ec404695a33fbd18d8d7a80e92ed',
-  'pages/outbound/index.js': '264318abbfbf06df2faf5f2690ab8f6b5ceaa2ffadc62d7573c972e631a1e49e',
-  'pages/stock/index.wxml': 'bc0a25bc3b496eebe13e427a6c87cde265f3747b95709aebf1c636f3c2474fbe',
-  'pages/stock/index.wxss': '91982a65f42b550acdcc7303198899c27c8548dd188381456454451523d3100e',
-  'pages/stock/index.js': '3d373d3f332666233e3779785045c1c35cb5ce28f1956354de1d41988e35f942',
+  'pages/outbound/index.js': '1927b09ea9124ad333d5d00eab8d81befe4de4c390bbfe884175f2aaf5bffd36',
+  // Phase 2a：stock 追加 product/owner/batch 字段只读节点（product 按 display.viewFields 裁剪，batch 仅真实批次块），仅新增 .cf-* token 规则。
+  'pages/stock/index.wxml': '3d73d8d9380483e82259fcbcd7d64dc80ef2e0013305e5db1267d108f90881de',
+  'pages/stock/index.wxss': '8a28f5ce011f44398eb2b9bcb32659cf91f64a381864db723b3e1252593d1688',
+  'pages/stock/index.js': '55e916e3b5f3fe34041108becdabc36a0455864be67fb09c625e5d147c4bce3a',
   'app.wxss': 'a3403d42d8514bca6b68563d55d092284e6fedf9ab3a0ae1cec954f37a9c34a6',
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
@@ -78,8 +79,8 @@ const UNCHANGED_TEXT_FILES = {
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  // Phase 1A 追加只读「商品编码」节点、Phase 1B 追加只读自定义字段块；PA-01 按钮原文/属性不在改动范围。
-  'pages/bucket/index.wxml': '00fd787b92aa7e4b666802bdd5b665dd1b8b1fcb6290ca77f25d3a7ef7998275',
+  // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选商品/批次/货主字段块；PA-01 按钮原文/属性不在改动范围。
+  'pages/bucket/index.wxml': 'f040e145c9f64f80157f59571df57ed4bbc999b81f0332f8ca9647f2ea52fab7',
   'pages/line-record/index.wxml': '58a710ee43219d174c75cc0479c99a604dcf9896f088b851a1aab25b69188c95',
   'config.js': 'bc121046fc590b42573dba812310ca329dfea3a4a1a644760dbc3bde008b0f5e',
   'project.config.json': 'e264aada38836920349be356f741995354daa05a0fadb158285f5ddac6abf2a0',
