@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Popover,
   Radio,
   Select,
@@ -1011,6 +1010,7 @@ export function StockDisplaySettings({
   onApply,
   onSave,
   onReset,
+  returnFocusRef,
 }: {
   open: boolean;
   value: StockDisplayPrefs;
@@ -1020,6 +1020,8 @@ export function StockDisplaySettings({
   onApply: (next: StockDisplayPrefs, plan: StockDisplayPlanConfig) => void;
   onSave: (next: StockDisplayPrefs) => void;
   onReset: () => void;
+  /** A7：Drawer 关闭动画结束后的回焦目标（工作台的「显示列与分行设置」入口）。 */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
@@ -1029,6 +1031,8 @@ export function StockDisplaySettings({
   const [scopeOwner, setScopeOwner] = useState<string | undefined>();
   const [forceOverride, setForceOverride] = useState(false);
   const closing = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
   const planQuery = useQuery({
     ...stockDisplayPlanQuery(scopeOwner),
     enabled: open,
@@ -1061,10 +1065,10 @@ export function StockDisplaySettings({
   const [draft, setDraft] = useState<StockDisplayPrefs>(value);
   const [planDraft, setPlanDraft] = useState<StockDisplayPlanConfig>(serverConfig);
   const dirty = stockDisplayDirty(draft, value, planDraft, serverConfig);
-  // OVR-5 L/配置：显示偏好或服务端方案草稿有未保存修改时，关闭前确认；取消留在弹窗且输入保留。
+  // OVR-5 L/配置：显示偏好或服务端方案草稿有未保存修改时，关闭前确认；取消留在抽屉且输入保留。
   async function requestClose() {
     if (!dirty) {
-      onClose();
+      closeAndReturnFocus();
       return;
     }
     if (closing.current) return;
@@ -1077,7 +1081,7 @@ export function StockDisplaySettings({
         cancelText: formCopy.keep,
         autoFocusButton: 'cancel',
       });
-      if (discard) onClose();
+      if (discard) closeAndReturnFocus();
     } finally {
       closing.current = false;
     }
@@ -1095,6 +1099,17 @@ export function StockDisplaySettings({
   useEffect(() => {
     setForceOverride(false);
   }, [open, scopeOwner, plan?.revision]);
+  // A7：Drawer 关闭动画结束后把焦点还给打开它的入口按钮（取消/放弃/应用统一；组件被卸载则跳过）。
+  function returnFocusAfterClose() {
+    if (openRef.current) return;
+    const opener = returnFocusRef?.current;
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+  }
+  /** destroyOnHidden 的 Drawer 在关闭提交后立即移除 DOM，做一次下一帧回焦（不依赖 rc-drawer 动画回调）。 */
+  function closeAndReturnFocus() {
+    onClose();
+    window.requestAnimationFrame(() => window.requestAnimationFrame(returnFocusAfterClose));
+  }
   const catalog = plan?.fieldCatalog ?? [];
   const ownerOverview = useOwnerCapabilityOverview(scopeOwner ?? '', Boolean(scopeOwner) && admin && open);
   const saveOwner = useSaveOwnerCapability(scopeOwner ?? '');
@@ -1188,11 +1203,15 @@ export function StockDisplaySettings({
   const dropped = effective?.droppedFields ?? [];
   const preview = previewRows.slice(0, 3);
   return (
-    <Modal
+    <Drawer
       open={open}
       title={copy.display.title}
-      onCancel={() => void requestClose()}
-      width={880}
+      onClose={() => void requestClose()}
+      size={880}
+      afterOpenChange={(next) => {
+        // rc-drawer 自身在 afterOpenChange 同步阶段会再执行一次入口回焦；用下一帧确保最终焦点落在可见入口上。
+        if (!next) window.requestAnimationFrame(returnFocusAfterClose);
+      }}
       footer={
         <Space wrap>
           <Button onClick={() => { onReset(); setDraft({ view: 'rows', split: '', show: [] }); setPlanDraft(defaultStockDisplayPlan()); }}>
@@ -1224,7 +1243,7 @@ export function StockDisplaySettings({
             data-testid="stock-display-apply-temp"
             onClick={() => {
               onApply(draft, planDraft);
-              onClose();
+              closeAndReturnFocus();
             }}
           >
             应用
@@ -1403,7 +1422,7 @@ export function StockDisplaySettings({
           <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.display.localOnly}</span>
         </section>
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 

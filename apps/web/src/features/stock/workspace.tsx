@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { InboxOutlined, SaveOutlined, UnorderedListOutlined, WarningOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Modal, Popover, Segmented, Space, Tag, theme, Tooltip } from 'antd';
+import { Alert, App, Button, Modal, Popconfirm, Popover, Segmented, Space, Tag, theme, Tooltip } from 'antd';
 import { Link, useLocation, useNavigate, useSearchParams } from '@umijs/max';
 import {
   defaultStockDisplayPlan,
@@ -540,6 +540,8 @@ export function StockWorkspace() {
   });
   const restoreRef = useRef(false);
   const planRestoreRef = useRef(false);
+  const clearSelectionButton = useRef<HTMLButtonElement | null>(null);
+  const displayTriggerRef = useRef<HTMLButtonElement | null>(null);
   // 已保存的本机列设置偏好：仅在 URL 没有显示类条件时应用一次，避免覆盖明确链接。
   useEffect(() => {
     if (restoreRef.current) return;
@@ -799,20 +801,6 @@ export function StockWorkspace() {
     }
     navigate(target.href);
   };
-  const confirmClearSelection = () => {
-    modal.confirm({
-      title: copy.selection.clearConfirmTitle,
-      content: copy.selection.clearConfirmContent,
-      okText: copy.selection.clearConfirmOk,
-      cancelText: copy.selection.clearConfirmCancel,
-      okButtonProps: { danger: true },
-      onOk: () => {
-        selection.clear();
-        if (onlySelected) exitOnlySelected();
-        message.success(copy.selection.cleared);
-      },
-    });
-  };
   const removeCell = (ownerCode: string, warehouseCode: string, productCode: string, warehouseName: string) => {
     const keys = selection.rows
       .filter(
@@ -896,7 +884,7 @@ export function StockWorkspace() {
                 {copy.customerImage.open}
               </Button>
               {!onlySelected && (
-                <Button onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
+                <Button ref={displayTriggerRef} onClick={() => setDisplayOpen(true)} data-testid="stock-display-open">
                   {copy.display.title}
                 </Button>
               )}
@@ -1100,14 +1088,31 @@ export function StockWorkspace() {
                   >
                     {onlySelected ? copy.selection.backToQuery : copy.selection.onlySelected}
                   </Button>
-                  <Button
-                    size="small"
-                    aria-label="清空选择"
-                    onClick={confirmClearSelection}
-                    data-testid="stock-selection-clear"
+                  <Popconfirm
+                    title={copy.selection.clearConfirmTitle}
+                    description={copy.selection.clearConfirmContent}
+                    okText={copy.selection.clearConfirmOk}
+                    cancelText={copy.selection.clearConfirmCancel}
+                    okButtonProps={{ danger: true }}
+                    onOpenChange={(next) => {
+                      // 轻确认关闭（取消/Esc）后焦点回到「清空已选」触发按钮；确认清空后按钮已卸载则自然回落。
+                      if (!next) requestAnimationFrame(() => clearSelectionButton.current?.focus({ preventScroll: true }));
+                    }}
+                    onConfirm={() => {
+                      selection.clear();
+                      if (onlySelected) exitOnlySelected();
+                      message.success(copy.selection.cleared);
+                    }}
                   >
-                    {copy.selection.clear}
-                  </Button>
+                    <Button
+                      ref={clearSelectionButton}
+                      size="small"
+                      aria-label="清空选择"
+                      data-testid="stock-selection-clear"
+                    >
+                      {copy.selection.clear}
+                    </Button>
+                  </Popconfirm>
                   {(unknownState.pendingUnknown || unknownState.availableUnknown) && (
                     <span data-testid="stock-selection-unknown" style={{ color: 'inherit' }}>
                       {copy.selection.unknownNote}
@@ -1294,6 +1299,7 @@ export function StockWorkspace() {
         splitReady={splitReady}
         previewRows={selection.rows.length ? selectedPreviewRows(selection.rows) : items.slice(0, 3)}
         onClose={() => setDisplayOpen(false)}
+        returnFocusRef={displayTriggerRef}
         onApply={applyDisplay}
         onSave={saveDisplay}
         onReset={resetDisplay}

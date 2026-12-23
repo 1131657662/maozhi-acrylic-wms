@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { Button, Flex } from 'antd';
+import { useRef, useState } from 'react';
+import { Button, Flex, Popconfirm } from 'antd';
 import type { Detail } from '@wms/contracts';
-import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { useScanExport } from '../outbound/use-scan-export';
 import { RequestError } from '../../components/RequestError';
 import type { CountingCommand } from './use-counting-command';
@@ -18,8 +17,8 @@ export function CountingFooter({
   prefill: () => Promise<boolean>;
   close: () => void;
 }) {
-  const modal = useLockedConfirm();
   const download = useScanExport(order.id, order.orderNo);
+  const undoButton = useRef<HTMLButtonElement | null>(null);
   const [prefilling, setPrefilling] = useState(false);
   const editable = order.status === 'open';
   const latest = order.facts
@@ -35,22 +34,13 @@ export function CountingFooter({
       setPrefilling(false);
     }
   }
-  function undo() {
+  async function undoLatest() {
     if (!latest) return;
-    modal.confirm({
-      title: text.undoTitle,
-      content: (
-        <>
-          <p>{latest.barcode}</p>
-          <p>{text.undoNotice}</p>
-        </>
-      ),
-      okText: text.confirm,
-      cancelText: text.cancel,
-      onOk: async () => {
-        await command.run({ kind: 'revoke', recordId: latest.id });
-      },
-    });
+    try {
+      await command.run({ kind: 'revoke', recordId: latest.id });
+    } catch {
+      /* 撤销失败原因由工作台 CountingError 保留呈现；重新发起沿用同一幂等键。 */
+    }
   }
   return (
     <>
@@ -67,9 +57,33 @@ export function CountingFooter({
         <Button loading={download.isPending} disabled={download.isPending} onClick={() => download.mutate()}>
           {text.export}
         </Button>
-        <Button danger disabled={!editable || !latest || command.busy || modal.busy} onClick={undo}>
-          {text.undo}
-        </Button>
+        <Popconfirm
+          title={text.undoTitle}
+          description={
+            latest ? (
+              <>
+                <p>{latest.barcode}</p>
+                <p>{text.undoNotice}</p>
+              </>
+            ) : undefined
+          }
+          okText={text.confirm}
+          cancelText={text.cancel}
+          onOpenChange={(next) => {
+            // 轻确认关闭后焦点回到「撤销上一条」；撤销后按钮若仍有下一条/已禁用则仅在可用时回焦。
+            if (!next)
+              requestAnimationFrame(() => {
+                const trigger = undoButton.current;
+                if (trigger && !trigger.disabled) trigger.focus({ preventScroll: true });
+              });
+          }}
+          onConfirm={() => undoLatest()}
+          disabled={!editable || !latest || command.busy}
+        >
+          <Button ref={undoButton} danger disabled={!editable || !latest || command.busy}>
+            {text.undo}
+          </Button>
+        </Popconfirm>
         <Button onClick={close}>{text.close}</Button>
       </Flex>
     </>
