@@ -572,11 +572,12 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
       expect(densityText).toMatch(/计划缺口\s*\d+\s*行\s*·\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
     }
     await page.getByTestId('stock-summary-scope').focus();
-    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
-    await expect(scopePopover).not.toContainText(/按包数和吨数登记\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
-    await expect(scopePopover).not.toContainText(/按件重登记\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
+    // OVR-8（A18）：只读统计口径由 Popover 改为 Tooltip（role=tooltip），文案与顺序断言保留。
+    const scopeTooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)');
+    await expect(scopeTooltip).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopeTooltip).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await expect(scopeTooltip).not.toContainText(/按包数和吨数登记\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    await expect(scopeTooltip).not.toContainText(/按件重登记\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
     await page.getByTestId('stock-summary-scope').blur();
     await page.getByRole('button', { name: '核对', exact: true }).first().click();
     await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
@@ -1980,9 +1981,10 @@ test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/12
     await expect(density).not.toContainText(/\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
     const scopeButton = page.getByTestId('stock-summary-scope');
     await scopeButton.focus();
-    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    // OVR-8（A18）：只读统计口径 Tooltip（focus 可达）保留吨/包与吨/件顺序断言。
+    const scopeTooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)');
+    await expect(scopeTooltip).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopeTooltip).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
     await scopeButton.blur();
     await page.getByTestId('stock-advanced-open').click();
     const advanced = page.getByTestId('stock-advanced-filters');

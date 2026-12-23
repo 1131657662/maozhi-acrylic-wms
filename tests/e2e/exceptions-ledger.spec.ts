@@ -243,20 +243,32 @@ test('异常包台账：tabs/筛选/7 列/展开/快照/作废权限', async ({ 
   const voidItem = page.getByRole('menuitem', { name: '作废', exact: true });
   await expect(voidItem).toHaveClass(/ant-dropdown-menu-item-danger/);
   await voidItem.click();
-  const voidDrawer = page.locator('.ant-drawer').filter({ hasText: '作废异常包' });
-  const voidBox = await voidDrawer.locator('.ant-drawer-content-wrapper').boundingBox();
+  // OVR-8 A4：作废异常包由 Drawer 改为 Dialog（Modal 宽度 500，保留 480–520 断言）。
+  const voidDialog = page.getByRole('dialog').filter({ hasText: '作废异常包' });
+  await expect(page.locator('.ant-drawer:visible')).toHaveCount(0);
+  // Dialog 的 zoom 进入动画从 0.2 缩放到 1；等动效真正结束（opacity 1 且 transform 归位）再量测宽度。
+  await expect
+    .poll(() =>
+      voidDialog.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const settled = style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)';
+        return style.opacity === '1' && settled;
+      }),
+    )
+    .toBe(true);
+  const voidBox = await voidDialog.boundingBox();
   expect(voidBox?.width ?? 0).toBeGreaterThanOrEqual(480);
   expect(voidBox?.width ?? 0).toBeLessThanOrEqual(520);
-  await expect(voidDrawer).toContainText(product.name);
-  await expect(voidDrawer).toContainText('记录保留为已作废，不能恢复；库存不变');
-  await voidDrawer.getByLabel('作废原因', { exact: true }).fill('登记原因有误');
+  await expect(voidDialog).toContainText(product.name);
+  await expect(voidDialog).toContainText('记录保留为已作废，不能恢复；库存不变');
+  await voidDialog.getByLabel('作废原因', { exact: true }).fill('登记原因有误');
   const voided = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && /\/api\/v1\/exception-packages\/[^/]+\/void$/.test(response.url()),
   );
-  await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
+  await voidDialog.getByRole('button', { name: '确认作废', exact: true }).click();
   expect((await voided).ok()).toBe(true);
-  await expect(voidDrawer).toHaveCount(0);
+  await expect(voidDialog).toHaveCount(0);
   await expect(activeRow.getByTestId('exception-status')).toHaveText('已作废');
   await expect(page.getByTestId('exception-summary')).toHaveText('有效包数 0 包（不含已作废）· 共 1 条');
   await expect(activeRow.getByRole('button', { name: /更\s*多/ })).toHaveCount(0);

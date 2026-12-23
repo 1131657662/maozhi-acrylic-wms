@@ -143,9 +143,10 @@ test('循环盘点（按包数和吨数登记）：按区域抽盘、只锁抽�
   const second = await createByArea(page, cell, 'A区');
   await page.getByTestId('cycle-count-action-bar').getByRole('button', { name: /更多/ }).click();
   await page.getByRole('menuitem', { name: '作废', exact: true }).click();
-  const voidDrawer = page.locator('.ant-drawer').filter({ hasText: '作废循环盘点' });
-  await voidDrawer.getByLabel('作废原因', { exact: true }).fill('抽盘范围调整');
-  await voidDrawer.getByRole('button', { name: '确认作废', exact: true }).click();
+  // OVR-8 A3：作废循环盘点走 Dialog。
+  const voidDialog = page.getByRole('dialog').filter({ hasText: '作废循环盘点' });
+  await voidDialog.getByLabel('作废原因', { exact: true }).fill('抽盘范围调整');
+  await voidDialog.getByRole('button', { name: '确认作废', exact: true }).click();
   await expect(page.getByText('已作废', { exact: true }).first()).toBeVisible();
   const db2 = e2eDatabase();
   try {

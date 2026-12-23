@@ -135,10 +135,11 @@ test('入库视图首次保存、复制、删除和键盘焦点；条件、排�
   await page.getByRole('button', { name: /确\s*定/ }).click();
   await trigger(page).click();
   await page.getByRole('menuitem', { name: '删除' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /删\s*除/ })
-    .click();
+  // A28/P0-9：单条本机保存视图删除走 Popconfirm（不再是 Modal），点名视图并确认后才删除。
+  const removeConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '删除此保存视图？' });
+  await expect(removeConfirm).toContainText('副本视图');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await removeConfirm.getByRole('button', { name: /删\s*除/ }).click();
   await expect(trigger(page)).toHaveText('视图');
   await trigger(page).click();
   await expect(page.getByRole('menuitem', { name: '副本视图' })).toHaveCount(0);

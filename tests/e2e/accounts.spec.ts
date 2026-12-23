@@ -59,6 +59,11 @@ test('账号页签：新建仓管员、停用/启用、重置密码与调整角�
   await page.getByRole('button', { name: '创建账号', exact: true }).click();
   await expect(page.getByTestId('account-create-error')).toContainText(ACCOUNT_TEXT.exists);
   await page.getByRole('button', { name: /取\s*消/ }).click();
+  // OVR-5（P0-6）：Drawer 内已有输入时关闭前弹出共享放弃确认；确认放弃后才真正关闭。
+  const discard = page.getByRole('dialog').filter({ hasText: '有未保存的修改' });
+  await expect(discard).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '新建账号' })).toBeVisible();
+  await discard.getByRole('button', { name: '放弃修改', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // P22：低频账号安全动作收进行内「更多」，打开后仍能看到原有动作，且没有账号操作记录跳转。

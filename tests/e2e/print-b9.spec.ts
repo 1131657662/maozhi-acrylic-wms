@@ -574,6 +574,11 @@ test.describe('B9 打印 Web', () => {
     // 启用开关 + 保存并启用：先新建（停用），再发布冻结版本并启用（不原地改已发布模板）。
     await templateDrawer.getByRole('switch', { name: '启用' }).click();
     await templateDrawer.getByRole('button', { name: '保存并启用' }).click();
+    // OVR-4（P0-4）：抽屉内「保存并启用」与列表页一致，先发布确认；未确认前不保存、不发布。
+    const publishConfirm = page.locator('.ant-popconfirm:visible');
+    await expect(publishConfirm).toContainText('确认发布？');
+    await expect.poll(() => state.bodies.filter((entry) => entry.path === '/print/templates').length).toBe(0);
+    await publishConfirm.getByRole('button', { name: /^发\s*布$/ }).click();
     await expect.poll(() => state.bodies.filter((entry) => entry.path === '/print/templates').length).toBe(1);
     await expect
       .poll(() => state.bodies.filter((entry) => /^\/print\/templates\/[^/]+\/publish$/.test(entry.path)).length)
@@ -667,9 +672,14 @@ test.describe('B9 打印 Web', () => {
     await expect(trigger).toHaveAttribute('aria-disabled', 'false');
     const panel = page.getByTestId('print-panel');
 
-    // hover 打开；指针移入面板不关闭；移动指针离开仍不关闭。
+    // OVR-4（P0-1/P0-9）：面板含 Select/Input，仅点击/键盘打开；hover/focus 不再自动弹出。
     await trigger.hover();
+    await expect(panel).toBeHidden();
+    await trigger.focus();
+    await expect(panel).toBeHidden();
+    await trigger.click();
     await expect(panel).toBeVisible();
+    // 指针移入面板不关闭；移动指针离开仍不关闭。
     await panel.hover();
     await expect(panel).toBeVisible();
     await page.mouse.move(700, 160);
@@ -692,6 +702,8 @@ test.describe('B9 打印 Web', () => {
 
     // 选项默认折叠；展开后默认勾选、份数 1；点模板即执行（入库只带货主名称）。
     await trigger.focus();
+    await expect(panel).toBeHidden();
+    await trigger.click();
     await expect(panel).toBeVisible();
     await expect(panel.getByTestId('print-options').getByText('显示选项')).toBeVisible();
     await expect(panel.getByRole('checkbox')).toHaveCount(0);

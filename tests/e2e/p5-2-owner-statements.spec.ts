@@ -703,7 +703,18 @@ test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不
   await closedDrawer.getByRole('button', { name: '提交更正', exact: true }).click();
   expect((await blocked).status()).toBe(409);
   await expect(closedDrawer.getByTestId('trip-date-error')).toContainText('已关账');
+  // OVR-5（P0-6 S）：已编辑的日期更正关闭前先确认；继续编辑保留输入与错误，放弃修改才关闭。
   await closedDrawer.getByRole('button', { name: /^取\s*消$/ }).click();
+  const discard = page.getByRole('dialog').filter({ hasText: '有未保存的修改' });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await expect(discard).toHaveCount(0);
+  await expect(closedDrawer.getByTestId('trip-date-error')).toContainText('已关账');
+  await expect(closedDrawer.getByLabel('更正原因', { exact: true })).toHaveValue('关账后更正应被拦截');
+  await closedDrawer.getByRole('button', { name: /^取\s*消$/ }).click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: '放弃修改', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const detail = statementDetailSchema.parse(
     (await (await p51Get(page, `/statements/${statement.statementId}`)).json()).data,

@@ -89,6 +89,38 @@ async function expectModalFits(
         }, options),
       )
       .toBe(true);
+    if (options.tableScroll) {
+      // §1：可用宽度因 lane padding 变动时 thumb 长度按 easedThumbLength + 150ms CSS transition 缓动。
+      // 等横向 thumb 渲染宽度收敛到原阈值内（≥32 且 ≤ track*0.4+1，不放宽）再做单次量测，避免采到缓动中间值。
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const body = element.querySelector<HTMLElement>('.ant-modal-body');
+            const clipBottom = body
+              ? body.getBoundingClientRect().top + body.clientTop + body.clientHeight
+              : window.innerHeight;
+            const tables = [...element.querySelectorAll<HTMLElement>('.ant-table-content')].filter((table) => {
+              const rect = table.getBoundingClientRect();
+              return table.scrollWidth > table.clientWidth && rect.bottom > 0 && rect.top < clipBottom;
+            });
+            if (tables.length === 0) return false;
+            return tables.every((table) => {
+              const id = table.dataset.wmsScrollbarId ?? '';
+              const bar = [
+                ...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`),
+              ].find(
+                (candidate) =>
+                  candidate.dataset.active === 'true' && candidate.dataset.wmsScrollbarAxis === 'horizontal',
+              );
+              if (!bar) return false;
+              const thumb = bar.querySelector<HTMLElement>('.wms-scrollbar__thumb')!.getBoundingClientRect();
+              const track = bar.querySelector<HTMLElement>('.wms-scrollbar__track')!.getBoundingClientRect();
+              return thumb.width >= 32 && thumb.width <= track.width * 0.4 + 1;
+            });
+          }),
+        )
+        .toBe(true);
+    }
     if (options.shot) {
       await page.screenshot({ path: `.local/evidence/p22/t3/${options.shot}-${width}.png`, animations: 'disabled' });
     }
@@ -119,6 +151,8 @@ async function expectModalFits(
               trackColor: getComputedStyle(track).backgroundColor,
               thumbRadius: getComputedStyle(thumb).borderRadius,
               stuck: bar.dataset.stuck,
+              mode: bar.dataset.mode,
+              visible: bar.dataset.visible,
             };
           });
       };
@@ -154,6 +188,8 @@ async function expectModalFits(
         })),
       };
     });
+    // 失败前也落一份原始量测（含 mode/visible），便于辨明缓动中间态与上限断言。
+    console.log(`G1_MODAL_RAW ${width}x${height} ${JSON.stringify(metrics)}`);
     expect(metrics.wrap).toBeTruthy();
     expect(metrics.wrap!.scrollWidth).toBeLessThanOrEqual(metrics.wrap!.clientWidth);
     expect(metrics.doc.scrollWidth).toBeLessThanOrEqual(metrics.doc.innerWidth);
