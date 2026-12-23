@@ -1,4 +1,6 @@
 # 小程序货主字段全链路整合方案 v1.3
+> **v1.5 修订注记（2026-12-23）**：本文 §1–§13 为历史候选/修订原文（保留追溯）；本轮按第三方 v1.4 复核与 t21 v1.5 纸面整改回填：**§14 为现行 DTO/契约修订**。§4.1/§5.2/§5.3/§7.1/§8.3/§11/§13.2 中任何 `cf:` 用作 API 字段键、optional/default 混用、bucket schema 归属“二选一”、OpenAPI 草案等旧表述均以 §14 + `V1_5_SCHEMAS.md` 为准（API values/order/searchKeys/matched raw fieldKey；仅 `display.viewFields[]` 为 `cf:<key>`；响应必返字段 required 无 `.default()`；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`）；D4/W1/旧 Q1 四分类/性能/门 A/门 B 保持（§13.1/§13.3 有效）。用户仍未明确说「实现」→ 门 A 未满足、未实现/未派发。
+
 > **v1.4 修订注记（2026-12-23）**：本文 §1–§12 为 v1.3 候选原文（保留历史）；用户已于 2026-12-23 选择 **A：保留 W1 在本批，正式以 v1.3 取代 D4 的“Web 另排期 / Phase 2a/2b 各自立项”**（记录 `.local/evidence/p13-wx/owner-fields-research/USER_DECISION_V13_W1.md`）；本轮并按第三方 v1.3 复核完成 v1.4 纸面整改（strict DTO、owner fallback 取代旧 Q1、W1 独立验收、性能验收）。**现行范围/口径以文末 §13 与 `P13_WX_SPEC` §24.12 / `P13_WX_ACCEPTANCE` §29.5 / `DECISION_LOG` P13WX-59 为准；本文中“待用户采纳/Web 另排期/Phase 2 另立项/旧 Q1”等旧表述均已历史化；用户仍未明确说「实现」→ 门 A 未满足、未实现/未派发。**
 
 
@@ -94,6 +96,8 @@ Web 管理员定义字段 → 管理员配置货主的商品字段能力 → Web
 | 登录 `login` | 无商品上下文 | 无业务字段适用位置 | 保持 |
 
 ### 4.1 展示取舍
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 - 所有字段块仅在启用且有非空实际值时渲染。`false`、`0` 有效，停用、未定义、空白值不显示。
 - 库存纳入货主与批次分组字段。商品卡不重复显示货主字段，批次字段只出现在对应批次块，聚合层无批次时不生成批次块。
@@ -146,6 +150,8 @@ wire 响应仍保留既有定义 schema。客户端白名单仅保留 `objectTyp
 R1 的全局 label/type/options 内存缓存最长 60 秒，过期或手动刷新后重新获取。商品 owner effective visible/searchable/sortOrder 和库存 `viewFields` 每次对应 read API 请求计算并应用，不在不同账号间缓存。Web 保存配置后，小程序下一次详情/库存/列表 API 读取生效；definition metadata 的可见更新时间上限是缓存 TTL。
 
 ### 5.2 读模型
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 单据自身字段使用 `customFields`。关联字段使用可选 `customFieldsByObject`，键限 `product`、`batch`、`owner`。空对象、无关联对象或对应值全空时省略关联键。空自身字段返回空 map。商品 owner 排序用 `customFieldOrderByObject.product` 单独表达，不靠 JSON map 键顺序。
 
@@ -164,6 +170,8 @@ Web 端当前已拥有定义 CRUD、owner product capability、七对象保存/�
 新 miniapp field-context API 如读到当前有效 owner 配置，应在同一只读 snapshot 中按 `owner_code` 返回每条记录所需的有效可见键顺序。没有自定义字段值时允许回空上下文。该 API 不返回 capability config、版本 id、owner code、不可见 fieldKey 或写入要求。它只供受限的 miniapp 页面使用，避免 Web/PDA 共享 schema 变化。
 
 ### 5.3 命中说明补齐
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 共享命中项保留 `objectType`、`fieldKey`、`label`、`valueText` 四项。稳定去重身份使用对象类型与字段键组合，字段键只用于内部定位。
 
@@ -230,6 +238,8 @@ docs、stock、outbound 的服务端全局关键词仅 active、searchable 且�
 定义缓存命中也必须走生命周期检查。异步缓存回调与新上下文交错、离页后主请求才完成、先前登录请求延迟返回均纳入定向竞态测试。
 
 ### 7.1 新增 API 端点与投影契约
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 | Method/path | Channel | 用途及响应 |
 |---|---|---|
@@ -284,6 +294,8 @@ API/OpenAPI 测试须验证 admin/operator、Web/PDA、未认证、陌生 id、�
 小程序新增 `utils/custom-definitions.js`、`custom-display.js` 与对应单测。修改 `utils/api.js` 和九个接入页面的 JS、WXML、WXSS（detail、outbound-detail、inbound-detail、review、line-record、scan、manual、bucket、outbound）。catalog、docs、stock 在 Phase 1A 与 2a/2b 各自修改。为会话代际隔离允许在 `utils/session.js` 增加缓存失效通知或只读会话代际接口，禁止改变原有认证语义。新增 `utils/owner-fields-copy.js` 与 `utils/owner-fields-constants.js` 集中放本批文案和阈值。
 
 ### 8.3 Phase 2a/2b
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 后端修改 `features/miniapp/docs.ts`、`stock.ts`、`read-router.ts`、`openapi.ts`、`outbound/controller.ts`、`features/shipments/controller.ts`、`features/shipments/bucket-options.ts` 与 `features/catalog/query.ts`。新增 `features/miniapp/custom-field-projection.ts`、`custom-field-search.ts`、`features/outbound/miniapp-list.ts`、miniapp bucket-option read projection 和 miniapp-only detail field-context read helper。读投影、搜索、渠道隔离和详情关联分别负责，避免复制旧业务写逻辑。
 
@@ -354,6 +366,8 @@ miniapp 回归覆盖 present、r5/r6、docs 及其子视图、stock、stock-snap
 合并前先将实际收口文档纳入候选 SHA，按当前 P13/团队治理冻结与运行。全量失败冻结证据、归因、隔离和修复新 SHA，不以同 SHA 反复全量碰绿。L3、flaky 状态、用户合并批准分别记录。
 
 ## 11. 整批验收矩阵
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 本表定义整体完成条件。v1.2 的 139 项仍保留追溯，采用本文时由合同将受影响项明确映射到本表，不把计数或纸面审查当作功能通过。
 
@@ -412,6 +426,8 @@ miniapp 回归覆盖 present、r5/r6、docs 及其子视图、stock、stock-snap
 - **W1 独立验收与整批交付**：W1 不是小程序读取 Web 配置的必要前置（R1 直接读 DB；1A/1B/2a/2b 不依赖 W1 代码），可与核心并行/在其后完成，**不阻塞 1A–2b 开始/独立验收**；**整批门 B 必须包含 W1 全部通过**，W1 未过则整批不得称完成/可合并/用户采用（除非用户另行明确缩小范围——当前未发生）。工作包/预计提交更新：核心 1A(1)+1B(2)+2a(3)+2b(3)+W1(2，W1-A/W1-B 各 1，独立测试/证据，可并行合入整批) ≈ 11 实现提交，粗估 12–18 人日（非承诺；无运行实绩，按实测为准）；原件为历史估算。
 
 ### 13.2 第三方 v1.3 复核与 v1.4 整改（5 项 must-fix）
+> **v1.5 修正指针（2026-12-23）**：本节历史原文保留；其中 DTO 字段键/`cf:` 前缀、必返与 optional/default、bucket schema 归属、OpenAPI 变体等旧表述以 **§14 + `V1_5_SCHEMAS.md`** 为准（API `customFields`/`customFieldsByObject`/`matchedFields.fieldKey`/`matchedHeaderFields.fieldKey`/`customFieldOrderByObject`/`customFieldSearchKeysByObject` 用 raw fieldKey；仅 `display.viewFields[]` 用 `cf:<key>`；响应必返字段 required、无 `.default()`，仅 `searchNotice` 可选非 null；bucket miniapp schemas 定稿 `miniapp-custom-fields.ts`；OpenAPI `Operation.responseVariants` → 单 operation 统一信封 `anyOf`（web+pda legacy→miniapp）+ `x-response-variants[].schema`、重复 method/path 抛错）。
+
 
 - **第三方 v1.3 复核结论**：**有条件同意方向；不能直接签最终实施基线/不能直接派发开发**；要求修订 5 项：① D4 冲突正式处理；② 新增 DTO strict schema；③ owner fallback 取代旧 Q1 + 四类测试；④ W1 独立可验收；⑤ 性能验收。t19 已全部纸面接受并整改为 v1.4（未改正式 docs/产品/测试/DB、未跑代码/测试/服务）；t20 已将 v1.4 回填正式 docs。第三方对 v1.4 的复核仍待后续（门 B/后续），本文件不自行宣布第三方通过/最终基线/门 B/采用。
 - **严格 DTO/契约（必须落为 contracts 精确规范，不得留二义）**：详见 `V1_4_SCHEMAS.md`（398 行）与 `P13_WX_SPEC` §24.12.2；摘要：
@@ -436,3 +452,52 @@ miniapp 回归覆盖 present、r5/r6、docs 及其子视图、stock、stock-snap
 - **门 B（交付关闭，不阻断开始实现）**：实现后独立验证 + 第三方复核（含 v1.4 复核/关闭实现发现）+ 验收关闭；**整批必须含 W1 全部通过**；性能证据是门 B 证据的一部分；未过门 B 不得称完成/已验证/可合并/用户采用；仍不合并/不推送/不发布/不重建预览、等待用户采用。
 - **当前状态**：用户仅决定 W1/D4 冲突（选 A），**尚未明确说「实现」→ 门 A 未满足**；t3 仍 cancelled、无实现代码/无测试/无服务/未连库；工作树 HEAD 仅 docs 提交链：代码基线 `11f76478` → `8c83b3eb` → `64cc16aa` → `47d7da33` → `6c2f9511` → `a9e1a3e7`（v1.3 plan/§24.11/§29.4/P13WX-58）→ 本次 t20 docs-only commit（父 `a9e1a3e7`）；不修改产品/测试/配置/验收副本/DB；不跑测试/E2E/preflight/build；不启动服务/不连库；不合并/推送/发布/预览重建。主 P13 仍 `11f76478` + 仅既有 ` M apps/miniapp/project.config.json`（SHA-256 `f4285f64…0ea35e`）；mine worktree 仍 `11f76478` + 仅未提交 docs WIP（备份 `mine-paused/contract-wip.patch`，无产品代码）不动（mine 批暂停、不计入本批完成、恢复待用户）；root `master@6c74d988` 外部并发不触碰。
 - **未决（全部 OPEN；不写成已解决）**：第三方对 v1.4 的复核（t20 正式 docs 后由 lead 安排；属门 B/后续，不阻断门 A 后开始实现；本修订不自行宣布第三方通过/最终基线/门 B/采用）；性能证据 V13-23…26 当前无运行实据；DTO 最终命名/文件归属（miniapp bucket schema 放 `miniapp.ts` 或 `outbound-buckets.ts`、`responseVariants` 扩展字段名）在实现前合同确认，但字段名/类型/默认/严格性/渠道隔离已定稿不得留二义；W1 验收编号映射已定（计划 §11 V13-17/18 = ACC WX27-V13-14/15；ACC V13-17/18 为其他内容，不重排）；第三方对 v1.3/v1.4 复核、模拟器/性能/实现证据均无、全部 OPEN；用户明确说「实现」的授权与范围尚未发生（门 A 未满足），本文件不签实现/采用。
+
+## 14. v1.5 修订（第三方 v1.4 复核整改，2026-12-23；纸面/OPEN/未实现）
+
+> **性质与状态**：本章为 t22 按 t21 v1.5 纸面整改（`.local/evidence/p13-wx/visual-design-research/solution_notes/`：`V1_5_SCHEMAS.md` 718 行无占位完整 Zod 代码/真实 imports/raw-cf/必返矩阵/F1–F9 fixtures/OpenAPI variants 精确方案/验收 WX27-V13-28…30、`V1_5_DELTA.md` 61 行、`V1_5_ROUND_RESPONSE.md` 37 行；`V1_4_*` 三文件已加历史 banner 被 v1.5 取代）与第三方 v1.4 复核结论回填的正式修订；**纸面/OPEN、未实现、未验证、未采用；用户尚未明确说「实现」→ 门 A 未满足、不派发/不启动实现；本修订 docs-only，不改产品/测试/配置/验收副本/DB、不跑 contracts tsc/build/OpenAPI/tests/服务、不生成 contracts/OpenAPI 代码**。现行版本以 `P13_WX_SPEC` §24.13、`P13_WX_ACCEPTANCE` §29.6、`DECISION_LOG` P13WX-60、本 §14、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.49 为准；§1–§13 历史原文与旧 v1.4 文件保留。
+
+### 14.1 第三方 v1.4 复核结论与 4 项 must-fix
+
+- **结论**：第三方 v1.4 复审为「**方向基本通过、有条件同意、仍不能直接开发**」；进入实现前必须补完 4 项：① `V1_4_SCHEMAS.md` 有占位/不可编译 → 改**无占位、可直接实现 strict contracts**（完整入库 schema、真实 imports/符号、bucket 文件归属定死、禁止省略/“同构”/二选一）；② 统一 stock **raw fieldKey** 与 `cf:` 前缀；③ 统一 `customFieldsByObject` 必返/省略、`customFieldOrderByObject`/`display` 必返规则；④ OpenAPI variants 生成器/快照固定审查。t21 已全部纸面接受并整改为 v1.5（未改正式 docs/产品/测试/DB、未跑 contracts/OpenAPI/tests/服务）；t22 已回填正式 docs。第三方对 v1.5 的复核待后续（门 B/后续），本文件不自行宣布通过/最终基线/门 B/采用。
+- **保持项**：用户 A（W1 保留本批；v1.3 正式 supersede D4“Web 另排期/Phase 2a/2b 各自立项”）；D1–D5 不变；W1 独立验收/可并行不前置核心 1A–2b、整批门 B 必含 W1；旧 Q1 已被 v1.4 owner fallback 四分类取代（合法未配置→默认有效配置；未知 owner/缺关联→不返回 product 字段、行/单据仍 200；P53 未就绪/仅白名单 `SCHEMA_NOT_MIGRATED`（owner 已存在）→global defaults；预期外 DB 错误→失败不放宽 5xx）；性能 V13-23…26 OPEN；门 A/门 B 仍生效（门 A 未满足：用户尚未明确说「实现」；门 B 实现后独立验证+第三方复核含 v1.5 复核+验收关闭，整批必含 W1，性能证据属门 B，未过不得称完成/已验证/可合并/用户采用）。
+
+### 14.2 无占位 strict contracts 与文件归属定稿
+
+- **新增** `packages/contracts/src/miniapp-custom-fields.ts`：共享 custom-field 投影 schema + detail field-context 响应 schema + **bucket-options miniapp 三 schema**（`miniappBucketOptionSchema`/`miniappOutboundBucketOptionsLineSchema`/`miniappOutboundBucketOptionsSchema`，`.extend()` 引用 `outbound-buckets.ts` legacy）；只依赖 `./custom-fields.ts` 与 `./outbound-buckets.ts`；真实 imports：`import { z } from 'zod';`、`CUSTOM_FIELD_KEY_PATTERN`/`customFieldObjectTypeSchema` from `./custom-fields.ts`、`outboundBucketOptionSchema`/`outboundBucketOptionsLineSchema` from `./outbound-buckets.ts`；导出 `miniappRawFieldKeySchema`、`miniappRawFieldValuesSchema`、`miniappObjectFieldMapSchema`（= raw values 别名）、`miniappCapabilityFieldKeySchema`（`/^cf:[a-z][a-z0-9_]{1,39}$/` 仅 display）、`miniappOwnerFieldsByObjectSchema`/`miniappProductBatchFieldsByObjectSchema`/`miniappBatchOwnerFieldsByObjectSchema`/`miniappProductBatchOwnerFieldsByObjectSchema`、`miniappMatchedFieldSchema`、`miniappDocMatchedHeaderFieldSchema`、`miniappSearchNoticeSchema`、`miniappProductOrderSchema`、`miniappBucketSearchKeysSchema`、`miniappStockDisplaySchema`、`miniappFieldContextQuerySchema`（`z.strictObject({})`）、field-context header/line/response schemas、bucket 三 schema 等（完整代码见 `V1_5_SCHEMAS.md` §1–§2，无占位/省略）。
+- **修改** `packages/contracts/src/miniapp.ts`：顶部 import 完整列表后**整体替换** catalog、stock aggregate/bucket rows/root、snapshot root、docs outbound/inbound line/item/list——全部既有字段完整列出、不再“同构”；`miniappDocsFacetsSchema`（同文件导出 L398）与 `nonnegativeInteger`（同文件私有 L119）保持真实来源；`lineMeasureModeSchema`/`ownerCodesSchema`/`catalogEntryMappingStatusSchema` 等既有 imports 保持；不写占位。
+- **修改** `packages/contracts/src/index.ts`：顶部 import + `export * from './miniapp-custom-fields.ts';`；在 `listSchema` 后定义并导出 `miniappOutboundMatchedFieldSchema`（literal `outbound_header`）/`miniappOutboundListItemSchema`（`outboundListItemSchema.extend({customFields,customFieldsByObject,matchedHeaderFields}).strict()`）/`miniappOutboundListSchema`（items/total/page/pageSize/counts?/searchNotice?）；引用真实 `outboundListItemSchema`/`outboundListCountsSchema`；不改 legacy `listSchema`/`outboundListItemSchema`/`orderSchema`/counts。
+- **不改** `outbound-buckets.ts`（legacy）、`custom-fields.ts`、`custom-field-index.ts`、`owner-capability.ts`；不引入循环 import（不把 `orderSchema` 移入 `miniapp.ts`）。**strict**：新响应 schema `z.strictObject`（未知键失败）；legacy `orderSchema` 非 strict 且含既有 optional/default 字段，miniapp item `.extend().strict()` 保留 legacy 字段既有可选性、新字段 required；不复用带 `.default({})` 的 `customFieldsValueSchema` 作新响应（新 raw values 用 `miniappRawFieldValuesSchema`；legacy 写输入/legacy schema 不改）。contracts typecheck/build 尚未运行，须在实现阶段按 `WX27-V13-28` 验证。
+
+### 14.3 raw `fieldKey` 与 `cf:` 前缀统一（API 永不泄漏 `cf:` 字段键）
+
+| 位置 | 格式 | 说明 |
+|---|---|---|
+| `customFields`（own header/line/product）键 | **raw fieldKey**（`^[a-z][a-z0-9_]{1,39}$`，如 `color`） | 不带 `cf:`；stock `customFields` 仅 product cf 且 `cf:<key>`∈effective display.viewFields∩visible 有值，**API 键去 `cf:`→raw** |
+| `customFieldsByObject.product/batch/owner` 键/值 map | **raw fieldKey** | 键值 map 非空；键省略规则见 14.4 |
+| `matchedFields.fieldKey` / `matchedHeaderFields.fieldKey` | **raw fieldKey** | 机器定位用、前端不渲染；`objectType`/`label`/`valueText` 不变 |
+| `customFieldOrderByObject.product[]` | **raw fieldKey** | 必返 `{product:[...]}`；owner effective sortOrder |
+| `customFieldSearchKeysByObject.*[]` | **raw fieldKey** | 本地过滤白名单；不依赖索引回填 |
+| **`display.viewFields[]`（仅 stock 行）** | **`cf:<key>`**（如 `cf:color`） | 恰为本行实际返回 `customFields` 的键加 `cf:` 前缀、按 effective viewFields 顺序；无则 `[]`；不出现 raw/隐藏/未返回值 |
+| 内部 `fieldAllowed(perms, kind, 'cf:'+rawKey)` | `cf:` 仅内部 | 不出 API；`cf:color` 出现在 values/byObject/matchedFields.fieldKey/matchedHeaderFields.fieldKey/order/searchKeys 必须被 strict 拒绝/不出现（F8 负向）；display 出现 raw `color` 亦拒绝；F9 正向 raw `color` values/order/searchKeys/matched + display `cf:color` 接受 |
+
+- v1.4 中“stock `customFields` keys=`cf:<key>` / customFields 用 `cf:<key>` / matched fieldKey 用 `cf:`”等旧表述/示例作废，以本表与 `V1_5_SCHEMAS.md` §0–§5/§7 为准（历史原文保留）。
+
+### 14.4 必返/省略/可选矩阵摘要（响应必返字段 required、无 `.default()`；详见 `V1_5_SCHEMAS.md` §5 与 SPEC §24.13.3）
+
+- **总则**：`customFields`（own）必返 `{}`；`customFieldsByObject` 所有适用响应必返对象（无值 `{}`；内部关联键仅真实有值出现、空 map 键必须省略）；`customFieldOrderByObject` 仅 detail lines/docs lines/bucket candidates/catalog 且必返 `{product:[...]}`（无则 `product:[]`；raw keys；stock 不用）；stock 行 `display` 必返 `{viewFields:[...]}`（无则 `[]`；`cf:` keys 恰为 customFields 键加前缀）；`matchedFields`（docs matchedLines/stock rows）与 `matchedHeaderFields`（docs item/outbound miniapp item）必返数组、无命中/固定字段命中 `[]`；`searchNotice` 仅 docs 两 list/outbound miniapp list/stock legacy/snapshot 根且仅非空出现（无则键省略、不返回 null/[]；unindexedFields 非空、无 fieldKey/id、不泄露隐藏/停用/不可搜 label）；`counts` 仍仅 withFacets=1。
+- **逐对象矩阵（摘要）**：detail header → `customFields{}`+`customFieldsByObject{owner?}`；detail line → `customFields{}`+`{product?,batch?}`+order `{product:[...]}`+searchKeys `{outbound_line|inbound_line, product, batch}`（inbound line 用 `inbound_line`）；docs outbound/inbound item → `customFields{}`+`{owner?}`+`matchedHeaderFields[]`；docs matchedLine/line → `customFields{}`+`{product?,batch?}`+order+`matchedFields[]`；`GET /outbound` miniapp item → `customFields{}`+`{owner?}`+`matchedHeaderFields[]`（仅 outbound_header；无 matchedLines）；bucket-options miniapp candidate → 无 own customFields、`customFieldsByObject{product?,batch?,owner?}`（batch 仅候选实际 `bucket.batchId`）+order `{product:[...]}`+searchKeys `{product:[],batch:[]}`；catalog-lookup → `customFields{}`（仅 mapped 同 owner product）+`{owner?}`+order `{product:[...]}`；stock aggregate row → `customFields{}`（raw keys；product cf ∩ effective viewFields ∩ visible 有值）+`{owner?}`+display `{viewFields:[...]}`+`matchedFields[]`；stock bucket row/snapshot labelMatch row → `customFields{}`+`{batch?,owner?}`+display+`matchedFields[]`；legacy Web/PDA `/outbound`/bucket-options 原 schema 无新字段。
+- **关联键精确规则**：`product` 仅 `product_id` 非空/商品存在未软删、owner 已知合法（合法未配置→默认有效配置；P53 未就绪→global defaults；未知 owner/缺关联→不返回 product）、active 有非空值且 owner effective visible 时出现；`batch` 仅 `batch_id` 非空/对象存在未软删（bucket-options 仅实际候选 `bucket.batchId`、不套计划批）且 active batch 有非空值时出现（catalog 永无 batch；stock aggregate 永无 batch；detail/docs/outbound item 无 batch；detail/docs line/bucket 候选可有）；`owner` 仅 `owner_code` 非空/owner 存在且 active 有非空值时出现（catalog 仅 mapped 同 owner；catalog/outbound item/docs item/stock agg+bucket/detail header/bucket 候选可出现；line 无 owner 键）；键值 map 非空（有键则至少 1 raw 值）；空/隐藏/停用/不在 viewFields 值不出现。**响应必返字段 schema 一律必填、无 `.default()`**：服务端显式输出空对象/数组；strict 对缺必返字段/未知键/`searchNotice:null` 失败；旧 v1.4 `miniappProductOrderSchema` 的 `.default`/可选数组取消，统一 required raw key array；legacy `listSchema`/`outboundBucketOptionsSchema`/`customFieldsValueSchema`（带 default）不改、仅 legacy 路径/写输入使用。fixtures F1–F7 正向、F8 负向、F9 正向见 `V1_5_SCHEMAS.md` §7；全部测试当前未跑（OPEN）。
+
+### 14.5 OpenAPI variants 生成器精确方案（实现阶段改 `apps/api/src/openapi.ts` 等；当前纸面）
+
+- `OperationResponseVariant{ channels: ReadonlyArray<'web'|'pda'|'miniapp'>; response: z.ZodType }`；`Operation.responseVariants?: ReadonlyArray<OperationResponseVariant>`；`x-client-channel` 保持 `'any'`，不引入 payload discriminator、不改变 Web/PDA wire。
+- `operationDocument(operation)` 抽 `envelopeFor(response)`；无 variants 输出与现状逐字一致；有 variants 时 200 schema 为 `z.union(variants.map(v => envelopeFor(v.response)))` → JSON Schema `anyOf`（**顺序固定先 web+pda legacy → 后 miniapp strict**）；operation 加 `'x-response-variants': variants.map(v => ({ channels:[...v.channels], schema: z.toJSONSchema(v.response) }))`（**key 名必须 `schema`**，供 `shareSchemas` 遍历/`$ref`；不得改 `dataSchema`）；`responseMedia`/失败响应/参数/requestBody 逻辑不变。
+- `openApiDocument()` 重复 method/path **抛 `Error('Duplicate OpenAPI operation: ...')`**，不再后写覆盖；两处 variants 必须合并在各自唯一 operation；基线如有重复先跑生成定位并处理。`openapi-schemas.ts` 逻辑不改（`walkDocument`/`mapDocument` 已遍历 `anyOf` 与任意对象中 key=`schema` 的值）；组件名仍确定性 `S_<sha256(content)前16hex>`（出现 ≥2 次才 `$ref`，否则 inline）；快照/契约测试须解析 `$ref` 后断言。
+- 两处 apply：`GET /outbound`（`apps/api/src/openapi.ts`）variants `[{web,pda → listSchema},{miniapp → miniappOutboundListSchema}]`（import `miniappOutboundListSchema`）；`GET /outbound/{id}/bucket-options`（`features/shipments/openapi.ts`）variants `[{web,pda → outboundBucketOptionsSchema},{miniapp → miniappOutboundBucketOptionsSchema}]`；保留 summary/query/response/channel。新 field-context 两 GET（`features/miniapp/openapi.ts` `miniappReadOperations`）：`/miniapp/docs/outbound/{id}/fields` → `miniappOutboundDocFieldsSchema`、`/miniapp/docs/inbound/{id}/fields` → `miniappInboundDocFieldsSchema`（`channel:'miniapp'`、无 query/body）；既有 docs/stock/cat 操作 response 自动引用更新后 schema（不新增其它 operation）。
+- 生成物（仅实现阶段 `npm run openapi`）：`docs/api/openapi.json` 新增两 paths；`/outbound` 与 bucket-options 各 200 `anyOf` 2 分支 + `x-response-variants`；`docs/api/ENDPOINTS.md` 同步新增两行；其它既有 paths/methods 除引用 schema 本身新增字段外逐字不变；快照 diff 只含预期新增/变化。测试清单（涉及 `$ref` 解析、anyOf 长度/分支字段、`x-response-variants` channels/schema 与 anyOf 分支一致、miniapp 分支 items 含 `matchedHeaderFields`/`customFieldsByObject` 且无 `matchedLines`、bucket-options miniapp 分支含 `customFieldsByObject`/`customFieldOrderByObject`/`customFieldSearchKeysByObject`、两新 paths 结构、三渠道运行时解析（Web/PDA legacy 通过且键集不变；miniapp strict 通过；模拟缺必返字段的 legacy 形状对 miniapp strict 失败）、重复 guard 单测、生成快照仅预期 diff）见 `V1_5_SCHEMAS.md` §6.2/§6.3；全部未执行（OPEN）。
+
+### 14.6 验收/当前状态
+
+- **新增验收（全部 OPEN，不预写 PASS；详见 `P13_WX_ACCEPTANCE` §29.6）**：`WX27-V13-28` 无占位 strict contracts 可编译/真实 imports/符号/raw-cf 正负 F8/F9/contracts typecheck+build 实现阶段；`WX27-V13-29` 必返/省略矩阵与 F1–F7 fixtures、缺必返/未知键/`searchNotice:null` strict 失败、legacy Web/PDA 无新字段；`WX27-V13-30` OpenAPI variants 生成/快照/防覆盖/两处 apply/新两 field-context paths/`shareSchemas` 组件/三渠道契约测试。`WX27-V13-22…27`（owner 四类 fallback/W1/性能 V13-23…26/整批门）继续 OPEN 不替代；W1 编号映射保持（计划 §11 V13-17/18 ≡ ACC WX27-V13-14/15；ACC V13-17/18 为其他内容不重排）。
+- **状态**：纸面/OPEN/未实现/未验证/未采用；无编译/OpenAPI/测试/性能/模拟器/实现证据；用户尚未明确说「实现」→ 门 A 未满足、t3 仍 cancelled、不派发/不启动实现；owner-fields 仅 docs 提交链：代码基线 `11f76478` → `8c83b3eb` → `64cc16aa` → `47d7da33` → `6c2f9511` → `a9e1a3e7` → `b3f3ab91` → 本次 t22 docs-only commit（父 `b3f3ab91`，不 amend）；不合并/不推送/不发布/不预览重建/不跑完整 test/E2E/最终 L3；主 P13 worktree 仍 `11f76478` + 仅既有 ` M apps/miniapp/project.config.json`（`f4285f64…0ea35e`）；mine worktree 仍 `11f76478` + 仅未提交 docs WIP 备份（无产品代码）不动（mine 批暂停、不计入本批完成、恢复待用户）；root `master@6c74d988` 外部并发不触碰；已采用 outbound/stock/docs/PA-01/NAV-01 不回归；Phase 3/`work-history`/`pages/mine` 不改。**下一步**：lead 将 v1.5 方案与第三方 v1.4 复核结论呈现用户审阅；待用户明确说「实现」并授权范围后按门 A 另行派发；第三方对 v1.5 复核待 t22 回填后由 lead 安排（门 B/后续）；未决见 SPEC §24.13.5/ACC §29.6/`V1_5_DELTA.md` §4。
