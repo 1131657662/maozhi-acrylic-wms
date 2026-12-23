@@ -1,4 +1,5 @@
-import { App, Button, Table, Tag, Typography } from 'antd';
+import { useRef } from 'react';
+import { App, Button, Popconfirm, Table, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { AUTH_POLICY, auditChannelText, listTime, type AccountSession } from '@wms/contracts';
 import { Card } from '../../components/ui/Card';
@@ -9,19 +10,21 @@ import { identityKeys, useSessionRevoke } from './queries';
 export function SessionsCard() {
   const query = useQuery(identityKeys.sessions);
   const revoke = useSessionRevoke();
-  const { modal, message } = App.useApp();
-  function confirm(row: AccountSession) {
-    modal.confirm({
-      title: t.revokeConfirm,
-      content: row.isCurrent ? t.revokeCurrent : t.revokeDetail,
-      okText: t.revoke,
-      cancelText: t.cancel,
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        await revoke.mutateAsync(row.id);
-        if (!row.isCurrent) void message.success(t.revoked);
-      },
+  const { message } = App.useApp();
+  const revokeTrigger = useRef<HTMLElement | null>(null);
+  const restoreRevokeFocus = () => {
+    requestAnimationFrame(() => {
+      const node = revokeTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
     });
+  };
+  async function revokeSession(row: AccountSession) {
+    try {
+      await revoke.mutateAsync(row.id);
+      if (!row.isCurrent) void message.success(t.revoked);
+    } catch {
+      /* 失败原因在列表下方 RequestError 展示；可重试。 */
+    }
   }
   return (
     <Card
@@ -48,9 +51,29 @@ export function SessionsCard() {
           {
             title: t.action,
             render: (_, row) => (
-              <Button danger size="small" disabled={revoke.isPending} onClick={() => confirm(row)}>
-                {t.revoke}
-              </Button>
+              <Popconfirm
+                title={t.revokeConfirm}
+                description={row.isCurrent ? t.revokeCurrent : t.revokeDetail}
+                okText={t.revoke}
+                cancelText={t.cancel}
+                okButtonProps={{ danger: true }}
+                onConfirm={() => revokeSession(row)}
+                onOpenChange={(next) => {
+                  if (!next) restoreRevokeFocus();
+                }}
+              >
+                <Button
+                  danger
+                  size="small"
+                  disabled={revoke.isPending}
+                  loading={revoke.isPending && revoke.variables === row.id}
+                  onClick={(event) => {
+                    revokeTrigger.current = event.currentTarget;
+                  }}
+                >
+                  {t.revoke}
+                </Button>
+              </Popconfirm>
             ),
           },
         ]}

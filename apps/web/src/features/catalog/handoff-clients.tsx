@@ -1,8 +1,6 @@
-import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
-import { formCopy } from '../../components/form-protection/copy';
 import { RequestError } from '../../components/RequestError';
-import { useState } from 'react';
-import { Alert, Button, Select, Space } from 'antd';
+import { useRef, useState } from 'react';
+import { Alert, Button, Popconfirm, Select, Space } from 'antd';
 import type { z } from 'zod';
 import { handoffOverviewSchema } from '@wms/contracts';
 import { useHandoffCommand } from './use-handoff-command';
@@ -11,7 +9,13 @@ import { catalogHandoffTimeLabel } from './query-display';
 export function HandoffClients({ data }: { data: z.infer<typeof handoffOverviewSchema> }) {
   const [id, setId] = useState<string>();
   const command = useHandoffCommand();
-  const modal = useLockedConfirm();
+  const trigger = useRef<HTMLElement | null>(null);
+  const restoreFocus = () => {
+    requestAnimationFrame(() => {
+      const node = trigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
   if (!data.clients.length) return <Alert type="success" title="没有待处理的旧设备记录" />;
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
@@ -36,21 +40,33 @@ export function HandoffClients({ data }: { data: z.infer<typeof handoffOverviewS
           <span style={{ overflowWrap: 'anywhere' }}>
             {c.clientKey} · {c.requests} 次 · {catalogHandoffTimeLabel(c.lastSeen)}
           </span>
-          <Button
-            disabled={!id}
-            loading={command.isPending}
-            onClick={() =>
-              modal.confirm({
-                title: '确认此旧客户端属于所选已盘点设备？',
-                content: '必须核对设备及扫码记录；此操作仅登记设备归属，未收到的记录仍会阻止发布。',
-                okText: '确认归属并记录审计',
-                cancelText: '取消',
-                onOk: () => command.mutateAsync({ id: id!, action: 'clients', body: { clientKey: c.clientKey } }),
-              })
-            }
+          <Popconfirm
+            title="确认此旧客户端属于所选已盘点设备？"
+            description="必须核对设备及扫码记录；此操作仅登记设备归属，未收到的记录仍会阻止发布。"
+            okText="确认归属并记录审计"
+            cancelText="取消"
+            onConfirm={async () => {
+              if (!id) return;
+              try {
+                await command.mutateAsync({ id, action: 'clients', body: { clientKey: c.clientKey } });
+              } catch {
+                /* 失败原因在下方 RequestError 展示；可重试。 */
+              }
+            }}
+            onOpenChange={(next) => {
+              if (!next) restoreFocus();
+            }}
           >
-            {modal.busy ? formCopy.submitting : '关联已盘点设备'}
-          </Button>
+            <Button
+              disabled={!id}
+              loading={command.isPending}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+              }}
+            >
+              关联已盘点设备
+            </Button>
+          </Popconfirm>
         </Space>
       ))}
       {command.error && <RequestError type="error" error={command.error} />}

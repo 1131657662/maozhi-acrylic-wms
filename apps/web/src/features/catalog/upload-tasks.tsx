@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Modal, Space, Table, Typography } from 'antd';
+import { Button, Drawer, Space, Table, Typography } from 'antd';
 import { listTime, type CatalogImportTask } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { EmptyState, StatusTag, type StatusTagType } from '../../components/ui';
@@ -36,12 +36,17 @@ function fieldLabel(field: string | null | undefined): string {
 
 function TaskErrorModal({ task, onClose }: { task: CatalogImportTask | null; onClose: () => void }) {
   return (
-    <Modal
+    <Drawer
       open={Boolean(task)}
       title={`${recoveryCopy.parseErrorsTitle}${task ? ` · ${task.fileName}` : ''}`}
-      onCancel={onClose}
-      footer={<Button onClick={onClose}>{recoveryCopy.confirmCancel ?? '关闭'}</Button>}
-      width={820}
+      onClose={onClose}
+      footer={
+        <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={onClose}>{recoveryCopy.confirmCancel ?? '关闭'}</Button>
+        </Space>
+      }
+      size={820}
+      styles={{ wrapper: { maxWidth: '100vw' } }}
       destroyOnHidden
     >
       {task && (
@@ -79,7 +84,7 @@ function TaskErrorModal({ task, onClose }: { task: CatalogImportTask | null; onC
           )}
         </Space>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 
