@@ -1855,3 +1855,102 @@ test('2a review：field-context 失败/过期 documentId 静默回退 1B；离�
   assert.equal(line.productFieldRows, undefined);
   assert.equal(line.batchFieldRows, undefined);
 });
+
+test('F-02 发货详情本地行搜索：净化 goodsCodeText 002/003/大小写可命中，UUID/raw productCode 不命中，旧固定字段/多词/行数保持', async () => {
+  installPageWx();
+  const l1 = outboundLine({
+    id: 'l1',
+    lineNo: 1,
+    productName: '短纤甲',
+    productModel: 'H815B1.7RE64',
+    productCode: '002',
+    contractNo: 'HT-1',
+    customFields: { businessCode: 'BIZ-002' },
+  });
+  const l2 = outboundLine({
+    id: 'l2',
+    lineNo: 2,
+    productName: '长丝乙',
+    productModel: 'H815B1.7RE38',
+    productCode: '003',
+    contractNo: 'HT-2',
+    customFields: { businessCode: 'BIZ-003' },
+  });
+  const l3 = outboundLine({
+    id: 'l3',
+    lineNo: 3,
+    productName: '特种丙',
+    productModel: 'M-UUID',
+    productCode: UUID,
+    contractNo: 'HT-3',
+    customFields: {},
+  });
+  const l4 = outboundLine({
+    id: 'l4',
+    lineNo: 4,
+    productName: '涤纶丁',
+    productModel: 'M-ACR',
+    productCode: '  ACR-H815B-28  ',
+    contractNo: 'HT-4',
+    customFields: {},
+  });
+  const order = outboundOrder([l1, l2, l3, l4]);
+  stubApi({ getOrder: async () => order, getWorkList: async () => null });
+  stubDefinitions(defsResponder({ outbound_line: [] }));
+  const page = loadPage('pages/detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.equal(page.data.error, '');
+  assert.deepEqual(page.data.lines.map((line) => line.goodsCodeText), ['002', '003', '', 'ACR-H815B-28']);
+  assert.equal(JSON.stringify(page.data.lines).includes(UUID), false, '内部 UUID 不出现在展示行');
+  assert.equal('productCode' in page.data.lines[0], false, '页面行不暴露 raw productCode');
+  const displayIds = () => page.data.displayLines.map((line) => line.id);
+
+  // 用户看到的净化商品编码可被本地行搜索命中（前导零保留、trim/大小写一致）
+  page.lineQueryChanged({ detail: '002' });
+  assert.deepEqual(displayIds(), ['l1']);
+  assert.equal(page.data.lineCountText, '1 / 4 行');
+  page.lineQueryChanged({ detail: '003' });
+  assert.deepEqual(displayIds(), ['l2']);
+  assert.equal(page.data.lineCountText, '1 / 4 行');
+  page.lineQueryChanged({ detail: ' 002 ' });
+  assert.deepEqual(displayIds(), ['l1'], '搜索词 trim 后仍命中');
+  page.lineQueryChanged({ detail: 'acr-h815b-28' });
+  assert.deepEqual(displayIds(), ['l4'], '净化后的真实码大小写不敏感');
+  assert.equal(page.data.lineCountText, '1 / 4 行');
+
+  // 内部 UUID/raw productCode 不参与搜索：空 goodsCodeText + raw 仅存在行身份，不进入 haystack
+  for (const needle of [UUID, UUID.slice(0, 8), '11111111']) {
+    page.lineQueryChanged({ detail: needle });
+    assert.deepEqual(displayIds(), [], `UUID/raw productCode 不命中：${needle}`);
+    assert.equal(page.data.lineCountText, '0 / 4 行');
+    assert.equal(JSON.stringify(page.data.displayLines).includes(UUID), false);
+  }
+
+  // 旧固定字段搜索语义保留：品名、型号、合同、业务编码、多词 AND
+  for (const [needle, expected] of [
+    ['长丝乙', ['l2']],
+    ['H815B1.7RE38', ['l2']],
+    ['HT-3', ['l3']],
+    ['BIZ-003', ['l2']],
+    ['短纤甲 002', ['l1']],
+  ]) {
+    page.lineQueryChanged({ detail: needle });
+    assert.deepEqual(displayIds(), expected, `固定字段/多词查询 ${needle}`);
+  }
+  page.lineQueryChanged({ detail: '不存在' });
+  assert.deepEqual(displayIds(), []);
+  assert.equal(page.data.lineCountText, '0 / 4 行');
+  page.clearLineQuery();
+  assert.deepEqual(displayIds(), ['l1', 'l2', 'l3', 'l4']);
+  assert.equal(page.data.lineCountText, '共 4 行');
+
+  // 静态守卫：matchesLineQuery haystack 仅加入净化 goodsCodeText，不引入 raw productCode
+  const js = read('pages/detail/index.js');
+  const start = js.indexOf('function matchesLineQuery');
+  const end = js.indexOf('function matchesLineFilter');
+  assert.ok(start > 0 && end > start);
+  const fn = js.slice(start, end);
+  assert.ok(fn.includes('line.goodsCodeText'), '详情行搜索 haystack 必须包含净化 goodsCodeText');
+  assert.equal(fn.includes('productCode'), false, '详情行搜索不得使用 raw productCode');
+});

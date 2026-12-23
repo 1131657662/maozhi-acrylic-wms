@@ -86,6 +86,7 @@ function matchesLineQuery(line, query) {
     line.productModelText,
     line.contractNoText,
     line.businessCodeText,
+    line.goodsCodeText,
   ]
     .join(' ')
     .toLowerCase();
