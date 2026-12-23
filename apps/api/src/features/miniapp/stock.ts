@@ -18,6 +18,11 @@ import { isoDate } from '../../db/dates.ts';
 import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
 import { stockReadTable } from '../../db/schema-support.ts';
 import { contains, textFilter, type Predicate } from '../web-lists/query.ts';
+import {
+  loadMiniappFieldPresentationContext,
+  projectStockAggregateRow,
+  projectStockBucketRow,
+} from './custom-field-projection.ts';
 
 const MODEL = "COALESCE(NULLIF(p.model,''),p.source_model)";
 
@@ -313,6 +318,44 @@ function bucketRowItem(row: Row) {
   };
 }
 
+async function projectAggregateRows(db: Database, rows: Row[]) {
+  if (!rows.length) return [];
+  const context = await loadMiniappFieldPresentationContext(db, {
+    ownerCodes: rows.map((row) => String(row.ownerCode)),
+    productIds: rows.map((row) => (row.productId == null ? null : String(row.productId))),
+  });
+  return rows.map((row) => {
+    const base = aggregateRowItem(row);
+    return {
+      ...base,
+      ...projectStockAggregateRow(context, {
+        ownerCode: base.ownerCode,
+        productId: row.productId == null ? null : String(row.productId),
+      }),
+    };
+  });
+}
+
+async function projectBucketRows(db: Database, rows: Row[]) {
+  if (!rows.length) return [];
+  const context = await loadMiniappFieldPresentationContext(db, {
+    ownerCodes: rows.map((row) => String(row.ownerCode)),
+    productIds: rows.map((row) => (row.productId == null ? null : String(row.productId))),
+    batchIds: rows.map((row) => (row.batchId == null ? null : String(row.batchId))),
+  });
+  return rows.map((row) => {
+    const base = bucketRowItem(row);
+    return {
+      ...base,
+      ...projectStockBucketRow(context, {
+        ownerCode: base.ownerCode,
+        productId: row.productId == null ? null : String(row.productId),
+        batchId: row.batchId == null ? null : String(row.batchId),
+      }),
+    };
+  });
+}
+
 async function aggregateSnapshotLayer(db: Database, table: string, query: MiniappStockSnapshotQuery) {
   const from = AGGREGATE_FROM(table);
   const parts = aggregatePredicates(query);
@@ -326,12 +369,12 @@ async function aggregateSnapshotLayer(db: Database, table: string, query: Miniap
   const total = Number(stats?.total ?? 0);
   const max = MINIAPP_STOCK_SNAPSHOT_LIMITS.maxAggregateRows;
   let complete = total <= max;
-  let items: ReturnType<typeof aggregateRowItem>[] = [];
+  let items: Awaited<ReturnType<typeof projectAggregateRows>> = [];
   if (complete && total > 0) {
     const rows = await db.all(
       `SELECT s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
         s.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-        s.product_code AS productCode,p.name AS productName,${MODEL} AS productModel,
+        s.product_code AS productCode,p.id AS productId,p.name AS productName,${MODEL} AS productModel,
         s.packages AS packages,s.weight_tonnes AS weightTonnes
        ${from}${parts.sql}
        ${AGGREGATE_ORDER} LIMIT ?`,
@@ -341,7 +384,7 @@ async function aggregateSnapshotLayer(db: Database, table: string, query: Miniap
       // 读取过程中/统计不一致：按不完整处理，绝不返回截断行。
       complete = false;
     } else {
-      items = rows.map(aggregateRowItem);
+      items = await projectAggregateRows(db, rows);
     }
   }
   return {
@@ -368,14 +411,14 @@ async function bucketSnapshotLayer(db: Database, query: MiniappStockSnapshotQuer
   const total = Number(stats?.total ?? 0);
   const max = MINIAPP_STOCK_SNAPSHOT_LIMITS.maxBucketRows;
   let complete = total <= max;
-  let items: ReturnType<typeof bucketRowItem>[] = [];
+  let items: Awaited<ReturnType<typeof projectBucketRows>> = [];
   if (complete && total > 0) {
     const rows = await db.all(
       `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
         b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-        p.code AS productCode,p.name AS productName,${MODEL} AS productModel,
+        p.code AS productCode,p.id AS productId,p.name AS productName,${MODEL} AS productModel,
         pb.batch_no AS batchNo,NULLIF(b.grade,'') AS grade,b.piece_weight_grams AS pieceWeightGrams,
-        b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams
+        b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams,b.batch_id AS batchId
        ${BUCKET_FROM}${parts.sql}
        ${BUCKET_ORDER} LIMIT ?`,
       [...parts.values, max + 1],
@@ -383,7 +426,7 @@ async function bucketSnapshotLayer(db: Database, query: MiniappStockSnapshotQuer
     if (rows.length > max) {
       complete = false;
     } else {
-      items = rows.map(bucketRowItem);
+      items = await projectBucketRows(db, rows);
     }
   }
   return {
@@ -410,14 +453,14 @@ async function labelMatchLayer(db: Database, query: MiniappStockSnapshotQuery): 
   const total = Number(stats?.total ?? 0);
   const max = MINIAPP_STOCK_SNAPSHOT_LIMITS.maxLabelRows;
   let complete = total <= max;
-  let items: ReturnType<typeof bucketRowItem>[] = [];
+  let items: Awaited<ReturnType<typeof projectBucketRows>> = [];
   if (complete && total > 0) {
     const rows = await db.all(
       `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
         b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-        p.code AS productCode,p.name AS productName,${MODEL} AS productModel,
+        p.code AS productCode,p.id AS productId,p.name AS productName,${MODEL} AS productModel,
         pb.batch_no AS batchNo,NULLIF(b.grade,'') AS grade,b.piece_weight_grams AS pieceWeightGrams,
-        b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams
+        b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams,b.batch_id AS batchId
        ${BUCKET_FROM}${parts.sql}
        ${BUCKET_ORDER} LIMIT ?`,
       [...parts.values, max + 1],
@@ -425,7 +468,7 @@ async function labelMatchLayer(db: Database, query: MiniappStockSnapshotQuery): 
     if (rows.length > max) {
       complete = false;
     } else {
-      items = rows.map(bucketRowItem);
+      items = await projectBucketRows(db, rows);
     }
   }
   return {
@@ -458,7 +501,7 @@ async function aggregateLayer(db: Database, query: MiniappStockQuery) {
   const rows = await db.all(
     `SELECT s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
       s.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-      s.product_code AS productCode,p.name AS productName,${MODEL} AS productModel,
+      s.product_code AS productCode,p.id AS productId,p.name AS productName,${MODEL} AS productModel,
       s.packages AS packages,s.weight_tonnes AS weightTonnes
      ${from}${parts.sql}
      ORDER BY s.warehouse_code,s.owner_code,s.product_code LIMIT ? OFFSET ?`,
@@ -471,7 +514,7 @@ async function aggregateLayer(db: Database, query: MiniappStockQuery) {
      ${from}${parts.sql}`,
     parts.values,
   );
-  const items = rows.map(aggregateRowItem);
+  const items = await projectAggregateRows(db, rows);
   return {
     items,
     total: Number(stats?.total ?? 0),
@@ -501,9 +544,9 @@ async function bucketLayer(db: Database, query: MiniappStockQuery) {
   const rows = await db.all(
     `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
       b.owner_code AS ownerCode,COALESCE(o.name,'${SNAPSHOT_MISSING_TEXT}') AS ownerName,
-      p.code AS productCode,p.name AS productName,${MODEL} AS productModel,
+      p.code AS productCode,p.id AS productId,p.name AS productName,${MODEL} AS productModel,
       pb.batch_no AS batchNo,NULLIF(b.grade,'') AS grade,b.piece_weight_grams AS pieceWeightGrams,
-      b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams
+      b.pieces AS pieces,b.pieces*b.piece_weight_grams AS weightGrams,b.batch_id AS batchId
      ${from}${parts.sql}
      ORDER BY b.warehouse_code,b.owner_code,b.product_id,b.batch_key,b.grade_key,b.piece_weight_grams
      LIMIT ? OFFSET ?`,
@@ -516,7 +559,7 @@ async function bucketLayer(db: Database, query: MiniappStockQuery) {
      ${from}${parts.sql}`,
     parts.values,
   );
-  const items = rows.map(bucketRowItem);
+  const items = await projectBucketRows(db, rows);
   return {
     items,
     total: Number(stats?.total ?? 0),

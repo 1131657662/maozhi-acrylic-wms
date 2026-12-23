@@ -20,6 +20,11 @@ import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { assembleOrders } from '../outbound/assemble.ts';
 import { factSql, headerSchema, headerSql, lineSql, rawFactSchema, rawLineSchema } from '../outbound/rows.ts';
 import { pendingReviewMap } from '../scan/review.ts';
+import {
+  loadMiniappFieldPresentationContext,
+  projectHeaderFields,
+  projectLineFields,
+} from './custom-field-projection.ts';
 
 const escapeLike = (value: string) => value.replace(/[!%_]/g, '!$&');
 const containsPattern = (value: string) => `%${escapeLike(value.toLowerCase())}%`;
@@ -279,6 +284,22 @@ export async function listMiniappDocsOutbound(
         lineMeta,
         reviews,
       });
+      const lineFieldRows = await tx.all(
+        `SELECT l.id,l.order_id AS orderId,l.product_id AS productId,l.batch_id AS batchId,
+          l.owner_code AS ownerCode,l.custom_fields AS customFields
+         FROM outbound_lines l
+         WHERE l.order_id IN (${slots}) AND l.source_del_flag=0`,
+        ids,
+      );
+      const lineFieldById = new Map(lineFieldRows.map((row) => [String(row.id), row]));
+      const fieldContext = await loadMiniappFieldPresentationContext(tx, {
+        ownerCodes: [
+          ...headers.map((header) => header.ownerCode ?? null),
+          ...lineFieldRows.map((row) => (row.ownerCode == null ? null : String(row.ownerCode))),
+        ],
+        productIds: lineFieldRows.map((row) => (row.productId == null ? null : String(row.productId))),
+        batchIds: lineFieldRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
+      });
       // 仅 keyword 命中行需要「更正后有效实发」：一次批量取该页订单的未冲销更正行差额。
       // 与 corrections/effective.ts effectiveLine 的「original + Σ 未冲销 delta」等价（逐单只用于详情）。
       const deltas = new Map<string, { packages: number; weightGrams: number }>();
@@ -301,8 +322,26 @@ export async function listMiniappDocsOutbound(
         }
       }
       for (const detail of details) {
+        const header = headersById.get(detail.id);
+        const headerFields = projectHeaderFields(
+          fieldContext,
+          'outbound_header',
+          header?.customFields ?? detail.customFields,
+          header?.ownerCode ?? detail.ownerCode ?? null,
+        );
         const lines: MiniappDocOutboundLine[] = detail.lines.map((line, index) => {
           const delta = deltas.get(line.id);
+          const fieldRow = lineFieldById.get(line.id);
+          const ownerCode = fieldRow?.ownerCode
+            ? String(fieldRow.ownerCode)
+            : (header?.ownerCode ?? detail.ownerCode ?? null);
+          const lineFields = projectLineFields(fieldContext, {
+            objectType: 'outbound_line',
+            ownerCode,
+            productId: fieldRow?.productId == null ? null : String(fieldRow.productId),
+            batchId: fieldRow?.batchId == null ? (line.batchId ?? null) : String(fieldRow.batchId),
+            rawValues: fieldRow?.customFields ?? line.customFields,
+          });
           // 与 getOrder() 返回的 detail.lines[] 完全同口径：actual* 为原确认/已组装实发（不叠加更正），
           // remaining* 用「有效实发 = original + Σ 未冲销 delta」重算（corrections.effective 另列于详情）。
           const actualPackages = line.actualPackages;
@@ -330,6 +369,10 @@ export async function listMiniappDocsOutbound(
             remainingWeightGrams: Math.max(0, line.plannedWeightGrams - effectiveWeightGrams - line.cancelledWeightGrams),
             cancelledPackages: line.cancelledPackages,
             cancelledWeightGrams: line.cancelledWeightGrams,
+            customFields: lineFields.customFields,
+            customFieldsByObject: lineFields.customFieldsByObject,
+            customFieldOrderByObject: lineFields.customFieldOrderByObject,
+            matchedFields: [],
           };
         });
         items.push({
@@ -352,6 +395,8 @@ export async function listMiniappDocsOutbound(
           scanWeightGrams: detail.scanWeightGrams ?? null,
           actualPackages: detail.actualPackages,
           actualWeightGrams: detail.actualWeightGrams,
+          ...headerFields,
+          matchedHeaderFields: [],
           matchedLines: needle ? lines.filter((line) => outboundLineMatches(line, needle)) : [],
         });
       }
@@ -399,7 +444,7 @@ export async function listMiniappDocsInbound(
           r.warehouse_code AS warehouseCode,
           COALESCE(NULLIF(r.warehouse_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS warehouseName,
           r.business_date AS businessDate,${effectiveBusinessDateSql('inbound', 'r')} AS effectiveBusinessDate,
-          r.created_at AS createdAt
+          r.created_at AS createdAt,r.custom_fields AS customFields
          FROM inbound_receipts r WHERE r.source_del_flag=0 AND r.id IN (${slots})`,
         ids,
       );
@@ -409,14 +454,35 @@ export async function listMiniappDocsInbound(
           COALESCE(NULLIF(l.product_name_snapshot,''),'${SNAPSHOT_MISSING_TEXT}') AS productName,
           l.product_model_snapshot AS productModel,l.package_type_snapshot AS packageType,
           l.measure_mode AS measureMode,l.batch_no_snapshot AS batchNo,NULLIF(l.grade,'') AS grade,
-          l.packages,l.weight_tonnes AS weightTonnes
+          l.packages,l.weight_tonnes AS weightTonnes,l.owner_code AS ownerCode,l.product_id AS productId,
+          l.batch_id AS batchId,l.custom_fields AS customFields
          FROM inbound_lines l WHERE l.receipt_id IN (${slots}) AND l.source_del_flag=0
          ORDER BY CASE WHEN LEFT(l.id, CHAR_LENGTH(l.receipt_id)+1)=CONCAT(l.receipt_id,'-') THEN l.id ELSE l.product_code END,l.id`,
         ids,
       );
+      const fieldContext = await loadMiniappFieldPresentationContext(tx, {
+        ownerCodes: [
+          ...headerRows.map((row) => (row.ownerCode == null ? null : String(row.ownerCode))),
+          ...lineRows.map((row) => (row.ownerCode == null ? null : String(row.ownerCode))),
+        ],
+        productIds: lineRows.map((row) => (row.productId == null ? null : String(row.productId))),
+        batchIds: lineRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
+      });
+      const headerOwnerById = new Map(
+        headerRows.map((row) => [String(row.id), row.ownerCode == null ? null : String(row.ownerCode)]),
+      );
       const linesByReceipt = new Map<string, MiniappDocInboundLine[]>();
       for (const row of lineRows) {
         const receiptId = String(row.receiptId);
+        const ownerCode =
+          row.ownerCode == null ? (headerOwnerById.get(receiptId) ?? null) : String(row.ownerCode);
+        const lineFields = projectLineFields(fieldContext, {
+          objectType: 'inbound_line',
+          ownerCode,
+          productId: row.productId == null ? null : String(row.productId),
+          batchId: row.batchId == null ? null : String(row.batchId),
+          rawValues: row.customFields,
+        });
         const list = linesByReceipt.get(receiptId) ?? [];
         list.push({
           lineId: String(row.id),
@@ -430,6 +496,10 @@ export async function listMiniappDocsInbound(
           packageType: row.packageType == null ? null : String(row.packageType),
           packages: Number(row.packages),
           weightGrams: decimalToGrams(String(row.weightTonnes)),
+          customFields: lineFields.customFields,
+          customFieldsByObject: lineFields.customFieldsByObject,
+          customFieldOrderByObject: lineFields.customFieldOrderByObject,
+          matchedFields: [],
         });
         linesByReceipt.set(receiptId, list);
       }
@@ -437,6 +507,12 @@ export async function listMiniappDocsInbound(
         const header = headersById.get(id);
         if (!header) continue;
         const lines = linesByReceipt.get(id) ?? [];
+        const headerFields = projectHeaderFields(
+          fieldContext,
+          'inbound_header',
+          header.customFields,
+          header.ownerCode == null ? null : String(header.ownerCode),
+        );
         items.push({
           id,
           receiptNo: String(header.receiptNo),
@@ -455,6 +531,8 @@ export async function listMiniappDocsInbound(
           lineCount: lines.length,
           packages: lines.reduce((sum, line) => sum + line.packages, 0),
           weightGrams: lines.reduce((sum, line) => sum + line.weightGrams, 0),
+          ...headerFields,
+          matchedHeaderFields: [],
           matchedLines: needle ? lines.filter((line) => inboundLineMatches(line, needle)) : [],
         });
       }

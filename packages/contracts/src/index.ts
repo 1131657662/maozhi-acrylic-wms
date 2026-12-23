@@ -7,6 +7,12 @@ import { customFieldsValueSchema } from './custom-fields.ts';
 import { accountRoleSchema } from './identity.ts';
 import { lineMeasureResponseShape } from './line-measure.ts';
 import { ownerCodesSchema } from './owner-filter.ts';
+import {
+  miniappMatchedFieldSchema,
+  miniappOwnerFieldsByObjectSchema,
+  miniappRawFieldValuesSchema,
+  miniappSearchNoticeSchema,
+} from './miniapp-custom-fields.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './outbound-shipments.ts';
@@ -57,6 +63,7 @@ export * from './outbound-buckets.ts';
 export * from './line-measure.ts';
 export * from './work-list.ts';
 export * from './miniapp.ts';
+export * from './miniapp-custom-fields.ts';
 
 export const idSchema = z
   .string()
@@ -232,6 +239,26 @@ export const listSchema = z.object({
   pageSize: z.number().int(),
   /** 仅 withFacets=1 时出现；应用当前全部其他筛选、排除当前 taskState、不含分页统计。 */
   counts: outboundListCountsSchema.optional(),
+});
+/** v1.5：小程序出库列表命中表头自定义字段（仅 outbound_header；raw fieldKey）。 */
+export const miniappOutboundMatchedFieldSchema = miniappMatchedFieldSchema
+  .extend({ objectType: z.literal('outbound_header') })
+  .strict();
+/** v1.5：miniapp 专属列表项；在 legacy 全部字段上新增三字段并 strict；legacy schema 不改。 */
+export const miniappOutboundListItemSchema = outboundListItemSchema
+  .extend({
+    customFields: miniappRawFieldValuesSchema,
+    customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+    matchedHeaderFields: z.array(miniappOutboundMatchedFieldSchema),
+  })
+  .strict();
+export const miniappOutboundListSchema = z.strictObject({
+  items: z.array(miniappOutboundListItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  counts: outboundListCountsSchema.optional(),
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export const revisionSchema = z.strictObject({
   revision: z.number().int().nonnegative(),

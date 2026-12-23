@@ -35,6 +35,7 @@ import {
   loginResultSchema,
   sessionSchema,
   listSchema,
+  miniappOutboundListSchema,
   listQuerySchema,
   detailSchema,
   webOutboundDetailSchema,
@@ -64,6 +65,11 @@ import {
   sourceJournalQuerySchema,
 } from '@wms/contracts';
 
+export interface OperationResponseVariant {
+  channels: ReadonlyArray<'web' | 'pda' | 'miniapp'>;
+  response: z.ZodType;
+}
+
 export interface Operation {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
   path: string;
@@ -78,6 +84,7 @@ export interface Operation {
   responseMedia?: string | string[];
   successStatus?: number;
   safeEnvelope?: boolean;
+  responseVariants?: ReadonlyArray<OperationResponseVariant>;
 }
 import { dashboardOperations } from './features/workbench/openapi.ts';
 import { analysisOperations } from './features/analysis/openapi.ts';
@@ -222,6 +229,10 @@ export const operations: Operation[] = [
     query: listQuerySchema,
     response: listSchema,
     channel: 'any',
+    responseVariants: [
+      { channels: ['web', 'pda'], response: listSchema },
+      { channels: ['miniapp'], response: miniappOutboundListSchema },
+    ],
   },
   {
     method: 'post',
@@ -374,12 +385,23 @@ function parameters(operation: Operation): object[] {
   return result;
 }
 function operationDocument(operation: Operation): object {
-  const envelope = z.object({
-    code: z.literal('OK'),
-    message: z.string(),
-    data: operation.response,
-    ...(operation.safeEnvelope ? {} : { traceId: z.string() }),
-  });
+  const envelopeFor = (response: z.ZodType) =>
+    z.object({
+      code: z.literal('OK'),
+      message: z.string(),
+      data: response,
+      ...(operation.safeEnvelope ? {} : { traceId: z.string() }),
+    });
+  const variants = operation.responseVariants ?? [];
+  const variantEnvelopes = variants.map((variant) => envelopeFor(variant.response));
+  const successSchema =
+    variantEnvelopes.length === 0
+      ? z.toJSONSchema(envelopeFor(operation.response))
+      : variantEnvelopes.length === 1
+        ? z.toJSONSchema(variantEnvelopes[0]!)
+        : z.toJSONSchema(
+            z.union(variantEnvelopes as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]]),
+          );
   const error = z.toJSONSchema(
     z.object({
       code: z.string(),
@@ -406,6 +428,14 @@ function operationDocument(operation: Operation): object {
     'x-client-channel': operation.channel ?? 'public',
     parameters: parameters(operation),
     security: operation.channel ? [{ cookieAuth: [] }, { bearerAuth: [] }] : [],
+    ...(variants.length
+      ? {
+          'x-response-variants': variants.map((variant) => ({
+            channels: [...variant.channels],
+            schema: z.toJSONSchema(variant.response),
+          })),
+        }
+      : {}),
     ...(operation.rawBody
       ? {
           requestBody: {
@@ -435,7 +465,7 @@ function operationDocument(operation: Operation): object {
                 (media) => [media, { schema: { type: 'string', format: 'binary' } }],
               ),
             )
-          : { 'application/json': { schema: z.toJSONSchema(envelope) } },
+          : { 'application/json': { schema: successSchema } },
       },
       ...failures,
     },
@@ -444,8 +474,10 @@ function operationDocument(operation: Operation): object {
 export function openApiDocument(): object {
   const paths: OpenApiPaths = {};
   for (const operation of operations) {
-    paths[operation.path] ??= {};
-    paths[operation.path]![operation.method] = operationDocument(operation);
+    const bucket = (paths[operation.path] ??= {});
+    if (bucket[operation.method])
+      throw new Error(`Duplicate OpenAPI operation: ${operation.method.toUpperCase()} ${operation.path}`);
+    bucket[operation.method] = operationDocument(operation);
   }
   const shared = shareSchemas(paths);
   return {

@@ -8,8 +8,8 @@ import {
   inboundReceiptSchema,
   miniappCatalogLookupSchema,
   miniappMeSchema,
+  miniappOutboundBucketOptionsSchema,
   miniappWorkHistorySchema,
-  outboundBucketOptionsSchema,
   shipmentListSchema,
   stockBucketListSchema,
   workListSchema,
@@ -430,6 +430,9 @@ test('P13-WX G5 独立条码资料查询：必填货主、当前发布目录单�
     // 最小字段：不返回内部 UUID、来源组键、条目/版本/原始行、整本目录。
     assert.deepEqual(Object.keys(data).sort(), [
       'barcode',
+      'customFieldOrderByObject',
+      'customFields',
+      'customFieldsByObject',
       'found',
       'mappingStatus',
       'ownerCode',
@@ -549,7 +552,7 @@ test('P13-WX D3 全链：实际桶候选四组合/同重不同批级、work-list
         c.api.get(`/api/v1/outbound/${order.id}/bucket-options`),
         miniapp,
       ).expect(200);
-      return outboundBucketOptionsSchema.parse(response.body.data).lines;
+      return miniappOutboundBucketOptionsSchema.parse(response.body.data).lines;
     };
     const keyOf = (bucket: { batchId: string | null; grade: string | null; pieceWeightGrams: number }) =>
       `${bucket.batchId ?? '-'}|${bucket.grade ?? '-'}|${bucket.pieceWeightGrams}`;

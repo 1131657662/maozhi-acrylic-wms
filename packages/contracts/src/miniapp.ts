@@ -4,6 +4,17 @@ import { accountRoleSchema } from './identity.ts';
 import { lineMeasureModeSchema } from './line-measure.ts';
 import { ownerCodesSchema } from './owner-filter.ts';
 import { workEntryMethodSchema, workItemStatusSchema, workSourceSchema } from './work-list.ts';
+import {
+  miniappBatchOwnerFieldsByObjectSchema,
+  miniappDocMatchedHeaderFieldSchema,
+  miniappMatchedFieldSchema,
+  miniappOwnerFieldsByObjectSchema,
+  miniappProductBatchFieldsByObjectSchema,
+  miniappProductOrderSchema,
+  miniappRawFieldValuesSchema,
+  miniappSearchNoticeSchema,
+  miniappStockDisplaySchema,
+} from './miniapp-custom-fields.ts';
 
 /**
  * P13-WX（D1/D5/D6）：微信小程序只读投影。
@@ -102,6 +113,9 @@ export const miniappCatalogLookupSchema = z.strictObject({
   productModel: z.string().nullable(),
   productCode: z.string().nullable(),
   productExternalCode: z.string().nullable(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+  customFieldOrderByObject: miniappProductOrderSchema,
 });
 export type MiniappCatalogLookup = z.infer<typeof miniappCatalogLookupSchema>;
 
@@ -151,6 +165,10 @@ export const miniappStockAggregateRowSchema = z.strictObject({
   productModel: z.string().nullable(),
   packages: z.number().int().safe(),
   weightGrams: z.number().int().safe(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+  display: miniappStockDisplaySchema,
+  matchedFields: z.array(miniappMatchedFieldSchema),
 });
 export type MiniappStockAggregateRow = z.infer<typeof miniappStockAggregateRowSchema>;
 
@@ -170,6 +188,10 @@ export const miniappStockBucketRowSchema = z.strictObject({
   pieceWeightGrams: z.number().int().positive(),
   pieces: z.number().int().safe(),
   weightGrams: z.number().int().safe(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappBatchOwnerFieldsByObjectSchema,
+  display: miniappStockDisplaySchema,
+  matchedFields: z.array(miniappMatchedFieldSchema),
 });
 export type MiniappStockBucketRow = z.infer<typeof miniappStockBucketRowSchema>;
 
@@ -199,6 +221,7 @@ export const miniappStockSchema = z.strictObject({
   asOf: z.iso.datetime(),
   aggregate: miniappStockAggregateSchema,
   buckets: miniappStockBucketSchema,
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export type MiniappStock = z.infer<typeof miniappStockSchema>;
 
@@ -336,6 +359,7 @@ export const miniappStockSnapshotSchema = z.strictObject({
   aggregate: miniappStockSnapshotAggregateLayerSchema,
   buckets: miniappStockSnapshotBucketLayerSchema,
   labelMatch: miniappStockSnapshotLabelMatchSchema.nullable(),
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export type MiniappStockSnapshot = z.infer<typeof miniappStockSnapshotSchema>;
 export type MiniappStockSnapshotLabelMatch = z.infer<typeof miniappStockSnapshotLabelMatchSchema>;
@@ -423,6 +447,10 @@ export const miniappDocOutboundLineSchema = z.strictObject({
   remainingWeightGrams: z.number().int(),
   cancelledPackages: z.number().int(),
   cancelledWeightGrams: z.number().int(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappProductBatchFieldsByObjectSchema,
+  customFieldOrderByObject: miniappProductOrderSchema,
+  matchedFields: z.array(miniappMatchedFieldSchema),
 });
 export type MiniappDocOutboundLine = z.infer<typeof miniappDocOutboundLineSchema>;
 
@@ -446,6 +474,9 @@ export const miniappDocOutboundItemSchema = z.strictObject({
   scanWeightGrams: z.number().int().nullable(),
   actualPackages: z.number().int(),
   actualWeightGrams: z.number().int(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+  matchedHeaderFields: z.array(miniappDocMatchedHeaderFieldSchema),
   matchedLines: z.array(miniappDocOutboundLineSchema),
 });
 export type MiniappDocOutboundItem = z.infer<typeof miniappDocOutboundItemSchema>;
@@ -456,6 +487,7 @@ export const miniappDocsOutboundListSchema = z.strictObject({
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
   facets: miniappDocsFacetsSchema,
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export type MiniappDocsOutboundList = z.infer<typeof miniappDocsOutboundListSchema>;
 
@@ -471,6 +503,10 @@ export const miniappDocInboundLineSchema = z.strictObject({
   packageType: z.string().nullable(),
   packages: z.number().int(),
   weightGrams: z.number().int(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappProductBatchFieldsByObjectSchema,
+  customFieldOrderByObject: miniappProductOrderSchema,
+  matchedFields: z.array(miniappMatchedFieldSchema),
 });
 export type MiniappDocInboundLine = z.infer<typeof miniappDocInboundLineSchema>;
 
@@ -491,6 +527,9 @@ export const miniappDocInboundItemSchema = z.strictObject({
   lineCount: nonnegativeInteger,
   packages: z.number().int(),
   weightGrams: z.number().int(),
+  customFields: miniappRawFieldValuesSchema,
+  customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+  matchedHeaderFields: z.array(miniappDocMatchedHeaderFieldSchema),
   matchedLines: z.array(miniappDocInboundLineSchema),
 });
 export type MiniappDocInboundItem = z.infer<typeof miniappDocInboundItemSchema>;
@@ -501,5 +540,6 @@ export const miniappDocsInboundListSchema = z.strictObject({
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
   facets: miniappDocsFacetsSchema,
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export type MiniappDocsInboundList = z.infer<typeof miniappDocsInboundListSchema>;

@@ -2,10 +2,12 @@ import { Router } from 'express';
 import {
   customFieldListQuerySchema,
   customFieldPageSchema,
+  idSchema,
   miniappCatalogOwnersQuerySchema,
   miniappCatalogLookupQuerySchema,
   miniappCatalogLookupSchema,
   miniappDocsQuerySchema,
+  miniappFieldContextQuerySchema,
   miniappMeSchema,
   miniappStockQuerySchema,
   miniappStockSnapshotQuerySchema,
@@ -21,6 +23,13 @@ import { lookupCatalogBarcode } from '../catalog/query.ts';
 import { listCustomFields } from '../custom-fields/read.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { listPublishedCatalogOwners } from './catalog-owners.ts';
+import {
+  loadMiniappFieldPresentationContext,
+  ownerFieldsByObject,
+  productFieldsByObject,
+  readMiniappInboundDocFields,
+  readMiniappOutboundDocFields,
+} from './custom-field-projection.ts';
 import { listMiniappDocsInbound, listMiniappDocsOutbound } from './docs.ts';
 import { readMiniappStock, readMiniappStockSnapshot, readMiniappStockWarehouses } from './stock.ts';
 
@@ -152,11 +161,42 @@ export function miniappReadRouter(db: Database): Router {
           productModel: null,
           productCode: null,
           productExternalCode: null,
+          customFields: {},
+          customFieldsByObject: {},
+          customFieldOrderByObject: { product: [] },
         }),
       );
       return;
     }
     const entry = result.entry;
+    const mappingStatus = result.mappingStatus ?? entry.mappingStatus ?? (result.product ? 'mapped' : null);
+    const productId = result.product?.id ?? null;
+    const context = productId
+      ? await db.readSnapshot((tx) =>
+          loadMiniappFieldPresentationContext(tx, {
+            ownerCodes: [query.ownerCode],
+            productIds: [productId],
+          }),
+        )
+      : null;
+    const productRecord = productId ? context?.products.get(productId) : undefined;
+    const mappedSameOwner = Boolean(
+      result.product &&
+        productId &&
+        mappingStatus === 'mapped' &&
+        productRecord?.exists &&
+        productRecord.ownerCode === query.ownerCode,
+    );
+    let customFields: Record<string, string | number | boolean> = {};
+    let customFieldsByObject: { owner?: Record<string, string | number | boolean> } = {};
+    let customFieldOrderByObject: { product: string[] } = { product: [] };
+    if (mappedSameOwner && context && productId) {
+      const product = productFieldsByObject(context, query.ownerCode, productId);
+      customFields = product.values ?? {};
+      customFieldOrderByObject = { product: product.order };
+      const owner = ownerFieldsByObject(context, query.ownerCode);
+      if (owner) customFieldsByObject = { owner };
+    }
     ok(
       res,
       miniappCatalogLookupSchema.parse({
@@ -165,11 +205,14 @@ export function miniappReadRouter(db: Database): Router {
         ownerCode: query.ownerCode,
         sourceSpec: entry.sourceSpec ?? null,
         weightGrams: entry.weightGrams ?? null,
-        mappingStatus: result.mappingStatus ?? entry.mappingStatus ?? (result.product ? 'mapped' : null),
+        mappingStatus,
         productName: entry.productName ?? result.product?.name ?? null,
         productModel: entry.productModel ?? result.product?.model ?? null,
         productCode: entry.productCode ?? result.product?.code ?? null,
         productExternalCode: entry.productExternalCode ?? result.product?.externalCode ?? null,
+        customFields,
+        customFieldsByObject,
+        customFieldOrderByObject,
       }),
     );
   });
@@ -200,6 +243,14 @@ export function miniappReadRouter(db: Database): Router {
   router.get('/docs/inbound', ...miniappOnly, async (req, res) => {
     const query = miniappDocsQuerySchema.parse(req.query);
     ok(res, await listMiniappDocsInbound(db, query));
+  });
+  router.get('/docs/outbound/:id/fields', ...miniappOnly, async (req, res) => {
+    miniappFieldContextQuerySchema.parse(req.query);
+    ok(res, await readMiniappOutboundDocFields(db, idSchema.parse(req.params.id)));
+  });
+  router.get('/docs/inbound/:id/fields', ...miniappOnly, async (req, res) => {
+    miniappFieldContextQuerySchema.parse(req.query);
+    ok(res, await readMiniappInboundDocFields(db, idSchema.parse(req.params.id)));
   });
 
   // R3 §9.6：已发布目录的货主候选（只读，含无库存无出库的已发布目录货主）；仅 miniapp 会话。

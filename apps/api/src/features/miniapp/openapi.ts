@@ -8,7 +8,9 @@ import {
   miniappDocsInboundListSchema,
   miniappDocsOutboundListSchema,
   miniappDocsQuerySchema,
+  miniappInboundDocFieldsSchema,
   miniappMeSchema,
+  miniappOutboundDocFieldsSchema,
   miniappStockQuerySchema,
   miniappStockSchema,
   miniappStockSnapshotQuerySchema,
@@ -104,5 +106,19 @@ export const miniappReadOperations: Operation[] = [
     response: customFieldPageSchema,
     summary:
       '小程序只读自定义字段定义列表：仅 miniapp 会话可读，复用既有对象类型/数据类型/状态/标签或字段键筛选与分页；不放宽 /master*，不返回字段值或写/回填能力',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/docs/outbound/{id}/fields',
+    channel: 'miniapp',
+    response: miniappOutboundDocFieldsSchema,
+    summary: '小程序出库单据字段上下文（只读）：返回表头/明细及关联对象已按货主能力裁剪的字段值、顺序与本地搜索键',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/docs/inbound/{id}/fields',
+    channel: 'miniapp',
+    response: miniappInboundDocFieldsSchema,
+    summary: '小程序入库单据字段上下文（只读）：返回表头/明细及关联对象已按货主能力裁剪的字段值、顺序与本地搜索键',
   },
 ];

@@ -790,6 +790,10 @@ test('S2FS 单据列表批量读模型：关键词命中行与详情 lines 同�
         remainingWeightGrams: line.remainingWeightGrams,
         cancelledPackages: line.cancelledPackages,
         cancelledWeightGrams: line.cancelledWeightGrams,
+        customFields: {},
+        customFieldsByObject: {},
+        customFieldOrderByObject: { product: [] },
+        matchedFields: [],
       }));
       const matched = expected.filter((line) =>
         [line.productCode, line.productName, line.productModel, line.contractNo, line.batchNo, line.grade, line.packageType].some(

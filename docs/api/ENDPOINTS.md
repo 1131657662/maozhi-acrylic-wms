@@ -96,6 +96,8 @@
 | GET | /api/v1/miniapp/docs/outbound | miniapp | 小程序出库单只读列表（批量读模型）：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头摘要/数量/日期/状态/lineCount、关键词命中行 matchedLines 与 facets；不返回全部 lines（完整行走 /outbound/:id）；无计划日期字段，不返回 planDate |
 | GET | /api/v1/miniapp/docs/inbound | miniapp | 小程序入库单只读列表（批量读模型）：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头摘要/数量/日期/状态/lineCount、关键词命中行 matchedLines 与 facets；不返回全部 lines（完整行走 /inbound/:id）；不改旧 /inbound 前缀搜索语义 |
 | GET | /api/v1/miniapp/custom-fields | miniapp | 小程序只读自定义字段定义列表：仅 miniapp 会话可读，复用既有对象类型/数据类型/状态/标签或字段键筛选与分页；不放宽 /master*，不返回字段值或写/回填能力 |
+| GET | /api/v1/miniapp/docs/outbound/{id}/fields | miniapp | 小程序出库单据字段上下文（只读）：返回表头/明细及关联对象已按货主能力裁剪的字段值、顺序与本地搜索键 |
+| GET | /api/v1/miniapp/docs/inbound/{id}/fields | miniapp | 小程序入库单据字段上下文（只读）：返回表头/明细及关联对象已按货主能力裁剪的字段值、顺序与本地搜索键 |
 | POST | /api/v1/outbound/{id}/scan-reopen | web | 重新扫码：仅未发货的计划中单据 |
 | GET | /api/v1/outbound/{id}/prefill | web | 按商品汇总扫码并按计划行序分配；仅预填不扣库存 |
 | GET | /api/v1/outbound/{id}/scan-records.xlsx | web | 完整生成本单扫码清单；含合计，上限十万条 |

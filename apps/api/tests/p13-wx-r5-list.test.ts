@@ -169,7 +169,7 @@ test('P13-WX R5 列表契约：search/taskState/withFacets 加性 schema 与 Ope
   assert.deepEqual(faceted.counts, { all: 0, pending: 0, working: 0, confirmed: 0, other: 0 });
 
   const document = openApiDocument() as {
-    paths: Record<string, { get?: { parameters?: { in?: string; name?: string; schema?: { enum?: string[] } }[]; responses?: Record<string, { content?: Record<string, { schema?: unknown }> }> } }>;
+    paths: Record<string, { get?: { parameters?: { in?: string; name?: string; schema?: { enum?: string[] } }[]; responses?: Record<string, { content?: Record<string, { schema?: unknown }> }>; 'x-response-variants'?: { channels?: string[]; schema?: unknown }[] } }>;
     components: { schemas: Record<string, Record<string, any>> };
   };
   const operation = document.paths['/outbound']?.get;
@@ -188,9 +188,11 @@ test('P13-WX R5 列表契约：search/taskState/withFacets 加性 schema 与 Ope
   ]);
   assert.deepEqual(resolve(parameters.find((parameter) => parameter.name === 'withFacets')?.schema).enum, ['0', '1']);
 
-  const envelope = resolve(operation!.responses?.['200']?.content?.['application/json']?.schema);
-  const data = resolve(envelope?.properties?.data);
-  assert.ok(data?.properties?.items && data.properties.counts, '列表响应含 items 与可选 counts');
+  const responseSchema = resolve(operation!.responses?.['200']?.content?.['application/json']?.schema);
+  const branches = (responseSchema?.anyOf ?? [responseSchema]).map(resolve);
+  assert.equal(branches.length, 2, 'GET /outbound 200 统一信封 anyOf 两分支（web+pda/miniapp）');
+  const data = resolve(branches[0]?.properties?.data);
+  assert.ok(data?.properties?.items && data.properties.counts, 'legacy 列表响应含 items 与可选 counts');
   assert.ok(!(data.required ?? []).includes('counts'), 'counts 非必填（仅 withFacets=1）');
   const item = resolve(resolve(data.properties.items).items);
   assert.ok(item?.properties?.taskState && item.properties.sameVehicleCount, '条目含可选 taskState/sameVehicleCount');
@@ -200,6 +202,12 @@ test('P13-WX R5 列表契约：search/taskState/withFacets 加性 schema 与 Ope
   assert.deepEqual(Object.keys(counts.properties).sort(), ['all', 'confirmed', 'other', 'pending', 'working']);
   const taskStates = resolve(item.properties.taskState);
   assert.deepEqual(taskStates.enum, ['pending', 'working', 'confirmed', 'other']);
+  const miniappData = resolve(branches[1]?.properties?.data);
+  assert.ok(miniappData?.properties?.items && miniappData.properties.counts, 'miniapp 列表响应含 items 与可选 counts');
+  const variants = operation!['x-response-variants'] ?? [];
+  assert.equal(variants.length, 2);
+  assert.deepEqual(variants[0]?.channels, ['web', 'pda']);
+  assert.deepEqual(variants[1]?.channels, ['miniapp']);
 });
 
 // ---------------------------------------------------------------------------

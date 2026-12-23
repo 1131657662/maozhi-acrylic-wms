@@ -6,13 +6,19 @@ import { ok } from '../../middleware/http.ts';
 import { exportScanRecords } from './scan-export.ts';
 import { pdaScanProjection } from '../scan/projection.ts';
 import { exposePlans } from './exposure.ts';
+import { projectMiniappOutboundList } from './miniapp-list.ts';
 
 export function outboundController(db: Database) {
   return {
     list: async (req: Request, res: Response): Promise<void> => {
       const query = listQuerySchema.parse(req.query);
+      const session = sessionSchema.parse(res.locals.session);
+      if (session.channel === 'miniapp' && req.route?.path === '/outbound') {
+        ok(res, await projectMiniappOutboundList(db, await listOrders(db, query)));
+        return;
+      }
       const result =
-        sessionSchema.parse(res.locals.session).channel === 'pda'
+        session.channel === 'pda'
           ? await exposePlans(db, async (tx) => {
               const result = await listOrders(tx, query);
               return {

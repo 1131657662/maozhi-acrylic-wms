@@ -1,9 +1,19 @@
-import { outboundBucketOptionsSchema, normalizeLineGrade, type OutboundBucketOptions } from '@wms/contracts';
+import {
+  miniappOutboundBucketOptionsSchema,
+  outboundBucketOptionsSchema,
+  normalizeLineGrade,
+  type MiniappOutboundBucketOptions,
+  type OutboundBucketOptions,
+} from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { AppError } from '../../shared/errors.ts';
 import { getOrder } from '../outbound/repository.ts';
 import { outboundBucketLineMeta } from '../outbound/bucket-actuals.ts';
 import { getBuckets, type BucketBalance } from '../stock/balance.ts';
+import {
+  loadMiniappFieldPresentationContext,
+  projectBucketCandidateFields,
+} from '../miniapp/custom-field-projection.ts';
 
 /**
  * P13-WX D3：出库确认前的只读实桶候选（三端登录渠道均可读）。
@@ -12,13 +22,26 @@ import { getBuckets, type BucketBalance } from '../stock/balance.ts';
  * 行级 batchId/batchNo/grade 仍表达计划限制，buckets[] 全部为实际桶的来源与数量。
  * 不写任何表、不锁库存；确认时由 postOutboundBuckets 的 FOR UPDATE 复核为唯一权威。
  */
-export async function outboundBucketOptions(db: Database, id: string): Promise<OutboundBucketOptions> {
+export function outboundBucketOptions(db: Database, id: string): Promise<OutboundBucketOptions>;
+export function outboundBucketOptions(
+  db: Database,
+  id: string,
+  options: { miniapp: true },
+): Promise<MiniappOutboundBucketOptions>;
+export async function outboundBucketOptions(
+  db: Database,
+  id: string,
+  options: { miniapp?: boolean } = {},
+): Promise<OutboundBucketOptions | MiniappOutboundBucketOptions> {
   return db.readSnapshot(async (tx) => {
     const order = await getOrder(tx, id);
     const meta = await outboundBucketLineMeta(tx, id);
     const ownerCode = order.ownerCode;
     if (!ownerCode) throw new AppError('OWNER_MISSING', '出库单缺少货主，无法查询件重桶', 409);
     const lines = [];
+    const miniapp = options.miniapp === true;
+    const productIdByLine = new Map<string, string>();
+    const batchIds = new Set<string>();
     for (const line of order.lines) {
       const row = meta.get(line.id)!;
       const planBatchId = row.batchId ?? null;
@@ -32,6 +55,7 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
         pieces: number;
         weightGrams: number;
       }> = [];
+      if (miniapp) productIdByLine.set(line.id, row.productId);
       if (row.measureMode === 'piece_weight' && (row.ownerCode == null || row.ownerCode === ownerCode)) {
         const actual = await getBuckets(
           tx,
@@ -61,6 +85,9 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
           pieces: bucket.pieces,
           weightGrams: bucket.weightGrams,
         }));
+        if (miniapp) {
+          for (const bucket of filtered) if (bucket.batchId) batchIds.add(bucket.batchId);
+        }
       }
       lines.push({
         lineId: line.id,
@@ -71,6 +98,29 @@ export async function outboundBucketOptions(db: Database, id: string): Promise<O
         batchNo: line.batchNo ?? null,
         grade: planGrade,
         buckets,
+      });
+    }
+    if (miniapp) {
+      const context = await loadMiniappFieldPresentationContext(tx, {
+        ownerCodes: [ownerCode],
+        productIds: [...productIdByLine.values()],
+        batchIds: [...batchIds],
+      });
+      const projectedLines = lines.map((line) => ({
+        ...line,
+        buckets: line.buckets.map((bucket) => ({
+          ...bucket,
+          ...projectBucketCandidateFields(context, {
+            ownerCode,
+            productId: productIdByLine.get(line.lineId) ?? null,
+            batchId: bucket.batchId,
+          }),
+        })),
+      }));
+      return miniappOutboundBucketOptionsSchema.parse({
+        revision: order.revision,
+        digest: order.digest,
+        lines: projectedLines,
       });
     }
     return outboundBucketOptionsSchema.parse({ revision: order.revision, digest: order.digest, lines });
