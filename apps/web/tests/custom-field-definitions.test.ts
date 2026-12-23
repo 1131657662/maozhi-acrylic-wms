@@ -9,6 +9,7 @@ import {
   invalidateCustomFieldIndexStatus,
   readAllCustomFieldDefinitions,
 } from '../src/features/custom-fields/queries';
+import { customFieldPresentation, productCustomFieldFormState } from '../src/features/custom-fields/form-state';
 import { invalidateCustomFieldDefinitionQueries } from '../src/features/master-data/custom-fields/use-custom-fields';
 import { masterMutationInvalidation } from '../src/features/master-data/invalidation';
 
@@ -236,6 +237,7 @@ test('W1-A 定义 CRUD 失效：管理列表、跨对象 definitions、index-sta
       'customFieldValues/definitions',
       'customFieldValues/indexStatus',
       'ownerCapability',
+      'stock-display-plan',
       'masterData',
       'master-options',
       'master-global-search',
@@ -248,6 +250,8 @@ test('W1-A 定义 CRUD 失效：管理列表、跨对象 definitions、index-sta
     ['customFieldValues', 'indexStatus', 'product'],
     ['ownerCapability', 'effective', 'DEMO-SUPPLIER', ''],
     ['ownerCapability', 'overview', 'DEMO-SUPPLIER'],
+    ['stock-display-plan', 'DEMO-SUPPLIER'],
+    ['stock-display-plan', ''],
     ['masterData', 'products', {}],
     ['master-options', 'unit', []],
     ['master-global-search', '003'],
@@ -283,4 +287,60 @@ test('W1-A 回填重试失效：只刷新 index-status，不误失效 definition
   assert.equal(client.getQueryState(indexStatus)?.isInvalidated, true);
   assert.notEqual(client.getQueryState(definitions)?.isInvalidated, true);
   assert.notEqual(client.getQueryState(management)?.isInvalidated, true);
+});
+
+test('W1-A F-03 定义读取失败态：CustomFieldForm/LineFields/FormSection 不把失败当空定义静默', () => {
+  const active = fieldItem(1);
+  const inactive = { ...fieldItem(2), active: false };
+  // query 失败且无可用 provided（line/section 的查询失败；或调用方因失败传入空数组）→ error。
+  assert.deepEqual(customFieldPresentation({ isError: true }, undefined), { kind: 'error' });
+  assert.deepEqual(customFieldPresentation({ isError: true }, []), { kind: 'error' });
+  assert.deepEqual(customFieldPresentation({ isError: true, data: { items: [active] } }, undefined), { kind: 'error' });
+  // 调用方已有非空已过滤定义时优先使用，不被子 hook 的失败误伤（避免重复报错）。
+  assert.deepEqual(customFieldPresentation({ isError: true }, [active]), { kind: 'ready', definitions: [active] });
+  // 加载中/成功但无启用字段：保持原有空态（整块不出现），不显示错误。
+  assert.deepEqual(customFieldPresentation({ isError: false, isLoading: true }, undefined), { kind: 'empty' });
+  assert.deepEqual(customFieldPresentation({ isError: false, data: { items: [] } }, undefined), { kind: 'empty' });
+  assert.deepEqual(customFieldPresentation({ isError: false, data: { items: [inactive] } }, undefined), {
+    kind: 'empty',
+  });
+  // 成功：只保留启用定义并按 sortOrder 排序。
+  const order2 = { ...fieldItem(20), sortOrder: 20 };
+  const order1 = { ...fieldItem(10), sortOrder: 10 };
+  const ready = customFieldPresentation({ isError: false, data: { items: [inactive, order2, order1] } }, undefined);
+  assert.equal(ready.kind, 'ready');
+  assert.deepEqual(
+    ready.kind === 'ready' ? ready.definitions.map((item) => item.id) : [],
+    [order1.id, order2.id],
+  );
+});
+
+test('W1-A F-03 商品编辑抽屉：definitions(status=all) 失败时返回 error，成功才按货主可见/必填过滤', () => {
+  const active = fieldItem(1);
+  const hidden = { ...fieldItem(2), fieldKey: 'w1_hidden' };
+  const inactive = { ...fieldItem(3), active: false };
+  // 商品编辑只读 status=all 的定义；该查询失败时不能被“过滤后为空”掩盖。
+  assert.deepEqual(productCustomFieldFormState({ isError: true }, []), { kind: 'error' });
+  assert.deepEqual(productCustomFieldFormState({ isError: true, data: { items: [active] } }, []), { kind: 'error' });
+  // 成功：只保留 active 且该货主可见的字段，required = 全局必填 || 货主必填。
+  const ready = productCustomFieldFormState(
+    { isError: false, data: { items: [inactive, hidden, active] } },
+    [
+      { fieldKey: 'cf:w1_hidden', visible: false, required: false },
+      { fieldKey: `cf:${active.fieldKey}`, visible: true, required: true },
+    ],
+  );
+  assert.equal(ready.kind, 'ready');
+  if (ready.kind === 'ready') {
+    assert.deepEqual(ready.definitions.map((item) => item.id), [active.id]);
+    assert.equal(ready.definitions[0]?.required, true);
+  }
+  // 成功但被货主全部隐藏/或加载中：空态保持（不显示失败文案）。
+  assert.deepEqual(
+    productCustomFieldFormState({ isError: false, data: { items: [hidden] } }, [
+      { fieldKey: 'cf:w1_hidden', visible: false, required: false },
+    ]),
+    { kind: 'empty' },
+  );
+  assert.deepEqual(productCustomFieldFormState({ isError: false, isLoading: true }, []), { kind: 'empty' });
 });

@@ -14,6 +14,7 @@ export const masterInvalidationKeys = {
   customFieldDefs: ['customFieldDefs'] as const,
   customFieldDefinitions: ['customFieldValues', 'definitions'] as const,
   customFieldIndexStatus: ['customFieldValues', 'indexStatus'] as const,
+  stockDisplayPlan: ['stock-display-plan'] as const,
   summary: ['master-summary'] as const,
   search: ['master-global-search'] as const,
   options: ['master-options'] as const,
@@ -37,6 +38,7 @@ export type MasterMutationKind =
  * - 导入确认 → 资料列表 + 汇总 + 批次 + 车辆 + 跨资料搜索 + 字典选项（usage 计数会变化）
  * - 作业设置保存 → 作业设置有效配置（product 表单 / 选择器重新取数）
  * - 字段定义增改/启停（W1-A）→ 管理列表 + 跨对象 definitions + index-status + owner effective + 商品/搜索相关查询
+ *   + 库存显示方案（字段目录/标签缓存 `['stock-display-plan', ownerCode]`，F-04）
  * - 回填重试 → index-status（见 features/custom-fields/queries.ts）
  */
 export function masterMutationInvalidation(kind: MasterMutationKind): readonly (readonly string[])[] {
@@ -60,6 +62,7 @@ export function masterMutationInvalidation(kind: MasterMutationKind): readonly (
         k.customFieldDefinitions,
         k.customFieldIndexStatus,
         k.ownerCapability,
+        k.stockDisplayPlan,
         k.masterData,
         k.options,
         k.search,
