@@ -1066,3 +1066,63 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 - **§3 长度**：thumb ≤40% track、≥32px（tiny track 服从 cap）、长度变化按 `1-e^(-14dt)` 缓动、滚动只移动；**§4 宽表 sticky**：页面或 Modal/Drawer 最近纵向滚动区内横向条 sticky 底部 2px（视觉轨道），stuck 时实色浅灰 token thumb + 2px surface ring，hover/drag 恢复正常；Modal/Drawer 下定位其 body 滚动区，不压 footer；背景条在 Modal/Drawer 打开时隐藏且不拦截点击。
 - **§8 平台/无障碍**：forced-colors active 恢复原生条并隐藏 overlay；reduced-motion 无过渡/立即显隐/分页跳转；触屏不触发 hover 显示、可拖动、无 hover 卡片；覆盖清单与清让/焦点策略见 `UI_CONSISTENCY_ACCEPTANCE.md` 增量节；**不做 §5/§6/§7**（搜索标记/章节刻度/分组气泡）。
 - **验证落点**：L0 `npm run check:preflight`、`npm run build`、新增/更新 Web 单测（20/20）、新增 headed `scrollbar-overlay.spec.ts`（11 用例全部通过：最终代码同轮 2–11；首例仅修正测试临时测量样式后复跑通过，1440×960/1280×800/1280×520）及受影响定向 `hover-tooltip`(6/6)、`sidebar-ia`(8/8)、`period-close`(5/5)、`workbench-density`(6/6)、`b6b-resizable-columns`(4/4)、`list-status-layout`(4/4) 通过；证据 `.local/scrollbar-overlay/` 不进 Git；未跑完整 test/E2E/L3，未合并/推送/预览重建；残余边界（Firefox、2560/125%、真实触屏、稀有容器 DOM harness）见验收增量节。
+
+## 浮层审查整改批（OVR）交互规范补充（2026-12-23，用户确认；只追加，不改前文历史）
+
+> 依据 `kubai-overlays` 只读审查交接（`.local/overlay-rectification/AUDIT-SOURCE.md`）与用户 2026-12-23 确认：核心 P0-1…P0-9、A1–A5、A18；后段 A19–A28、A7/A11/A13/A15/A16（核心通过并复验后启动，首次最终 L3 前冻结）；A6/A8–A10/A12/A14/A29 与默认保持项不变。本节只约定浮层**行为/类型/可访问性/确认层级**；视觉 token、颜色、字体、动画、布局体系沿用既有 `VISUAL_SPEC`/`WEB_UX_SPEC`/KSR 决定。决策见 `DECISION_LOG` OVR-0…OVR-12，逐项归属/验收见 `.local/overlay-rectification/OVERLAY-SCOPE.md` 与 `UI_CONSISTENCY_ACCEPTANCE.md` OVR 增量节。
+
+### 1. 浮层选型与确认层级（OVR-2）
+
+- **Tooltip**：只承载纯只读文本或禁用原因；**不得**内含可点击链接、按钮、`Select`/`Input` 等交互件。含输入/选择的打印面板改用可交互 `Popover` 或把入口移出；Tooltip 仅 hover/focus 打开，交互面板仅点击/键盘打开。
+- **Popover**：承载带操作的面板（配置入口、链接、筛选项）；点击/键盘开合，Esc 关闭并回焦，不因 hover 自动开合导致误触。
+- **Popconfirm**：锚定在触发器的单行/局部轻确认，适用于可逆启停、单条本机视图删除、清空已选、撤回单条计数等；确认按钮用动作词（删除/清空/撤回/停用/启用/覆盖），取消不改数据。
+- **Dialog（`Modal`）**：大影响或不可逆确认（确认入库、新建/作废盘点、作废循环盘点、异常包作废等）或需完整说明/原因的短确认；确认按钮点名动作，取消/Esc 不提交；不得把大影响动作降级成锚定 Popconfirm。
+- **Drawer**：多字段表单、配置、需并读上下文的核验/详情/大内容；仅批准项 A7/A11/A13/A15/A16 将大内容 Modal 改为 Drawer；其余短表单 Drawer 保持（默认保持项）。
+- **命令式确认**：只使用 `App.useApp().modal` 或既有 `useLockedConfirm` 等上下文实例，不用静态 `Modal.confirm`（P0-8）。
+- **确认量**：不弱化既有二次确认、提交锁、幂等/写链时机；纯筛选不弹确认；可逆单行启停保留轻确认（不改成无确认）。
+
+### 2. 视图保存 / 重命名 / 删除统一规则（OVR-3；P0-2/P0-9/A28）
+
+`list-view-toolbar`、`document-view-menu`、`report-view-menu` 三处共用 O2 在 `components` 的同一规则/helper：
+
+| 动作 | 规则 |
+|---|---|
+| 保存名称校验 | `trim` 后为空或等于保留名「全部」→ 拒绝并字段提示，不写入。 |
+| 保存，名称 == 当前视图 | 原地更新当前视图，不弹覆盖确认（保留“保存当前视图=更新”）。 |
+| 保存，名称命中另一已有视图 | 先明确覆盖确认，文案点名目标视图（「已存在名为「X」的视图，是否覆盖？」），确认按钮「覆盖」；取消 = 不写入、目标视图数据不动，底层输入弹窗保持打开且保留已输入名称供改名。 |
+| 重命名 | 空/「全部」/重名一律拒绝并提示；**不提供覆盖**；重命名仍为 Dialog。 |
+| 删除单条本机保存视图 | Modal → Popconfirm，确认按钮动作词「删除」；取消不变；默认指向清理/回落「全部」等既有逻辑不变。 |
+| 默认/切换 | 设/取消默认、删除默认回落、同名覆盖默认视图不取消默认、保存/默认 key 与 schema 均不改。 |
+
+### 3. 打印面板与打印触发（OVR-4；P0-1/P0-9）
+
+- 打印 Tooltip 内**无 `<Link>`/可点击节点**；「前往打印配置」位于可交互 Popover 或移出 Tooltip，必须是真实可聚焦/可点击入口；**无模板/禁用时也能打开该入口**（仅禁止执行打印，不阻断进入配置）。
+- 含 Select/Input 的打印面板只由点击/键盘（Enter/Space/Arrow 等既有模式）打开，hover/focus 不自动弹出。
+- `print/print-panel.tsx` 与 `billing/billing-print-panel.tsx` 两套打印触发收敛同一规则/共享 helper：打开条件一致、键盘一致、禁用/无模板提示一致；不改打印契约、输出、模板执行与权限。
+
+### 4. 草稿与关闭防丢输入（OVR-5；P0-3/P0-5/P0-6）
+
+- **长表单/多字段配置**（如计费 container/invoice-correct、出库 p5-1 plan-change、库存 bucket-switch create/retry、对账单 correction/generate、库存查询方案设置等）：优先接既有 `useFormDraft` / `useBillingDirtyClose` 或等价脏关闭确认；恢复草稿后仍视为脏，离开仍需确认（§10.5 既有规则）。
+- **短表单/单字段确认**（原因、日期、重置密码、新建账号、费用调价/转期等）：不要求持久化草稿；仅当用户已输入未保存内容时，Esc/X/取消/遮罩关闭前做脏检查确认（确认按钮用放弃动作，如「放弃修改/放弃并关闭」；取消留在表单、输入保留）；空表单直接关；**密码永不写草稿/本地存储**。
+- **纯筛选/只读筛选面板**（如 `cycle-count/advanced-filters.tsx`）：不弹确认、不存草稿；关闭丢弃未应用的筛选编辑属预期，只有显式清空才重置；不视为业务数据丢失。
+- **高危清空/撤回/切换**（P0-3）：清空全部件重须确认或 Undo；`assigned` 撤回与同文件既有确认对齐；异常包切换货主/商品将清空已填字段前须确认；取消保留原值/原选择/已填字段，确认后才执行原清空/切换行为。
+- **P0-5 继续编辑**：循环盘点新建抽屉选择「继续编辑」后保持/恢复打开、草稿不丢；选放弃才关闭；提交成功正常关闭。
+- 提交中/锁定行为保持既有规则（不可关闭、防重复提交），脏确认不得绕过锁定。
+
+### 5. Tooltip 可访问性与共享包装（OVR-6；P0-7）
+
+- O2 提供唯一共享可聚焦 Tooltip 包装并升级 `HintIconButton`；O1/O3/O4 只复用，不重复造 wrapper（导出名/API 以 O2 交付为准）。
+- disabled Button、无 tabIndex 的非交互 span 外层必须可 Tab 聚焦；非交互外层提供 `tabIndex=0` 与可读 `aria-label`；不冒充具有激活行为的 `role=button`。
+- Tooltip 触发包含 hover+focus（按场景），focus 时可见；有提示语义处关联 `aria-describedby`（或等效可访问描述关联）；Esc 可关；触屏点按/聚焦可达；纯文本/装饰性 Tooltip 不机械改、不破坏布局。
+- 域内点名点位：O1 `print/print-config/report-export`；O3 `outbound/p5-1/line-balance-table`、`outbound/plan-fields`；O4 `catalog/groups-section` 等及各自域内排查；见 `OVERLAY-SCOPE.md` §4.5。
+
+### 6. 类型修正与后段（OVR-8）
+
+- 核心 A1–A4 Drawer→Dialog（短确认）；A5 inbound 确认入库 Popconfirm→Dialog；A18 库存只读统计口径 Popover→Tooltip。
+- 后段 A19–A28（单行/单条可逆或局部确认改为锚定 Popconfirm 或行内 Popconfirm）与 A7/A11/A13/A15/A16（大内容 Modal→Drawer）；归属与逐项验收见矩阵；A6/A8–A10/A12/A14/A29 及默认保持项不改。
+- 类型转换只改容器语义/确认层级，不重画视觉、不改字段/校验/提交行为/写链；确认按钮命名动作；Dialog 的 Esc/遮罩/焦点行为与现有 Modal 一致。
+
+### 7. 验证与证据
+
+- 实现域只跑 `check:preflight`、`build`、本域/相关 Web 单测、受影响定向 E2E（`workers=1`、`retries=0`；不跑完整 test/E2E/L3）；证据 `.local/overlay-rectification/<domain>/`；1440×960 截图与关键浮层代表性 1280×800 存 `.local/evidence/overlay-rectification/`（不进 Git）。
+- O5 独立验证按 `UI_CONSISTENCY_ACCEPTANCE.md` OVR 矩阵真实浏览器复核（键盘/触屏/脏关闭/确认取消/入口可达/DOM 语义）；O6 评审 + 设计/可访问性审计；最终只在**同一最终候选 SHA**跑完整 test + 完整 E2E（主/目录分别、最多 2 次、失败完整冻结后新 SHA 重跑），规则见 `DECISION_LOG` OVR-11；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
