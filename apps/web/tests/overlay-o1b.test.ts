@@ -18,7 +18,13 @@ test('A19: three reversible billing row toggles use inline Popconfirm with actio
     assert.ok(source.includes(disableDesc) && source.includes(enableDesc), `${file}: existing confirm copy preserved`);
     assert.match(source, /okText=\{row\.enabled \? [\w.]+ : [\w.]+\}/, file);
     assert.match(source, /cancelText=\{t\.common\.cancel\}/, file);
-    assert.ok(source.includes(`onConfirm={() => ${confirmCall}}`), `${file}: write chain preserved`);
+    assert.ok(source.includes(`return ${confirmCall};`), `${file}: write chain preserved`);
+    assert.match(source, /onConfirm=\{\(\) => \{\s*returnToggleFocus\(\);\s*return (?:toggle|toggleAgreement)\(row\);/);
+    assert.match(source, /onOpenChange=\{\(next\) => \{\s*if \(!next\) returnToggleFocus\(\);\s*\}\}/);
+    assert.match(source, /import \{[^}]*\buseRef\b[^}]*\} from 'react';/);
+    assert.match(source, /const toggleTrigger = useRef<HTMLElement \| null>\(null\);/);
+    assert.match(source, /const returnToggleFocus = \(\) => \{\s*requestAnimationFrame\(\(\) => \{\s*const node = toggleTrigger\.current;\s*if \(node\?\.isConnected\) node\.focus\(\{ preventScroll: true \}\);/);
+    assert.match(source, /onClick=\{\(event\) => \{\s*toggleTrigger\.current = event\.currentTarget;/);
     assert.match(source, /loading=\{togglingId === row\.id\}/, file);
   }
 });

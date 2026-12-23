@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Select, Table, Tag } from 'antd';
 import { HintTooltip } from '../../components/HintTooltip';
@@ -228,6 +228,13 @@ export function SettingsPrices({
   const invalidate = useInvalidateBilling();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const toggleTrigger = useRef<HTMLElement | null>(null);
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = toggleTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
   const feeTypes = kind === 'handling' ? HANDLING_TYPES : CONTAINER_TYPES;
   const rows = settings.priceVersions.filter((row) => (feeTypes as readonly string[]).includes(row.feeType));
 
@@ -330,9 +337,22 @@ export function SettingsPrices({
                   description={row.enabled ? copy.disableConfirm : copy.enableConfirm}
                   okText={row.enabled ? copy.disable : copy.enable}
                   cancelText={t.common.cancel}
-                  onConfirm={() => toggle(row)}
+                  onConfirm={() => {
+                    returnToggleFocus();
+                    return toggle(row);
+                  }}
+                  onOpenChange={(next) => {
+                    if (!next) returnToggleFocus();
+                  }}
                 >
-                  <Button type="link" size="small" loading={togglingId === row.id}>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={togglingId === row.id}
+                    onClick={(event) => {
+                      toggleTrigger.current = event.currentTarget;
+                    }}
+                  >
                     {row.enabled ? copy.disable : copy.enable}
                   </Button>
                 </Popconfirm>

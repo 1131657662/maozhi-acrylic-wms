@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Popconfirm, Radio, Select, Table, Tag } from 'antd';
 import { HintTooltip } from '../../components/HintTooltip';
@@ -235,6 +235,13 @@ export function SettingsWarehouse({
   const [localError, setLocalError] = useState<string | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const toggleTrigger = useRef<HTMLElement | null>(null);
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = toggleTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
 
   const ruleFor = (warehouse: string, targetMonth: string) =>
     settings.warehouseMonthRules.find(
@@ -532,9 +539,22 @@ export function SettingsWarehouse({
                     description={agreementCopy.overlapHint}
                     okText={row.enabled ? agreementCopy.disable : agreementCopy.enable}
                     cancelText={t.common.cancel}
-                    onConfirm={() => toggleAgreement(row)}
+                    onConfirm={() => {
+                      returnToggleFocus();
+                      return toggleAgreement(row);
+                    }}
+                    onOpenChange={(next) => {
+                      if (!next) returnToggleFocus();
+                    }}
                   >
-                    <Button type="link" size="small" loading={togglingId === row.id}>
+                    <Button
+                      type="link"
+                      size="small"
+                      loading={togglingId === row.id}
+                      onClick={(event) => {
+                        toggleTrigger.current = event.currentTarget;
+                      }}
+                    >
                       {row.enabled ? agreementCopy.disable : agreementCopy.enable}
                     </Button>
                   </Popconfirm>
