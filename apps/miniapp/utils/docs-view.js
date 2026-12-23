@@ -746,13 +746,16 @@ function presentInboundDocDetail(receipt) {
 }
 
 /** 单内行搜索：所有词（忽略大小写/空白）均在原行资料内即命中；保持原行顺序。 */
-function filterDocLines(lines, query) {
+function filterDocLines(lines, query, options) {
   const list = Array.isArray(lines) ? lines : [];
   const words = queryTerms(query).map((word) => normalizeKey(word)).filter(Boolean);
   if (!words.length) return list.slice();
+  const customMatcher =
+    options && typeof options.customMatcher === 'function' ? options.customMatcher : null;
   return list.filter((line) => {
     const haystack = normalizeKey(line && line.searchText);
-    return words.every((word) => haystack.includes(word));
+    if (words.every((word) => haystack.includes(word))) return true;
+    return customMatcher ? Boolean(customMatcher(line, trimText(query))) : false;
   });
 }
 
@@ -760,12 +763,12 @@ function filterDocLines(lines, query) {
  * 生成单内行视图：搜索时只留命中行并默认展开；无搜索词时按 expandedKeys 展开。
  * collapsedKeys 用于在搜索态手动收起某一行；清空搜索后恢复原展开集合。
  */
-function buildDocLineView(baseLines, query, expandedKeys, collapsedKeys) {
+function buildDocLineView(baseLines, query, expandedKeys, collapsedKeys, options) {
   const list = Array.isArray(baseLines) ? baseLines : [];
   const q = trimText(query);
   const expandedMap = expandedKeys && typeof expandedKeys === 'object' ? expandedKeys : {};
   const collapsedMap = collapsedKeys && typeof collapsedKeys === 'object' ? collapsedKeys : {};
-  const visible = filterDocLines(list, q).map((line) => {
+  const visible = filterDocLines(list, q, options).map((line) => {
     const key = line.key || line.id || `line-${line.lineNo}`;
     const collapsed = Boolean(collapsedMap[key]);
     const expanded = collapsed ? false : q ? true : Boolean(expandedMap[key]);

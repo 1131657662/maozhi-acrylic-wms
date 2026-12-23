@@ -13,6 +13,7 @@ const {
   buildCustomFieldRows,
   buildOrderedFieldRows,
   rawFieldKeysFromViewFields,
+  normalizeMatchedFieldRows,
 } = require('./custom-display');
 
 const STOCK_VIEW = {
@@ -119,6 +120,18 @@ function attachStockRows(target, fieldRows, options) {
   if (opts.batch === true && fieldRows.batchFieldRows.length) {
     target.batchFieldRows = fieldRows.batchFieldRows;
   }
+  return target;
+}
+
+function attachStockMatchedRows(target, rows) {
+  if (!target || typeof target !== 'object') return target;
+  const list = Array.isArray(rows) ? rows : [];
+  const matched = [];
+  list.forEach((row) => {
+    if (row && Array.isArray(row.matchedFields)) matched.push(...row.matchedFields);
+  });
+  const matchedFieldRows = normalizeMatchedFieldRows(matched);
+  if (matchedFieldRows.length) target.matchedFieldRows = matchedFieldRows;
   return target;
 }
 
@@ -556,7 +569,8 @@ function groupDisplay(group, index, warehouseOptions, definitions) {
   };
   const rows = (group.aggregateRows || []).concat(group.bucketRows || []);
   const fieldRows = stockFieldRowsFor(rows, definitions);
-  return attachStockRows(display, fieldRows, { owner: true, product: true });
+  attachStockRows(display, fieldRows, { owner: true, product: true });
+  return attachStockMatchedRows(display, rows);
 }
 
 /**
@@ -791,6 +805,7 @@ function buildDetail(group, filter, options) {
           stockRowFieldAccumulator(rows).batchValues,
         );
         if (batchFieldRows.length) batchView.batchFieldRows = batchFieldRows;
+        attachStockMatchedRows(batchView, rows);
         return batchView;
       });
       const whSum = sumRows(allRows);
@@ -889,6 +904,7 @@ function buildDetail(group, filter, options) {
     stockFieldRowsFor(aggregateRows.concat(bucketRows), definitions),
     { owner: true, product: true },
   );
+  attachStockMatchedRows(detail, aggregateRows.concat(bucketRows));
   return detail;
 }
 
@@ -997,10 +1013,12 @@ function buildLabelResult(input) {
         pieces: hit.pieces,
         weightGrams: hit.weightGrams,
       };
-      return attachStockRows(hitView, stockFieldRowsFor(hitRows.get(key) || [], definitions), {
+      attachStockRows(hitView, stockFieldRowsFor(hitRows.get(key) || [], definitions), {
         owner: true,
         product: true,
       });
+      attachStockMatchedRows(hitView, hitRows.get(key) || []);
+      return hitView;
     })
     .sort((left, right) => {
       const owner = left.ownerName.localeCompare(right.ownerName, 'zh-Hans-CN');
@@ -1031,7 +1049,7 @@ function buildLabelResult(input) {
     });
     warehouseUnknown.forEach((value, warehouseKey) => {
       if (value.pieces <= 0) return;
-      unresolved.push(attachStockRows({
+      const unresolvedView = attachStockRows({
         key: `unknown-b-${index}-${warehouseKey}`,
         index,
         kind: 'bucket',
@@ -1039,7 +1057,9 @@ function buildLabelResult(input) {
         productName: group.productName,
         subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `资料不足 ${value.pieces} 件 / ${formatTonnesText(value.weightGrams)}`,
-      }, groupFieldRows, { owner: true, product: true }));
+      }, groupFieldRows, { owner: true, product: true });
+      attachStockMatchedRows(unresolvedView, group.bucketRows || []);
+      unresolved.push(unresolvedView);
     });
     const warehouseAggregate = new Map();
     (group.aggregateRows || []).forEach((row) => {
@@ -1056,7 +1076,7 @@ function buildLabelResult(input) {
     });
     warehouseAggregate.forEach((value, warehouseKey) => {
       if (value.packages <= 0) return;
-      unresolved.push(attachStockRows({
+      const unresolvedView = attachStockRows({
         key: `unknown-a-${index}-${warehouseKey}`,
         index,
         kind: 'aggregate',
@@ -1064,7 +1084,9 @@ function buildLabelResult(input) {
         productName: group.productName,
         subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `按包/吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
-      }, groupFieldRows, { owner: true, product: true }));
+      }, groupFieldRows, { owner: true, product: true });
+      attachStockMatchedRows(unresolvedView, group.aggregateRows || []);
+      unresolved.push(unresolvedView);
     });
   });
 

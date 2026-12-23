@@ -35,11 +35,25 @@ function normalizeFieldContext(data, kind, documentId) {
       order && Array.isArray(order.product)
         ? order.product.filter((key) => typeof key === 'string')
         : [];
+    const rawSearchKeys =
+      rawLine.customFieldSearchKeysByObject &&
+      typeof rawLine.customFieldSearchKeysByObject === 'object' &&
+      !Array.isArray(rawLine.customFieldSearchKeysByObject)
+        ? rawLine.customFieldSearchKeysByObject
+        : {};
+    const ownType = kind === FIELD_CONTEXT_KINDS.INBOUND ? 'inbound_line' : 'outbound_line';
+    const stringKeys = (value) =>
+      Array.isArray(value) ? value.filter((key) => typeof key === 'string' && key.trim() !== '') : [];
     linesById.set(lineId, {
       customFields: plainObject(rawLine.customFields),
       productValues: plainObject(byObject.product),
       batchValues: plainObject(byObject.batch),
       productOrder,
+      searchKeys: {
+        line: stringKeys(rawSearchKeys[ownType]),
+        product: stringKeys(rawSearchKeys.product),
+        batch: stringKeys(rawSearchKeys.batch),
+      },
     });
   }
   return {

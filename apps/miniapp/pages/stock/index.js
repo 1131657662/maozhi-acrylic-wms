@@ -9,7 +9,10 @@ const stockSnapshot = require('../../utils/stock-snapshot');
 const stockView = require('../../utils/stock-view');
 const stockDisplay = require('../../utils/stock-display');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
-const { hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  hasAnyCustomFieldValue,
+  normalizeSearchNotice,
+} = require('../../utils/custom-display');
 const {
   initialCatalogState,
   ensureCatalogInternals,
@@ -98,6 +101,7 @@ Page(
           snapshotBlockedKind: '',
           snapshotBlockedTitle: '',
           snapshotBlockedText: '',
+          searchNotice: '',
           clearableEmpty: false,
 
           // 商品库存明细（页内，独立窄查询快照）
@@ -691,6 +695,7 @@ Page(
           snapshotBlockedKind: '',
           snapshotBlockedTitle: '',
           snapshotBlockedText: '',
+          searchNotice: '',
         };
       },
 
@@ -954,6 +959,7 @@ Page(
         try {
           const result = await this.requestSnapshot(this.snapshotParams(), 'stock-snapshot');
           if (!this.gate.isCurrent(ticket)) return;
+          const searchNotice = normalizeSearchNotice(result && result.searchNotice);
           const checked = stockSnapshot.validateSnapshot(result);
           const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
           const labelRequested = stockView.filterActive(filter) && !stockView.filterInvalid(filter);
@@ -966,7 +972,7 @@ Page(
           // 先合并仓库候选（含同名不同 code 的显示标签），再投影列表 scope/汇总仓库数。
           this.mergeWarehouseNames(snapshot.aggregate.items, snapshot.buckets.items);
           const patch = this.buildListPatch(snapshot);
-          this.setData(patch);
+          this.setData(Object.assign({}, patch, { searchNotice }));
           this.applyOwnerOptions(snapshot.aggregate.items.concat(snapshot.buckets.items));
           if (labelRequested) {
             if (checked.labelProblem) {
@@ -1383,6 +1389,7 @@ Page(
         try {
           const result = await this.requestSnapshot(this.snapshotParams(), 'stock-label');
           if (seq !== this._labelSeq || !this.gate.isCurrent(ticket)) return;
+          const searchNotice = normalizeSearchNotice(result && result.searchNotice);
           const checked = stockSnapshot.validateSnapshot(result);
           if (!checked.ok) {
             this.applyLabelBlocked(checked);
@@ -1399,6 +1406,7 @@ Page(
           this._labelResultKey = this.labelKey();
           this.setData(
             Object.assign({}, patch, {
+              searchNotice,
               labelResult,
               labelError: '',
               labelLoading: false,

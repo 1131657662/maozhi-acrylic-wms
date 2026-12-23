@@ -17,6 +17,7 @@ const {
   hasAnyCustomFieldValue,
 } = require('../../utils/custom-display');
 const { loadDocumentFieldContext } = require('../../utils/field-context');
+const { matchesBucketCandidateLocalSearch } = require('../../utils/local-search');
 const workClient = require('../../utils/work-client');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
@@ -125,6 +126,7 @@ Page({
     this._expanded = {};
     this._expandedInitialized = false;
     this._bucketFieldDefs = {};
+    this._bucketSearchIndex = new Map();
     this.setData(
       Object.assign(
         { orderId, lineId, replaceItemId, replaceSessionId, replaceMode: Boolean(replaceItemId) },
@@ -188,7 +190,11 @@ Page({
   refreshGroups() {
     const keyword = String(this.data.searchKeyword || '');
     const searching = Boolean(keyword.trim());
-    const filtered = bucketView.filterGroups(this._allGroups || [], keyword);
+    const filtered = bucketView.filterGroups(
+      this._allGroups || [],
+      keyword,
+      (group, row) => this.matchesBucketLocalSearch(row, keyword),
+    );
     const groups = filtered.map((group) => {
       const expanded = searching ? this._expanded[group.key] !== false : this._expanded[group.key] === true;
       return Object.assign({}, group, { expanded });
@@ -411,6 +417,7 @@ Page({
         this.data.replaceMode ? this.data.replaceItemId : '',
       );
       this._bucketLine = bucketLine;
+      this.buildBucketSearchIndex(bucketLine);
       this._allGroups = bucketView.groupBuckets(bucketLine, this._bucketFieldDefs || {});
       this.initExpanded();
       let emptyText = '';
@@ -475,6 +482,7 @@ Page({
       this.data.replaceMode ? this.data.replaceItemId : '',
     );
     this._bucketLine = bucketLine;
+    this.buildBucketSearchIndex(bucketLine);
     this._allGroups = bucketView.groupBuckets(bucketLine, this._bucketFieldDefs || {});
     this.initExpanded();
     invalidateFieldLoads(this);
@@ -508,6 +516,7 @@ Page({
     if (need.owner) types.push('owner');
     if (!types.length) {
       this._bucketFieldDefs = {};
+      this.buildBucketSearchIndex(bucketLine);
       return;
     }
     const token = beginFieldLoad(this, 'bucket');
@@ -515,9 +524,28 @@ Page({
       if (!isFieldLoadCurrent(this, token, 'bucket')) return;
       this._bucketFieldDefs = defs || {};
       if (!this._bucketLine) return;
+      this.buildBucketSearchIndex(this._bucketLine);
       this._allGroups = bucketView.groupBuckets(this._bucketLine, this._bucketFieldDefs);
       this.refreshGroups();
     });
+  },
+
+  buildBucketSearchIndex(bucketLine) {
+    const index = new Map();
+    const buckets = bucketLine && Array.isArray(bucketLine.buckets) ? bucketLine.buckets : [];
+    buckets.forEach((bucket) => {
+      if (!bucket || bucket.key === undefined || bucket.key === null) return;
+      index.set(String(bucket.key), bucket);
+    });
+    this._bucketSearchIndex = index;
+  },
+
+  matchesBucketLocalSearch(row, keyword) {
+    if (!this._bucketSearchIndex || !this._bucketSearchIndex.size) return false;
+    const key = row && row.key !== undefined && row.key !== null ? String(row.key) : '';
+    const candidate = key ? this._bucketSearchIndex.get(key) : null;
+    if (!candidate) return false;
+    return matchesBucketCandidateLocalSearch(candidate, this._bucketFieldDefs || {}, keyword);
   },
 
   lineFieldPatch() {

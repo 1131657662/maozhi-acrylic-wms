@@ -10,6 +10,8 @@ const {
   buildCustomFieldRows,
   buildObjectFieldRows,
   hasAnyCustomFieldValue,
+  normalizeMatchedFieldRows,
+  normalizeSearchNotice,
 } = require('../../utils/custom-display');
 
 const SEARCH_DEBOUNCE_MS = 260;
@@ -160,6 +162,7 @@ Page({
       itemCount: 0,
       hasMore: false,
       resultSummary: '',
+      searchNotice: '',
       facets: EMPTY_FACETS,
       filters: docsView.defaultFilters(),
       chips: [],
@@ -243,6 +246,7 @@ Page({
           itemCount: 0,
           hasMore: false,
           resultSummary: '',
+          searchNotice: '',
           facets,
           filters,
           chips: [],
@@ -344,7 +348,7 @@ Page({
     const keyword = this.data.keyword;
     const filters = this.data.filters;
     const params = docsView.buildListParams(mode, { keyword, filters }, page, docsView.DOC_PAGE_SIZE);
-    if (reset) this.setData({ loading: true, loadingMore: false, error: '' });
+    if (reset) this.setData({ loading: true, loadingMore: false, error: '', searchNotice: '' });
     else this.setData({ loadingMore: true, error: '' });
     try {
       const result =
@@ -357,7 +361,21 @@ Page({
       }
       const presenter =
         mode === docsView.DOC_MODES.INBOUND ? docsView.presentInboundDocCard : docsView.presentOutboundDocCard;
-      const incoming = result.items.map((item) => presenter(item, keyword));
+      const incoming = result.items.map((item) => {
+        const card = presenter(item, keyword);
+        const matchedHeaderRows = normalizeMatchedFieldRows(item.matchedHeaderFields);
+        if (matchedHeaderRows.length) card.matchedHeaderRows = matchedHeaderRows;
+        const rawLines = Array.isArray(item.matchedLines) ? item.matchedLines : [];
+        if (Array.isArray(card.matches) && card.matches.length) {
+          card.matches = card.matches.map((hit, index) => {
+            const rows = normalizeMatchedFieldRows(
+              rawLines[index] && rawLines[index].matchedFields,
+            );
+            return rows.length ? Object.assign({}, hit, { matchedFieldRows: rows }) : hit;
+          });
+        }
+        return card;
+      });
       const source = reset ? [] : this.data.cards || [];
       const seen = new Set();
       const cards = docsDisplay.applyCardViews(
@@ -376,6 +394,7 @@ Page({
       });
       const facets = result.facets ? docsView.safeFacets(result.facets) : this.data.facets;
       const total = result.total;
+      const searchNotice = normalizeSearchNotice(result.searchNotice);
       const summary =
         mode === docsView.DOC_MODES.INBOUND
           ? `${total} 张入库单`
@@ -395,6 +414,7 @@ Page({
             loadingMore: false,
             error: '',
             resultSummary: keyword ? `“${keyword}” ${summary}` : summary,
+            searchNotice,
           },
           initialFacetData(mode, facets, filters),
         ),

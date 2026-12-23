@@ -11,6 +11,7 @@ const {
   hasAnyCustomFieldValue,
 } = require('../../utils/custom-display');
 const { loadDocumentFieldContext } = require('../../utils/field-context');
+const { matchesContextLineLocalSearch } = require('../../utils/local-search');
 
 const LINE_FILTER_OPTIONS = [
   { value: 'all', label: '全部' },
@@ -248,6 +249,7 @@ Page({
       });
       this.applyLineView({ selectedLineId, lineSort });
       this._fieldContextTicket = null;
+      this._lineSearchContext = null;
       this.loadFieldRows(ticket);
       this.loadFieldContext(ticket);
     } catch (error) {
@@ -313,6 +315,10 @@ Page({
         if (hasAnyCustomFieldValue(line.customFields)) needLine = true;
         if (hasAnyCustomFieldValue(line.productValues)) needProduct = true;
         if (hasAnyCustomFieldValue(line.batchValues)) needBatch = true;
+        const keys = line.searchKeys || {};
+        if (Array.isArray(keys.line) && keys.line.length) needLine = true;
+        if (Array.isArray(keys.product) && keys.product.length) needProduct = true;
+        if (Array.isArray(keys.batch) && keys.batch.length) needBatch = true;
       });
       if (needLine) types.push('outbound_line');
       if (needProduct) types.push('product');
@@ -320,6 +326,7 @@ Page({
       if (!types.length) return;
       loadActiveDefinitions(types).then((defs) => {
         if (!this.gate || !this.gate.isCurrent(ticket)) return;
+        this._lineSearchContext = { context, definitions: defs || {} };
         const headerRows = buildCustomFieldRows(defs.outbound_header || [], header.customFields);
         const ownerRows = buildCustomFieldRows(defs.owner || [], header.ownerValues);
         const lines = (this.data.lines || []).map((line) => {
@@ -366,6 +373,17 @@ Page({
     });
   },
 
+  matchesLocalLineQuery(lineId, query) {
+    if (!this._lineSearchContext) return false;
+    return matchesContextLineLocalSearch(
+      this._lineSearchContext.context,
+      lineId,
+      'outbound_line',
+      this._lineSearchContext.definitions,
+      query,
+    );
+  },
+
   applyLineView(overrides) {
     const state = Object.assign({}, this.data, overrides || {});
     const query = trimText(state.lineQuery);
@@ -373,7 +391,11 @@ Page({
     const sort = state.lineSort || 'original';
     const totalCount = (state.lines || []).length;
     const visible = sortLines(state.lines || [], sort)
-      .filter((line) => matchesLineQuery(line, query) && matchesLineFilter(line, filter))
+      .filter(
+        (line) =>
+          (matchesLineQuery(line, query) || this.matchesLocalLineQuery(line.id, query)) &&
+          matchesLineFilter(line, filter),
+      )
       .map((line) => Object.assign({}, line, { expanded: line.id === state.selectedLineId }));
     const activeCount =
       (query ? 1 : 0) + (filter !== 'all' ? 1 : 0) + (sort !== 'original' ? 1 : 0);

@@ -48,9 +48,10 @@ afterEach(() => {
 const BASELINE = {
   oldWxssHash: '6d69809700d185099f51cc7877e7ada7b168e8259ac3254a8f30cdb05827f12d',
   oldCardStart: '        <view\n          wx:for="{{group.items}}"',
-  wxmlHeaderHash: 'a3acadc388a6ca6773b0099797e5237dec48d98477c30ebcb163832ede210f7f',
-  // P13-WX owner fields Phase 1A（用户批准范围）：命中行区仅新增独立只读「商品编码」行，其余结构/表达式不变。
-  wxmlHitHash: 'b452ae82218181eb46636fd2cb83509dfa9acc966882f58ea69d7a867de421e9',
+  // Phase 2b：搜索/已应用条件区之后、结果计数之前新增 searchNotice.message 只读提示节点（绑定，无固定新文案）。
+  wxmlHeaderHash: '82c7d8fe78061bba7090934e903ed303ed0bcd2b06135ca833f2caff2db158d0',
+  // P13-WX owner fields Phase 1A/2a/2b：命中行区新增只读商品编码/字段行与 matchedFieldRows 命中 label+值行，其余结构/表达式不变。
+  wxmlHitHash: 'a88f006190a7b71711bbd1496549a18184e6dac3ce180481c813b72e31ebb86a',
   wxmlTailHash: 'a7fc292f74f07c81a0e2d21b54104cc9c5220747ac80182f7a8cdbce5423fd69',
   wxmlPopupHash: '1eb86ae98a951e98fba3aa749c482263933087c9cde7c59c1764c1719107ddf1',
 };
@@ -62,19 +63,19 @@ const SUBVIEW_MARKER =
   '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层；仅 .docs-sheet-v2；不改旧基础与列表 v2 规则） ===== */';
 
 const UNCHANGED_TEXT_FILES = {
-  // P13-WX owner fields Phase 1B/2a：outbound 仅追加 outbound_header 表头常规字段及 owner 对象只读行；旧结构断言保留。
-  'pages/outbound/index.wxml': '9e9238b1a0d7fd7a0ca9f820cc4d75c1fe7102e862c329913a8106088b038402',
+  // P13-WX owner fields Phase 1B/2a/2b：outbound 追加 outbound_header 表头常规字段、owner 字段、searchNotice 与 matchedHeaderRows 命中行；旧结构断言保留。
+  'pages/outbound/index.wxml': '8c64d35342f3d6b6c0b4fa3ce26834bb5a4125474897eba4a2c6ece468a94c22',
   'pages/outbound/index.wxss': '4675c9a6a79eeb9fc4c10359a37598d51b90ec404695a33fbd18d8d7a80e92ed',
-  'pages/outbound/index.js': '1927b09ea9124ad333d5d00eab8d81befe4de4c390bbfe884175f2aaf5bffd36',
-  // Phase 2a：stock 追加 product/owner/batch 字段只读节点（product 按 display.viewFields 裁剪，batch 仅真实批次块），仅新增 .cf-* token 规则。
-  'pages/stock/index.wxml': '3d73d8d9380483e82259fcbcd7d64dc80ef2e0013305e5db1267d108f90881de',
+  'pages/outbound/index.js': 'b565fad8ca955ff630d727e66674a117c32b8de8836712161e2bf46870fed6b8',
+  // Phase 2a/2b：stock 追加 product/owner/batch 字段只读节点（product 按 display.viewFields 裁剪，batch 仅真实批次块）与 2b searchNotice/matchedFieldRows；仅新增 .cf-* token 规则。
+  'pages/stock/index.wxml': 'b8561b700fe5d5c052a89ff257bb786a0b4044ce5b2fd70fe30aeb006bdc7726',
   'pages/stock/index.wxss': '8a28f5ce011f44398eb2b9bcb32659cf91f64a381864db723b3e1252593d1688',
-  'pages/stock/index.js': '55e916e3b5f3fe34041108becdabc36a0455864be67fb09c625e5d147c4bce3a',
+  'pages/stock/index.js': 'a5821c7ca2a6d65616c5a531cb2474b2aa9f33dd8db9bbb38b5f489654463323',
   'app.wxss': 'a3403d42d8514bca6b68563d55d092284e6fedf9ab3a0ae1cec954f37a9c34a6',
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
-  // P13-WX owner fields Phase 1A（用户批准范围）：docs-view 仅新增净化商品编码/视图白名单；其余保护文件哈希不变。
-  'utils/docs-view.js': '34e7af4837d8dbe8b58881faede98947b3a5874ffb2c5d88c9145457625c1783',
+  // P13-WX owner fields Phase 1A/2b：docs-view 新增商品编码净化/视图白名单与行内本地过滤可选 customMatcher（默认行为不变）；其余保护文件哈希不变。
+  'utils/docs-view.js': '4ac9d7eab33fc5a769f801d561bcb6e79124b6170e5309dab97b2e7bdd801ad5',
   'utils/docs-display.js': '85d1b9f61b2847834910b2962a310d5f8fcff072b9454016463d2df4ec3444e3',
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',

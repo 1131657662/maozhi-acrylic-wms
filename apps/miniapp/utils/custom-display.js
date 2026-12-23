@@ -223,6 +223,33 @@ function buildContextLineFieldRows(context, lineId, definitionsByType, ownObject
   };
 }
 
+/**
+ * 服务端 2b 命中说明 → 最小展示行（仅 label + valueText；忽略 objectType/fieldKey/任何 raw state）。
+ * 空 label/空 valueText 不显示；同 label+valueText 去重；无命中返回 []。
+ */
+function normalizeMatchedFieldRows(matchedFields) {
+  if (!Array.isArray(matchedFields)) return [];
+  const rows = [];
+  const seen = new Set();
+  matchedFields.forEach((entry) => {
+    if (!entry || typeof entry !== 'object') return;
+    const label = typeof entry.label === 'string' ? entry.label.trim() : '';
+    const valueText = typeof entry.valueText === 'string' ? entry.valueText : '';
+    if (!label || !valueText.trim()) return;
+    const signature = `${label}\u0001${valueText}`;
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    rows.push({ key: `m-${rows.length}`, label, valueText });
+  });
+  return rows;
+}
+
+/** 服务端 searchNotice → 仅固定提示 message 文本；不保留 code/unindexedFields/状态；无提示返回空串。 */
+function normalizeSearchNotice(notice) {
+  if (!notice || typeof notice !== 'object' || Array.isArray(notice)) return '';
+  return typeof notice.message === 'string' ? notice.message.trim() : '';
+}
+
 module.exports = {
   isBlankCustomFieldValue,
   hasAnyCustomFieldValue,
@@ -236,4 +263,6 @@ module.exports = {
   buildContextHeaderFieldRows,
   fieldContextLineTypes,
   buildContextLineFieldRows,
+  normalizeMatchedFieldRows,
+  normalizeSearchNotice,
 };

@@ -142,16 +142,18 @@ function groupBuckets(bucketLine, definitions) {
 }
 
 /** 按批号/等级/具体重量搜索；保留每组已选与原顺序，只过滤显示。 */
-function filterGroups(groups, keyword) {
+function filterGroups(groups, keyword, customMatcher) {
   const kw = String(keyword === undefined || keyword === null ? '' : keyword).trim().toLowerCase();
   if (!kw) return groups || [];
+  const matcher = typeof customMatcher === 'function' ? customMatcher : null;
   const result = [];
   (groups || []).forEach((group) => {
     const groupHaystack = `${group.batchNoText} ${group.gradeText}`.toLowerCase();
     const rows = group.rows.filter((row) => {
       if (groupHaystack.includes(kw)) return true;
       const rowHaystack = `${row.pieceWeightText} ${row.pieceWeightGrams} ${row.weightText}`.toLowerCase();
-      return rowHaystack.includes(kw);
+      if (rowHaystack.includes(kw)) return true;
+      return matcher ? Boolean(matcher(group, row, kw)) : false;
     });
     if (rows.length) result.push(Object.assign({}, group, { rows }));
   });

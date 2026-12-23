@@ -7,7 +7,12 @@ const { getToken } = require('../../utils/session');
 const { presentOrderSummary } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
-const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  buildCustomFieldRows,
+  hasAnyCustomFieldValue,
+  normalizeMatchedFieldRows,
+  normalizeSearchNotice,
+} = require('../../utils/custom-display');
 const {
   buildFilterDisplay,
   buildVehicleGroups,
@@ -74,6 +79,7 @@ Page({
   data: {
     searchText: '',
     keyword: '',
+    searchNotice: '',
     activeTask: 'all',
     taskTabs: buildTaskTabs(null),
     counts: { all: 0, pending: 0, working: 0, confirmed: 0, other: 0 },
@@ -490,7 +496,7 @@ Page({
     const page = reset ? 1 : this.data.page || 1;
     if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
     const ticket = this.gate.begin();
-    if (reset) this.setData({ loading: true, loadingMore: false, error: '' });
+    if (reset) this.setData({ loading: true, loadingMore: false, error: '', searchNotice: '' });
     else this.setData({ loadingMore: true, error: '' });
     try {
       const result = await api.listOrders(this.buildQuery(page), { taskKey: 'outbound-list' });
@@ -543,6 +549,8 @@ Page({
       const ownerDefs = Array.isArray(this._outboundOwnerDefs) ? this._outboundOwnerDefs : null;
       const incoming = result.items.map((order) => {
         const summary = presentOrderSummary(order, workListMap.get(order.id) || null);
+        const matchedHeaderRows = normalizeMatchedFieldRows(order.matchedHeaderFields);
+        if (matchedHeaderRows.length) summary.matchedHeaderRows = matchedHeaderRows;
         if (headerDefs) {
           const rows = buildCustomFieldRows(headerDefs, this._headerFieldsById.get(order.id) || {});
           if (rows.length) summary.customFieldRows = rows;
@@ -578,6 +586,7 @@ Page({
           ? { all: Number(result.total) || 0, pending: 0, working: 0, confirmed: 0, other: 0 }
           : this.data.counts);
       const countsReady = parsedCounts ? true : reset ? false : this.data.countsReady;
+      const searchNotice = normalizeSearchNotice(result.searchNotice);
       this.setData({
         orders: merged,
         cards,
@@ -589,6 +598,7 @@ Page({
         counts,
         countsReady,
         taskTabs: buildTaskTabs(counts),
+        searchNotice,
         workListWarning: reset ? incomingWarning : Boolean(this.data.workListWarning || incomingWarning),
         loading: false,
         loadingMore: false,

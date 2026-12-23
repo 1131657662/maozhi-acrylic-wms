@@ -12,6 +12,7 @@ const {
   hasAnyCustomFieldValue,
 } = require('../../utils/custom-display');
 const { loadDocumentFieldContext } = require('../../utils/field-context');
+const { matchesContextLineLocalSearch } = require('../../utils/local-search');
 
 const WEIGHT_PREVIEW_COUNT = 8;
 
@@ -143,6 +144,7 @@ Page({
       this.data.lineQuery,
       this._expandedKeys || {},
       this._collapsedKeys || {},
+      { customMatcher: (line, query) => this.matchesLocalLineQuery(line.id, query) },
     );
     const lines = view.lines.map((line) => {
       const weightsExpanded = Boolean(this._weightsExpanded[line.key]);
@@ -166,6 +168,17 @@ Page({
       visibleCount: view.visibleCount,
       totalCount: view.totalCount,
     });
+  },
+
+  matchesLocalLineQuery(lineId, query) {
+    if (!this._lineSearchContext) return false;
+    return matchesContextLineLocalSearch(
+      this._lineSearchContext.context,
+      lineId,
+      'inbound_line',
+      this._lineSearchContext.definitions,
+      query,
+    );
   },
 
   async load() {
@@ -214,6 +227,7 @@ Page({
       this.applyLineView();
       if (targetNo > 0) this.scrollToLine(targetNo);
       this._fieldContextTicket = null;
+      this._lineSearchContext = null;
       this.loadFieldRows(ticket);
       this.loadFieldContext(ticket);
     } catch (error) {
@@ -278,6 +292,10 @@ Page({
         if (hasAnyCustomFieldValue(line.customFields)) needLine = true;
         if (hasAnyCustomFieldValue(line.productValues)) needProduct = true;
         if (hasAnyCustomFieldValue(line.batchValues)) needBatch = true;
+        const keys = line.searchKeys || {};
+        if (Array.isArray(keys.line) && keys.line.length) needLine = true;
+        if (Array.isArray(keys.product) && keys.product.length) needProduct = true;
+        if (Array.isArray(keys.batch) && keys.batch.length) needBatch = true;
       });
       if (needLine) types.push('inbound_line');
       if (needProduct) types.push('product');
@@ -285,6 +303,7 @@ Page({
       if (!types.length) return;
       loadActiveDefinitions(types).then((defs) => {
         if (!this.gate || !this.gate.isCurrent(ticket)) return;
+        this._lineSearchContext = { context, definitions: defs || {} };
         const headerRows = buildCustomFieldRows(defs.inbound_header || [], header.customFields);
         const ownerRows = buildCustomFieldRows(defs.owner || [], header.ownerValues);
         const baseLines = needLine || needProduct || needBatch

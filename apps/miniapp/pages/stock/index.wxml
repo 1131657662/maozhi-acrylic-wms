@@ -62,6 +62,8 @@
         </view>
       </view>
 
+      <view wx:if="{{searchNotice}}" class="caption stock-search-notice">{{searchNotice}}</view>
+
       <!-- 两类库存的服务端汇总：分列展示，不相加；只有完整一致快照才显示 -->
       <view wx:if="{{snapshotReady}}" class="overview card">
         <view class="ov-row">
@@ -189,6 +191,12 @@
               <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
             </view>
           </view>
+          <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+            <text class="cf-title">命中字段</text>
+            <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
           <view class="hit-foot">
             <text class="hit-breakdown">{{item.breakdownText}}</text>
             <text class="hit-known">{{item.knownText}}</text>
@@ -220,6 +228,12 @@
               <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
                 <text class="cf-title">货主字段</text>
                 <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
+              <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+                <text class="cf-title">命中字段</text>
+                <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
                   <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
                 </view>
               </view>
@@ -280,6 +294,12 @@
           <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
             <text class="cf-title">货主字段</text>
             <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+            <text class="cf-title">命中字段</text>
+            <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
               <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
             </view>
           </view>
@@ -358,6 +378,12 @@
           <view wx:if="{{detail.ownerFieldRows.length}}" class="cf-block">
             <text class="cf-title">货主字段</text>
             <view wx:for="{{detail.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{detail.matchedFieldRows.length}}" class="cf-block">
+            <text class="cf-title">命中字段</text>
+            <view wx:for="{{detail.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
               <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
             </view>
           </view>
@@ -472,6 +498,12 @@
                 <view wx:if="{{batch.batchFieldRows.length}}" class="cf-block">
                   <text class="cf-title">批次字段</text>
                   <view wx:for="{{batch.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                    <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                  </view>
+                </view>
+                <view wx:if="{{batch.matchedFieldRows.length}}" class="cf-block">
+                  <text class="cf-title">命中字段</text>
+                  <view wx:for="{{batch.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
                     <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
                   </view>
                 </view>

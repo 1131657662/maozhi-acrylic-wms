@@ -46,6 +46,8 @@
       <view wx:if="{{chips.length > 1}}" class="doc-chip-clear" bindtap="clearAll">清除全部</view>
     </view>
 
+    <view wx:if="{{searchNotice}}" class="doc-card-meta">{{searchNotice}}</view>
+
     <view wx:if="{{error && itemCount > 0}}" class="inline-error">
       <text class="inline-error-text">{{error}}</text>
       <text class="inline-error-action" bindtap="retry">重试</text>
@@ -124,6 +126,9 @@
           <view wx:if="{{card.ownerFieldRows.length}}" class="doc-card-meta">
             <view wx:for="{{card.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="doc-card-meta">{{row.label}}：{{row.valueText}}</view>
           </view>
+          <view wx:if="{{card.matchedHeaderRows.length}}" class="doc-card-meta">
+            <view wx:for="{{card.matchedHeaderRows}}" wx:for-item="row" wx:key="key" class="doc-card-meta">{{row.label}}：{{row.valueText}}</view>
+          </view>
 
           <view wx:if="{{card.searchActive}}" class="doc-card-date">{{card.dateLabel}}</view>
 
@@ -175,6 +180,9 @@
                   </view>
                   <view wx:if="{{hit.batchFieldRows.length}}" class="doc-hit-meta">
                     <view wx:for="{{hit.batchFieldRows}}" wx:for-item="row" wx:key="key" class="doc-hit-meta">{{row.label}}：{{row.valueText}}</view>
+                  </view>
+                  <view wx:if="{{hit.matchedFieldRows.length}}" class="doc-hit-meta">
+                    <view wx:for="{{hit.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="doc-hit-meta">{{row.label}}：{{row.valueText}}</view>
                   </view>
                 </view>
                 <view class="chevron-right"></view>

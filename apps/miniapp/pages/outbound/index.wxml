@@ -12,6 +12,8 @@
     />
   </view>
 
+  <view wx:if="{{searchNotice}}" class="caption search-notice">{{searchNotice}}</view>
+
   <!-- ② 阶段轨：计数在上、标签在下，四等分统计筛选 Tab，吸顶 48px（每项 47px 可点） -->
   <view class="stage-rail">
     <view
@@ -140,6 +142,11 @@
           <view wx:if="{{item.ownerCustomFieldRows.length}}" class="order-cf-list">
             <view wx:for="{{item.ownerCustomFieldRows}}" wx:for-item="row" wx:key="key" class="order-cf-row">
               <text class="order-cf-label">货主 · {{row.label}}：</text><text class="order-cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.matchedHeaderRows.length}}" class="order-cf-list">
+            <view wx:for="{{item.matchedHeaderRows}}" wx:for-item="row" wx:key="key" class="order-cf-row">
+              <text class="order-cf-label">{{row.label}}：</text><text class="order-cf-value">{{row.valueText}}</text>
             </view>
           </view>
 

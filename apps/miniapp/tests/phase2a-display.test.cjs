@@ -291,6 +291,7 @@ test('2a field-context helper：规范化/过期 id/畸形/失败静默返回 nu
     productValues: { color: '本白' },
     batchValues: { dye: '不褪色' },
     productOrder: ['color', 'spec'],
+    searchKeys: { line: ['line_note'], product: ['color'], batch: ['dye'] },
   });
   assert.equal(normalizeFieldContext(valid, 'inbound', 'order-1'), null, 'documentType 不一致丢弃');
   assert.equal(normalizeFieldContext(valid, 'outbound', 'order-2'), null, 'documentId 不一致丢弃');
