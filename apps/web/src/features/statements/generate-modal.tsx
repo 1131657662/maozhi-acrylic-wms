@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, DatePicker, Form, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
@@ -9,6 +9,11 @@ import { fontSize, spacing } from '../../theme/design-tokens';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { statementCopy as t, STATEMENT_UI } from './copy';
 import { StatementError } from './error';
+import {
+  generateBaseline,
+  generateFormDirty,
+  type StatementGenerateBaseline,
+} from './form-dirty';
 import { useGenerateStatement, useStatementCoverage } from './keys';
 import { canViewStatementOutcome, shouldOpenSingleStatementOutcome, summarizeStatementOutcomes } from './outcomes';
 
@@ -27,17 +32,43 @@ interface Props {
 
 /** 列表唯一主操作：生成原版月单（单货主或本月有数据货主批量）。 */
 export function StatementGenerateModal({ open, initialPeriod, onClose, onView }: Props) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<FormValues>();
   const generate = useGenerateStatement();
   const { owners, query } = useOwnerDirectory();
   const [outcomes, setOutcomes] = useState<StatementGenerateOutcome[] | null>(null);
+  const closing = useRef(false);
+  const baseline = useRef<StatementGenerateBaseline>({ period: initialPeriod, batch: false, ownerCode: '' });
   const batch = Form.useWatch('batch', form);
   const periodValue = Form.useWatch('period', form);
   const previewPeriod = (periodValue ?? dayjs(`${initialPeriod}-01`)).format('YYYY-MM');
   const coverage = useStatementCoverage(previewPeriod);
   const activeOwners = owners.filter((owner) => owner.active);
   const busy = generate.isPending;
+  function requestClose() {
+    if (busy || closing.current) return;
+    if (!generateFormDirty(form.getFieldsValue(true), baseline.current)) {
+      onClose();
+      return;
+    }
+    closing.current = true;
+    modal.confirm({
+      title: t.unsaved.title,
+      content: t.unsaved.hint,
+      okText: t.unsaved.discard,
+      cancelText: t.unsaved.keep,
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: () => {
+        onClose();
+      },
+      onCancel: () => {
+        closing.current = false;
+      },
+      afterClose: () => {
+        closing.current = false;
+      },
+    });
+  }
 
   async function submit() {
     const values = await form.validateFields();
@@ -50,6 +81,7 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
     try {
       const result = await generate.mutateAsync(input);
       setOutcomes(result.items);
+      baseline.current = generateBaseline(values);
       const first = result.items[0];
       if (first && shouldOpenSingleStatementOutcome(result.items)) {
         if (first.result === 'created') void message.success(t.generateForm.success(first.statementNo ?? '', first.version ?? 1));
@@ -66,9 +98,7 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
     <Modal
       open={open}
       title={t.generateForm.title}
-      onCancel={() => {
-        if (!busy) onClose();
-      }}
+      onCancel={requestClose}
       onOk={() => void form.submit()}
       okText={t.generateForm.submit}
       cancelText={t.generateForm.cancel}

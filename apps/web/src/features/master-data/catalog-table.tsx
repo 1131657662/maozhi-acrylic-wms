@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Dropdown, Input, Select, Space, Tag, Typography } from 'antd';
 import type { MasterItem, MasterListQuery } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { OverflowText } from '../../components/OverflowText';
 import { useMasterItems } from './use-master-items';
 import { ContactDrawer } from './contact-drawer';
@@ -158,11 +159,11 @@ export function CatalogTable({
             row.contact ? (
               <OverflowText text={row.contact} />
             ) : (
-              <Tooltip title={t.contactPendingHint}>
+              <HintTooltip title={t.contactPendingHint}>
                 <span tabIndex={0} aria-label={t.contactPendingHint}>
                   <Tag color="warning">{t.contactPending}</Tag>
                 </span>
-              </Tooltip>
+              </HintTooltip>
             ),
         },
         { title: t.phone, dataIndex: 'phone', width: ownerTab ? 128 : 124, render: (_, row) => row.phone ?? '—' },
@@ -412,30 +413,22 @@ export function CatalogTable({
             actions: [
               ...(admin
                 ? [
-                    <Tooltip key="import" title={config.ready ? undefined : config.reason}>
-                      <span
-                        tabIndex={config.ready ? -1 : 0}
-                        aria-label={config.ready ? undefined : config.reason}
-                        style={{ display: 'inline-block' }}
-                      >
-                        <Button disabled={!config.ready} onClick={() => setImporting(true)}>
-                          {importCopy.entry[catalog]}
-                        </Button>
-                      </span>
-                    </Tooltip>,
+                    <HintTooltip key="import" title={config.ready ? undefined : config.reason}>
+                      <Button disabled={!config.ready} onClick={() => setImporting(true)}>
+                        {importCopy.entry[catalog]}
+                      </Button>
+                    </HintTooltip>,
                   ]
                 : []),
-              <Tooltip key="export" title={exportReason ?? t.exportHint(data?.total)}>
-                <span>
-                  <Button
-                    loading={exporter.isPending}
-                    disabled={Boolean(exportReason)}
-                    onClick={() => exporter.mutate(query)}
-                  >
-                    {t.exportCurrentView}
-                  </Button>
-                </span>
-              </Tooltip>,
+              <HintTooltip key="export" title={exportReason ?? t.exportHint(data?.total)}>
+                <Button
+                  loading={exporter.isPending}
+                  disabled={Boolean(exportReason)}
+                  onClick={() => exporter.mutate(query)}
+                >
+                  {t.exportCurrentView}
+                </Button>
+              </HintTooltip>,
               ...(admin
                 ? [
                     <Toolbar key="new">

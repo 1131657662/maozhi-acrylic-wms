@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Dropdown, Input, Select, Space, Tag, Typography } from 'antd';
 import { ProTable } from '@ant-design/pro-components';
 import type { Vehicle } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { OverflowText } from '../../components/OverflowText';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
@@ -159,30 +160,22 @@ export function VehicleTable({ keyword, navigationKey }: { keyword?: string; nav
             actions: [
               ...(admin
                 ? [
-                    <Tooltip key="import" title={config.ready ? undefined : config.reason}>
-                      <span
-                        tabIndex={config.ready ? -1 : 0}
-                        aria-label={config.ready ? undefined : config.reason}
-                        style={{ display: 'inline-block' }}
-                      >
-                        <Button disabled={!config.ready} onClick={() => setImporting(true)}>
-                          {importCopy.entry.vehicles}
-                        </Button>
-                      </span>
-                    </Tooltip>,
+                    <HintTooltip key="import" title={config.ready ? undefined : config.reason}>
+                      <Button disabled={!config.ready} onClick={() => setImporting(true)}>
+                        {importCopy.entry.vehicles}
+                      </Button>
+                    </HintTooltip>,
                   ]
                 : []),
-              <Tooltip key="export" title={exportReason ?? t.exportHint(vehicles?.total)}>
-                <span>
-                  <Button
-                    loading={exporter.isPending}
-                    disabled={Boolean(exportReason)}
-                    onClick={() => exporter.mutate(query)}
-                  >
-                    {t.exportCurrentView}
-                  </Button>
-                </span>
-              </Tooltip>,
+              <HintTooltip key="export" title={exportReason ?? t.exportHint(vehicles?.total)}>
+                <Button
+                  loading={exporter.isPending}
+                  disabled={Boolean(exportReason)}
+                  onClick={() => exporter.mutate(query)}
+                >
+                  {t.exportCurrentView}
+                </Button>
+              </HintTooltip>,
               ...(admin
                 ? [
                     <Toolbar key="new">

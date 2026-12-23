@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { App, Form, Input, Modal, Typography } from 'antd';
 import {
   STATEMENT_REASON_MAX,
@@ -7,6 +8,7 @@ import {
 } from '@wms/contracts';
 import { statementCopy as t } from './copy';
 import { StatementError, statementVersionConflictHint } from './error';
+import { correctionFormDirty } from './form-dirty';
 import { useGenerateStatement } from './keys';
 
 interface Props {
@@ -18,10 +20,35 @@ interface Props {
 
 /** 详情页更正版入口：管理员填写原因后按当前有效事实重算整月并附差异。 */
 export function StatementCorrectionModal({ detail, open, onClose, onGenerated }: Props) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<{ reason: string }>();
   const generate = useGenerateStatement();
+  const closing = useRef(false);
   const busy = generate.isPending;
+  function requestClose() {
+    if (busy || closing.current) return;
+    if (!correctionFormDirty(form.getFieldsValue(true))) {
+      onClose();
+      return;
+    }
+    closing.current = true;
+    modal.confirm({
+      title: t.unsaved.title,
+      content: t.unsaved.hint,
+      okText: t.unsaved.discard,
+      cancelText: t.unsaved.keep,
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: () => {
+        onClose();
+      },
+      onCancel: () => {
+        closing.current = false;
+      },
+      afterClose: () => {
+        closing.current = false;
+      },
+    });
+  }
   async function submit() {
     const values = await form.validateFields();
     try {
@@ -46,9 +73,7 @@ export function StatementCorrectionModal({ detail, open, onClose, onGenerated }:
     <Modal
       open={open}
       title={t.correctionForm.title(detail.statementNo)}
-      onCancel={() => {
-        if (!busy) onClose();
-      }}
+      onCancel={requestClose}
       onOk={() => void form.submit()}
       okText={t.correctionForm.submit}
       cancelText={t.correctionForm.cancel}

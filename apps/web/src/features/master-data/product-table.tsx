@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { Alert, Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Dropdown, Input, Select, Space, Tag, Typography } from 'antd';
 import type { MasterItem, MasterListQuery } from '@wms/contracts';
 import { businessCopy } from '../../business-copy';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { OverflowText } from '../../components/OverflowText';
 import { OwnerSelect } from '../../components/owner-filter/owner-select';
@@ -157,11 +158,11 @@ export function ProductTable({
         if (cell.kind === 'none') return <Tag color="warning">{t.categoryNone}</Tag>;
         if (cell.kind === 'unverified') {
           return (
-            <Tooltip title={t.categoryUnverifiedHint}>
+            <HintTooltip title={t.categoryUnverifiedHint}>
               <span tabIndex={0} aria-label={t.categoryUnverifiedHint}>
                 <Tag>{t.categoryUnverified}</Tag>
               </span>
-            </Tooltip>
+            </HintTooltip>
           );
         }
         return <OverflowText text={cell.label} />;
@@ -429,17 +430,15 @@ export function ProductTable({
                     </Button>,
                   ]
                 : []),
-              <Tooltip key="export" title={exportReason ?? t.exportHint(data?.total)}>
-                <span>
-                  <Button
-                    loading={exporter.isPending}
-                    disabled={Boolean(exportReason)}
-                    onClick={() => exporter.mutate(query)}
-                  >
-                    {t.exportCurrentView}
-                  </Button>
-                </span>
-              </Tooltip>,
+              <HintTooltip key="export" title={exportReason ?? t.exportHint(data?.total)}>
+                <Button
+                  loading={exporter.isPending}
+                  disabled={Boolean(exportReason)}
+                  onClick={() => exporter.mutate(query)}
+                >
+                  {t.exportCurrentView}
+                </Button>
+              </HintTooltip>,
               ...(admin
                 ? [
                     <Button key="new" type="primary" onClick={() => setCreating(true)}>

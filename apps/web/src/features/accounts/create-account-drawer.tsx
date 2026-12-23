@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { App, Button, Drawer, Form, Input, Select, Space, Typography } from 'antd';
 import { ACCOUNT_POLICY, passwordRuleError, type AccountRole } from '@wms/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { RequestError } from '../../components/RequestError';
 import { spacing } from '../../theme/design-tokens';
 import { createAccount } from './commands';
 import { ACCOUNT_UI, accountCopy as t } from './copy';
+import { createAccountFormDirty } from './form-dirty';
 import { accountKeys } from './queries';
 
 interface Values {
@@ -33,9 +34,10 @@ function passwordRule(value: string): Promise<void> {
 
 /** 新建账号：默认角色「仓管员」，密码规则与登录共用一套（12–72 字节且含字母与数字）。 */
 export function CreateAccountDrawer({ onClose }: { onClose: () => void }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [form] = Form.useForm<Values>();
+  const closing = useRef(false);
   // 角色单独用受控状态：默认值不依赖表单初始值，提交时也不参与表单校验。
   const [role, setRole] = useState<AccountRole>('operator');
   const [busy, setBusy] = useState(false);
@@ -59,7 +61,30 @@ export function CreateAccountDrawer({ onClose }: { onClose: () => void }) {
       setError(cause);
     }
   }
-  const close = () => (busy ? undefined : onClose());
+  const close = () => {
+    if (busy || closing.current) return;
+    if (!createAccountFormDirty(form.getFieldsValue(true), role)) {
+      onClose();
+      return;
+    }
+    closing.current = true;
+    modal.confirm({
+      title: t.unsaved.title,
+      content: t.unsaved.hint,
+      okText: t.unsaved.discard,
+      cancelText: t.unsaved.keep,
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: () => {
+        onClose();
+      },
+      onCancel: () => {
+        closing.current = false;
+      },
+      afterClose: () => {
+        closing.current = false;
+      },
+    });
+  };
   return (
     <Drawer
       title={t.createTitle}

@@ -10,7 +10,6 @@ import {
   Space,
   Table,
   Tag,
-  Tooltip,
   Typography,
   type TableColumnsType,
 } from 'antd';
@@ -26,6 +25,7 @@ import {
   type CatalogUploadResult,
 } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
+import { HintTooltip } from '../../components/HintTooltip';
 import { Card, EmptyState, SectionTitle, StatusTag, Toolbar } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
 import { useIsAdmin } from '../auth/role-gate';
@@ -444,7 +444,7 @@ export function CatalogGroupsSection({
               >
                 {copy.templateDownloadAll}
               </Button>
-              <Tooltip title={selected.size ? undefined : copy.templateSelectedRequired}>
+              <HintTooltip title={selected.size ? undefined : copy.templateSelectedRequired}>
                 <Button
                   icon={<DownloadOutlined />}
                   disabled={!selected.size}
@@ -453,7 +453,7 @@ export function CatalogGroupsSection({
                 >
                   {copy.templateDownloadSelected}
                 </Button>
-              </Tooltip>
+              </HintTooltip>
             </Space>
             {template.error && <RequestError type="error" error={template.error} />}
             {counts && (
@@ -508,7 +508,7 @@ export function CatalogGroupsSection({
                   {copy.clearSelection}
                 </Button>
               )}
-              <Tooltip title={uniqueMissing > 0 ? copy.uniqueNotReady(uniqueMissing) : copy.uniqueReadyHint}>
+              <HintTooltip title={uniqueMissing > 0 ? copy.uniqueNotReady(uniqueMissing) : copy.uniqueReadyHint}>
                 <Button
                   type="primary"
                   disabled={stale || !selected.size || uniqueMissing > 0 || save.isPending}
@@ -519,7 +519,7 @@ export function CatalogGroupsSection({
                 >
                   {copy.batchConfirmUnique}
                 </Button>
-              </Tooltip>
+              </HintTooltip>
               <Button disabled={stale || !selected.size || save.isPending} onClick={openBatch}>
                 {copy.batchAssign}
               </Button>
