@@ -835,3 +835,31 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **low R2-T47-O1**：等待 overlay 退场仅加在 b6b spec；`column-helpers.ts` 未改，其他复用同 helper/同类列设置退场的 spec 仍可能有时序风险，保留为低风险边界，第三次完整 L3 观察（不阻断、不视为已修）。
 - **FL 状态**：**FL-09/FL-20 保持 OPEN**；F66-1 历史保留；E-T41-01/E-T46-01 为环境观察项；不关闭/不降阈值/不删断言/不加 retry/fixme。**第三次完整 R2 L3 未执行、未通过**：每批默认最多2次常规完整 L3（t33/t42 已用2次），第三次须**用户另行明确批准并登记预算原因**后由 verifier 在最终含 docs HEAD 执行完整单测 + 完整 E2E 主/目录（retries=0、workers=1、独立临时库；先清端口/临时库、预热 Umi dev/API 与列表夹具）；不得以定向 55/55、b6b 4/4、owner-filter 11/11 替代完整 L3；不授权/不执行 merge/push/预览/迁移/发布。
 - 证据：`.local/review-rectification/{r2-l3-r2-fix-verify.md,r2-l3-r2-fix-review.md,r2-l3-r2-ledger.md}`、`.local/evidence/review-rectification/r2/{l3-r2-fix-product-a,l3-r2-fix-product-b,l3-r2-fix-tests,l3-r2-fix-verify}/`。
+## R2 完整 L3 第三次（L3-R3，2026-12-23 t49）与 P14 测试修复记录（t53 回填；append-only；不关 FL-09/20）
+
+> 本节登记 R2 批次完整 L3 第三次原始结果、唯一测试失败 F-L3R3-01 修复/t51 复验/t52 评审；R2 前两次（t33/t42）及修复链保留上节原样。**FL-09/FL-20 保持 OPEN；E-T41-01/E-T46-01 为环境观察，本次预热后未复现、历史保留、不关 FL/不写单次全绿；第四次 L3 未执行/未通过、不自动开始。**
+
+### 1. 完整 L3 第三次（t49 @候选 `1a831b06` / 代码 `638159e1`）—— 未通过
+
+- 授权：用户 2026-12-23 明确“同意在 1a831b06 上执行 R2 完整 L3 第三次”，**预算例外**（每批默认最多2次常规完整 L3；本批 t33/t42 两次均已未通过；前两次失败均已定位/修复于新 SHA，无未关闭 blocker/high/medium）；记录 `.local/review-rectification/R2-L3-R3-AUTHORIZATION-2026-12-23.md`；仅授权第三次，不自动第四次、不含 merge/push/预览重建/业务库迁移/发布。
+- 完整 `npm run test`：**1344 tests / 1344 pass / 0 fail / 0 skipped / 0 cancelled / 0 todo；exit0**；wrapper 5,256,658.1ms（约87m37s）；全绿。
+- 完整 E2E **main**：**783 tests / 782 passed / 1 failed / 0 skipped / 0 flaky；exit1**；5,614.9s（93.6m）。除唯一失败外 782 tests 全过（含 t42 曾失败 10 spec、b6b 4/4、owner-filter 等）；无 skipped/flaky/重试。
+- 完整 E2E **catalog**：**39 tests / 39 passed / 0 failed / 0 skipped / 0 flaky；exit0**；798.6s（13.3m）；独立预热后全绿、未跳过。
+- wrapper `npm run test:e2e` exit1（duration 6,414,234.0ms≈1h46m54s）；**L3-R3 整体 FAIL**；unit/catalog 全绿不抵销 main 1 failed。**未重试/未改阈值/未删放宽/未采用或继承任何性能/FL 例外；FL-09/FL-20 OPEN**。
+- **E-T41-01/E-T46-01 更新**：t49 执行前清缓存/临时库并预热 Umi dev/API（4313/5176、4312/5175）与列表夹具；正式 main `bucket-switch`/b6b 全过，**两项本次均未复现**；t41/t46 历史失败证据保留，不关 FL、不写单次全绿/产品已修。前序 E-T41-01/E-T46-01 观察继续保留。
+- 原始证据：`.local/review-rectification/r2-l3-r3-report.md`、`r2-l3-r3-ledger.md`、`.local/evidence/review-rectification/r2/l3-r3/`（`npm-test.log`、`npm-test-summary.json`、`npm-run-test-e2e.log`、`npm-e2e-meta.json`、`e2e-artifacts/suites/*`、`e2e-artifacts/main/*` 等）。
+
+### 2. 唯一失败 F-L3R3-01 medium（测试）— 根因/修复/复验/关闭
+
+- **失败**：`tests/e2e/analysis-dashboard.spec.ts:215` P14 “ordinary filters and rankings stay on one row at both desktop widths…” 在 1280 下 `expect.poll` 对 `.an-field` rounded top distinct 期望 **1**、实得 **2**。根因：t44/P02 已按用户批准在 `@media(max-width:1366px)` 将 dashboard `.an-filters` 改为 `repeat(2,minmax(0,1fr))` 2×2 修复 1280 横溢；旧 P14 仍要求 1280 四字段一行，未同步；P02 本身 t46 owner-filter 11/11 已验证，**无新产品/环境回归**；非环境/共享状态。
+- **t50 修复（`f1ad144e`，最终代码候选）**：父 `1a831b06`；仅 `tests/e2e/analysis-dashboard.spec.ts` **1 file +15/−2**；无产品/CSS/API/contracts/其他测试/scripts/docs/迁移。P14 标题更新为 `P14 ordinary filters wrap 2×2 at 1280 while rankings stay on one row at both desktop widths with no page overflow`；保留 `.an-field` `toHaveCount(4)`；新增 `expect.poll` 按 rounded top 分组计数 `.toEqual(width === 1440 ? [4] : [2, 2])`——**1440 四字段同一行（top=1）；1280 明确两行、每行 2（2×2，top=2）**；3+1/三行不通过。保留原 `.an-kpi`4/`.an-top-col`3/`.an-row-2-1 .an-section`2 top distinct=1、每宽无横溢、1440 页高≤2400、图表 ready、卡片高度108/圆角8/字号28、URL/请求、390 移动、双宽/390 截图与 metrics；无删/放宽/retry/sleep/force/改阈值。
+- **t50 验证**：`npm run check:preflight` exit0；定向 `analysis-dashboard.spec.ts --workers=1 --retries=0` **16 passed / 0 failed / 0 skipped / 0 flaky，exit0，1.5m**（首跑即全过，无环境复跑；P14 第5例 3.8s）；`npx playwright test --list` exit0 **783 tests/165 files**；端口串行。证据 `.local/evidence/review-rectification/r2/l3-r3-fix-dashboard/`。
+- **t51 独立验证 PASS（无未关闭 blocker/high/medium；F-L3R3-01 关闭/测试侧）**：最终绑定 `f1ad144e`；隔离快照仅覆盖同 SHA 测试文件（SHA256 与 worktree 一致），沿用 t49 预热、无 E-T41/E-T46 复现；定向 spec **16 passed / 0 failed / 0 skipped / 0 flaky，exit0，96.0s（1.6m）**，P14 第5例 3.9s 通过；`--list` 783/165 exit0；无重试/无环境失败。报告 `r2-l3-r3-fix-verify.md`；证据 `.local/evidence/review-rectification/r2/l3-r3-fix-verify/`。
+- **t52 独立评审 PASS（无未关闭 blocker/high/medium；无 needs_revision findings）**：绑定 `f1ad144e`；仅 1 file +15/−2；唯一 `-test` 为同 P14 标题重写（非删用例）、无删断言/无 skip/only/fixme/soft/retry/sleep/force/阈值放宽；核实 t51 meta sha=f1ad144e、exitCode0、duration 96,026.1ms、16 passed、P14 通过；dashboard.css ≤1366 2×2 仍在最终 HEAD，与批准 P02 及 t46 owner-filter 11/11 一致，**不写产品已修**。报告 `r2-l3-r3-fix-review.md`。
+- t49 原始 FAIL 保留不改写；unit 1344/1344、catalog 39/39、main 782 passed/1 failed（唯一本项）保留并适用（t50 仅改该 spec 测试）；唯一失败已关闭。
+
+### 3. 边界与第四次 L3
+
+- **FL 状态**：**FL-09/FL-20 保持 OPEN**；F66-1 等历史行保留；E-T41-01/E-T46-01 为环境观察（本次预热未复现，历史保留），不关闭 FL/不重置/不放宽/不删断言/不加 retry/fixme；low R2-T47-O1（overlay等待仅局域 b6b、column-helpers 未改）继续观察；F04/F05/L01/L02、2560/125%、满数据打印/计费/count-variance、B9-0/U-09/实体套打、t39 26 main specs 未全量动态重跑等残余不变。
+- **第四次完整 R2 L3 未执行、未通过**：本批已用 **3 次**完整 L3（t33 `4c23599f`、t42 `544363a0`、t49 `1a831b06`，均未通过；第三次/user 2026-12-23 预算例外批准）；第四次须**用户另行明确批准并登记预算原因**后，由 verifier 在最终含 docs HEAD（t53 docs 提交后 SHA）执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、retries=0、workers=1、独立临时库；先清端口/缓存/临时库，预热 Umi dev/API 与列表夹具以防 E-T41-01/E-T46-01）；不得以 t50/t51 16/16、t52 PASS、main `--list` 替代完整 L3；未批准前不开始第四次/不重跑同 SHA；不授权/不执行 merge/push/预览/业务库迁移/发布。
+- 证据：`.local/review-rectification/{r2-l3-r3-report.md,r2-l3-r3-ledger.md,r2-l3-r3-fix-verify.md,r2-l3-r3-fix-review.md,R2-L3-R3-AUTHORIZATION-2026-12-23.md}`；`.local/evidence/review-rectification/r2/{l3-r3,l3-r3-fix-dashboard,l3-r3-fix-verify}/`。

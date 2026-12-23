@@ -1,6 +1,6 @@
 # R2 全站布局、列表体验与业务文案验收记录（R2_ACCEPTANCE）
 
-> 状态：**最新状态见 §12（2026-12-23，t48 docs-only；R2 完整 L3 第二次未通过：单测 1344/1344、catalog 39/39、main 769/783/14 fail；P01=测试时序、P02=产品 dashboard 1280 2×2 修复、12 条测试均已修复并经 t46 PASS（带 E-T46-01）/t47 PASS；新代码候选 `638159e1`；第三次完整 L3 未执行/未通过，须用户另行明确批准并登记预算原因）。** §11 为 t38 L3-R1 收口历史；§10 为 t28 首次收口历史；§1–§9 为 W0/W3 中间历史记录，均保留不改写。
+> 状态：**最新状态见 §13（2026-12-23，t53 docs-only；R2 完整 L3 第三次未通过：单测 1344/1344、catalog 39/39、main 782/783/1 fail；唯一 F-L3R3-01 为测试旧布局期望，t50 `f1ad144e` 仅改 analysis-dashboard P14 后 t51 PASS/t52 PASS；新代码候选 `f1ad144e`；第四次完整 L3 未执行/未通过，本批已用3次，须用户另行明确批准并登记预算原因）。** §12 为 t48 L3-R2 收口历史；§11 为 t38 L3-R1 收口历史；§10 为 t28 首次收口历史；§1–§9 为 W0/W3 中间历史记录，均保留不改写。
 >
 > W0 状态：**R2-W0 规格/决策/验收门禁完成（2026-12-22，docs-only）。** 用户 2026-12-22 已确认 R2《本批理解》（`.local/review-rectification/25-R2-BATCH-UNDERSTANDING.md`），R2 分支 `codex/review-rectification-r2` / worktree `.local/r2-review-rectification-work` 从 master **`6c74d988`**（R1 本地合并）创建。**W0 只写 docs 与 `.local` 证据，未改产品/正式测试/迁移，未跑完整 test/E2E/L3，未 merge/push/预览/业务库迁移/发布；W1A/W1B/W2/W3 及后续验证/评审/收口均未开始，本记录不关闭任何发现、不写实现通过。**
 >
@@ -214,3 +214,39 @@
 - **残余/边界（不因本次修复关闭/改变）**：F04 reports-details 满数据截图/长文本/筛选折行证据缺口（open low）；F05 F22 未知结果 ref 仅内存/弹窗锁闭（open low）；R2-T27-L01 库龄报表双标点；R2-T27-L02 只读 `print-templates` 16 JSON 旧词（O-9；full 只扫 TS/TSX，不称模板 JSON 清零）；L03 已由 t28 回填；2560×1440 原生/真实系统 125%、满数据打印/计费、count-variance 满数据、B9-0/U-09/实体套打未实测；t39 26 main specs 未全量动态重跑（仅静态+抽样+p5-3/configuration全量）；**FL-09/FL-20 OPEN**。
 - **第三次完整 L3 申请边界**：**未执行、未通过**。每批默认最多 2 次常规完整 L3，t33/t42 已用 2 次；第三次须**用户另行明确批准并登记预算原因**，由 verifier 在**最终含 docs HEAD**（t48 docs 提交后 SHA）执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、retries=0、workers=1、独立临时库；先清端口/临时库，预热 Umi dev/API 与列表夹具、避免 E-T41-01/E-T46-01），不得以定向 55/55、b6b 4/4、owner-filter 11/11 替代完整 L3；未批准前不重跑同 SHA、不开始第三次；不授权/不执行 merge/push/预览/业务库迁移/发布。
 - 证据：`.local/review-rectification/{r2-l3-r2-report.md,r2-l3-r2-ledger.md,r2-l3-r2-fix-verify.md,r2-l3-r2-fix-review.md}`；`.local/evidence/review-rectification/r2/{l3-r2,l3-r2-fix-product-a,l3-r2-fix-product-b,l3-r2-fix-tests,l3-r2-fix-verify}/`；`.local/review-rectification/r2-final-*` 与 `.local/evidence/review-rectification/r2/README.md`。
+## 13. R2 完整 L3 第三次（L3-R3）结果与 P14 测试修复收口（2026-12-23，t53 docs-only；新代码候选 `f1ad144e`）
+
+> 状态：**R2 完整 L3 第三次（t49，候选 `1a831b06` / 代码 `638159e1`）未通过（FAIL）**——单测 **1344/1344 pass exit0**、目录 **39/39 pass exit0** 全绿，但 main **783 tests / 782 pass / 1 fail（exit1，93.6m）**；唯一失败 **F-L3R3-01 medium（测试）**：`tests/e2e/analysis-dashboard.spec.ts:215` P14 在 1280 下 `.an-field` top distinct 期望 1 实得 2。根因：t44/P02 已按批准在 ≤1366 将 dashboard `.an-filters` 改为 2×2，旧 P14 仍要求 1280 四字段一行，未随布局更新；P02 本身 t46 owner-filter 11/11 已验证，**无新产品/环境回归**；t49 unit/catalog 全绿不抵销 main 1 failed。随后 t50 仅测试修复（`f1ad144e`）、t51 独立验证 PASS、t52 独立评审 PASS，**F-L3R3-01 关闭（测试侧）**；新代码候选 **`f1ad144ed5fd10cedd9269fbffb21565ddb5bc48`**；t53 docs-only 提交基于该 HEAD，最终含 docs HEAD 由回传/台账登记。**第四次完整 R2 L3 未执行、未通过**，本批已用 3 次完整 L3（t33/t42/t49 均未通过）；第四次须**用户另行明确批准并登记预算原因**后由 verifier 在最终含 docs HEAD 执行；未 merge/push/预览/业务库迁移/发布。
+>
+> 授权：用户 2026-12-23 明确“**同意在 1a831b06 上执行 R2 完整 L3 第三次**”，为预算例外批准（每批默认最多2次常规 L3；本批已用 t33/t42 两次且均未通过；前两次失败均已定位修复于新 SHA，当前无未关闭 blocker/high/medium）。记录 `.local/review-rectification/R2-L3-R3-AUTHORIZATION-2026-12-23.md`；仅授权第三次，不授权第四次/合并/推送/预览重建/业务库迁移/发布；第三次已执行未通过，**不自动第四次**。本轮未重试、未改阈值/删放宽断言、未采用/继承任何性能或 FL 例外；**FL-09/FL-20 保持 OPEN**；前序 E-T41-01/E-T46-01 为环境观察，本次预热后未复现（历史保留，不关 FL）。
+
+### 13.1 完整 L3 第三次（t49 @候选 `1a831b06` / 代码 `638159e1`）原始结果
+
+| 套件 | 结果（各完整运行一次，未重试） | 判定/证据 |
+|---|---|---|
+| 完整 `npm run test` | **1344 tests / 1344 pass / 0 fail / 0 skipped / 0 cancelled / 0 todo；exit0**；wrapper 5,256,658.1ms（约87m37s） | 全绿（API/小程序/脚本/设计 token/copy/impact-map）；不抵销 main 1 fail。 |
+| 完整 E2E **main** | **783 tests / 782 passed / 1 failed / 0 skipped / 0 flaky；exit1**；5,614.9s（93.6m） | 唯一失败 `analysis-dashboard.spec.ts:215` P14；除该条外 782 tests 全部通过（含 t42 曾失败的 10 spec、b6b 4/4、owner-filter 等）；无 skipped/flaky/重试。 |
+| 完整 E2E **catalog** | **39 tests / 39 passed / 0 failed / 0 skipped / 0 flaky；exit0**；798.6s（13.3m） | 独立环境预热后全绿，目录未因主失败短路；主/目录分别记录、分别判定。 |
+
+- wrapper `npm run test:e2e` exit1；起止 `2026-12-23T08:33:52+08:00`→`10:20:46+08:00`，duration 6,414,234.0ms（约1h46m54s）；总体 **L3-R3 未通过**。
+- **E-T41-01/E-T46-01 更新**：t49 开工清缓存/临时库并预热 Umi dev/API（4313/5176、4312/5175）与列表夹具；正式 main 中 `bucket-switch`/b6b 全部通过，**E-T41-01、E-T46-01 本次均未复现**（t41/t46 历史失败证据保留；不关 FL、不写单次全绿/产品已修）。
+- 原始证据：`.local/review-rectification/r2-l3-r3-report.md`、`r2-l3-r3-ledger.md`、`.local/evidence/review-rectification/r2/l3-r3/`（`npm-test.log`、`npm-test-summary.json`、`npm-run-test-e2e.log`、`npm-e2e-meta.json`、`e2e-artifacts/suites/*`、`e2e-artifacts/main/*` 等）。
+
+### 13.2 唯一失败 F-L3R3-01 与 t50/t51/t52
+
+- **F-L3R3-01 medium（测试，已关闭）**：`analysis-dashboard.spec.ts:215` P14 旧断言在 desktop 循环中要求 `.an-field` 四项与 KPI/排行等全部 top distinct=1；1280 经已批准 P02 布局（t44 `dashboard.css` `@media(max-width:1366px) .an-filters 2×2`）后 `.an-field` 实际两行（distinct=2），旧期望失败。**不是新产品/环境回归**：t46 owner-filter 11/11 已验证 P02；t49 唯一失败只是旧 P14 未同步。产品/CSS 在 t49→t50 未修改。
+- **t50 修复**：`f1ad144ed5fd10cedd9269fbffb21565ddb5bc48`（父 `1a831b06`；仅 `tests/e2e/analysis-dashboard.spec.ts` 1 file +15/−2）。
+  - 标题更新为 `P14 ordinary filters wrap 2×2 at 1280 while rankings stay on one row at both desktop widths with no page overflow`。
+  - 保留 `.an-field` `toHaveCount(4)`；新增 `expect.poll` 对 rounded top 分组计数 `.toEqual(width === 1440 ? [4] : [2, 2])`：**1440 四字段同一行（唯一 top/4字段）；1280 明确两行、每行2（distinct2）**；3+1/三行不通过。
+  - 其余 `.an-kpi`4、`.an-top-col`3、`.an-row-2-1 .an-section`2 保留 top distinct=1；原四字段/四 KPI/三排行/两结论/对账、每宽 `scrollWidth<=innerWidth`、1440 页面高≤2400、图表 ready、卡片高度108/圆角8/字号28、URL/请求、390 移动、双宽/390 截图与 metrics 全保留；无删/放宽/retry/sleep/force/改阈值，无产品/CSS/其他测试/scripts/docs/迁移改动。
+  - t50 验证：`npm run check:preflight` exit0；定向 `analysis-dashboard.spec.ts --workers=1 --retries=0` **16 passed/0 failed/0 skipped/0 flaky，exit0，1.5m**（首跑全过、无环境复跑）；`--list` exit0 **783 tests/165 files**；证据 `.local/evidence/review-rectification/r2/l3-r3-fix-dashboard/`。
+- **t51 独立验证 PASS（无未关闭 blocker/high/medium）**：在 `f1ad144e` 隔离快照（仅覆盖同 SHA 测试文件，SHA256 与 worktree 一致）沿用 t49 预热环境，定向 spec **16 passed/0 failed/0 skipped/0 flaky，exit0，96.0s（1.6m）**，P14 第5例 3.9s 通过；`--list` 783/165 exit0；无 E-T41/E-T46 复现；F-L3R3-01 关闭（测试侧）。报告 `.local/review-rectification/r2-l3-r3-fix-verify.md`；证据 `.local/evidence/review-rectification/r2/l3-r3-fix-verify/`。
+- **t52 独立评审 PASS（无未关闭 blocker/high/medium；无 needs_revision findings）**：最终绑定 `f1ad144e`；范围仅 1 file +15/−2；唯一 `-test` 为同一 P14 标题重写（非删用例），无删断言/无 skip/only/fixme/soft/retry/sleep/force/阈值放宽；核实 t51 meta sha=f1ad144e、exitCode0、duration 96,026.1ms、16 passed、P14 通过；dashboard.css 1366 `.an-filters 2×2` 仍在最终 HEAD，与批准 P02 及 t46 owner-filter 11/11 一致，不写产品已修。报告 `.local/review-rectification/r2-l3-r3-fix-review.md`。
+- t49 原始结果保留并适用：unit 1344/1344、catalog 39/39、main 782 passed/1 failed（唯一 F-L3R3-01）不改写为通过；其余 782 main 结果因 t50 仅改该 spec 测试而保留；唯一失败已关闭。
+
+### 13.3 新候选、残余与第四次 L3 申请边界
+
+- **新代码候选**：`f1ad144ed5fd10cedd9269fbffb21565ddb5bc48`（父 `1a831b06`；仅 analysis-dashboard P14 测试 +15/−2）；t53 docs-only 提交基于该 HEAD，最终含 docs HEAD 由回传/台账登记。
+- **残余/边界（不因本次修复关闭/改变）**：F04 reports-details 满数据截图/长文本/筛选折行证据缺口（open low）；F05 F22 未知结果 ref 仅内存/弹窗锁闭（open low）；R2-T27-L01 库龄报表双标点；R2-T27-L02 只读 print-templates 16 JSON 旧词（O-9；full只扫TS/TSX，不称模板JSON清零）；L03 已由 t28 回填；2560×1440原生/真实系统125%、满数据打印/计费、count-variance满数据、B9-0/U-09/实体套打未实测；t39 26 main specs 未全量动态重跑（仅静态+抽样+p5-3/configuration全量）；low R2-T47-O1（overlay退场等待仅局域 b6b、column-helpers 未改）保留观察；E-T41-01/E-T46-01 前序环境观察历史保留（本次 t49/t51 预热后未复现）；**FL-09/FL-20 OPEN**。
+- **第四次完整 R2 L3 申请边界**：**未执行、未通过**。本批已用 3 次完整 L3（t33/t42/t49 均未通过，第三次为用户 2026-12-23 批准的预算例外）；第四次须**用户另行明确批准并登记预算原因**后，由 verifier 在**最终含 docs HEAD**（t53 docs 提交后 SHA）执行完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别、retries=0、workers=1、独立临时库；先清端口/缓存/临时库，预热 Umi dev/API 与列表夹具以防 E-T41-01/E-T46-01）；不得以 t50 16/16、t51 16/16、t52 PASS、main `--list` 替代完整 L3；未批准前不开始第四次/不重跑同 SHA；不授权/不执行 merge/push/预览/业务库迁移/发布。
+- 证据：`.local/review-rectification/{r2-l3-r3-report.md,r2-l3-r3-ledger.md,r2-l3-r3-fix-verify.md,r2-l3-r3-fix-review.md}`、`R2-L3-R3-AUTHORIZATION-2026-12-23.md`；`.local/evidence/review-rectification/r2/{l3-r3,l3-r3-fix-dashboard,l3-r3-fix-verify}/`；`.local/review-rectification/r2-final-*` 与 `.local/evidence/review-rectification/r2/README.md`。
