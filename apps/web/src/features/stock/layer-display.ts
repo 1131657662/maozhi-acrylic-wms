@@ -11,7 +11,7 @@ export interface LayerEventRow {
 }
 
 export function layerLabel(row: Pick<LayerEventRow, 'inventoryLayer'>): string {
-  return row.inventoryLayer === 'bucket' ? '件重桶' : '聚合';
+  return row.inventoryLayer === 'bucket' ? '按件重登记' : '按包数和吨数登记';
 }
 
 export function layerDelta(row: LayerEventRow): { packages: string; weight: string; unit: '包' | '件' } {

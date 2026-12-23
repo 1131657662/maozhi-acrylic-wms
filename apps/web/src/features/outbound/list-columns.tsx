@@ -117,11 +117,12 @@ export const outboundColumns = (
       </span>
     ),
   },
-  { title: text.customer, dataIndex: 'customerName', width: 120, ellipsis: { showTitle: false }, sorter: true },
+  // R2 F23：非锁定列（客户/建单时间）小幅收窄，让窄屏初始视口尽量读出已发数量；固定列宽保持不变。
+  { title: text.customer, dataIndex: 'customerName', width: 112, ellipsis: { showTitle: false }, sorter: true },
   {
     title: '建单时间',
     dataIndex: 'createdAt',
-    width: 180,
+    width: 160,
     sorter: true,
     // 保留列自定义 render 仍是纯文本：真实截断时才用 antd Tooltip 展示全文（UI-CONSISTENCY T-02）。
     render: (_, row) => <OverflowText text={listMinute(row.createdAt)} />,

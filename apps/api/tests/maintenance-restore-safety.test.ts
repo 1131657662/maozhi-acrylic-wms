@@ -57,7 +57,7 @@ test('B8a-2 预备份失败不创建隔离库且无导入阶段', async () => {
     assert.equal(detail.job.status, 'failed');
     assert.equal(detail.stage, 'backup');
     assert.equal(detail.databaseRetained, false);
-    assert.match(detail.job.error!, /预备份/);
+  assert.match(detail.job.error!, /恢复前的备份未通过检查/);
     assert.equal(
       (await c.db.get('SELECT database_name FROM restore_verifications WHERE job_id=?', [jobId]))?.database_name,
       null,
@@ -73,13 +73,13 @@ test('B8a-2 预备份成功判定拒绝空文件、同大小篡改及缺失文�
       filename = path.join(c.options.directory, `${artifactId}.sql`);
     const original = await readFile(filename);
     await writeFile(filename, Buffer.alloc(0));
-    await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /预备份/);
+  await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /恢复前的备份未通过检查/);
     const changed = Buffer.from(original);
     changed[0] = changed[0]! ^ 1;
     await writeFile(filename, changed);
-    await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /预备份/);
+  await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /恢复前的备份未通过检查/);
     await unlink(filename);
-    await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /预备份/);
+  await assert.rejects(verifySuccessfulBackup(c.db, c.options, artifactId), /恢复前的备份未通过检查/);
   } finally {
     await c.dispose();
   }

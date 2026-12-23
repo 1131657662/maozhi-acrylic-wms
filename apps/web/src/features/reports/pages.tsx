@@ -364,7 +364,7 @@ export function ReportAging() {
   const adjustmentSummary =
     query.data && report ? (
       <span data-testid="report-adjustment-summary">
-        本期含调整 {report.adjustmentCount} 笔、含盘点回写 {report.stocktakeCount} 次
+ 本期含调整 {report.adjustmentCount} 笔，其中盘点结果已计入 {report.stocktakeCount} 次
       </span>
     ) : undefined;
   return (

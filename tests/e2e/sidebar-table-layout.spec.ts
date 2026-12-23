@@ -66,7 +66,12 @@ for (const kind of ['inbound', 'stock'] as const) {
     ]);
     const list = page.getByTestId(`${kind}-list`);
     await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(1);
-    await expect(page.locator('aside.ant-layout-sider')).toHaveCSS('width', '208px');
+    // R2-W1A-narrow / F23：≤1280 默认折叠侧栏（208→64，回收 144px）且不写用户偏好。
+    // 本用例覆盖「展开态」下表头/数据/固定区对齐，因此先显式展开并保留原有全部对齐断言。
+    const side = page.locator('aside.ant-layout-sider');
+    await expect(side).toHaveCSS('width', '64px');
+    await side.locator('.sidebar-collapse-control').click();
+    await expect(side).toHaveCSS('width', '208px');
     // P22：条目图标不挤压文字或侧栏宽度，1280 下菜单区无横向溢出、整页仍为 1280。
     await expect(page.locator('aside.ant-layout-sider a .sidebar-item-icon')).toHaveCount(stock ? 6 : 2);
     expect(

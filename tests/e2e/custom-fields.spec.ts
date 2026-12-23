@@ -119,7 +119,7 @@ test('P2-3 第 7 页签：?tab=custom-fields 直达、建字段、重复键拦�
   const filePath = await download.path();
   expect(filePath).not.toBeNull();
   const csv = readFileSync(filePath!, 'utf8');
-  expect(csv).toContain('对象类型,字段标签,数据类型');
+  expect(csv).toContain('对象类型,自定义字段名称,数据类型');
   expect(csv).toContain(renamed);
   expect(csv).toContain('商品');
   expect(csv).toContain('dtex');

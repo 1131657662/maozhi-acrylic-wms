@@ -285,7 +285,7 @@ test('P20 N13 固定数据时点下非报表跳转禁用，显式清除 asOf 后
   );
   await pending;
   await expect(agingRows(page).first()).toBeVisible({ timeout: 20000 });
-  await expect(page.getByTestId('report-asof-notice')).toContainText('当前为固定数据时点（asOf）视图');
+  await expect(page.getByTestId('report-asof-notice')).toContainText('当前按固定数据时点查看');
   // 非报表目标（库存查询）链接禁用并说明，不静默回当前数据时点。
   const productCell = agingRows(page).first().locator('td[data-export-field="productName"]');
   await expect(productCell.locator('a')).toHaveCount(0);
@@ -304,7 +304,7 @@ test('P20 N13 固定数据时点下非报表跳转禁用，显式清除 asOf 后
       url.searchParams.get('cutoffDay') === today
     );
   });
-  await page.getByRole('button', { name: '清除 asOf，回到当前数据时点' }).click();
+  await page.getByRole('button', { name: '清除固定数据时点，回到当前数据' }).click();
   await restored;
   await expect.poll(() => searchOf(page.url()).get('asOf')).toBeNull();
   await expect(page.getByTestId('report-asof-notice')).toHaveCount(0);

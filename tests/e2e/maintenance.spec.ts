@@ -95,14 +95,14 @@ test('B8a-1 健康刷新断连撤下旧正常值，重试恢复真实状态', as
       status: 503,
       json: {
         code: 'MAINTENANCE_DATABASE_UNAVAILABLE',
-        message: '数据库连接异常，暂时无法校验登录状态',
+        message: '数据库连接异常，暂时无法检查登录状态',
         data: null,
         traceId: 'test-outage',
       },
     }),
   );
   await page.getByRole('button', { name: /刷\s*新/ }).click();
-  await expect(page.getByText('数据库连接异常，无法校验当前健康状态', { exact: true })).toBeVisible();
+  await expect(page.getByText('数据库连接异常，暂时无法检查当前健康状态', { exact: true })).toBeVisible();
   await expect(page.getByText('正常', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('maintenance-health-database')).toHaveCount(0);
   await page.screenshot({ path: '.local/evidence/b8a1/health-outage-1440.png', fullPage: true });

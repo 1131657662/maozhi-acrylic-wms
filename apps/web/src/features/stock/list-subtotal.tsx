@@ -14,8 +14,8 @@ interface Quantity {
 /**
  * 库存汇总（P6-1 / P17）：
  * - 顶部条与服务端 summary 同口径（全筛选，不是当前页），补计划缺口行数与覆盖货主/仓库数；
- * - 下面保留聚合层 / 件重桶层 / 合计分列并标层名，两层不得混成一列；
- * - 分行视图只按实桶层展示，不把「未按批分配」的待发算成 0。
+ * - 下面保留按包数和吨数登记 / 按件重登记 / 合计分列并标计量方式，两类不得混成一列；
+ * - 分行视图只按按件重登记的库存展示，不把「未按批分配」的待发算成 0。
  */
 export function StockListSubtotal({
   subtotal,
@@ -113,7 +113,7 @@ export function StockListSubtotal({
               ),
             },
             {
-              title: split ? '实桶层合计（件 / 吨）' : bucketCopy.totalQuantity,
+              title: split ? '按件重登记库存合计（件 / 吨）' : bucketCopy.totalQuantity,
               render: (_, row) => (
                 <span style={{ whiteSpace: 'nowrap' }}>
                   <span data-testid="stock-total-packages">{row.total.packages}</span>{' '}

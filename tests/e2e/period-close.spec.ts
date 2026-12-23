@@ -254,7 +254,7 @@ test('本月已发生待入账时关账被拦截：分项列出待确认入库�
   });
   await closeButton(detail).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('该月还有本月已发生待入账作业，不能关账');
+  await expect(dialog).toContainText('本月还有作业未入账，暂不能关账。请先处理下方列出的单据和作业。');
   await expect(dialog.getByTestId('period-close-pending-unposted')).toContainText(receiptNo);
   await expect(dialog.getByRole('button', { name: '确认关账', exact: true })).toBeDisabled();
   await expectModalFits(page, dialog, { bodyScroll: true, tableScroll: true, shot: 'g1-close-blocked' });

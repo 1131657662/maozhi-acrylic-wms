@@ -56,9 +56,9 @@ export interface StockColumnsConfig {
 
 /**
  * 库存列表列（P3-3b2b-2 + P17 + P19）：
- * - `all`（全部层，默认）：包/吨、待发、可发取两层合计，列名标注「合计」；分层值在展开行显示。
- * - `aggregate`：保持改造前聚合层单层口径。
- * - P17 视图：分仓明细 / 按商品汇总 / 按仓库汇总；分行按实桶批次/等级展示。
+ * - `all`（全部库存，默认）：包/吨、待发、可发取两类计量方式合计，列名标注「合计」；分类值在展开行显示。
+ * - `aggregate`：保持改造前按包数和吨数登记的库存。
+ * - P17 视图：分仓明细 / 按商品汇总 / 按仓库汇总；按件重分行时按已入账的批号、等级展示。
  * - 分行行不按整款推断待发与可发：待发显示「未按批分配」、可发显示「—」，且不进入合计与客户图。
  * - P19：商品列集中展示品名 + 完整型号 + 业务编码（精确按字段权限裁剪后返回的值），支持命中高亮。
  */
@@ -192,7 +192,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     })),
     ...splitColumns(split),
     {
-      title: splitRow ? '件数（实桶）' : `库存包数${totalSuffix}`,
+      title: splitRow ? '件数（按件重登记库存）' : `库存包数${totalSuffix}`,
       dataIndex: 'packages',
       width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 88,
       align: 'right',
@@ -203,7 +203,7 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     },
     {
       // F-DR-01：合并合计列用「重量（吨，合计）」两行可完整显示（宽度 86），不省略成「库存…」。
-      title: splitRow ? '重量（吨，实桶）' : `重量（吨${merged ? '，合计' : ''}）`,
+      title: splitRow ? '重量（吨，按件重登记库存）' : `重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
       width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 96,
       align: 'right',
@@ -300,8 +300,10 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',
-      width: 80,
+      // F23/R2-T8-F01：库龄列需完整显示「不可归龄」状态与吨数，不靠省略号/Tooltip 兜底；较长的吨数在列内换行。
+      width: 168,
       hideInTable: !show.has('aging'),
+      ellipsis: false,
       render: (_, row) =>
         splitRow ? (
           <span data-testid="stock-aging-split" style={{ color: 'inherit' }}>

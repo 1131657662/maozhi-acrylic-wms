@@ -10,6 +10,7 @@ import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { statementCopy as t, STATEMENT_UI } from './copy';
 import { StatementError } from './error';
 import { useGenerateStatement, useStatementCoverage } from './keys';
+import { canViewStatementOutcome, shouldOpenSingleStatementOutcome, summarizeStatementOutcomes } from './outcomes';
 
 interface FormValues {
   period: Dayjs;
@@ -40,6 +41,7 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
 
   async function submit() {
     const values = await form.validateFields();
+    setOutcomes(null);
     const input = {
       period: values.period.format('YYYY-MM'),
       mode: 'original' as const,
@@ -49,10 +51,10 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
       const result = await generate.mutateAsync(input);
       setOutcomes(result.items);
       const first = result.items[0];
-      if (result.items.length === 1 && first?.statementId) {
+      if (first && shouldOpenSingleStatementOutcome(result.items)) {
         if (first.result === 'created') void message.success(t.generateForm.success(first.statementNo ?? '', first.version ?? 1));
         else void message.info(t.generateForm.unchanged(first.statementNo ?? ''));
-        onView(first.statementId);
+        onView(first.statementId!);
         onClose();
       }
     } catch {
@@ -126,7 +128,7 @@ export function StatementGenerateModal({ open, initialPeriod, onClose, onView }:
           />
         ) : null}
       </Form>
-      {outcomes && outcomes.length > 1 ? <GenerateOutcomes outcomes={outcomes} onView={onView} /> : null}
+      {outcomes ? <GenerateOutcomes outcomes={outcomes} onView={onView} /> : null}
     </Modal>
   );
 }
@@ -207,9 +209,25 @@ function GenerateOutcomes({
   outcomes: StatementGenerateOutcome[];
   onView: (statementId: string) => void;
 }) {
+  const summary = summarizeStatementOutcomes(outcomes);
+  if (outcomes.length === 0) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        data-testid="statement-generate-empty"
+        title={t.generateForm.resultTitle}
+        description={t.generateForm.resultEmpty}
+        style={{ marginTop: spacing[16] }}
+      />
+    );
+  }
   return (
     <Space orientation="vertical" size={spacing[8]} style={{ width: '100%', marginTop: spacing[16] }}>
       <Typography.Text strong>{t.generateForm.resultTitle}</Typography.Text>
+      <Typography.Text strong data-testid="statement-generate-result-summary">
+        {t.generateForm.resultSummary(summary)}
+      </Typography.Text>
       <Typography.Text type="secondary">{t.generateForm.resultHint}</Typography.Text>
       <Table<StatementGenerateOutcome>
         rowKey="ownerCode"
@@ -237,7 +255,7 @@ function GenerateOutcomes({
             key: 'actions',
             width: 100,
             render: (_, row) =>
-              row.statementId ? (
+              canViewStatementOutcome(row) ? (
                 <Button type="link" size="small" onClick={() => onView(row.statementId!)}>
                   {t.generateForm.resultView}
                 </Button>

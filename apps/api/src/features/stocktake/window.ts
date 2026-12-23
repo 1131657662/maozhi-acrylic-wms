@@ -28,10 +28,10 @@ export async function journalWatermark(db: Database, warehouse: string): Promise
 export async function lockCounting(db: Database, id: string) {
   const row = await db.get('SELECT * FROM stocktakes WHERE id=? FOR UPDATE', [id]);
   ensure(row, 'STOCKTAKE_NOT_FOUND', '盘点单不存在');
-  ensure(row.status === 'counting', 'STOCKTAKE_CLOSED', '盘点已完成或作废，不能重新录入或回写');
+  ensure(row.status === 'counting', 'STOCKTAKE_CLOSED', '盘点已完成或已作废，不能重新录入或将盘点结果记入库存');
   const window = await db.get('SELECT stocktake_id FROM stocktake_windows WHERE active_warehouse=?', [
     String(row.warehouse_code),
   ]);
-  ensure(window?.stocktake_id === id, 'STOCKTAKE_WINDOW_LOST', '暂停窗口归属异常，请保留现场并联系维护');
+  ensure(window?.stocktake_id === id, 'STOCKTAKE_WINDOW_LOST', '仓库的盘点状态与这张盘点单不一致。请暂停操作，保留实盘记录并联系管理员。');
   return row;
 }

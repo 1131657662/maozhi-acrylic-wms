@@ -30,7 +30,7 @@ export async function correctInvoice(db: Database, id: string, raw: unknown, key
     if (String(current.id) !== input.expectedCurrentVersionId)
       throw new AppError('BILLING_VERSION_CONFLICT', '费用单当前版本已变化，请刷新后重试', 409);
     const oldSnap = await tx.get('SELECT * FROM billing_invoice_snapshots WHERE invoice_id=?', [id]);
-    if (!oldSnap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据快照不存在', 404);
+    if (!oldSnap) throw new AppError('BILLING_INVOICE_NOT_FOUND', '费用单据记录不存在', 404);
     const warehouseCodes: string[] = Array.isArray(jsonOf(current.warehouse_scope_json))
       ? (jsonOf(current.warehouse_scope_json) as string[]).map(String) : [];
     const addEventIds = [...new Set(input.addEventIds)];

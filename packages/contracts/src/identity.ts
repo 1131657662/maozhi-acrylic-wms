@@ -64,7 +64,7 @@ export const ACCOUNT_TEXT = {
   alreadyDisabled: '该账号已停用，无需重复停用',
   alreadyEnabled: '该账号已启用，无需重复启用',
   roleUnchanged: '角色未变化，无需保存',
-  schemaNotMigrated: '数据库尚未应用账号微信绑定迁移，请先完成升级',
+  schemaNotMigrated: '当前系统还未完成账号升级，请联系管理员处理后再试',
 } as const;
 
 export function passwordRuleError(password: string): string | null {

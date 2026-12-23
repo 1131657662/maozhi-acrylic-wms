@@ -14,7 +14,7 @@ export async function replay(db: Database, scope: string, command: PlanCommand):
   const row = await db.get('SELECT payload_hash,result_json FROM idempotent_commands WHERE command_key=?', [key]);
   if (!row) return undefined;
   ensure(row.payload_hash === hash(JSON.stringify([command.planId, command.expected])),
-    'IDEMPOTENCY_CONFLICT', '幂等键已使用且请求不同');
+    'IDEMPOTENCY_CONFLICT', '同一操作已提交过不同内容，本次操作未执行，请先核对相关记录后再处理。');
   return detailSchema.parse(JSON.parse(String(row.result_json)));
 }
 export async function saveResult(db: Database, options: {scope: string; command: PlanCommand}, result: Detail): Promise<void> {

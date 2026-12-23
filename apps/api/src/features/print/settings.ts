@@ -160,13 +160,13 @@ export async function testSettings(
   ) => checks.push({ category, label: printConnectionCategoryLabels[category], status, message, checkedAt });
   // 1) WMS → 积木：用部署预置的合成健康报表 ID 做极小导出并校验 PDF。
   if (!jimu.configured.exportBaseUrl || !jimu.configured.apiToken || !jimu.healthReportId) {
-    add('jimu', 'failed', '未配置积木内部导出地址、Token 或健康检查报表 ID（仅部署密钥可配置）');
+    add('jimu', 'failed', '打印服务尚未设置完整，请联系系统维护人员检查连接设置。');
   } else {
     try {
       const result = await jimu.health(jimu.healthReportId, row.timeoutSeconds * 1000);
       if (!validateJimuResponse('pdf', result.bytes, result.contentType).ok)
         add('jimu', 'failed', PRINT_TEXT.jimuResponseInvalid);
-      else add('jimu', 'ok', '已连接积木报表并返回有效 PDF');
+      else add('jimu', 'ok', '已连接打印报表服务并返回有效文件');
     } catch (error) {
       add('jimu', 'failed', publicJimuMessage(error));
     }
@@ -176,12 +176,12 @@ export async function testSettings(
     'reader',
     jimu.readerConfigured ? 'ok' : 'failed',
     jimu.readerConfigured
-      ? '只读数据源部署配置已存在；只读权限与快照隔离由积木侧验证'
-      : '未配置只读数据源账号（WMS_PRINT_READ_DSN）',
+      ? '已填写报表数据连接信息。还需由维护人员确认报表能否读取指定数据。'
+      : '打印服务尚未设置读取报表数据的账号，请联系系统维护人员。',
   );
   // 3) 管理员浏览器 → 工作台：只核对已保存 HTTPS 地址；实际登录由管理员在浏览器新标签确认。
   const workbench = row.workbenchUrl;
-  if (!workbench) add('workbench', 'failed', '未配置工作台 HTTPS 地址');
+  if (!workbench) add('workbench', 'failed', '尚未设置打印报表工作台地址');
   else {
     try {
       const url = new URL(workbench);
@@ -196,7 +196,7 @@ export async function testSettings(
   add(
     'catalog',
     catalogReady ? 'ok' : 'failed',
-    catalogReady ? `中文字段目录已就绪（数据合同 ${PRINT_DATA_CONTRACT_VERSION}）` : PRINT_TEXT.catalogNotReady,
+    catalogReady ? `中文数据目录已就绪（数据格式版本 ${PRINT_DATA_CONTRACT_VERSION}）` : PRINT_TEXT.catalogNotReady,
   );
   const summary = { checkedAt, checks };
   await db.transaction(async (tx) => {

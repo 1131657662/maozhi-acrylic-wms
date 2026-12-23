@@ -654,7 +654,9 @@ test('P5-2 多趟整单 422、单趟隔离与已关账 409：其他趟/库存不
   }
 
   await page.goto(`/outbound/${order.id}`);
-  await expect(page.getByTestId('multi-trip-date-hint')).toContainText('按趟更正');
+  await expect(page.getByTestId('multi-trip-date-hint')).toContainText(
+    '本单分多趟发货。请在趟次记录中选择已确认的那一趟，再更正业务日期。',
+  );
   await expect(page.getByTestId('date-correction-panel').getByRole('button', { name: '更多', exact: true })).toHaveCount(0);
 
   const history = page.getByTestId('trip-history');

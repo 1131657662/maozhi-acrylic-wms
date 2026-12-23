@@ -188,13 +188,13 @@ test('weights use three-decimal kilograms; M-01 labels are visible in copy', () 
   assert.equal(formatCatalogWeight(300000), '300.000 千克');
   assert.equal(formatCatalogWeight(302500), '302.500 千克');
   assert.equal(catalogPageCopy.inventoryHintTitle, '只用于扫码查重量，不参与库存');
-  assert.match(catalogPageCopy.inventoryHint, /不记录扫码/);
-  assert.match(catalogPageCopy.inventoryHint, /目录移出不代表已出库/);
-  assert.match(catalogQueryCopy.lookupInputHint, /不按前缀推断商品/);
+  assert.match(catalogPageCopy.inventoryHint, /不会登记装车扫码，也不会扣库存/);
+  assert.match(catalogPageCopy.inventoryHint, /条码从目录中移除，不代表货物已出库/);
+  assert.match(catalogQueryCopy.lookupInputHint, /不截短或按开头猜商品/);
   assert.match(catalogQueryCopy.lookupUnmapped, /仅资料/);
   assert.match(catalogQueryCopy.lookupUnmapped, /不能作为有效扫码项/);
-  assert.match(catalogQueryCopy.lookupInputHint, /来源商品组/);
-  assert.match(catalogQueryCopy.lookupInputHint, /不能作为有效扫码项/);
+  assert.match(catalogQueryCopy.lookupInputHint, /该货主的规则分组/);
+  assert.match(catalogQueryCopy.lookupInputHint, /不能计入装车清单/);
   assert.match(catalogQueryCopy.searchMappingHint, /来源商品组/);
   assert.match(catalogQueryCopy.searchMappingHint, /不能作为有效扫码项/);
   assert.match(candidateCopy.mappedHint, /不按条码前缀推断商品/);
@@ -314,7 +314,7 @@ test('P24 publish state, mapping, scan and workflow labels are Chinese, not colo
   assert.equal(catalogMappingStatusLabel('mapped'), '已映射');
   assert.equal(catalogMappingStatusLabel('unmapped'), '未映射');
   assert.equal(catalogMappingStatusLabel('invalid'), '对应失效');
-  assert.equal(catalogMappingStatusLabel('ambiguous'), '对应歧义');
+  assert.equal(catalogMappingStatusLabel('ambiguous'), '可能对应多个商品，需核对');
   assert.equal(catalogMappingStatusLabel(undefined), '对应待核实');
   assert.equal(catalogEntryScanState('mapped').label, '可作为有效扫码项');
   assert.equal(catalogEntryScanState('unmapped').label, '仅资料，不能作为有效扫码项');

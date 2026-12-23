@@ -33,9 +33,14 @@ export async function saveBucketReading(db: Database, command: BucketReadingComm
     if (replay) return replay;
     const counting = await lockCounting(tx, id);
     if (String(counting.inventory_layer) !== 'bucket')
-      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '该盘点单不是件重桶层盘点', 422);
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '这张单按包数和吨数盘点，请填写实盘包数和总吨数。', 422);
     const row = await selectLine(tx, id, input);
-    if (!row) throw new AppError('STOCKTAKE_BUCKET_LINE_MISSING', '该桶不在固定盘点范围中', 422);
+    if (!row)
+      throw new AppError(
+        'STOCKTAKE_BUCKET_LINE_MISSING',
+        '这项件重明细不在本次抽盘范围内。请刷新盘点单，核对要录入的商品和单件重量。',
+        422,
+      );
     const take = await getStocktake(tx, id);
     const before = bucketLine(row);
     if (before.revision !== input.expectedRevision)

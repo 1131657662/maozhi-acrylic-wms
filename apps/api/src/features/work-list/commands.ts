@@ -254,7 +254,7 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
     };
   }
   if (input.entryMethod === 'select' && line.measureMode !== 'piece_weight')
-    throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受按件重桶选择', 422);
+    throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请清除已选的件重。', 422);
   return {
     barcode: null,
     unitWeightGrams: input.unitWeightGrams!,

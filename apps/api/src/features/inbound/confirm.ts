@@ -24,7 +24,7 @@ export async function confirmInbound(db: Database, id: string, key: string, acto
     ensure(
       before.postingState === 'pending' && before.status === 'pending',
       'ALREADY_CONFIRMED',
-      '此入库单已确认或不处于待确认状态',
+      '这张入库单已不在待确认状态。请刷新详情，核对入库状态和操作记录。',
     );
     const operation = await createOperation(tx, 'inbound.confirm', id, '明确确认入库', actor);
     const effective = await effectiveDateFor(tx, operation);

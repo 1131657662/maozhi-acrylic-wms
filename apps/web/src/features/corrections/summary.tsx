@@ -7,8 +7,8 @@ import { reasonText } from '../document-lifecycle/reason-copy';
 import { correctionBucketBatchLabel, correctionBucketGradeLabel } from './bucket-identity';
 
 const bucketCopy = {
-  effectiveTitle: '件重桶有效件数',
-  recordTitle: '件重桶差额',
+  effectiveTitle: '更正后件数',
+  recordTitle: '件数变化',
 };
 
 function bucketProductLabel(productCode: string) {

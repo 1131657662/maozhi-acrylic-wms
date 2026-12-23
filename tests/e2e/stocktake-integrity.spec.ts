@@ -34,24 +34,24 @@ test('B6e-3 部分发货ACK显示未收妥；计划变化拒绝回写，刷新�
     takeId = take.id;
     await readCount(page, take.id, cell.productCode);
     await page.goto(`/stocktakes/${take.id}`);
-    await page.getByRole('button', { name: '核对差异并回写' }).click();
+  await page.getByRole('button', { name: '核对差异并更新库存' }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer.getByText(stocktakeCopy.unpostedTitle, { exact: false })).toBeVisible();
     const row = drawer.getByRole('row').filter({ hasText: order.orderNo });
     await expect(row).toBeVisible();
     await expect(drawer.getByRole('columnheader', { name: stocktakeCopy.unreceivedRecords })).toBeVisible();
     await expect(row.getByRole('cell', { name: '1', exact: true })).toBeVisible();
-    await expect(page.getByLabel('回写原因', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('更新库存原因', { exact: true })).toBeVisible();
     await screenshotWidths(page, 'b6e-3-unposted');
-    await page.getByLabel('回写原因', { exact: true }).fill('已核对部分发货及待补传');
-    const ack = page.getByRole('checkbox', { name: /按盘点开始时的数量回写/ });
+  await page.getByLabel('更新库存原因', { exact: true }).fill('已核对部分发货及待补传');
+  const ack = page.getByRole('checkbox', { name: /按盘点开始时的数量记入库存/ });
     await ack.check();
     const changed = await page.request.patch(`/api/v1/outbound/${order.id}/plan`, {
       headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
       data: { revision: partial.revision, digest: partial.digest, plan: { memo: '预览后计划备注变更' } },
     });
     expect(changed.status()).toBe(200);
-    const submit = page.getByRole('button', { name: '人工确认并回写库存', exact: true });
+  const submit = page.getByRole('button', { name: '人工确认并更新库存', exact: true });
     const rejected = page.waitForResponse((r) => r.url().endsWith(`/stocktakes/${take.id}/post`));
     await submit.click();
     const conflict = await rejected;
@@ -60,13 +60,13 @@ test('B6e-3 部分发货ACK显示未收妥；计划变化拒绝回写，刷新�
     // R1/F25·F26：回写清单已变化按真实原因呈现，不落入旧通用 409 句。
     await expect(drawer.getByRole('alert').filter({ hasText: stocktakeCopy.staleChecklist })).toBeVisible();
     await expect(drawer.getByText('该单据已被修改，请刷新后重试')).toHaveCount(0);
-    await expect(page.getByLabel('回写原因', { exact: true })).toHaveValue('已核对部分发货及待补传');
-    await page.getByRole('button', { name: '刷新回写预览' }).click();
+  await expect(page.getByLabel('更新库存原因', { exact: true })).toHaveValue('已核对部分发货及待补传');
+  await page.getByRole('button', { name: '刷新差异预览' }).click();
     await expect(ack).not.toBeChecked();
     await expect(submit).toBeDisabled();
     await ack.check();
     await submit.click();
-    await expect(page.getByText('已回写完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已记入库存', { exact: true })).toBeVisible();
   } finally {
     if (takeId) {
       const take = await db.get('SELECT status,revision FROM stocktakes WHERE id=?', [takeId]);

@@ -66,7 +66,7 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
     const createAfter = JSON.parse(String(createAudit?.after_json));
     for (const key of ['inventoryLayer', 'scopeArea', 'samplePercent', 'lockedCellCount'])
       assert.ok(key in createAfter, `建单审计缺少 ${key}`);
-    assert.equal(createAfter.inventoryLayer, '聚合层');
+  assert.equal(createAfter.inventoryLayer, '按包数和吨数盘点');
     assert.equal(await db.get('SELECT 1 FROM stocktake_windows LIMIT 1'), undefined, '循环盘点不写整仓窗口');
 
     // 同仓只允许一张进行中循环盘点；全仓盘点与其互斥。
@@ -186,7 +186,7 @@ test('P3-0e 循环盘点（聚合层）：抽盘建单只锁抽中的库存格�
         key: id(),
         actor,
       }),
-      /禁止覆盖|已变化/,
+    /外部修改|暂不能按实盘结果更新库存/,
     );
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBefore);
     assert.equal((await getCycleCount(db, drift.id)).status, 'counting');
@@ -203,10 +203,10 @@ test('P3-0e F1：048 库循环盘点四个读接口 409 SCHEMA_NOT_MIGRATED，�
   try {
     await seedDemo(c.db, 'test-only-password');
     const query = { page: 1, pageSize: 20, keyword: '' };
-    await assert.rejects(listCycleCounts(c.db, query), /未应用 P3-0e 迁移/);
-    await assert.rejects(getCycleCount(c.db, randomUUID()), /未应用 P3-0e 迁移/);
-    await assert.rejects(cycleCountLines(c.db, randomUUID(), query), /未应用 P3-0e 迁移/);
-    await assert.rejects(cycleCountPreview(c.db, randomUUID()), /未应用 P3-0e 迁移/);
+  await assert.rejects(listCycleCounts(c.db, query), /当前系统还需完成升级后才能使用循环盘点功能/);
+  await assert.rejects(getCycleCount(c.db, randomUUID()), /当前系统还需完成升级后才能使用循环盘点功能/);
+  await assert.rejects(cycleCountLines(c.db, randomUUID(), query), /当前系统还需完成升级后才能使用循环盘点功能/);
+  await assert.rejects(cycleCountPreview(c.db, randomUUID()), /当前系统还需完成升级后才能使用循环盘点功能/);
     console.log('P3_0E_F1 old_db_reads=409 fail_closed');
   } finally {
     await c.dispose();
@@ -247,7 +247,7 @@ test('P3-0e F2：聚合循环盘点回写有影子切换时 409 零写入（asse
         key: id(),
         actor,
       }),
-      /库存切换|影子/,
+    /改为按件重管理|核对切换进度/,
     );
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_journal'))?.n), journalBefore);
     assert.equal((await getCycleCount(db, created.id)).status, 'counting');

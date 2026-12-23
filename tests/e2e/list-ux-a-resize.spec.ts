@@ -63,7 +63,16 @@ for (const kind of ['inbound', 'outbound'] as const) {
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto(kind === 'inbound' ? '/inbound?keyword=WL-RK-' : '/?keyword=WL-CK-');
     const list = page.getByTestId(`${kind}-list`);
+    // 仅放宽冷启动数据到达等待（Umi dev 首次 Bundling 可能 >5s）；50 行结果、固定列、50ms 长任务阈值与后续断言均不改。
+    await list.locator('tbody tr[data-row-key]').first().waitFor({ timeout: 30000 });
     await expect(list.locator('tbody tr[data-row-key]')).toHaveCount(50);
+    // R2-T8-F03：1280 默认折叠（64px）就是新默认态；固定列、拖拽预览与长任务门禁都在该态执行，
+    // 不再先显式展开回旧 1024 内容宽度来绕过新默认态的性能覆盖。
+    const side = page.locator('aside.ant-layout-sider');
+    await expect(side).toHaveCSS('width', '64px');
+    const collapsed = await columnMetrics(page, kind);
+    expect(collapsed.clientWidth).toBeGreaterThan(1024);
+    expect(collapsed.scrollWidth).toBeGreaterThan(collapsed.clientWidth);
     const key = kind === 'inbound' ? 'receiptNo' : 'orderNo';
     const positions = await fixedPositions(page);
     expect(positions.keys).toEqual(
@@ -91,21 +100,38 @@ for (const kind of ['inbound', 'outbound'] as const) {
       await page.waitForTimeout(25);
     }
     const preview = await columnMetrics(page, kind);
-    expect(preview.widths[key]).toBe(before.widths[key]! + 100);
-    expect(preview.alignment).toEqual(Object.fromEntries(Object.keys(preview.alignment).map((name) => [name, 0])));
+    // R2-T8-F03 方案 A：拖动中不改整表 DOM 宽度/colgroup/固定列偏移，只显示轻量参考线 + 表头目标宽度框。
+    expect(preview.widths).toEqual(before.widths);
+    expect(preview.alignment).toEqual(before.alignment);
+    expect(preview.scrollWidth).toBe(before.scrollWidth);
+    const guide = page.getByTestId('resize-preview-guide');
+    const band = page.getByTestId('resize-preview-band');
+    await expect(guide).toBeVisible();
+    await expect(band).toBeVisible();
+    const headerBox = (await list.locator(`thead th[data-column-key="${key}"]`).first().boundingBox())!;
+    const bandBox = (await band.boundingBox())!;
+    const guideBox = (await guide.boundingBox())!;
+    expect(Math.round(bandBox.width)).toBe(before.widths[key]! + 100);
+    expect(Math.round(bandBox.x)).toBe(Math.round(headerBox.x));
+    expect(Math.round(bandBox.y)).toBe(Math.round(headerBox.y));
+    expect(Math.abs(guideBox.x + guideBox.width / 2 - (bandBox.x + bandBox.width))).toBeLessThanOrEqual(1);
+    expect(guideBox.height).toBeGreaterThan(preview.rect.height);
     await expect(handle).toHaveAttribute('aria-valuenow', String(before.widths[key]));
     expect(saves).toBe(0);
     const during = await fixedPositions(page);
-    expect(during.gap).toBeGreaterThan(0);
-    expect(during.left).toBe(positions.left);
-    expect(during.right).toBe(positions.right);
+    expect(during).toEqual(positions);
     const performance = await readLongTasks(page);
     expect(performance.duration).toBeGreaterThanOrEqual(1000);
     expect(performance.tasks.filter((task) => task.duration > 50)).toEqual([]);
     await page.mouse.up();
     await expect(handle).toHaveAttribute('aria-valuenow', String(before.widths[key]! + 100));
+    await expect(guide).toHaveCount(0);
+    await expect(band).toHaveCount(0);
     await expect.poll(() => saves).toBe(1);
+    await expect.poll(async () => (await columnMetrics(page, kind)).widths[key]).toBe(before.widths[key]! + 100);
     const resized = await columnMetrics(page, kind);
+    expect(resized.widths[key]).toBe(before.widths[key]! + 100);
+    expect(resized.alignment).toEqual(before.alignment);
     for (const name of Object.keys(before.widths))
       if (name !== key) expect(resized.widths[name]).toBe(before.widths[name]);
     expect(resized.scrollLeft).toBe(before.scrollLeft);
@@ -128,8 +154,11 @@ for (const kind of ['inbound', 'outbound'] as const) {
       if (name !== key) expect(wideAfter.widths[name]).toBe(wideBefore.widths[name]);
     const result = {
       kind,
+      collapsed,
       before,
       preview,
+      previewBand: bandBox,
+      previewGuide: guideBox,
       resized,
       positions,
       during,

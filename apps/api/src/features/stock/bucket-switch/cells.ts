@@ -24,7 +24,7 @@ import {
 
 export async function requireSwitchReady(db: Database): Promise<void> {
   if (!(await bucketSwitchReady(db)))
-    throw new AppError('BUCKET_SWITCH_UNSUPPORTED', '数据库未应用库存切换迁移（045），切换工具暂不可用', 409);
+    throw new AppError('BUCKET_SWITCH_UNSUPPORTED', '当前系统版本暂不支持库存计量方式切换，请联系系统维护人员。', 409);
 }
 
 function encodeCursor(cell: { warehouseCode: string; ownerCode: string; productCode: string }): string {
@@ -40,7 +40,7 @@ function decodeCursor(value: string | undefined): [string, string, string] | nul
       throw new Error('bad cursor');
     return parsed as [string, string, string];
   } catch {
-    throw new AppError('BUCKET_SWITCH_CURSOR_INVALID', '分页游标无效，请刷新后重试', 422);
+    throw new AppError('BUCKET_SWITCH_CURSOR_INVALID', '分页位置无效，请刷新后重试', 422);
   }
 }
 
@@ -145,9 +145,11 @@ export async function listSwitchCells(db: Database, query: BucketSwitchCellQuery
       const runId = runs.get(`${row.warehouse_code}\u0000${row.owner_code}\u0000${row.product_code}`);
       const stats = journalStats.get(`${row.warehouse_code}\u0000${row.owner_code}\u0000${row.product_code}`);
       const blockers: string[] = [];
-      if (hasBuckets) blockers.push('该库存已有件重桶层，可重建只适用于纯聚合库存；请用逐桶实盘');
-      else if (!stats?.total) blockers.push('没有可追溯的聚合入库流水，不能按证据重建；请用逐桶实盘');
-      else if (stats.other > 0) blockers.push('存在不可重建的聚合变动（出库/更正/盘点/调整等）；请用逐桶实盘');
+      if (hasBuckets) blockers.push('已有按件重登记的库存，请按单件重量分别填写实盘件数。');
+      else if (!stats?.total)
+        blockers.push('没有可追溯的按包数和吨数登记的入库流水，不能按记录重建；请按单件重量分别填写实盘件数。');
+      else if (stats.other > 0)
+        blockers.push('存在不能自动重建的库存变动（出库/更正/盘点/调整等）；请按单件重量分别填写实盘件数。');
       return {
         warehouseCode: row.warehouse_code,
         warehouseName: row.warehouse_name ?? row.warehouse_code,
@@ -186,7 +188,7 @@ export async function previewSwitch(db: Database, input: BucketSwitchPreviewInpu
   const cell = await previewCell(db, input);
   if (!cell) throw new AppError('BUCKET_SWITCH_NOT_LIVE', notLiveMessage(), 422);
   if (cell.packages === 0 && cell.weightGrams === 0)
-    throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可切换的聚合库存', 422);
+        throw new AppError('BUCKET_SWITCH_NOT_LIVE', '该库存余额为 0，没有可按包数和吨数登记的库存可切换。', 422);
   const watermark = await watermarkOf(db, cell);
   const paused = await stocktakePaused(db, cell.warehouseCode);
   const run = await shadowRunFor(db, cell);
@@ -196,8 +198,11 @@ export async function previewSwitch(db: Database, input: BucketSwitchPreviewInpu
     { pieces: 0, weightGrams: 0 },
   );
   const blockers: BucketSwitchBlocker[] = [...resolved.blockers];
-  if (run) blockers.unshift(blocker('BUCKET_SWITCH_IN_PROGRESS', '该库存已有进行中的切换运行，请先提升、中止或接管'));
-  if (paused) blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停切换与提升'));
+      if (run)
+        blockers.unshift(
+      blocker('BUCKET_SWITCH_IN_PROGRESS', '该库存正在切换库存计量方式，请先确认转换、中止或重新处理这次切换。'),
+        );
+  if (paused) blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停切换与确认转换'));
   return {
     cell: {
       warehouseCode: cell.warehouseCode,

@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -144,7 +144,7 @@ test('P3-3b2b-2 报表并入实桶：月度/明细/库龄 A+B 只算一次，影
     );
     const bucketRows = details.items.filter((item) => item.inventoryLayer === 'bucket');
     assert.equal(bucketRows.length, 2);
-    assert.ok(bucketRows.every((item) => item.inventoryLayerLabel === '件重桶层'));
+  assert.ok(bucketRows.every((item) => item.inventoryLayerLabel === '按件重登记'));
     assert.deepEqual(
       bucketRows.map((item) => [item.pieceWeightGrams, item.packages, item.weightGrams]),
       [
@@ -498,7 +498,7 @@ test('P3-3b2b-2 T4-F1 锚点负例写回合并行：桶末笔与 stock_buckets �
     const affected = monthly.items.filter((item) => item.checkState === '不可验证');
     assert.ok(affected.length > 0, '桶锚点不一致必须影响合并行');
     assert.ok(
-      affected.some((item) => item.reasons.some((reason) => reason.includes('件重桶层末笔余额与当前桶件数不一致'))),
+    affected.some((item) => item.reasons.some((reason) => reason.includes('最近一笔流水的结存件数与当前库存不符，请核对后续出入库和盘点记录。'))),
       JSON.stringify(affected.map((item) => item.reasons)),
     );
   } finally {

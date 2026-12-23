@@ -105,7 +105,7 @@ export function TemplateDrawer({ open, mode, template, owners, onClose, onSaved 
   function bindingInput() {
     const parsed = printReportIdSchema.safeParse(reportId);
     if (!buttonKey) return { error: '请选择用途与入口' };
-    if (!parsed.success) return { error: '报表 ID 必须是目标积木实例的数值 ID，不能填写来源编码或旧 ID' };
+    if (!parsed.success) return { error: '报表编号必须是打印报表工作台中的目标报表数值编号，不能填写来源编码或旧编号' };
     if (!paper.trim()) return { error: '请填写纸张' };
     return {
       input: {

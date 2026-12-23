@@ -16,7 +16,7 @@ import {
 import { Link } from '@umijs/max';
 import { RequestError } from '../../components/RequestError';
 import { printCopy } from './copy';
-import { printErrorText } from './errors';
+import { printSubmitErrorText } from './errors';
 import { submitPrintReprint } from './api';
 import { usePrintJobControls } from './job-controls';
 import { printKeys, usePrintJob } from './keys';
@@ -274,7 +274,7 @@ export function ReprintReasonModal({
       onResult(result);
       onClose();
     } catch (caught) {
-      setError(printErrorText(caught));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmitting(false);
     }

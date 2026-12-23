@@ -23,7 +23,7 @@ async function voidBlockers(db: Database, doc: LifecycleDocument): Promise<Lifec
   if (doc.facts || submission)
     blockers.push({
       code: 'SCAN_DEPENDENCY',
-      message: '本单已有扫码事实或冻结记录；作废及晚到事实处理留待 B2b，不能删除现场记录。',
+      message: '本单已有扫码登记或结束扫码前的记录；当前不能作废，也不能删除现场记录。如需处理，请联系管理员。',
     });
   if (handoff)
     blockers.push({
@@ -36,7 +36,7 @@ async function voidBlockers(db: Database, doc: LifecycleDocument): Promise<Lifec
       message:
         exposure.basis === 'pda-read'
           ? '本单已下发 PDA，可能仍有离线待补传记录；本批禁止作废。'
-          : '迁移前的出库计划下发状态不明，不能证明现场队列为空；本批禁止作废。',
+          : '旧版出库计划的下发状态不明确，无法确认现场没有待处理记录，暂不能作废。',
     });
   return blockers;
 }
@@ -72,7 +72,7 @@ export async function lifecyclePreview(db: Database, target: DocumentTarget): Pr
   else if (closed || !action)
     proof.blockers.push({
       code: 'DOCUMENT_CLOSED',
-      message: '单据已终结或不处于可处理状态；原单号不复用，不重新开放扫码。',
+      message: '单据已完成或当前状态不能处理；原单号不复用，不重新开放扫码。',
     });
   else if (action === 'reverse') {
     proof = await reversalProof(db, doc);

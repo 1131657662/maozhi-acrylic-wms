@@ -57,7 +57,7 @@ export function validateEstimatedWeight(input: EstimatedWeightValidationInput): 
   if (input.actualWeightGrams !== expected)
     throw new AppError(
       'STOCKTAKE_WEIGHT_SOURCE_INVALID',
-      '估算吨数必须与系统按快照包数比例折算结果一致；手工填写请改为手工来源',
+      '估算吨数必须与系统按盘点开始时的包数比例折算结果一致；手工填写请选择手工来源',
       422,
     );
 }

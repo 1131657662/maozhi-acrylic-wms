@@ -1,4 +1,4 @@
-import type { BackupBaseline, RestoreReport, VerificationItem } from '@wms/contracts';
+import type { BackupBaseline, OwnerBaseline, RestoreReport, VerificationItem } from '@wms/contracts';
 import { inventoryComparisons } from './restore-inventory.ts';
 
 function comparison(label: string, expected: string | null, actual: string | null): VerificationItem {
@@ -10,7 +10,7 @@ function comparison(label: string, expected: string | null, actual: string | nul
     conclusion,
     difference:
       conclusion === 'unverified'
-        ? '缺少备份时基线'
+        ? '缺少备份时的记录，无法核对这一项。'
         : conclusion === 'passed'
           ? '无差异'
           : exactDifference(expected, actual),
@@ -18,7 +18,7 @@ function comparison(label: string, expected: string | null, actual: string | nul
 }
 function exactDifference(expected: string | null, actual: string | null): string {
   if (!expected || !actual || !/^-?\d+(\.\d+)?$/.test(expected) || !/^-?\d+(\.\d+)?$/.test(actual))
-    return '与备份时基线不一致';
+    return '与备份时的记录不一致';
   const places = Math.max(expected.split('.')[1]?.length ?? 0, actual.split('.')[1]?.length ?? 0);
   const scaled = (value: string) =>
     BigInt(value.replace('.', '') + '0'.repeat(places - (value.split('.')[1]?.length ?? 0)));
@@ -31,44 +31,40 @@ function digestComparison(label: string, expected: string | null, actual: string
   const result = comparison(label, expected, actual);
   return {
     ...result,
-    expected: expected === null ? null : '备份时校验摘要',
+    expected: expected === null ? null : '备份时的数据结构版本记录',
     actual:
       actual === null
         ? null
         : result.conclusion === 'passed'
-          ? '校验摘要一致'
+          ? '数据结构版本一致'
           : result.conclusion === 'mismatch'
-            ? '校验摘要不一致'
-            : '已采集校验摘要',
+            ? '这项检查结果与备份时不一致，请联系维护人员核查。'
+            : '已取得数据结构版本记录',
   };
 }
 export function buildRestoreReport(
   expected: BackupBaseline | null,
-  actual: Extract<BackupBaseline, { version: 2 }>,
+  actual: OwnerBaseline,
 ): RestoreReport {
   const items: VerificationItem[] = [
     comparison('数据表数量', expected ? String(expected.tableCount) : null, String(actual.tableCount)),
   ];
-  items.push(comparison('库存总包数', expected?.inventory.packages ?? null, actual.inventory.packages));
-  items.push(comparison('库存总吨数', expected?.inventory.tonnes ?? null, actual.inventory.tonnes));
-  for (const args of inventoryComparisons(expected, actual)) items.push(comparison(...args));
-  if (expected?.version === 1)
-    items.push({
-      label: '库存行归属',
-      expected: null,
-      actual: null,
-      conclusion: 'unverified',
-      difference: '旧基线未记录库存行标志',
-    });
+  items.push(comparison('按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）', expected?.inventory.packages ?? null, actual.inventory.packages));
+  items.push(comparison('按包数和吨数登记的吨数合计（含已删除记录，不含按件重登记）', expected?.inventory.tonnes ?? null, actual.inventory.tonnes));
+  for (const [label, expectedValue, actualValue, difference] of inventoryComparisons(expected, actual)) {
+    const item = comparison(label, expectedValue, actualValue);
+    if (difference && item.conclusion !== 'mismatch') item.difference = difference;
+    items.push(item);
+  }
   items.push(
     digestComparison(
-      '迁移版本与校验值',
+      '数据结构版本核对',
       expected ? JSON.stringify(expected.migrations) : null,
       JSON.stringify(actual.migrations),
     ),
   );
   items.push(
-    comparison('迁移版本数量', expected ? String(expected.migrations.length) : null, String(actual.migrations.length)),
+    comparison('数据结构版本数量', expected ? String(expected.migrations.length) : null, String(actual.migrations.length)),
   );
   compareDocuments(items, expected, actual);
   compareTables(items, expected, actual);

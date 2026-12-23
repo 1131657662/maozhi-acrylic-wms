@@ -246,6 +246,11 @@ test('P12-6 1440/1280：无整页横滚、不遮 footer、七组可达', async (
     [1280, 800],
   ] as const) {
     await page.setViewportSize({ width, height });
+    if (width === 1280) {
+      // R2-W1A-narrow / F23：≤1280 默认折叠（不写偏好）；本用例覆盖 208 展开态七组 28 项与菜单滚动，先显式展开。
+      await expect(side(page)).toHaveCSS('width', '64px');
+      await toggle(page).click();
+    }
     await expect(side(page)).toHaveCSS('width', '208px');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(header(page).getByTestId('shell-environment')).toBeVisible();

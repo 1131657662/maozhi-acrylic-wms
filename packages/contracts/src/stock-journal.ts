@@ -166,7 +166,7 @@ export const stockJournalTypeLabels: Record<z.infer<typeof stockJournalTypeSchem
   outbound: '出库',
   correction: '更正',
   adjustment: '人工调整',
-  stocktake: '盘点回写',
+  stocktake: '盘点更新库存',
   import: '导入调整',
   unknown: '未分类',
 };

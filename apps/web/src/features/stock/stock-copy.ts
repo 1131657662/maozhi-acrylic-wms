@@ -5,7 +5,10 @@ import { shanghaiToday } from '@wms/contracts';
  * 不按 UTC 截断；上海 00:00–08:00 时 asOf 的 UTC 日期仍为前一天时返回上海当天。
  * 可注入时间，便于纯函数断言。
  */
-export function stockBusinessDate(value: string | number | Date | null | undefined, fallback: Date = new Date()): string {
+export function stockBusinessDate(
+  value: string | number | Date | null | undefined,
+  fallback: Date = new Date(),
+): string {
   if (value === null || value === undefined || value === '') return shanghaiToday(fallback);
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return shanghaiToday(fallback);
@@ -40,10 +43,7 @@ export const customerImageLayout = {
   lineSteps: { name: 28, secondary: 22 },
 } as const;
 
-export function customerImageEffectiveFont(
-  px: number,
-  displayWidth: number = CUSTOMER_IMAGE_WECHAT_WIDTH,
-): number {
+export function customerImageEffectiveFont(px: number, displayWidth: number = CUSTOMER_IMAGE_WECHAT_WIDTH): number {
   return (px * displayWidth) / customerImageLayout.width;
 }
 
@@ -61,8 +61,8 @@ export const stockPageCopy = {
   pageTotal: '当前页合计',
   missing: '—',
   unknown: '未知',
-  unknownPendingHint: '待发未知：未按批分配或只选部分桶/层，不按 0 计。',
-  unknownAvailableHint: '可发未知：没有按批/层分配依据，不按 0 计。',
+  unknownPendingHint: '待发未知：未按批分配或只选部分件重明细或计量方式，不按 0 计。',
+  unknownAvailableHint: '可发未知：没有按批或按计量方式的分配依据，不按 0 计。',
   aging: '库龄',
   agingBands: ['0–30 天', '31–60 天', '61–90 天', '91–180 天', '>180 天'],
   unaging: '不可归龄',
@@ -102,7 +102,7 @@ export const stockPageCopy = {
     fieldSwitchHint: '输入或切换搜索项/匹配方式后会自动刷新（输入停顿后生效）；也可点击查询或按 Enter 立即查询。',
     multiProduct: '多选商品',
     multiProductTitle: '多选商品',
-    multiProductHint: '可勾选多个商品，多个商品按「任一命中」组合；输入即联想，不写内部编码。',
+    multiProductHint: '输入商品信息查找，可多选。只要符合其中任一商品，就会显示。',
     multiProductEmpty: '没有匹配的商品',
     multiProductApplied: (count: number) => `已选 ${count} 个商品`,
     multiProductClear: '清空商品',
@@ -120,10 +120,12 @@ export const stockPageCopy = {
     splitBatch: '按批号',
     splitGrade: '按等级',
     splitBatchGrade: '按批号+等级',
-    splitBucket: '逐桶明细',
-    splitScopeHint: '分行用于全部层或实桶层（聚合层无批次/等级）；可按批号、等级、批号+等级或逐桶展示，多货主/多商品同样可用。',
+    splitBucket: '按件重明细',
+    splitScopeHint:
+      '分行用于全部库存或按件重登记的库存（按包数和吨数登记无批次/等级）；可按批号、等级、批号+等级或按件重展示，多货主/多商品同样可用。',
     splitDerivedHint: '分行与汇总视图不支持待发/库龄筛选，已为你保留其他条件',
-    aggregateBatchBlocked: '聚合层没有批号/等级；当前已忽略批号/等级筛选，请切换到全部层或实桶层后再按批号/等级查询。',
+    aggregateBatchBlocked:
+      '按包数和吨数登记的库存没有批号/等级；当前已忽略批号/等级筛选，请切换到全部库存或按件重登记后再按批号/等级查询。',
   },
   gap: {
     row: '本仓有缺口',
@@ -147,15 +149,16 @@ export const stockPageCopy = {
     availableUnassigned: '不适用',
     batch: '批号',
     grade: '等级',
-    pieceWeight: '具体件重',
+    pieceWeight: '单件重量',
     noBatch: '未分批',
     noGrade: '未分级',
     onlyUnaging: '不可归龄',
-    hint: '分行按实桶层批次/等级展示；待发没有按批依据，不显示为 0，可发不按整款推断。',
+    hint: '分行按已入账件重库存的批次/等级展示；待发没有按批依据，不显示为 0，可发不按整款推断。',
     exportHint: '分行导出的待发/可发为「未按批分配」，不参与数值合计；导出范围与当前筛选一致。',
   },
   asOf: {
-    dropHint: '精确商品已按商品带入；批号/等级/逐桶/单层会转为整款全部层并在截止页提示；清单、分行、商品属性等条件无法带入截止库存。',
+    dropHint:
+      '精确商品已按商品带入；批号/等级/件重/单一计量方式会转为整款全部库存并在截止页提示；清单、分行、商品属性等条件无法带入截止库存。',
   },
   list: {
     title: '按清单找货',
@@ -192,8 +195,8 @@ export const stockPageCopy = {
     blockedMissing: '未找到项需先调整查询或明确排除，不能当作零库存。',
     blockedPending: '多候选项必须逐项选择货主与商品，或明确排除。',
     excludedNote: (count: number) => `已排除 ${count} 项，不计入加入已选与清单出图。`,
-    previewImage: '预览客户图片',
-    previewBlocked: '存在未解决项，暂不能预览客户图片。',
+    previewImage: '预览客户库存图',
+    previewBlocked: '存在未解决项，暂不能预览客户库存图。',
     applyHint: '「加入已选」把已解决项按货主+仓库+商品去重合并到已选；不会带入未选候选或排除项。',
     addFailed: '加入已选失败，请重试；当前清单与已选未改变。',
     resolvedOnly: '只处理已解决项',
@@ -205,7 +208,7 @@ export const stockPageCopy = {
     noResult: '清单中的项在当前筛选下都没有命中，可放宽条件或切换包含/精确。',
     applied: (count: number) => `已按 ${count} 项清单筛选`,
     queryFailed: '清单核对失败，可重试；当前筛选条件未改变。',
-    dirty: '清单文本已修改，请重新核对后再加入已选或预览客户图片。',
+    dirty: '清单文本已修改，请重新核对后再加入已选或预览客户库存图。',
     snapshotNote: '结果绑定上次核对文本；修改文本后需重新核对。',
     truncated: (items: string) =>
       `以下清单项结果超过单次上限，未静默截断：${items}；请缩小范围或分批核对后再加入已选/出图。`,
@@ -222,7 +225,7 @@ export const stockPageCopy = {
     remove: '移出已选',
     clear: '清空已选',
     hint: '已选按仓库、货主、商品（分行时含批号/等级/件重）保留；换搜索、翻页、返回都不丢。',
-    partial: '部分已选行不在当前结果中：并排核对、客户图片与按已选查截止使用全部有效已选（含筛选外）。',
+    partial: '部分已选行不在当前结果中：并排核对、客户库存图与按已选查截止使用全部有效已选（含筛选外）。',
     empty: '还没有已选行，可在行内加入已选。',
     ownerMulti: '已选包含多个货主，请先只选一个货主再出图。',
     clearConfirmTitle: '清空已选？',
@@ -235,15 +238,14 @@ export const stockPageCopy = {
     missing: (count: number) => `${count} 个已选组合无当前库存或已失效，已从已选剔除；请重新选择后再并排/出图/查截止。`,
     outOfScope: (count: number) =>
       `${count} 个已选组合被当前筛选或读权限排除（筛选外/不可见），未计为失效或零库存；请调整选择后再操作。`,
-    incomplete:
-      '已选重核未取全（服务端结果页未取完），已阻断本次操作；未把任何已选行当作失效，请稍后重试。',
+    incomplete: '已选重核未取全（服务端结果页未取完），已阻断本次操作；未把任何已选行当作失效，请稍后重试。',
     resultMissing: (count: number) =>
       `当前结果有 ${count} 个已选组合无当前库存/已失效（missing），未返回行，请重新选择。`,
     resultOutOfScope: (count: number) =>
       `当前结果有 ${count} 个已选组合被当前筛选或读权限排除（筛选外/不可见），未计为失效或零库存。`,
     unknownNote: '含待发/可发未知（不按 0 计）',
     readonlyNote:
-      '只看已选为只读视图：筛选、层/视图切换、勾选与调整/粗位置等写入口已隐藏或禁用；分页与排序可用，退出后恢复进入前查询。',
+      '只看已选为只读视图：筛选、计量方式/视图切换、勾选与调整/粗位置等写入口已隐藏或禁用；分页与排序可用，退出后恢复进入前查询。',
     onlySelectedBlocked: '已选为空或全部失效，只读视图已阻断，未自动切换到当前筛选；请返回原查询重新选择。',
     reselect: '返回原查询重选',
     compare: '并排核对',
@@ -251,8 +253,9 @@ export const stockPageCopy = {
     asOfTooMany: (count: number) =>
       `已选 ${count} 个仓库商品组合，按已选查截止单次最多 200 个；请分批核对，不自动截断。`,
     asOfEmpty: '没有有效的已选组合可查截止（已选为空或全部失效），请返回查询重新选择后再按已选查截止。',
-    asOfRangeTitle: '按整款全部层查截止？',
-    asOfRangeContent: '所选包含批号/等级/逐桶或单层行；截止库存按整款全部层查询，范围会变化。进入后只读复核，确认后再预览/导出。',
+    asOfRangeTitle: '按整款全部库存查截止？',
+    asOfRangeContent:
+      '所选包含批号/等级/件重或单一计量方式行；截止库存按整款全部库存查询，范围会变化。进入后只读复核，确认后再预览/导出。',
     asOfRangeOk: '按整款查截止',
     asOfRangeCancel: '返回查询',
     onlySelected: '只看已选',
@@ -260,13 +263,13 @@ export const stockPageCopy = {
     onlySelectedHint: (count: number) => `只显示已选 ${count} 个库存组合`,
     onlySelectedTooMany: '已选组合超过单次 200 个，无法一次只看已选；请分批核对。',
     viewNoSelect: '按商品/按仓库汇总不提供逐行勾选，请切换到分仓明细后选择。',
-    otherLayer: (count: number) => `含 ${count} 行当前层不适用（已保留，可在对应层查看或移除）。`,
+    otherLayer: (count: number) => `含 ${count} 行当前计量方式不适用（已保留，可在对应计量方式查看或移除）。`,
     rechecking: '正在核对已选数量…',
     recheckFailed: '已选重核失败，请重试；当前已选未改变。',
   },
   customerImage: {
-    title: '客户图片',
-    open: '客户图片',
+    title: '客户库存图',
+    open: '客户库存图',
     close: '关闭',
     range: '出图范围',
     rangeCurrent: '当前筛选',
@@ -284,7 +287,7 @@ export const stockPageCopy = {
     splitBatch: '按批号',
     splitGrade: '按等级',
     splitBatchGrade: '按批号+等级',
-    splitPieceWeight: '逐桶（件重）',
+    splitPieceWeight: '按单件重量',
     showOwner: '显示货主名称',
     showPending: '显示待发',
     ownerHiddenNote: '默认不显示货主名称、仓库与待发；可按需显式开启。',
@@ -304,7 +307,7 @@ export const stockPageCopy = {
       batch: '按批号',
       grade: '按等级',
       'batch-grade': '按批号+等级',
-      pieceWeight: '逐桶（件重）',
+      pieceWeight: '按单件重量',
     },
     noBatch: '未记录/未分批',
     noGrade: '未记录/未分级',
@@ -316,18 +319,20 @@ export const stockPageCopy = {
     copyFailed: '当前浏览器不允许复制图片，请使用「保存图片」后发送。',
     copyUnavailable: '当前浏览器不支持复制图片，请使用「保存图片」。',
     tooLong: (height: number, limit: number) => `图片高度 ${height}px 超过 ${limit}px 上限，请减少行数或分组出图。`,
-    ambiguous: (count: number) => `有 ${count} 组同名同型号商品未展示业务编码，无法区分；请开启业务编码或按商品查看后再出图。`,
+    ambiguous: (count: number) =>
+      `有 ${count} 组同名同型号商品未展示业务编码，无法区分；请开启业务编码或按商品查看后再出图。`,
     gapBlocked: '按可发出图时存在计划缺口（待发超过在库）；请返回核对，或切换为在库数量。',
     gapBlockedDetail: (warehouseCount: number, packages: number, weight: string) =>
       `按可发出图已拦截：任一仓×品格存在计划缺口（${warehouseCount} 仓有缺口 / ${weight} 吨 / ${packages} 包），跨仓盈余不抵销单仓缺口。请切换为在库数量用于内部核对，或在并排核对中查看缺口。`,
     gapNotice: (warehouseCount: number, cellCount: number, packages: number, weight: string) =>
       `当前范围存在计划缺口（${warehouseCount} 仓 / ${cellCount} 格有缺口，合计 ${weight} 吨 / ${packages} 包）；在库图仅供内部核对，不得当作“可发”客户图。`,
-    unknownNotice: '当前范围存在未按批分配/只选部分桶或层的待发未知；未知不按 0 显示，可发出图已拦截。',
+    unknownNotice: '当前范围存在未按批分配/只选部分件重明细或计量方式的待发未知；未知不按 0 显示，可发出图已拦截。',
     selectedEmpty: '已选为空或全部失效，未自动切换为当前筛选；请返回查询重新选择，或显式选择其他出图范围。',
     selectionIssue: (missing: number, outOfScope: number) =>
       `已选精确范围有 ${missing} 项无当前库存/已失效、${outOfScope} 项筛选外/不可见，未静默忽略；请重新核对后再出图。`,
-    splitLayerBlocked: '聚合层没有批次/等级，不能按批号/等级/逐桶出图；请切换到全部层/实桶层，或改用按商品汇总/按分仓。',
-    batchBlocked: '按批号/等级/逐桶出图没有逐批待发依据，不能把可发写成 0；请改用「在库」或按商品汇总。',
+    splitLayerBlocked:
+      '按包数和吨数登记的库存没有批次/等级，不能按批号/等级/件重出图；请切换到全部库存/按件重登记，或改用按商品汇总/按分仓。',
+    batchBlocked: '按批号/等级/件重出图没有逐批待发依据，不能把可发写成 0；请改用「在库」或按商品汇总。',
     listExcluded: (count: number) => `本清单已排除 ${count} 项，不计入图片。`,
     selectionChanged: '已选或范围已变化，图片已按最新数据重新生成；保存/复制前会再次核验。',
     recheckChanged: '范围或数量已变化，请重新生成后再保存/复制。',
@@ -335,8 +340,7 @@ export const stockPageCopy = {
     previewNote: (count: number, range: string, owner: string) => `${owner || '未选货主'} · ${range} · ${count} 行`,
     planFields: '按当前货主有效显示方案；品名、型号固定显示',
     droppedFields: (count: number) => `有 ${count} 个方案显示项被当前权限关闭，已自动收紧且不会显示。`,
-    cellsTooMany: (count: number) =>
-      `已选 ${count} 个仓库商品组合，客户图单次最多 200 个；请分批出图，不自动截断。`,
+    cellsTooMany: (count: number) => `已选 ${count} 个仓库商品组合，客户图单次最多 200 个；请分批出图，不自动截断。`,
     listScopeChanged: '清单范围已变化，图片已按最新清单重新生成。',
     derivedIgnored: '当前筛选中的待发/库龄/计划缺口条件不适用于客户图；图片按其余生效条件生成。',
     planFailed: '读取货主显示方案失败，客户图暂不可用；请重试或刷新页面。',
@@ -385,7 +389,7 @@ export const stockPageCopy = {
     canvasUnavailable: '当前浏览器不支持生成图片，请更换浏览器或联系管理员。',
   },
   display: {
-    title: '显示与分行',
+    title: '显示列与分行设置',
     close: '关闭',
     rowMode: '一行代表什么',
     columns: '显示项',
@@ -410,15 +414,15 @@ export const stockPageCopy = {
     restoreInherit: '恢复继承',
     restoreDefault: '恢复默认',
     applyTemp: '应用（仅本页）',
-    tempOnly: '临时调整仅本页/本会话生效，退出或刷新后恢复服务端方案；不写公共方案、不影响他人、不突破权限。',
+    tempOnly: '仅本页临时生效。退出或刷新后恢复原设置，不影响其他人，也不会改变可查看的内容范围。',
     viewColumn: '库存与并排核对',
-    shareColumn: '客户图片',
+    shareColumn: '客户库存图',
     groupMode: '默认分行',
     groupNone: '不分行',
     groupBatch: '按批号',
     groupGrade: '按等级',
     groupBatchGrade: '按批号+等级',
-    groupBucket: '逐桶（件重）',
+    groupBucket: '按单件重量',
     stockBasis: '默认数量方式',
     imageSplit: '默认图片分行',
     preview: '实时预览',
@@ -446,7 +450,7 @@ export const stockPageCopy = {
     warehouses: '分仓明细',
     removeWarehouse: '移除本仓',
     removed: (warehouse: string) => `已从已选移除 ${warehouse}`,
-    switchImage: '切换到客户图片',
+    switchImage: '切换到客户库存图',
     empty: '还没有已选行，请先在表格勾选或加入已选。',
     gap: '有缺口',
     gapDetail: (warehouseCount: number, packages: number, weight: string) =>
@@ -458,9 +462,9 @@ export const stockPageCopy = {
     lines: (products: number, lines: number) => `${products} 款 · ${lines} 行`,
     quantities: (packages: number, weight: string) => `${weight} 吨 / ${packages} 包`,
     close: '关闭',
-    scopeNote: '范围 = 全部有效已选行（含筛选外），不混入未选行；客户图片切换保留同一范围。',
+    scopeNote: '范围 = 全部有效已选行（含筛选外），不混入未选行；客户库存图切换保留同一范围。',
   },
-  exportHint: '导出沿用当前筛选、排序与层；跨搜索已选不改变导出范围。',
+  exportHint: '导出沿用当前筛选、排序与计量方式；跨搜索已选不改变导出范围。',
   viewAll: '查看全部流水',
   queryFailed: '库存查询失败，请重试；筛选条件已保留。',
   clearedFilters: '已清空条件',

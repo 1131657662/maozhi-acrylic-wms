@@ -429,13 +429,13 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('stock-multi-product-open')).toBeVisible();
   await expect(page.locator('[data-summary-field="productName"]')).toHaveText('当前页合计');
-  const layers = page.getByRole('radiogroup', { name: '库存层视图' });
+    const layers = page.getByRole('radiogroup', { name: '库存计量方式视图' });
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
-  await layers.getByText('聚合层', { exact: true }).click();
+  await layers.getByText('按包数和吨数登记', { exact: true }).click();
   await expect(page).toHaveURL(/layer=aggregate/);
   await expect(page.getByRole('columnheader', { name: '库存包数', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toHaveCount(0);
-  await layers.getByText('全部层', { exact: true }).click();
+  await layers.getByText('全部库存', { exact: true }).click();
   await expect(page).not.toHaveURL(/layer=/);
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
 
@@ -563,7 +563,7 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   if (gapData.items.length) {
     await page.goto('/stock/query?planGap=1');
     await expect(page.getByTestId('stock-row-gap-inline').first()).toBeVisible();
-    // V09：摘要计划缺口吨主包副；统计方式弹层聚合层吨/包、件重桶吨/件（区分包与件）。
+    // V09：摘要计划缺口吨主包副；统计方式弹层按包数和吨数登记吨/包、件重桶吨/件（区分包与件）。
     const density = page.getByTestId('stock-density-summary');
     await expect(density).toContainText('计划缺口');
     const densityText = await density.innerText();
@@ -573,10 +573,10 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
     }
     await page.getByTestId('stock-summary-scope').focus();
     const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/聚合层\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/件重桶\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
-    await expect(scopePopover).not.toContainText(/聚合层\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
-    await expect(scopePopover).not.toContainText(/件重桶\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
+    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await expect(scopePopover).not.toContainText(/按包数和吨数登记\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    await expect(scopePopover).not.toContainText(/按件重登记\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
     await page.getByTestId('stock-summary-scope').blur();
     await page.getByRole('button', { name: '核对', exact: true }).first().click();
     await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
@@ -900,7 +900,7 @@ test('P17 概览详情入口：仓库/商品详情返回来源保留 /stock 原�
   await expect(page).toHaveURL(/\/stock\/query\?warehouseCodes=DEMO-WH&pageSize=20$/);
 });
 
-test('P19 查询：批号/等级高级筛选透传列表请求与标签，聚合层忽略并明确提示', async ({ page }) => {
+test('P19 查询：批号/等级高级筛选透传列表请求与标签，按包数和吨数登记忽略并明确提示', async ({ page }) => {
   await page.goto('/stock/query?pageSize=20');
   await page.getByTestId('stock-advanced-open').click();
   const drawer = page.getByTestId('stock-advanced-filters');
@@ -921,7 +921,7 @@ test('P19 查询：批号/等级高级筛选透传列表请求与标签，聚合
   await expect(page.getByTestId('stock-query-chips')).toContainText('等级：AA');
   await expect(page.getByTestId('stock-aggregate-batch-blocked')).toHaveCount(0);
 
-  // 聚合层没有批号/等级：不提交条件（避免 422），并明确提示已忽略。
+  // 按包数和吨数登记没有批号/等级：不提交条件（避免 422），并明确提示已忽略。
   const aggregateRequest = page.waitForRequest(
     (req) =>
       new URL(req.url()).pathname === '/api/v1/web/lists/stock' &&
@@ -1315,7 +1315,7 @@ test('P19 F-01/F-07：只看已选页头查截止保留同一 cells、单层范�
 
   // F-01：普通筛选下「只看已选」页头查截止仍为同一 cells/1 行（from=selection，不弹范围确认）。
   await openAsOfFromOnlySelected('', 'selection');
-  // F-07：单层选择的整款全部层范围变化标记进入可恢复 from=layer，服务端 batchWarning 在刷新后保持。
+  // F-07：单层选择的整款的全部库存范围变化标记进入可恢复 from=layer，服务端 batchWarning 在刷新后保持。
   await openAsOfFromOnlySelected('&layer=aggregate', 'layer');
 });
 
@@ -1886,7 +1886,7 @@ test('P19 T36：筛选级批号/等级选 2 行→按已选查截止 from=batch�
     await expect(page.getByTestId('stock-selection-bar')).toContainText('已选择 2 条');
     await expect(page.getByTestId('stock-selection-totals')).toContainText('21 包');
     await expect(page.getByTestId('stock-selection-totals')).toContainText('6.9604 吨');
-    // 筛选级批号来源必须写 from=batch 并弹整款全部层确认（不能是 from=selection/无提示）。
+    // 筛选级批号来源必须写 from=batch 并弹整款的全部库存确认（不能是 from=selection/无提示）。
     await page.getByTestId('stock-selection-asof').click();
     const confirm = page.getByRole('dialog').getByRole('button', { name: '按整款查截止' });
     await expect(confirm).toBeVisible();
@@ -1975,14 +1975,14 @@ test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/12
     const searchBox = await main.getByLabel('综合搜索').boundingBox();
     expect(searchBox?.width ?? 0).toBeGreaterThan(220);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-    // V09：摘要缺口与统计方式弹层（聚合层吨/包、件重桶吨/件）不出现旧包→吨顺序。
+    // V09：摘要缺口与统计方式弹层（按包数和吨数登记吨/包、件重桶吨/件）不出现旧包→吨顺序。
     const density = page.getByTestId('stock-density-summary');
     await expect(density).not.toContainText(/\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
     const scopeButton = page.getByTestId('stock-summary-scope');
     await scopeButton.focus();
     const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/聚合层\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/件重桶\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
     await scopeButton.blur();
     await page.getByTestId('stock-advanced-open').click();
     const advanced = page.getByTestId('stock-advanced-filters');

@@ -64,7 +64,7 @@ async function balances(db: Database, warehouse: string, change: StockChange) {
   ensure(
     after.packages <= 2_147_483_647 && after.weightGrams <= 99_999_999_999_900,
     'STOCK_OVERFLOW',
-    '库存超过数据库精度上限，操作未执行',
+    '数量超过系统上限，本次未执行。请核对数量和单位。',
   );
   return { before, after, productId };
 }

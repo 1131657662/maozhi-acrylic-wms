@@ -62,7 +62,7 @@ test('B3b: exact arithmetic and Shanghai calendar validation', () => {
   assert.equal(localIso('2026-02-30 10:00:00'), null);
   assert.equal(localIso('0000-01-01 00:00:00'), null);
   assert.equal(addExact(Number.MAX_SAFE_INTEGER, 1, -1), Number.MAX_SAFE_INTEGER);
-  assert.throws(() => addExact(Number.MAX_SAFE_INTEGER, 1), /安全整数/);
+  assert.throws(() => addExact(Number.MAX_SAFE_INTEGER, 1), /所选范围的合计数值过大，无法准确计算/);
 });
 
 test('B3b: document counts deduplicate journal lines and never guess missing references', async () => {

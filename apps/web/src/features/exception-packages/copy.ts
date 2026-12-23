@@ -4,7 +4,7 @@ export const exceptionPageCopy = {
   ...exceptionPackageCopy,
   pageTitle: '异常包台账',
   description: '记录包装异常的包数、原因与日期；只做台账，不改库存、不拦出库',
-  hint: '只登记数量，不扫码、不绑包、不影响出库与库存',
+  hint: '只登记异常包数，无需扫码或指定哪一包，不影响出库和库存。',
   create: '登记异常包',
   tabs: { all: '全部', active: '已登记', voided: '已作废' },
   filterDate: '日期范围',

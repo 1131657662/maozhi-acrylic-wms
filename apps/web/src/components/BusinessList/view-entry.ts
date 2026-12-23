@@ -1,54 +1,15 @@
 import { viewCopy } from './view-copy';
 import { readDefaultViewName, readViews, type ListView } from './view-store';
+import { acceptedParamKeys, kindNonFilter, NON_FILTER_KEYS, viewParamsAccepted } from './list-params';
 
 /**
  * P10 入口优先级（唯一口径）：
  *   URL 显式业务筛选 > 用户默认视图 > 页面内置默认（全部）
  * 判定只看进入页面时的原始 URL；默认视图应用**不改写 URL**。
+ *
+ * R2 F14：参数定义集中在 list-params.ts，保存（use-list-views）与恢复入口共用。
  */
-
-/** 非筛选键：只有这四个不会触发 URL 模式；页面要新增必须在该页显式登记并传入 nonFilterKeys。 */
-export const NON_FILTER_KEYS: readonly string[] = ['page', 'pageSize', 'sortBy', 'direction'];
-
-/** 页面级已登记的额外非筛选键：库存页的 `layer` 是层视图切换（聚合/桶），不是业务条件。 */
-const KIND_NON_FILTER: Record<string, readonly string[]> = { stock: ['layer'] };
-const kindNonFilter = (kind: string): readonly string[] => KIND_NON_FILTER[kind] ?? [];
-
-/** 各页面接受的业务筛选键（保存视图里出现其它键 → 该页无法识别，本次回全部）。 */
-const KIND_KEYS: Record<string, readonly string[]> = {
-  inbound: [
-    'from', 'to', 'documentNo', 'keyword', 'owner', 'vehicleNo', 'containerNo', 'billType', 'status', 'quickStatus', 'statusMissing',
-    'postingState', 'warehouse', 'productCodes', 'productMode', 'deliveryNo', 'createdBy',
-  ],
-  outbound: [
-    'from', 'to', 'documentNo', 'keyword', 'owner', 'customer', 'vehicle', 'vehicleNo', 'containerNo', 'billType', 'status', 'quickStatus',
-    'statusMissing', 'warehouse', 'productCodes', 'productMode', 'deliveryNo', 'createdBy',
-  ],
-  audit: ['from', 'to', 'action', 'keyword', 'category', 'actor', 'channel', 'result', 'dangerous'],
-  stock: ['keyword', 'owner', 'warehouse', 'warehouseCodes', 'product', 'productCode', 'batchNo', 'grade', 'pieceWeight', 'layer', 'scope', 'date'],
-  'report-details': [
-    'fromDay', 'toDay', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'types', 'movements', 'movement',
-    'basis', 'owner', 'scope', 'sourceNo', 'drilldown', 'source', 'sourceMovement', 'layer', 'band', 'groupBy',
-  ],
-  'report-stock-summary': [
-    'fromDay', 'toDay', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'types', 'movements', 'movement',
-    'basis', 'owner', 'groupBy', 'scope', 'drilldown', 'source', 'sourceMovement',
-  ],
-  'stock-journal': ['fromDay', 'toDay', 'warehouse', 'product', 'owner', 'layer', 'types', 'sourceNo', 'movement', 'basis', 'scope', 'drilldown'],
-  'report-aging': [
-    'fromDay', 'toDay', 'cutoffDay', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'types', 'movements',
-    'movement', 'basis', 'owner', 'scope', 'drilldown', 'source', 'sourceMovement', 'band',
-  ],
-  'report-turnover': [
-    'fromDay', 'toDay', 'cutoffDay', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'types', 'band', 'basis',
-    'owner', 'scope', 'drilldown', 'source', 'sourceMovement', 'groupBy',
-  ],
-  'report-count-variance': ['fromDay', 'toDay', 'cutoffDay', 'warehouse', 'product', 'owner', 'scope', 'direction', 'basis', 'drilldown'],
-};
-
-export function acceptedParamKeys(kind: string): readonly string[] {
-  return KIND_KEYS[kind] ?? [];
-}
+export { acceptedParamKeys, NON_FILTER_KEYS };
 
 export interface ListEntryOptions {
   kind: string;
@@ -81,10 +42,7 @@ export function hasExplicitFilters(search: URLSearchParams, extra: readonly stri
 }
 
 function viewAccepted(kind: string, view: ListView): boolean {
-  const accepted = acceptedParamKeys(kind);
-  return Object.keys(view.params).every(
-    (key) => isNonFilter(key, kindNonFilter(kind)) || key.startsWith('cf.') || accepted.includes(key),
-  );
+  return viewParamsAccepted(kind, view.params);
 }
 
 const NONE = (notice: string | null, stale = false): ListEntry => ({

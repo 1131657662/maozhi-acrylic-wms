@@ -37,6 +37,6 @@ export function buildMasterSearchText(catalog: SearchTextCatalog, row: Record<st
         ];
   const text = [...new Set(parts.map(normalizeSearchText).filter(Boolean))].join('');
   if (Array.from(text).length > SEARCH_TEXT_MAX_LENGTH)
-    throw new AppError('MASTER_SEARCH_TEXT_TOO_LONG', '名称或型号生成的检索内容过长，请缩短后重试', 422);
+    throw new AppError('MASTER_SEARCH_TEXT_TOO_LONG', '名称或型号太长，无法建立搜索记录。请缩短后再保存。', 422);
   return text;
 }

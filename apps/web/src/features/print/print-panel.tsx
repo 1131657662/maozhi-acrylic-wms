@@ -13,7 +13,7 @@ import { RequestError } from '../../components/RequestError';
 import { useIsAdmin } from '../auth/role-gate';
 import { submitPrintJob, submitPrintReprint } from './api';
 import { printCopy } from './copy';
-import { printErrorText } from './errors';
+import { printSubmitErrorText } from './errors';
 import { PRINT_PANEL_WIDTH } from './constants';
 import { usePrintButtons, usePrintJob, usePrintJobs, usePrintSettings, usePrintTemplates } from './keys';
 import {
@@ -202,7 +202,7 @@ function PanelContent(props: PanelDataProps) {
       launcher.handleResult(result);
       props.onExecuted();
     } catch (caught) {
-      setError(printErrorText(caught));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmittingTemplateId(null);
     }
@@ -230,7 +230,7 @@ function PanelContent(props: PanelDataProps) {
       launcher.handleResult(result);
       props.onExecuted();
     } catch (caught) {
-      setError(printErrorText(caught));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmittingTemplateId(null);
     }
@@ -264,7 +264,7 @@ function PanelContent(props: PanelDataProps) {
       launcher.handleResult(result);
       props.onExecuted();
     } catch (caught) {
-      setError(printErrorText(caught));
+      setError(printSubmitErrorText(caught, 'print'));
     } finally {
       setSubmittingTemplateId(null);
     }

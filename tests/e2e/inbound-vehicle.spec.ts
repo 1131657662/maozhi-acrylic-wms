@@ -16,7 +16,7 @@ for (const width of [1440, 1366, 1280, 2560]) {
     await page.goto('/inbound/new');
     const cards = page.locator('section.receipt-section');
     // P15-C B 顺序：① 往来方与运输 → ② 商品明细 → ③ 补充信息（折叠区没有 h2）。
-    await expect(cards.locator('h2')).toHaveText(['往来方与运输', '商品明细']);
+    await expect(cards.locator('h2')).toHaveText(['货主与运输信息', '商品明细']);
     await expect(cards.first().locator('label')).toHaveText([
       '货主',
       '仓库',

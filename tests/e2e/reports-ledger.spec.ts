@@ -63,7 +63,7 @@ test('P9-2 库存流水：复用 journal 读模型、4 个结论、关键列、�
     /本期入库（吨） .* 吨，查看入库明细/,
   );
   await expect(page.getByTestId('report-context-bar')).toBeVisible();
-  await expect(page.getByTestId('report-watermarks')).toContainText('流水水位');
+    await expect(page.getByTestId('report-watermarks')).not.toContainText('流水水位');
   await expect(page.getByTestId('report-related')).toBeVisible();
   await expect(page.getByRole('button', { name: '导出', exact: true })).toHaveCount(1);
 
@@ -184,11 +184,11 @@ test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持�
   await expect(rows(page).first()).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: '更多筛选' }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByLabel('库存层').click();
+  await drawer.getByLabel('库存计量方式').click();
   // 等待可见的下拉与选项就绪后再点击，避免命中隐藏/动画中的 antd Select 节点导致未提交。
   const layerDropdown = page.locator('.ant-select-dropdown:visible');
   await expect(layerDropdown).toHaveCount(1);
-  const layerOption = layerDropdown.locator('.ant-select-item-option').filter({ hasText: '件重桶层' });
+  const layerOption = layerDropdown.locator('.ant-select-item-option').filter({ hasText: '按件重登记' });
   await expect(layerOption).toBeVisible();
   // 等待 antd 下拉入场动画真正结束（ant-slide-up-appear/enter 类已移除且无运行中的动画），
   // 避免点击落在动画中的选项上只获得 active 而不触发选中（T113-F-01）。
@@ -211,7 +211,7 @@ test('P9-2 库存流水：层筛选与分页/排序写 URL，旧页面不支持�
       new URL(response.url()).searchParams.get('layer') === 'bucket',
   );
   await layerOption.click();
-  await expect(drawer).toContainText('件重桶层');
+  await expect(drawer).toContainText('按件重登记');
   const layerData = (await (await layerRequest).json()).data;
   await expect(page).toHaveURL(/layer=bucket/);
   for (const row of layerData.items) expect(row.inventoryLayer).toBe('bucket');

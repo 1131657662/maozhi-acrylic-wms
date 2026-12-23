@@ -55,7 +55,7 @@ export function BucketAdjustmentDrawer({ row, onClose }: { row: StockBucketRow; 
       const data = await request(`/stock/buckets?${params}`, stockBucketListSchema);
       const latest = data.items.find((item) => item.id === row.id);
       if (!latest) {
-        setReloadError('该桶已不存在或不再是实桶，不能继续调整；请关闭后刷新列表。');
+        setReloadError('该件重库存已不存在或已变更，不能继续调整；请关闭后刷新列表。');
         return;
       }
       setBefore(latest.pieces);
@@ -134,14 +134,14 @@ export function BucketAdjustmentDrawer({ row, onClose }: { row: StockBucketRow; 
             { title: '型号', render: () => row.productModel ?? copy.modelMissing },
             { title: '批号', render: () => row.batchNo ?? copy.unbatched },
             { title: '等级', render: () => row.grade ?? copy.ungraded },
-            { title: '具体件重', render: () => kg },
+            { title: '单件重量', render: () => kg },
             { title: copy.adjustCurrent, render: () => <span data-testid="bucket-adjust-before">{before}</span> },
           ]}
         />
         <Alert
           type="warning"
           showIcon
-          title="提交将直接调整这个桶的件数"
+          title="确认后，将直接修改这批货在该件重下的库存件数。"
           description={copy.adjustHint}
         />
         {adjust.error && (

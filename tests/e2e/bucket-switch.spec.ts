@@ -114,8 +114,8 @@ test('库存切换页签：候选来源提示、空态与错误态，1440/1280 �
   await row.getByRole('button', { name: '发起切换', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toContainText(`发起切换 · ${cell.productName}`);
-  await expect(drawer.getByRole('radio', { name: '可重建（按入库证据）' })).toBeDisabled();
-  await expect(drawer.getByRole('radio', { name: '逐桶实盘（按现场件数）' })).toBeChecked();
+  await expect(drawer.getByRole('radio', { name: '可重建（按件重入库证据）' })).toBeDisabled();
+  await expect(drawer.getByRole('radio', { name: '需实盘（按现场件数）' })).toBeChecked();
   await expect(drawer.getByTestId('switch-create-packages')).toHaveText('2');
   await expect(drawer.getByTestId('switch-create-tonnes')).toHaveText('0.6000');
   await screenshotWidths(page, 'p3-3b2b3-switch-create');
@@ -123,7 +123,7 @@ test('库存切换页签：候选来源提示、空态与错误态，1440/1280 �
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await filterCells(page, '无此切换商品');
-  await expect(page.getByTestId('switch-cells')).toContainText('暂无可切换的聚合库存');
+  await expect(page.getByTestId('switch-cells')).toContainText('暂无可切换的库存（按包数和吨数登记）');
 
   await page.route('**/api/v1/stock/bucket-switch/cells**', (route) =>
     route.fulfill({
@@ -154,7 +154,7 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   await drawer.getByLabel('批号').click();
   await page.getByRole('option', { name: cell.batchNo!, exact: true }).click();
   await drawer.getByLabel('等级').fill('优等品');
-  await drawer.getByRole('spinbutton', { name: '具体件重（kg）' }).fill('300');
+  await drawer.getByRole('spinbutton', { name: '单件重量（kg）' }).fill('300');
   await drawer.getByRole('spinbutton', { name: '件数' }).fill('2');
   const preview = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/bucket-switch/preview'),
@@ -163,20 +163,20 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   expect((await preview).status()).toBe(200);
   await expect(page.getByTestId('switch-preview-reconciliation')).toContainText('2 包 / 0.6000 吨');
   await expect(page.getByTestId('switch-preview-candidates')).toContainText('优等品');
-  await expect(drawer.getByText('候选合计与聚合库存一致，可以创建影子运行', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('候选合计与原库存一致，可以创建核对记录', { exact: true })).toBeVisible();
 
   await drawer.getByLabel('切换原因').fill('验收：现场按件重管理');
   await drawer.getByRole('checkbox').check();
   const created = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/bucket-switch/runs'),
   );
-  await drawer.getByRole('button', { name: '创建影子运行', exact: true }).click();
+  await drawer.getByRole('button', { name: '创建核对记录', exact: true }).click();
   expect((await created).status()).toBe(200);
-  await expect(page.getByText(`${cell.productName} 已创建影子切换运行，请到运行列表对账后提升`)).toBeVisible();
+  await expect(page.getByText(`${cell.productName} 已创建切换核对记录，请到运行列表对账后确认转换`)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 细胞进入影子期：行内禁用再发起；聚合库存未变，影子桶已有 2 件。
-  await expect(cellRow(page, cell.productName).getByTestId('switch-cell-run')).toContainText('影子期');
+  await expect(cellRow(page, cell.productName).getByTestId('switch-cell-run')).toContainText('临时记录核对中');
   await expect(cellRow(page, cell.productName).getByRole('button', { name: '发起切换', exact: true })).toBeDisabled();
   const stock = await dbGet<{ packages: number }>(
     `SELECT packages FROM stock_aggregate WHERE product_code=? AND source_del_flag=0`,
@@ -191,26 +191,26 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
   expect(Number(shadow?.pieces)).toBe(2);
 
   const run = runRows(page, cell.productName);
-  await expect(run).toContainText('影子期');
+  await expect(run).toContainText('临时记录核对中');
   const reconcile = page.waitForResponse((response) => response.url().endsWith('/reconcile'));
   await run.getByRole('button', { name: /对\s*账/ }).click();
   expect((await reconcile).status()).toBe(200);
   const reconcileModal = page.getByRole('dialog');
-  await expect(reconcileModal.getByTestId('switch-reconcile')).toContainText('可以提升');
+  await expect(reconcileModal.getByTestId('switch-reconcile')).toContainText('可以确认转换');
   await reconcileModal.getByRole('button', { name: '关闭', exact: true }).click();
 
-  await run.getByRole('button', { name: /提\s*升/ }).click();
+  await run.getByRole('button', { name: /转\s*换/ }).click();
   const promoteModal = page.getByRole('dialog');
-  await expect(promoteModal).toContainText('提升后聚合层库存将置 0');
+  await expect(promoteModal).toContainText('转换后原计量方式库存将清零');
   await expect(promoteModal.getByTestId('switch-promote-summary')).toContainText('2 包 / 0.6000 吨');
-  await promoteModal.getByLabel('提升原因').fill('验收：核对影子桶后提升');
+  await promoteModal.getByLabel('转换原因').fill('验收：核对临时记录后转换');
   await promoteModal.getByRole('checkbox').check();
   const promoted = page.waitForResponse((response) => response.url().endsWith('/promote'));
-  await promoteModal.getByRole('button', { name: '确认提升', exact: true }).click();
+  await promoteModal.getByRole('button', { name: '确认转换库存计量方式', exact: true }).click();
   expect((await promoted).status()).toBe(200);
-  await expect(page.getByText(`${cell.productName} 已提升为件重桶，聚合库存已置 0`)).toBeVisible();
+  await expect(page.getByText(`${cell.productName} 已转为按件重管理，原计量方式下的库存已清零。`)).toBeVisible();
 
-  await expect(run).toContainText('已提升');
+  await expect(run).toContainText('已转换');
   await expect(run.getByRole('button', { name: /对\s*账/ })).toHaveCount(0);
   const after = await dbGet<{ packages: number }>(
     `SELECT packages FROM stock_aggregate WHERE product_code=? AND source_del_flag=0`,
@@ -239,7 +239,7 @@ test('实盘建影子、对账并提升：二次确认、聚合置 0 与影子�
     ['aggregate', -2, 0],
     ['bucket', 0, 2],
   ]);
-  await expect(page.getByTestId('switch-runs')).toContainText('已提升');
+  await expect(page.getByTestId('switch-runs')).toContainText('已转换');
   await screenshotWidths(page, 'p3-3b2b3-switch-promoted');
 });
 
@@ -260,7 +260,7 @@ test('中止与接管：影子桶零删除、旧运行保留、接管后原地�
 
   await openSwitchTab(page);
   const run = runRows(page, cell.productName);
-  await expect(run).toContainText('影子期');
+  await expect(run).toContainText('临时记录核对中');
   await run.getByRole('button', { name: /中\s*止/ }).click();
   let modal = page.getByRole('dialog');
   await modal.getByLabel('中止原因').fill('验收：中止后接管');
@@ -269,11 +269,11 @@ test('中止与接管：影子桶零删除、旧运行保留、接管后原地�
   await page.route('**/api/v1/stock/bucket-switch/runs/*/abort', (route) =>
     route.fulfill({
       status: 409,
-      json: { code: 'BUCKET_SWITCH_NOT_ABORTABLE', message: '只有影子期的切换运行可以中止', data: null, traceId: 'x' },
+      json: { code: 'BUCKET_SWITCH_NOT_ABORTABLE', message: '只有处于临时记录核对中的切换运行可以中止', data: null, traceId: 'x' },
     }),
   );
   await modal.getByRole('button', { name: '确认中止', exact: true }).click();
-  await expect(modal.getByText('中止未完成：该运行已不是影子期；请刷新列表后重试。', { exact: true })).toBeVisible();
+  await expect(modal.getByText('中止未完成：该次切换已不在临时记录阶段，不能再中止；请刷新列表后重试。', { exact: true })).toBeVisible();
   await page.unroute('**/api/v1/stock/bucket-switch/runs/*/abort');
   await modal.getByRole('button', { name: /取\s*消/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -286,7 +286,7 @@ test('中止与接管：影子桶零删除、旧运行保留、接管后原地�
   expect((await aborted).status()).toBe(200);
   await expect(page.getByText(`${cell.productName} 的切换已中止，库存未变`)).toBeVisible();
   await expect(run).toContainText('已中止');
-  await expect(run.getByRole('button', { name: /提\s*升/ })).toHaveCount(0);
+  await expect(run.getByRole('button', { name: /转\s*换/ })).toHaveCount(0);
 
   const kept = await dbGet<{ pieces: number; is_shadow: number }>(
     `SELECT pieces,is_shadow FROM stock_buckets WHERE product_id=? AND is_shadow=1`,
@@ -300,21 +300,21 @@ test('中止与接管：影子桶零删除、旧运行保留、接管后原地�
   );
   expect(Number(stockBefore?.packages)).toBe(2);
 
-  await run.getByRole('button', { name: /接\s*管/ }).click();
+  await run.getByRole('button', { name: /重新处理/ }).click();
   const drawer = page.getByRole('dialog');
-  await expect(drawer).toContainText('接管会按当前聚合库存重算');
-  await drawer.getByRole('spinbutton', { name: '具体件重（kg）' }).fill('300');
+  await expect(drawer).toContainText('重新处理会按当前原库存重新计算核对基线');
+  await drawer.getByRole('spinbutton', { name: '单件重量（kg）' }).fill('300');
   await drawer.getByRole('spinbutton', { name: '件数' }).fill('2');
-  await drawer.getByLabel('接管原因').fill('验收：接管并重新发起');
+  await drawer.getByLabel('重新处理原因').fill('验收：重新处理并重新发起');
   const retried = page.waitForResponse((response) => response.url().endsWith('/retry'));
-  await drawer.getByRole('button', { name: '确认接管', exact: true }).click();
+  await drawer.getByRole('button', { name: '确认重新处理', exact: true }).click();
   expect((await retried).status()).toBe(200);
-  await expect(page.getByText(`${cell.productName} 已由新运行接管`)).toBeVisible();
+  await expect(page.getByText(`${cell.productName} 已由新运行重新处理`)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect(runRows(page, cell.productName)).toHaveCount(2);
-  await expect(page.getByTestId('switch-runs')).toContainText('已被接管');
-  await expect(page.getByTestId('switch-runs')).toContainText('影子期');
+  await expect(page.getByTestId('switch-runs')).toContainText('已被重新处理');
+  await expect(page.getByTestId('switch-runs')).toContainText('临时记录核对中');
   const runs = await dbAll<{ status: string; reopened_from_run_id: string | null }>(
     `SELECT status,reopened_from_run_id FROM stock_bucket_switch_runs WHERE product_id=? ORDER BY created_at`,
     [cell.productCode],

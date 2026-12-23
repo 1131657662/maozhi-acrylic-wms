@@ -81,7 +81,7 @@ export function createApp(
   const bucketCommandBody = createBucketCommandBodyMiddleware(origins, largeBodyGate);
   app.use('/api/v1', businessRouter(db, origins, catalogPublishEnabled, printRuntime, bucketCommandBody));
   app.use(() => {
-    throw new AppError('NOT_FOUND', '接口不存在', 404);
+    throw new AppError('NOT_FOUND', '请求的服务不存在，请确认地址后重试。', 404);
   });
   app.use(retainRequestFailure(db), errors);
   return app;

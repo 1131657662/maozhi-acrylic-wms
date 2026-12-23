@@ -320,7 +320,7 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
       const unknownLines = num(rec(data)?.unknownLines);
       return buildPresentation(facts, {
         title: '盘点商品归属无法确认',
-        reason: `该盘点是较早的盘点记录，未记录商品货主归属${unknownLines ? `（${unknownLines} 行）` : ''}，不能回写库存。本次操作未执行；请作废后重新发起盘点，系统不会自动猜测货主。`,
+        reason: `该盘点是较早的盘点记录，未记录商品货主归属${unknownLines ? `（${unknownLines} 行）` : ''}，不能更新库存。本次操作未执行；请作废后重新发起盘点，系统不会自动猜测货主。`,
         category: 'stocktake',
         outcome: outcomeFor('rejected'),
         actions: [link('查看盘点单', '/stocktakes')],
@@ -348,8 +348,8 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     }
     case C.INSUFFICIENT_BUCKET_STOCK:
       return buildPresentation(facts, {
-        title: '所选件重库存不足',
-        reason: '所选件重桶的可用件数不足，本次操作未执行。请刷新可用量，核对批号、等级、单件重量和实发件数。',
+        title: '所选单件重量的库存不足',
+        reason: '所选单件的可用件数不足，本次操作未执行。请刷新可用量，核对批号、等级、单件重量和实发件数。',
         category: 'bucket',
         outcome: outcomeFor('rejected'),
         actions: [{ label: '刷新可用量', kind: 'refresh' }],
@@ -371,7 +371,7 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
       });
     case C.STALE_BUCKET:
       return buildPresentation(facts, {
-        title: '件重桶件数已变化',
+        title: '库存件数已变化',
         reason: '当前件数已变化，本次调整未执行；原有输入已保留。请刷新当前件数后核对。',
         category: 'stale',
         outcome: outcomeFor('rejected'),
@@ -384,7 +384,7 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
         title: '实发数量需要核对',
         reason:
           code === C.BUCKET_QUANTITY_MISMATCH
-            ? '实发件数与所选件重不一致，本次操作未执行。请核对逐桶件数与实发数量。'
+              ? '实发件数与所选单件重量不一致，本次操作未执行。请核对各单件重量的件数与实发数量。'
             : code === C.ACTUAL_QUANTITY_INCOMPLETE
               ? '实发包数与重量需要同时填写（空白不是 0），本次操作未执行。请补全后再提交。'
               : '实发数量不符合要求，本次操作未执行。请核对各行实发包数、重量与装车状态。',
@@ -397,15 +397,15 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     case C.BUCKET_GRADE_REQUIRES_BATCH:
     case C.BUCKET_SCOPE_MISMATCH:
       return buildPresentation(facts, {
-        title: '计量方式或件重桶信息需要核对',
+        title: '计量方式或件重信息需要核对',
         reason:
           code === C.BUCKET_NOT_ALLOWED
             ? '按包数和吨数登记的行不能选择按件重库存；本次操作未执行，请先核对计量方式。'
             : code === C.BUCKET_REQUIRED
-              ? '按件重登记的行需要选择具体件重桶；本次操作未执行，请补全后再提交。'
+              ? '按件重登记的行需要选择具体单件重量；本次操作未执行，请补全后再提交。'
               : code === C.BUCKET_GRADE_REQUIRES_BATCH
                 ? '填写等级前需要先指定批号；本次操作未执行，请核对批号和等级。'
-                : '所选件重桶与当前行或库存范围不一致，本次操作未执行。请重新核对批号、等级、件重和数量。',
+                : '所选件重库存与当前行或库存范围不一致，本次操作未执行。请核对批号、等级、单件重量和数量。',
         category: 'bucket',
         outcome: outcomeFor('rejected'),
       });
@@ -633,7 +633,7 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     case 'BUCKET_SWITCH_NOT_ABORTABLE':
       // 仅影子期运行可中止（稳定码）；保留动作相关业务提示与“刷新列表后重试”的既有指引。
       return buildPresentation(facts, {
-        title: '中止未完成：该运行已不是影子期；请刷新列表后重试。',
+        title: '中止未完成：该次切换已不在临时记录阶段，不能再中止；请刷新列表后重试。',
         reason: '',
         category: 'stock',
         outcome: outcomeFor('rejected'),
@@ -706,14 +706,14 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     case C.CORRECTION_NO_CHANGE:
       return buildPresentation(facts, {
         title: '没有需要更正的内容',
-        reason: '本次填写的包数、吨数或逐桶件数与原来一致，无需更正；本次更正未执行，未生成更正记录。',
+        reason: '本次填写的包数、吨数或各单件重量件数与原来一致，无需更正；本次更正未执行，未生成更正记录。',
         category: 'validation',
         outcome: outcomeFor('rejected'),
       });
     case C.CORRECTION_BUCKET_INVALID:
       return buildPresentation(facts, {
-        title: '逐桶更正内容需要核对',
-        reason: '逐桶更正只能调整原发货已有的件重桶，不能换桶、新增桶或重复填写，且逐桶差额合计须与行级差额一致；本次更正未执行。',
+        title: '按件重更正内容需要核对',
+        reason: '按件重更正只能调整原发货已有的单件重量明细，不能更换或新增单件重量，也不能重复填写；件数差额合计须与行级差额一致。本次更正未执行。',
         category: 'bucket',
         outcome: outcomeFor('rejected'),
       });
@@ -822,8 +822,8 @@ function corePresentation(facts: ApiErrorFacts, code: string, ctx: ErrorContext)
     }
     case 'STOCK_AS_OF_CLOSE_LAYER_UNSUPPORTED':
       return buildPresentation(facts, {
-        title: '单层库存暂不能查看关账记录',
-        reason: '按包吨或按件重单层没有关账时的分层库存，本次查询未执行。请改为按流水重算，或查看全部层的关账记录。',
+        title: '指定计量方式暂不能查看关账记录',
+        reason: '关账记录按全部库存保存，没有按单一计量方式分别保存，本次查询未执行。请改为按流水重算，或查看全部库存的关账记录。',
         category: 'stock',
         outcome: outcomeFor('rejected'),
       });

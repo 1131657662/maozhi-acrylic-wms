@@ -156,7 +156,7 @@ test('R1-F08 legacy 确认行更正恢复：2包/600000g 读模型不变，delta
     });
     assert.equal(illegalGroups.status, 422, JSON.stringify(illegalGroups.body));
     assert.equal(illegalGroups.body.code, 'BUCKET_NOT_ALLOWED');
-    assert.match(String(illegalGroups.body.message), /按包\/吨行不接受件重桶更正/);
+    assert.match(String(illegalGroups.body.message), /这行按包数和吨数登记，请直接填写更正后的包数和总吨数。/);
     assert.deepEqual(await businessFingerprint(c.db), beforeNoChange);
     // buckets 与 bucketGroups 并存（两者各为合法形态）同样被统一判据拒绝为 BUCKET_NOT_ALLOWED，零写入。
     const coexist = await c.post({

@@ -353,7 +353,7 @@ test('P20 报表后端：related 目标 schema、R05/R06 边界、R07 原因、N
       .query({ ...base, product: 'RPT-P', fromDay: nextDay, toDay: futureDay })
       .set('Cookie', f.cookie)
       .expect(422);
-    assert.match(future.body.message, /未来日期/);
+  assert.match(future.body.message, /截止日期不能晚于今天/);
 
     // R05/N13/N04：流水→明细/汇总保留 types/asOf/owner，丢 layer/sourceNo 等目标不支持条件；
     // 流水类型域不新增 reversal。

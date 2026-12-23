@@ -6,7 +6,7 @@ export const BILLING_OPENING_DATE = '2027-01-01';
 export const BILLING_PUBLIC_VERSION = 'billing-public.v1';
 export const BILLING_EXCEL_TEMPLATE_KEY = 'billing-formula-r3r4';
 export const BILLING_TEXT = {
-  notMigrated: '当前数据库尚未完成计费迁移（064），计费功能暂不可用；请先完成迁移',
+  notMigrated: '当前系统暂不支持计费，请联系系统维护人员完成升级后再试',
   adminOnly: '仅管理员可维护计费设置、开账基线及执行确认/更正',
   ownerNotFound: '货主不存在或已停用',
   warehouseNotFound: '仓库不存在或已停用',
@@ -20,8 +20,8 @@ export const BILLING_TEXT = {
   previewStale: '计费依据已变化，请重新试算后再确认',
   pendingPrice: '存在待定价费用事件，请先补价或转期',
   invoiceNotFound: '费用单据不存在',
-  templateMissing: '尚未配置可用的公式核对 Excel 受控模板，暂不能导出；出账不受影响',
-  excelFailed: '核对 Excel 生成校验失败，未生成文件',
+  templateMissing: '尚未配置可用的核对用 Excel 模板，暂不能导出；出账不受影响',
+  excelFailed: '核对 Excel 生成检查失败，未生成文件',
   confirmedOnly: '仅已确认的费用单据版本可执行该操作',
 } as const;
 

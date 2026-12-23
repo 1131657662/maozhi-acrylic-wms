@@ -55,7 +55,7 @@ export function resolveLineBuckets(
   input: Pick<ActualQuantity, 'buckets' | 'bucketGroups'>,
 ): BucketAllocation[] | undefined {
   if (input.buckets && input.bucketGroups)
-    throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重桶明细', 422);
+    throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重明细，请勿重复填写。', 422);
   if (input.buckets) return input.buckets;
   if (!input.bucketGroups) return undefined;
   try {
@@ -83,7 +83,7 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
 
   for (const [index, input] of lines.entries()) {
     if (input.buckets && input.bucketGroups)
-      throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重桶明细', 422);
+      throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重明细，请勿重复填写。', 422);
     if (seen.has(input.lineId))
       throw new AppError('ACTUAL_LINES_INVALID', '请填写每一行的实发数量，不可重复或使用其他单据的明细', 422);
     seen.add(input.lineId);
@@ -205,7 +205,7 @@ export function resolveActualLines(order: Detail, lines: ActualQuantity[]): Reso
       fields: incompleteFields,
     });
   if (invalid.length)
-    throw new AppError('ACTUAL_QUANTITY_INVALID', '本趟未装的行不能填写实发数量、件重桶或溢发原因', 422, {
+      throw new AppError('ACTUAL_QUANTITY_INVALID', '这行标为“本趟未装”。请清空实发数量、已选件重和超发原因。', 422, {
       lines: invalid,
     });
   if (notReady.length)

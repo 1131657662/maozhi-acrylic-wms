@@ -49,7 +49,7 @@ export async function resolveLineBatch(
     input.productCode,
   ]);
   if (products.length !== 1)
-    throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '该行商品不能唯一定位，无法校验批次归属', 422);
+    throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '无法确定这行对应的商品，无法核对批次归属。请核对货主和商品。', 422);
   const product = products[0]!;
   const batch = await db.get(
     'SELECT id,owner_code,product_id,batch_no,active FROM product_batches WHERE id=? FOR SHARE',

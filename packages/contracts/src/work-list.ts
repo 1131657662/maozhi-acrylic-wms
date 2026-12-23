@@ -70,8 +70,8 @@ export const workSyncStatusLabels: Record<WorkSyncStatus, string> = {
 export const workListCopy = {
   barcodeRequiresSinglePiece: '一个包装条码只对应一件，件数必须为 1',
   barcodeWeightFromCatalog: '有包装条码时以目录或扫码记录重量为准，不要重复填写单件净重',
-  weightRequiredWithoutBarcode: '无包装条码时必须填写具体单件净重',
-  weightForbiddenWithBarcode: '有包装条码时不能改用现场净重口径',
+  weightRequiredWithoutBarcode: '无包装条码时必须填写单件净重',
+  weightForbiddenWithBarcode: '有包装条码时不能改用现场净重',
   catalogWeightNeedsBarcode: '无包装条码时不能使用目录重量',
   scanFactNeedsBarcode: '扫码记录必须带包装条码',
   duplicateBarcode: '该条码已在本次作业清单中',

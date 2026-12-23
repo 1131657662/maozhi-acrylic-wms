@@ -62,7 +62,8 @@ export async function postInboundBuckets(
   let totalPieces = 0;
   let totalWeightGrams = 0;
   for (const line of input.lines) {
-    if (!line.productId) throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '该行商品不能唯一定位，无法建立件重桶', 422);
+    if (!line.productId)
+      throw new AppError('LINE_PRODUCT_NOT_UNIQUE', '无法确定这行对应的商品。请核对货主和商品，仍无法确认时联系管理员。', 422);
     await requireInventoryProduct(db, line.productCode);
     for (const [pieceWeightGrams, pieces] of groupWeights(line.pieceWeightsGrams)) {
       const before = Number(
@@ -76,7 +77,7 @@ export async function postInboundBuckets(
         )?.pieces ?? 0,
       );
       const after = before + pieces;
-      ensure(after <= MAX_PIECES, 'STOCK_OVERFLOW', '件重桶件数超过数据库精度上限，操作未执行');
+      ensure(after <= MAX_PIECES, 'STOCK_OVERFLOW', '件数超过系统上限，本次未执行。请核对件数和单位。');
       await db.run(
         `INSERT INTO stock_buckets
           (warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams,pieces,is_shadow,
@@ -182,8 +183,9 @@ export async function postInboundBucketDeltas(db: Database, input: InboundBucket
     ),
   );
   for (const change of ordered) {
-    if (change.piecesDelta === 0) throw new AppError('BUCKET_QUANTITY_MISMATCH', '桶件数变化不能为 0', 422);
-    if (!Number.isInteger(change.piecesDelta)) throw new AppError('BUCKET_KEY_INVALID', '桶件数必须是整数', 422);
+    if (change.piecesDelta === 0) throw new AppError('BUCKET_QUANTITY_MISMATCH', '件数变化不能为 0，请核对后重试。', 422);
+    if (!Number.isInteger(change.piecesDelta))
+      throw new AppError('BUCKET_KEY_INVALID', '件数必须是整数，请核对后重试。', 422);
     if (!checkedProducts.has(change.productCode)) {
       await requireInventoryProduct(db, change.productCode);
       checkedProducts.add(change.productCode);
@@ -194,11 +196,14 @@ export async function postInboundBucketDeltas(db: Database, input: InboundBucket
         AND piece_weight_grams=? AND is_shadow=0 FOR UPDATE`,
       [...bucketKeyInput(input.warehouse, change)],
     );
-    if (!row) throw new AppError('BUCKET_ROW_MISSING', '所选件重桶不存在或已被切换，请刷新可用量后重试', 409);
+    if (!row)
+      throw new AppError('BUCKET_ROW_MISSING', '找不到原来所选的件重记录，请刷新可用量后重新选择。', 409);
     const before = Number(row.pieces);
     const after = before + change.piecesDelta;
-    if (after < 0) throw new AppError('INSUFFICIENT_BUCKET_STOCK', '所选件重桶库存不足，请刷新可用量后重试', 409);
-    if (after > MAX_PIECES) throw new AppError('STOCK_OVERFLOW', '件重桶件数超过数据库精度上限，操作未执行', 409);
+    if (after < 0)
+      throw new AppError('INSUFFICIENT_BUCKET_STOCK', '所选件重的库存不足，请刷新可用量并核对件数。', 409);
+    if (after > MAX_PIECES)
+      throw new AppError('STOCK_OVERFLOW', '件数超过系统上限，本次未执行。请核对件数和单位。', 409);
     await db.run(
       `UPDATE stock_buckets SET pieces=?,updated_at=UTC_TIMESTAMP(3)
       WHERE warehouse_code=? AND owner_code=? AND product_id=? AND batch_id <=> ? AND grade <=> ?

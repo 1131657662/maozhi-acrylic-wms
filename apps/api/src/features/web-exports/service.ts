@@ -99,14 +99,14 @@ export class WebExports {
     const existing = this.jobs.get(request.requestId);
     if (existing) {
       if (existing.requestHash !== hash(JSON.stringify(request)))
-        throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求键不能改变导出参数', 409);
+        throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求不能改变导出条件，请重新发起导出。', 409);
       return this.get(existing.id);
     }
     const requestHash = hash(JSON.stringify(request));
     if (this.starting) {
       if (this.starting.requestId === request.requestId) {
         if (this.starting.requestHash !== requestHash)
-          throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求键不能改变导出参数', 409);
+          throw new AppError('IDEMPOTENCY_CONFLICT', '同一请求不能改变导出条件，请重新发起导出。', 409);
         return this.starting.promise;
       }
       throw new AppError('EXPORT_BUSY', '已有导出在进行，请查看进度或取消后再试', 409);
@@ -248,7 +248,7 @@ export class WebExports {
     const known = error instanceof AppError;
     Object.assign(job, {
       state: known && error.code === 'EXPORT_CANCELLED' ? 'cancelled' : 'failed',
-      error: known ? error.message : '导出失败，未提供部分文件。请重试或提供任务编号',
+      error: known ? error.message : '导出失败，没有可下载的部分文件。请重试，仍失败时请联系维护人员并说明导出时间和内容。',
       errorCode: known ? error.code : 'EXPORT_FAILED',
       sha256: null,
       bytes: 0,

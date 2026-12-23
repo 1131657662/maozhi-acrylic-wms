@@ -366,7 +366,7 @@ test('B9 设置、四类连接检查、模板检查/发布/指纹与权限', asy
       ['jimu', 'reader', 'workbench', 'catalog'],
     );
     assert.ok(checks.every((item) => item.status === 'ok'), JSON.stringify(checks));
-    assert.ok(checks.some((item) => item.message.includes('只读权限与快照隔离由积木侧验证')));
+    assert.ok(checks.some((item) => item.message.includes('已填写报表数据连接信息。还需由维护人员确认报表能否读取指定数据。')));
     // 连接检查不创建正式打印任务。
     assert.equal(Number((await c.db.get('SELECT COUNT(*) AS n FROM print_jobs'))?.n), 0);
 
@@ -396,7 +396,7 @@ test('B9 设置、四类连接检查、模板检查/发布/指纹与权限', asy
     assert.equal(validateFailed.body.data.passed, false);
     const fieldCheck = validateFailed.body.data.checks.find((item: { key: string }) => item.key === 'fields');
     assert.equal(fieldCheck.passed, false);
-    assert.ok(fieldCheck.message.includes('缺少打印所需字段'));
+    assert.ok(fieldCheck.message.includes('缺少打印所需数据项'));
     assert.equal(validateFailed.body.data.checks.find((item: { key: string }) => item.key === 'report').passed, true);
 
     c.jimu.reports.delete(String(reportId));
@@ -1281,7 +1281,7 @@ test('B9 打印别名：唯一键、两段式预览不写/指纹原子提交、�
     });
     assert.equal(missingFingerprint.status, 422, JSON.stringify(missingFingerprint.body));
     assert.equal(missingFingerprint.body.code, 'PRINT_ALIAS_FINGERPRINT_REQUIRED');
-    assert.ok(missingFingerprint.body.message.includes('预览指纹'));
+    assert.ok(missingFingerprint.body.message.includes('预览确认信息'));
     assert.deepEqual(await c.db.all('SELECT * FROM print_aliases ORDER BY object_code'), aliasesBefore);
     const wrongFingerprint = await c.send(c.admin, '/print/aliases/import/commit', {
       previewToken: explicit.body.data.previewToken,
@@ -2114,7 +2114,7 @@ test('B9-5 R-01：真实 Jimu 字段/图片元数据缺失时从设计引用提�
     assert.equal(validation.body.data.passed, true, JSON.stringify(validation.body.data));
     const fieldsCheck = validation.body.data.checks.find((check: { key: string }) => check.key === 'fields');
     assert.equal(fieldsCheck.passed, true);
-    assert.ok(String(fieldsCheck.message).includes('数据合同') && String(fieldsCheck.message).includes('真实导出'));
+    assert.ok(String(fieldsCheck.message).includes('数据格式版本') && String(fieldsCheck.message).includes('真实导出'));
     const created = await c.send(c.admin, '/print/templates', {
       name: '无字段元数据模板',
       buttonKey: 'inbound.detail.print',

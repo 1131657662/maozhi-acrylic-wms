@@ -10,7 +10,7 @@ import { businessProductCode } from './p24/products.ts';
 /** 056 才有的 owner 目录/legacy 新接口：旧库 fail closed 409，不落到缺列 SQL 500。 */
 export async function assertOwnerCatalogReady(db: Database): Promise<void> {
   if (!(await p53CatalogReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录迁移尚未完成，请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录还未完成升级，请联系系统维护人员处理后再试', 409);
 }
 
 const baseVersionFields = `v.version_id AS versionId,v.upload_uuid AS uploadId,
@@ -74,7 +74,7 @@ export async function getVersion(db: Database, id: number): Promise<CatalogVersi
     `SELECT ${await versionFields(db)} FROM ${versionSource} WHERE v.version_id=? AND v.status<>'staging'`,
     [id],
   );
-  if (!row) throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本不存在或尚未校验', 409);
+  if (!row) throw new AppError('CATALOG_VERSION_UNAVAILABLE', '目录版本不存在或尚未检查', 409);
   return versionRow(row);
 }
 export async function readEntries(db: Database, id: number): Promise<CatalogEntry[]> {

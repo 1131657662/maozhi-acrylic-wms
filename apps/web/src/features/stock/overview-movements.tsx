@@ -87,7 +87,11 @@ export function OverviewMovements({ rows }: { rows: StockOverviewMovement[] }) {
 
 function MovementHint() {
   const { token } = theme.useToken();
-  return <span style={{ ...styles.hint, color: token.colorTextSecondary }}>{overviewCopy.aggregateLayer}：包 / 吨；件重桶：件 / 吨</span>;
+  return (
+    <span style={{ ...styles.hint, color: token.colorTextSecondary }}>
+      按包数登记的显示包数和吨数，按件重登记的显示件数和吨数。
+    </span>
+  );
 }
 
 const styles = {

@@ -234,8 +234,8 @@ function LineStockLayers({
     );
   return (
     <span className="plan-stock-layers" data-testid="plan-stock-layers">
-      可用量 · 聚合层 {row.layers.aggregate.available.packages} 包 /{' '}
-      {tonnes(row.layers.aggregate.available.weightGrams)} 吨；件重桶层{' '}
+      可用量 · 按包数和吨数登记 {row.layers.aggregate.available.packages} 包 /{' '}
+      {tonnes(row.layers.aggregate.available.weightGrams)} 吨，按件重登记{' '}
       {row.layers.bucket.available.pieces} 件 / {tonnes(row.layers.bucket.available.weightGrams)} 吨；合计{' '}
       {row.available.packages} 包 / {tonnes(row.available.weightGrams)} 吨
     </span>

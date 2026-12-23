@@ -61,16 +61,16 @@ function stockRow(page: Page, productName: string) {
   return page.getByTestId('stock-list').locator('tbody tr[data-row-key]').filter({ hasText: productName });
 }
 
-test('库存页默认全部层：一行显示聚合+桶合计，展开看分层明细，三视图切换保留筛选', async ({ page }) => {
+test('库存页默认全部库存：一行显示聚合+桶合计，展开看分层明细，三视图切换保留筛选', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
-  const product = await createProduct(page, `全部层-${suffix}`);
+  const product = await createProduct(page, `全部库存-${suffix}`);
   const batch = await createBatch(page, product.id, `L-${suffix}`);
   // 独立仓库：避免其他用例的桶/盘点数据进本页合并行。
-  const warehouse = await createWarehouse(page, `全部层仓-${suffix}`);
+  const warehouse = await createWarehouse(page, `全部库存仓-${suffix}`);
 
-  // 同一仓品两层：聚合层 3 包 / 0.9165 吨；件重桶层 3 件 / 0.9175 吨。
+  // 同一仓品两层：按包数和吨数登记 3 包 / 0.9165 吨；按件重登记 3 件 / 0.9175 吨。
   await confirmInbound(page, {
     warehouseCode: warehouse.code,
     productCode: product.id,
@@ -92,7 +92,7 @@ test('库存页默认全部层：一行显示聚合+桶合计，展开看分层�
     ],
   });
 
-  // 缺省 = 全部层合并视图：一行 = 仓库 × 货主 × 商品，包/吨为两层合计。
+  // 缺省 = 全部库存合并视图：一行 = 仓库 × 货主 × 商品，包/吨为两层合计。
   await page.goto(`/stock?product=${encodeURIComponent(product.name)}`);
   const row = stockRow(page, product.name);
   await expect(row).toHaveCount(1);
@@ -101,34 +101,34 @@ test('库存页默认全部层：一行显示聚合+桶合计，展开看分层�
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /待发（合计）/ })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /可发（合计）/ })).toBeVisible();
-  await expect(page.getByTestId('stock-layer-hint')).toContainText('件数×具体件重折吨');
-  await expect(page.getByTestId('stock-layer-hint')).toContainText('影子桶');
-  const layers = page.getByRole('radiogroup', { name: '库存层视图' });
-  for (const label of ['全部层', '聚合层', '件重桶层'])
+  await expect(page.getByTestId('stock-layer-hint')).toContainText('总重量按各件实际重量合计');
+  await expect(page.getByTestId('stock-layer-hint')).toContainText('合计包括两种计量方式');
+  const layers = page.getByRole('radiogroup', { name: '库存计量方式视图' });
+  for (const label of ['全部库存', '按包数和吨数登记', '按件重登记'])
     await expect(layers.getByText(label, { exact: true })).toBeVisible();
 
-  // 展开行：先显示分层明细（聚合层/件重桶层/合计），再显示最近变动；不额外请求。
+  // 展开行：先显示分层明细（按包数和吨数登记/按件重登记/合计），再显示最近变动；不额外请求。
   await row.getByRole('button', { name: '展开最近流水' }).click();
   const breakdown = page.getByTestId('stock-layer-breakdown');
   await expect(breakdown).toBeVisible();
-  await expect(breakdown.getByTestId('stock-layer-aggregate')).toContainText('聚合层');
+  await expect(breakdown.getByTestId('stock-layer-aggregate')).toContainText('按包数和吨数登记');
   await expect(breakdown.getByTestId('stock-layer-aggregate')).toContainText(`3 包 / ${tonnes(916500)} 吨`);
-  await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText('件重桶层');
+  await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText('按件重登记');
   await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText(`3 件 / ${tonnes(917500)} 吨`);
-  await expect(breakdown.getByTestId('stock-layer-total')).toContainText('合计');
+  await expect(breakdown.getByTestId('stock-layer-total')).toContainText('全部库存');
   await expect(breakdown.getByTestId('stock-layer-total')).toContainText(`6 包 / ${tonnes(916500 + 917500)} 吨`);
   await expect(page.getByTestId('stock-peek')).toBeVisible();
   await screenshotWidths(page, 'p3-3b2b2-stock-all-layers');
 
-  // 聚合层视图：保持改造前单层口径（只看聚合层），筛选条件保留。
-  await layers.getByText('聚合层', { exact: true }).click();
+  // 按包数和吨数登记视图：保持改造前单层口径（只看按包数和吨数登记），筛选条件保留。
+  await layers.getByText('按包数和吨数登记', { exact: true }).click();
   await expect(page).toHaveURL(/layer=aggregate/);
   await expect(page.getByRole('columnheader', { name: '库存包数', exact: true })).toBeVisible();
   await expect(stockRow(page, product.name).getByTestId('stock-row-packages')).toHaveText('3');
   await expect(stockRow(page, product.name).getByTestId('stock-row-tonnes')).toHaveText(tonnes(916500));
 
-  // 件重桶层视图：逐桶明细面板，筛选仍保留。
-  await layers.getByText('件重桶层', { exact: true }).click();
+  // 按件重登记视图：逐桶明细面板，筛选仍保留。
+  await layers.getByText('按件重登记', { exact: true }).click();
   await expect(page).toHaveURL(/layer=bucket/);
   await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
   const bucketRows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
@@ -137,8 +137,8 @@ test('库存页默认全部层：一行显示聚合+桶合计，展开看分层�
   await expect(bucketRows.filter({ hasText: '306.5 kg' }).getByTestId('stock-bucket-pieces')).toHaveText('1');
   await expect.poll(() => new URL(page.url()).searchParams.get('product')).toBe(product.name);
 
-  // 回到全部层：URL 缺省 layer，合并行恢复合计。
-  await page.getByRole('radiogroup', { name: '库存层视图' }).getByText('全部层', { exact: true }).click();
+  // 回到全部库存：URL 缺省 layer，合并行恢复合计。
+  await page.getByRole('radiogroup', { name: '库存计量方式视图' }).getByText('全部库存', { exact: true }).click();
   await expect(page).not.toHaveURL(/layer=/);
   await expect(stockRow(page, product.name).getByTestId('stock-row-packages')).toHaveText('6');
 
@@ -148,7 +148,7 @@ test('库存页默认全部层：一行显示聚合+桶合计，展开看分层�
   );
 });
 
-test('只有桶库存的仓品出现在全部层；可查看件重桶，不提供聚合调整；空范围显示空态', async ({ page }) => {
+test('只有桶库存的仓品出现在全部库存；可查看件重桶，不提供聚合调整；空范围显示空态', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const suffix = randomUUID().slice(0, 8);
@@ -176,7 +176,7 @@ test('只有桶库存的仓品出现在全部层；可查看件重桶，不提�
   await expect(row).toHaveCount(1);
   await expect(row.getByTestId('stock-row-packages')).toHaveText('2');
   await expect(row.getByTestId('stock-row-tonnes')).toHaveText(tonnes(611000));
-  // 只有桶库存：没有 live 聚合行，不提供聚合层「调整库存」。
+  // 只有桶库存：没有 live 聚合行，不提供按包数和吨数登记「调整库存」。
   await expect(row.getByRole('button', { name: '调整库存' })).toHaveCount(0);
 
   await row.getByRole('button', { name: '展开最近流水' }).click();
@@ -186,13 +186,13 @@ test('只有桶库存的仓品出现在全部层；可查看件重桶，不提�
   await expect(breakdown.getByTestId('stock-layer-total')).toContainText(`2 包 / ${tonnes(611000)} 吨`);
 
   // 次操作「查看件重桶」：跳件重桶视图并保留当前筛选。
-  await row.getByRole('button', { name: '查看件重桶' }).click();
+  await row.getByRole('button', { name: '查看件重明细' }).click();
   await expect(page).toHaveURL(/layer=bucket/);
   await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
   await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
   await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
 
-  // 空范围：全部层合并列表给出空态，汇总按现有口径显示缺值。
+  // 空范围：全部库存合并列表给出空态，汇总按现有口径显示缺值。
   await page.goto('/stock/query?product=nonexistent-p3-3b2b2');
   await expect(page.getByText('未找到该商品', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '清空条件' })).toBeVisible();
@@ -205,14 +205,14 @@ test('只有桶库存的仓品出现在全部层；可查看件重桶，不提�
   await screenshotWidths(page, 'p3-3b2b2-stock-all-layers-empty');
 });
 
-test('报表与工作台不再显示「仅聚合层」提示，报表口径说明改成两层合计', async ({ page }) => {
+test('报表与工作台不再显示「仅按包数和吨数登记」提示，统计方式说明改成两层合计', async ({ page }) => {
   test.setTimeout(120000);
   await openApp(page);
   await page.goto('/reports/stock-summary');
   await expect(page.getByTestId('report-layer-notice')).toHaveCount(0);
   const basis = page.getByTestId('report-layer-basis');
-  await expect(basis).toContainText('聚合层 + 实桶');
-  await expect(basis).toContainText('影子桶不计');
+  await expect(basis).toContainText('按包数和吨数登记的库存，加上按件重登记的库存');
+  await expect(basis).toContainText('临时记录不计入');
   await page.goto('/');
   await expect(page.getByTestId('workbench-layer-notice')).toHaveCount(0);
   await expect(page.getByTestId('workbench-content')).toBeVisible();

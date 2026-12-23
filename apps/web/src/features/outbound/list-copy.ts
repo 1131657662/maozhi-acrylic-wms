@@ -17,7 +17,7 @@ export const outboundListCopy = {
   history: '历史',
   title: '出库列表',
   newPlan: '新建计划',
-  guidance: '核对各行计划、已发和待发数量。确认本次人工实发后扣减库存。',
+  guidance: '逐行核对计划、已发和待发数量。确认本次实发后，系统按实发数量扣减库存。',
   documentNo: '出库单号',
   documentNoHint: '支持部分出库单号',
   documentNoSearch: '搜索出库单号',

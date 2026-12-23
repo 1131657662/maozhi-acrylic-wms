@@ -8,7 +8,7 @@ import {
 /** P5-2 货主对账单文案：页面、抽屉与打印共用；状态词优先取契约标签。 */
 export const statementCopy = {
   title: '货主对账单',
-  description: '按货主和业务月生成对账月单；原版生成后保持原样，事实变化时生成更正版，历史版本可按生成时内容重印。',
+  description: '按货主和业务月生成对账单。收发货记录有变化时，另生成更正版，原版不变。历史版本可按当时的内容重印。',
   listTitle: '月单列表',
   detailTitle: '月单详情',
   backToList: '返回货主对账单',
@@ -149,6 +149,9 @@ export const statementCopy = {
     success: (number: string, version: number) => `已生成 ${number} 第 ${version} 版`,
     unchanged: (number: string) => `${number} 已存在，本次未新增版本`,
     resultTitle: '生成结果',
+    resultEmpty: '所选范围没有可生成月单的启用货主，本次未生成月单。',
+    resultSummary: (counts: { created: number; unchanged: number; skipped: number; failed: number }) =>
+      `已生成 ${counts.created} 家 · 无变化 ${counts.unchanged} 家 · 已跳过 ${counts.skipped} 家 · 失败 ${counts.failed} 家`,
     resultHint: '逐货主显示生成结果；失败原因会保留在下方，可修正后重试。',
     resultView: '查看月单',
     close: '关闭',
@@ -180,7 +183,7 @@ export const statementCopy = {
     supersedes: '被更正版本',
     referenceOpening: '期初参考库存',
     referenceClosing: '期末参考库存',
-    referenceHint: '参考库存按业务日截止库存汇总，只作对账参考；调整、盘点等不回写月单事实。',
+    referenceHint: '参考库存按业务日截止库存汇总，只作对账参考；调整、盘点等不计入月单的收发货记录。',
     referenceUnavailable: '无法计算参考库存',
     inboundTotal: '入库合计',
     outboundTotal: '出库合计',
@@ -250,7 +253,7 @@ export const statementCopy = {
     loadFailed: '月单加载失败',
     generateFailed: '请先核对月单列表，确认是否已生成。',
     correctionFailed: '请先核对月单版本与操作记录，确认是否已生成更正版。',
-    versionConflictHint: '月单版本已变化，请刷新后重试。',
+    versionConflictHint: '请稍后刷新查看本月月单，核对最新版本后再操作。',
     backToList: '返回货主对账单',
   },
 } as const;

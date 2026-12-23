@@ -22,7 +22,7 @@ export async function stockOwnerForCell(db: Database, warehouse: string, product
   if (rows.length > 1)
     throw new AppError(
       'STOCK_ADJUST_OWNER_AMBIGUOUS',
-      '该仓库该商品存在多个货主的库存，无法确定调整货主；请从库存列表按货主行发起调整',
+      '这个仓库有多位货主存放了该商品。请回到库存列表，找到要调整的货主和商品，再从对应行发起调整。',
       422,
     );
   if (!rows.length)

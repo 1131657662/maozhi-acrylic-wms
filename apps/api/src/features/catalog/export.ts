@@ -26,7 +26,7 @@ export function catalogSearchFilter(query: string) {
 }
 export function assertCatalogExportLimit(count: number): void {
   if (count > WEB_EXPORT_MAX_ROWS)
-    throw new AppError('EXPORT_TOO_LARGE', '超过单文件 100,000 行，请缩小搜索或筛选条件', 422);
+    throw new AppError('EXPORT_TOO_LARGE', '每个文件最多导出 100,000 行。请缩小搜索范围或增加筛选条件，分批导出。', 422);
 }
 async function appendCatalog(db: Database, writer: XlsxWriter, input: CatalogExportQuery): Promise<number> {
   const filter = catalogSearchFilter(input.q);

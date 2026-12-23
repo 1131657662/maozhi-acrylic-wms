@@ -156,13 +156,13 @@ export function assertSelectionLayerCompatible(
   if (layer === 'aggregate' && cells.some((cell) => selectionHasBucketDims(cell) || cell.inventoryLayer === 'bucket'))
     throw new AppError(
       'STOCK_QUERY_INVALID',
-      '聚合层没有批次/等级/实桶，已选精确桶身份请改用全部层或实桶层',
+      '按包数和吨数登记的库存没有批号、等级或件重明细，已选精确件重库存请改用“全部库存”或“按件重登记”。',
       422,
     );
   if (layer === 'bucket' && cells.some((cell) => cell.inventoryLayer === 'aggregate'))
     throw new AppError(
       'STOCK_QUERY_INVALID',
-      '当前为实桶层，不能只选聚合层身份；请改用全部层或聚合层',
+      '当前为“按件重登记”，不能只选按包数和吨数登记的库存；请改用“全部库存”或“按包数和吨数登记”。',
       422,
     );
 }

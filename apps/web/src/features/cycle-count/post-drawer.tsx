@@ -182,7 +182,7 @@ export function PostCycleCountDrawer({
         description={
           bucket
             ? copy.postDescription
-            : '只对差异行写入库存与流水；零差异不写流水；回写后释放本次抽中的库存格。'
+            : '只对差异行写入库存与流水；零差异不写流水；记入库存后释放本次抽中的库存格。'
         }
       />
       <ChangedLines id={head.id} bucket={bucket} />

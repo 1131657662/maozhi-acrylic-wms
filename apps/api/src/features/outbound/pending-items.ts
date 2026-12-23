@@ -331,7 +331,8 @@ export async function assignPendingItem(
         itemGrade: before.grade,
       });
     const closure = await tx.get('SELECT id FROM outbound_line_closures WHERE line_id=?', [lineId]);
-    if (closure) throw new AppError('LINE_ALREADY_CLOSED', '目标行已结束待发', 409);
+    if (closure)
+      throw new AppError('LINE_ALREADY_CLOSED', '这行已结束待发。请核对商品规格，另选符合条件的计划行。', 409);
     const now = sqlDate(new Date().toISOString());
     await tx.run(
       `UPDATE outbound_pending_items SET status='assigned',assigned_line_id=?,assigned_by=?,assigned_at=?
@@ -380,7 +381,8 @@ export async function resolveActiveTripForPending(
 ): Promise<string> {
   if (tripParam !== 'active') return tripParam;
   await requireP51(db);
-  if (!(await p51Ready(db))) throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，趟次与待归行暂不可用', 409);
+    if (!(await p51Ready(db)))
+      throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持趟次与临时登记，请联系系统维护人员。', 409);
   const active = await db.all(
     "SELECT id FROM outbound_trips WHERE order_id=? AND status IN ('loading','weight_pending')",
     [orderId],
@@ -472,7 +474,11 @@ export async function assertTripPendingResolved(
   );
   const conflict = pending.filter((row) => row.lineId != null && notShipped.has(String(row.lineId)));
   if (conflict.length)
-    throw new AppError('PENDING_ITEMS_NOT_SHIPPED', '待归行已归入本趟未装的行，请核对后重新归行或撤回', 422, {
+    throw new AppError(
+      'PENDING_ITEMS_NOT_SHIPPED',
+      '有临时登记的货物对应了“本趟未装”的明细。请核对实际装车情况，更正对应明细或撤回登记。',
+      422,
+      {
       items: conflict.map((row) => ({ id: String(row.id), productCode: String(row.productCode) })),
     });
 }

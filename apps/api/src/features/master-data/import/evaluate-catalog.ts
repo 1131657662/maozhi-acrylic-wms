@@ -123,7 +123,7 @@ export async function evaluateCatalogRows(
       continue;
     }
     if (kind !== 'vehicles' && (cells['电话'] || cells['地址']) && !cells['联系人']) {
-      fail('填写电话或地址时联系人必填');
+      fail('这一行填了电话或地址，请补填联系人姓名。');
       continue;
     }
     const key = keyOf(kind, cells);

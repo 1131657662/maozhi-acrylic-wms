@@ -10,7 +10,7 @@ import type { StatusTagType } from '../../components/ui/StatusTag';
 export const reviewSubjectKindLabels: Record<ReviewSubjectKind, string> = {
   scan_fact: '扫码记录',
   job_item: '作业项',
-  bucket_selection: '件重桶选择',
+  bucket_selection: '按件重选货',
 };
 
 export const reviewMarkCopy = {

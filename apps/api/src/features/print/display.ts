@@ -87,8 +87,8 @@ export async function ownerDisplay(db: Database, code: string): Promise<{ code: 
 }
 
 export const measureModeLabels: Record<string, string> = {
-  package_tonne: '按包/吨',
-  piece_weight: '按件重',
+  package_tonne: '按包数和吨数登记',
+  piece_weight: '按件重登记',
 };
 export const inboundBillTypeLabels: Record<string, string> = {
   purchase: '采购入库',
@@ -102,18 +102,18 @@ export const outboundBillTypeLabels: Record<string, string> = {
   other: '其他',
 };
 export const outboundStatusLabels: Record<string, string> = {
-  open: '待发货',
-  frozen: '已冻结',
-  confirmed: '已确认',
+  open: '计划中',
+  frozen: '扫码登记已结束，待确认',
+  confirmed: '已出库',
   partially_shipped: '部分发货',
   short_closed: '已短关',
   voided: '已作废',
-  cancelled: '已取消',
+  cancelled: '已撤销确认',
 };
 export const inboundPostingLabels: Record<string, string> = {
   legacy: '历史单据',
   pending: '待确认',
-  confirmed: '已确认',
+  confirmed: '已入账',
   reversed: '已撤销',
   voided: '已作废',
 };

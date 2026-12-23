@@ -199,7 +199,7 @@ export async function createTemplate(
       throw new AppError('CATALOG_CANDIDATE_STALE', '候选已过期（目录基准或规则已变化），请重建候选后重新核对', 409);
     const rule = await ruleForVersion(tx, version);
     if (!rule || !version.sourceSnapshotSha256)
-      throw new AppError('CATALOG_TEMPLATE_STALE', '当前候选缺少来源快照/来源键定义，请重新解析后再生成模板', 409);
+      throw new AppError('CATALOG_TEMPLATE_STALE', '缺少原表内容或识别商品所需的列信息。请重新读取原表，再生成模板。', 409);
     const { states } = await loadGroupStates(tx, version, rule.config);
     let selected: GroupState[];
     if (input.scope === 'selected') {
@@ -347,7 +347,7 @@ async function parseTemplateUpload(fileName: string, bytes: Buffer): Promise<Par
     try {
       records = parseCsv(text, { bom: true, skip_empty_lines: true, relax_column_count: true, trim: false }) as unknown as string[][];
     } catch {
-      throw new AppError('CATALOG_IMPORT_INVALID', 'CSV 结构错误：引号未闭合或格式不正确', 422);
+      throw new AppError('CATALOG_IMPORT_INVALID', '表格中的引号没有成对填写或格式有误。请检查文件，按模板格式保存后再上传。', 422);
     }
     headers = (records[0] ?? []).map((item) => item.trim());
     records.slice(1).forEach((record, index) =>
@@ -405,12 +405,12 @@ async function validateRows(
   // 硬上下文：货主 + 合并后完整来源快照 + 来源键定义 + 模板版本 + 模板记录（候选修订不参与）。
   const ctx = contextCell(template);
   if (rows.some((row) => row.context !== ctx))
-    throw new AppError('CATALOG_TEMPLATE_STALE', '模板上下文已过期（货主/来源快照/来源键定义/模板版本/模板记录变化），请重新下载模板并校验', 409);
+    throw new AppError('CATALOG_TEMPLATE_STALE', '货主、原表、识别商品所用的列或模板记录可能已变更。请重新下载最新模板，核对后再上传检查。', 409);
   if (template.sourceSnapshotSha256 !== version.sourceSnapshotSha256 || template.ownerCode !== version.ownerCode)
-    throw new AppError('CATALOG_TEMPLATE_STALE', '来源快照或货主已变化，请重新生成模板', 409);
+    throw new AppError('CATALOG_TEMPLATE_STALE', '货主或原表内容已变化，请重新生成模板', 409);
   const rule = await ruleForVersion(db, version);
   if (!rule || rule.rule.sourceKeyDefSha256 !== template.sourceKeyDefSha256)
-    throw new AppError('CATALOG_TEMPLATE_STALE', '来源键定义已变化，请重新生成模板', 409);
+    throw new AppError('CATALOG_TEMPLATE_STALE', '识别商品所需的列信息已变化，请重新生成模板', 409);
   if (template.templateVersion !== P24_TEMPLATE_VERSION)
     throw new AppError('CATALOG_TEMPLATE_STALE', '模板版本不兼容，请重新生成模板', 409);
   const { states } = await loadGroupStates(db, version, rule.config);
@@ -610,7 +610,7 @@ export async function validateTemplate(
     ]);
     if (!templateRow) throw new AppError('CATALOG_TEMPLATE_STALE', '模板记录不存在，请重新生成模板', 409);
     const rule = await ruleForVersion(tx, version);
-    if (!rule) throw new AppError('CATALOG_TEMPLATE_STALE', '候选缺少导入规则，不能校验模板', 409);
+  if (!rule) throw new AppError('CATALOG_TEMPLATE_STALE', '候选缺少导入规则，不能检查模板', 409);
     const processed = await validateRows(tx, {
       version,
       templateRow,
@@ -694,17 +694,17 @@ export async function applyTemplate(
       'SELECT * FROM catalog_template_apply_runs WHERE run_id=? AND template_id=? AND version_id=?',
       [input.runId, templateId, versionId],
     );
-    if (!run) throw new AppError('NOT_FOUND', '校验记录不存在，请先校验预览', 404);
+  if (!run) throw new AppError('NOT_FOUND', '检查记录不存在，请先预览检查', 404);
     const runBase = Number(run.base_revision);
     if (input.expectedBaseRevision !== runBase || version.candidateRevision !== runBase)
       throw new AppError(
         'CATALOG_CANDIDATE_REVISION_CONFLICT',
-        '候选修订已变化，请重新校验预览后再应用（原映射保持不变）',
+    '候选修订已变化，请重新预览检查后再应用（原映射保持不变）',
         409,
         { currentRevision: version.candidateRevision, baseRevision: runBase, expectedBaseRevision: input.expectedBaseRevision },
       );
     if (run.result_revision !== null)
-      throw new AppError('CATALOG_CANDIDATE_REVISION_CONFLICT', '该次校验已应用，请重新校验预览', 409);
+  throw new AppError('CATALOG_CANDIDATE_REVISION_CONFLICT', '该次检查已应用，请重新预览检查', 409);
     const templateRow = await tx.get('SELECT * FROM catalog_templates WHERE template_id=? AND version_id=?', [
       templateId,
       versionId,
@@ -719,7 +719,7 @@ export async function applyTemplate(
       template.ownerCode !== version.ownerCode ||
       template.templateVersion !== P24_TEMPLATE_VERSION
     )
-      throw new AppError('CATALOG_TEMPLATE_STALE', '模板硬上下文已变化，请重新生成模板并校验', 409);
+      throw new AppError('CATALOG_TEMPLATE_STALE', '这份模板已不适用于当前目录，请重新生成模板并检查。', 409);
     const payload = (typeof run.result_json === 'string' ? JSON.parse(String(run.result_json)) : run.result_json) as ValidationRunPayload;
     const passed = payload.passed ?? [];
     if (!passed.length) throw new AppError('CATALOG_TEMPLATE_CONFLICT', '没有可应用的通过项', 422);
@@ -728,7 +728,7 @@ export async function applyTemplate(
     for (const item of passed) {
       const product = productById.get(item.productId);
       if (!product || product.deleted || !product.active || product.ownerCode !== version.ownerCode)
-        throw new AppError('CATALOG_MAPPING_TARGET_INVALID', '通过项的目标商品已失效或不属于当前货主，请重新校验预览', 422, {
+        throw new AppError('CATALOG_MAPPING_TARGET_INVALID', '先前检查通过的商品中，有的已不可用或不属于当前货主。请核对对应商品，再重新预览。', 422, {
           sourceKeySha256: item.sourceKeySha256,
           productId: item.productId,
         });
@@ -808,7 +808,7 @@ export async function templateRunErrors(
     input.runId,
     input.versionId,
   ]);
-  if (!run) throw new AppError('NOT_FOUND', '校验记录不存在', 404);
+  if (!run) throw new AppError('NOT_FOUND', '检查记录不存在', 404);
   const payload = (typeof run.result_json === 'string' ? JSON.parse(String(run.result_json)) : run.result_json) as ValidationRunPayload;
   const validation = payload.validation;
   if (input.format === 'json') {

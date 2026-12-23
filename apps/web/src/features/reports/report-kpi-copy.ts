@@ -29,8 +29,8 @@ export const reportKpiCopy = {
   closingFormula: '期末 = 所选期间结束时的账面库存合计；未知余额不填零。来源：同数据截至时点的库存流水。',
   differenceFormula: '对账差额 = 期末 −（期初 + 入库 − 出库 + 调整 + 其他库存变动）。来源：同响应全范围对账。',
   journalMovementCount: '本期变动笔数',
-  journalMovementCountDetail: '含撤销、更正与盘点回写',
-  journalMovementCountFormula: '本期变动笔数 = 时间范围内全部库存流水行数（含撤销/更正/盘点回写）。来源：同一时点的库存流水。',
+  journalMovementCountDetail: '含撤销、更正与盘点结果计入库存',
+  journalMovementCountFormula: '本期变动笔数 = 时间范围内全部库存流水行数（含撤销/更正/盘点结果计入库存）。来源：同一时点的库存流水。',
   journalInbound: '本期入库',
   journalOutbound: '本期出库',
   journalClosing: '期末结存',
@@ -55,7 +55,7 @@ export const reportKpiCopy = {
   turnoverDaysFormula:
     '周转天数 = 总日终库存累计值 ÷ 总净出库；无出库不填 0 天，证据不足显示「—」。来源：同响应全范围合计。',
   turnoverAverageFormula:
-    '平均库存 = 总日终库存累计值 ÷ 完整日数；调整与盘点回写计入日终余额，未知余额不补 0。来源：同响应图表合计。',
+    '平均库存 = 总日终库存累计值 ÷ 完整日数；调整与盘点结果计入日终余额，未知余额不补 0。来源：同响应图表合计。',
   varianceDifferencePackages: '差异包数',
   varianceDifferenceGrams: '差异吨数',
   varianceDifferenceLines: '有差异行',

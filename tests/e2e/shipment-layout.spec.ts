@@ -68,11 +68,13 @@ test('AF-054 商品列保持宽度与省略提示，窄屏仅表内横向滚动'
     console.log('AF054_DIFF_BOUNDS', JSON.stringify({ width, ...differenceFits }));
     expect(differenceFits.fits).toBe(true);
     expect(differenceFits.twoLines).toBe(true);
+    await page.getByRole('heading').first().hover();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
     for (const [index, content] of [name, extras].entries()) {
       const text = products.first().locator('.ellipsis').nth(index);
       await expect(text).toHaveCSS('white-space', 'nowrap');
       await text.hover();
-      await expect(page.getByRole('tooltip')).toHaveText(content);
+      await expect(page.getByRole('tooltip', { name: content, exact: true })).toHaveText(content);
       await page.getByRole('heading').first().hover();
       await expect(page.getByRole('tooltip')).toHaveCount(0);
     }

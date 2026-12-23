@@ -39,7 +39,7 @@ test('B5d-2 turnover restates outbound numerator while retaining posted inventor
     assert.equal(restated.totals.netOutboundGrams, 302500);
     assert.equal(restated.totals.dailyClosingGramsSum, posted.totals.dailyClosingGramsSum);
     assert.equal(restated.items[0]!.averageInventory, posted.items[0]!.averageInventory);
-    assert.match(restated.items[0]!.formula, /M 保持入账库存序列/);
+  assert.match(restated.items[0]!.formula, /净出库按更正后的业务日期统计，平均库存按入账记录统计/);
   } finally {
     await f.dispose();
   }

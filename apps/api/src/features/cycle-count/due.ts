@@ -9,7 +9,7 @@ import { AppError } from '../../shared/errors.ts';
  */
 export async function cycleCountDue(db: Database) {
   if (!(await p3_0eReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '数据库未应用 P3-0e 迁移（049），该功能暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统还需完成升级后才能使用循环盘点功能，请联系管理员处理。', 409);
   const rows = await db.all(
     `SELECT w.code AS warehouse_code,w.name AS warehouse_name,
       c.cycle_type,c.business_date,c.next_due_on

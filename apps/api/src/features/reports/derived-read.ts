@@ -135,8 +135,8 @@ function reportMeta(
     incomplete: period.incomplete,
     formula:
       kind === 'report-turnover'
-        ? 'R = O / M；T = D × M / O；M = ΣQ(d) / D'
-        : '吨数 FIFO；0–30 / 31–90 / 91–180 / 181–365 / >365；不能归龄的余额独立列示',
+      ? '周转率 = 有效出库量 ÷ 平均库存；周转天数 = 统计天数 ÷ 周转率；平均库存 = 每日库存之和 ÷ 统计天数'
+      : '按吨数先进先出；库龄分为 0–30 天、31–90 天、91–180 天、181–365 天、365 天以上；不能确定库龄的余额单独列示',
     adjustmentCount: counts.adjustmentCount,
     stocktakeCount: counts.stocktakeCount,
   });

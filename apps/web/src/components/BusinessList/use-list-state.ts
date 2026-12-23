@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from '@umijs/max';
-import { WEB_LIST_DEFAULT_PAGE_SIZE } from '@wms/contracts';
 import type { ListParams } from '../../features/web-lists/keys';
 import { useSession } from '../../features/auth/use-session';
+import {
+  clearedListParams,
+  listRequestParams,
+  validPageSize,
+  type ListRequestParams,
+} from './list-state-model';
 import { resolveEntry, type ListEntry } from './view-entry';
 import { clearDefaultViewName, type ListView } from './view-store';
+
+export { clearedListParams, listRequestParams, validPageSize, type ListRequestParams };
 
 export interface ListStateOptions {
   /** 页面 kind，与保存视图的 config.name 一致；传入后启用 P10 默认视图。 */
@@ -58,24 +65,17 @@ export function useListState(
 
   const defaultActive = resolved.mode === 'default' && !exited && Boolean(resolved.view);
   const viewParams = defaultActive ? resolved.view!.params : {};
-  const params: ListParams & { page: string; pageSize: string; sortBy: string; direction: string } = {
-    page: '1',
-    pageSize: String(WEB_LIST_DEFAULT_PAGE_SIZE),
-    sortBy: defaultSort,
-    direction: defaultSort === 'warehouseCode' ? 'asc' : 'desc',
-    ...defaults,
-    ...viewParams,
-    ...(defaultActive ? {} : Object.fromEntries(search)),
-    ...(defaultActive ? correction : {}),
-    ...fixed,
-  };
-  if (defaultActive && paged) {
-    params.page = search.get('page') ?? '1';
-    if (search.get('pageSize')) params.pageSize = search.get('pageSize')!;
-  }
-  // 失效条件修正后为空值：整键去掉，避免把空条件透传给接口。
-  for (const key of Object.keys(correction)) if (!(key in fixed) && params[key] === '') delete params[key];
-  for (const key of omitted) delete params[key];
+  const params = listRequestParams({
+    defaultSort,
+    defaults,
+    fixed,
+    omitted,
+    viewParams,
+    correction,
+    search,
+    defaultActive,
+    paged,
+  });
 
   function write(next: ListParams) {
     setSearch(new URLSearchParams(Object.entries(next).filter(([key, value]) => key === 'status' || value !== '')));
@@ -98,12 +98,13 @@ export function useListState(
   }
   function searchFor(filters: ListParams) {
     setInteraction({ key: entryKey, exited: exited || defaultActive, paged: false });
+    const pageSize = validPageSize(filters.pageSize ?? params.pageSize, validPageSize(defaults.pageSize));
     setSearch(
       new URLSearchParams({
         ...filters,
         ...fixed,
         page: '1',
-        pageSize: filters.pageSize ?? params.pageSize,
+        pageSize,
         ...(filters.sortBy || filters.direction || search.has('sortBy') || search.has('direction')
           ? { sortBy: filters.sortBy ?? params.sortBy, direction: filters.direction ?? params.direction }
           : {}),
@@ -112,7 +113,7 @@ export function useListState(
   }
   function reset() {
     setInteraction({ key: entryKey, exited: exited || defaultActive, paged: false });
-    setSearch(new URLSearchParams({ ...defaults, ...fixed }));
+    setSearch(new URLSearchParams(clearedListParams({ params, defaults, fixed })));
   }
   return {
     params,
@@ -126,7 +127,7 @@ export function useListState(
     change,
     searchFor,
     reset,
-    /** 顶部条「查看全部」/菜单「全部」：清业务筛选、保留列设置、回第 1 页、退出默认态。 */
+    /** 顶部条「查看全部」/菜单「全部」：清业务筛选、保留列设置、回第 1 页、保留有效页大小、退出默认态。 */
     viewAll: reset,
     /** 去掉默认视图里已失效的引用条件（保持默认态，不改写用户视图）。 */
     ignoreConditions: (patch: ListParams) => {

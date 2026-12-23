@@ -27,7 +27,7 @@ function requestedBuckets(
   requested: CorrectionInput['lines'][number],
 ): NonNullable<CorrectionInput['lines'][number]['buckets']> | undefined {
   if (requested.buckets && requested.bucketGroups)
-    throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重桶明细', 422);
+    throw new AppError('BUCKET_KEY_INVALID', '同一明细行只能提交一种件重明细，请勿重复填写。', 422);
   if (requested.buckets) return requested.buckets;
   if (!requested.bucketGroups) return undefined;
   try {
@@ -78,7 +78,11 @@ function resolve(basis: ShipmentBasis[], requested: CorrectionInput['lines'][num
       ? candidates[0]
       : undefined;
   if ((requested.shipmentLineId || basis.length) && !selected)
-    throw new AppError('SHIPMENT_LINE_INVALID', '所选发货明细不属于本单的对应商品行', 422);
+    throw new AppError(
+      'SHIPMENT_LINE_INVALID',
+      '这条发货记录与所选商品不符。请核对发货趟次和商品，再提交更正。',
+      422,
+    );
   return selected;
 }
 
@@ -90,9 +94,11 @@ function bucketLine(
   state: ShipmentBucketState | undefined,
 ): PreparedCorrectionLine {
   if (!shipment) throw new AppError('SHIPMENT_LINE_REQUIRED', '请选择要更正的发货明细', 422);
-  if (!state) throw new AppError('ORIGINAL_EVIDENCE_MISSING', '找不到原发货桶明细，不能更正', 409);
+  if (!state)
+    throw new AppError('ORIGINAL_EVIDENCE_MISSING', '缺少原发货的件重明细，暂不能更正。请联系管理员核对原发货记录。', 409);
   const requestedList = requestedBuckets(requested);
-  if (!requestedList) throw new AppError('BUCKET_REQUIRED', '按件重行更正必须按原桶键填写件数', 422);
+  if (!requestedList)
+    throw new AppError('BUCKET_REQUIRED', '请按原单列出的每种单件重量，填写更正后的件数。', 422);
   const originals = new Map(
     state.original.map((bucket) => [keyOf(bucket.batchId, bucket.grade, bucket.pieceWeightGrams), bucket]),
   );
@@ -103,8 +109,13 @@ function bucketLine(
   for (const bucket of requestedList) {
     const key = keyOf(bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams);
     if (!originals.has(key))
-      throw new AppError('CORRECTION_BUCKET_INVALID', '更正只能调整原发货已有的件重桶，不能换桶或新增桶', 422);
-    if (afterByKey.has(key)) throw new AppError('CORRECTION_BUCKET_INVALID', '同一桶键不能重复填写', 422);
+      throw new AppError(
+        'CORRECTION_BUCKET_INVALID',
+        '只能调整原发货记录中的件数。请按原批号、等级和单件重量逐项核对。',
+        422,
+      );
+    if (afterByKey.has(key))
+      throw new AppError('CORRECTION_BUCKET_INVALID', '同一批号、等级和单件重量不能重复填写。', 422);
     afterByKey.set(key, bucket.pieces);
   }
   let beforePackages = 0,
@@ -132,7 +143,7 @@ function bucketLine(
   const before = quantity(beforePackages, beforeWeightGrams);
   const after = quantity(afterPackages, afterWeightGrams);
   if (requested.packages !== after.packages || requested.weightGrams !== after.weightGrams)
-    throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后件数/折吨与所选桶件数不一致', 422);
+    throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后的件数或重量与件重明细不一致。请逐项核对单件重量和件数。', 422);
   return {
     originalLineId: original.originalLineId,
     shipmentLineId: shipment.shipmentLineId,
@@ -151,9 +162,11 @@ function inboundBucketLine(
   original: CorrectionSummary['lines'][number],
   state: InboundBucketState | undefined,
 ): PreparedCorrectionLine {
-  if (!state) throw new AppError('ORIGINAL_EVIDENCE_MISSING', '找不到原入库件重桶明细，不能更正', 409);
+  if (!state)
+    throw new AppError('ORIGINAL_EVIDENCE_MISSING', '找不到原入库单的件重明细，暂时不能更正。请联系管理员核对入库记录。', 409);
   const requestedList = requestedBuckets(requested);
-  if (!requestedList) throw new AppError('BUCKET_REQUIRED', '按件重行更正必须按原桶键填写件数', 422);
+  if (!requestedList)
+    throw new AppError('BUCKET_REQUIRED', '请按原单列出的每种单件重量，填写更正后的件数。', 422);
   const originals = new Map(
     state.original.map((bucket) => [keyOf(bucket.batchId, bucket.grade, bucket.pieceWeightGrams), bucket]),
   );
@@ -164,8 +177,13 @@ function inboundBucketLine(
   for (const bucket of requestedList) {
     const key = keyOf(bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams);
     if (!originals.has(key))
-      throw new AppError('CORRECTION_BUCKET_INVALID', '更正只能调整原入库已有的件重桶；换具体件重/换桶请撤销重录', 422);
-    if (afterByKey.has(key)) throw new AppError('CORRECTION_BUCKET_INVALID', '同一桶键不能重复填写', 422);
+      throw new AppError(
+        'CORRECTION_BUCKET_INVALID',
+        '只能按原单列出的单件重量更正件数。如重量录错，请先核对原单能否撤销重录。',
+        422,
+      );
+    if (afterByKey.has(key))
+      throw new AppError('CORRECTION_BUCKET_INVALID', '同一批号、等级和单件重量不能重复填写。', 422);
     afterByKey.set(key, bucket.pieces);
   }
   let beforePackages = 0,
@@ -193,7 +211,7 @@ function inboundBucketLine(
   const before = quantity(beforePackages, beforeWeightGrams);
   const after = quantity(afterPackages, afterWeightGrams);
   if (requested.packages !== after.packages || requested.weightGrams !== after.weightGrams)
-    throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后件数/折吨与所选桶件数不一致', 422);
+    throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后的件数或重量与件重明细不一致。请逐项核对单件重量和件数。', 422);
   return {
     originalLineId: original.originalLineId,
     shipmentLineId: null,
@@ -233,10 +251,11 @@ export async function correctionLines(
           // 入库无发货批次归属：沿用原行归属校验与逐件重量/桶键校验（不参与“未发货 no-op”分支）。
           if ((original.measureMode ?? 'package_tonne') === 'piece_weight') {
             if (!layersReady)
-              throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶更正需要 045 结构，当前库未就绪', 409);
+              throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重更正暂不可用，请联系系统维护人员。', 409);
             return inboundBucketLine(requested, original, inboundStates.get(original.originalLineId));
           }
-          if (hasRequestedBuckets(requested)) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+          if (hasRequestedBuckets(requested))
+            throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请直接填写更正后的包数和总吨数。', 422);
           const before = original.effective;
           const after = { packages: requested.packages, weightGrams: requested.weightGrams };
           if (
@@ -260,7 +279,11 @@ export async function correctionLines(
           // 尚未发货的行：只有请求与当前有效值完全一致（且未声明归属/无实质桶变化）才可作为 no-op 跳过；
           // 任何改数量、改桶、错挂发货明细、非法桶键/重量/合计仍按对应错误拒绝（零写入）。
           if (requested.shipmentLineId)
-            throw new AppError('SHIPMENT_LINE_INVALID', '所选发货明细不属于本单的对应商品行', 422);
+            throw new AppError(
+              'SHIPMENT_LINE_INVALID',
+              '这条发货记录与所选商品不符。请核对发货趟次和商品，再提交更正。',
+              422,
+            );
           // R1-F08 修正（t37）：pre-016 legacy 确认行没有 outbound_shipments/shipment_lines 记录，
           // 但已通过 legacy 确认流水真实入账（读模型 original = 实际已发 > 0）。这类行按既有 legacy 校正路径
           // （shipmentLineId=null，前后值以当前有效实发为基准）处理，不属于“尚未发货行”。
@@ -275,13 +298,14 @@ export async function correctionLines(
               if (!bucketCorrectionReady)
                 throw new AppError(
                   'BUCKET_LAYER_UNSUPPORTED',
-                  '件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+                  '暂时不能更正按件重登记的货物。按包数和吨数登记的货物仍可更正。',
                   409,
                 );
               return bucketLine(requested, original, undefined, undefined);
             }
             // t39/R38-M1：与入库/现代/未发货包吨分支一致，buckets 与 bucketGroups 任一形式（含空/并存）都拒绝。
-            if (hasRequestedBuckets(requested)) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+            if (hasRequestedBuckets(requested))
+              throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请直接填写更正后的包数和总吨数。', 422);
             const legacyBefore = original.effective;
             const legacyAfter = { packages: requested.packages, weightGrams: requested.weightGrams };
             if (
@@ -310,7 +334,7 @@ export async function correctionLines(
           if (!bucketCorrectionReady)
             throw new AppError(
               'BUCKET_LAYER_UNSUPPORTED',
-              '件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+              '暂时不能更正按件重登记的货物。按包数和吨数登记的货物仍可更正。',
               409,
             );
           return bucketLine(
@@ -320,7 +344,8 @@ export async function correctionLines(
             shipment ? bucketStates.get(shipment.shipmentLineId) : undefined,
           );
         }
-        if (hasRequestedBuckets(requested)) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+        if (hasRequestedBuckets(requested))
+          throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请直接填写更正后的包数和总吨数。', 422);
         const before = shipment ? effectiveShipment(shipment, context.summary.records).effective : original.effective;
         const after = { packages: requested.packages, weightGrams: requested.weightGrams };
         if (
@@ -373,14 +398,15 @@ function validateUnshippedOutboundLine(
       const key = keyOf(bucket.batchId ?? null, bucket.grade ?? null, bucket.pieceWeightGrams);
       if (!Number.isInteger(bucket.pieces) || bucket.pieces < 0)
         throw new AppError('CORRECTION_QUANTITY_INVALID', '更正后件数必须是非负整数', 422);
-      if (seen.has(key)) throw new AppError('CORRECTION_BUCKET_INVALID', '同一桶键不能重复填写', 422);
+      if (seen.has(key))
+        throw new AppError('CORRECTION_BUCKET_INVALID', '同一批号、等级和单件重量不能重复填写。', 422);
       if (originals.size && !originals.has(key)) throw unavailable();
       seen.add(key);
       sumPackages += bucket.pieces;
       sumWeightGrams += bucket.pieces * bucket.pieceWeightGrams;
     }
     if (requested.packages !== sumPackages || requested.weightGrams !== sumWeightGrams)
-      throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后件数/折吨与所选桶件数不一致', 422);
+      throw new AppError('BUCKET_QUANTITY_MISMATCH', '更正后的件数或重量与件重明细不一致。请逐项核对单件重量和件数。', 422);
     const unchanged =
       originals.size > 0 &&
       requested.packages === effective.packages &&
@@ -402,7 +428,8 @@ function validateUnshippedOutboundLine(
       return;
     throw unavailable();
   }
-  if (hasRequestedBuckets(requested)) throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受件重桶更正', 422);
+  if (hasRequestedBuckets(requested))
+    throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请直接填写更正后的包数和总吨数。', 422);
   if (requested.packages === original.effective.packages && requested.weightGrams === original.effective.weightGrams)
     return;
   throw unavailable();

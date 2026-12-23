@@ -6,6 +6,7 @@ import {
   stockJournalTypeSchema,
 } from '@wms/contracts';
 import type { ListParams } from '../web-lists/keys';
+import { reportQueryKeys } from '../../components/BusinessList/list-params';
 import { reportInteractionCopy as copy } from './interaction-copy';
 
 export type ReportPageKind =
@@ -27,48 +28,14 @@ export interface NormalizedReportState {
   notices: ReportNotice[];
 }
 
-const PAGE_KEYS = ['fromDay', 'toDay', 'basis', 'asOf', 'source', 'scope', 'owner', 'warehouse', 'product', 'warehouseCodes', 'productCode', 'page', 'pageSize', 'sortBy', 'direction'] as const;
-
+// R2 F14：报表查询白名单与保存视图/默认视图入口共用 BusinessList/list-params.ts 的同一套按 kind 定义。
 const ALLOWED: Record<ReportPageKind, ReadonlySet<string>> = {
-  'report-details': new Set([...PAGE_KEYS, 'movement', 'movements', 'types']),
-  'report-stock-summary': new Set([
-    ...PAGE_KEYS,
-    'groupBy',
-    'activity',
-    'trendMonths',
-  ]),
-  'report-aging': new Set([...PAGE_KEYS, 'cutoffDay', 'band', 'quick']),
-  'report-turnover': new Set([...PAGE_KEYS, 'category']),
-  'report-count-variance': new Set([
-    'fromDay',
-    'toDay',
-    'owner',
-    'warehouse',
-    'product',
-    'scope',
-    'direction',
-    'sortBy',
-    'sortDirection',
-    'page',
-    'pageSize',
-  ]),
-  'stock-journal': new Set([
-    'fromDay',
-    'toDay',
-    'owner',
-    'warehouse',
-    'product',
-    'warehouseCodes',
-    'productCode',
-    'layer',
-    'types',
-    'sourceNo',
-    'page',
-    'pageSize',
-    'sortBy',
-    'direction',
-    'asOf',
-  ]),
+  'report-details': new Set(reportQueryKeys('report-details')),
+  'report-stock-summary': new Set(reportQueryKeys('report-stock-summary')),
+  'report-aging': new Set(reportQueryKeys('report-aging')),
+  'report-turnover': new Set(reportQueryKeys('report-turnover')),
+  'report-count-variance': new Set(reportQueryKeys('report-count-variance')),
+  'stock-journal': new Set(reportQueryKeys('stock-journal')),
 };
 
 /** 参数 -> 业务中文：用于「已忽略本页不支持的条件」提示，禁止展示库值。 */

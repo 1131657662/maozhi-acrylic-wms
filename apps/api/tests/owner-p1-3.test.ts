@@ -164,7 +164,7 @@ test('库存调整货主口径：多货主未传 ownerCode 422、无库存行未
     // O1: 同一库存格有多个货主且未指定货主 → 422（业务校验），不是 409。
     const ambiguous = await adjust({ expected: { packages: 6, weightGrams: 1800000 } }).expect(422);
     assert.equal(ambiguous.body.code, 'STOCK_ADJUST_OWNER_AMBIGUOUS');
-    assert.match(ambiguous.body.message, /多个货主/);
+  assert.match(ambiguous.body.message, /这个仓库有多位货主存放了该商品/);
     assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM stock_aggregate'))?.n), 2);
 
     // O2: 该仓该商品没有任何库存行且未指定货主 → 422，禁止回退默认货主。

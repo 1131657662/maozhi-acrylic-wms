@@ -10,7 +10,7 @@ import { p24CatalogReady } from '../../db/schema-support.ts';
 export async function rebuildCandidate(db: Database, input: { versionId: number; key: string; actor: Actor }) {
   const version = await getVersion(db, input.versionId);
   if (version.isLegacy || !version.ownerCode)
-    throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已冻结，不能重建', 422);
+    throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已停止更新，不能重建', 422);
   const source = await db.get(
     'SELECT source_bytes,source_encoding,source_name,source_kind FROM catalog_versions WHERE version_id=?',
     [input.versionId],

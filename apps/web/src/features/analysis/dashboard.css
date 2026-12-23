@@ -250,6 +250,13 @@
     grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
   }
 }
+/* R2-W3 的统计方式标签变长后，1280 四列会把筛选按钮挤出页面；
+   与紧凑桌面双列布局一致，在窄桌面让四项筛选各占半行，保持整行可见且不缩字号。 */
+@media (max-width: 1366px) {
+  .an-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1199px) {
   .an-filters,
   .an-kpis {

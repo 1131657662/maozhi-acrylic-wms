@@ -212,7 +212,7 @@ export async function updateMasterItem(
       ]);
       if (!row) throw new AppError('NOT_FOUND', '资料不存在', 404);
       if (catalog === 'products' && row.source_kind === 'sku-spec')
-        throw new AppError('PRODUCT_CATALOG_ONLY', '条码目录规格不能作为库存商品维护', 422);
+        throw new AppError('PRODUCT_CATALOG_ONLY', '这是条码目录中的规格，不能在库存商品档案中修改。请到条码目录核对。', 422);
       const before = masterItem(row, catalog);
       if (catalog === 'owners' && input.active === false && Number(row.is_default) === 1)
         throw new AppError('DEFAULT_OWNER_REQUIRED', '默认货主不能停用', 422);
@@ -223,7 +223,7 @@ export async function updateMasterItem(
         if (input.ownerCode !== undefined && input.ownerCode !== String(row.owner_code))
           throw new AppError('PRODUCT_OWNER_IMMUTABLE', '商品所属货主不可修改', 422);
         if (input.id !== undefined && input.id !== String(row.id))
-          throw new AppError('PRODUCT_ID_IMMUTABLE', '商品 ID 不可修改', 422);
+          throw new AppError('PRODUCT_ID_IMMUTABLE', '商品身份信息不可修改', 422);
         const model = input.model === undefined ? (before.model ?? null) : input.model;
         // 规格必填只约束新增与显式修改；历史行（002 首次导入）没有规格时不因改名/停用被拦。
         if (!model && input.model !== undefined) throw new AppError('PRODUCT_MODEL_REQUIRED', '商品规格不能为空', 422);
@@ -270,10 +270,10 @@ function masterWriteError(error: unknown): never {
         throw new AppError('PRODUCT_SKU_EXISTS', '该货主下已存在相同品名与规格的商品', 422);
       if (detail.includes('product_external_code_uq'))
         throw new AppError('PRODUCT_EXTERNAL_CODE_EXISTS', '该货主下外部编码已被占用', 422);
-      throw new AppError('MASTER_CODE_EXISTS', '主数据编码已存在', 422);
+      throw new AppError('MASTER_CODE_EXISTS', '资料编码已存在', 422);
     }
     if (error.code === 'ER_CHECK_CONSTRAINT_VIOLATED')
-      throw new AppError('MASTER_FIELD_INVALID', '资料字段或库存预警范围不正确', 422);
+      throw new AppError('MASTER_FIELD_INVALID', '资料内容或库存预警范围不正确', 422);
   }
   throw error;
 }

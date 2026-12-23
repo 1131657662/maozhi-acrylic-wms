@@ -1,4 +1,5 @@
 import {
+  inventoryLayerLabel,
   reportSelections,
   stockJournalReportQuerySchema,
   stockJournalTypeLabels,
@@ -117,7 +118,7 @@ function rowOf(raw: Row): StockJournalReportRow {
         : piecesAfter * pieceWeight
       : (item.after?.weightGrams ?? null),
     reasons: string[] = [];
-  if (historical) reasons.push('历史来源快照，时间与余额按原系统记录');
+    if (historical) reasons.push('历史来源记录，时间与余额按原系统记录');
   if (beforePackages === null || afterPackages === null) reasons.push('缺少变动前后值，不推测');
   return {
     id: String(raw.id),
@@ -134,7 +135,7 @@ function rowOf(raw: Row): StockJournalReportRow {
     // P18：读模型层按商品编码从 master_products.model 回填，此处先占位。
     productModel: '',
     inventoryLayer: bucket ? 'bucket' : 'aggregate',
-    inventoryLayerLabel: bucket ? '件重桶层' : '聚合层',
+    inventoryLayerLabel: inventoryLayerLabel(bucket ? 'bucket' : 'aggregate'),
     sourceNo: raw.source_order_no == null ? '' : String(raw.source_order_no),
     documentId:
       raw.inbound_receipt_id == null && raw.order_id == null
@@ -208,7 +209,7 @@ function facetsOf(items: StockJournalReportRow[]) {
     })),
     layers: group(
       (row) => row.inventoryLayer,
-      (value) => (value === 'bucket' ? '件重桶层' : '聚合层'),
+      (value) => inventoryLayerLabel(value),
     ),
     types: group(
       (row) => row.type,

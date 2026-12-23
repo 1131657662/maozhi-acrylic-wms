@@ -193,16 +193,16 @@ const settingsFixture = {
   lastCheck: {
     checkedAt: NOW,
     checks: [
-      { category: 'jimu', label: 'WMS → 积木报表', status: 'ok', message: '服务端连接正常（合成）', checkedAt: NOW },
-      { category: 'reader', label: '积木 → 只读数据源', status: 'ok', message: '只读账号已配置（合成）', checkedAt: NOW },
+      { category: 'jimu', label: '系统 → 打印报表服务', status: 'ok', message: '服务端连接正常（合成）', checkedAt: NOW },
+      { category: 'reader', label: '打印报表服务 → 报表数据读取账号', status: 'ok', message: '只读账号已配置（合成）', checkedAt: NOW },
       {
         category: 'workbench',
-        label: '管理员浏览器 → 工作台',
+        label: '管理员浏览器 → 打印报表工作台',
         status: 'ok',
         message: '工作台地址已配置（合成）',
         checkedAt: NOW,
       },
-      { category: 'catalog', label: '中文字段目录', status: 'ok', message: '中文数据目录可用（合成）', checkedAt: NOW },
+      { category: 'catalog', label: '中文数据目录', status: 'ok', message: '中文数据目录可用（合成）', checkedAt: NOW },
     ],
   },
   updatedAt: NOW,
@@ -525,9 +525,9 @@ test.describe('B9 打印 Web', () => {
     await expect(page.getByRole('tab', { name: '打印别名', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: '打印记录', exact: true })).toBeVisible();
     await expect(page.getByTestId('print-connection-bar')).toBeVisible();
-    await expect(page.getByTestId('print-connection-bar')).toContainText('内部导出地址：已配置');
-    await expect(page.getByTestId('print-connection-bar')).toContainText('只读数据源账号：未配置');
-    await expect(page.getByText('积木访问凭据：已配置')).toBeVisible();
+  await expect(page.getByTestId('print-connection-bar')).toContainText('打印服务地址：已配置');
+  await expect(page.getByTestId('print-connection-bar')).toContainText('报表数据读取账号：未配置');
+  await expect(page.getByText('打印服务访问凭据：已配置')).toBeVisible();
     await expect(page.getByTestId('print-templates-table')).toContainText('入库单（A4）');
     await expect(page.getByTestId('print-templates-table')).toContainText('货主专用');
 
@@ -538,9 +538,9 @@ test.describe('B9 打印 Web', () => {
     await expect(settingsDrawer.getByLabel('工作台地址')).toHaveValue('https://jimu.example.test');
     await expect(settingsDrawer.getByLabel('超时（秒）')).toBeVisible();
     await expect(settingsDrawer.getByLabel('默认份数')).toBeVisible();
-    await expect(settingsDrawer.getByText('部署侧配置状态')).toBeVisible();
-    await expect(settingsDrawer.getByText('内部导出地址：已配置')).toBeVisible();
-    await expect(settingsDrawer.getByText('只读数据源账号：未配置')).toBeVisible();
+    await expect(settingsDrawer.getByText('系统维护配置状态')).toBeVisible();
+  await expect(settingsDrawer.getByText('打印服务地址：已配置')).toBeVisible();
+  await expect(settingsDrawer.getByText('报表数据读取账号：未配置')).toBeVisible();
     await expect(settingsDrawer.locator('input[type="password"]')).toHaveCount(0);
     await page.screenshot({ path: '.local/evidence/b9-visual/print-settings-1440.png', animations: 'disabled' });
     await settingsDrawer.getByRole('button', { name: /^关\s*闭$/ }).last().click();
@@ -567,7 +567,7 @@ test.describe('B9 打印 Web', () => {
     await templateDrawer.getByLabel('打印按钮名称').fill('入库单（A4）');
     await templateDrawer.getByLabel('用途与入口').click();
     await page.locator('.ant-select-item-option').filter({ hasText: '入库记录 · 打印' }).click();
-    await templateDrawer.getByLabel('报表 ID').fill('1234567890123456789');
+  await templateDrawer.getByLabel('报表编号').fill('1234567890123456789');
     await templateDrawer.getByRole('button', { name: '检查并预览' }).click();
     await expect(templateDrawer.getByTestId('print-template-checks')).toContainText('检查通过');
     await page.screenshot({ path: '.local/evidence/b9-visual/print-template-checks-1440.png', animations: 'disabled' });

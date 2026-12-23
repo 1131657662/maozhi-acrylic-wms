@@ -2,7 +2,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { cloneElement, isValidElement, StrictMode } from 'react';
 import { App as AntApp, ConfigProvider, Result, Button } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import { QueryClient, QueryCache, MutationCache, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { RunTimeLayoutConfig } from '@umijs/max';
@@ -14,6 +13,7 @@ import './styles.css';
 import { StocktakeMenuLabel } from './features/stocktake/menu-badge';
 import {
   POPUP_TITLE_SUFFIX,
+  SidebarFooterControls,
   SidebarMenuHost,
   sidebarMenuDataRender,
   withSidebarItemIcon,
@@ -21,8 +21,6 @@ import {
 import { RouteBreadcrumbs } from './components/app-header/breadcrumbs';
 import { HeaderMessageLink } from './components/app-header';
 import { EnvironmentChip } from './features/shell/environment-chip';
-import { shellCopy } from './features/shell/copy';
-import { SidebarScrollHint } from './features/shell/sidebar-scroll-hint';
 import { AppContent } from './components/app-shell';
 import { DesignTokenVariables } from './components/app-shell/design-token-variables';
 import { ErrorNotifications } from './components/ErrorNotifications';
@@ -162,19 +160,7 @@ export const layout: RunTimeLayoutConfig = () => ({
   collapsedButtonRender: false,
   // The footer keeps the collapse control plus a lightweight scroll hint (P22). The environment
   // moved to the topbar (WEB_SHELL_REVIEW §5.6/§6.1).
-  menuFooterRender: (props) => (
-    <div className="sidebar-footer-row">
-      <button
-        type="button"
-        className="sidebar-collapse-control"
-        aria-label={props?.collapsed ? shellCopy.expand : shellCopy.collapse}
-        onClick={() => props?.onCollapse?.(!props?.collapsed)}
-      >
-        {props?.collapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />}
-        {!props?.collapsed && <span>{shellCopy.collapse}</span>}
-      </button>
-      <SidebarScrollHint collapsed={props?.collapsed} />
-    </div>
-  ),
+  // R2-W1A-narrow：只把用户显式点击写入偏好；≤1280 自动折叠不写偏好（见 sidebar-menu/collapse-preference）。
+  menuFooterRender: (props) => <SidebarFooterControls collapsed={props?.collapsed} onCollapse={props?.onCollapse} />,
   footerRender: () => <div className="pro-footer">茂智云仓 · 腈纶仓储管理系统 · Maozhi Acrylic Fiber WMS</div>,
 });

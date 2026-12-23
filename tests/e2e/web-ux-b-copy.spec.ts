@@ -32,12 +32,9 @@ for (const [name, path, ready] of [
         .filter({ hasText: ready! }),
     ).toBeVisible();
     await expect(page.locator('.ant-skeleton')).toHaveCount(0);
-    const forbidden =
-      name === 'report'
-        ? /快照|主数据|幂等|事务|回滚|落库|校验|枚举|字段|接口|参数|占位|待接入|硬编码/
-        : /口径|快照|主数据|幂等|事务|回滚|落库|校验|枚举|字段|接口|参数|占位|待接入|硬编码/;
+    const forbidden = /口径|快照|主数据|幂等|事务|回滚|落库|校验|枚举|字段|接口|参数|占位|待接入|硬编码/;
     const text = await page.locator('body').innerText();
-    // 只剔除已批准业务短语（字段配置/自定义字段/待接入积木报表）；裸「字段」仍命中禁用词。
+    // 只剔除已批准业务短语（字段配置/自定义字段/数据与字段说明）；裸「字段」与「待接入」仍命中禁用词。
     const scoped = withoutApprovedPhrases(text);
     expect(scoped).not.toMatch(forbidden);
     // 防回退：剔除逻辑不能把裸开发词一起放过。
@@ -45,7 +42,7 @@ for (const [name, path, ready] of [
     expect(withoutApprovedPhrases('待接入积木报表 / 待接入')).toMatch(/待接入/);
     if (name === 'report')
       await expect(
-        page.getByText('按入账日追溯有效收发、更正与撤销。方向只筛选明细，下方对账保留全部库存变动。', {
+        page.getByText('按入账日期查看收发货、更正和撤销记录。选择入库或出库只筛选明细，下方对账仍包含全部库存变动。', {
           exact: true,
         }),
       ).toBeVisible();

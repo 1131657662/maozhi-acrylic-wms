@@ -26,7 +26,7 @@ interface CloseCommand extends DocumentTarget {
 async function documentOwner(db: Database, command: CloseCommand): Promise<string> {
   const row = await db.get(`SELECT owner_code FROM ${documentTables[command.kind].table} WHERE id=?`, [command.id]);
   // 033 closed the nullable-owner transition: never borrow the default owner for a live document.
-  ensure(row?.owner_code, 'OWNER_MISSING', '单据缺少货主，无法继续；请先核对迁移结果');
+  ensure(row?.owner_code, 'OWNER_MISSING', '单据缺少货主，无法继续；请先核对单据的货主信息并联系管理员。');
   return String(row.owner_code);
 }
 async function compensate(

@@ -1,5 +1,22 @@
 # Web 端交互与页面规范（WEB_UX_SPEC）
 
+## R2 生效补充（2026-12-22；F13–F15、F19、F23、F20–F22、F28–F30、R05、U-10）
+
+> 本节由 R2-W0 写入（docs-only）；与下文旧条款冲突处以本节及 `DECISION_LOG` R2-01…R2-13、`DESKTOP_LAYOUT_SPEC.md`、`R2_COPY_GOVERNANCE.md` 为准；旧文保留为历史。R2 基线 `master 6c74d988`；本节不表示已实现/已验收。
+
+- **F13 来源条件保留**：从工作台“已扫码超时/待确认入库”等待办进入入库/出库列表时，URL/状态初始化必须保留来源筛选（出库 `stale=true`、入库 `history=live`）及既有来源范围提示；追加单号等搜索、切换范围以外的普通条件不得覆盖来源条件；只有移除来源标签或重置才清除。验收以同前缀“超时/未超时”或“待确认/已确认”单据对照列表、URL 与导出；工具栏重建查询不得只回填 `quickStatus` 而丢来源字段。
+- **F14 默认视图参数完整**：10 个接入列表（入库、出库、操作记录、库存查询 + 6 张报表）的保存与恢复共用页面接受的参数定义（白名单），补齐 `activity/trendMonths/sortDirection/quick/category/warehouseCodes/stale` 等当前缺失项（按 kind 实际含义）；保存→设为默认→重进（URL 无业务筛选）→核对首次列表请求必须带齐视图条件；旧保存/默认视图保持兼容（曾因缺键失效的视图在补齐后应可恢复；未知/非法键仍按 P10 失效兜底）；URL 显式筛选优先于默认视图；自定义筛选与排序/列/单位一致。
+- **F15 查看全部保留页大小**：顶部默认视图条 `×`/「查看全部」、菜单「全部」、重置按钮统一清业务筛选、退出默认态、回第 1 页，**保留当前有效 `pageSize`**（如 100 不得回退 50）；保留列设置/列宽/列固定/单位等非筛选偏好；报表固定查询快照（`viewToken`）不被误改；`LIST_DEFAULT_VIEW_SPEC` §8 A6 同步按本口径验收。
+- **F19 全站列表无位移**：入库、出库、库存查询、操作记录、6 张报表等所有复用列表首次勾选、取消勾选、切换批量操作/批量栏时，表格首行 y 坐标不变（0→1→0）；选择提示/批量栏在公共表格层预留固定高度或复用结果栏，不得以隐藏必要提示/牺牲状态播报/键盘焦点换取不位移；保留 `role=status` 播报、键盘可达、清空选择、跨页保留（按 R1 F12 隔离）；1440/1280 兼容 + 1920×945/其他实测主场景；旧 `AF-P22-6` 等偏差由 R2 取代（历史保留并注明）。
+- **F23 关键信息可读**：1280/1440 及主场景下入库总重量/已发量、出库关键数量、库存/库龄/周转/盘点差异关键数字与原因、操作记录结果/操作时间等完整可读；表内横向滚动允许，但关键数量/重量/状态/结果/操作不得被左右固定列遮挡一半；不降字号、不隐藏必要列/信息；长值、默认列、用户列设置、键盘与固定列组合均核对；全站同类排查；`DESKTOP_LAYOUT_SPEC` LAYOUT-01…07 同时生效。
+- **F20 恢复报告**：恢复核验按仓库+货主+商品+删除标志逐格比较（不再只按仓库/商品/删除标志），实桶件数/重量单独列示；旧基线 v1/v2 不能确认货主的项目标“未核验”，保留整表指纹兜底；基线契约升级 v3 为纯 JSON 契约、**无数据库迁移**；不执行真实恢复、不改恢复写链/权限/当前库不切换语义；页面标签用货主名称，不展示货主 `S+4` 编码。
+- **F21 月单批量结果**：批量生成月单返回 1 家失败/跳过也必须显示逐户结果与原因（0 家/1 家成功/1 家失败或跳过/混合），不得把单条结果当成功可跳转单据；成功项才可查看月单；后端现有逐货主 result/reason 已具备，不扩不必要接口。
+- **F22 批量撤销反馈**：原因先做 `trim` 非空前端拦截（纯空格不可提交），日期仍按可修改规则；服务端稳定码明确拒绝后允许修改原因/日期再次提交（不锁死），结果未知时保留原键/正文与输入、引导核实，不承诺未保存/不会重复；覆盖空格、有效值、响应丢失、无权限、未知结果；与 `UX_STANDARDS` R1 错误三分一致。
+- **R05 命中行导出一致**：商品反查后导出选“命中行”的导出方式/请求 schema 必须与**当前有效筛选**一致；清除后台商品筛选、清空已选商品或切格式后不得残留命中行模式（不可用则回落全部筛选或禁用并说明），避免提交旧 `matched_lines` 被服务端 422；先复现再判定，不成立保留证据/风险说明。
+- **F28/F29/F30 文案**：全站业务用语、出库确认与扫码边界、模板/报表/恢复/迁移号技术信息按 `R2_COPY_GOVERNANCE.md` 与 `UX_STANDARDS` R2 生效补充执行；错误三分与稳定码沿用 R1；R2 新增/修改文案立即符合腈纶仓储业务中文，不新增豁免。
+- **U-10/布局**：`DESKTOP_LAYOUT_SPEC.md` 生效；`BusinessList/table.tsx:321` 固定 `scroll.y=480` 不再作为长期上限；动态可用高度/取整完整行/短列表不假填/全站任务化边界/禁则/证据见该规范。R2 写域：W1A 独占 `BusinessList/table.tsx`+`style.css`，W1B 负责列表状态/视图/工具栏与 `web-exports/panel.tsx`，W2 负责 `batch-actions.tsx` 等；同一文件不得并行改写。
+- **验证基准**：R2 子批 L1 用 `--base=6c74d988`；子批禁完整 `npm run test`/`test:e2e`；最终 L3、merge/push/预览/迁移/发布另需用户批准，不继承 R1 FL/性能例外。
+
 ## R1 生效补充（2026-12-20；F11/F12/F16/F17/F18/F25/F26/R01–R04 等）
 
 > 本节由 R1-W0 写入；与下文旧条款冲突处以本节及 `DECISION_LOG` R1-01…R1-20 为准；旧文保留。R1 不改桌面布局目标（U-10/V01–V03 属 R2），**R1 不得造成现有页面布局与操作体验回退**。
@@ -572,6 +589,14 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 40. **P10 计数与组级**：保持 **38 path / 14 hideInMenu / 侧栏 22 / 报表分析 7**，`routes.ts`/侧栏零 diff；**无 API/契约/迁移/权限/写链变化**（迁移 114/最新 057）；子批只做冒烟+定向验证、禁止完整 test/E2E；P10 为合并发布单元，组末在含 P6+P7+P8+P9+P10 累计代码 + closeout docs 的候选 SHA 上跑一次完整组级 L3；设计理念审计在组级 L3 前由非实现者完成；失败冻结/分类/隔离、修复新 SHA 完整重做；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
 41. **UI 一致性（UI-CONSISTENCY，2026-12-19 生效）**：侧栏/页面/表格/Modal/Drawer 的 6px/token 细滚动条一致，滑块静置可见、hover 变深；刻意隐藏例外（工作台车辆 chips 等）保留；1440/1280 无整页横向滚动，表格横向溢出可发现、可操作；纯文本仅真实截断才弹 antd Tooltip（共享列、自定义渲染纯文本列、默认视图名称与提示条），未截断不弹；纯图标按钮 Tooltip 与可访问名称一致；状态/业务说明/禁用原因/「+N」按场景保留；`check:hover-tooltip` 裸 `title` 0；hover/focus/`Esc` 与 1440×960/1280×800 证据满足 [UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md)；不跑完整 `npm run test`/完整 `npm run test:e2e`，不合并/推送。
 42. **UI 一致性增补（UI-CONSISTENCY UIC-3，2026-12-19 生效）**：入/出库顶部快捷行为入库「登记时间、入库单号、柜号、货主、车号」、出库「建单时间、出库单号、柜号、客户、货主」，取消「单号 / 柜号」「关键字」合并框；单号只匹配单号、柜号只匹配柜号、二者 AND；`documentNo` 进 URL/回填/chips/重置/保存与默认视图；旧 `keyword` URL/视图兼容且 UI 不再生成；高级筛选抽屉无重复柜号；`keyword`+`documentNo`+`containerNo` 组合与其它条件 AND；1440×960/1280×800 顶部工具栏可容纳或优雅换行、字段/按钮完整可见不重叠、无整页横滚；API 单测与 E2E 拆分搜索断言、`npm run openapi` 生成物及证据按 [UI_CONSISTENCY_ACCEPTANCE.md](UI_CONSISTENCY_ACCEPTANCE.md) §2.7 D 矩阵；不跑完整 `npm run test`/完整 `npm run test:e2e`，不合并/推送。
+43. **R2 F13 来源条件**：从“已扫码超时/待确认入库”进入后追加单号搜索，出库保留 `stale=true`、入库保留 `history=live`；同前缀对照列表/URL/导出；仅移除来源标签或重置才清除；工具栏重建查询不丢来源条件。
+44. **R2 F14 默认视图参数**：10 个接入列表保存→设默认→重进→首请求条件一致；`activity/trendMonths/sortDirection/quick/category/warehouseCodes/stale` 等按 kind 补齐；保存与恢复共用参数定义；旧视图兼容；URL 显式筛选优先；自定义筛选/排序/列/单位一致。
+45. **R2 F15 页大小保留**：顶部条 `×`/「查看全部」、菜单「全部」、重置均保留有效 `pageSize`（100 不回退 50）并回第 1 页；保留列设置/列宽/固定/单位；报表固定快照 `viewToken` 不误变。
+46. **R2 F19 无位移**：所有列表 0→1→0 首行 y 不变、批量栏切换不位移；保留状态播报/键盘焦点/清空选择/跨页保留；1440/1280 与主场景实测；旧 AF-P22-6 由 R2 结果更正。
+47. **R2 F23 可读性**：1280/1440 及主场景关键数量/重量/状态/结果/操作完整可读，表内横滚允许但关键数字不被固定列遮挡一半；不降字号/不隐藏必要列；长值/默认列/用户列设置/键盘核对；全站同类排查；旧 accepted deviation 更新。
+48. **R2 F20–F22**：F20 按仓库+货主+商品+删除标志逐格比较并分列实桶件数/重量，旧基线标“未核验”+整表指纹兜底，v3 纯 JSON 契约无迁移、不执行真实恢复；F21 单家失败/跳过/0 家/混合均显示逐户结果与原因、仅成功可跳转、不扩接口；F22 原因 trim 非空前端拦截、明确拒绝后可修改重试、未知保留原键/正文、不承诺未保存/不重复。
+49. **R2 R05 导出一致**：取消商品筛选/清空已选/切格式后命中行导出模式不残留，与实际有效筛选一致；先复现再判定；不成立保留证据/风险说明。
+50. **R2 文案/布局/边界**：F28/F29/F30 按 `R2_COPY_GOVERNANCE` 与 `UX_STANDARDS` R2 节；`DESKTOP_LAYOUT_SPEC` 全部验收项；旧词用户可见命中 0（含 allowlist strict/全栈扫描）；错误三分沿用 R1；子批 L1 `--base=6c74d988`、禁完整 test/E2E；完整 L3/merge/push/预览/迁移/发布另批；不继承 R1 例外。
 
 ## 12. 公共契约与兼容（C16）
 
@@ -1014,3 +1039,20 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 修订记录：2026-12-19（计费 BILL-R2 用户决定回写，docs-only，未实现）：§14.21 开账基线区块写入用户确认值——货主+仓库+商品粒度、admin 手工/粘贴+系统账面只读参考（不做外部导入/无上传入口）、首个计费月/开账基准日 **2027-01-01**（自然月首日、之前月份不可正式计费）、差异/参考不可得须说明、显式零期初须 admin 确认（缺行草稿未确认≠0）、老 ERP 仅只读参考不迁入。依据 `DECISION_LOG` BILLR-10…BILLR-13；公式 Excel 用户接受 LO 26.8.3.1 严格 profile（`OOXMLRecalcMode=0`）、ExcelJS 直出、R3/R4 源受控脱敏模板（交互不变，验收/交付口径见 `BILLING_SPEC` §10/`BILLING_ACCEPTANCE` §6）。未改产品代码/测试/迁移/原始工作簿，未跑完整 test/E2E/L3，未写实现/通过，未合并/推送。
 
 修订记录：2026-12-19（BILL-CL 计费 L2 收口，t11，docs-only）：§14.21 状态由「未实现」更新为**已实现并完成计费 L2 收口**（对象 `codex/billing@004b31aa`，父 `b9335afb`；t18 修复后 t19 复审 pass）；实测 45 path / 15 hideInMenu / 28 侧栏（2/2/6/4/7/4/3）/ 7 报表；唯一迁移 064（128 SQL/64 组）；B9 第 14 入口 `billing.statement.print`/`billing_statement` 已注册；视觉 r3 aligned/principle gap 0/38 张 + t18 4 张、360px 实测 360；入口带入三入口同 `FeeFormDrawer`/事件 API、五抽屉统一 `useBillingDirtyClose`；实现 UI 残留 F-RV-06（包库协议 UI 仅新增/启停）、F-RV-07（证据卫生 amendment）、L-R2-01（读取参考后 Esc 直接关，可重取）；B9-0 生产/真实生产模板/实体套打/生产账号仍未通过（已接受残余）；公式 Excel 仅 LO 26.8.3.1 严格 profile（Microsoft Excel 未验证）；统一 L3 未执行、未合并/推送、未用户验收/生产验收。依据 `BILLING_ACCEPTANCE` §14、`DECISION_LOG` BILLR-16…20；只改 docs，未改代码/测试/迁移/模板，未跑完整 test/E2E/L3。
+
+修订记录：2026-12-22（R2 最终收口，t28 docs-only；代码候选 `0bcdf8ce`）：**F03 列宽拖拽交互按用户当日明确选择方案 A 更新**——拖动中仅显示轻量参考线/表头目标宽度预览，不实时改动整张表体 DOM 宽度/colgroup/fixed offsets；`pointerup` 一次性提交并重排；取消/离开/失去 capture 清理参考线且不改宽度；键盘左右键仍直接提交；最终表格 DOM/列宽/固定列对齐/键盘可访问/保存与偏好/50ms longTask 阈值/50 行与列设置/合计分页不变；官方 E2E 必须覆盖 ≤1280 默认 64px rail/1168 宽度，不得先显式展开回 1024 绕过，旧 live DOM preview 的 mid-drag 断言改为新交互语义，不删/放宽其它断言。**FL-09/FL-20 保持 OPEN**。同段回写 R2 最终状态：W1A/W1B/W2/W3 + t29/t31 完成；t7/t32 独立验证、t30/t27 评审/复评 PASS；F01/F02/F03/G-01/G-02 与 F-W3-01/02/03 关闭；F04/F05、R2-T27-L01/L02 为 open low；2560×1440 原生/真实125%、满数据打印/计费/count-variance、完整 L3/merge/push/预览/迁移未执行（完整 L3 需用户另行批准）。依据 `DECISION_LOG` R2-14…R2-17、`.local/review-rectification/R2-F03-DECISION-2026-12-22.md`、`R2_ACCEPTANCE` §10、`DESKTOP_LAYOUT_SPEC` §9；只改 docs，未改产品/测试/迁移。
+### R2 L3-R1 后的状态注记（2026-12-22，t38 docs-only；产品/界面未变）
+
+- R2 完整 L3 第一次（`4c23599f`/代码 `0bcdf8ce`）未通过，根因全部为测试侧（API 27 旧断言、main 1 处非法正则、catalog 7 旧断言）；t34/t35/t39/t40 仅改测试，`4c23599f..d4c90c30` 56 files 均为 tests，无产品/界面/布局/契约改动；相对已审代码候选 `0bcdf8ce` 非测试/docs 改动=0。新代码候选 `d4c90c30`；t38 docs-only 提交基于该 HEAD。
+- 因此本文件 §9 的布局/U-10/F01–F03/F04/F05 结论与边界、`WEB_UX_SPEC` 的 F03 轻量预览交互、t27/t32 设计审计结论保持有效、无需重审界面；F04/F05、R2-T27-L01/L02 等 open low/边界不变；FL-09/FL-20 OPEN。
+- t41 复验 PASS（带 E-T41-01 环境观察：bucket-switch 冷启动 dev 代理未就绪 4 fail，暖机后同 SHA 4/4 pass，非 Playwright retry；7 specs 64 唯一 tests 有通过记录但非单次全绿）；t37 独立评审 PASS（无未关闭 blocker/high/medium）；完整 L3 第二次未执行/未通过，须用户另行明确批准；未 merge/push/预览/迁移/发布。详见 `R2_ACCEPTANCE` §11、`DECISION_LOG` R2-18…R2-20、`E2E_FLAKE_LEDGER` R2 L3-R1 段。
+### R2 L3-R2 修复后的 UI/布局状态注记（2026-12-23，t48 docs-only）
+
+- **P02 产品布局修复（t44 `314823cd`；dashboard 1280 横向溢出）**：`apps/web/src/features/analysis/dashboard.css` +7，仅新增 `@media (max-width:1366px) { .an-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }`，1280 dashboard 筛选区改为 2×2 自适应换行，四个筛选与“统计方式”两按钮完整显示、`documentElement.scrollWidth-innerWidth≤1`；1440 保持原四列单行；不缩字号/不隐藏控件/不改查询/权限/路由/文案/token；页面高度 1112→1176 仅多一行（合理）。owner-filter **11/11 pass**（五路径×1440/1280 共10组实际 overflow≤1，t46/t47 复核与截图目视）；这是本次唯一产品 CSS 改动；不改变 U-10/V01–V03 等既有桌面规格与 F19 选择条产品结论。
+- **P01 测试时序（t43 `5c2d40c5`；不写产品修复）**：b6b inbound1280 勾选后 y392→407 的 15px 是列设置 Popover/Tooltip 退场期间 scrollY 23→4、文档高变化导致的 viewport 相对坐标漂移；toolbar/container/body 文档坐标 top=415/462 不变，x/w/h 不变；built-dist 探针无位移/无折行。修复仅局域 b6b spec 等待 overlay 隐藏/scrollY0/两帧 rAF 稳定并加文档坐标防御断言；b6b 4/4 pass、F19 相关 8/8、F02 5/5；**产品 F19/F02 未改、不写产品已修**。low R2-T47-O1：`column-helpers.ts` 未改，同类 overlay 时序第三次 L3 继续观察。
+- E-T41-01 本次 L3 已预热 Umi dev/API 后 bucket-switch 全通过、未复现（历史保留）；E-T46-01 为 b6b 列表夹具冷启动环境观察（同 SHA b6b 隔离复跑 4/4 pass，非 Playwright retry），不关 FL、不写单次全绿；FL-09/FL-20 OPEN。t46 PASS（带 E-T46-01）、t47 PASS（绑定 `638159e1`；无未关闭 blocker/high/medium）；新代码候选 `638159e1`；**第三次完整 L3 未执行/未通过**，须用户另行明确批准并登记预算原因（t33/t42 已用2次常规 L3）；未 merge/push/预览/迁移/发布。残余 F04/F05/L01/L02/2560×1440原生/真实125%/满数据打印计费/count-variance/B9-0/U-09/实体套打继续保留。详见 `R2_ACCEPTANCE` §12、`DECISION_LOG` R2-21…R2-24、`E2E_FLAKE_LEDGER` R2 L3-R2 段。
+### R2 L3-R3 后的 UI/布局状态注记（2026-12-23，t53 docs-only；无产品新修复）
+
+- **无产品/CSS/UI 变化**：t50 `f1ad144e` 仅 `tests/e2e/analysis-dashboard.spec.ts` +15/−2，更新 P14 测试以匹配 t44/P02 已批准的 1280 dashboard 2×2 布局（≤1366 `.an-filters` 2×2，1440 保持四列单行；P02 已在 R2 L3-R2 记录、t46 owner-filter 11/11 验证）；不写产品新修复，F19/F02 等产品状态不变。
+- **P14 测试同步**：1440 `.an-field` 四字段同一行（rounded top 分组 `[4]`，top distinct=1）；1280 明确两行、每行2（`[2, 2]`，top distinct=2/2×2）；其余 `.an-kpi`4/`.an-top-col`3/`.an-row-2-1 .an-section`2 仍 top distinct=1；原四字段/四KPI/三排行/两结论/对账、无横溢、1440 页高、图表 ready、卡片高度108/圆角8/字号28、URL/请求、390 移动、双宽/390 截图/metrics 全保留；无产品/CSS/其他测试改动、无删/放宽/retry/sleep/force/改阈值。t50 preflight exit0、定向16/16 pass 1.5m、--list 783/165；t51 复验 PASS（16/16 pass 1.6m，无环境复现）；t52 评审 PASS（无未关闭 blocker/high/medium）；F-L3R3-01 关闭（测试侧）。
+- t49 完整 L3 第三次（候选 `1a831b06`/代码 `638159e1`）原始结果保留：unit 1344/1344、catalog 39/39、main 782/783/1 fail（唯一 P14 旧布局期望）——整体 FAIL 不改写；E-T41-01/E-T46-01 本次预热后未复现（历史保留，不关 FL）；low R2-T47-O1 保留观察；FL-09/FL-20 OPEN。新代码候选 `f1ad144e`；第四次完整 L3 未执行/未通过，须用户另行明确批准并登记预算原因（本批已用3次，不自动第四次）；未 merge/push/预览/迁移/发布。残余 F04/F05/L01/L02/2560×1440原生/真实125%/满数据打印计费/count-variance/B9-0/U-09/实体套打/t39 26 main specs 保留。详见 `R2_ACCEPTANCE` §13、`DECISION_LOG` R2-25…R2-27、`E2E_FLAKE_LEDGER` R2 L3-R3 段。

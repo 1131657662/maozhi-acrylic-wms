@@ -26,7 +26,7 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
     const startConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
     await expect(startConfirm).toBeVisible();
     await expect(startConfirm).toContainText(cell.name);
-    await expect(startConfirm).toContainText('聚合层');
+    await expect(startConfirm).toContainText('按包数和吨数盘点');
     await expect(startConfirm).toContainText('明盘');
     await expect(startConfirm).toContainText('全部商品');
     await expect(startConfirm).toContainText('保存开始时库存');
@@ -74,11 +74,11 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
         })
       ).status(),
     ).toBe(200);
-    await page.getByRole('button', { name: '核对差异并回写' }).click();
-    const submit = page.getByRole('button', { name: '人工确认并回写库存', exact: true });
+  await page.getByRole('button', { name: '核对差异并更新库存' }).click();
+  const submit = page.getByRole('button', { name: '人工确认并更新库存', exact: true });
     await expect(submit).toBeDisabled();
-    await page.getByLabel('回写原因', { exact: true }).fill('按盘点开始时实盘，已排除后续未入账收货');
-    await page.getByRole('checkbox', { name: /按盘点开始时的数量回写/ }).check();
+  await page.getByLabel('更新库存原因', { exact: true }).fill('按盘点开始时实盘，已排除后续未入账收货');
+  await page.getByRole('checkbox', { name: /按盘点开始时的数量记入库存/ }).check();
     await screenshotWidths(page, 'b3a-unposted-preview');
     const before = await businessFingerprint(db);
     await injectStocktakeFailure(db, 'operation_log', 'INSERT');
@@ -89,7 +89,7 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
       const response = await failure;
       expect(response.status()).toBe(500);
       requestKey = response.request().headers()['idempotency-key']!;
-      await expect(page.getByLabel('回写原因', { exact: true })).toHaveValue('按盘点开始时实盘，已排除后续未入账收货');
+  await expect(page.getByLabel('更新库存原因', { exact: true })).toHaveValue('按盘点开始时实盘，已排除后续未入账收货');
       await expect(submit).toHaveAttribute('aria-busy', 'false');
       await expect(submit).toBeEnabled();
       await page.screenshot({ path: '.local/evidence/b3a-post-failure-retry.png' });
@@ -108,7 +108,7 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
       ),
     );
     expect(repeated.map((r) => r.status())).toEqual(Array(20).fill(200));
-    await expect(page.getByText('已回写完成', { exact: true })).toBeVisible();
+  await expect(page.getByText('已记入库存', { exact: true })).toBeVisible();
     await screenshotWidths(page, 'b3a-completed');
     const results = [];
     for (const query of readFileSync('scripts/sql/verify-stocktake.sql', 'utf8')
@@ -148,9 +148,11 @@ test('B3a 遗忘暂停409可见入口定位、作废不改库存，四态与窄�
       take = await takeFor(page, cell.warehouseCode),
       pending = await receipt(page, cell);
     await page.goto('/stocktakes?status=counting');
-    await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
-    await screenshotWidths(page, 'b3a-list');
-    await page.goto('/');
+  await expect(page.getByRole('link', { name: take.number, exact: true })).toBeVisible();
+  await screenshotWidths(page, 'b3a-list');
+  // screenshotWidths 会把 viewport 留在 1280（R2 t6 ≤1280 默认折叠侧栏）；恢复桌面宽度后再走侧栏导航。
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
     const side = page.locator('aside.ant-layout-sider');
     await side.getByRole('menuitem', { name: '库存', exact: true }).click();
     await expect(page.getByTestId('stocktake-menu-badge')).toHaveText('1');
@@ -249,7 +251,7 @@ test('P17 盘点列表：筛选外的进行中摘要、状态页签与只看未�
     await expect(row).toContainText('未盘');
 
     // 页签写 URL，并回到该单据。
-    await page.getByRole('tab', { name: '进行中' }).click();
+  await page.getByRole('tab', { name: '盘点中', exact: true }).click();
     await expect(page).toHaveURL(/status=counting/);
     await row.getByRole('link', { name: '继续盘点' }).click();
     await expect(page).toHaveURL(`/stocktakes/${take.id}`);

@@ -185,10 +185,10 @@ test('analysis dashboard presets and basis update the URL and query key', async 
   expect((await previousMonth).status()).toBe(200);
 
   const restated = analysisResponse(page, '2026-03-01/2026-03-31', 'restated');
-  await page.getByTestId('analysis-filters').getByText('按重述后', { exact: true }).click();
+  await page.getByTestId('analysis-filters').getByText('按更正后的业务日期', { exact: true }).click();
   expect((await restated).status()).toBe(200);
   await expect(page).toHaveURL(/basis=restated/);
-  await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('按重述后');
+  await expect(page.getByTestId('analysis-12 个月收发趋势')).toContainText('按更正后的业务日期');
   await periodSelect.click();
   await page.getByText('自定义', { exact: true }).click();
   await expect(page).toHaveURL(/preset=custom/);
@@ -212,7 +212,7 @@ test('analysis dashboard refresh keeps the URL and filters while refetching once
   expect(calls).toHaveLength(2);
 });
 
-test('P14 ordinary filters and rankings stay on one row at both desktop widths with no page overflow', async ({
+test('P14 ordinary filters wrap 2×2 at 1280 while rankings stay on one row at both desktop widths with no page overflow', async ({
   page,
 }) => {
   await page.route(ANALYSIS_ROUTE, fulfillAnalysisWithCharts);
@@ -228,8 +228,21 @@ test('P14 ordinary filters and rankings stay on one row at both desktop widths w
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width !== 390) {
+      await expect(page.locator('.an-field')).toHaveCount(4);
+      // P02（用户批准）：≤1366 dashboard 筛选区 2×2；1440 仍四字段单行。
+      await expect
+        .poll(() =>
+          page.locator('.an-field').evaluateAll((nodes) => {
+            const counts = new Map<number, number>();
+            for (const node of nodes) {
+              const top = Math.round(node.getBoundingClientRect().top);
+              counts.set(top, (counts.get(top) ?? 0) + 1);
+            }
+            return [...counts.values()].sort((a, b) => a - b);
+          }),
+        )
+        .toEqual(width === 1440 ? [4] : [2, 2]);
       for (const [selector, count] of [
-        ['.an-field', 4],
         ['.an-kpi', 4],
         ['.an-top-col', 3],
         ['.an-row-2-1 .an-section', 2],
@@ -457,7 +470,7 @@ test('P14 known balances survive unknown aging, restated movements still reconci
   await expect(summary).toContainText('库龄待核验');
   await expect(summary).toContainText('45.8%');
   await expect(page.locator('[data-testid^="analysis-sparkline-"]')).toHaveCount(0);
-  await expect(page.getByTestId(TREND)).toContainText('按重述后');
+  await expect(page.getByTestId(TREND)).toContainText('按更正后的业务日期');
   const age = page.getByTestId(AGE);
   await expect(age).toContainText('按入账日期');
   await expect(age.getByTestId('chart')).toHaveCount(0);

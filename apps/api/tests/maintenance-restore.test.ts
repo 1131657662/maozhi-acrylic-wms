@@ -48,7 +48,10 @@ test('B8a-2 真实隔离恢复对比备份时基线，原业务指纹不变且�
     const restored = openDatabase({ ...adminConfig(), database: String(record?.database_name) });
     try {
       assert.equal(Number((await restored.get('SELECT SUM(packages) AS n FROM stock_aggregate'))?.n), 6);
-      assert.equal(detail.report?.items.find((item) => item.label === '库存总包数')?.actual, '6');
+    assert.equal(
+      detail.report?.items.find((item) => item.label === '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）')?.actual,
+      '6',
+    );
       const actual = backupBaselineSchema.parse(
         jsonValue(
           (await c.db.get('SELECT actual_baseline FROM restore_verifications WHERE job_id=?', [jobId]))
@@ -70,7 +73,7 @@ test('B8a-2 真实隔离恢复对比备份时基线，原业务指纹不变且�
         );
       }
       assert.equal(
-        detail.report?.items.find((item) => item.label === '库存总吨数')?.actual,
+      detail.report?.items.find((item) => item.label === '按包数和吨数登记的吨数合计（含已删除记录，不含按件重登记）')?.actual,
         String((await restored.get('SELECT SUM(weight_tonnes) AS n FROM stock_aggregate'))?.n),
       );
       assert.equal(Number((await restored.get('SELECT COUNT(*) AS n FROM sessions'))?.n), 0);

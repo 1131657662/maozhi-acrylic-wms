@@ -1,5 +1,28 @@
 # 验收问题台账（AUDIT_FINDINGS）
 
+## R2 全站桌面布局/列表/恢复批量月单/业务文案台账（2026-12-22 W0；状态=规格生效/待实现验证，不关闭发现、不写已修复）
+
+> 本节由 R2-W0 写入（docs-only）；历史 P 组/R1 记录保留不改。决定/规格见 `DECISION_LOG` R2-01…R2-13、`DESKTOP_LAYOUT_SPEC.md`、`R2_COPY_GOVERNANCE.md`、`R2_ACCEPTANCE.md` 与各规格 R2 生效补充。**W0 只做只读静态重核与台账建档，不关闭任何 R2 发现，不写实现/验证通过；运行复现与验收归 W1A/W1B/W2/W3 及 verifier。** 基线 `master 6c74d988`；预计 R2 新增迁移 0（最高 068、065 保留 P13、下一可用 069）。
+
+| 发现/风险 | R2 规格/决定 | W0 状态（待后续证据回填） |
+|---|---|---|
+| V01/V02/V03、U-10 桌面布局（`BusinessList/table.tsx:321` 固定 480、高屏留白、小高度分页、少数据） | R2-02/R2-03；`DESKTOP_LAYOUT_SPEC` LAYOUT-01…07 | 规格生效；静态确认固定 480 仍在；整改前基线 `.local/evidence/desktop-heights-e0db23c2/`（只读）；W1A 实现+量测/设计审计。verifier 只读实测 Win11 Pro/Chrome 159.0.8154.108/1920×1080@59Hz/100%/内容区 1920×945/DPR1；**2560×1440 与真实 125% 未实测** |
+| F13 待办来源条件追加搜索丢失 | R2-05；`WEB_UX_SPEC`/`LIST_DEFAULT_VIEW_SPEC` R2 | 静态确认 `document-toolbar.tsx:88-93` 重建筛选只回填 `quickStatus`；待 W1B 运行复现/整改/验收 |
+| F14 默认视图保存后不能重新加载 | R2-05；`LIST_DEFAULT_VIEW_SPEC`/`WEB_UX_SPEC` R2 | 静态确认 `view-entry.ts:18-47` `KIND_KEYS` 缺键；待 W1B 10 页保存→默认→重进首请求验证 |
+| F15 查看全部把 100 重置 50 | R2-05；`LIST_DEFAULT_VIEW_SPEC`/`WEB_UX_SPEC` R2 | 静态确认 `use-list-state.ts:113-116,129-130` `viewAll: reset` 不保留 `pageSize`；待 W1B |
+| F19 操作记录首次勾选首行下移 72px | R2-04；`DESKTOP_LAYOUT_SPEC`、`WEB_UX_SPEC`/`VISUAL_SPEC` R2；旧 AF-P22-6 R-2 由 R2 取代 | 静态确认公共表格默认 `alwaysShowAlert`/选择提示条结构仍在；待 W1A/W1B 运行复现/0→1→0 量测；旧行保留并标取代 |
+| F23 窄屏固定列遮挡关键数量/操作记录难扫读 | R2-04；`VISUAL_SPEC`/`WEB_UX_SPEC`/`DESKTOP_LAYOUT_SPEC` R2；旧 AF-P22-7 D-1/D-2 由 R2 取代 | 规格生效；待 W1A/W1B 在 1280/1440 与主场景复测/整改/设计审计 |
+| F20 恢复逐格核验未分货主、未独列实桶 | R2-06；`WEB_UX_SPEC` R2；F20 基线契约 v3（纯 JSON、无 DB 迁移） | 静态确认 `baseline.ts:28-46` 未选 `owner_code`、`restore-inventory.ts:7-8,43-52` 键缺货主且未比较桶；W2 整改；不执行真实恢复；无 069 |
+| F21 月单批量单家失败/跳过不显示原因 | R2-06；`WEB_UX_SPEC` R2 | 静态确认 `generate-modal.tsx:53,129` 单条结果按成功/仅 >1 显示；后端 `statements/generate.ts` 已逐户返回，无需扩接口；待 W2 |
+| F22 批量撤销空白原因/明确拒绝后锁死 | R2-06；`WEB_UX_SPEC` R2；错误三分沿用 R1-18 | 静态确认 `batch-actions.tsx` 未前端 trim 拦截且 pending 锁定输入；后端 `trim().min(1)` 422 已具备；待 W2 |
+| F24 系统维护说明含 tab/URL | R2-07；`R2_COPY_GOVERNANCE`、`UX_STANDARDS` R2 | 静态确认 `maintenance/copy.ts:5` 仍含“按 tab 保留 URL”；待 W3 |
+| F28 内部计量/库存词全站可见 | R2-07/R2-08；`R2_COPY_GOVERNANCE` §3–§4；`UX_STANDARDS` R2；旧 §2.9/§3 显示层名条款被取代 | 静态确认 Web/契约/后端仍有大量候选（含注释/内部标识，非可见违规数）；377 台账已建待 W3 逐条分类/改写/全栈扫描 |
+| F29 出库确认方向/扫码结束消息 | R2-07；`R2_COPY_GOVERNANCE` §3–§4、`UX_STANDARDS` R2 | 静态确认 `object-copy.ts:37`“确认本次实发后计入库存”、`message-copy.ts:28` 只写“填写人工实发”；待 W3 |
+| F30 技术信息进入模板/报表/恢复/旧提示 | R2-09/R2-13（O-5/O-6/O-8/O-9）；`R2_COPY_GOVERNANCE` §5；`REPORTS_PAGE_SPEC` R2；旧 §2.8 恢复 DB 设置名例外被取代 | 静态确认 `template.ts:39/96`、`report-view-sheet.ts:7/13`、`maintenance/restore-copy.ts:23`、contracts `notMigrated` 迁移号等；B9/计费/配置页边界按 O-1/O-2；待 W3 |
+| R05 取消商品筛选后“命中行”导出方式残留风险 | R2-05；`WEB_UX_SPEC` R2；先复现再判定 | 静态确认 `web-exports/panel.tsx:69-71,130-137` schema 初值仅看初始 `productCodes` 且未随后续变化复位；W0 未浏览器复现；待 W1B 先复现，不成立保留证据/风险说明，不直接关闭 |
+
+**R2 取代/不改写声明**：`AF-P22-6`（首次勾选下移 72px 等）与 `AF-P22-7` 中涉及 F19/F23 的旧 accepted deviation（如 D-1 结果列遮挡/D-2 审计行首屏）自本节起由 R2-04/F19/F23 重新验收，旧“保留不写成已修复/交用户”的历史记录保留但不再作为 R2 豁免；其余与 F19/F23 无关的 R-3…R-6、D-3…D-7 继续按原记录。R2 不关闭 R1 的 FL-09/FL-20（保持 OPEN，R2 不继承其例外）。
+
 ## R1 正确性与业务闭环台账（2026-12-20 W0；状态=规格生效/待实现验证，不关闭发现、不写已修复）
 
 > 本节只登记 R1 发现的处置映射与验收口径；历史 P 组记录保留不改。决定与验收细则见 `DECISION_LOG` R1-01…R1-20、[REQUEST_LIMITS_SPEC.md](REQUEST_LIMITS_SPEC.md)、[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) R1 与 `.local/review-rectification/23`–`26`。**W0 不关闭任何 F/R/SR，不把静态核对写成运行复现或验收通过。**
@@ -85,8 +108,8 @@ P22（系统管理 B 六视图 + 侧边导航 + 库存查询内边距；三项�
 | AF-P22-3 | low（已关闭/已补） | T8 t2/t3 证据留痕 F-01/F-02（T2/T3 报告声称 `exit 0` 但日志无 `exit_code`/sidecar、日志 mtime 早于最终文件等） | T7 t14/t20 统一重跑定向单测并落 `exit_code`/sidecar（API 69/69、Web 125/125、map 14/14；r2：Web 125/125、API 17/17）；T3 t12 补 `*-exit.txt` 与报告更正；T8 t13 确认 F-02/F-03 已补；**closed（证据项，非产品缺陷）** |
 | AF-P22-4 | low（已关闭/已记录） | T8 t5 F-01：T6R 库存查询补偿报告将 16px/净 +4px 写作恒定，实际依赖 rows 视图 `stock-list` 两处 gap 与摘要两行；bucket/单行摘要净上移不同 | T7 t14/t20 实测 rows 门槛全过：1440 首行 386（≤480）/行高 70/可见 9 行（≥7）/筛选 1 行；1280 首行 412（≤540）/行高 70/可见 6 行（≥5）/摘要 2 行；`P19_QUERY_DENSITY` 1440 `wideFirstRowTop 388`/1280 `firstRowTop 414`/行高 75/可见 9/6；padding 24/24/24/24；T9 复核两行摘要 4px 行距可读；T6R 报告与 `P22_SPEC` 已注明前提；**closed（不阻断）** |
 | AF-P22-5 | low（open residual，留用户） | **F-04 / R-7**：审计保存视图改筛选后工具栏保留选中视图名（P10 基线重置为全部）；未改 schema/key | T8 t6-r1/t6 登记；T7 t14/t20 复测仍保留；T9 R-7 记录；**留队长/用户决定，不写成已修复** |
-| AF-P22-6 | low（open residual，保留） | **R-2（中低）** 审计首次勾选表头/首行下移 72px（`ant-pro-table-alert-info-content`；P10/P12 既有、P22 F-01 A 恢复；`/inbound` 同条件 0；与 AGENTS「勾选不得造成表格位移」及 P19 F-DR-08 先例冲突）；**R-3** 导航图标 glyph 14px（wrapper 16px token、antd iconSize 覆盖）；**R-4** 折叠浮层玻璃态（antd 默认，非 P22 引入）；**R-5** 健康覆盖度摘要无原因（原因在卡片）；**R-6** 恢复确认「原因」措辞（既有流为输入 `RECOVER`，P22 未改 restore-*） | T9 t15/t24；T8 t6/t13；T7 r2 §5；**均不阻断 L3，保留不写成已修复/已关闭**；R-2 若要求严格守规矩=需修复项（同步 `web-lists`，新 SHA），交用户；R-6 对齐规格文字或后续加字段 |
-| AF-P22-7 | low（acceptable deviation，7 项） | **D-1** 审计表结果列被右固定操作列遮挡（1440 仅 28/140px、1280 渠道+结果整列；表内横滚 112/272px；P10/P12 既有列宽、P11 D1 先例；页面 0 横滚）；**D-2** 审计首行 y≈585 vs B≈380（保留 P10 视图工具条行 + 切换行在结果区上方，5 行可见，无硬门槛）；**D-3** 切换行在结果区上方；**D-4** 账号无搜索；**D-5** 立即备份/刷新在子视图上方；**D-6** 导航无 chevron/组标题纯文字/@ant-design/icons；**D-7** 期间详情表内横滚 980/1050 vs 888/760 | T9 t15 判定 acceptable deviation（理由/影响见 `.local/p22-visual-audit.md` §6/§8）；t24 保持；**不阻断 L3；D-1/D-2 交用户决定后续口径** |
+| AF-P22-6 | low（open residual，保留） | **R-2（中低）** 审计首次勾选表头/首行下移 72px（`ant-pro-table-alert-info-content`；P10/P12 既有、P22 F-01 A 恢复；`/inbound` 同条件 0；与 AGENTS「勾选不得造成表格位移」及 P19 F-DR-08 先例冲突）；**R-3** 导航图标 glyph 14px（wrapper 16px token、antd iconSize 覆盖）；**R-4** 折叠浮层玻璃态（antd 默认，非 P22 引入）；**R-5** 健康覆盖度摘要无原因（原因在卡片）；**R-6** 恢复确认「原因」措辞（既有流为输入 `RECOVER`，P22 未改 restore-*） | T9 t15/t24；T8 t6/t13；T7 r2 §5；**均不阻断 L3，保留不写成已修复/已关闭**；R-2 若要求严格守规矩=需修复项（同步 `web-lists`，新 SHA），交用户；R-6 对齐规格文字或后续加字段。**（R2 取代：R-2 首次勾选位移由 R2-04/F19 重新验收，旧豁免不再沿用；其余 R-3…R-6 不变；见文首 R2 台账。）** |
+| AF-P22-7 | low（acceptable deviation，7 项） | **D-1** 审计表结果列被右固定操作列遮挡（1440 仅 28/140px、1280 渠道+结果整列；表内横滚 112/272px；P10/P12 既有列宽、P11 D1 先例；页面 0 横滚）；**D-2** 审计首行 y≈585 vs B≈380（保留 P10 视图工具条行 + 切换行在结果区上方，5 行可见，无硬门槛）；**D-3** 切换行在结果区上方；**D-4** 账号无搜索；**D-5** 立即备份/刷新在子视图上方；**D-6** 导航无 chevron/组标题纯文字/@ant-design/icons；**D-7** 期间详情表内横滚 980/1050 vs 888/760 | T9 t15 判定 acceptable deviation（理由/影响见 `.local/p22-visual-audit.md` §6/§8）；t24 保持；**不阻断 L3；D-1/D-2 交用户决定后续口径**。**（R2 取代：D-1 结果列遮挡/D-2 审计行高涉及 F23/F19 范围由 R2-04 重新验收；D-3…D-7 仍按原记录；见文首 R2 台账。）** |
 | AF-P22-8 | info（failed 证据留痕） | **T7 t14 L2 首轮未通过**（`81a61011`）：134 tests → 123 passed / 11 failed（F-PROD-01 5：`shell-p12:232`、`sidebar-ia:260/348`、`sidebar-table-layout:58`×2；F-TEST-01 5：`period-close:52/84/126/163/216`；F-TEST-02 1：`sidebar-ia:196`）；F-PROD-02 由独立探针量测发现（页面横滚 1578/1546，首跑被 F-TEST-01 挡住） | 失败冻结 `.local/evidence/p22/t7/failures/`（trace/error-context/screenshot + report/API 日志）；隔离：period-close:52 `0/5`、sidebar-ia:196 `0/5`、sidebar-ia:348 `0/5`（`isolation.log`/`isolation-report.json`）；归因 **产品 F-PROD-01/02 + 测试 F-TEST-01/02**（非 FL、非环境/共享状态）；修复 `78922e50` 后 T7 t20 134/134；T6R t16 R1/R2 两次 15/1（测试同步）→ R3 16/16；T3 t17 并发端口 r2 exit 1（环境）→ 独占 r3 5/5；**均未登记 FL，未使用 retries 刷绿**；详见 `E2E_FLAKE_LEDGER` P22 段 |
 | AF-P22-9 | info（夹具/观察，不阻断） | 弹窗常量 `min(920px, calc(100vw - 32px))`/`calc(100vh - 240px)` 未入设计 token（组件级响应式常量）；阻断弹窗 5 表中 3 表保留表内横滚（数据未裁断）；body 内滚无持久滚动条指示（Alert 顶部可见、底边内容截断提示可发现）；fresh 库 2026-11 默认无待入账（余量 0），blocked 样本需隔离库播种（T7 播种 `RK-20261101-001`；T9 另加 2026-11 计划单验证「阻断 1 + 余量 1」；T3/T7 blocked body scrollHeight 1138 vs T9 1076 属夹具差异） | T9 t24 记录、T7 t23 §5；**不阻断、如实保留；不写成已修复/已消除** |
 | AF-P22-10 | info（收口口径） | P22 收口状态：实现/独立验证/评审/视觉完成；G-1 closed、principle gap 0；F-01/F-02 实现/验证通过但 P22 验收未执行、不写已关闭；F-03 按静态提醒口径保留、不宣称实时联动；**无 open blocker/high/medium**；**P22 组级 L3 暂缓（用户 2026-12-17 17:35：与 P23 合并候选一起执行；P22 单独 L3 未执行）** | T10 t25 收口：`P22_ACCEPTANCE`、`P22_SPEC`、`DECISION_LOG` P22-17…P22-22、本文件、`E2E_FLAKE_LEDGER` P22 段、`IMPLEMENTATION_PLAN`/`PRODUCT_MASTER`/`P12_ACCEPTANCE`/`TEAM_TEST_GOVERNANCE` §28、`.local/p22-test-ledger.md`、`.local/evidence/p22/t10/closeout.md`；**P22 单独 L3 未执行（暂缓，与 P23 合并候选一起；合并/推送/预览/迁移另行批准）；用户验收未做；FL-05 维持关闭、FL-09/FL-20 维持 OPEN、不自动沿用 FL 例外** |
@@ -797,3 +820,65 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 - L3 R1（`2a34b4f1`）未通过（测试夹具/共享状态）；L3 R2（`695e7a04`）未通过但仅剩 **FL-09 既有 OPEN**（`list-ux-a-resize` inbound longtask 53ms>50ms；隔离 1/4 通过）；完整单测 1204/1204、目录 38/38、主 749/750；无新增 FL。
 - 用户 2026-12-19 明确指示合并、推送、重建预览：`--no-ff` 合并 master **`02cf8092`** 并 push；预览重建到 master 当前 HEAD（`maozhi_preview_ee33f6c8441a55c0`，迁移 062 已应用）。**FL-09 保持 OPEN、不关闭、不写全绿、例外仅本批；L3 未判定通过；不合并后续批次。**
 - 残余：R-01 low/AD-03/04/05；设备现场未验；PDA 离线选桶页不做；真实样本单位/A 列/136 组对照/目录货主待确认。B9 打印独立任务未纳入 P24。
+
+## R2 全站布局/列表体验/恢复与全站文案（2026-12-22，t28 最终收口；代码候选 `0bcdf8ce`，append-only）
+
+> 本节回写 R2 最终状态；历史发现/旧 accepted deviation 保留，不覆盖 R1 历史。完整 L3 未执行，未 merge/push/预览/迁移/发布；FL-09/FL-20 保持 OPEN。
+
+| Finding/残余 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| R2-T8-F01 / G-01（库龄“不可归龄+吨数”截断） | medium/principle gap → **closed** | t29 `601540f7` 源码（库龄列 168px、ellipsis:false、正常换行）；t30 复评 pass；t32 最终 headed 三档 12 状态/截图：7/7 行完整可读；t27 最终复评确认。 |
+| R2-T8-F02 / G-02（report/stock 末行裁切、未整行取整） | medium/principle gap → **closed** | t29 contentInset + ceil；t32 三档 stock-query planned=full=7、summary/turnover 9/9/5、aging 7/8/4、partial=false；t30/t27 复核关闭。 |
+| R2-T8-F03（1280 默认 1168 拖拽 longtask>50ms；官方门禁显式展开绕过） | medium → **closed（用户方案 A 交互变更）** | 用户 2026-12-22 选择轻量预览（R2-15）；t29 `601540f7` 实现；t29 官方 dev run9 2/2、repeat3 6/6 longTasks=[]；t32 最终 HEAD 官方 `list-ux-a-resize` 2/2 + `b6i4-resize-lifecycle` 2/2（默认 sider64/clientWidth1168、longTasks=[]）；不以显式展开 1024 绕过；FL-09/20 不关闭。 |
+| R2-T8-F04（reports-details 满数据截图/长文本/筛选折行独立 headed 证据） | low → **open** | t26/t32 该页仍为加载骨架；未补拍满数据详情；不写满数据 details 视觉通过；交后续补测/F04 保留。 |
+| R2-T8-F05（F22 未知结果仅内存 ref、弹窗锁闭） | low → **open** | t29/W3 未改 F22；未知三分/同键同正文保留；刷新/外部导航丢失风险仍在，后续单独立项。 |
+| R2-W3-F-W3-01/02（W3 首轮 t26：stock-as-of 6 处、maintenance-restore 2 处旧断言/定位失败） | medium → **closed** | t31 `0bcdf8ce` 仅改两 E2E spec 新文案/定位并保留原语义/强度；t31 自测 31 passed、t32 最终代表组 38/38 pass；t27 复核关闭。 |
+| R2-W3-F-W3-03（billing-migration 排除理由不准确） | low → **closed** | t31 不改产品；scan 分 44 OpenAPI+8 纯内部+1 billing-migration 内部迁移回退守卫；HTTP requireBilling 仅委托 contracts `BILLING_TEXT.notMigrated`；防回归单测 23/23；t32/t27 复核通过。 |
+| R2-T27-L01（库存库龄报表 empty 提示“也不补 0。；仅…”双标点） | low → **open** | t27 文案审计发现；语义/验收不阻断，留后续文案小修；未声称零瑕疵。 |
+| R2-T27-L02（`docs/references/print-templates/` 16 个只读参考 JSON 旧词） | low → **open（O-9 只读边界）** | 独立统计 `快照`24/`数据合同`29（t14 45行含 README/manifest）；非运行时加载；O-9 不改资产/指纹；full 只扫 TS/TSX，不扫 JSON/二进制；未来对外使用需另批 B9 资产更新/重发布，不能称模板 JSON 清零。 |
+| R2-T27-L03（台账/文档终态收口） | low → **t28 已回填** | t28 回写 R2_COPY §13/§14、R2_ACCEPTANCE §9/§10 排除口径 44+8+1；review-377 351 行/b9-17 17/new-candidates 28 状态最终回填（历史备份保留）；R2-N-013 处置改写；历史行保留，不写全部 low 关闭。 |
+| FL-09 / FL-20（R1 既有性能 flake） | **OPEN（未关闭）** | R2 不继承 R1 例外、不放宽 50ms 阈值、不删断言/不加 retry；F03 方案 A 缓解新默认态性能，但不关闭 R1 FL-09/FL-20；详见 `E2E_FLAKE_LEDGER` R2 段。 |
+
+**其他边界/未实测（不得写通过）**：原生 2560×1440、真实系统 125% 未实测（1920×945/1440×960/1280×800 已实测；2560×1271/1305 仅 headless 参考）；满数据打印/计费、count-variance 满数据、reports-details 满数据截图（F04）、B9-0/U-09/实体套打未验；W3 扫描边界见 R2-T27-L02；完整 L3/merge/push/预览/业务库迁移/发布未执行，完整 L3 需用户另行批准。依据：`r2-final-review.md`、`r2-stage-review-r2.md`、`r2-w3-review.md`、`r2-copy-audit.md`、`r2-w3-reverify.md`、`r2-stage-verify.md`。
+## R2 完整 L3 第一次（L3-R1）与测试修复发现回填（2026-12-22，t38；append-only）
+
+> 原始 L3-R1 失败记录不因修复改记通过；第二次完整 L3 未执行/未通过。FL-09/FL-20 保持 OPEN；E-T41-01 为环境观察项，不关闭 FL、不写产品已修。
+
+| Finding/观察 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| L3-R1-01（main E2E 加载 SyntaxError） | blocker/测试代码 → **closed** | `tests/e2e/stock-three-pages.spec.ts:1985` 非法正则缺 `/`（t15 引入）使 main 0 tests；t35 `28ac24b5` 修为合法正则并保留件数/scope chip 断言；t41 独立 `--list` 783 tests/165 files exit0，stock-three-pages 实际 36/36 pass；t37 复核关闭。 |
+| L3-R1-02（27 条 API 旧断言） | high/测试 → **closed** | t34 `d49b5081` 更新 20 个 `apps/api/tests` 文件（实际 20 文件；约 28 处替换覆盖 27 fail），保留 code/status/data/outcome/数字/合计/行列/权限/幂等/零写入/强度；t36 独立定向 95/95 pass exit0（585.6s），t37 复核关闭；无产品改动。 |
+| L3-R1-03（catalog 4 specs 7 旧断言） | medium/测试 → **closed** | t35 `28ac24b5` 更新 5 E2E 文件（含 stock-three-pages L3-R1-01 与 catalog 7 处）；t36 独立 catalog 4 specs 26/26 pass exit0（10.0m，无 skip/flaky），t37 复核关闭；导出数据/行数/列/权限/错误/定位保留。 |
+| F-L3R1-04（shipment-ui 旧出库状态标签） | high/测试 → **closed** | t36 第一轮复验 FAIL（历史保留）：`shipment-ui.spec.ts:61` 旧 `出库状态：已终结`，实际 `已短关`；t40 `d4c90c30` 改为 `出库状态：已短关`（保留短关记录/未发证据/无开始发货按钮）；t41 独立 shipment-ui 6/6 pass、静态旧标签 0 命中，t37 复核关闭；产品未改。 |
+| E-T41-01（bucket-switch 首跑冷启动 dev 代理未就绪） | **环境观察（OPEN/保留，不分配 FL 编号、不关闭 FL）** | t41 @`d4c90c30` 7 specs 首跑 60 passed/4 failed（8.1m，64 tests）：4 fail 全为 bucket-switch 最早已执行 seedCell POST `/api/v1/master/products` 收到 Umi dev HTML `<!DOCTYPE`（页面/断言前，`Unexpected token '<'`）；同 SHA 无代码/测试修改，暖机探针返回 JSON 422 后定向复跑 bucket-switch **4/4 pass exit0（48.4s，非 Playwright retry）**；其余 6 spec 首跑全过。7 specs 64 唯一 tests 均有 d4 通过记录，但**不是单次 64/64 全绿**；下次完整 L3 前需确保 dev 代理就绪/预热；不写成产品已修/FL 关闭。 |
+| 其余未关闭 low/边界（延续 t27/t28，不因测试修复变化） | 保持 OPEN/边界 | R2-T27-L01 库龄报表双标点；R2-T27-L02 只读模板 JSON 旧词（O-9，full 只扫 TS/TSX，非运行时）；F04 reports-details 满数据截图/长文本/筛选折行证据缺口；F05 F22 未知结果 ref 仅内存/弹窗锁闭；L03 台账已由 t28 回填；2560×1440 原生/真实125%、满数据打印/计费、count-variance 满数据、B9-0/U-09/实体套打未实测；FL-09/FL-20 OPEN；完整 L3 第二次未执行/未通过；未 merge/push/预览/迁移。 |
+
+- 测试修复范围/强度：`4c23599f..d4c90c30` 56 files 全 `tests/`（20 API +36 E2E，+186/−153）；相对已审 W3 代码候选 `0bcdf8ce` 非测试/docs 改动 0；无删测试/无放宽/无 retry/sleep/fixme；t37 校验断言 added=removed=76。新代码候选 `d4c90c30d0971e8c854f73eb45434de10291cf31`；t38 docs-only commit 基于该 HEAD，最终含 docs HEAD 由回传/台账登记。证据 `.local/review-rectification/{r2-l3-r1-report.md,r2-l3-r1-fix-verify.md,r2-l3-r1-fix-verify-r2.md,r2-l3-r1-fix-review.md,r2-l3-r1-ledger.md}`。
+## R2 完整 L3 第二次（L3-R2）与修复发现回填（2026-12-23，t48；append-only）
+
+> 原始 L3-R2 失败记录不因后续修复改记通过；第三次完整 L3 未执行/未通过。FL-09/FL-20 保持 OPEN；E-T41-01/E-T46-01 为环境观察，不关闭 FL、不写产品已修。
+
+| Finding/观察 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| P01（t42 `b6b-resizable-columns.spec.ts:21` inbound1280 勾选表体 y392→407 +15px） | 初始按产品，t43 重分类为**测试时序** → **closed（不写产品已修）** | t42 L3-R2 记录后 t43 `5c2d40c5` 仅 b6b spec +61/−3；诊断：列设置 Popover/Tooltip 退场未完成，unselected scrollY23/docHeight983/overlay可见，selected scrollY4/docHeight968/overlay0；toolbar/container/body 文档坐标 top=415/462 前后一致、x/w/h 不变；built-dist 探针无位移/无折行。修复仅 b6b 增加 `waitForColumnChromeSettled`（overlay隐藏+scrollY0+两帧 rAF稳定）和 scrollY/文档坐标/overlay 防御断言，保留 selected.rect==unselected.rect 及全部列宽/对齐/50行/保存/导出/批量断言，displacementPx 改实测。t46 b6b 4/4 pass（1.9m，四例 displacementPx=0、rect/scrollY同、15列宽一致）；F19 list-ux-a-selection 4/4 + list-status-layout 4/4、F02 r2-t29-table-height 5/5；t47 复核 PASS 关闭。 |
+| P02（t42 `owner-filter.spec.ts:288` dashboard1280 `scrollWidth-innerWidth=8px`，右侧统计按钮被裁） | **产品布局 → closed（已修复）** | t44 `314823cd` 仅 `apps/web/src/features/analysis/dashboard.css` +7：`@media (max-width:1366px) .an-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }`；根因固定四列在1280第四列约220px容不下W3较长统计方式Segmented（固有宽约250px），控件溢出约28px至约1288，页面溢出8px。修复不缩字号/不隐藏/不改查询权限路由文案/token；1440保持四列。t44 owner-filter 11/11 pass（1.8m，五路径×1440/1280共10组 overflow≤1；1280 2×2四筛选/统计按钮完整单行/无裁切；页面高1112→1176仅多一行），preflight/build exit0；t46 11/11、t47 目视与代码复核 PASS 关闭。 |
+| 12 条 main 测试失败 | 测试旧文案/选择器/t6 → **closed** | t42 main 14 fail 中除 P01/P02 外 12 条：accounts:102、master-p11:271、outbound-bucket-ui:661/775、outbound-manual:10、p5-2-owner-statements:626、reports-basis:143、reports-charts:17×2、shipment-layout:6、stock-pending:36、workbench-kpi-layout:39。t45 `638159e1` 仅 10 个 tests/e2e +32/−15 修复（旧058→当前业务升级句；两处条件重库存明细/条件重明细；按钮带入本趟扫码记录；当前多趟说明；N-004去掉数值水位否定断言；tooltip exact 目标；accounts 1440视口恢复；workbench t6 1280默认64→显式208后原布局断言），保留数据/数值/权限/隐藏/预填/实发/确认/导出/布局强度；t46 10 specs 55/55 pass exit0 6.2m、main --list 783/165 exit0；t47 复核全部关闭。 |
+| E-T41-01（bucket-switch 冷启动 dev 代理未就绪） | 环境观察（历史保留，OPEN/不分配 FL、不关 FL） | t41 首跑4 fail→同 SHA 暖机后4/4 pass 历史记录保留；**t42 完整 L3 已预热 Umi dev/API 后 bucket-switch 全部通过、本次未复现**；仍保留环境观察，不写成产品已修/FL 关闭；下次完整 L3 前继续确保代理就绪/预热。 |
+| E-T46-01（产品/F19 四 spec 组合首跑 b6b 列表夹具数据未就绪） | **环境观察（OPEN/保留，不分配 FL 编号、不关 FL）** | t46 在 HEAD `638159e1` 产品/F19 四 spec 组合首跑 **20 passed/3 failed（23 tests，3.3m，exit1）**：3 fail 全为 b6b 前三条 `toHaveCount(50)` 读到0行（beforeAll `seedListEvidence` 240行夹具冷启动数据就绪时序，位于 t43 helper 之前第63行）；第4条 b6b 与 owner-filter11、list-status4、list-ux4 全过；原失败截图/trace/error-context 冻结 `l3-r2-fix-verify/e2e-fail-artifacts-product-f19/`。同 SHA 同测试无改动，b6b 单独隔离复跑 **4/4 pass exit0，1.9m（非 Playwright retry）**；不是 t43 断言/F19/F02产品失败；不关 FL、不写单次全绿/不继承例外；第三次 L3 前建议预热列表夹具/代理。 |
+| low R2-T47-O1（overlay 退场等待仅局域 b6b） | low/边界 → **OPEN 观察** | t43 仅改 b6b spec，`column-helpers.ts` 未改；其他复用同 helper/同类列设置退出的 spec 在第三次完整 L3 仍可能遇到同类时序；保留低风险观察项，不阻断本次修复复验/评审，不视为已修。 |
+| 其余残余/边界（延续 t27/t28/t38/t41） | 保持 OPEN/边界 | F04 reports-details 满数据截图/长文本/筛选折行证据缺口；F05 F22 未知结果 ref 仅内存/弹窗锁闭；R2-T27-L01 库龄报表双标点；R2-T27-L02 只读 print-templates 16 JSON 旧词（O-9；full仅扫TS/TSX，不称模板JSON清零）；L03 已由 t28 回填；2560×1440原生/真实125%、满数据打印/计费/count-variance满数据、B9-0/U-09/实体套打未实测；t39 26 main specs未全量动态重跑；FL-09/FL-20 OPEN；第三次完整 L3未执行/未通过；未 merge/push/预览/迁移/发布。 |
+
+- 范围/强度：`544363a0..638159e1` 共 **12 files +100/−18**（t43 1 test + t44 1 CSS + t45 10 tests），无 API/contracts/迁移/scripts/docs/package/权限/路由/写链/新库；无删 test/无 retry/sleep/fixme/force/放宽阈值；t47 核验通过。新代码候选 `638159e145e55513bc10062870bf6b6265cd0a6e`；t48 docs-only commit 基于该 HEAD，最终含 docs HEAD 由回传/台账登记。证据 `.local/review-rectification/{r2-l3-r2-report.md,r2-l3-r2-ledger.md,r2-l3-r2-fix-verify.md,r2-l3-r2-fix-review.md}`。
+## R2 完整 L3 第三次（L3-R3）与 P14 测试修复发现回填（2026-12-23，t53；append-only）
+
+> L3-R3 原始 FAIL 记录不因后续修复改记通过；第四次完整 L3 未执行/未通过。FL-09/FL-20 保持 OPEN；E-T41-01/E-T46-01 为环境观察（本次预热未复现，历史保留，不关 FL）。
+
+| Finding/观察 | 严重度/状态 | 结论与证据 |
+|---|---|---|
+| F-L3R3-01（t49 `analysis-dashboard.spec.ts:215` P14 1280 `.an-field` top distinct 期望1实得2） | medium/**测试** → **closed（测试侧）** | 根因：t44/P02 已按批准在 ≤1366 将 dashboard `.an-filters` 改为 2×2，旧 P14 仍要求 1280 四字段一行，未同步；P02 本身 t46 owner-filter 11/11 已验证，无新产品/环境回归。t50 `f1ad144e`（父 `1a831b06`；仅 `tests/e2e/analysis-dashboard.spec.ts` +15/−2）P14 标题更新；保留 `.an-field` toHaveCount(4)，新增 `expect.poll` rounded top 分组断言 `.toEqual(width === 1440 ? [4] : [2, 2])`（1440 四字段一行；1280 两行每行2/2×2）；原 `.an-kpi`4/`.an-top-col`3/`.an-row-2-1 .an-section`2 top distinct=1 及无横溢/1440页高/图表ready/卡片高度108圆角8字号28/URL请求/390移动/双宽及390截图/metrics 全保留；无删/放宽/retry/sleep/force/改阈值/改产品。t50 preflight exit0、定向16/16 pass 1.5m、--list 783/165；t51 独立复验 **PASS**（16/16 pass exit0 96.0s/1.6m，P14 3.9s，隔离快照沿用预热，无E-T41/E-T46复现）；t52 独立评审 **PASS**（无未关闭 blocker/high/medium、无 needs_revision；范围/强度真实，dashboard.css 1366 2×2 规则仍在最终 HEAD、与批准 P02/t46 一致，不写产品已修）。t49 unit 1344/1344 + catalog 39/39 + main 782 passed/1 failed 历史保留并适用。 |
+| R2 完整 L3 第三次总体（t49 @`1a831b06`/代码 `638159e1`） | **FAIL**（unit/catalog 绿，main 782/783/1 fail）→ 唯一失败已关闭，**不写 L3 通过** | 完整单测 1344/1344 pass exit0（≈87m37s）；catalog 39/39 pass exit0（13.3m）；main 783 tests/782 pass/1 fail/0 skipped/0 flaky/exit1（93.6m）；wrapper exit1/约1h46m54s。unit/catalog 全绿不抵销 main 1 failed；未重试/未改阈值/未删放宽/未享例外；第三次为用户 2026-12-23 明确批准的预算例外（`R2-L3-R3-AUTHORIZATION-2026-12-23.md`），不自动第四次；未 merge/push/预览/迁移/发布。 |
+| E-T41-01（bucket-switch 冷启动 dev 代理未就绪）/E-T46-01（b6b 列表夹具冷启动） | 环境观察（历史保留，OPEN/不分配 FL、不关 FL） | t49 开工先清缓存/临时库并预热 Umi dev/API（4313/5176、4312/5175）与列表夹具；正式 main `bucket-switch`/b6b 全过，**两项本次均未复现**；t41/t46 历史失败证据保留，不写产品已修/FL 关闭/单次全绿；t51 隔离快照沿用 t49 预热，无复现；第四次前继续确保代理与夹具预热。 |
+| low R2-T47-O1（overlay 退场等待仅局域 b6b） | low/边界 → **OPEN 观察** | `column-helpers.ts` 未改；其他复用同 helper/同类列设置退场的 spec 仍可能有时序风险；第三次 L3（t49）全量 main 除 P14 外未出现，但该项不视为已修，第四次继续观察。 |
+| 残余/边界（延续 t27/t28/t38/t41/t48） | 保持 OPEN/边界 | F04 reports-details 满数据截图/长文本/筛选折行证据缺口；F05 F22 未知结果 ref 仅内存/弹窗锁闭；R2-T27-L01 双标点；R2-T27-L02 只读 print-templates 16 JSON 旧词（O-9；full仅扫TS/TSX，不称模板JSON清零）；L03 已由 t28 回填；2560×1440原生/真实125%、满数据打印/计费/count-variance满数据、B9-0/U-09/实体套打未实测；t39 26 main specs未全量动态重跑；**FL-09/FL-20 OPEN**；**第四次完整 L3 未执行/未通过**，本批已用3次（t33/t42/t49），第四次须用户另行明确批准并登记预算原因；不自动执行/不授权 merge/push/预览/迁移/发布。 |
+
+- 范围/强度：`1a831b06..f1ad144e` 仅 **1 file +15/−2**（`tests/e2e/analysis-dashboard.spec.ts`）；无产品/CSS/API/contracts/迁移/scripts/docs/其他测试/字体；无删 test/无 retry/sleep/fixme/force/放宽阈值；t51/t52 复核通过。新代码候选 `f1ad144ed5fd10cedd9269fbffb21565ddb5bc48`；t53 docs-only commit 基于该 HEAD，最终含 docs HEAD 由回传/台账登记。证据 `.local/review-rectification/{r2-l3-r3-report.md,r2-l3-r3-ledger.md,r2-l3-r3-fix-verify.md,r2-l3-r3-fix-review.md,R2-L3-R3-AUTHORIZATION-2026-12-23.md}`、`.local/evidence/review-rectification/r2/{l3-r3,l3-r3-fix-dashboard,l3-r3-fix-verify}/`。

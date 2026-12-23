@@ -65,7 +65,7 @@ export async function postCountedBuckets(
         ],
       );
       if (update.changes !== 1)
-        throw new AppError('STOCKTAKE_BUCKET_DRIFT', '盘点期间桶件数已变化，禁止覆盖；请作废重建', 409);
+        throw new AppError('STOCKTAKE_BUCKET_DRIFT', '盘点期间件数已变化，不能覆盖；请作废后重新盘点。', 409);
       journal.push({
         ownerCode: String(row.owner_code),
         productCode: String(row.current_product_code),

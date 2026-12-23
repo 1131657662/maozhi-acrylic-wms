@@ -77,13 +77,13 @@ test('P13 eight blocks, one shared request, contract copy and first screen', asy
   const content = page.getByTestId('workbench-content'),
     meta = page.getByTestId('workbench-meta');
   await expect(content).toBeVisible();
-  // P3-3b2b-2：工作台今日/趋势已并入实桶，「仅聚合层」提示必须移除，改为合口径说明。
+  // P3-3b2b-2：工作台今日/趋势已并入实桶，「仅按包数和吨数登记」提示必须移除，改为合口径说明。
   await expect(page.getByTestId('workbench-layer-notice')).toHaveCount(0);
   await expect(content).not.toContainText(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i);
   await expect(page.getByRole('main')).not.toContainText(/口径|快照|幂等|事务|回滚|落库|校验|枚举|接口/);
   // P13.2/P13.3：页头无描述句，数据行只留「数据截至 …」。
   await expect(meta).toContainText('数据截至');
-  await expect(meta).not.toContainText('含实桶合计');
+  await expect(meta).not.toContainText('含按件重登记库存');
   await expect(page.getByText('今天该干什么', { exact: false })).toHaveCount(0);
   for (const title of ['待我处理', '快捷入口', '近14天收发趋势', '最近操作', '车号、目录与交接'])
     await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
@@ -368,13 +368,13 @@ test('P13 数据行一行 + ⓘ 给完整统计说明', async ({ page }) => {
   await page.goto('/');
   const meta = page.getByTestId('workbench-meta');
   await expect(meta).toContainText('数据截至');
-  await expect(meta).not.toContainText('含实桶合计');
+  await expect(meta).not.toContainText('含按件重登记库存');
   await expect(meta).not.toContainText('件重');
   await expect(meta).not.toContainText('折吨');
   await meta.getByRole('button', { name: '统计说明', exact: true }).focus();
   const tooltip = page.getByRole('tooltip');
-  await expect(tooltip).toContainText('含实桶合计');
-  await expect(tooltip).toContainText('件重桶层');
+  await expect(tooltip).toContainText('含按件重登记库存');
+  await expect(tooltip).toContainText('重量按各件实际重量合计');
 });
 
 test('P13 首屏分区骨架保留区块标题', async ({ page }) => {

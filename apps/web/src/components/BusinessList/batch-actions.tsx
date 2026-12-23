@@ -24,6 +24,8 @@ import { useBatchReverse } from '../../features/document-lifecycle/use-batch-rev
 import { blockerSummary } from '../../features/document-lifecycle/reason-copy';
 import { bookingDateCopy as dateText } from '../../features/business-date/booking-date-copy';
 import { useSubmitLock } from '../form-protection/use-submit-lock';
+import { formCopy } from '../form-protection/copy';
+import { batchReverseFailureDisposition, isValidBatchReverseReason } from '../form-protection/batch-reverse-submission';
 
 export interface BatchRow {
   id: string;
@@ -76,6 +78,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
   const [previews, setPreviews] = useState<Record<string, BatchPreviewItem>>({});
   const [prepareError, setPrepareError] = useState('');
   const [result, setResult] = useState<BatchReverseResponse | null>(null);
+  const [reasonError, setReasonError] = useState('');
+  const [preserved, setPreserved] = useState(false);
   const pendingCommand = useRef<BatchReverseCommand | null>(null);
   const mutation = useBatchReverse();
   const lock = useSubmitLock();
@@ -99,6 +103,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
     setOpen(true);
     setResult(null);
     setPrepareError('');
+    setReasonError('');
+    setPreserved(false);
     setPreviews({});
     pendingCommand.current = null;
     try {
@@ -114,10 +120,15 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
   }
   async function submit() {
     if (refreshing) return;
+    if (!isValidBatchReverseReason(reason)) {
+      setReasonError(formCopy.batchReverseReasonRequired);
+      return;
+    }
+    setReasonError('');
     if (Object.keys(previews).length !== rows.length) return;
     pendingCommand.current ??= {
       kind,
-      reason,
+      reason: reason.trim(),
       ...(businessDate ? { effectiveBusinessDate: businessDate.format('YYYY-MM-DD') } : {}),
       items: rows.map((row) => ({
         id: row.id,
@@ -125,8 +136,20 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
         key: crypto.randomUUID(),
       })),
     };
-    const response = await mutation.mutateAsync(pendingCommand.current);
-    setResult(response);
+    try {
+      const response = await mutation.mutateAsync(pendingCommand.current);
+      setResult(response);
+      setPreserved(false);
+    } catch (error) {
+      if (batchReverseFailureDisposition(error) === 'released') {
+        // 明确拒绝：服务端未执行，释放原请求身份，允许修正原因/日期后以新请求重提。
+        pendingCommand.current = null;
+        setPreserved(false);
+      } else {
+        // 结果未知：保留原请求键与正文；原因/日期锁定，重试继续沿用同一 pendingCommand。
+        setPreserved(true);
+      }
+    }
   }
   return (
     <div
@@ -167,7 +190,8 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
         title="确认批量撤销"
         width={840}
         open={open}
-        onCancel={() => (mutation.isPending ? undefined : setOpen(false))}
+        onCancel={() => (mutation.isPending || preserved ? undefined : setOpen(false))}
+        closable={!mutation.isPending && !preserved}
         afterOpenChange={(nextOpen) => {
           if (!nextOpen && result) {
             onClear();
@@ -182,6 +206,7 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
           disabled: lock.busy || refreshing || preparing || Boolean(prepareError) || Boolean(result),
         }}
         confirmLoading={lock.busy}
+        cancelButtonProps={{ disabled: mutation.isPending || preserved }}
         destroyOnHidden
       >
         {preparing && <Spin description="正在核对单据状态" />}
@@ -203,6 +228,14 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
         )}
         {prepareError && <Alert type="error" showIcon title={prepareError} />}
         {mutation.error && <RequestError type="error" showIcon error={mutation.error} />}
+        {preserved && (
+          <Alert
+            type="warning"
+            showIcon
+            title={formCopy.batchReverseUnknownHint}
+            data-testid={`${kind}-batch-preserved`}
+          />
+        )}
         {result &&
           (() => {
             // R1/F25：逐项结果按稳定业务码呈现；结果暂时无法确认的条目不算“失败”，单独计数并保留核对提示。
@@ -280,7 +313,7 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
               value={businessDate}
               onChange={(value) => setBusinessDate(value)}
               placeholder="留空按各单原业务日"
-              disabled={Boolean(pendingCommand.current) || mutation.isPending}
+              disabled={preserved || mutation.isPending}
               disabledDate={(date) => date.format('YYYY-MM-DD') > shanghaiToday()}
             />
             <Typography.Text type="secondary" data-testid={`${kind}-batch-booking-date-impact`}>
@@ -289,12 +322,22 @@ export function BatchReverseActions({ kind, rows, excluded, selectedCount, onCle
             <Input.TextArea
               aria-label="批量撤销原因"
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              disabled={Boolean(pendingCommand.current) || mutation.isPending}
+              onChange={(event) => {
+                setReason(event.target.value);
+                if (reasonError && event.target.value.trim()) setReasonError('');
+              }}
+              disabled={preserved || mutation.isPending}
               maxLength={500}
               showCount
               autoSize={{ minRows: 3, maxRows: 5 }}
+              status={reasonError ? 'error' : undefined}
+              aria-invalid={Boolean(reasonError)}
             />
+            {reasonError && (
+              <Typography.Text type="danger" role="alert" data-testid={`${kind}-batch-reason-error`}>
+                {reasonError}
+              </Typography.Text>
+            )}
           </Space>
         )}
       </Modal>

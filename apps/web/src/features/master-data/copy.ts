@@ -20,7 +20,7 @@ export const masterCopy = {
     scopeLabel: '全档案',
     generatedAt: (time: string) => `生成于 ${time}`,
   },
-  tabCountScopeHint: '页签数字为启用数',
+  tabCountScopeHint: '各项数字为已启用的档案数',
   batchDrawer: '批次',
   batchDrawerEmpty: '请先在商品列表选择商品，再查看该商品的批次。',
   batchDrawerClose: '关闭',
@@ -180,6 +180,8 @@ export const MASTER_SEARCH = { debounceMs: 300, minLength: 1, vehicleMaxLength: 
 export const masterSearchCopy = {
   browseHint: '输入编码或名称可搜索',
   placeholder: '输入编码、名称或型号搜索',
+  /** T071：货主选择器单独提示按货主名称查找（其它资料选择器仍用通用占位符）。 */
+  placeholderByCatalog: { owners: '输入货主名称查找', suppliers: '输入货主名称查找' } as Partial<Record<string, string>>,
   vehiclePlaceholder: '输入车牌搜索或填写新车牌',
   prompt: '请输入至少 1 个字符搜索',
   loading: '正在搜索',

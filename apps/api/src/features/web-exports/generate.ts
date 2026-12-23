@@ -53,7 +53,7 @@ export function requestedFields(request: ExportRequest, extra: ListField[] = [])
   if (schema === 'matched_lines') {
     const expected = allowed.map((field) => field.key);
     if (JSON.stringify(request.columns) !== JSON.stringify(expected))
-      throw new AppError('EXPORT_COLUMNS', '命中行导出字段固定，请刷新后重试', 422);
+      throw new AppError('EXPORT_COLUMNS', '命中行导出的列固定，请刷新后重试', 422);
   }
   const fields = request.columns.map((key) => allowed.find((f) => f.key === key));
   const identityKey = base[0]!.key;

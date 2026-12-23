@@ -15,12 +15,12 @@ interface Values {
 }
 
 function targetLabel(target: RoughLocationTarget): string {
-  if (target.layer === 'aggregate') return `${target.productName} · 聚合层`;
+  if (target.layer === 'aggregate') return `${target.productName} · 按包数和吨数登记`;
   const bucket = target.bucket;
   const key = bucket
     ? [bucket.batchNo ?? '未分批', bucket.grade ?? '未分级', `${gramsToKilograms(bucket.pieceWeightGrams).toFixed(1)} kg`]
     : [];
-  return `${target.productName} · 件重桶层（${key.join(' / ')}）`;
+  return `${target.productName} · 按件重登记（${key.join(' / ')}）`;
 }
 
 export function RoughLocationDrawer({ target, onClose }: { target: RoughLocationTarget; onClose: () => void }) {

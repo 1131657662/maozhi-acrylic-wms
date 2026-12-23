@@ -363,12 +363,12 @@ test('P19/P20 截止精确商品/组合：productCodes 003≠1003、cells 命中
     // 批次/实桶/单层来源附 batchWarning 与 from；查询/已选来源不提示。
     const fromBatch = await readStockAsOf(c.db, { date: previousEnd, from: 'batch', layer: 'all' });
     assert.equal(fromBatch.from, 'batch');
-    assert.ok(fromBatch.batchWarning?.includes('整款全部层'));
-    assert.ok(fromBatch.range.includes('整款全部层'));
+    assert.ok(fromBatch.batchWarning?.includes('整款的全部库存'));
+    assert.ok(fromBatch.range.includes('整款的全部库存'));
     for (const source of ['grade', 'bucket', 'layer'] as const) {
       const warned = await readStockAsOf(c.db, { date: previousEnd, from: source });
       assert.equal(warned.from, source);
-      assert.ok(warned.batchWarning?.includes('整款全部层'), `${source} 来源提示`);
+    assert.ok(warned.batchWarning?.includes('整款的全部库存'), `${source} 来源提示`);
     }
     for (const source of ['query', 'selection', 'model'] as const) {
       const quiet = await readStockAsOf(c.db, { date: previousEnd, from: source });

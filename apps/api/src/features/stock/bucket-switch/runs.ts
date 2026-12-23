@@ -78,16 +78,18 @@ export async function reconcileRun(db: Database, id: string): Promise<BucketSwit
   const shadow = await shadowTotals(db, id);
   const blockers: BucketSwitchBlocker[] = [];
   if (run.status !== 'shadow')
-    blockers.push(blocker('BUCKET_SWITCH_NOT_PROMOTABLE', '只有影子期的切换运行可以提升'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_PROMOTABLE', '只有仍在临时记录核对中的切换运行可以确认转换。'));
   if (!cell)
-    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已不存在 live 聚合行，不能提升'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_LIVE', '该库存已没有可按包数和吨数登记的余额，不能确认转换。'));
   if (cell && (current.packages !== run.expectedPackages || current.weightGrams !== run.expectedWeightGrams))
-    blockers.push(blocker('BUCKET_SWITCH_STALE', '聚合库存已变化；请中止后重新预检并接管'));
+    blockers.push(blocker('BUCKET_SWITCH_STALE', '按包数和吨数登记的库存已变化；请先中止，再重新核对并重新处理。'));
   if (watermark > run.watermark)
-    blockers.push(blocker('BUCKET_SWITCH_STALE', '影子期存在聚合层流水，提升会中止；请中止后重试'));
+    blockers.push(
+      blocker('BUCKET_SWITCH_STALE', '切换临时记录期间存在按包数和吨数登记的库存流水，切换已中止；请先中止，再重新处理。'),
+    );
   if (shadow.pieces !== run.expectedPackages || shadow.weightGrams !== run.expectedWeightGrams)
-    blockers.push(blocker('BUCKET_SWITCH_STALE', '影子桶合计与 expected 不一致，请重算候选'));
+    blockers.push(blocker('BUCKET_SWITCH_STALE', '切换临时记录的合计与切换前库存不一致，请重新计算候选数量。'));
   if (await stocktakePaused(db, run.warehouseCode))
-    blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停提升'));
+    blockers.push(blocker('WAREHOUSE_STOCKTAKE_PAUSED', '该仓库正在盘点，暂停确认转换。'));
   return { run, current, watermark, shadow, blockers, canPromote: blockers.length === 0 };
 }

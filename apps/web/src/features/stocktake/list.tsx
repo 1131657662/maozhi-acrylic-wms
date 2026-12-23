@@ -29,7 +29,7 @@ import '../../components/BusinessList/style.css';
 import './stocktake.css';
 import '../../styles/p20-visual.css';
 
-export const stocktakeStatus = { counting: '进行中 · 仓库暂停确认', completed: '已回写完成', voided: '已作废' };
+export const stocktakeStatus = { counting: '进行中 · 仓库暂停确认', completed: '已记入库存', voided: '已作废' };
 const DEFAULT_PAGE_SIZE = '20';
 type Summary = z.infer<typeof publicStocktakeListSchema>['inProgressSummary'];
 type SummaryItem = Summary['items'][number];

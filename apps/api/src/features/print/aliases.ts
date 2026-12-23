@@ -79,11 +79,11 @@ async function resolveObject(
   if (input.objectCode) {
     if (objectType === 'product') matches = await lookup('identifier', input.objectCode);
     else matches = await lookup('code', input.objectCode);
-    if (!matches.length) return { issue: '内部对象不存在或不属于所选货主' };
+    if (!matches.length) return { issue: '未找到需要设置打印别名的资料，或资料不属于所选货主' };
   } else if (input.objectName) {
     matches = await lookup('name', input.objectName);
-    if (!matches.length) return { issue: '按对象名称未找到内部对象' };
-    if (matches.length > 1) return { issue: '对象名称匹配到多个对象，请填写对象标识' };
+    if (!matches.length) return { issue: '按系统中的名称未找到对应资料' };
+    if (matches.length > 1) return { issue: '该名称对应多条资料，请填写对象标识' };
   } else {
     return { issue: '对象标识或对象名称至少填写一项' };
   }
@@ -412,7 +412,7 @@ export async function aliasImportTemplate(): Promise<Buffer> {
   guide.addRow({ text: '1. 先选择货主与对象类型（仓库/客户/商品）；同一货主同一对象只保留一条别名记录。' });
   guide.addRow({ text: '2. 对象标识与对象名称至少填写一项；对象名称匹配到多个对象时请填写对象标识。' });
   guide.addRow({ text: '3. 对外叫法必填，最多 200 字符；是否启用填写“是”或“否”，留空按启用处理。' });
-  guide.addRow({ text: '4. 导入分两段：先全表校验预览（不写生效别名），确认后整批原子写入并记操作审计。' });
-  guide.addRow({ text: '5. 别名只影响打印与模板导出；页面、库存、报表、明细数据导出仍使用内部名称。' });
+  guide.addRow({ text: '4. 导入分两段：先全表检查预览（不写生效别名），确认后整批原子写入并记操作审计。' });
+  guide.addRow({ text: '5. 别名只影响打印与模板导出；页面、库存、报表、明细数据导出仍显示系统中的名称。' });
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

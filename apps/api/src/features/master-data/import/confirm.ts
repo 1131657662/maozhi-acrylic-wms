@@ -43,7 +43,11 @@ function rowConflict(rowNo: number, error: unknown): never {
   if (error instanceof AppError)
     throw new AppError('MASTER_IMPORT_CONFLICT', `第 ${rowNo} 行：${error.message}；请重新上传并预览`, 409);
   if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ER_DUP_ENTRY')
-    throw new AppError('MASTER_IMPORT_CONFLICT', `第 ${rowNo} 行：数据已被其他操作写入；请重新上传并预览`, 409);
+    throw new AppError(
+      'MASTER_IMPORT_CONFLICT',
+      `第 ${rowNo} 行的资料已有人录入，请先核对已有档案，再重新上传并预览。`,
+      409,
+    );
   throw error;
 }
 
@@ -137,7 +141,12 @@ export async function confirmMasterImport(
   return db.transaction(async (tx) => {
     const job = await tx.get('SELECT * FROM master_import_jobs WHERE id=? FOR UPDATE', [jobId]);
     if (!job) throw new AppError('MASTER_IMPORT_JOB_NOT_FOUND', '导入任务不存在或已清理，请重新上传并预览', 404);
-    if (String(job.kind) !== kind) throw new AppError('MASTER_IMPORT_KIND_MISMATCH', '导入任务类型不匹配', 409);
+    if (String(job.kind) !== kind)
+      throw new AppError(
+        'MASTER_IMPORT_KIND_MISMATCH',
+        '这份预览与当前选择的资料类型不一致，请核对导入类型，再上传并预览。',
+        409,
+      );
     if (String(job.status) === 'confirmed') {
       const raw = parseJson<Record<string, unknown>>(job.result_json);
       // 058 之前的确认结果为历史证据：旧结果没有 skipped 字段，按 0 兼容读取。

@@ -130,7 +130,7 @@ export type StockAsOfBasisReason = (typeof STOCK_AS_OF_BASIS_REASONS)[number];
 /** P17（C1）：XLSX 布局。reconciliation=三工作表（新默认）；legacy=旧 8 列单表。 */
 export const STOCK_AS_OF_LAYOUTS = ['reconciliation', 'legacy'] as const;
 /** 旧 8 列单表（legacy 布局与 CSV 明细）列头，顺序固定。 */
-export const STOCK_AS_OF_EXPORT_HEADERS = ['仓库', '货主', '商品', '规格', '包数', '吨数', '截止日', '数据提示'] as const;
+export const STOCK_AS_OF_EXPORT_HEADERS = ['仓库', '货主', '商品', '规格', '包数', '吨数', '截止日', '需核对事项'] as const;
 /** 三工作表列头（服务端快照值；业务编码写文本）。 */
 export const STOCK_AS_OF_RECONCILIATION_HEADERS = ['货主', '商品数', '库存行数', '包数', '重量（吨）', '负库存行数'] as const;
 export const STOCK_AS_OF_PRODUCT_HEADERS = [
@@ -141,7 +141,7 @@ export const STOCK_AS_OF_PRODUCT_HEADERS = [
   '仓库数',
   '包数',
   '重量（吨）',
-  '数据提示',
+  '需核对事项',
 ] as const;
 export const STOCK_AS_OF_WAREHOUSE_HEADERS = [
   '货主',
@@ -151,7 +151,7 @@ export const STOCK_AS_OF_WAREHOUSE_HEADERS = [
   '仓库',
   '包数',
   '重量（吨）',
-  '数据提示',
+  '需核对事项',
 ] as const;
 
 export const stockAsOfCopy = {
@@ -176,27 +176,27 @@ export const stockAsOfCopy = {
   multiOwners: '多货主',
   allWarehouses: '全部仓库',
   allModels: '全部型号',
-  basisClose: '关账快照',
+  basisClose: '关账记录',
   basisRecalc: '按流水重算',
   recalcNote: '重算结果，非关账原件',
-  closeUnavailable: '该截止日没有可用的关账快照，请改用按流水重算',
+  closeUnavailable: '该截止日没有可用的关账记录，请改用按流水重算',
   // R1-F03：关账快照仅保存按仓库+货主+商品合并值，不能单独当聚合层/实桶层使用。
   closeLayerUnsupported:
-    '关账记录只保存按仓库、货主、商品合并的库存，不能单独查询按包吨或按件重登记的库存。请把统计方式切换为「按流水重算」，或把层切换为「全部库存」。',
-  layerUnsupported: '当前数据库不支持按层查询截止库存，请把层切换为「全部库存」。',
-  layerRecalcNote: '关账记录只含按包吨与按件重合并后的库存；按包吨或按件重单层查询时按已入账流水重算，不是关账原件。',
-  layerScopeRecalc: '单层按流水重算',
-  stale: '筛选范围或快照已变化，请重新核对后再导出',
+    '关账记录只保存按仓库、货主、商品合并的库存，不能单独查询按包数和吨数登记或按件重登记的库存。请把统计方式切换为「按流水重算」，或把库存层切换为「全部库存」。',
+  layerUnsupported: '当前系统不支持按库存层查询截止库存，请把库存层切换为「全部库存」。',
+  layerRecalcNote: '关账记录只含按包数和吨数登记与按件重登记合并后的库存；按其中一种方式单独查询时，按已入账流水重算，不是关账原件。',
+  layerScopeRecalc: '按单一计量方式重算',
+  stale: '筛选范围或数据已变化，请重新核对后再导出',
   layoutUnsupported: '不支持的导出布局',
   scopeInvalid: '筛选组合不合法，请调整后再查询或导出',
   cutoverNote: '统计至截止日当天结束（含当天已入账流水）；待确认单据未计入合计，也不导出',
   generatedAtLabel: '生成时刻',
   rangeLabel: '有效范围',
   // P19：批次/等级/实桶/单层转整款范围提示与 cells 分类说明。
-  batchWholeProduct: '由批次/等级/实桶/单层选择转入截止时按整款全部层统计；导出不含批次/等级明细',
+  batchWholeProduct: '由批次、等级、按件重登记或单一计量方式转入截止时，按整款的全部库存统计；导出不含批次、等级明细',
   cellsNoBalance: '部分已选组合在截止日没有余额行，导出仅包含实际返回行',
   cellsAbsent: '部分已选组合在当前库存数据集中无此身份（已失效），请重新核对后再查询',
-  cellsOutOfScope: '部分已选组合被当前筛选、权限、层、日期或关账口径排除，未计入本次结果',
+  cellsOutOfScope: '部分已选组合被当前筛选、权限、库存层、日期或关账统计方式排除，未计入本次结果',
   cellsUnrecorded: '未记录',
 } as const;
 

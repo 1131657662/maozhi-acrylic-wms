@@ -16,7 +16,7 @@ const labels = new Map<string, [LedgerEvent['family'], string]>([
   ['outbound.reverse', ['outbound', '出库撤销']],
   ['stock.adjust', ['manual', '人工调整']],
   ['stock.correct', ['correction', '数量更正']],
-  ['stocktake.post', ['count', '盘点回写']],
+  ['stocktake.post', ['count', '盘点更新库存']],
 ]);
 function classification(
   type: string,
@@ -171,7 +171,7 @@ export function normalizeEvent(row: Row): LedgerEvent {
     deleted: row.source_del_flag === 1,
     postedAt,
     operationType: type,
-    timeStatus: row.source_id != null ? '时间未核实' : 'UTC → 上海时间',
+    timeStatus: row.source_id != null ? '时间未核实' : '已换算为上海时间',
     checkState: '待核对',
   };
 }

@@ -6,19 +6,19 @@ import { gramsToKilograms } from '../document-lines/measure-format';
 import { blockerText, reasonCopy } from './reason-copy';
 
 const copy = {
-  bucketLayer: '件重桶',
-  bucketNote: '件重桶按原桶键反向补偿，不写聚合层，不改原桶件重。',
+  bucketLayer: '按件重登记',
+  bucketNote: '撤销后，按原货主、仓库、商品、批号、等级和单件重量恢复件数。按包数和吨数登记的库存不变。',
   batch: '批号',
   grade: '等级',
-  pieceWeight: '具体件重',
+  pieceWeight: '单件重量',
   currentPieces: '当前件数',
-  reversePieces: '反向件数',
-  afterPieces: '补偿后件数',
+  reversePieces: '撤销时增减件数',
+  afterPieces: '撤销后件数',
   weight: '折吨',
   warehouse: '仓库',
   current: '当前库存',
-  reverse: '反向补偿',
-  after: '补偿后库存',
+  reverse: '撤销时库存变化',
+  after: '撤销后库存',
   empty: '—',
 };
 

@@ -15,7 +15,7 @@ export const importCopy = {
     vehicles: '导入车辆',
   } satisfies Record<MasterImportKind, string>,
   title: (kind: MasterImportKind) => `${masterImportKindLabels[kind]}导入`,
-  hint: '先下载模板按列填写；导入只新增、不更新，已存在的档案会跳过，格式错误会作为错误行报告。',
+  hint: '请按模板填表。导入只新增档案。已有资料不会被覆盖，请在预览中核对跳过和报错的行。',
   templateHint: '模板含数据表与填表说明；表头不要改名或增删列。',
   template: '下载模板',
   templateLoading: '正在准备模板',
@@ -48,7 +48,7 @@ export const importCopy = {
     `共 ${total} 行：可导入 ${valid} 行，${skipped ? `跳过 ${skipped} 行，` : ''}错误 ${errors} 行`,
   previewProducts: (count: number) => `确认后将新建 ${count} 个商品`,
   previewBatches: (batches: number, products: number, reused: number) =>
-    `确认后将新建 ${batches} 个批次、${products} 个商品；${reused} 行复用现有商品`,
+    `确认后将新增 ${batches} 个批次、${products} 个商品。有 ${reused} 行会使用已有商品档案。`,
   previewBatchesNoReuse: (batches: number, products: number) => `确认后将新建 ${batches} 个批次、${products} 个商品`,
   previewCatalog: (kind: MasterImportKind, count: number) =>
     `确认后将新增 ${count} ${kind === 'vehicles' ? '辆车辆' : `个${masterImportKindLabels[kind]}`}`,

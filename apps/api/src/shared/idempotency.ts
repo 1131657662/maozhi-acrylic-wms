@@ -9,7 +9,11 @@ export async function replayCommand<T>(db: Database, scope: string, key: string,
   const commandKey = `${scope}:${actor.username}:${key}`;
   const previous = await db.get('SELECT payload_hash,result_json FROM idempotent_commands WHERE command_key=?', [commandKey]);
   if (!previous) return undefined;
-  ensure(previous.payload_hash === hash(JSON.stringify(input)), 'IDEMPOTENCY_CONFLICT', '幂等键已用于不同请求');
+  ensure(
+    previous.payload_hash === hash(JSON.stringify(input)),
+    'IDEMPOTENCY_CONFLICT',
+    '同一操作已提交过不同内容，本次操作未执行，请先核对相关记录后再处理。',
+  );
   return schema.parse(JSON.parse(String(previous.result_json)));
 }
 export async function saveCommand(db: Database, scope: string, key: string, input: unknown,

@@ -29,7 +29,7 @@ export async function saveReading(db: Database, command: ReadingCommand) {
     if (replay) return replay;
     const counting = await lockCounting(tx, id);
     if (String(counting.inventory_layer) === 'bucket')
-      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '该盘点单是件重桶层盘点，请使用桶层录入接口', 422);
+      throw new AppError('STOCKTAKE_LAYER_MISMATCH', '这张单按件重盘点，请按单件重量逐项填写实盘件数。', 422);
     // G1 also covers "continue counting": a cell that gained a second owner's stock is rejected early.
     await assertStocktakeOwnerUnique(tx, String(counting.warehouse_code), [productCode]);
     const row = await tx.get(`${lineSelect} WHERE s.stocktake_id=? AND s.product_code=?`, [id, productCode]);

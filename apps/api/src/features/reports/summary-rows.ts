@@ -130,7 +130,7 @@ function mergeGroup(
     }
     if (part.checkState === '不可验证') merged.checkState = '不可验证';
     for (const reason of part.reasons) if (!merged.reasons.includes(reason) && merged.reasons.length < 12) merged.reasons.push(reason);
-    if (part.timeStatus !== 'UTC → 上海时间') merged.timeStatus = part.timeStatus;
+    if (part.timeStatus !== '已换算为上海时间') merged.timeStatus = part.timeStatus;
   }
   merged.netPackages = addExact(merged.inboundPackages, -merged.outboundPackages);
   merged.netGrams = addExact(merged.inboundGrams, -merged.outboundGrams);

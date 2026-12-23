@@ -4,17 +4,17 @@ import { monthRange } from '../calendar.ts';
 import { BILLING_EXCEL_KEY, BILLING_EXCEL_VERSION } from './template.ts';
 
 const gap = (message: string): never => {
-  throw new AppError('BILLING_EXCEL_TEMPLATE_GAP', `当前受控核对模板暂不能无损承载该账单明细：${message}`, 422);
+  throw new AppError('BILLING_EXCEL_TEMPLATE_GAP', `当前核对用 Excel 模板暂不能完整承载该账单明细：${message}`, 422);
 };
 function parse(value: unknown, label: string): Dec {
-  if (value == null || typeof value !== 'string') gap(`${label} 缺少十进制值`);
-  try { return parseDec(String(value)); } catch { return gap(`${label} 不是十进制数`); }
+  if (value == null || typeof value !== 'string') gap(`${label} 缺少数值`);
+  try { return parseDec(String(value)); } catch { return gap(`${label} 不是有效数字`); }
 }
 function exactScale(value: unknown, scale: number, label: string, signed = false): string {
   const d = parse(value, label);
   if (!signed && d.n < 0n) gap(`${label} 为负数`);
   const rounded = roundD(d, scale);
-  if (cmpD(rounded, d) !== 0) gap(`${label} 超过 ${scale} 位小数，模板不能无损取整`);
+  if (cmpD(rounded, d) !== 0) gap(`${label} 超过 ${scale} 位小数，模板无法完整保留`);
   return formatD(rounded, scale);
 }
 function money2(value: unknown, label: string, signed = true): string { return exactScale(value, 2, label, signed); }
@@ -65,7 +65,7 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
         const q = tonnes4(row.billableTonDays, '仓储吨天计租量'); const price = price6(row.unitPrice, '仓储吨天单价');
         const raw = mulD(parseDec(q), parseDec(price));
         const amount = fixed(raw, 2);
-        if (amount !== money2(row.amount, '仓储吨天金额', false)) gap('仓储吨天逐日公式结果与冻结展示金额不一致');
+        if (amount !== money2(row.amount, '仓储吨天金额', false)) gap('仓储吨天逐日公式结果与已确认展示金额不一致');
         storageRows.push({ productName: safeText(row.productName, 120), date: String(row.date),
           documentNo: safeText(row.documentNo ?? pub.invoiceNo ?? '计费明细', 80), summary: '仓储吨天逐日计租',
           endingTonnes: ending, decreaseTonnes: decrease, chargeableTonnes: q, unitPrice: price,
@@ -75,9 +75,9 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
     } else {
       for (const row of groupRows) {
         const q = tonnes4(row.billableTonDays, '型号仓租吨天'); const price = price6(row.unitPrice, '型号仓租单价');
-        if (row.unitPrice == null) gap('型号仓租同日同型号存在多个单价，需受控模板拆分后才能导出');
+        if (row.unitPrice == null) gap('型号仓租同日同型号存在多个单价，需在核对用 Excel 模板中拆分后才能导出');
         const amount = fixed(mulD(parseDec(q), parseDec(price)), 2);
-        if (amount !== money2(row.amount, '型号仓租金额', false)) gap('型号仓租逐日公式结果与冻结金额不一致');
+        if (amount !== money2(row.amount, '型号仓租金额', false)) gap('型号仓租逐日公式结果与已确认金额不一致');
         modelRows.push({ modelName: safeText(row.productModel ?? row.productName, 120, '未分型号'), date: String(row.date),
           tonnes: q, unitPrice: price, amount, note: safeText(row.note ?? '', 300, '') });
       }
@@ -93,7 +93,7 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
         basis: '随单包库月租', quantity: null, unit: null, unitPrice: null, amount, note: '' };
       if (area) {
         const q = tonnes4(row.quantity, '包库面积'); const p = price6(row.unitPrice, '包库面积单价');
-        if (fixed(mulD(parseDec(q), parseDec(p)), 2) !== amount) gap('包库面积×月单价公式与冻结月租不一致');
+        if (fixed(mulD(parseDec(q), parseDec(p)), 2) !== amount) gap('包库面积×月单价公式与已确认月租不一致');
         Object.assign(entry, { quantity: q, unit: safeText(row.unit, 24), unitPrice: p });
       }
       packageRows.push(entry);
@@ -106,7 +106,7 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
       const product = mulD(parseDec(tonnes), parseDec(price));
       const raw = algorithm === 'model_day' ? roundD(product, 2) : product;
       const amount = fixed(raw, 2);
-      if (amount !== money2(row.amount, '装卸金额', true)) gap('装卸逐行公式与冻结金额不一致');
+      if (amount !== money2(row.amount, '装卸金额', true)) gap('装卸逐行公式与已确认金额不一致');
       handlingRows.push({ modelName: algorithm === 'model_day' ? safeText(row.productModel ?? row.productName, 120, '未分型号') : null,
         productName: safeText(row.productName, 120), date: String(row.date), documentNo: safeText(row.documentNo, 80),
         itemName: safeText(row.itemName, 120), direction: row.direction === 'outbound' ? 'outbound' : 'inbound', tonnes,
@@ -125,7 +125,7 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
       if (mode === 'quantity_price') {
         const q = tonnes4(row.quantity, '附加费数量', true); const p = price6(row.unitPrice, '附加费单价');
         raw = mulD(parseDec(q), parseDec(p));
-        if (fixed(raw, 2) !== amount) gap('数量×单价附加费公式与冻结金额不一致');
+        if (fixed(raw, 2) !== amount) gap('数量×单价附加费公式与已确认金额不一致');
         Object.assign(entry, { quantity: q, unit: safeText(row.unit, 24), unitPrice: p });
       } else {
         raw = parseDec(amount);
@@ -140,10 +140,10 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
       const billedKey = String(row.normalizedContainerNo ?? '');
       // 计费规范化键保留业务内部空格语义；公式核对模板按 ISO 字母数字/连字符核对键输出，去掉空白并在 note 保留原始业务柜号。
       const normalized = billedKey.replace(/\s+/g, '');
-      if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(normalized)) gap(`装柜费柜号“${billedKey}”无法规范化为受控核对键`);
+      if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(normalized)) gap(`装柜费柜号“${billedKey}”格式不正确，无法用于核对`);
       const q = tonnes4(row.quantity, '装柜数量'); const p = price6(row.unitPrice, '装柜单价');
       const amount = money2(row.amount, '装柜金额', false);
-      if (fixed(mulD(parseDec(q), parseDec(p)), 2) !== amount) gap('装柜费公式与冻结金额不一致');
+      if (fixed(mulD(parseDec(q), parseDec(p)), 2) !== amount) gap('装柜费公式与已确认金额不一致');
       const participants = (Array.isArray(row.participatingWarehouseNames) ? row.participatingWarehouseNames : []).map((x: unknown) => safeText(x, 120));
       if (!participants.length || new Set(participants).size !== participants.length || !participants.includes(warehouseName)) gap('装柜费参与仓清单不合法');
       const businessNo = row.businessContainerNo == null ? billedKey : String(row.businessContainerNo);
@@ -169,10 +169,10 @@ export function buildFrozenInvoiceV11(invoice: Record<string, any>, pub: Record<
   const pre = addD(addD(storageVisible, packageVisible), addD(handlingVisible, addD(surchargeVisible, containerVisible)));
   const preText = fixed(pre, 2);
   const displaySubtotal = money2(pub.displaySubtotal, '可见分项合计', true);
-  if (preText !== displaySubtotal) gap('逐明细公式取整后的分项合计与原账单可见分项合计不一致，不能无损导出');
+  if (preText !== displaySubtotal) gap('逐明细公式取整后的分项合计与原账单可见分项合计不一致，不能完整导出');
   const finalText = money2(pub.finalReceivable, '最终应收', true);
   const diffText = fixed(subD(parseDec(finalText), pre), 2);
-  if (diffText !== money2(pub.roundingAdjustment, '最终舍入差额', true)) gap('模板舍入差额与原账单冻结差额不一致');
+  if (diffText !== money2(pub.roundingAdjustment, '最终舍入差额', true)) gap('模板舍入差额与原账单已确认差额不一致');
   const precision = Number(pub.precision);
   if (fixed(roundD(rawTotal, precision), 2) !== finalText) gap('模板高精度合计按货主精度舍入后与原账单最终应收不一致');
   const versionNo = Number(pub.versionNo ?? invoice.version_no);

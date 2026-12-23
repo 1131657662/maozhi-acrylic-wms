@@ -38,7 +38,10 @@ test('B3a 零库存盘盈独立包重入账；软删库存不被隐式覆盖', a
       sourceDelFlag: 1,
     });
     const before = await businessFingerprint(db);
-    await assert.rejects(postStocktake(db, command), /禁止覆盖/);
+  await assert.rejects(
+    postStocktake(db, command),
+    /实盘数量不完整、商品不可用或库存与盘点开始时的记录不一致，本次不能记入库存/,
+  );
     assert.deepEqual(await businessFingerprint(db), before);
     // Synthetic fixture only: remove the injected tombstone, never historical user data.
     await db.run("DELETE FROM stock_aggregate WHERE product_code='COUNT-ZERO'");

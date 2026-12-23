@@ -58,13 +58,13 @@ export function tripRowFromDb(row: Record<string, unknown>): TripRow {
 
 export async function requireP51(db: Database): Promise<void> {
   if (!(await p51Ready(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 053，趟次与改货功能暂不可用', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持趟次与修改计划，请联系系统维护人员。', 409);
 }
 
 /** P21：非空趟次柜号在未 061 的旧库 fail closed 409（事务内任何写入前检查）。 */
 export function assertTripContainerWritable(containerNo: string | null, ready: boolean): void {
   if (containerNo != null && !ready)
-    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 061，趟次柜号暂不可用；请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持趟次柜号，请联系系统维护人员。', 409);
 }
 
 /**
@@ -166,7 +166,7 @@ export async function assertTripEmpty(db: Database, trip: TripRow): Promise<void
     [trip.id],
   );
   if (work || pending || draft)
-    throw new AppError('TRIP_HAS_ACTIVE_ITEMS', '本趟已有装车记录或待归行，不能换车或取消', 409);
+    throw new AppError('TRIP_HAS_ACTIVE_ITEMS', '本趟已有装车记录、临时登记或草稿，不能换车或取消。请先核对本趟明细。', 409);
 }
 
 /**

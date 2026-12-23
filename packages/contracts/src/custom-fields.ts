@@ -145,7 +145,7 @@ export const updateCustomFieldSchema = z
     active: z.boolean().optional(),
     description: optionalText(200),
   })
-  .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
+.refine((input) => Object.keys(input).length > 0, '至少修改一项内容');
 export type UpdateCustomFieldInput = z.infer<typeof updateCustomFieldSchema>;
 
 /**
@@ -288,7 +288,7 @@ export function validateCustomFieldValues(
       ? new Map(Object.entries(input as Record<string, unknown>))
       : new Map<string, unknown>();
   if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input)))
-    issues.push({ fieldKey: '', message: '自定义字段必须按字段键与值提交' });
+  issues.push({ fieldKey: '', message: '自定义字段内容格式不正确' });
   // 停用/已无定义的旧值先保留；本次提交只能覆盖启用字段，不会删掉历史值。
   for (const [key, stored] of Object.entries(previous ?? {})) {
     const definition = byKey.get(key);

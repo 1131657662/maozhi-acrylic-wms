@@ -198,7 +198,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
       .first()
       .click();
     await expect(page.getByTestId('shipment-records')).toContainText(
-      `件重桶：${seed.batch.batchNo} · ${seed.grade} · 305.5 kg × 1 件、${seed.batch.batchNo} · ${seed.grade} · 306 kg × 1 件`,
+      `按件重实发明细：${seed.batch.batchNo} · ${seed.grade} · 305.5 kg × 1 件、${seed.batch.batchNo} · ${seed.grade} · 306 kg × 1 件`,
     );
     await expect(page.getByTestId('shipment-bucket-table')).toContainText('305.5 kg');
     await screenshotWidths(page, 'p3-3b2a-bucket-record');
@@ -207,8 +207,8 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
     await openDetailMore(page);
     await page.getByRole('button', { name: '核对撤销误确认' }).click();
     const drawer = page.getByRole('dialog', { name: /撤销误确认/ });
-    await expect(drawer).toContainText('件重桶 · 305.5 kg');
-    await expect(drawer).toContainText('件重桶 · 306 kg');
+    await expect(drawer).toContainText('按件重登记 · 305.5 kg');
+    await expect(drawer).toContainText('按件重登记 · 306 kg');
     await expect(drawer).toContainText(`批号 ${seed.batch.batchNo}`);
     await expect(drawer).toContainText('+1 件');
     await drawer.getByLabel('误确认原因', { exact: true }).fill('件重桶确认复核：撤销后回原桶键');
@@ -248,7 +248,7 @@ test('P3-3b2a 出库确认按件重桶选件数实发，发货记录带桶明细
   }
 });
 
-test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层', async ({ page }) => {
+test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走按包数和吨数登记', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);
   const seed = await seedBuckets(page, [305500]);
@@ -306,7 +306,7 @@ test('P3-3b2a 混合层出库单：件重行走桶、包/吨行仍走聚合层',
       bucket: 1,
       aggregate: 1,
     });
-    // 件重行只扣桶、不写聚合 stock；包/吨行只扣聚合层。
+    // 件重行只扣桶、不写聚合 stock；包/吨行只扣按包数和吨数登记。
     expect(
       Number((await db.get(`SELECT COUNT(*) AS count FROM stock_aggregate WHERE product_code=?`, [seed.product.id])).count),
     ).toBe(0);
@@ -424,7 +424,7 @@ test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷�
     await dialog.getByRole('button', { name: '确认发货', exact: true }).click();
     expect((await response).status()).toBe(409);
     // R1/F25·F26：按稳定业务码呈现真实原因（件重桶库存不足），不再统一说“未保存/单据已变化”；保留刷新可用量动作。
-    await expect(dialog).toContainText('所选件重库存不足');
+  await expect(dialog).toContainText('所选单件重量的库存不足');
     await expect(dialog).toContainText('本次操作未执行');
     await expect(dialog).not.toContainText('本次发货未保存');
     // 输入保留：306 的本次件数仍在，未生成发货记录。
@@ -706,7 +706,7 @@ test('R1-17 10,000 桶大表格：分页显示全部、跨页输入保留、提�
   await enterShipment(page);
   const picker = page.getByTestId(`bucket-picker-${order.lines[0]!.id}`);
   // 分页：默认每页 50 行，显示总桶数 10,000，全部可定位（不是只返回/只渲染前 200）。
-  await expect(picker).toContainText('共 10000 个实际库存桶');
+  await expect(picker).toContainText('共 10000 条件重库存明细');
   await expect(picker.locator('.ant-table-tbody tr[data-row-key]')).toHaveCount(50);
   const labels = await picker.getByRole('spinbutton').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   expect(labels[0]).toBe('本次件数 1 0.1 批号 未分批 等级 未分级');
@@ -847,7 +847,7 @@ test('R1-17 10,000 桶更正大表格：分页显示全部原桶、跨页更正�
   const pager = drawer.locator('.ant-table-pagination');
   // 10,000 桶初始化/首次渲染在开发模式较慢：显式放宽“出现”的等待，不改变任何断言口径。
   await expect(table).toBeVisible({ timeout: 30000 });
-  await expect(pager).toContainText('共 10000 个原桶', { timeout: 20000 });
+  await expect(pager).toContainText('共 10000 条件重明细', { timeout: 20000 });
   await expect(table.locator('tbody tr[data-row-key]')).toHaveCount(50);
   // 第 1 页：0.1kg 原桶 1 → 0；差额立即可见（-1 件 / -0.0001 吨）。
   const firstInput = table.getByRole('spinbutton', { name: /^0\.1 千克 更正后件数/ });

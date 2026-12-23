@@ -70,7 +70,7 @@ export function emptyMonth(
     outboundReversals: 0,
     checkState: '可验证',
     reasons: [],
-    timeStatus: 'UTC → 上海时间',
+    timeStatus: '已换算为上海时间',
   };
 }
 export function cellFor(
@@ -135,7 +135,8 @@ export function finalizeChain(chain: CellChain): void {
   if (chain.layer !== 'bucket') return;
   const first = chain.events[0];
   if (first && (first.beforePackages !== 0 || first.beforeGrams !== 0)) {
-    for (const row of chain.periods.values()) mark(row, '件重桶层首笔流水的前值不是 0，层内链不可验证');
+    for (const row of chain.periods.values())
+      mark(row, '首笔件重流水已有期初件数，缺少更早记录，暂时无法核对。请检查期初库存。');
     return;
   }
   for (const row of chain.periods.values()) {
@@ -170,7 +171,7 @@ export function mergeChains(cell: Cell, periods: Period[]): void {
       }
       if (part.checkState === '不可验证') row.checkState = '不可验证';
       for (const reason of part.reasons) mark(row, reason);
-      if (part.timeStatus !== 'UTC → 上海时间') row.timeStatus = part.timeStatus;
+    if (part.timeStatus !== '已换算为上海时间') row.timeStatus = part.timeStatus;
     }
     for (const key of balanceKeys)
       if (!known.has(key)) (row as unknown as Record<string, number | null>)[key] = null;

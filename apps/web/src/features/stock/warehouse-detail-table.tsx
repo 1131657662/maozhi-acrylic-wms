@@ -179,8 +179,9 @@ export function WarehouseDetailTable({
             {stockDetailCopy.tonnesUnit} / {data.pageSubtotal.packages} {stockDetailCopy.packagesUnit}
           </span>
           <span data-testid="warehouse-detail-layer-subtotal">
-            聚合层 {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 / {data.layerSubtotal.aggregate.packages} 包 ·{' '}
-            件重桶 {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨 / {data.layerSubtotal.bucket.packages} 件
+            按包数和吨数登记 {tonnes(data.layerSubtotal.aggregate.weightGrams)} 吨 /{' '}
+            {data.layerSubtotal.aggregate.packages} 包 · 按件重登记{' '}
+            {tonnes(data.layerSubtotal.bucket.weightGrams)} 吨 / {data.layerSubtotal.bucket.packages} 件
           </span>
         </span>
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: spacing[8], alignItems: 'center' }}>

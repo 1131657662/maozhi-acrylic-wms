@@ -88,12 +88,12 @@ test('B6e-2 盲盘登记发现商品、冲突保留、编辑删除、揭示回�
     await page.getByRole('button', { name: '确认揭示', exact: true }).click();
     row = page.getByRole('row').filter({ hasText: code });
     await expect(row).toContainText('0 / 0.0000');
-    await page.getByRole('button', { name: '核对差异并回写', exact: true }).click();
+  await page.getByRole('button', { name: '核对差异并更新库存', exact: true }).click();
     drawer = page.getByRole('dialog');
     await expect(drawer).toContainText('差异 2 行：+0.5354 吨 / +2 包');
-    await drawer.getByLabel('回写原因', { exact: true }).fill('发现行与原盘点差异一起回写');
+  await drawer.getByLabel('更新库存原因', { exact: true }).fill('发现行与原盘点差异一起回写');
     await screenshotWidths(page, 'b6e-2-discovery-preview');
-    await drawer.getByRole('button', { name: '人工确认并回写库存', exact: true }).click();
+  await drawer.getByRole('button', { name: '人工确认并更新库存', exact: true }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page.getByRole('button', { name: '登记发现商品', exact: true })).toHaveCount(0);
     await expect(row.getByRole('button')).toHaveCount(0);

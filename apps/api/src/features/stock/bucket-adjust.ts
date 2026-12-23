@@ -41,7 +41,7 @@ async function product(db: Database, input: BucketAdjustment): Promise<ProductRo
     '商品不存在或已停用',
   );
   if (String(row.owner_code) !== input.ownerCode)
-    throw new AppError('BUCKET_OWNER_MISMATCH', '商品不属于所选货主，不能用该货主调整桶', 422);
+    throw new AppError('BUCKET_OWNER_MISMATCH', '商品不属于所选货主，不能用该货主调整这项库存。', 422);
   return row;
 }
 
@@ -52,7 +52,7 @@ async function batch(db: Database, input: BucketAdjustment, productId: string) {
   ]);
   if (!row) throw new AppError('LINE_BATCH_NOT_FOUND', '批次不存在或已删除', 422);
   if (String(row.owner_code) !== input.ownerCode || String(row.product_id) !== productId)
-    throw new AppError('BUCKET_BATCH_MISMATCH', '批次不属于该货主/商品，不能用于该桶', 422);
+    throw new AppError('BUCKET_BATCH_MISMATCH', '批次不属于该货主或商品，不能用于这项库存。', 422);
   return String(row.batch_no);
 }
 
@@ -89,7 +89,7 @@ export async function adjustBucket(db: Database, input: BucketAdjustment, key: s
     const replay = await replayCommand(tx, 'stock.bucket-adjust', key, payload, actor, bucketAdjustmentResultSchema);
     if (replay) return replay;
     if (!(await stockBucketsReady(tx)) || !(await stockJournalLayersReady(tx)))
-      throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶库存尚未迁移，暂不可调整', 409);
+      throw new AppError('BUCKET_LAYER_UNSUPPORTED', '暂时不能调整按件重登记的库存，请联系系统维护人员。', 409);
     await activeMaster(tx, 'warehouses', payload.warehouseCode);
     await assertWarehouseOpen(tx, payload.warehouseCode);
     await assertBucketCellsOpen(tx, payload.warehouseCode, [
@@ -118,13 +118,20 @@ export async function adjustBucket(db: Database, input: BucketAdjustment, key: s
         payload.pieceWeightGrams,
       ],
     );
-    if (!row) throw new AppError('BUCKET_NOT_FOUND', '该桶不存在或不是实桶，不能直接调整', 422);
+    if (!row)
+      throw new AppError(
+        'BUCKET_NOT_FOUND',
+        '找不到可调整的件重库存。请刷新库存明细，核对货主、商品、批号和单件重量。',
+        422,
+      );
     const before = Number(row.pieces);
     if (before !== payload.expectedPieces)
-      throw new AppError('STALE_BUCKET', '桶件数已变化，输入已保留；请刷新当前值并核对后重试', 409);
+      throw new AppError('STALE_BUCKET', '当前件数已变化，输入已保留；请刷新当前值并核对后重试。', 409);
     const after = before + payload.piecesDelta;
-    if (after < 0) throw new AppError('INSUFFICIENT_BUCKET_STOCK', '调整后桶件数为负，操作未执行', 422);
-    if (after > INT_MAX) throw new AppError('BUCKET_OVERFLOW', '调整后件数超过数据库上限，操作未执行', 422);
+    if (after < 0)
+      throw new AppError('INSUFFICIENT_BUCKET_STOCK', '减少的件数超过现有库存。请刷新当前件数，核对要减少的数量。', 422);
+    if (after > INT_MAX)
+      throw new AppError('BUCKET_OVERFLOW', '调整后件数超过系统上限，操作未执行。请核对调整数量。', 422);
 
     const operation = await createOperation(
       tx,
@@ -150,7 +157,7 @@ export async function adjustBucket(db: Database, input: BucketAdjustment, key: s
         before,
       ],
     );
-    if (update.changes !== 1) throw new AppError('STALE_BUCKET', '桶件数已变化，操作未执行', 409);
+    if (update.changes !== 1) throw new AppError('STALE_BUCKET', '件数已变化，操作未执行。请刷新当前值并核对后重试。', 409);
     await insertBucketJournal(tx, operation, payload.warehouseCode, [
       {
         ownerCode: payload.ownerCode,

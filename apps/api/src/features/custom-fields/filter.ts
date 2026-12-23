@@ -182,7 +182,7 @@ export async function resolveCustomFieldFilters(
   for (const [index, filter] of filters.entries()) {
     const definition = byKey.get(filter.fieldKey);
     if (!definition)
-      throw new AppError('CUSTOM_FIELD_FILTER_UNKNOWN', '筛选字段不存在或已删除', 422);
+      throw new AppError('CUSTOM_FIELD_FILTER_UNKNOWN', '筛选的自定义字段不存在或已删除', 422);
     if (!definition.active || !definition.searchable)
       throw new AppError('CUSTOM_FIELD_NOT_SEARCHABLE', `「${definition.label}」不支持按值筛选`, 422);
     const job = jobs.get(filter.fieldKey);

@@ -15,14 +15,14 @@ export const bucketSwitchSourceTypeSchema = z.enum(['rebuild', 'count']);
 export type BucketSwitchSourceType = z.infer<typeof bucketSwitchSourceTypeSchema>;
 
 export const bucketSwitchStatusLabels: Record<BucketSwitchRunStatus, string> = {
-  shadow: '影子期',
-  promoted: '已提升',
+  shadow: '临时记录核对中',
+  promoted: '已转换',
   aborted: '已中止',
-  superseded: '已被接管',
+  superseded: '已被重新处理',
 };
 export const bucketSwitchSourceLabels: Record<BucketSwitchSourceType, string> = {
-  rebuild: '可重建（按入库证据）',
-  count: '逐桶实盘（按现场件数）',
+  rebuild: '可重建（按件重入库证据）',
+  count: '需实盘（按现场件数）',
 };
 
 /** 可切 live 聚合 cell 列表：keyset 游标按 仓 + 货主 + 商品 升序。 */
@@ -233,6 +233,6 @@ export const bucketSwitchRetrySchema = z.strictObject({
   sourceType: bucketSwitchSourceTypeSchema,
   candidates: bucketSwitchCandidatesSchema.default([]),
   abandonShadow: z.boolean().default(false),
-  reason: z.string().trim().min(1, '接管原因必填').max(500),
+  reason: z.string().trim().min(1, '重新处理原因必填').max(500),
 });
 export type BucketSwitchRetry = z.infer<typeof bucketSwitchRetrySchema>;

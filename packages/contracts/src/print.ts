@@ -29,20 +29,20 @@ export const printReportIdSchema = z
     } catch {
       return false;
     }
-  }, '报表 ID 超出范围');
+  }, '报表编号超出允许范围');
 export type PrintReportId = z.infer<typeof printReportIdSchema>;
 export const PRINT_TEXT = {
-  notMigrated: '当前数据库尚未完成打印迁移（063），打印功能暂不可用；请先完成迁移',
+  notMigrated: '当前系统暂不支持打印，请联系系统维护人员完成升级后再试',
   billingNotAvailable: '计费账单打印尚未开放，本版本不提供该任务',
   invalidButton: '打印入口不存在或未注册',
-  reportIdInvalid: '报表 ID 必须是目标积木实例的数值 ID，不能填写来源编码或旧 ID',
+  reportIdInvalid: '报表编号必须是打印报表工作台中的目标报表数值编号，不能填写来源编码或旧编号',
   ownerNotFound: '货主不存在',
-  objectNotFound: '内部对象不存在',
+  objectNotFound: '系统中的名称不存在',
   templateNotFound: '未找到可用模板',
   templateDisabled: '模板已停用，不能启用',
   templateNotPublished: '模板尚未发布，请先检查并发布',
-  templatePublishedReadonly: '已发布模板不可原地修改，请复制为新报表 ID 后发布新版本',
-  templateFingerprintChanged: '目标模板内容已变化，已停止新任务；请复制为新报表 ID 后发布新版本',
+  templatePublishedReadonly: '已发布模板不能直接修改，请复制为新的打印模板后重新发布新版本',
+  templateFingerprintChanged: '目标模板内容已变化，已停止新任务；请复制为新的打印模板后发布新版本',
   templateNotChecked: '模板检查未通过，不能启用',
   templateFormatUnsupported: '当前模板不支持此输出方式',
   crossOwner: '请选择同一货主的单据',
@@ -60,11 +60,11 @@ export const PRINT_TEXT = {
   templateMismatch: '模板用途与打印入口不一致',
   aliasDuplicate: '该货主此对象已有别名，请编辑现有记录',
   aliasNotFound: '打印别名不存在',
-  aliasImportInvalid: '导入校验未通过，整版不生效；请修正后重新预览',
-  aliasPreviewExpired: '导入预览已失效或已使用，请重新校验',
-  aliasFingerprintRequired: '缺少或无效的预览指纹，请重新校验后提交',
+  aliasImportInvalid: '导入检查未通过，整版不生效；请修正后重新预览',
+  aliasPreviewExpired: '导入预览已失效或已使用，请重新检查',
+  aliasFingerprintRequired: '缺少或无效的预览确认信息，请重新检查后提交',
   snapshotInvalid: '打印数据已过期，请重新选择单据',
-  snapshotForbidden: '无权读取该打印快照',
+  snapshotForbidden: '无权读取该打印数据',
   jobNotFound: '打印任务不存在',
   jobForbidden: '无权查看该打印记录',
   jobNotRetryable: '该任务没有需要重试的失败项',
@@ -74,25 +74,25 @@ export const PRINT_TEXT = {
   reprintOtherNoteRequired: '补打原因为「其他」时必须填写备注',
   fileNotReady: '文件尚未生成，请稍候',
   fileExpired: '文件已过期，记录仍保留，可按原因发起补打',
-  fileMissing: '文件丢失或校验失败，请重新生成',
+  fileMissing: '文件丢失或检查失败，请重新生成',
   fileForbidden: '无权下载该打印文件',
-  jimuUnavailable: '积木报表暂不可用',
-  jimuAuthFailed: '积木报表认证失败，请联系管理员检查部署配置',
+  jimuUnavailable: '打印报表服务暂不可用',
+  jimuAuthFailed: '打印报表服务连接检查未通过，请联系系统维护人员',
   jimuReportNotFound: '未找到可用模板',
-  jimuResponseInvalid: '积木报表返回的文件无效，未生成可下载文件',
-  jimuTimeout: '积木报表超时，未生成可下载文件',
+  jimuResponseInvalid: '打印报表服务返回的文件无效，未生成可下载文件',
+  jimuTimeout: '打印报表服务超时，未生成可下载文件',
   reportEmpty: '此范围没有可导出记录',
   reportTooLarge: '报表行数超过单文件上限，不允许截断导出，请缩小筛选范围',
   reportViewChanged: '报表数据已变化，请刷新后重试',
   reportScopeInvalid: '报表范围不合法，请刷新后重试',
   reportSelectionInvalid: '所选记录已变化，请刷新后重新核对选择',
-  workbenchUrlInvalid: '工作台地址必须是 HTTPS 地址，且不能包含账号、密码或查询参数',
+  workbenchUrlInvalid: '工作台地址必须是 HTTPS 地址，且不能包含账号、密码或查询内容',
   settingsEmpty: '至少提交一个设置项',
-  idempotencyRequired: '写请求必须携带幂等键（Idempotency-Key）',
+  idempotencyRequired: '本次提交缺少必要标识，请刷新页面后重新提交',
   idempotencyConflict: '同一操作已提交过不同内容，本次操作未执行，请先核对相关记录后再处理',
-  fileSignatureInvalid: '文件类型或签名校验失败，未生成可下载文件',
-  mergeFailed: '积木返回的 PDF 无法合并，请按纸张拆单或联系管理员',
-  catalogNotReady: '中文字段目录未就绪',
+  fileSignatureInvalid: '文件类型或签名检查失败，未生成可下载文件',
+  mergeFailed: '打印报表服务返回的 PDF 无法合并，请按纸张拆单或联系管理员',
+  catalogNotReady: '中文数据目录未就绪',
   statementNotFound: '月单版本不存在',
   statementVersionMismatch: '月单版本与指定版本不一致',
   optionsNotSupported: '模板不支持所选的显示选项',
@@ -328,9 +328,9 @@ const groups: PrintCatalogGroup[] = [
           f('规格型号', '文本', null, '商品规格型号', '1.5D'),
           f('批号', '文本', null, '批次号；空显示—', 'B20261201'),
           f('等级', '文本', null, '等级；空显示—', '优等品'),
-          f('计量方式', '文本', null, '按包/吨 或 按件重', '按包/吨'),
-          f('实收包数', '整数', '包', '聚合计量实收包数；按件重行不推算包数', '40'),
-          f('实收件数', '整数', '件', '按件重计量实收件数；聚合行不推算件数', '0'),
+          f('计量方式', '文本', null, '按包数和吨数登记，或按件重登记', '按包数和吨数登记'),
+          f('实收包数', '整数', '包', '按包数和吨数登记的实收包数；按件重登记的行不推算包数', '40'),
+          f('实收件数', '整数', '件', '按件重登记的实收件数；按包数和吨数登记的行不推算件数', '0'),
           f('实收重量（千克）', '数值', '千克', '实收重量，100 克整数倍换算', '12000.0'),
           f('实收重量（吨）', '数值', '吨', '实收重量，4 位小数', '12.0000', '0.0001'),
           f('行备注', '文本', null, '行备注；空显示—', '—'),
@@ -338,10 +338,10 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '入库合计',
-        description: 'WMS 按计量模式分别汇总',
+        description: '系统按计量方式分别汇总',
         fields: [
-          f('实收包数合计', '整数', '包', '聚合计量行实收包数合计', '40'),
-          f('实收件数合计', '整数', '件', '按件重计量行实收件数合计', '0'),
+          f('实收包数合计', '整数', '包', '按包数和吨数登记的实收包数合计', '40'),
+          f('实收件数合计', '整数', '件', '按件重登记的实收件数合计', '0'),
           f('实收重量（千克）合计', '数值', '千克', '实收重量合计', '12000.0'),
           f('实收重量（吨）合计', '数值', '吨', '实收重量合计，4 位小数', '12.0000', '0.0001'),
         ],
@@ -379,7 +379,7 @@ const groups: PrintCatalogGroup[] = [
           f('批号', '文本', null, '批次号；空显示—', 'B20261201'),
           f('等级', '文本', null, '等级；空显示—', '优等品'),
           f('实发包数', '整数', '包', '本趟有效实发包数', '20'),
-          f('实发件数', '整数', '件', '按件重计量本趟有效实发件数', '0'),
+          f('实发件数', '整数', '件', '按件重登记的本趟有效实发件数', '0'),
           f('实发重量（千克）', '数值', '千克', '本趟有效实发重量', '6000.0'),
           f('实发重量（吨）', '数值', '吨', '本趟有效实发重量，4 位小数', '6.0000', '0.0001'),
           f('合同号', '文本', null, '合同号；空显示—', 'HT-202612'),
@@ -388,14 +388,14 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '本次件重汇总',
-        description: '按商品、批号、等级、具体件重汇总，不含件级码',
+        description: '按商品、批号、等级、单件重量汇总，不含件级码',
         fields: [
           f('商品显示名称', '文本', null, '应用货主别名后的商品名称', '腈纶纤维 A'),
           f('规格型号', '文本', null, '商品规格型号', '1.5D'),
           f('批号', '文本', null, '批次号；空显示—', 'B20261201'),
           f('等级', '文本', null, '等级；空显示—', '优等品'),
-          f('单件重量（千克）', '数值', '千克', '具体件重，0.1 kg', '300.0'),
-          f('件数', '整数', '件', '该具体件重有效件数', '20'),
+          f('单件重量（千克）', '数值', '千克', '单件重量，0.1 千克', '300.0'),
+          f('件数', '整数', '件', '该单件重量的有效件数', '20'),
           f('汇总重量（千克）', '数值', '千克', '件数×单件重量', '6000.0'),
           f('汇总重量（吨）', '数值', '吨', '汇总重量，4 位小数', '6.0000', '0.0001'),
         ],
@@ -425,7 +425,7 @@ const groups: PrintCatalogGroup[] = [
           f('规格型号', '文本', null, '商品规格型号', '1.5D'),
           f('批号', '文本', null, '批次号；空显示—', 'B20261201'),
           f('等级', '文本', null, '等级；空显示—', '优等品'),
-          f('计量方式', '文本', null, '按包/吨 或 按件重', '按包/吨'),
+          f('计量方式', '文本', null, '按包数和吨数登记，或按件重登记', '按包数和吨数登记'),
           f('计划包数', '整数', '包', '计划包数（非实发）', '40'),
           f('计划重量（吨）', '数值', '吨', '计划重量，4 位小数', '12.0000', '0.0001'),
           f('已确认实发包数', '整数', '包', 'Web 已确认趟次有效实发合计', '20'),
@@ -451,10 +451,10 @@ const groups: PrintCatalogGroup[] = [
     datasets: [
       {
         name: '月单信息',
-        description: '指定货主×业务月×版本一行；只读该版本快照',
+        description: '指定货主×业务月×版本一行；只读该版本生成时保存的内容',
         fields: [
           f('月单号', '文本', null, '月单编号', 'DZ-202611-0001'),
-          f('货主名称', '文本', null, '月单版本冻结的货主名称', '宁波加成'),
+          f('货主名称', '文本', null, '月单版本生成时保存的货主名称', '宁波加成'),
           f('业务月份', '文本', null, 'YYYY-MM', '2026-11'),
           f('版本号', '整数', null, '版本号，原版为 1', '1'),
           f('版本状态', '文本', null, '原版/更正版中文', '原版'),
@@ -469,7 +469,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '月单明细',
-        description: '月单版本落库事实/更正行',
+        description: '月单版本保存的事实/更正行',
         fields: [
           f('业务日期', '日期', null, '业务日期', '2026-11-12'),
           f('方向', '文本', null, '入库/出库', '出库'),
@@ -514,7 +514,7 @@ const groups: PrintCatalogGroup[] = [
     datasets: [
       {
         name: '计费账单信息',
-        description: '已确认费用单版本的公开快照头信息（只读；不含内部备注/内部标识）',
+        description: '已确认费用单版本的公开头信息（只读；不含内部备注/内部标识）',
         fields: [
           f('费用单号', '文本', null, '正式费用单号', 'JFD2027010001'),
           f('版本号', '整数', null, '版本号', '1'),
@@ -536,7 +536,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '计费账单汇总',
-        description: '按仓库/月份/费用分项的公开冻结金额（2 位展示）',
+        description: '按仓库、月份、费用分项的已确认公开金额（2 位小数）',
         fields: [
           f('仓库名称', '文本', null, '仓库别名', '一号仓'),
           f('月份', '文本', null, 'YYYY-MM', '2027-01'),
@@ -549,7 +549,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '计费账单核对明细',
-        description: '按所选算法冻结的仓储/包库/装卸/装柜核对明细',
+        description: '按所选算法生成的仓储、包库、装卸、装柜核对明细',
         fields: [
           f('仓库名称', '文本', null, '仓库别名', '一号仓'),
           f('月份', '文本', null, 'YYYY-MM', '2027-01'),
@@ -590,7 +590,7 @@ const groups: PrintCatalogGroup[] = [
     datasets: [
       {
         name: '出入库明细',
-        description: '出入库明细当前筛选/选中范围快照；遵守字段、排序与行数上限',
+        description: '出入库明细当前筛选或选中范围的数据；遵守所选数据项、排序与行数上限',
         fields: [
           f('入账时间（上海）', '日期', null, '入账时间', '2026-12-19 10:20:00'),
           f('方向', '文本', null, '入库/出库', '入库'),
@@ -608,7 +608,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '收发存汇总',
-        description: '收发存汇总当前筛选范围快照',
+        description: '收发存汇总当前筛选范围的数据',
         fields: [
           f('入账月份', '文本', null, 'YYYY-MM', '2026-12'),
           f('货主', '文本', null, '货主名称', '宁波加成'),
@@ -628,7 +628,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '库存流水',
-        description: '库存流水当前筛选范围快照',
+        description: '库存流水当前筛选范围的数据',
         fields: [
           f('入账时间', '日期时间', null, '流水入账时间', '2026-12-19 10:20'),
           f('类型', '文本', null, '流水类型中文', '入库'),
@@ -650,7 +650,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '库存库龄',
-        description: '库存库龄当前筛选范围快照',
+        description: '库存库龄当前筛选范围的数据',
         fields: [
           f('仓库', '文本', null, '仓库名称', '一号仓'),
           f('商品名称', '文本', null, '商品名称', '腈纶纤维 A'),
@@ -668,7 +668,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '周转率',
-        description: '周转率当前筛选范围快照',
+        description: '周转率当前筛选范围的数据',
         fields: [
           f('仓库', '文本', null, '仓库名称', '一号仓'),
           f('商品名称', '文本', null, '商品名称', '腈纶纤维 A'),
@@ -685,7 +685,7 @@ const groups: PrintCatalogGroup[] = [
       },
       {
         name: '盘点差异',
-        description: '盘点差异当前筛选范围快照',
+        description: '盘点差异当前筛选范围的数据',
         fields: [
           f('盘点日期', '日期', null, '盘点日期', '2026-12-18'),
           f('盘点单号', '文本', null, '盘点单号', 'PD-20261218-0001'),
@@ -710,16 +710,16 @@ const groups: PrintCatalogGroup[] = [
     datasets: [
       {
         name: '打印信息',
-        description: '每次任务生成并冻结；补打按新任务冻结，不改写原任务',
+        description: '每次任务生成时保存；补打按新任务保存，不改写原任务',
         fields: [
           f('打印时间', '日期时间', null, '本次任务打印时间', '2026-12-19 14:30'),
           f('打印人显示名', '文本', null, '操作人显示名', '管理员'),
           f('补打标记', '布尔值', null, '是否补打', '否'),
           f('补打次数', '整数', null, '第 N 次补打；首次为 0', '0'),
           f('补打原因', '文本', null, '丢失/污损/客户要求/其他+备注', '—'),
-          f('水印文案', '文本', null, '按单据状态与补打生成的中文水印', '—'),
-          f('显示货主名称', '布尔值', null, '选项快照', '是'),
-          f('显示收货方名称', '布尔值', null, '选项快照', '是'),
+          f('水印文案', '文本', null, '按单据状态与补打生成的中文标记', '—'),
+          f('显示货主名称', '布尔值', null, '本次任务保存的显示选项', '是'),
+          f('显示收货方名称', '布尔值', null, '本次任务保存的显示选项', '是'),
         ],
       },
     ],
@@ -1066,10 +1066,10 @@ export const printCredentialStatusSchema = z.strictObject({
 export const printConnectionCategorySchema = z.enum(['jimu', 'reader', 'workbench', 'catalog']);
 export type PrintConnectionCategory = z.infer<typeof printConnectionCategorySchema>;
 export const printConnectionCategoryLabels: Record<PrintConnectionCategory, string> = {
-  jimu: 'WMS → 积木报表',
-  reader: '积木 → 只读数据源',
-  workbench: '管理员浏览器 → 工作台',
-  catalog: '中文字段目录',
+  jimu: '系统 → 打印报表服务',
+  reader: '打印报表服务 → 报表数据读取账号',
+  workbench: '管理员浏览器 → 打印报表工作台',
+  catalog: '中文数据目录',
 };
 export const printConnectionCheckSchema = z.strictObject({
   category: printConnectionCategorySchema,

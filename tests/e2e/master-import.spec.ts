@@ -52,7 +52,7 @@ test('P2-6 商品导入：模板下载、预览错误行、导出错误行、二
   );
   await drawer.getByRole('button', { name: '预 览', exact: true }).click();
   await expect(drawer.getByText('共 3 行：可导入 1 行，错误 2 行', { exact: true })).toBeVisible();
-  await expect(drawer.getByText(/货主不存在/)).toBeVisible();
+  await expect(drawer.getByText(/找不到该货主/)).toBeVisible();
   await expect(drawer.getByText(/与第 2 行重复/)).toBeVisible();
   await expect(drawer.getByText('确认后将新建 1 个商品', { exact: false })).toBeVisible();
   await expect(drawer.getByRole('button', { name: '确认导入', exact: true })).toBeEnabled();

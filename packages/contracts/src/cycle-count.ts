@@ -15,36 +15,36 @@ export const CYCLE_COUNT_MAX_PRODUCTS = 200;
 export const CYCLE_COUNT_MAX_LINES = 2_000;
 export const cycleTypeLabels = { weekly: '周盘', monthly: '月盘', quarterly: '季盘' } as const;
 export const cycleCountScopeLabels = { area: '按区域', products: '指定商品', sample: '随机抽盘' } as const;
-export const cycleCountStatusLabels = { counting: '进行中', completed: '已完成', voided: '已作废' } as const;
+export const cycleCountStatusLabels = { counting: '盘点中', completed: '已完成', voided: '已作废' } as const;
 export const cycleCountCopy = {
   title: '循环盘点',
-  description: '按周/月/季抽盘聚合层库存；只暂停抽中的库存格，不锁全仓，差异按盘点口径回写。',
+  description: '按周、月、季抽盘库存；只暂停抽中的库存格，不锁全仓，差异按盘点结果记入库存。',
   create: '新建循环盘点',
-  post: '回写差异',
+  post: '记入库存',
   void: '作废',
-  postTitle: '确认按实盘差异回写？',
-  postDescription: '只对差异行写入库存与流水；零差异不写流水；回写后释放本次抽中的库存格。',
+  postTitle: '确认将实盘差异记入库存？',
+  postDescription: '只对差异行写入库存与流水；零差异不写流水；记入库存后释放本次抽中的库存格。',
   voidTitle: '确认作废该循环盘点？',
-  voidDescription: '作废不改库存、保留快照与已录数据，并释放本次抽中的库存格。',
+  voidDescription: '作废不改库存、保留盘点开始时的库存与已录数据，并释放本次抽中的库存格。',
   layer: '库存层',
-  layerAggregate: '聚合层',
-  layerBucket: '件重桶层',
-  aggregateHint: '聚合层按包/吨抽盘；件重桶层不参与本次盘点。',
-  bucketHint: '件重桶层按完整桶键逐桶盘件数；聚合层不参与本次盘点。',
-  bucketBlindUnsupported: '件重桶层循环盘点只支持明盘',
-  bucketEmpty: '所选范围暂无件重桶库存；桶层循环盘点只盘已有实桶',
-  bucket: '批次 / 等级 / 具体件重',
+  layerAggregate: '按包数和吨数盘点',
+  layerBucket: '按件重盘点',
+  aggregateHint: '本次只抽盘按包数和吨数登记的库存，不盘按件重登记的库存。',
+  bucketHint: '请按批号、等级和单件重量分别清点件数。本次只盘点按件重登记的库存。',
+  bucketBlindUnsupported: '按件重抽盘暂不支持盲盘，请选择明盘。',
+  bucketEmpty: '所选范围暂无按件重登记的库存，请核对仓库和商品。',
+  bucket: '批号 / 等级 / 单件重量',
   pieces: '件数',
   bookPieces: '账面件数',
   actualPieces: '实盘件数',
   deltaPieces: '差异件数',
   areaRequired: '按区域抽盘必须选择区域',
   areaOnlyHint: '区域来自库存行「更新粗位置」填写；未填写区域的行不参与。',
-  sampleHint: '随机抽盘按比例从该仓正余额聚合行抽取，同一单可复算。',
+  sampleHint: '随机抽盘按比例从该仓仍有余额的按包数和吨数登记库存中抽取，同一单可复算。',
   productsHint: '指定商品允许零账面行（用于发现盘盈）；停用但有库存的商品也可盘。',
   emptyScope: '所选范围在该仓库没有可盘库存，请调整范围',
   empty: '暂无循环盘点',
-  lockedHint: '本次抽中的库存格在回写/作废前暂停聚合层确认、调整、撤销与更正；其他库存格不受影响。',
+  lockedHint: '本次抽中的库存格在记入库存或作废前，暂停对按包数和吨数登记的库存进行确认、调整、撤销与更正；其他库存格不受影响。',
   stale: '盘点已变化，请刷新核对后重试；输入保留',
 } as const;
 
@@ -184,7 +184,7 @@ export const cycleCountPreviewSchema = z.strictObject({
 export const postCycleCountSchema = z.strictObject({
   expectedToken: z.string().length(64),
   expectedRevision: z.number().int().nonnegative(),
-  reason: z.string().trim().min(1, '回写原因必填').max(500),
+  reason: z.string().trim().min(1, '记入库存原因必填').max(500),
 });
 export const voidCycleCountSchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),

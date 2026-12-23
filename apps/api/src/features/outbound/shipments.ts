@@ -12,7 +12,7 @@ export async function ensureShipmentDispositionSupported(
   lines: Array<{ disposition: LineDisposition }>,
 ): Promise<void> {
   if (lines.some((line) => line.disposition === 'not_shipped') && !(await shipmentDispositionReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '当前数据库未应用 052，不能登记本趟未装；请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '当前系统版本暂不支持登记本趟未装，请联系系统维护人员。', 409);
 }
 export async function createShipment(
   db: Database,

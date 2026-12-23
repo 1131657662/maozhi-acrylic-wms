@@ -149,13 +149,13 @@ test('已停用的模板商品保留在原行且阻止提交', async ({ page }) 
     await db.run('UPDATE master_products SET active=0 WHERE code=?', [cell.productCode]);
     await page.goto('/inbound/new?from=' + source.id);
     const row = page.getByRole('row').nth(1);
-    await expect(row.locator('.receipt-inactive')).toHaveText('已停用，请替换或删除该行');
+  await expect(row.locator('.receipt-inactive')).toHaveText('该商品已停用，请换选商品或删除这一行。');
     let requests = 0;
     page.on('request', (r) => {
       if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/inbound') requests++;
     });
     await page.getByRole('button', { name: '创建待确认入库单' }).click();
-    await expect(row.locator('.ant-form-item-explain-error')).toHaveText('已停用，请替换或删除该行');
+  await expect(row.locator('.ant-form-item-explain-error')).toHaveText('该商品已停用，请换选商品或删除这一行。');
     await expect(row.getByRole('combobox')).toBeFocused();
     expect(requests).toBe(0);
   } finally {

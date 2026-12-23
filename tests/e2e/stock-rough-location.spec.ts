@@ -59,7 +59,7 @@ async function updateRough(page: Page, scope: ReturnType<Page['locator']>, area:
   await expect(drawer).toHaveCount(0);
 }
 
-test('库存页粗位置：聚合层与件重桶层各自维护、可清空，全部层展开可见', async ({ page }) => {
+test('库存页粗位置：按包数和吨数登记与按件重登记各自维护、可清空，全部库存展开可见', async ({ page }) => {
   test.setTimeout(240000);
   await openApp(page);
   const cell = await createAggregateCell();
@@ -86,7 +86,7 @@ test('库存页粗位置：聚合层与件重桶层各自维护、可清空，�
     await db.close();
   }
 
-  // 全部层合并视图不显示两列；展开分层明细可见聚合层值并可维护。
+  // 全部库存合并视图不显示两列；展开分层明细可见按包数和吨数登记值并可维护。
   await page.goto(`/stock?product=${encodeURIComponent(cell.productName)}`);
   const merged = page.locator('tbody tr[data-row-key]').filter({ hasText: cell.productName });
   await expect(merged.getByTestId('stock-rough-area')).toHaveCount(0);
@@ -94,7 +94,7 @@ test('库存页粗位置：聚合层与件重桶层各自维护、可清空，�
   await expect(page.getByTestId('stock-layer-rough-aggregate')).toContainText('B区');
   await expect(page.getByTestId('stock-layer-rough-aggregate')).toContainText('托盘');
 
-  // 件重桶层：同一商品按件重入库后桶行独立维护自己的区域/包装特征。
+  // 按件重登记：同一商品按件重入库后桶行独立维护自己的区域/包装特征。
   const suffix = randomUUID().slice(0, 8);
   const warehouse = await post(page, '/master/warehouses', { name: `桶粗位置仓-${suffix}` });
   const warehouseCode = ((await warehouse.json()).data as { code: string }).code;

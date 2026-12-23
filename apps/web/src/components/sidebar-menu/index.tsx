@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useLocation } from '@umijs/max';
 import type { MenuDataItem } from '@ant-design/pro-components';
@@ -7,10 +7,12 @@ import { z } from 'zod';
 import { useSession } from '../../features/auth/use-session';
 import { SIDEBAR_GROUPS, sidebarGroupKeyForPathname } from '../../features/shell/sidebar-groups';
 import { sidebarItemIcon } from '../../features/shell/sidebar-item-icons';
+import { desiredCollapsed, SIDEBAR_NARROW_QUERY } from './collapse-preference';
 import './style.css';
 
 export { SIDEBAR_GROUPS } from '../../features/shell/sidebar-groups';
 export type { SidebarGroup } from '../../features/shell/sidebar-groups';
+export { SidebarFooterControls } from './footer';
 
 const groupKeys = SIDEBAR_GROUPS.map((group) => group.key);
 const openGroupsSchema = z.array(z.string()).max(groupKeys.length);
@@ -20,10 +22,6 @@ export const POPUP_TITLE_SUFFIX = '--popup-title';
 
 function storageKey(identity: string): string {
   return `web-sidebar-open-groups:${encodeURIComponent(identity)}:v1`;
-}
-
-function collapsedStorageKey(identity: string): string {
-  return `web-sidebar-collapsed:${encodeURIComponent(identity)}:v1`;
 }
 
 function loadOpenKeys(identity: string | undefined): string[] | undefined {
@@ -42,23 +40,6 @@ function saveOpenKeys(identity: string, keys: string[]): void {
     localStorage.setItem(storageKey(identity), JSON.stringify(keys.filter((key) => groupKeys.includes(key))));
   } catch {
     /* Collapsing still works for this session when storage is unavailable. */
-  }
-}
-
-function loadCollapsed(identity: string): boolean | undefined {
-  try {
-    const raw = localStorage.getItem(collapsedStorageKey(identity));
-    return raw === 'true' ? true : raw === 'false' ? false : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function saveCollapsed(identity: string, collapsed: boolean): void {
-  try {
-    localStorage.setItem(collapsedStorageKey(identity), String(collapsed));
-  } catch {
-    /* The in-memory sider state still works when storage is unavailable. */
   }
 }
 
@@ -122,7 +103,8 @@ interface SidebarMenuHostProps {
 /**
  * Seeds the sider open state from storage and persists user toggles (WEB_UX_SPEC §1.1 / P12-6):
  * with no stored state only the current route group opens; route changes add the current group while
- * keeping groups the user opened. The 64px sider remembers its collapsed state per login identity.
+ * keeping groups the user opened. R2-W1A-narrow：≤1280 自动折叠到 64px（不写偏好），>1280 默认展开；
+ * 用户显式收起/展开按登录身份记忆且跨断点优先（仅显式点击写存储）。
  * ProLayout renders its own BaseMenu through `menuContentRender`; cloning keeps its links, collapsed
  * popups and keyboard handling intact.
  */
@@ -130,46 +112,34 @@ export function SidebarMenuHost({ collapsed, onCollapse, children }: SidebarMenu
   const { data: session } = useSession();
   const identity = session?.username;
   const { pathname } = useLocation();
-  const restoredIdentity = useRef<string | null>(null);
-  const pendingCollapsed = useRef<boolean | null>(null);
-  const persistedCollapsed = useRef<boolean | null>(null);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const onCollapseRef = useRef(onCollapse);
+  onCollapseRef.current = onCollapse;
 
-  const defaultOpenKeys = useMemo(() => {
-    const remembered = loadOpenKeys(identity) ?? [];
-    const currentGroup = sidebarGroupKeyForPathname(pathname);
-    return currentGroup && !remembered.includes(currentGroup) ? [currentGroup, ...remembered] : remembered;
-  }, [identity, pathname]);
+  // R2-W1A-narrow：折叠切换会按 key 重挂载 BaseMenu；每次渲染读取最新已记忆分组，
+  // 避免同会话自动折叠→显式展开时延用初始挂载时的旧 defaultOpenKeys（只展开当前组）。
+  const rememberedOpenKeys = loadOpenKeys(identity) ?? [];
+  const currentGroup = sidebarGroupKeyForPathname(pathname);
+  const defaultOpenKeys =
+    currentGroup && !rememberedOpenKeys.includes(currentGroup) ? [currentGroup, ...rememberedOpenKeys] : rememberedOpenKeys;
 
-  useEffect(() => {
-    if (!identity || restoredIdentity.current === identity) return;
-    restoredIdentity.current = identity;
-    const stored = loadCollapsed(identity);
-    if (stored === undefined) {
-      persistedCollapsed.current = collapsed ?? false;
-      saveCollapsed(identity, collapsed ?? false);
-      return;
-    }
-    if (stored === collapsed) {
-      persistedCollapsed.current = stored;
-      return;
-    }
-    pendingCollapsed.current = stored;
-    onCollapse?.(stored);
-  }, [identity, collapsed, onCollapse]);
-
-  useEffect(() => {
-    if (!identity || restoredIdentity.current !== identity) return;
-    if (pendingCollapsed.current !== null) {
-      if (collapsed === pendingCollapsed.current) {
-        pendingCollapsed.current = null;
-        persistedCollapsed.current = collapsed;
-      }
-      return;
-    }
-    if (persistedCollapsed.current === collapsed) return;
-    persistedCollapsed.current = collapsed ?? false;
-    saveCollapsed(identity, collapsed ?? false);
-  }, [identity, collapsed]);
+  /**
+   * R2-W1A-narrow / F23：≤1280 默认折叠侧栏（208→64，回收 144px），>1280 默认展开。
+   * 用户显式收起/展开优先并跨断点保持；自动折叠/断点切换不写任何存储（显式点击由 footer 控件持久化）。
+   */
+  useLayoutEffect(() => {
+    if (!identity) return;
+    const media = window.matchMedia(SIDEBAR_NARROW_QUERY);
+    const apply = (narrow: boolean) => {
+      const desired = desiredCollapsed(identity, narrow);
+      if (collapsedRef.current !== desired) onCollapseRef.current?.(desired);
+    };
+    apply(media.matches);
+    const onChange = (event: MediaQueryListEvent) => apply(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [identity]);
 
   useEffect(() => {
     // rc-menu opens vertical submenus with Enter/Arrow keys but not Space; translate Space on a

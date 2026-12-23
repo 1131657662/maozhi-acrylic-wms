@@ -32,7 +32,7 @@ interface PublishCommand {
 }
 export async function publishCatalog(db: Database, command: PublishCommand) {
   if (!(await p53CatalogReady(db)))
-    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录迁移尚未完成，请先完成迁移', 409);
+    throw new AppError('SCHEMA_NOT_MIGRATED', '条码目录还未完成升级，请联系系统维护人员处理后再试', 409);
   const input: Record<string, unknown> = {
     versionId: command.versionId,
     baseRevision: command.baseRevision,
@@ -46,7 +46,7 @@ export async function publishCatalog(db: Database, command: PublishCommand) {
     if (old) return old;
     const version = await getVersion(tx, command.versionId);
     if (version.isLegacy || version.ownerCode === null)
-      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已冻结，不能直接发布；请先复制为货主候选', 422);
+      throw new AppError('CATALOG_LEGACY_IMMUTABLE', '旧全局目录已停止更新，不能直接发布；请先复制为货主候选', 422);
     // 同一货主的保存/发布串行化：先锁货主行，再锁所有者当前版指针。
     await tx.get('SELECT code FROM master_owners WHERE code=? FOR UPDATE', [version.ownerCode]);
     const current = await tx.get(
@@ -211,7 +211,7 @@ async function publishP24(
   if (correction?.scope === 'partial_barcodes')
     throw new AppError(
       'CATALOG_CORRECTION_REQUIRED',
-      '部分条码来源描述错误需修正来源值或增加区分字段形成独立组后重新解析',
+    '部分条码来源描述错误需修正来源值或增加来源区分项形成独立组后重新解析',
       409,
     );
   if (counts.conflictGroups > 0 || counts.invalidGroups > 0)

@@ -28,7 +28,7 @@ test('catalog-error-csv：三条错误随422返回且下载内容一致', async 
   const download = await pendingDownload;
   expect(download.suggestedFilename()).toBe('条码目录错误清单.csv');
   expect(await readFile((await download.path())!, 'utf8')).toBe(
-    '\uFEFF"行号","原始行内容","原因"\r\n' +
+    '\uFEFF"原文件行号","原文件中这一行的内容","原因"\r\n' +
       '"1","规格 A nope","重量必须为正十进制 千克"\r\n' +
       '"2","规格 B 0","重量为零、负数或超出支持范围"\r\n' +
       '"3","坏行","缺少规格、条码或重量"\r\n',
@@ -41,7 +41,9 @@ test('catalog-error-limit：超过500条展示截断提示且CSV仅有500条', a
   await loginCatalog(page);
   const before = await catalogSnapshot(catalogDb);
   await uploadFile(page, Array.from({ length: 501 }, (_, i) => `错误 ROW-${i} 0`).join('\n'));
-  await expect(page.getByTestId('catalog-upload-errors')).toContainText('错误过多，仅显示前 500 条');
+  await expect(page.getByTestId('catalog-upload-errors')).toContainText(
+    '有超过 500 条错误，清单只列出前 500 条。请先修改这些行，再重新上传。',
+  );
   const pendingDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '下载错误清单' }).click();
   const csv = await readFile((await (await pendingDownload).path())!, 'utf8');
@@ -73,7 +75,7 @@ test('catalog-current-xlsx：第二页导出全部搜索命中且计数一致', 
   const sheet = workbook.getWorksheet('导出记录')!;
   expect(sheet.rowCount).toBe(55);
   // F-03/P24-20：导出增加商品编码（快照优先，旧行/未映射输出 —）。
-  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '重量（千克）', '版本']);
+  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '单件重量（千克）', '版本']);
   expect(Array.from({ length: 53 }, (_, i) => sheet.getRow(i + 2).getCell(1).value)).toEqual(
     rows.map((_, i) => `MATCH-${String(i).padStart(3, '0')}`),
   );

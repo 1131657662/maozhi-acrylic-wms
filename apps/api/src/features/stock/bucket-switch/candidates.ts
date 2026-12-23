@@ -11,7 +11,7 @@ const OPERATION_LABELS: Record<string, string> = {
   'outbound.confirm': '出库确认',
   'outbound.reverse': '撤销出库',
   'stock.adjust': '库存调整',
-  'stocktake.post': '盘点回写',
+  'stocktake.post': '盘点更新库存',
   'stock.correct': '库存更正',
   'stock.bucket_switch': '库存切换',
 };
@@ -54,13 +54,21 @@ export async function countCandidates(
 ): Promise<{ rows: BucketSwitchCandidateRow[]; blockers: BucketSwitchBlocker[] }> {
   const blockers: BucketSwitchBlocker[] = [];
   if (!input.length) {
-    blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '请录入逐桶实盘件数；切换只接受与聚合库存精确相等的实盘合计'));
+    blockers.push(
+      blocker(
+        'BUCKET_SWITCH_MISMATCH',
+        '请按单件重量分别填写实盘件数；切换只接受与按包数和吨数登记的库存完全相等的实盘合计。',
+      ),
+    );
     return { rows: [], blockers };
   }
   const seen = new Set<string>();
   for (const item of input) {
     const key = bucketKey(item);
-    if (seen.has(key)) blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '同一桶键重复录入，请合并件数后重试'));
+    if (seen.has(key))
+      blockers.push(
+        blocker('BUCKET_SWITCH_MISMATCH', '同一批号、等级和单件重量重复录入，请合并件数后重试。'),
+      );
     seen.add(key);
   }
   const ids = input.flatMap((item) => (item.batchId ? [item.batchId] : []));
@@ -77,12 +85,12 @@ export async function countCandidates(
     const batch = batchMap.get(item.batchId);
     if (!batch) blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '批号不存在或已删除'));
     else if (String(batch.owner_code) !== cell.ownerCode || String(batch.product_id) !== cell.productId)
-      blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '批次不属于该货主/商品，不能用于该桶'));
+      blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '批次不属于该货主或商品，不能用于这项库存。'));
   }
   const rows = input.map((item) => {
     const batch = item.batchId ? batchMap.get(item.batchId) : undefined;
     const weight = BigInt(item.pieces) * BigInt(item.pieceWeightGrams);
-    if (weight > MAX_SAFE) blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '件重合计超出可表示范围'));
+    if (weight > MAX_SAFE) blockers.push(blocker('BUCKET_SWITCH_MISMATCH', '单件重量合计超出系统可处理范围'));
     return {
       batchId: item.batchId,
       batchNo: batch ? String(batch.batch_no) : null,
@@ -106,14 +114,20 @@ export async function rebuildCandidates(
     [cell.warehouseCode, cell.ownerCode, cell.productId],
   );
   if (bucketRow)
-    return { rows: [], blockers: [blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '该库存已有件重桶层；可重建只适用于纯聚合库存')] };
+    return {
+      rows: [],
+      blockers: [blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '已有按件重登记的库存，不能自动重建。请按现场实盘件数核对。')],
+    };
   const bucketJournal = await db.get(
     `SELECT 1 AS hit FROM stock_journal
      WHERE warehouse_code=? AND owner_code=? AND product_code=? AND inventory_layer='bucket' LIMIT 1`,
     [cell.warehouseCode, cell.ownerCode, cell.productCode],
   );
   if (bucketJournal)
-    return { rows: [], blockers: [blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '该商品已有桶层流水，无法用入库证据唯一还原')] };
+    return {
+      rows: [],
+      blockers: [blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '该商品已有按件重登记的库存流水，无法仅按入库记录还原。')],
+    };
   const journals = await db.all(
     `SELECT j.id,j.inbound_receipt_id,j.packages_delta,j.tonnes_delta,o.operation_type
      FROM stock_journal j LEFT JOIN inventory_operations o ON o.id=j.operation_id
@@ -122,7 +136,12 @@ export async function rebuildCandidates(
     [cell.warehouseCode, cell.ownerCode, cell.productCode],
   );
   if (!journals.length)
-    return { rows: [], blockers: [blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '该库存没有可追溯的聚合入库流水，不能按证据重建')] };
+    return {
+      rows: [],
+      blockers: [
+        blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '该库存没有可追溯的按包数和吨数登记的入库流水，不能按记录重建。'),
+      ],
+    };
   const unsupported = journals.find(
     (row) => String(row.operation_type) !== 'inbound.confirm' || row.inbound_receipt_id == null,
   );
@@ -132,7 +151,7 @@ export async function rebuildCandidates(
       blockers: [
         blocker(
           'BUCKET_SWITCH_NOT_ELIGIBLE',
-          `存在不可重建的聚合变动（${operationLabel(unsupported.operation_type)}）；请改用逐桶实盘`,
+          `存在不能自动重建的库存变动（${operationLabel(unsupported.operation_type)}）；请按单件重量分别填写实盘件数`,
         ),
       ],
     };
@@ -162,7 +181,7 @@ export async function rebuildCandidates(
       continue;
     }
     if (Number(receipt.source_del_flag) !== 0) {
-      blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '历史来源快照不参与重建'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '历史来源记录不参与重建'));
       continue;
     }
     const productLines = linesByReceipt.get(receiptId) ?? [];
@@ -171,7 +190,7 @@ export async function rebuildCandidates(
       continue;
     }
     if (productLines.some((line) => String(line.measure_mode) !== 'piece_weight')) {
-      blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '存在按包/吨入库，不能按件重证据重建'));
+  blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '存在按包数和吨数登记的入库，不能按件重入库证据重建'));
       continue;
     }
     const receiptJournals = journals.filter((row) => String(row.inbound_receipt_id) === receiptId);
@@ -180,7 +199,7 @@ export async function rebuildCandidates(
     const linePackages = productLines.reduce((sum, line) => sum + Number(line.packages), 0);
     const lineGrams = productLines.reduce((sum, line) => sum + decimalToGrams(line.weight_tonnes), 0);
     if (journalPackages !== linePackages || journalGrams !== lineGrams) {
-      blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '聚合流水与入库行数量不一致，不能按证据重建'));
+    blockers.push(blocker('BUCKET_SWITCH_NOT_ELIGIBLE', '按包数和吨数登记的库存流水与入库行数量不一致，不能按证据重建'));
       continue;
     }
     for (const line of productLines) {
@@ -242,7 +261,7 @@ export async function resolveCandidates(
       blockers: [
         blocker(
           'BUCKET_SWITCH_MISMATCH',
-          `候选合计与聚合库存不一致（包 ${totals.pieces}/${cell.packages}，件重 ${Math.round(totals.weightGrams / 1000)}/${Math.round(cell.weightGrams / 1000)} 千克）；有差异请先用聚合层盘点对齐`,
+        `候选合计与按包数和吨数登记的库存不一致（包 ${totals.pieces}/${cell.packages}，单件重量合计 ${Math.round(totals.weightGrams / 1000)}/${Math.round(cell.weightGrams / 1000)} 千克）；有差异请先按包数和吨数盘点对齐`,
         ),
       ],
     };

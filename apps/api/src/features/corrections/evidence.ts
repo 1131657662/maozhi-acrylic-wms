@@ -58,7 +58,7 @@ export async function assertOriginalEvidence(
     const bucketLines = pieceLines.filter((line) => relevant(line));
     if (bucketLines.length) {
       if (!(await stockJournalLayersReady(db)))
-        throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶结构未就绪，不能继续更正', 409);
+        throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重更正暂不可用，请联系系统维护人员。', 409);
       const bucketRows = await db.all("SELECT * FROM stock_journal WHERE operation_id=? AND inventory_layer='bucket'", [
         original.operationId,
       ]);
@@ -86,7 +86,7 @@ export async function assertOriginalEvidence(
         validBuckets &&
           bucketRows.every((row) => pieceLines.some((line) => line.originalLineId === row.source_line_id)),
         'ORIGINAL_EVIDENCE_MISSING',
-        '原确认桶层流水与原单件数不一致，不能更正',
+        '原确认的件重流水与单据件数不一致，暂不能更正。请联系管理员核对原确认记录。',
       );
     }
     return;
@@ -147,7 +147,7 @@ export async function assertOriginalEvidence(
             0,
           ),
       'ORIGINAL_EVIDENCE_MISSING',
-      '原确认桶层流水与原单件数不一致，不能更正',
+      '原确认的件重流水与单据件数不一致，暂不能更正。请联系管理员核对原确认记录。',
     );
   }
 }
@@ -212,7 +212,7 @@ export async function assertPriorCorrectionEvidence(
     );
     if (bucketLines.length) {
       if (!(await stockJournalLayersReady(db)))
-        throw new AppError('BUCKET_LAYER_UNSUPPORTED', '件重桶结构未就绪，不能继续更正', 409);
+      throw new AppError('BUCKET_LAYER_UNSUPPORTED', '按件重更正暂不可用，请联系系统维护人员。', 409);
       const bucketRows = await db.all(
         `SELECT j.*,o.operation_type,o.target_id FROM stock_journal j
         JOIN inventory_operations o ON o.id=j.operation_id
@@ -254,7 +254,7 @@ export async function assertPriorCorrectionEvidence(
             allPieceKeys.has(`${String(row.correction_id)}\u0000${String(row.source_line_id)}`),
           ),
         'CORRECTION_EVIDENCE_INVALID',
-        '前序桶层更正证据缺失或与差额不一致，不能继续更正',
+        '之前的件重更正记录缺失或与本次差额不一致，暂不能继续更正。请联系管理员核对。',
       );
     }
     return;
@@ -268,7 +268,7 @@ export async function assertPriorCorrectionEvidence(
     if (!(await correctionBucketLinesReady(db)))
       throw new AppError(
         'BUCKET_LAYER_UNSUPPORTED',
-        '历史件重桶更正需要 046 迁移，当前库未就绪；聚合层更正仍可用',
+        '历史件重明细暂时无法更正，按包数和吨数登记的货物仍可更正。',
         409,
       );
     const evidenceRows = await db.all(
@@ -305,7 +305,7 @@ export async function assertPriorCorrectionEvidence(
         );
       });
     });
-    ensure(valid, 'CORRECTION_EVIDENCE_INVALID', '前序桶层更正证据缺失或与差额不一致，不能继续更正');
+  ensure(valid, 'CORRECTION_EVIDENCE_INVALID', '之前的件重更正记录缺失或与本次差额不一致，暂不能继续更正。请联系管理员核对。');
   }
   const aggregateRecords = records.map((record) => ({
     ...record,

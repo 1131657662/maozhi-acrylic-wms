@@ -31,7 +31,7 @@ export async function abortRun(
     const row = await tx.get('SELECT status FROM stock_bucket_switch_runs WHERE id=? FOR UPDATE', [id]);
     if (!row) throw new AppError('BUCKET_SWITCH_RUN_NOT_FOUND', '切换运行不存在', 404);
     if (String(row.status) !== 'shadow')
-      throw new AppError('BUCKET_SWITCH_NOT_ABORTABLE', '只有影子期的切换运行可以中止', 409);
+      throw new AppError('BUCKET_SWITCH_NOT_ABORTABLE', '只有处于临时记录核对中的切换运行可以中止', 409);
     // 先冻结当前证据（cell/expected/水位/影子键与件数），中止后影子行不再被单独查询。
     const before = evidenceFromDetail(await readRunDetail(tx, id));
     await tx.run("UPDATE stock_bucket_switch_runs SET status='aborted' WHERE id=? AND status='shadow'", [id]);

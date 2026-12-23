@@ -39,7 +39,7 @@ test('B8a-2 基线差异形成失败报告并保留隔离库', async () => {
     const detail = await restoreDetail(c.db, jobId);
     assert.equal(detail.job.status, 'failed');
     assert.equal(detail.report?.outcome, 'mismatch');
-    const item = detail.report?.items.find((row) => row.label === '库存总包数');
+  const item = detail.report?.items.find((row) => row.label === '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）');
     assert.equal(item?.expected, '999');
     assert.equal(item?.actual, '6');
     assert.equal(item?.conclusion, 'mismatch');

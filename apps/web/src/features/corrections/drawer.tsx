@@ -179,10 +179,10 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
           <Alert
             type="info"
             showIcon
-            title={pieceWeight ? '件重桶按原桶键更正件数' : '包数与吨数独立更正'}
+            title={pieceWeight ? '请按原批号、等级和单件重量，分别填写更正后的件数。' : '包数与吨数独立更正'}
             description={
               pieceWeight
-                ? '件重行按原确认的实际批号、等级与具体件重逐桶填写更正后件数（1 件 = 1 包，折吨随件数变化）；同一件重不同批号或等级分别填写。按包/吨行仍可独立更正包数与吨数。商品、仓库、往来单位、批次/等级/具体件重与单号不可修改；业务日期可改选，默认原业务日。'
+                ? '按件重登记的货物，请按原确认的批号、等级和单件重量，分别填写更正后件数（1 件按 1 包计，吨数随件数变化）；同一单件重量下的不同批号或等级请分别填写。按包数和吨数登记的货物仍可独立更正包数与吨数。商品、仓库、往来单位、批次/等级/单件重量与单号不可修改；业务日期可改选，默认原业务日。'
                 : '可只改包数，保持吨数不变。商品、仓库、往来单位与单号不可修改；业务日期可改选，默认原业务日。'
             }
           />
@@ -191,7 +191,7 @@ export function CorrectionDrawer({ target, number, initial, onClose }: Props) {
               type="error"
               showIcon
               error={mutation.error}
-              description="原值、填写内容和请求已保留。网络失败可重试；若原单版本已变化，请关闭抽屉并重新核对。"
+              description="请先查看原单的更正记录。若已有新记录，请重新打开更正页面，按最新数量核对。"
             />
           )}
           <BookingDateField

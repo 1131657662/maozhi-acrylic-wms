@@ -90,7 +90,7 @@ export async function assertBucketCellsOpen(db: Database, warehouse: string, cel
   if (row)
     throw paused(
       String(row.number),
-      `该仓库部分件重桶正在循环盘点 ${row.number}，暂停桶层确认、调整、撤销与更正；请从「循环盘点」进入处理`,
+      `这批货正在循环盘点（${row.number}）。请先查看盘点进度，结束前不能确认收发货、调整、撤销或更正。`,
     );
 }
 
@@ -101,7 +101,7 @@ export async function assertNoActiveCycleCount(db: Database, warehouse: string):
   if (row)
     throw new AppError(
       'CYCLE_COUNT_ACTIVE_EXISTS',
-      `该仓库已有进行中的循环盘点 ${row.number}，请先完成或作废`,
+      '该仓库已有进行中的循环盘点。请先查看现有盘点单，处理完成后再新建。',
       409,
     );
 }
@@ -115,7 +115,7 @@ export async function assertNoWarehouseStocktake(db: Database, warehouse: string
   if (row)
     throw new AppError(
       'CYCLE_COUNT_WAREHOUSE_PAUSED',
-      `该仓库正在全仓盘点 ${row.number}，不能新建循环盘点；请先完成或作废`,
+      '该仓库正在全仓盘点。请等全仓盘点结束后再新建循环盘点。',
       409,
     );
 }

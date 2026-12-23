@@ -289,6 +289,13 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    if (width === 1280) {
+      // R2-W1A-narrow / F23：≤1280 默认折叠（不写偏好）；本用例继续覆盖 208 展开态的 7 组/28 项与内部滚动，
+      // 故显式展开后再执行原有全部断言。
+      await expect(side(page)).toHaveCSS('width', '64px');
+      await toggle(page).click();
+      await expect(side(page)).toHaveCSS('width', '208px');
+    }
     const sider = (await side(page).boundingBox())!;
     expect(Math.round(sider.width)).toBe(208);
     for (const box of await menu(page)

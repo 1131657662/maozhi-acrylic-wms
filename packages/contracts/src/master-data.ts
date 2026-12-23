@@ -133,7 +133,7 @@ export const updateMasterItemSchema = z
     id: z.uuid().optional(),
     customFields: customFieldsInputSchema,
   })
-  .refine((input) => Object.keys(input).length > 0, '至少提供一个修改字段');
+.refine((input) => Object.keys(input).length > 0, '至少修改一项内容');
 export type CreateMasterItem = z.infer<typeof createMasterItemSchema>;
 export type UpdateMasterItem = z.infer<typeof updateMasterItemSchema>;
 export type MasterCatalog = z.infer<typeof masterCatalogSchema>;

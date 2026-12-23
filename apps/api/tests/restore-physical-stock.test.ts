@@ -43,9 +43,14 @@ test('F03 同仓同品两条物理行换序无差异，改动只定位到对应�
     const different = buildRestoreReport(baseline, reordered);
     assert.deepEqual(
       different.items.filter((item) => item.conclusion === 'mismatch').map((item) => [item.label, item.difference]),
-      [['仓库 DEMO-WH / 商品 ACR-032 / 已删除记录包数', '差额 +1']],
+      [['仓库 DEMO-WH / 货主 合成货主 / 商品 ACR-032 / 已删除记录包数', '差额 +1']],
     );
-    assert.equal(buildRestoreReport(legacy, reordered).outcome, 'mismatch');
+    // v1/v2 没有货主维度：旧基线不能对库存明细断言通过或定位单格差异，只能标未核验；
+    // 真正失配由整表 content 指纹兜底。
+    assert.equal(buildRestoreReport(legacy, reordered).outcome, 'limited');
+    const fingerprintChanged = structuredClone(reordered);
+    fingerprintChanged.tables[0] = { ...fingerprintChanged.tables[0]!, content: 'f'.repeat(64) };
+    assert.equal(buildRestoreReport(legacy, fingerprintChanged).outcome, 'mismatch');
   } finally {
     await dispose();
   }

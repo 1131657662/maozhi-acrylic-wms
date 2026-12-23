@@ -72,7 +72,7 @@ export const text = {
   total: '合计',
   net: '净额',
   daily: '每日明细',
-  basisShort: '含实桶合计',
+  basisShort: '含按件重登记库存',
   viewOutboundList: '查看出库列表',
   goRegisterInbound: '去登记入库',
   shortcutsUnavailable: '快捷入口暂不可用',

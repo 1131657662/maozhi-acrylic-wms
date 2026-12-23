@@ -7,10 +7,10 @@ export async function buildBillingStatementSnapshot(db: Database, invoiceId: str
   const invoice = await db.get('SELECT * FROM billing_invoices WHERE id=?', [invoiceId]);
   if (!invoice) throw new AppError('PRINT_BILLING_NOT_FOUND', '费用单据不存在', 404);
   const snap = await db.get('SELECT public_snapshot_json FROM billing_invoice_snapshots WHERE invoice_id=?', [invoiceId]);
-  if (!snap) throw new AppError('PRINT_BILLING_NOT_FOUND', '费用单公开快照不存在', 404);
+  if (!snap) throw new AppError('PRINT_BILLING_NOT_FOUND', '费用单据记录不存在', 404);
   const pub = (jsonOf(snap.public_snapshot_json) ?? {}) as Record<string, any>;
   if (pub.documentKind !== 'billing_invoice' || pub.publicVersion !== 'billing-public.v1')
-    throw new AppError('PRINT_BILLING_SNAPSHOT_INVALID', '费用单公开快照版本不受支持，不能打印', 422);
+    throw new AppError('PRINT_BILLING_SNAPSHOT_INVALID', '费用单已确认内容版本不受支持，不能打印', 422);
   const header = {
     费用单号: String(pub.invoiceNo ?? invoice.invoice_no), 版本号: Number(pub.versionNo ?? invoice.version_no),
     版本状态: String(pub.versionStatusLabel ?? '—'), 存货方: String(pub.ownerName ?? ''),

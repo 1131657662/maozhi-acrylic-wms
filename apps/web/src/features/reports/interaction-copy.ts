@@ -1,3 +1,5 @@
+import { inventoryLayerCopy } from '@wms/contracts';
+
 export const reportInteractionCopy = {
   filters: '视觉筛选',
   drawer: '更多筛选',
@@ -18,12 +20,12 @@ export const reportInteractionCopy = {
   reasons: '查看原因',
   unknown: '—',
   expired: '数据已变化，请刷新后重新导出',
-  ledgerLayer: '库存层',
-  ledgerLayerAll: '全部层',
-  ledgerLayerAggregate: '聚合层',
-  ledgerLayerBucket: '件重桶层',
+  ledgerLayer: '库存计量方式',
+  ledgerLayerAll: inventoryLayerCopy.total,
+  ledgerLayerAggregate: inventoryLayerCopy.aggregate,
+  ledgerLayerBucket: inventoryLayerCopy.bucket,
   ledgerSourceNo: '来源单号',
-  ledgerAdvancedHint: '层、业务类型与来源单号写入 URL；分页与排序同样保留。',
+  ledgerAdvancedHint: '当前选择的库存计量方式、业务类型、来源单号、分页和排序会保留，刷新或返回后仍生效。',
   ledgerDrawerTitle: '库存流水依据',
   ledgerTime: '时间',
   ledgerType: '业务类型与方向',
@@ -53,10 +55,10 @@ export const reportInteractionCopy = {
       : `按${label}排序`,
   varianceSortSummary: (label: string, direction: string) =>
     `当前排序：${label} · ${direction === 'asc' ? '升序' : '降序'}（点击表头切换）`,
-  asOfNoticeTitle: '当前为固定数据时点（asOf）视图',
+  asOfNoticeTitle: '当前按固定数据时点查看',
   asOfNoticeBody:
-    '库存查询、原单详情等非报表目标不支持固定数据时点，相关跳转已隐藏；报表间链接和相关分析保留 asOf。清除后可恢复普通跳转。',
-  asOfClear: '清除 asOf，回到当前数据时点',
-  asOfBlockedLink: '固定数据时点不支持跳转到此页面，请先清除 asOf',
-  ledgerSourceBlocked: '固定数据时点下不打开原单详情；清除 asOf 后可查看',
+    '库存查询、原单详情等不支持固定数据时点的页面，相关跳转已隐藏；报表之间的链接和相关分析保留当前固定数据时点。清除后可恢复普通跳转。',
+  asOfClear: '清除固定数据时点，回到当前数据',
+  asOfBlockedLink: '固定数据时点不支持跳转到此页面，请先清除固定数据时点',
+  ledgerSourceBlocked: '固定数据时点下不打开原单详情；清除固定数据时点后可查看',
 } as const;

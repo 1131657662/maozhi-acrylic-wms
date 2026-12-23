@@ -9,10 +9,6 @@
       "reason": "P2-3 功能名（P2_SPEC §3.4、MASTER_DATA_SPEC §14.5）；界面只显示中文标签，机器键不上界面"
     },
     {
-      "text": "待接入积木报表",
-      "reason": "UX_STANDARDS §11.6 规定的打印占位统一 tooltip，属明确例外"
-    },
-    {
       "text": "数据与字段说明",
       "reason": "B9 打印配置页页头抽屉固定名称（PRINT_SPEC §10.5 / PRINT_B9_ACCEPTANCE §4），属已批准业务名称"
     }
@@ -29,42 +25,6 @@
       "word": "字段",
       "kind": "business",
       "reason": "P2-4 动态字段值区界面词（停用字段历史值/历史值只读说明，P2_SPEC §3.5）；与 P2-3 字段配置页同属已批准业务词"
-    },
-    {
-      "file": "apps/web/src/business-copy.ts",
-      "word": "口径",
-      "kind": "legacy",
-      "reason": "存量：报表口径/当前口径说明；E2E web-ux-b-copy 的 report 用例已允许「口径」，待文案批按 UX_STANDARDS §11.2 统一为「统计方式」"
-    },
-    {
-      "file": "apps/web/src/features/analysis/dashboard-copy.ts",
-      "word": "口径",
-      "kind": "legacy",
-      "reason": "存量：工作台看板沿用「报表口径」；待文案批统一为「统计方式」"
-    },
-    {
-      "file": "apps/web/src/features/reports/chart-copy.ts",
-      "word": "口径",
-      "kind": "legacy",
-      "reason": "存量：报表图表说明沿用「报表口径」；待文案批统一为「统计方式」"
-    },
-    {
-      "file": "apps/web/src/features/maintenance/copy.ts",
-      "word": "校验",
-      "kind": "legacy",
-      "reason": "存量：备份/恢复页「校验摘要」「无法校验当前健康状态」；待文案批按 UX_STANDARDS §11.2 改为「检查」"
-    },
-    {
-      "file": "apps/web/src/features/maintenance/restore-copy.ts",
-      "word": "校验",
-      "kind": "legacy",
-      "reason": "存量：恢复导入说明「校验摘要」；待文案批改为「检查」"
-    },
-    {
-      "file": "apps/web/src/features/scan-workbench/paste-check.ts",
-      "word": "校验",
-      "kind": "legacy",
-      "reason": "存量：粘贴核对内部一致性异常文案（经 RequestError 可能展示）；待文案批改为「检查」"
     }
   ]
 }

@@ -431,7 +431,7 @@ test('P24 模板预览/应用/错误清单/修订变化重新预览 + 参考发�
   await page.getByLabel('扫码或输入条码', { exact: true }).press('Enter');
   await expect(lookup).toContainText('未映射商品（仅资料，不能作为有效扫码项）');
   await expect(lookup).toContainText('不能作为有效扫码项');
-  await expect(lookup).toContainText('参考资料：该条码在当前目录可用，但未映射商品，仅资料，不能作为有效扫码项。');
+  await expect(lookup).toContainText('已查到条码，但还没对应商品。只能查看资料，不能计入装车清单。');
   await expect(lookup).not.toContainText('可作为有效扫码项');
   await expect(lookup).toContainText('参考资料');
   // 已映射查码：可作有效扫码项，并显示完整目标商品。
@@ -493,7 +493,7 @@ test('P24 F-02/F-01 目标展示系统商品编码 003（非内部 UUID），面
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile((await (await pendingDownload).path())!);
   const sheet = workbook.getWorksheet('导出记录')!;
-  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '重量（千克）', '版本']);
+  expect(sheet.getRow(1).values.slice(1)).toEqual(['条码', '规格', '商品编码', '单件重量（千克）', '版本']);
   expect(sheet.getRow(2).getCell(3).value).toBe('003');
   expect(JSON.stringify(sheet.getSheetValues())).not.toContain(product.id);
 });

@@ -28,7 +28,7 @@ export async function assertNoShadowSwitch(
   if (row)
     throw new AppError(
       'BUCKET_SWITCH_IN_PROGRESS',
-      '该库存有进行中的库存切换运行，聚合层变动已暂停；请先提升、中止或接管',
+      '这项库存正在改为按件重管理，暂不能调整包数或吨数。请联系管理员核对切换进度。',
       409,
     );
 }
@@ -50,7 +50,7 @@ export async function assertStocktakeCreateAllowed(
   if (row)
     throw new AppError(
       'BUCKET_SWITCH_IN_PROGRESS',
-      '该仓库有进行中的库存切换运行；请先提升、中止或接管，再做聚合层盘点',
+      '该仓库正在切换库存计量方式，暂不能盘点按包数和吨数登记的库存。请联系管理员核对切换进度。',
       409,
     );
 }

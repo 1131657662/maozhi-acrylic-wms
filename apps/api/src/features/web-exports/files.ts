@@ -60,7 +60,7 @@ export class ExportFiles {
       for await (const chunk of createReadStream(filename)) digest.update(chunk);
       if (digest.digest('hex') !== job.sha256) throw new Error('Export hash changed');
     } catch {
-      throw new AppError('EXPORT_FILE_MISSING', '导出文件丢失或校验失败，请重新生成', 409);
+      throw new AppError('EXPORT_FILE_MISSING', '找不到导出文件，或文件未通过完整性检查。请重新导出。', 409);
     }
   }
 }

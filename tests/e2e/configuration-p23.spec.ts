@@ -396,8 +396,8 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
 
   await page.goto('/configuration');
   await readyConfig(page);
-  await page.getByRole('button', { name: '存量值映射', exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: '存量值映射' });
+  await page.getByRole('button', { name: '整理已有资料的旧名称', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '整理已有资料的旧名称' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole('cell', { name: '千克', exact: true })).toBeVisible();
 
@@ -411,7 +411,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await expect(drawer.getByLabel('千克 映射到')).toBeVisible();
   await drawer.getByLabel('千克 映射到').click();
@@ -427,7 +427,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('白 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '新建项并映射' })
+    .filter({ hasText: '新建字典项并替换' })
     .click();
   await drawer.getByLabel('白 新名称').fill('本白');
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
@@ -458,7 +458,7 @@ test('P23-02 映射：默认全保留/停用目标不可选/改选清预览/指�
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
   await expect(drawer.getByText('涉及 2 处商品资料值', { exact: true })).toBeVisible();
@@ -509,13 +509,13 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
 
   await page.goto('/configuration');
   await readyConfig(page);
-  await page.getByRole('button', { name: '存量值映射', exact: true }).click();
-  let drawer = page.getByRole('dialog', { name: '存量值映射' });
+  await page.getByRole('button', { name: '整理已有资料的旧名称', exact: true }).click();
+  let drawer = page.getByRole('dialog', { name: '整理已有资料的旧名称' });
   await expect(drawer.getByRole('cell', { name: '千克', exact: true })).toBeVisible();
   await drawer.getByLabel('千克 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.getByRole('button', { name: '预览影响', exact: true }).click();
   await expect(drawer.getByText('涉及 1 处商品资料值', { exact: true })).toBeVisible();
@@ -533,7 +533,7 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
   await expect(previewButton).toBeEnabled();
   await expect(previewButton).not.toHaveAttribute('aria-busy', 'true');
   await expect(drawer.getByText('涉及 1 处商品资料值', { exact: true })).toHaveCount(0);
-  await expect(drawer.getByText('映射到已有项', { exact: true })).toHaveCount(1);
+  await expect(drawer.getByText('替换为已有选项', { exact: true })).toHaveCount(1);
   // dirty 关闭确认：取消留在编辑，确认放弃才关闭（不写入）。
   await drawer.getByRole('button', { name: /取\s*消/ }).click();
   const discardDialog = page.locator('.ant-modal-confirm');
@@ -548,8 +548,8 @@ test('P23-02/12 映射：409 指纹冲突保留选择并重看；1,001 项用 to
 
   // 总量 1,001：用 totalItems 提前阻断，显示处理范围，不自动分批。
   totalItems = 1001;
-  await page.getByRole('button', { name: '存量值映射', exact: true }).click();
-  drawer = page.getByRole('dialog', { name: '存量值映射' });
+  await page.getByRole('button', { name: '整理已有资料的旧名称', exact: true }).click();
+  drawer = page.getByRole('dialog', { name: '整理已有资料的旧名称' });
   await expect(drawer.getByTestId('legacy-limit-blocked')).toContainText('共 1001 项存量值');
   await expect(drawer.getByTestId('legacy-limit-blocked')).toContainText('不会自动分批写入');
   await expect(drawer.getByText('本次将处理 0 项 / 共 1001 项历史值', { exact: true })).toBeVisible();
@@ -594,8 +594,8 @@ test('P23-02/12 映射：21 项跨页出错自动跳到问题行并逐行给原�
 
   await page.goto('/configuration');
   await readyConfig(page);
-  await page.getByRole('button', { name: '存量值映射', exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: '存量值映射' });
+  await page.getByRole('button', { name: '整理已有资料的旧名称', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '整理已有资料的旧名称' });
   await expect(drawer.getByRole('row').filter({ hasText: 'v0' })).toBeVisible();
   // 第 2 页改选 v20，再回第 1 页触发预览：问题行在第 2 页，应自动跳转并显示行内原因。
   await drawer.locator('.ant-pagination-item-2').click();
@@ -603,7 +603,7 @@ test('P23-02/12 映射：21 项跨页出错自动跳到问题行并逐行给原�
   await drawer.getByLabel('v20 处理方式').click();
   await page
     .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: '映射到已有项' })
+    .filter({ hasText: '替换为已有选项' })
     .click();
   await drawer.locator('.ant-pagination-item-1').click();
   await expect(drawer.getByRole('row').filter({ hasText: 'v0' })).toBeVisible();
@@ -631,8 +631,8 @@ test('P23-12/18 映射页脚：加载/失败时不显示“共 0 项”', async 
 
   await page.goto('/configuration');
   await readyConfig(page);
-  await page.getByRole('button', { name: '存量值映射', exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: '存量值映射' });
+  await page.getByRole('button', { name: '整理已有资料的旧名称', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '整理已有资料的旧名称' });
   await expect.poll(() => legacyRequests).toBeGreaterThan(0);
   // 加载中显示既有“正在加载”文案，不显示“共 0 项历史值”（t23 F-06）。
   await expect(drawer.getByText('正在加载', { exact: true })).toBeVisible();
@@ -923,10 +923,10 @@ test('P23-18 配置侧：仓管员只读说明且无新增引导；字段加载�
   await page.goto('/configuration');
   await readyConfig(page);
   await expect(
-    page.getByText('仓管员只能查看业务字典；新增、编辑、停用与存量值映射仅管理员可操作。', { exact: true }),
+    page.getByText('仓管员只能查看业务字典；新增、编辑、停用与整理已有资料的旧名称仅管理员可操作。', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '新增字典项', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '存量值映射', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '整理已有资料的旧名称', exact: true })).toHaveCount(0);
   await expect(page.getByText('暂无计量单位', { exact: true })).toBeVisible();
   await expect(page.getByText('当前没有可查看的字典项。', { exact: true })).toBeVisible();
   await expect(page.getByText('点「新增字典项」添加。', { exact: true })).toHaveCount(0);

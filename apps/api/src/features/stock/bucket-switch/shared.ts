@@ -85,7 +85,7 @@ export async function loadLiveCell(db: Database, key: CellKey, lock = false): Pr
 }
 
 export function notLiveMessage(): string {
-  return '目标库存不可切换：仅支持存在在库余额的聚合层库存（历史来源快照不参与）';
+  return '目标库存不能切换：仅支持仍有在库余额、按包数和吨数登记的库存（历史来源记录不参与）。';
 }
 
 /** 只读预览：cell 不存在时返回 null，由调用方给出业务错误。 */
@@ -195,10 +195,10 @@ export function candidateRow(row: Row, pieces = Number(row.pieces)): BucketSwitc
 }
 
 const ACTION_LABELS: Record<string, string> = {
-  'stock.bucket_switch.create': '创建切换运行',
-  'stock.bucket_switch.promote': '提升库存切换',
-  'stock.bucket_switch.abort': '中止库存切换',
-  'stock.bucket_switch.supersede': '接管库存切换',
+  'stock.bucket_switch.create': '准备将按包记录的库存改为按单件重量记录',
+  'stock.bucket_switch.promote': '确认将按包记录的库存改为按单件重量记录',
+  'stock.bucket_switch.abort': '中止库存计量方式变更（按包改为按单件重量）',
+  'stock.bucket_switch.supersede': '接手库存计量方式变更（按包改为按单件重量）',
 };
 
 export async function readRunDetail(db: Database, id: string): Promise<BucketSwitchRunDetail> {

@@ -579,7 +579,7 @@ export async function createJob(
     settings.timeoutSeconds * 1000,
   );
   if (input.jobType === 'billing_statement' && published.version.dataContract !== PRINT_BILLING_DATA_CONTRACT_VERSION)
-    throw new AppError('PRINT_BILLING_CONTRACT_MISMATCH', '计费账单模板的数据合同版本不匹配，请发布支持计费账单的模板版本', 422);
+    throw new AppError('PRINT_BILLING_CONTRACT_MISMATCH', '计费账单模板的数据格式版本不匹配，请发布支持计费账单的模板版本', 422);
   const options = resolveOptions(input, button, published.version.capabilities, settings.defaultCopies);
   const operatorName = await displayNameOf(db, actor.username);
   const now = Date.now();

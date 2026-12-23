@@ -33,7 +33,14 @@ export function auditColumns(onOpen: (id: string) => void): ProColumns<WebAuditR
     },
     { title: t.summary, dataIndex: 'summary', width: 260, ellipsis: { showTitle: false } },
     { title: t.channel, dataIndex: 'channel', width: 120 },
-    { title: t.result, dataIndex: 'result', width: 140, render: (_, row) => <AuditResultLabel result={row.result} /> },
+    // R2 F23：操作结果属于关键信息，固定在查看操作左侧；表内横滚时不再被右侧固定操作列遮挡或整列隐藏。
+    {
+      title: t.result,
+      dataIndex: 'result',
+      width: 140,
+      fixed: 'right',
+      render: (_, row) => <AuditResultLabel result={row.result} />,
+    },
     { title: t.actor, dataIndex: 'actor', width: 120, sorter: true, hideInTable: true },
     {
       title: t.operations,

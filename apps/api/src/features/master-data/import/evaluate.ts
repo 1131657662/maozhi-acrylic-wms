@@ -84,16 +84,16 @@ export async function evaluateRows(
     }
     const candidates = ownersByName.get(ownerName) ?? [];
     if (!candidates.length) {
-      fail('货主不存在');
+      fail('找不到该货主，请核对表格中的货主名称是否与货主档案一致。');
       continue;
     }
     if (candidates.length > 1) {
-      fail('货主名称不唯一，请先在货主页签确认');
+      fail('有多个同名货主，请先到货主档案核对，再重新上传。');
       continue;
     }
     const owner = candidates[0]!;
     if (!owner.active) {
-      fail('货主已停用');
+      fail('该货主已停用，请核对货主名称。如需继续使用，请联系管理员。');
       continue;
     }
     payload.ownerCode = owner.code;
@@ -137,7 +137,7 @@ export async function evaluateRows(
       if (skuTaken) {
         fail(
           Number(skuTaken.source_del_flag) === 1
-            ? '该货主下已存在相同品名与规格的历史档案（含已删除），请调整品名/规格或联系管理员处理'
+            ? '这位货主已有相同品名和规格的历史档案，可能已删除。请先核对原档案，再决定是否更正表格或联系管理员。'
             : '该货主下已存在相同品名与规格的商品',
         );
         continue;
@@ -236,7 +236,7 @@ export async function evaluateRows(
         [owner.code, String(product.id), batchNo],
       );
       if (taken) {
-        fail('该货主该商品下已存在相同批号');
+        fail('这位货主的该商品已有相同批号，请核对批号，避免重复建档。');
         continue;
       }
     }

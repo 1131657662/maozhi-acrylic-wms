@@ -108,7 +108,7 @@ test('R1-F03 三来源×三层：全部层用合并快照、单层 auto 按流�
       assert.equal(data.rows.length, 1);
       assert.equal(data.totals.packages, expected.packages);
       assert.equal(data.totals.weightGrams, expected.weightGrams);
-      assert.match(data.range, /单层按流水重算/);
+      assert.match(data.range, /按单一计量方式重算/);
       // 6/7：单层 recalc（人工）→ 同数据但原因/令牌不同（basisReason 进版本令牌）。
       const manual = await readStockAsOf(c.db, { date: previousEnd, layer, basis: 'recalc' });
       assert.equal(manual.basis, 'recalc');
@@ -137,8 +137,8 @@ test('R1-F03 三来源×三层：全部层用合并快照、单层 auto 按流�
       );
     }
     // 无快照时显式 close 仍报无可用快照（无论层）。
-    await assert.rejects(readStockAsOf(c.db, { date: today, layer: 'bucket', basis: 'close' }), /没有可用的关账快照/);
-    await assert.rejects(readStockAsOf(c.db, { date: today, basis: 'close' }), /没有可用的关账快照/);
+    await assert.rejects(readStockAsOf(c.db, { date: today, layer: 'bucket', basis: 'close' }), /没有可用的关账记录/);
+    await assert.rejects(readStockAsOf(c.db, { date: today, basis: 'close' }), /没有可用的关账记录/);
 
     // 11：非月末无快照：全部层 auto → recalc/no_snapshot；单层 auto → recalc/layer_scope。
     const allNoSnapshot = await readStockAsOf(c.db, { date: today, basis: 'auto' });
@@ -156,7 +156,7 @@ test('R1-F03 三来源×三层：全部层用合并快照、单层 auto 按流�
     assert.equal(emptyBucket.basisReason, 'layer_scope');
     assert.equal(emptyBucket.rows.length, 0);
     assert.equal(emptyBucket.totals.packages, 0);
-    assert.match(emptyBucket.range, /单层按流水重算/);
+      assert.match(emptyBucket.range, /按单一计量方式重算/);
 
     // 15：预览/导出与查询同源同口径；预览与文件中都带「单层按流水重算」说明，旧令牌 409。
     for (const [layer, expected] of [
@@ -171,7 +171,7 @@ test('R1-F03 三来源×三层：全部层用合并快照、单层 auto 按流�
       assert.equal(preview.versionToken, data.versionToken);
       assert.equal(preview.range, data.range);
       assert.equal(preview.rowCount, data.rows.length);
-      assert.match(preview.range, /单层按流水重算/);
+      assert.match(preview.range, /按单一计量方式重算/);
       // 导出文件：同一数据源与口径标注（对账三表说明/表头含单层重算与非关账原件）。
       const file = await exportStockAsOf(c.db, { ...query, format: 'xlsx', versionToken: data.versionToken });
       const book = new ExcelJS.Workbook();
@@ -179,7 +179,7 @@ test('R1-F03 三来源×三层：全部层用合并快照、单层 auto 按流�
       const texts: string[] = [];
       for (const sheet of book.worksheets) sheet.eachRow((row) => row.eachCell((cell) => texts.push(String(cell.text ?? ''))));
       const raw = texts.join('\n');
-      assert.match(raw, /单层按流水重算/);
+      assert.match(raw, /按单一计量方式重算/);
       assert.match(raw, /关账记录仅保存合并库存|非关账原件/);
       const agg = await c.db.get('SELECT packages FROM accounting_period_snapshot_lines LIMIT 1');
       assert.equal(Number(agg?.packages), BOTH.packages, '关账快照仍只保存合并值，未新增分层快照列/表');

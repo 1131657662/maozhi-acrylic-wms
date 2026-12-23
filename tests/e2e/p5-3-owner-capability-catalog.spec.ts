@@ -394,7 +394,7 @@ test('P5-3 分货主目录：同码不同货主并存、完整码精确、不截
 
   // 无选择货主：空态 + 旧全局目录只读，不预选默认货主。
   await page.goto('/catalog');
-  await expect(page.getByText('请选择货主', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('请先选货主', { exact: false }).first()).toBeVisible();
   await openCatalogManage(page);
   await openCatalogSection(page, 'legacy');
   await page.getByText('历史全局目录（只读）', { exact: true }).click();
