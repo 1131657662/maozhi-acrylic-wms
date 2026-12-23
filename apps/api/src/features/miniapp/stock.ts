@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   MINIAPP_STOCK_SNAPSHOT_LIMITS,
   SNAPSHOT_MISSING_TEXT,
+  isInternalProductCode,
   miniappStockSchema,
   miniappStockSnapshotSchema,
   miniappStockWarehousesSchema,
@@ -23,6 +24,22 @@ import {
   projectStockAggregateRow,
   projectStockBucketRow,
 } from './custom-field-projection.ts';
+import {
+  buildIndexFieldClauses,
+  buildMiniappSearchNotice,
+  buildOwnerProductSearchGroups,
+  listSearchScopeOwnerCodes,
+  loadMiniappIndexRows,
+  loadMiniappSearchRuntime,
+  miniappLikeContains,
+  normalizeMiniappSearchNeedle,
+  stockProductMatchedFields,
+  visibleProductCodeSql,
+  type MiniappIndexRow,
+  type MiniappOwnerProductSearchGroup,
+  type MiniappSearchNoticeValue,
+  type MiniappSearchRuntime,
+} from './custom-field-search.ts';
 
 const MODEL = "COALESCE(NULLIF(p.model,''),p.source_model)";
 
@@ -40,9 +57,15 @@ const MODEL = "COALESCE(NULLIF(p.model,''),p.source_model)";
 export async function readMiniappStock(db: Database, query: MiniappStockQuery): Promise<MiniappStock> {
   return db.readSnapshot(async (tx) => {
     const asOf = isoDate((await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf'))?.asOf);
-    const aggregate = await aggregateLayer(tx, query);
-    const buckets = await bucketLayer(tx, query);
-    return miniappStockSchema.parse({ asOf, aggregate, buckets });
+    const searchPlan = await prepareStockSearch(tx, query);
+    const aggregate = await aggregateLayer(tx, query, searchPlan);
+    const buckets = await bucketLayer(tx, query, searchPlan);
+    return miniappStockSchema.parse({
+      asOf,
+      aggregate,
+      buckets,
+      ...(searchPlan?.notice ? { searchNotice: searchPlan.notice } : {}),
+    });
   });
 }
 
@@ -66,10 +89,11 @@ export async function readMiniappStockSnapshot(
   return db.readSnapshot(async (tx) => {
     const asOf = isoDate((await tx.get('SELECT UTC_TIMESTAMP(3) AS asOf'))?.asOf);
     const table = await stockReadTable(tx);
-    const aggregate = await aggregateSnapshotLayer(tx, table, query);
-    const buckets = await bucketSnapshotLayer(tx, query);
+    const searchPlan = await prepareStockSearch(tx, query);
+    const aggregate = await aggregateSnapshotLayer(tx, table, query, searchPlan);
+    const buckets = await bucketSnapshotLayer(tx, query, searchPlan);
     const labelRequested = query.label !== '' || query.pieceWeightGrams !== undefined;
-    const labelMatch = labelRequested ? await labelMatchLayer(tx, query) : null;
+    const labelMatch = labelRequested ? await labelMatchLayer(tx, query, searchPlan) : null;
     const complete = aggregate.complete && buckets.complete && (labelMatch === null || labelMatch.complete);
     // 顶层不完整：一律不返回任何行（避免把部分行误当完整快照）；total/summary/各层 complete 保留说明原因。
     const layers: MiniappStockSnapshotVersionPayload = {
@@ -88,6 +112,7 @@ export async function readMiniappStockSnapshot(
       asOf,
       snapshotVersion: miniappStockSnapshotVersion(layers),
       ...layers,
+      ...(searchPlan?.notice ? { searchNotice: searchPlan.notice } : {}),
     });
   });
 }
@@ -238,27 +263,128 @@ const BUCKET_FROM = `FROM stock_buckets b
 const AGGREGATE_ORDER = 'ORDER BY s.warehouse_code,s.owner_code,s.product_code';
 const BUCKET_ORDER = 'ORDER BY b.warehouse_code,b.owner_code,b.product_id,b.batch_key,b.grade_key,b.piece_weight_grams';
 
-function aggregatePredicates(query: MiniappStockSnapshotQuery): Predicate {
+interface StockSearchPlan {
+  needle: string;
+  runtime: MiniappSearchRuntime;
+  notice?: MiniappSearchNoticeValue;
+  productGroups: MiniappOwnerProductSearchGroup[];
+}
+
+type StockFilterQuery = Pick<MiniappStockQuery, 'owner' | 'warehouse' | 'product' | 'keyword'> & {
+  ownerCode?: string;
+  productCode?: string;
+};
+type StockPredicateQuery = StockFilterQuery & {
+  warehouseCode?: string;
+  label?: string;
+  pieceWeightGrams?: number;
+};
+
+async function prepareStockSearch(
+  tx: Database,
+  query: { owner?: string[]; ownerCode?: string; keyword: string },
+): Promise<StockSearchPlan | null> {
+  const needle = normalizeMiniappSearchNeedle(query.keyword);
+  if (!needle) return null;
+  let ownerCodesInScope: string[];
+  if (typeof query.ownerCode === 'string' && query.ownerCode.trim() !== '') {
+    ownerCodesInScope = [query.ownerCode.trim()];
+  } else if (query.owner?.length) {
+    ownerCodesInScope = [...query.owner];
+  } else {
+    ownerCodesInScope = await listSearchScopeOwnerCodes(tx);
+  }
+  const context = await loadMiniappFieldPresentationContext(tx, { ownerCodes: ownerCodesInScope });
+  const runtime = await loadMiniappSearchRuntime(tx, context);
+  const notice = buildMiniappSearchNotice(context, runtime, {
+    objectTypes: ['product'],
+    ownerCodesInScope,
+  });
+  return {
+    needle,
+    runtime,
+    notice,
+    productGroups: buildOwnerProductSearchGroups(context, runtime, { includeExternalCode: true }),
+  };
+}
+
+function appendStockProductFilters(parts: Predicate, query: StockFilterQuery): void {
+  if (query.product) {
+    const pattern = contains(query.product);
+    parts.sql += ` AND (p.name LIKE ? ESCAPE '!' OR (${visibleProductCodeSql('p.code')} AND p.code LIKE ? ESCAPE '!'))`;
+    parts.values.push(pattern, pattern);
+  }
+  if (query.productCode !== undefined && query.productCode.trim() !== '') {
+    const input = query.productCode.trim();
+    if (isInternalProductCode(input)) {
+      parts.sql += ' AND 1=0';
+    } else {
+      parts.sql += ` AND p.code=? AND ${visibleProductCodeSql('p.code')}`;
+      parts.values.push(input);
+    }
+  }
+}
+
+function appendStockKeywordFilter(
+  parts: Predicate,
+  keyword: string,
+  plan: StockSearchPlan | null,
+  options: { rowOwnerExpr: string; batchNoColumn?: string },
+): void {
+  if (!keyword) return;
+  const pattern = contains(keyword);
+  const columns = ['o.name', 'w.name', 'p.name', MODEL, ...(options.batchNoColumn ? [options.batchNoColumn] : [])];
+  parts.sql += ` AND (${columns.map((column) => `${column} LIKE ? ESCAPE '!'`).join(' OR ')} OR (${visibleProductCodeSql('p.code')} AND p.code LIKE ? ESCAPE '!')`;
+  parts.values.push(...columns.map(() => pattern), pattern);
+  if (plan) {
+    for (const group of plan.productGroups) {
+      const clause = buildIndexFieldClauses(group.fields, plan.needle);
+      const fragments: string[] = [];
+      const values: (string | number)[] = [];
+      if (group.externalCodeSearchable) {
+        fragments.push("LOWER(COALESCE(p.external_code,'')) LIKE ? ESCAPE '!'");
+        values.push(miniappLikeContains(plan.needle));
+      }
+      if (clause) {
+        fragments.push(
+          `EXISTS (SELECT 1 FROM custom_field_index ci WHERE ci.object_type='product' AND ci.object_id=p.id AND ${clause.sql})`,
+        );
+        values.push(...clause.values);
+      }
+      if (!fragments.length) continue;
+      parts.sql += ` OR (${options.rowOwnerExpr}=? AND p.owner_code=? AND (${fragments.join(' OR ')}))`;
+      parts.values.push(group.ownerCode, group.ownerCode, ...values);
+    }
+  }
+  parts.sql += ')';
+}
+
+function aggregatePredicates(query: StockPredicateQuery, searchPlan: StockSearchPlan | null): Predicate {
   const parts: Predicate = { sql: '', values: [] };
   ownerPredicate(parts, 's.owner_code', query.owner);
-  exactPredicate(parts, 's.owner_code', query.ownerCode);
+  exactPredicate(parts, 's.owner_code', query.ownerCode ?? '');
   textFilter(parts, ['s.warehouse_code', 'w.name'], query.warehouse);
-  exactPredicate(parts, 's.warehouse_code', query.warehouseCode);
-  textFilter(parts, ['p.code', 'p.name'], query.product);
-  exactPredicate(parts, 'p.code', query.productCode);
-  textFilter(parts, ['o.name', 'w.name', 'p.code', 'p.name', MODEL], query.keyword);
+  exactPredicate(parts, 's.warehouse_code', query.warehouseCode ?? '');
+  appendStockProductFilters(parts, query);
+  appendStockKeywordFilter(parts, query.keyword, searchPlan, { rowOwnerExpr: 's.owner_code' });
   return parts;
 }
 
-function bucketPredicates(query: MiniappStockSnapshotQuery, withLabel: boolean): Predicate {
+function bucketPredicates(
+  query: StockPredicateQuery,
+  withLabel: boolean,
+  searchPlan: StockSearchPlan | null,
+): Predicate {
   const parts: Predicate = { sql: '', values: [] };
   ownerPredicate(parts, 'b.owner_code', query.owner);
-  exactPredicate(parts, 'b.owner_code', query.ownerCode);
+  exactPredicate(parts, 'b.owner_code', query.ownerCode ?? '');
   textFilter(parts, ['b.warehouse_code', 'w.name'], query.warehouse);
-  exactPredicate(parts, 'b.warehouse_code', query.warehouseCode);
-  textFilter(parts, ['p.code', 'p.name'], query.product);
-  exactPredicate(parts, 'p.code', query.productCode);
-  textFilter(parts, ['o.name', 'w.name', 'p.code', 'p.name', MODEL, 'pb.batch_no'], query.keyword);
+  exactPredicate(parts, 'b.warehouse_code', query.warehouseCode ?? '');
+  appendStockProductFilters(parts, query);
+  appendStockKeywordFilter(parts, query.keyword, searchPlan, {
+    rowOwnerExpr: 'b.owner_code',
+    batchNoColumn: 'pb.batch_no',
+  });
   if (withLabel) {
     if (query.label) {
       // 按标签找货：批号/等级单框，忽略大小写包含（与 /stock/buckets label 同口径）。
@@ -318,47 +444,80 @@ function bucketRowItem(row: Row) {
   };
 }
 
-async function projectAggregateRows(db: Database, rows: Row[]) {
+async function projectAggregateRows(db: Database, rows: Row[], searchPlan: StockSearchPlan | null) {
   if (!rows.length) return [];
   const context = await loadMiniappFieldPresentationContext(db, {
     ownerCodes: rows.map((row) => String(row.ownerCode)),
     productIds: rows.map((row) => (row.productId == null ? null : String(row.productId))),
   });
+  const indexRows = searchPlan
+    ? await loadMiniappIndexRows(db, searchPlan.runtime, {
+        product: rows.map((row) => (row.productId == null ? null : String(row.productId))),
+      })
+    : new Map<string, readonly MiniappIndexRow[]>();
   return rows.map((row) => {
     const base = aggregateRowItem(row);
+    const productId = row.productId == null ? null : String(row.productId);
+    const projected = projectStockAggregateRow(context, {
+      ownerCode: base.ownerCode,
+      productId,
+    });
     return {
       ...base,
-      ...projectStockAggregateRow(context, {
-        ownerCode: base.ownerCode,
-        productId: row.productId == null ? null : String(row.productId),
-      }),
+      ...projected,
+      matchedFields: searchPlan
+        ? stockProductMatchedFields(context, searchPlan.runtime, indexRows, {
+            ownerCode: base.ownerCode,
+            productId,
+            needle: searchPlan.needle,
+          })
+        : [],
     };
   });
 }
 
-async function projectBucketRows(db: Database, rows: Row[]) {
+async function projectBucketRows(db: Database, rows: Row[], searchPlan: StockSearchPlan | null) {
   if (!rows.length) return [];
   const context = await loadMiniappFieldPresentationContext(db, {
     ownerCodes: rows.map((row) => String(row.ownerCode)),
     productIds: rows.map((row) => (row.productId == null ? null : String(row.productId))),
     batchIds: rows.map((row) => (row.batchId == null ? null : String(row.batchId))),
   });
+  const indexRows = searchPlan
+    ? await loadMiniappIndexRows(db, searchPlan.runtime, {
+        product: rows.map((row) => (row.productId == null ? null : String(row.productId))),
+      })
+    : new Map<string, readonly MiniappIndexRow[]>();
   return rows.map((row) => {
     const base = bucketRowItem(row);
+    const productId = row.productId == null ? null : String(row.productId);
+    const projected = projectStockBucketRow(context, {
+      ownerCode: base.ownerCode,
+      productId,
+      batchId: row.batchId == null ? null : String(row.batchId),
+    });
     return {
       ...base,
-      ...projectStockBucketRow(context, {
-        ownerCode: base.ownerCode,
-        productId: row.productId == null ? null : String(row.productId),
-        batchId: row.batchId == null ? null : String(row.batchId),
-      }),
+      ...projected,
+      matchedFields: searchPlan
+        ? stockProductMatchedFields(context, searchPlan.runtime, indexRows, {
+            ownerCode: base.ownerCode,
+            productId,
+            needle: searchPlan.needle,
+          })
+        : [],
     };
   });
 }
 
-async function aggregateSnapshotLayer(db: Database, table: string, query: MiniappStockSnapshotQuery) {
+async function aggregateSnapshotLayer(
+  db: Database,
+  table: string,
+  query: MiniappStockSnapshotQuery,
+  searchPlan: StockSearchPlan | null,
+) {
   const from = AGGREGATE_FROM(table);
-  const parts = aggregatePredicates(query);
+  const parts = aggregatePredicates(query, searchPlan);
   const stats = await db.get(
     `SELECT COUNT(*) AS total,COALESCE(SUM(s.packages),0) AS packages,
       CAST(COALESCE(SUM(s.weight_tonnes),0) AS CHAR) AS weightTonnes,
@@ -384,7 +543,7 @@ async function aggregateSnapshotLayer(db: Database, table: string, query: Miniap
       // 读取过程中/统计不一致：按不完整处理，绝不返回截断行。
       complete = false;
     } else {
-      items = await projectAggregateRows(db, rows);
+      items = await projectAggregateRows(db, rows, searchPlan);
     }
   }
   return {
@@ -399,8 +558,12 @@ async function aggregateSnapshotLayer(db: Database, table: string, query: Miniap
   };
 }
 
-async function bucketSnapshotLayer(db: Database, query: MiniappStockSnapshotQuery) {
-  const parts = bucketPredicates(query, false);
+async function bucketSnapshotLayer(
+  db: Database,
+  query: MiniappStockSnapshotQuery,
+  searchPlan: StockSearchPlan | null,
+) {
+  const parts = bucketPredicates(query, false, searchPlan);
   const stats = await db.get(
     `SELECT COUNT(*) AS total,COALESCE(SUM(b.pieces),0) AS pieces,
       COALESCE(SUM(b.pieces*b.piece_weight_grams),0) AS weightGrams,
@@ -426,7 +589,7 @@ async function bucketSnapshotLayer(db: Database, query: MiniappStockSnapshotQuer
     if (rows.length > max) {
       complete = false;
     } else {
-      items = await projectBucketRows(db, rows);
+      items = await projectBucketRows(db, rows, searchPlan);
     }
   }
   return {
@@ -441,8 +604,12 @@ async function bucketSnapshotLayer(db: Database, query: MiniappStockSnapshotQuer
   };
 }
 
-async function labelMatchLayer(db: Database, query: MiniappStockSnapshotQuery): Promise<MiniappStockSnapshotLabelMatch> {
-  const parts = bucketPredicates(query, true);
+async function labelMatchLayer(
+  db: Database,
+  query: MiniappStockSnapshotQuery,
+  searchPlan: StockSearchPlan | null,
+): Promise<MiniappStockSnapshotLabelMatch> {
+  const parts = bucketPredicates(query, true, searchPlan);
   const stats = await db.get(
     `SELECT COUNT(*) AS total,COALESCE(SUM(b.pieces),0) AS pieces,
       COALESCE(SUM(b.pieces*b.piece_weight_grams),0) AS weightGrams,
@@ -468,7 +635,7 @@ async function labelMatchLayer(db: Database, query: MiniappStockSnapshotQuery): 
     if (rows.length > max) {
       complete = false;
     } else {
-      items = await projectBucketRows(db, rows);
+      items = await projectBucketRows(db, rows, searchPlan);
     }
   }
   return {
@@ -485,18 +652,14 @@ async function labelMatchLayer(db: Database, query: MiniappStockSnapshotQuery): 
   };
 }
 
-async function aggregateLayer(db: Database, query: MiniappStockQuery) {
+async function aggregateLayer(db: Database, query: MiniappStockQuery, searchPlan: StockSearchPlan | null) {
   const table = await stockReadTable(db);
   const from = `FROM ${table} s
     JOIN master_products p ON p.code=s.product_code
     LEFT JOIN master_warehouses w ON w.code=s.warehouse_code
     LEFT JOIN master_owners o ON o.code=s.owner_code
     WHERE s.source_del_flag=0 AND p.inventory_eligible=1`;
-  const parts: Predicate = { sql: '', values: [] };
-  ownerPredicate(parts, 's.owner_code', query.owner);
-  textFilter(parts, ['s.warehouse_code', 'w.name'], query.warehouse);
-  textFilter(parts, ['p.code', 'p.name'], query.product);
-  textFilter(parts, ['o.name', 'w.name', 'p.code', 'p.name', MODEL], query.keyword);
+  const parts = aggregatePredicates(query, searchPlan);
   const offset = (query.page - 1) * query.pageSize;
   const rows = await db.all(
     `SELECT s.warehouse_code AS warehouseCode,COALESCE(w.name,s.warehouse_code) AS warehouseName,
@@ -514,7 +677,7 @@ async function aggregateLayer(db: Database, query: MiniappStockQuery) {
      ${from}${parts.sql}`,
     parts.values,
   );
-  const items = await projectAggregateRows(db, rows);
+  const items = await projectAggregateRows(db, rows, searchPlan);
   return {
     items,
     total: Number(stats?.total ?? 0),
@@ -528,18 +691,14 @@ async function aggregateLayer(db: Database, query: MiniappStockQuery) {
   };
 }
 
-async function bucketLayer(db: Database, query: MiniappStockQuery) {
+async function bucketLayer(db: Database, query: MiniappStockQuery, searchPlan: StockSearchPlan | null) {
   const from = `FROM stock_buckets b
     JOIN master_products p ON p.id=b.product_id
     LEFT JOIN master_warehouses w ON w.code=b.warehouse_code
     LEFT JOIN master_owners o ON o.code=b.owner_code
     LEFT JOIN product_batches pb ON pb.id=b.batch_id
     WHERE b.is_shadow=0 AND b.pieces>0 AND p.inventory_eligible=1`;
-  const parts: Predicate = { sql: '', values: [] };
-  ownerPredicate(parts, 'b.owner_code', query.owner);
-  textFilter(parts, ['b.warehouse_code', 'w.name'], query.warehouse);
-  textFilter(parts, ['p.code', 'p.name'], query.product);
-  textFilter(parts, ['o.name', 'w.name', 'p.code', 'p.name', MODEL, 'pb.batch_no'], query.keyword);
+  const parts = bucketPredicates(query, false, searchPlan);
   const offset = (query.page - 1) * query.pageSize;
   const rows = await db.all(
     `SELECT b.warehouse_code AS warehouseCode,COALESCE(w.name,b.warehouse_code) AS warehouseName,
@@ -559,7 +718,7 @@ async function bucketLayer(db: Database, query: MiniappStockQuery) {
      ${from}${parts.sql}`,
     parts.values,
   );
-  const items = await projectBucketRows(db, rows);
+  const items = await projectBucketRows(db, rows, searchPlan);
   return {
     items,
     total: Number(stats?.total ?? 0),

@@ -24,7 +24,30 @@ import {
   loadMiniappFieldPresentationContext,
   projectHeaderFields,
   projectLineFields,
+  type MiniappActiveFieldDefinition,
+  type MiniappFieldPresentationContext,
 } from './custom-field-projection.ts';
+import {
+  buildIndexFieldClauses,
+  buildMiniappSearchNotice,
+  buildOwnerProductSearchGroups,
+  collectMatchedFields,
+  goodsProductCode,
+  indexRowsForObject,
+  listSearchScopeOwnerCodes,
+  loadMiniappIndexRows,
+  loadMiniappSearchRuntime,
+  normalizeMiniappSearchNeedle,
+  ownerProductSearchDefinitions,
+  succeededDefinitionsFor,
+  visibleProductCodeSql,
+  type MiniappIndexRow,
+  type MiniappOwnerProductSearchGroup,
+  type MiniappMatchedFieldSource,
+  type MiniappSearchNoticeValue,
+  type MiniappSearchRuntime,
+} from './custom-field-search.ts';
+import { storedCustomFields } from '../custom-fields/values.ts';
 
 const escapeLike = (value: string) => value.replace(/[!%_]/g, '!$&');
 const containsPattern = (value: string) => `%${escapeLike(value.toLowerCase())}%`;
@@ -35,20 +58,232 @@ function textContains(value: string | null | undefined, needle: string): boolean
 
 function outboundLineMatches(line: MiniappDocOutboundLine, needle: string): boolean {
   return [
-    line.productCode,
+    goodsProductCode(line.productCode),
     line.productName,
     line.productModel,
     line.contractNo,
     line.batchNo,
     line.grade,
     line.packageType,
-  ].some((value) => textContains(value, needle));
+  ].some((value) => textContains(value, needle)) || line.matchedFields.length > 0;
 }
 
 function inboundLineMatches(line: MiniappDocInboundLine, needle: string): boolean {
-  return [line.productCode, line.productName, line.productModel, line.batchNo, line.grade, line.packageType].some(
+  return [goodsProductCode(line.productCode), line.productName, line.productModel, line.batchNo, line.grade, line.packageType].some(
     (value) => textContains(value, needle),
+  ) || line.matchedFields.length > 0;
+}
+
+interface DocsSearchPlan {
+  needle: string;
+  runtime: MiniappSearchRuntime;
+  scopeContext: MiniappFieldPresentationContext;
+  notice?: MiniappSearchNoticeValue;
+  headerDefinitions: MiniappActiveFieldDefinition[];
+  lineDefinitions: MiniappActiveFieldDefinition[];
+  batchDefinitions: MiniappActiveFieldDefinition[];
+  ownerDefinitions: MiniappActiveFieldDefinition[];
+  productGroups: MiniappOwnerProductSearchGroup[];
+}
+
+type DocsKind = 'outbound' | 'inbound';
+type SearchSqlParts = { sql: string; values: (string | number)[] };
+type SearchSqlPush = (sql: string, values: (string | number)[]) => void;
+type DocsHeaderMatchedFieldValue = {
+  objectType: 'outbound_header' | 'inbound_header' | 'owner';
+  fieldKey: string;
+  label: string;
+  valueText: string;
+};
+type DocsLineMatchedFieldValue = {
+  objectType: 'outbound_line' | 'inbound_line' | 'product' | 'batch';
+  fieldKey: string;
+  label: string;
+  valueText: string;
+};
+
+async function prepareDocsSearch(
+  tx: Database,
+  query: MiniappDocsQuery,
+  kind: DocsKind,
+): Promise<DocsSearchPlan | null> {
+  const needle = normalizeMiniappSearchNeedle(query.keyword);
+  if (!needle) return null;
+  const ownerCodesInScope = query.owner?.length ? [...query.owner] : await listSearchScopeOwnerCodes(tx);
+  const scopeContext = await loadMiniappFieldPresentationContext(tx, { ownerCodes: ownerCodesInScope });
+  const runtime = await loadMiniappSearchRuntime(tx, scopeContext);
+  const headerType = kind === 'outbound' ? 'outbound_header' : 'inbound_header';
+  const lineType = kind === 'outbound' ? 'outbound_line' : 'inbound_line';
+  const notice = buildMiniappSearchNotice(scopeContext, runtime, {
+    objectTypes: [headerType, lineType, 'product', 'batch', 'owner'],
+    ownerCodesInScope,
+  });
+  return {
+    needle,
+    runtime,
+    scopeContext,
+    notice,
+    headerDefinitions: succeededDefinitionsFor(scopeContext, runtime, headerType),
+    lineDefinitions: succeededDefinitionsFor(scopeContext, runtime, lineType),
+    batchDefinitions: succeededDefinitionsFor(scopeContext, runtime, 'batch'),
+    ownerDefinitions: succeededDefinitionsFor(scopeContext, runtime, 'owner'),
+    productGroups: buildOwnerProductSearchGroups(scopeContext, runtime),
+  };
+}
+
+function pushIndexExists(
+  push: SearchSqlPush,
+  objectType: 'outbound_header' | 'inbound_header' | 'outbound_line' | 'inbound_line' | 'batch' | 'owner',
+  objectIdExpr: string,
+  definitions: readonly MiniappActiveFieldDefinition[],
+  needle: string,
+  wrap?: (indexExists: string) => { sql: string; values: (string | number)[] },
+): void {
+  const clause = buildIndexFieldClauses(definitions, needle);
+  if (!clause) return;
+  const exists = `EXISTS (SELECT 1 FROM custom_field_index ci WHERE ci.object_type='${objectType}' AND ci.object_id=${objectIdExpr} AND ${clause.sql})`;
+  if (wrap) {
+    const wrapped = wrap(exists);
+    push(wrapped.sql, wrapped.values);
+  } else {
+    push(exists, clause.values);
+  }
+}
+
+function pushOwnerExists(
+  push: SearchSqlPush,
+  ownerExpr: string,
+  plan: DocsSearchPlan,
+): void {
+  const clause = buildIndexFieldClauses(plan.ownerDefinitions, plan.needle);
+  if (!clause) return;
+  push(
+    `EXISTS (SELECT 1 FROM custom_field_index ci WHERE ci.object_type='owner' AND ci.object_id=${ownerExpr} AND EXISTS (SELECT 1 FROM master_owners ow WHERE ow.code=${ownerExpr} AND ow.source_del_flag=0) AND ${clause.sql})`,
+    clause.values,
   );
+}
+
+function pushLineCustomExists(
+  push: SearchSqlPush,
+  kind: DocsKind,
+  orderAlias: 'o' | 'r',
+  plan: DocsSearchPlan,
+): void {
+  const lineType = kind === 'outbound' ? 'outbound_line' : 'inbound_line';
+  const lineTable = kind === 'outbound' ? 'outbound_lines' : 'inbound_lines';
+  const orderColumn = kind === 'outbound' ? 'order_id' : 'receipt_id';
+  const clause = buildIndexFieldClauses(plan.lineDefinitions, plan.needle);
+  if (!clause) return;
+  push(
+    `EXISTS (SELECT 1 FROM custom_field_index ci JOIN ${lineTable} l ON l.id=ci.object_id AND l.${orderColumn}=${orderAlias}.id AND l.source_del_flag=0 WHERE ci.object_type='${lineType}' AND ${clause.sql})`,
+    clause.values,
+  );
+}
+
+function pushProductCustomExists(
+  push: SearchSqlPush,
+  kind: DocsKind,
+  orderAlias: 'o' | 'r',
+  plan: DocsSearchPlan,
+): void {
+  const lineTable = kind === 'outbound' ? 'outbound_lines' : 'inbound_lines';
+  const orderColumn = kind === 'outbound' ? 'order_id' : 'receipt_id';
+  for (const group of plan.productGroups) {
+    const clause = buildIndexFieldClauses(group.fields, plan.needle);
+    if (!clause) continue;
+    push(
+      `EXISTS (SELECT 1 FROM ${lineTable} l JOIN master_products p ON p.id=l.product_id AND p.source_del_flag=0 JOIN custom_field_index ci ON ci.object_type='product' AND ci.object_id=p.id WHERE l.${orderColumn}=${orderAlias}.id AND l.source_del_flag=0 AND COALESCE(NULLIF(l.owner_code,''),${orderAlias}.owner_code)=? AND p.owner_code=? AND ${clause.sql})`,
+      [group.ownerCode, group.ownerCode, ...clause.values],
+    );
+  }
+}
+
+function pushBatchCustomExists(
+  push: SearchSqlPush,
+  kind: DocsKind,
+  orderAlias: 'o' | 'r',
+  plan: DocsSearchPlan,
+): void {
+  const lineTable = kind === 'outbound' ? 'outbound_lines' : 'inbound_lines';
+  const orderColumn = kind === 'outbound' ? 'order_id' : 'receipt_id';
+  const clause = buildIndexFieldClauses(plan.batchDefinitions, plan.needle);
+  if (!clause) return;
+  push(
+    `EXISTS (SELECT 1 FROM ${lineTable} l JOIN product_batches pb ON pb.id=l.batch_id JOIN custom_field_index ci ON ci.object_type='batch' AND ci.object_id=pb.id WHERE l.${orderColumn}=${orderAlias}.id AND l.source_del_flag=0 AND ${clause.sql})`,
+    clause.values,
+  );
+}
+
+function docsHeaderMatchedFields(input: {
+  plan: DocsSearchPlan | null;
+  fieldContext: MiniappFieldPresentationContext;
+  indexRows: ReadonlyMap<string, readonly MiniappIndexRow[]>;
+  headerType: 'outbound_header' | 'inbound_header';
+  headerId: string;
+  ownerCode: string | null | undefined;
+  headerValues: unknown;
+}): DocsHeaderMatchedFieldValue[] {
+  if (!input.plan) return [];
+  const sources: MiniappMatchedFieldSource[] = [
+    {
+      objectType: input.headerType,
+      definitions: input.plan.headerDefinitions,
+      indexRows: indexRowsForObject(input.indexRows, input.headerType, input.headerId),
+      actualValues: storedCustomFields(input.headerValues),
+    },
+  ];
+  const owner = input.ownerCode ? input.fieldContext.owners.get(input.ownerCode) : undefined;
+  if (owner?.exists && input.ownerCode) {
+    sources.push({
+      objectType: 'owner',
+      definitions: input.plan.ownerDefinitions,
+      indexRows: indexRowsForObject(input.indexRows, 'owner', input.ownerCode),
+      actualValues: owner.values,
+    });
+  }
+  return collectMatchedFields(sources, input.plan.needle) as DocsHeaderMatchedFieldValue[];
+}
+
+function docsLineMatchedFields(input: {
+  plan: DocsSearchPlan | null;
+  fieldContext: MiniappFieldPresentationContext;
+  indexRows: ReadonlyMap<string, readonly MiniappIndexRow[]>;
+  lineType: 'outbound_line' | 'inbound_line';
+  lineId: string;
+  lineValues: unknown;
+  ownerCode: string | null | undefined;
+  productId: string | null | undefined;
+  batchId: string | null | undefined;
+}): DocsLineMatchedFieldValue[] {
+  if (!input.plan) return [];
+  const sources: MiniappMatchedFieldSource[] = [
+    {
+      objectType: input.lineType,
+      definitions: input.plan.lineDefinitions,
+      indexRows: indexRowsForObject(input.indexRows, input.lineType, input.lineId),
+      actualValues: storedCustomFields(input.lineValues),
+    },
+  ];
+  const owner = input.ownerCode ? input.fieldContext.owners.get(input.ownerCode) : undefined;
+  const product = input.productId ? input.fieldContext.products.get(input.productId) : undefined;
+  if (owner?.exists && product?.exists && product.ownerCode === input.ownerCode && input.productId) {
+    sources.push({
+      objectType: 'product',
+      definitions: ownerProductSearchDefinitions(input.fieldContext, input.plan.runtime, input.ownerCode),
+      indexRows: indexRowsForObject(input.indexRows, 'product', input.productId),
+      actualValues: product.values,
+    });
+  }
+  const batch = input.batchId ? input.fieldContext.batches.get(input.batchId) : undefined;
+  if (batch?.exists && input.batchId) {
+    sources.push({
+      objectType: 'batch',
+      definitions: input.plan.batchDefinitions,
+      indexRows: indexRowsForObject(input.indexRows, 'batch', input.batchId),
+      actualValues: batch.values,
+    });
+  }
+  return collectMatchedFields(sources, input.plan.needle) as DocsLineMatchedFieldValue[];
 }
 
 function datePredicate(
@@ -78,9 +313,9 @@ function pushOwnerFilter(parts: { sql: string; values: (string | number)[] }, co
   parts.values.push(...owner);
 }
 
-/** 列表公共筛选（出库）：与 S2 原实现同一 WHERE 语义。 */
-function outboundWhere(query: MiniappDocsQuery): { sql: string; values: (string | number)[] } {
-  const needle = query.keyword.toLowerCase();
+/** 列表公共筛选（出库）：固定字段保持 S2 原语义；keyword 加性匹配 active/searchable/succeeded 自定义字段，UUID 行编码被净化。 */
+function outboundWhere(query: MiniappDocsQuery, searchPlan: DocsSearchPlan | null): SearchSqlParts {
+  const needle = searchPlan?.needle ?? normalizeMiniappSearchNeedle(query.keyword);
   const parts: { sql: string; values: (string | number)[] } = { sql: ' WHERE o.source_del_flag=0', values: [] };
   pushOwnerFilter(parts, 'o.owner_code', query.owner);
   if (query.warehouse) {
@@ -95,26 +330,46 @@ function outboundWhere(query: MiniappDocsQuery): { sql: string; values: (string 
   datePredicate('outbound', 'o', query, parts);
   if (needle) {
     const pattern = containsPattern(query.keyword);
-    parts.sql += ` AND (
-      LOWER(COALESCE(o.order_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(o.vehicle_no,'')) LIKE ? ESCAPE '!'
-      OR LOWER(COALESCE(o.customer_name,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(o.customer_code,'')) LIKE ? ESCAPE '!'
-      OR LOWER(COALESCE(o.owner_name_snapshot,'')) LIKE ? ESCAPE '!'
-      OR EXISTS (SELECT 1 FROM outbound_lines l WHERE l.order_id=o.id AND l.source_del_flag=0 AND (
-        LOWER(COALESCE(l.product_code,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(l.product_name,'')) LIKE ? ESCAPE '!'
+    const orClauses: string[] = [];
+    const orValues: (string | number)[] = [];
+    const push: SearchSqlPush = (sql, values) => {
+      orClauses.push(sql);
+      orValues.push(...values);
+    };
+    push(
+      `(LOWER(COALESCE(o.order_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(o.vehicle_no,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(o.customer_name,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(o.customer_code,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(o.owner_name_snapshot,'')) LIKE ? ESCAPE '!')`,
+      [pattern, pattern, pattern, pattern, pattern],
+    );
+    push(
+      `EXISTS (SELECT 1 FROM outbound_lines l WHERE l.order_id=o.id AND l.source_del_flag=0 AND (
+        (${visibleProductCodeSql('l.product_code')} AND LOWER(TRIM(l.product_code)) LIKE ? ESCAPE '!')
+        OR LOWER(COALESCE(l.product_name,'')) LIKE ? ESCAPE '!'
         OR LOWER(COALESCE(l.product_model_snapshot,'')) LIKE ? ESCAPE '!'
         OR LOWER(COALESCE(l.contract_no,'')) LIKE ? ESCAPE '!'
         OR LOWER(COALESCE(l.batch_no_snapshot,'')) LIKE ? ESCAPE '!'
-        OR LOWER(COALESCE(l.grade,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(l.package_type_snapshot,'')) LIKE ? ESCAPE '!'
-      ))
-    )`;
-    parts.values.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+        OR LOWER(COALESCE(l.grade,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(l.package_type_snapshot,'')) LIKE ? ESCAPE '!'
+      ))`,
+      [pattern, pattern, pattern, pattern, pattern, pattern, pattern],
+    );
+    if (searchPlan) {
+      pushIndexExists(push, 'outbound_header', 'o.id', searchPlan.headerDefinitions, searchPlan.needle);
+      pushOwnerExists(push, 'o.owner_code', searchPlan);
+      pushLineCustomExists(push, 'outbound', 'o', searchPlan);
+      pushProductCustomExists(push, 'outbound', 'o', searchPlan);
+      pushBatchCustomExists(push, 'outbound', 'o', searchPlan);
+    }
+    parts.sql += ` AND (${orClauses.join(' OR ')})`;
+    parts.values.push(...orValues);
   }
   return parts;
 }
 
-/** 列表公共筛选（入库）：与 S2 原实现同一 WHERE 语义。 */
-function inboundWhere(query: MiniappDocsQuery): { sql: string; values: (string | number)[] } {
-  const needle = query.keyword.toLowerCase();
+/** 列表公共筛选（入库）：与出库同构；旧固定字段保留，UUID 行编码被净化。 */
+function inboundWhere(query: MiniappDocsQuery, searchPlan: DocsSearchPlan | null): SearchSqlParts {
+  const needle = searchPlan?.needle ?? normalizeMiniappSearchNeedle(query.keyword);
   const parts: { sql: string; values: (string | number)[] } = { sql: ' WHERE r.source_del_flag=0', values: [] };
   pushOwnerFilter(parts, 'r.owner_code', query.owner);
   if (query.warehouse) {
@@ -129,18 +384,38 @@ function inboundWhere(query: MiniappDocsQuery): { sql: string; values: (string |
   datePredicate('inbound', 'r', query, parts);
   if (needle) {
     const pattern = containsPattern(query.keyword);
-    parts.sql += ` AND (
-      LOWER(COALESCE(r.receipt_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.delivery_no,'')) LIKE ? ESCAPE '!'
-      OR LOWER(COALESCE(r.vehicle_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.owner_name_snapshot,'')) LIKE ? ESCAPE '!'
-      OR LOWER(COALESCE(r.warehouse_name_snapshot,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.warehouse_code,'')) LIKE ? ESCAPE '!'
-      OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.receipt_id=r.id AND l.source_del_flag=0 AND (
-        LOWER(COALESCE(l.product_code,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(l.product_name_snapshot,'')) LIKE ? ESCAPE '!'
+    const orClauses: string[] = [];
+    const orValues: (string | number)[] = [];
+    const push: SearchSqlPush = (sql, values) => {
+      orClauses.push(sql);
+      orValues.push(...values);
+    };
+    push(
+      `(LOWER(COALESCE(r.receipt_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.delivery_no,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(r.vehicle_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.owner_name_snapshot,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(r.warehouse_name_snapshot,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(r.warehouse_code,'')) LIKE ? ESCAPE '!')`,
+      [pattern, pattern, pattern, pattern, pattern, pattern],
+    );
+    push(
+      `EXISTS (SELECT 1 FROM inbound_lines l WHERE l.receipt_id=r.id AND l.source_del_flag=0 AND (
+        (${visibleProductCodeSql('l.product_code')} AND LOWER(TRIM(l.product_code)) LIKE ? ESCAPE '!')
+        OR LOWER(COALESCE(l.product_name_snapshot,'')) LIKE ? ESCAPE '!'
         OR LOWER(COALESCE(l.product_model_snapshot,'')) LIKE ? ESCAPE '!'
         OR LOWER(COALESCE(l.batch_no_snapshot,'')) LIKE ? ESCAPE '!'
-        OR LOWER(COALESCE(l.grade,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(l.package_type_snapshot,'')) LIKE ? ESCAPE '!'
-      ))
-    )`;
-    parts.values.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+        OR LOWER(COALESCE(l.grade,'')) LIKE ? ESCAPE '!'
+        OR LOWER(COALESCE(l.package_type_snapshot,'')) LIKE ? ESCAPE '!'
+      ))`,
+      [pattern, pattern, pattern, pattern, pattern, pattern],
+    );
+    if (searchPlan) {
+      pushIndexExists(push, 'inbound_header', 'r.id', searchPlan.headerDefinitions, searchPlan.needle);
+      pushOwnerExists(push, 'r.owner_code', searchPlan);
+      pushLineCustomExists(push, 'inbound', 'r', searchPlan);
+      pushProductCustomExists(push, 'inbound', 'r', searchPlan);
+      pushBatchCustomExists(push, 'inbound', 'r', searchPlan);
+    }
+    parts.sql += ` AND (${orClauses.join(' OR ')})`;
+    parts.values.push(...orValues);
   }
   return parts;
 }
@@ -212,8 +487,9 @@ export async function listMiniappDocsOutbound(
   query: MiniappDocsQuery,
 ): Promise<MiniappDocsOutboundList> {
   return db.readSnapshot(async (tx) => {
-    const needle = query.keyword.toLowerCase();
-    const parts = outboundWhere(query);
+    const searchPlan = await prepareDocsSearch(tx, query, 'outbound');
+    const needle = searchPlan?.needle ?? normalizeMiniappSearchNeedle(query.keyword);
+    const parts = outboundWhere(query, searchPlan);
     const total = Number(
       (await tx.get(`SELECT COUNT(*) AS total FROM outbound_orders o${parts.sql}`, parts.values))?.total ?? 0,
     );
@@ -300,6 +576,15 @@ export async function listMiniappDocsOutbound(
         productIds: lineFieldRows.map((row) => (row.productId == null ? null : String(row.productId))),
         batchIds: lineFieldRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
       });
+      const searchIndexRows = searchPlan
+        ? await loadMiniappIndexRows(tx, searchPlan.runtime, {
+            outbound_header: ids,
+            outbound_line: lineFieldRows.map((row) => String(row.id)),
+            product: lineFieldRows.map((row) => (row.productId == null ? null : String(row.productId))),
+            batch: lineFieldRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
+            owner: headers.map((header) => header.ownerCode ?? null),
+          })
+        : new Map<string, readonly MiniappIndexRow[]>();
       // 仅 keyword 命中行需要「更正后有效实发」：一次批量取该页订单的未冲销更正行差额。
       // 与 corrections/effective.ts effectiveLine 的「original + Σ 未冲销 delta」等价（逐单只用于详情）。
       const deltas = new Map<string, { packages: number; weightGrams: number }>();
@@ -329,18 +614,41 @@ export async function listMiniappDocsOutbound(
           header?.customFields ?? detail.customFields,
           header?.ownerCode ?? detail.ownerCode ?? null,
         );
+        const matchedHeaderFields = docsHeaderMatchedFields({
+          plan: searchPlan,
+          fieldContext,
+          indexRows: searchIndexRows,
+          headerType: 'outbound_header',
+          headerId: detail.id,
+          ownerCode: header?.ownerCode ?? detail.ownerCode ?? null,
+          headerValues: header?.customFields ?? detail.customFields,
+        });
         const lines: MiniappDocOutboundLine[] = detail.lines.map((line, index) => {
           const delta = deltas.get(line.id);
           const fieldRow = lineFieldById.get(line.id);
           const ownerCode = fieldRow?.ownerCode
             ? String(fieldRow.ownerCode)
             : (header?.ownerCode ?? detail.ownerCode ?? null);
+          const productId = fieldRow?.productId == null ? null : String(fieldRow.productId);
+          const batchId = fieldRow?.batchId == null ? (line.batchId ?? null) : String(fieldRow.batchId);
+          const lineValues = fieldRow?.customFields ?? line.customFields;
           const lineFields = projectLineFields(fieldContext, {
             objectType: 'outbound_line',
             ownerCode,
-            productId: fieldRow?.productId == null ? null : String(fieldRow.productId),
-            batchId: fieldRow?.batchId == null ? (line.batchId ?? null) : String(fieldRow.batchId),
-            rawValues: fieldRow?.customFields ?? line.customFields,
+            productId,
+            batchId,
+            rawValues: lineValues,
+          });
+          const matchedFields = docsLineMatchedFields({
+            plan: searchPlan,
+            fieldContext,
+            indexRows: searchIndexRows,
+            lineType: 'outbound_line',
+            lineId: line.id,
+            lineValues,
+            ownerCode,
+            productId,
+            batchId,
           });
           // 与 getOrder() 返回的 detail.lines[] 完全同口径：actual* 为原确认/已组装实发（不叠加更正），
           // remaining* 用「有效实发 = original + Σ 未冲销 delta」重算（corrections.effective 另列于详情）。
@@ -372,7 +680,7 @@ export async function listMiniappDocsOutbound(
             customFields: lineFields.customFields,
             customFieldsByObject: lineFields.customFieldsByObject,
             customFieldOrderByObject: lineFields.customFieldOrderByObject,
-            matchedFields: [],
+            matchedFields,
           };
         });
         items.push({
@@ -396,7 +704,7 @@ export async function listMiniappDocsOutbound(
           actualPackages: detail.actualPackages,
           actualWeightGrams: detail.actualWeightGrams,
           ...headerFields,
-          matchedHeaderFields: [],
+          matchedHeaderFields,
           matchedLines: needle ? lines.filter((line) => outboundLineMatches(line, needle)) : [],
         });
       }
@@ -407,6 +715,7 @@ export async function listMiniappDocsOutbound(
       page: query.page,
       pageSize: query.pageSize,
       facets: await outboundFacets(tx),
+      ...(searchPlan?.notice ? { searchNotice: searchPlan.notice } : {}),
     });
   });
 }
@@ -423,8 +732,9 @@ export async function listMiniappDocsInbound(
   query: MiniappDocsQuery,
 ): Promise<MiniappDocsInboundList> {
   return db.readSnapshot(async (tx) => {
-    const needle = query.keyword.toLowerCase();
-    const parts = inboundWhere(query);
+    const searchPlan = await prepareDocsSearch(tx, query, 'inbound');
+    const needle = searchPlan?.needle ?? normalizeMiniappSearchNeedle(query.keyword);
+    const parts = inboundWhere(query, searchPlan);
     const total = Number(
       (await tx.get(`SELECT COUNT(*) AS total FROM inbound_receipts r${parts.sql}`, parts.values))?.total ?? 0,
     );
@@ -468,6 +778,15 @@ export async function listMiniappDocsInbound(
         productIds: lineRows.map((row) => (row.productId == null ? null : String(row.productId))),
         batchIds: lineRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
       });
+      const searchIndexRows = searchPlan
+        ? await loadMiniappIndexRows(tx, searchPlan.runtime, {
+            inbound_header: ids,
+            inbound_line: lineRows.map((row) => String(row.id)),
+            product: lineRows.map((row) => (row.productId == null ? null : String(row.productId))),
+            batch: lineRows.map((row) => (row.batchId == null ? null : String(row.batchId))),
+            owner: headerRows.map((row) => (row.ownerCode == null ? null : String(row.ownerCode))),
+          })
+        : new Map<string, readonly MiniappIndexRow[]>();
       const headerOwnerById = new Map(
         headerRows.map((row) => [String(row.id), row.ownerCode == null ? null : String(row.ownerCode)]),
       );
@@ -476,12 +795,25 @@ export async function listMiniappDocsInbound(
         const receiptId = String(row.receiptId);
         const ownerCode =
           row.ownerCode == null ? (headerOwnerById.get(receiptId) ?? null) : String(row.ownerCode);
+        const productId = row.productId == null ? null : String(row.productId);
+        const batchId = row.batchId == null ? null : String(row.batchId);
         const lineFields = projectLineFields(fieldContext, {
           objectType: 'inbound_line',
           ownerCode,
-          productId: row.productId == null ? null : String(row.productId),
-          batchId: row.batchId == null ? null : String(row.batchId),
+          productId,
+          batchId,
           rawValues: row.customFields,
+        });
+        const matchedFields = docsLineMatchedFields({
+          plan: searchPlan,
+          fieldContext,
+          indexRows: searchIndexRows,
+          lineType: 'inbound_line',
+          lineId: String(row.id),
+          lineValues: row.customFields,
+          ownerCode,
+          productId,
+          batchId,
         });
         const list = linesByReceipt.get(receiptId) ?? [];
         list.push({
@@ -499,7 +831,7 @@ export async function listMiniappDocsInbound(
           customFields: lineFields.customFields,
           customFieldsByObject: lineFields.customFieldsByObject,
           customFieldOrderByObject: lineFields.customFieldOrderByObject,
-          matchedFields: [],
+          matchedFields,
         });
         linesByReceipt.set(receiptId, list);
       }
@@ -513,6 +845,15 @@ export async function listMiniappDocsInbound(
           header.customFields,
           header.ownerCode == null ? null : String(header.ownerCode),
         );
+        const matchedHeaderFields = docsHeaderMatchedFields({
+          plan: searchPlan,
+          fieldContext,
+          indexRows: searchIndexRows,
+          headerType: 'inbound_header',
+          headerId: id,
+          ownerCode: header.ownerCode == null ? null : String(header.ownerCode),
+          headerValues: header.customFields,
+        });
         items.push({
           id,
           receiptNo: String(header.receiptNo),
@@ -532,7 +873,7 @@ export async function listMiniappDocsInbound(
           packages: lines.reduce((sum, line) => sum + line.packages, 0),
           weightGrams: lines.reduce((sum, line) => sum + line.weightGrams, 0),
           ...headerFields,
-          matchedHeaderFields: [],
+          matchedHeaderFields,
           matchedLines: needle ? lines.filter((line) => inboundLineMatches(line, needle)) : [],
         });
       }
@@ -543,6 +884,7 @@ export async function listMiniappDocsInbound(
       page: query.page,
       pageSize: query.pageSize,
       facets: await inboundFacets(tx),
+      ...(searchPlan?.notice ? { searchNotice: searchPlan.notice } : {}),
     });
   });
 }

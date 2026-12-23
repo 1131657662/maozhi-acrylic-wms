@@ -302,7 +302,9 @@ test('Phase 2a 全页字段投影：field-context/docs/outbound/bucket/catalog/s
     const outDocs = miniappDocsOutboundListSchema.parse(outDocsRes.body.data);
     const outDocItem = outDocs.items.find((item) => item.id === outboundId);
     assert.ok(outDocItem);
-    assert.equal('searchNotice' in outDocs, false);
+    // Phase 2b：本夹具直接写入定义但无回填 job；搜索时必须提示未回填字段（不静默漏搜）。
+    assert.ok(Array.isArray(outDocs.searchNotice?.unindexedFields));
+    assert.ok(outDocs.searchNotice!.unindexedFields.length > 0);
     assert.deepEqual(outDocItem!.customFields, { urgent: true, remark: '发运头注' });
     assert.deepEqual(outDocItem!.customFieldsByObject, { owner: { trade_name: '合成货主别称' } });
     assert.deepEqual(outDocItem!.matchedHeaderFields, []);
@@ -361,7 +363,8 @@ test('Phase 2a 全页字段投影：field-context/docs/outbound/bucket/catalog/s
       product: ['external_code', 'color', 'weight', 'secret'],
     });
     assert.deepEqual(inDocItem!.matchedLines[0]!.matchedFields, []);
-    assert.equal('searchNotice' in inDocs, false);
+    assert.ok(Array.isArray(inDocs.searchNotice?.unindexedFields));
+    assert.ok(inDocs.searchNotice!.unindexedFields.length > 0);
 
     // --- /outbound 渠道响应：miniapp 新 strict；Web/PDA legacy 不出现新字段 ---
     const listQuery = { keyword: outboundNo, withFacets: '1', pageSize: 20 };

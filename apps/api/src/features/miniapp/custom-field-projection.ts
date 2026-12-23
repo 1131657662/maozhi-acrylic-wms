@@ -1,6 +1,7 @@
 import {
   miniappInboundDocFieldsSchema,
   miniappOutboundDocFieldsSchema,
+  productFieldDefaults,
   type CustomFieldObjectType,
   type MiniappInboundDocFields,
   type MiniappOutboundDocFields,
@@ -15,7 +16,7 @@ import { effectiveOwnerCapability } from '../owner-capability/service.ts';
 import {
   hasMiniappCustomFieldValue,
   searchableRawFieldKeys,
-  type MiniappSearchableDefinition,
+  type MiniappSearchFieldDefinition,
 } from './custom-field-search.ts';
 
 export type MiniappRawFieldValues = Record<string, string | number | boolean>;
@@ -30,8 +31,7 @@ const OBJECT_TYPES: readonly CustomFieldObjectType[] = [
   'owner',
 ];
 
-export interface MiniappActiveFieldDefinition extends MiniappSearchableDefinition {
-  label: string;
+export interface MiniappActiveFieldDefinition extends MiniappSearchFieldDefinition {
   id: string;
 }
 
@@ -47,6 +47,9 @@ export interface MiniappOwnerPresentation {
   /** owner effective display.viewFields cf:<rawKey> entries, in display-plan order. */
   productDisplayCfKeys: string[];
   productVisibleSet: Set<string>;
+  /** built-in externalCode effective capability (stock keyword only). */
+  externalCodeVisible: boolean;
+  externalCodeSearchable: boolean;
 }
 
 export interface MiniappProductPresentation {
@@ -82,7 +85,8 @@ function placeholders(values: readonly string[], prefix = ''): string {
 
 async function loadActiveDefinitions(db: Database): Promise<DefinitionMap> {
   const rows = await db.all(
-    `SELECT id,object_type AS objectType,field_key AS fieldKey,label,searchable,sort_order AS sortOrder
+    `SELECT id,object_type AS objectType,field_key AS fieldKey,label,data_type AS dataType,unit,
+      decimal_places AS decimalPlaces,searchable,sort_order AS sortOrder
      FROM custom_field_defs WHERE active=1 ORDER BY sort_order,label,id`,
   );
   const result: DefinitionMap = {
@@ -101,6 +105,9 @@ async function loadActiveDefinitions(db: Database): Promise<DefinitionMap> {
       id: String(row.id),
       fieldKey: String(row.fieldKey),
       label: String(row.label),
+      dataType: String(row.dataType) as MiniappActiveFieldDefinition['dataType'],
+      unit: row.unit == null ? null : String(row.unit),
+      decimalPlaces: row.decimalPlaces == null ? null : Number(row.decimalPlaces),
       searchable: Number(row.searchable) === 1,
       sortOrder: Number(row.sortOrder),
     });
@@ -116,13 +123,23 @@ function emptyOwner(exists = false, values: Record<string, unknown> = {}): Minia
     productSearchableKeys: [],
     productDisplayCfKeys: [],
     productVisibleSet: new Set(),
+    externalCodeVisible: false,
+    externalCodeSearchable: false,
   };
 }
 
 function fallbackGeneralProductKeys(
   definitions: DefinitionMap,
   generalViewFields: readonly string[],
-): Pick<MiniappOwnerPresentation, 'productVisibleKeys' | 'productSearchableKeys' | 'productDisplayCfKeys' | 'productVisibleSet'> {
+): Pick<
+  MiniappOwnerPresentation,
+  | 'productVisibleKeys'
+  | 'productSearchableKeys'
+  | 'productDisplayCfKeys'
+  | 'productVisibleSet'
+  | 'externalCodeVisible'
+  | 'externalCodeSearchable'
+> {
   const activeProductKeys = new Set(definitions.product.map((definition) => definition.fieldKey));
   const productVisibleKeys = definitions.product.map((definition) => definition.fieldKey);
   const productSearchableKeys = definitions.product
@@ -136,6 +153,10 @@ function fallbackGeneralProductKeys(
     productSearchableKeys,
     productDisplayCfKeys,
     productVisibleSet: new Set(productVisibleKeys),
+    externalCodeVisible: productFieldDefaults.find((field) => field.fieldKey === 'externalCode')?.visible === true,
+    externalCodeSearchable:
+      productFieldDefaults.find((field) => field.fieldKey === 'externalCode')?.visible === true &&
+      productFieldDefaults.find((field) => field.fieldKey === 'externalCode')?.searchable === true,
   };
 }
 
@@ -229,6 +250,7 @@ export async function loadMiniappFieldPresentationContext(
         .filter((key) => key.startsWith('cf:'))
         .map((key) => key.slice(3))
         .filter((key) => visibleSet.has(key) && activeDefs.has(key));
+      const externalCode = effective.fields.find((field) => field.fieldKey === 'externalCode');
       owners.set(ownerCode, {
         exists: true,
         values,
@@ -236,6 +258,8 @@ export async function loadMiniappFieldPresentationContext(
         productSearchableKeys,
         productDisplayCfKeys,
         productVisibleSet: visibleSet,
+        externalCodeVisible: externalCode?.visible === true,
+        externalCodeSearchable: externalCode?.visible === true && externalCode?.searchable === true,
       });
     } catch (error) {
       if (error instanceof AppError && error.code === 'OWNER_NOT_FOUND') {

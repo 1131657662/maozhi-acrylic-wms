@@ -117,7 +117,14 @@ export async function getWebOrder(db: Database, id: string) {
     return { ...order, createdBy: meta?.createdBy ?? null, historyReadOnly: Number(meta?.historyReadOnly) === 1 };
   });
 }
-export async function listOrders(db: Database, query: ListQuery) {
+export interface ListOrdersOptions {
+  /** 仅 miniapp 分支使用：search 非空时与既有固定表头搜索 OR 的自定义字段谓词（旧调用不传 -> 行为逐字不变）。 */
+  extendSearch?: (tx: Database) => Promise<{ sql: string; values: (string | number)[] } | null>;
+  /** 仅 miniapp 分支使用：同事务页数据组装完成后计算命中字段（旧调用不传 -> 不执行）。 */
+  afterPage?: (tx: Database, items: Detail[]) => Promise<void>;
+}
+
+export async function listOrders(db: Database, query: ListQuery, options: ListOrdersOptions = {}) {
   return db.transaction(async (tx) => {
     // F-09：与 Web 列表同口径校验显式货主筛选；未知货主编码 422 OWNER_NOT_FOUND（不静默返回空）。
     const owners = await resolveOwnerScope(tx, query.owner);
@@ -131,10 +138,17 @@ export async function listOrders(db: Database, query: ListQuery) {
     // P13-WX R5 §11.3：小程序单框综合搜索（单号/车号/收货方名称+编码/货主名称包含 OR），与 keyword/其他筛选 AND。
     if (query.search) {
       const contains = `%${escapeLike(query.search)}%`;
-      predicates.push(
-        "(order_no LIKE ? ESCAPE '!' OR vehicle_no LIKE ? ESCAPE '!' OR customer_name LIKE ? ESCAPE '!' OR customer_code LIKE ? ESCAPE '!' OR owner_name_snapshot LIKE ? ESCAPE '!')",
-      );
-      params.push(contains, contains, contains, contains, contains);
+      const fixedSql =
+        '(order_no LIKE ? ESCAPE \'!\' OR vehicle_no LIKE ? ESCAPE \'!\' OR customer_name LIKE ? ESCAPE \'!\' OR customer_code LIKE ? ESCAPE \'!\' OR owner_name_snapshot LIKE ? ESCAPE \'!\')';
+      const fixedValues = [contains, contains, contains, contains, contains];
+      const extra = options.extendSearch ? await options.extendSearch(tx) : null;
+      if (extra?.sql) {
+        predicates.push(`(${fixedSql} OR (${extra.sql}))`);
+        params.push(...fixedValues, ...extra.values);
+      } else {
+        predicates.push(fixedSql);
+        params.push(...fixedValues);
+      }
     }
     // P13-WX：加性组合筛选，命名/匹配口径沿用 Web 列表（vehicle/customer/warehouse 包含匹配，owner 精确 IN）。
     if (query.vehicle) {
@@ -171,6 +185,7 @@ export async function listOrders(db: Database, query: ListQuery) {
       (query.page - 1) * query.pageSize,
     ]);
     const items = await assemble(tx, z.array(headerSchema).parse(rows));
+    if (options.afterPage) await options.afterPage(tx, items);
     if (query.withFacets !== '1') {
       // 未显式请求 facets：响应键、排序与分页保持与原调用完全一致（不新增 taskState/sameVehicleCount/counts）。
       return { items, total, page: query.page, pageSize: query.pageSize };
