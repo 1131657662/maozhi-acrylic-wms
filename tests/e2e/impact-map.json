@@ -20,6 +20,7 @@
     "apps/web/src/features/master-data/custom-fields/": ["tests/e2e/custom-fields.spec.ts"],
     "apps/web/src/features/master-data/": [
       "tests/e2e/overlay-o4.spec.ts",
+      "tests/e2e/overlay-o4b.spec.ts",
       "tests/e2e/configuration-p23.spec.ts",
       "tests/e2e/custom-field-search.spec.ts",
       "tests/e2e/custom-field-values.spec.ts",
@@ -170,6 +171,7 @@
     ],
     "apps/web/src/features/stock/": [
       "tests/e2e/overlay-o3.spec.ts",
+      "tests/e2e/overlay-o3b.spec.ts",
       "tests/e2e/inventory-posting.spec.ts",
       "tests/e2e/stock-adjustment.spec.ts",
       "tests/e2e/stock-aging-summary.spec.ts",
@@ -206,6 +208,7 @@
     ],
     "apps/web/src/features/catalog/": [
       "tests/e2e/overlay-o4.spec.ts",
+      "tests/e2e/overlay-o4b.spec.ts",
       "tests/e2e/catalog-abandon.spec.ts",
       "tests/e2e/catalog-exports.spec.ts",
       "tests/e2e/catalog-handoff.spec.ts",
@@ -267,7 +270,11 @@
       "tests/e2e/numbering.spec.ts",
       "tests/e2e/retry-numbering.spec.ts"
     ],
-    "apps/web/src/features/identity/": ["tests/e2e/overlay-o4.spec.ts", "tests/e2e/identity.spec.ts"],
+    "apps/web/src/features/identity/": [
+      "tests/e2e/overlay-o4.spec.ts",
+      "tests/e2e/overlay-o4b.spec.ts",
+      "tests/e2e/identity.spec.ts"
+    ],
     "apps/web/src/features/list-preferences/": [
       "tests/e2e/b6b-preferences.spec.ts",
       "tests/e2e/b6b-resizable-columns.spec.ts",
@@ -300,6 +307,7 @@
     ],
     "apps/web/src/features/maintenance/": [
       "tests/e2e/overlay-o4.spec.ts",
+      "tests/e2e/overlay-o4b.spec.ts",
       "tests/e2e/bucket-switch.spec.ts",
       "tests/e2e/maintenance-restore.spec.ts",
       "tests/e2e/maintenance.spec.ts",
@@ -309,6 +317,7 @@
     "apps/web/src/features/messages/": ["tests/e2e/messages-layout.spec.ts", "tests/e2e/messages.spec.ts"],
     "apps/web/src/features/scan-workbench/": [
       "tests/e2e/overlay-o4.spec.ts",
+      "tests/e2e/overlay-o3b.spec.ts",
       "tests/e2e/p5-0-ledger-ui.spec.ts",
       "tests/e2e/scan-paste-retry.spec.ts",
       "tests/e2e/scan-workbench.spec.ts",

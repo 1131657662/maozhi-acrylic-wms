@@ -77,8 +77,9 @@ test('B8a-2 确认词、防连点、真实阶段与核验报告双宽验收', as
     page.getByRole('row').filter({ hasText: '按包数和吨数登记的包数合计（含已删除记录，不含按件重登记）' }),
   ).toContainText('通过');
   await screenshotWidths(page, 'b8a2/restore-report');
+  // O4b/A13（OVR-8）：恢复报告由 Modal 改为 90% Drawer，正文滚动容器改为 .ant-drawer-body。
   await expect
-    .poll(() => page.locator('.ant-modal-body').evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .poll(() => page.locator('.ant-drawer-body').evaluate((element) => element.scrollWidth <= element.clientWidth))
     .toBe(true);
 });
 
@@ -121,8 +122,9 @@ test('B8a-2 无基线备份在确认与最终报告均明确未验证', async ({
   ).toContainText('未验证');
     await expect(report.getByText('核验通过', { exact: true })).toHaveCount(0);
     await screenshotWidths(page, 'b8a2/restore-no-baseline');
+    // O4b/A13（OVR-8）：恢复报告 Drawer 正文不横向溢出。
     await expect
-      .poll(() => page.locator('.ant-modal-body').evaluate((element) => element.scrollWidth <= element.clientWidth))
+      .poll(() => page.locator('.ant-drawer-body').evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
   } finally {
     await db.close();

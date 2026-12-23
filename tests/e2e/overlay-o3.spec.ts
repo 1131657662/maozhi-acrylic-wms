@@ -219,7 +219,10 @@ test('O3 A18 + P0-6 显示方案设置：统计口径 focus Tooltip；脏关闭�
   await page.getByTestId('stock-display-open').click();
   const settings = page.getByTestId('stock-display-settings');
   await expect(settings).toBeVisible();
-  const settingsModal = page.locator('.ant-modal-container').filter({ has: settings });
+  // O3b/A7（OVR-8）：显示方案设置由 Modal 改为 880px Drawer（不再渲染 Modal）。
+  const settingsDrawer = page.locator('.ant-drawer:visible').filter({ has: settings });
+  await expect(settingsDrawer).toBeVisible();
+  await expect(page.locator('.ant-modal-container').filter({ has: settings })).toHaveCount(0);
   const column = settings.getByRole('checkbox', { name: '最近变动' });
   const before = await column.isChecked();
   await settings.getByText('最近变动', { exact: true }).click();
@@ -234,18 +237,19 @@ test('O3 A18 + P0-6 显示方案设置：统计口径 focus Tooltip；脏关闭�
     path: '.local/evidence/overlay-rectification/o3-stock-display-unsaved-confirm-1440.png',
     animations: 'disabled',
   });
-  // 继续编辑：留在设置弹窗，已改选择保留。
+  // 继续编辑：留在设置抽屉，已改选择保留。
   await confirm.getByRole('button', { name: '继续编辑', exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(settings).toBeVisible();
   await expect(column).toBeChecked({ checked: !before });
 
   // 再次关闭 → 放弃修改后才真正关闭。
-  await settingsModal.locator('.ant-modal-close').click();
+  await settingsDrawer.locator('.ant-drawer-close').click();
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: '放弃修改', exact: true }).click();
   await expect(confirm).toBeHidden();
   await expect(settings).toBeHidden();
+  await expect(page.getByTestId('stock-display-open')).toBeFocused();
 
   // P0-6 F：循环盘点高级筛选是纯筛选，关闭不弹确认、不存草稿。
   await page.goto('/cycle-counts');

@@ -92,9 +92,12 @@ for (const item of pages) {
     if (item.kind === 'stock') {
       // 保留清空入口覆盖：确认清空后固定栏状态消失（列表/已选同一状态）。
       await page.getByTestId('stock-selection-clear').click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('button', { name: '清空已选' })).toBeVisible();
-      await dialog.getByRole('button', { name: '清空已选' }).click();
+      // O3b/A20：清空已选改为锚定 Popconfirm（非 dialog 角色）。
+      const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+      await expect(clearConfirm).toBeVisible();
+      await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+      await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+      await expect(clearConfirm).toBeHidden();
       await expect(stockSelectionBar).toHaveCount(0);
     }
     if (item.kind === 'stock') {

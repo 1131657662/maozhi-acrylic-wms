@@ -101,7 +101,10 @@ test('P0-6: billing container/fee/invoice closes confirm unsaved input; pure fil
   const invoice = read('../src/features/billing/invoice-correct-modal.tsx');
   assert.match(invoice, /if \(!reason\.trim\(\) && selectedIds\.length === 0\)/);
   assert.match(invoice, /function handleClose\(\)/);
-  assert.match(invoice, /onCancel=\{handleClose\}/);
+  // O1b/A11（OVR-8）：更正费用由 720px Modal 改为 720px Drawer，dirty-close 走 Drawer onClose。
+  assert.match(invoice, /onClose=\{handleClose\}/);
+  assert.match(invoice, /<Drawer\b/);
+  assert.equal(invoice.includes('<Modal'), false);
   assert.match(invoice, /setSelectedIds\(\[\]\);/);
   assert.match(invoice, /t\.fees\.drawer\.unsavedKeep/);
   // Filter-only forms do not get a dirty-close confirmation.

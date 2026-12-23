@@ -190,12 +190,17 @@ test('P0-6 显示方案设置（L/配置）：偏好或服务端方案草稿任�
 
   const source = feature('stock/query-attributes.tsx');
   assert.equal(source.includes('const dirty = stockDisplayDirty(draft, value, planDraft, serverConfig);'), true);
-  assert.equal(source.includes('onCancel={() => void requestClose()}'), true);
+  // O3b/A7（OVR-8）：显示方案设置由 Modal 改为 Drawer；脏关闭走 onClose，放弃后带焦点回退关闭。
+  assert.equal(source.includes('onClose={() => void requestClose()}'), true);
+  assert.equal(source.includes('onCancel={() => void requestClose()}'), false);
   assert.equal(source.includes('title: formCopy.unsaved'), true);
   assert.equal(source.includes('content: copy.display.leaveHint'), true);
   assert.equal(source.includes('okText: formCopy.abandon'), true);
   assert.equal(source.includes('cancelText: formCopy.keep'), true);
-  assert.equal(source.includes('if (discard) onClose();'), true);
+  assert.equal(source.includes('if (discard) closeAndReturnFocus();'), true);
+  assert.equal(source.includes('<Drawer'), true);
+  assert.equal(source.includes('size={880}'), true);
+  assert.equal(source.includes('<Modal'), false);
   assert.equal(source.includes('const { message, modal } = App.useApp();'), true);
   // 应用/保存本机/保存公共/保存货主/恢复继承仍是显式提交入口，不因脏守卫改为直接丢弃。
   assert.equal(source.includes('onApply(draft, planDraft);'), true);

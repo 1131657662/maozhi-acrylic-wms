@@ -192,13 +192,13 @@ test('P11 业务字典新增/编辑/停用（admin）', async ({ page }) => {
   await edit.getByRole('button', { name: /保\s*存/ }).click();
   await expect(edit).toHaveCount(0);
   await expect(row).toContainText('P11 字典验收已改');
-  // P23-08 B：停用/启用收进「更多」菜单；二次确认为受控确认框并带业务名称/后果说明。
+  // P23-08 B：停用/启用收进「更多」菜单；二次确认为行内锚定 Popconfirm（O4b/A23）并带业务名称/后果说明。
   await row.getByRole('button', { name: `更多 ${name}`, exact: true }).click();
   await page.getByRole('menuitem', { name: `停用 ${name}` }).click();
-  const confirm = page.locator('.ant-modal-confirm');
+  const confirm = page.locator('.ant-popconfirm:visible');
   await expect(confirm).toContainText(`确认停用「${name}」？`);
   await expect(confirm).toContainText('停用后历史商品保留原值');
-  await confirm.getByRole('button', { name: /确\s*认/ }).click();
+  await confirm.getByRole('button', { name: /^停\s*用$/ }).click();
   await expect(row).toContainText('停用');
 });
 

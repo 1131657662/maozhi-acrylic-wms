@@ -540,12 +540,14 @@ test('P24 F-04 stale：目录基准变化后候选过期只读、发布禁用；
   await expect(page.getByRole('button', { name: '发布整版', exact: true })).toBeDisabled();
   await catalogShot(page, 'p24-stale');
   await page.getByRole('button', { name: '重建候选', exact: true }).click();
-  const rebuildDialog = page.getByRole('dialog').filter({ hasText: '确认重建候选' });
-  await expect(rebuildDialog).toContainText('旧版本与放弃记录保留');
+  // O4b/A26：stale 候选重建由 useLockedConfirm Modal 改为锚定 Popconfirm（非 dialog 角色）。
+  const rebuildPop = page.locator('.ant-popconfirm:visible').filter({ hasText: '确认重建候选' });
+  await expect(rebuildPop).toBeVisible();
+  await expect(rebuildPop).toContainText('旧版本与放弃记录保留');
   const rebuildResponsePromise = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/rebuild'),
   );
-  await rebuildDialog.getByRole('button', { name: '确认重建候选', exact: true }).click();
+  await rebuildPop.getByRole('button', { name: '确认重建候选', exact: true }).click();
   const rebuildResponse = await rebuildResponsePromise;
   expect(rebuildResponse.status()).toBe(200);
   const rebuildBody = (await rebuildResponse.json()).data as {

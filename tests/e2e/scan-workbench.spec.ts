@@ -61,9 +61,13 @@ test('B4g/P24 清点三通道、未映射拒绝、目录归属、撤销与导出
     await drawer.locator('.ant-drawer-body').evaluate((element) => element.scrollTo(0, 0));
     await screenshotWidths(page, 'b4g-counting');
     await drawer.getByRole('button', { name: '撤销上一条' }).click();
-    const confirm = page.getByRole('dialog', { name: '撤销这条清点记录' });
-    await confirm.getByRole('button', { name: '确认撤销' }).click();
-    await expect(confirm).toHaveCount(0);
+    // O3b/A21：撤回最近一条计数由 modal.confirm 改为锚定 Popconfirm（非 dialog 角色）。
+    const confirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '撤销这条清点记录' });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText(barcodes[2]!);
+    await expect(page.getByRole('dialog', { name: '撤销这条清点记录' })).toHaveCount(0);
+    await confirm.getByRole('button', { name: '确认撤销', exact: true }).click();
+    await expect(confirm).toBeHidden();
     await expect
       .poll(
         async () =>

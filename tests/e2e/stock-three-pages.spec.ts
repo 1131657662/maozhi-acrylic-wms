@@ -635,7 +635,12 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await filters.getByRole('button', { name: /^重\s*置$/ }).click();
   await expect(page.getByTestId('stock-selection-bar')).toContainText(`跨搜索已选 ${selectedCount} 行`);
   await page.getByTestId('stock-selection-clear').click();
-  await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+  // O3b/A20：清空已选改为锚定 Popconfirm（不再是 dialog 角色）；确认后才清空。
+  const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+  await expect(clearConfirm).toBeVisible();
+  await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+  await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+  await expect(clearConfirm).toBeHidden();
   await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
 
   // 统一选择：行尾「加入已选」后左侧勾选同步为已选（表格勾选与已选集合是同一状态）。
@@ -681,6 +686,8 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await expect(page.getByTestId('stock-display-settings')).toBeVisible();
   await page.getByTestId('stock-display-settings').getByText('最近变动', { exact: true }).click();
   await page.getByRole('button', { name: /^应\s*用$/ }).click();
+  // O3b/A7：显示方案 Drawer 应用后关闭并回焦；等抽屉真正关闭再做下一步筛选交互（避免关闭动画/回焦竞态）。
+  await expect(page.getByTestId('stock-display-settings')).toBeHidden();
   await expect.poll(() => new URL(page.url()).searchParams.get('show')).toContain('lastMovement');
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toBeVisible();
 
@@ -1418,7 +1425,12 @@ test('P19 F-03/F-04：精确含空格与逗号多组；即时刷新、组合输�
   await input.press('Enter');
   await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
   await page.getByTestId('stock-selection-clear').click();
-  await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+  // O3b/A20：Popconfirm 确认后才清空已选（非 dialog）。
+  const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+  await expect(clearConfirm).toBeVisible();
+  await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+  await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+  await expect(clearConfirm).toBeHidden();
   await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
   // 多结果 Enter 不误加；只刷新查询。
   await filters.getByLabel('匹配方式').click();
@@ -1645,6 +1657,8 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     await expect(page.getByTestId('stock-display-save-common')).toHaveCount(0);
     await page.getByTestId('stock-display-settings').getByRole('checkbox', { name: /包装/ }).first().click();
     await page.getByTestId('stock-display-apply-temp').click();
+    // O3b/A7：应用后 Display Drawer 关闭（destroyOnHidden），再断言列表与列变化。
+    await expect(page.getByTestId('stock-display-settings')).toBeHidden();
     await expect(page.getByTestId('stock-list')).toBeVisible();
     await expect(page.getByRole('columnheader', { name: '包装', exact: true })).toBeVisible();
     await page.reload();
@@ -1787,7 +1801,12 @@ test('P19 T32 L-03/F-DR-08：首次勾选/加入已选/清空/取消勾选前后
     expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
     // 2) 清空已选（固定栏消失但占位仍在）。
     await page.getByTestId('stock-selection-clear').click();
-    await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+    // O3b/A20：清空已选改为锚定 Popconfirm（非 dialog），确认后固定栏消失、占位仍保留。
+    const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+    await expect(clearConfirm).toBeVisible();
+    await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+    await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+    await expect(clearConfirm).toBeHidden();
     await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
     expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
     expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);

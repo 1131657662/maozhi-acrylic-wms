@@ -24,17 +24,17 @@ test('B8b个人资料、三端会话、撤销和双宽截图', async ({ page, id
   await expect(page.getByText('个人资料已保存', { exact: true })).toBeHidden();
   await screenshotWidths(page, 'b8b/personal-center');
   const row = page.getByTestId('identity-sessions').getByRole('row').filter({ hasText: '手持终端' });
+  // O4b/A24：单条本人会话撤销由 modal.confirm 改为锚定 Popconfirm（非 dialog 角色）。
+  const revokePop = page.locator('.ant-popconfirm:visible');
   await row.getByRole('button', { name: /撤\s*销/ }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /取\s*消/ })
-    .click();
+  await expect(revokePop).toContainText('确认撤销此会话？');
+  await expect(revokePop).toContainText('该设备将需要重新登录，本机扫码记录不会删除。');
+  await revokePop.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(revokePop).toBeHidden();
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: /撤\s*销/ }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /撤\s*销/ })
-    .click();
+  await expect(revokePop).toBeVisible();
+  await revokePop.getByRole('button', { name: /撤\s*销/ }).click();
   await expect(row).toHaveCount(0);
   await page
     .getByTestId('identity-sessions')
@@ -42,10 +42,9 @@ test('B8b个人资料、三端会话、撤销和双宽截图', async ({ page, id
     .filter({ hasText: '当前会话' })
     .getByRole('button', { name: /撤\s*销/ })
     .click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /撤\s*销/ })
-    .click();
+  await expect(revokePop).toContainText('确认撤销此会话？');
+  await expect(revokePop).toContainText('即将退出当前账号并返回登录页。');
+  await revokePop.getByRole('button', { name: /撤\s*销/ }).click();
   await expect(page).toHaveURL(/\/user\/login/);
 });
 
