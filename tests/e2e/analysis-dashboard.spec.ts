@@ -212,7 +212,7 @@ test('analysis dashboard refresh keeps the URL and filters while refetching once
   expect(calls).toHaveLength(2);
 });
 
-test('P14 ordinary filters and rankings stay on one row at both desktop widths with no page overflow', async ({
+test('P14 ordinary filters wrap 2×2 at 1280 while rankings stay on one row at both desktop widths with no page overflow', async ({
   page,
 }) => {
   await page.route(ANALYSIS_ROUTE, fulfillAnalysisWithCharts);
@@ -228,8 +228,21 @@ test('P14 ordinary filters and rankings stay on one row at both desktop widths w
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width !== 390) {
+      await expect(page.locator('.an-field')).toHaveCount(4);
+      // P02（用户批准）：≤1366 dashboard 筛选区 2×2；1440 仍四字段单行。
+      await expect
+        .poll(() =>
+          page.locator('.an-field').evaluateAll((nodes) => {
+            const counts = new Map<number, number>();
+            for (const node of nodes) {
+              const top = Math.round(node.getBoundingClientRect().top);
+              counts.set(top, (counts.get(top) ?? 0) + 1);
+            }
+            return [...counts.values()].sort((a, b) => a - b);
+          }),
+        )
+        .toEqual(width === 1440 ? [4] : [2, 2]);
       for (const [selector, count] of [
-        ['.an-field', 4],
         ['.an-kpi', 4],
         ['.an-top-col', 3],
         ['.an-row-2-1 .an-section', 2],
