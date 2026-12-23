@@ -221,6 +221,34 @@ test('Phase 2b 服务端搜索：docs/inbound/stock/outbound 表头字段命中�
       actor,
     );
     await confirmInbound(c.db, bucketReceipt.id, randomUUID(), actor);
+    // UUID 编码商品同样有真实件重桶：用于库存 group→明细 productCode 内部定位回归（F-01）。
+    const batchUuid = await createBatch(
+      c.db,
+      { ownerCode: ownerA, productId: productUuid, batchNo: 'P2B-U1' },
+      actor,
+    );
+    const uuidBucketReceipt = await createInbound(
+      c.db,
+      {
+        receiptNo: `P2B-UUID-BUCKET-${randomUUID().slice(0, 8)}`,
+        supplierCode: ownerA,
+        warehouseCode: 'DEMO-WH',
+        lines: [
+          {
+            productCode: productUuid,
+            packages: 1,
+            weightGrams: 300000,
+            measureMode: 'piece_weight',
+            batchId: batchUuid.id,
+            grade: 'U级',
+            pieceWeightsGrams: [300000],
+          },
+        ],
+      },
+      randomUUID(),
+      actor,
+    );
+    await confirmInbound(c.db, uuidBucketReceipt.id, randomUUID(), actor);
 
     // ---------- owner capability：A color 可搜/weight 不可搜；B 相反且关闭 externalCode；隐藏/不可搜字段不泄露 ----------
     const saveCapability = async (ownerCode: string, fields: unknown[]) =>
@@ -605,16 +633,57 @@ test('Phase 2b 服务端搜索：docs/inbound/stock/outbound 表头字段命中�
     assert.equal(stockUuidExt.aggregate.items[0]!.productCode, uuidStr);
     assert.deepEqual(stockUuidExt.aggregate.items[0]!.matchedFields, []);
 
-    // UUID 全入口排除：keyword / product 参数 / snapshot productCode；真实码 002、003 仍命中。
-    assert.equal((await stock({ keyword: uuidStr, owner: ownerA })).aggregate.total, 0);
+    // UUID 用户搜索入口排除：keyword / product 参数；真实码 002、003 仍命中。
+    const uuidKeyword = await stock({ keyword: uuidStr, owner: ownerA });
+    assert.equal(uuidKeyword.aggregate.total, 0);
+    assert.equal(uuidKeyword.buckets.total, 0);
     assert.equal((await stock({ keyword: uuidStr })).aggregate.total, 0);
-    assert.equal((await stock({ product: uuidStr })).aggregate.total, 0);
-    assert.equal((await stock({ product: uuidStr })).buckets.total, 0);
-    assert.equal((await snapshot({ productCode: uuidStr })).aggregate.total, 0);
-    assert.equal((await snapshot({ productCode: uuidStr })).buckets.total, 0);
+    const uuidProductParam = await stock({ product: uuidStr });
+    assert.equal(uuidProductParam.aggregate.total, 0);
+    assert.equal(uuidProductParam.buckets.total, 0);
     assert.equal((await stock({ product: '002', owner: ownerA })).aggregate.total, 1);
     assert.equal((await snapshot({ productCode: '002' })).aggregate.total, 1);
     assert.equal((await stock({ keyword: '002', owner: ownerA })).aggregate.total, 1);
+
+    // F-01：productCode 是库存内部定位参数，内部 UUID 编码也必须可精确定位聚合/桶层；
+    // 仍叠加 owner/warehouse/keyword 条件（不匹配条件不命中）。
+    const uuidSnap = await snapshot({ productCode: uuidStr });
+    assert.equal(uuidSnap.aggregate.total, 1);
+    assert.equal(uuidSnap.buckets.total, 1);
+    assert.equal(uuidSnap.aggregate.items[0]!.productCode, uuidStr);
+    assert.ok(uuidSnap.buckets.items.some((row) => row.productCode === uuidStr && row.batchNo === 'P2B-U1'));
+    assert.equal((await snapshot({ productCode: uuidStr, owner: ownerB })).aggregate.total, 0);
+    assert.equal((await snapshot({ productCode: uuidStr, ownerCode: ownerB })).buckets.total, 0);
+    assert.equal((await snapshot({ productCode: uuidStr, warehouseCode: 'DEMO-NO-SUCH' })).aggregate.total, 0);
+    assert.equal((await snapshot({ productCode: uuidStr, keyword: 'P2BZ-NO-MATCH' })).buckets.total, 0);
+
+    // 库存列表分组保留 raw UUID（页面内部定位）→ 用 group 的 productCode 发明细窄查询可定位。
+    const uuidList = await stock({ owner: ownerA, pageSize: 100 });
+    const uuidAggGroup = uuidList.aggregate.items.find((row) => row.productCode === uuidStr);
+    const uuidBucketGroup = uuidList.buckets.items.find((row) => row.productCode === uuidStr);
+    assert.ok(uuidAggGroup, 'UUID 商品聚合分组保留 raw UUID productCode 供内部定位');
+    assert.ok(uuidBucketGroup, 'UUID 商品桶分组保留 raw UUID productCode 供内部定位');
+    assert.equal(uuidBucketGroup!.batchNo, 'P2B-U1');
+    const uuidAggDetail = await snapshot({
+      ownerCode: uuidAggGroup!.ownerCode,
+      warehouseCode: uuidAggGroup!.warehouseCode,
+      productCode: uuidAggGroup!.productCode,
+    });
+    assert.equal(uuidAggDetail.aggregate.total, 1);
+    assert.ok(uuidAggDetail.aggregate.items.some((row) => row.key === uuidAggGroup!.key));
+    assert.equal(uuidAggDetail.buckets.total, 1);
+    assert.ok(uuidAggDetail.buckets.items.some((row) => row.key === uuidBucketGroup!.key));
+    const uuidBucketLabel = await snapshot({
+      ownerCode: uuidBucketGroup!.ownerCode,
+      warehouseCode: uuidBucketGroup!.warehouseCode,
+      productCode: uuidBucketGroup!.productCode,
+      label: 'P2B-U1',
+      pieceWeightGrams: '300000',
+    });
+    assert.equal(uuidBucketLabel.aggregate.total, 1);
+    assert.equal(uuidBucketLabel.buckets.total, 1);
+    assert.equal(uuidBucketLabel.labelMatch?.items.length, 1);
+    assert.equal(uuidBucketLabel.labelMatch?.items[0]!.key, uuidBucketGroup!.key);
 
     // 未回填/隐藏/不可搜不命中；external_code 仅 stock。
     for (const hiddenKeyword of ['待回填产品ALPHA', '绝密暗号A', '货主关闭ALPHA'])

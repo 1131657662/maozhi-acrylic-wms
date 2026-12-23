@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   MINIAPP_STOCK_SNAPSHOT_LIMITS,
   SNAPSHOT_MISSING_TEXT,
-  isInternalProductCode,
   miniappStockSchema,
   miniappStockSnapshotSchema,
   miniappStockWarehousesSchema,
@@ -315,13 +314,11 @@ function appendStockProductFilters(parts: Predicate, query: StockFilterQuery): v
     parts.values.push(pattern, pattern);
   }
   if (query.productCode !== undefined && query.productCode.trim() !== '') {
+    // F-01：productCode 是库存页 group→明细的内部定位参数（页面保留 raw UUID 身份）；
+    // 即使入参为内部 UUID 也必须精确匹配 p.code。用户关键词/编码类搜索在 keyword/product 分支排除 UUID。
     const input = query.productCode.trim();
-    if (isInternalProductCode(input)) {
-      parts.sql += ' AND 1=0';
-    } else {
-      parts.sql += ` AND p.code=? AND ${visibleProductCodeSql('p.code')}`;
-      parts.values.push(input);
-    }
+    parts.sql += ' AND p.code=?';
+    parts.values.push(input);
   }
 }
 
