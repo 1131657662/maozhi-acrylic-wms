@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Input, Modal, Table, Tag } from 'antd';
+import { Alert, App, Button, Drawer, Input, Table, Tag } from 'antd';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
 import { ApiError } from '../../api/errors';
 import { correctInvoice } from './api';
@@ -10,7 +10,7 @@ import { feeEventStatusLabels, formatAmount, sumAmounts } from './model';
 import type { FeeEvent, InvoiceDetail } from './schema';
 import { Money, billingErrorText } from './shared';
 
-export function InvoiceCorrectModal({
+export function InvoiceCorrectDrawer({
   detail,
   onClose,
   onDone,
@@ -137,16 +137,18 @@ export function InvoiceCorrectModal({
   }
 
   return (
-    <Modal
+    <Drawer
       open={open}
       title={detail ? `${copy.title} · ${detail.invoiceNo} v${detail.versionNo}` : copy.title}
-      onCancel={handleClose}
+      onClose={handleClose}
       destroyOnHidden
       width={720}
-      maskClosable={false}
+      className="billing-invoice-correct-drawer"
+      data-testid="invoice-correct-drawer"
+      styles={{ body: { overflowY: 'auto' } }}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={handleClose} disabled={mutation.isPending}>
+          <Button onClick={handleClose} disabled={mutation.isPending} data-testid="invoice-correct-cancel">
             {t.common.cancel}
           </Button>
           <Button
@@ -256,6 +258,6 @@ export function InvoiceCorrectModal({
           </label>
         </div>
       ) : null}
-    </Modal>
+    </Drawer>
   );
 }

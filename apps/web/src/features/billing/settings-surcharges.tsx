@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Radio, Select, Space, Table, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Select, Space, Table, Tag } from 'antd';
 import { HintTooltip } from '../../components/HintTooltip';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -264,7 +264,7 @@ export function SettingsSurcharges({
   warehouses,
 }: SettingsSectionProps) {
   const copy = t.settings.surchargeSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const [drawer, setDrawer] = useState<{ open: boolean; item: SurchargeItem | null }>({ open: false, item: null });
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -356,22 +356,17 @@ export function SettingsSurcharges({
                   <Button type="link" size="small" onClick={() => setDrawer({ open: true, item: row })}>
                     {copy.edit}
                   </Button>
-                  <Button
-                    type="link"
-                    size="small"
-                    loading={togglingId === row.id}
-                    onClick={() =>
-                      modal.confirm({
-                        title: row.enabled ? copy.disable : copy.enable,
-                        content: row.enabled ? copy.disabledDone : copy.enabledDone,
-                        okText: row.enabled ? copy.disable : copy.enable,
-                        cancelText: t.common.cancel,
-                        onOk: () => toggle(row),
-                      })
-                    }
+                  <Popconfirm
+                    title={row.enabled ? copy.disable : copy.enable}
+                    description={row.enabled ? copy.disabledDone : copy.enabledDone}
+                    okText={row.enabled ? copy.disable : copy.enable}
+                    cancelText={t.common.cancel}
+                    onConfirm={() => toggle(row)}
                   >
-                    {row.enabled ? copy.disable : copy.enable}
-                  </Button>
+                    <Button type="link" size="small" loading={togglingId === row.id}>
+                      {row.enabled ? copy.disable : copy.enable}
+                    </Button>
+                  </Popconfirm>
                 </div>
               ),
           },

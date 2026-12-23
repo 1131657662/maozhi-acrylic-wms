@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Radio, Select, Table, Tag } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Popconfirm, Radio, Select, Table, Tag } from 'antd';
 import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -224,7 +224,7 @@ export function SettingsWarehouse({
 }: SettingsSectionProps) {
   const copy = t.settings.warehouseSection;
   const agreementCopy = t.settings.agreementSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const firstWarehouse = settings.warehousePriorities[0]?.warehouseCode ?? warehouses.find((item) => item.active)?.code ?? '';
   const [warehouseCode, setWarehouseCode] = useState(firstWarehouse);
@@ -527,22 +527,17 @@ export function SettingsWarehouse({
                     </span>
                   </HintTooltip>
                 ) : (
-                  <Button
-                    type="link"
-                    size="small"
-                    loading={togglingId === row.id}
-                    onClick={() =>
-                      modal.confirm({
-                        title: row.enabled ? agreementCopy.disable : agreementCopy.enable,
-                        content: row.enabled ? agreementCopy.overlapHint : agreementCopy.overlapHint,
-                        okText: row.enabled ? agreementCopy.disable : agreementCopy.enable,
-                        cancelText: t.common.cancel,
-                        onOk: () => toggleAgreement(row),
-                      })
-                    }
+                  <Popconfirm
+                    title={row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    description={agreementCopy.overlapHint}
+                    okText={row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    cancelText={t.common.cancel}
+                    onConfirm={() => toggleAgreement(row)}
                   >
-                    {row.enabled ? agreementCopy.disable : agreementCopy.enable}
-                  </Button>
+                    <Button type="link" size="small" loading={togglingId === row.id}>
+                      {row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    </Button>
+                  </Popconfirm>
                 ),
             },
           ]}

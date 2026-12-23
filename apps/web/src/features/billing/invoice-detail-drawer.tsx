@@ -23,7 +23,7 @@ import type { BillingLine, BillingSummaryRow, InvoiceDetail } from './schema';
 import { GuardedButton, Money, billingErrorText, useWarehouseDirectory } from './shared';
 import { PublicPreview } from './public-preview';
 import { BillingPrintTrigger } from './billing-print-panel';
-import { InvoiceCorrectModal } from './invoice-correct-modal';
+import { InvoiceCorrectDrawer } from './invoice-correct-modal';
 
 function summaryColumns() {
   const copy = t.settlement.summaryColumns;
@@ -452,7 +452,7 @@ export function InvoiceDetailDrawer({
         ) : null}
       </Drawer>
 
-      <InvoiceCorrectModal
+      <InvoiceCorrectDrawer
         detail={correctOpen ? data ?? null : null}
         onClose={() => setCorrectOpen(false)}
         onDone={(created) => {

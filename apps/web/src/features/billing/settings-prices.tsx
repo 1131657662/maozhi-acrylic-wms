@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Table, Tag } from 'antd';
+import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Select, Table, Tag } from 'antd';
 import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -224,7 +224,7 @@ export function SettingsPrices({
   kind,
 }: SettingsSectionProps & { kind: 'handling' | 'container' }) {
   const copy = t.settings.priceSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -325,22 +325,17 @@ export function SettingsPrices({
                   </span>
                 </HintTooltip>
               ) : (
-                <Button
-                  type="link"
-                  size="small"
-                  loading={togglingId === row.id}
-                  onClick={() =>
-                    modal.confirm({
-                      title: row.enabled ? copy.disable : copy.enable,
-                      content: row.enabled ? copy.disableConfirm : copy.enableConfirm,
-                      okText: row.enabled ? copy.disable : copy.enable,
-                      cancelText: t.common.cancel,
-                      onOk: () => toggle(row),
-                    })
-                  }
+                <Popconfirm
+                  title={row.enabled ? copy.disable : copy.enable}
+                  description={row.enabled ? copy.disableConfirm : copy.enableConfirm}
+                  okText={row.enabled ? copy.disable : copy.enable}
+                  cancelText={t.common.cancel}
+                  onConfirm={() => toggle(row)}
                 >
-                  {row.enabled ? copy.disable : copy.enable}
-                </Button>
+                  <Button type="link" size="small" loading={togglingId === row.id}>
+                    {row.enabled ? copy.disable : copy.enable}
+                  </Button>
+                </Popconfirm>
               ),
           },
         ]}

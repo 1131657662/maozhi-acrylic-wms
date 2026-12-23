@@ -37,7 +37,7 @@ import {
 } from './shared';
 import { BillingPrintTrigger } from './billing-print-panel';
 import { InvoiceDetailDrawer } from './invoice-detail-drawer';
-import { InvoiceCorrectModal } from './invoice-correct-modal';
+import { InvoiceCorrectDrawer } from './invoice-correct-modal';
 import { PublicPreview } from './public-preview';
 
 interface FilterFields {
@@ -445,7 +445,7 @@ export function InvoicesPage() {
       </Drawer>
 
       <InvoiceDetailDrawer invoiceId={detailId} onClose={closeDetail} />
-      <InvoiceCorrectModal
+      <InvoiceCorrectDrawer
         detail={correctDetail}
         onClose={() => setCorrectDetail(null)}
         onDone={(created) => {
