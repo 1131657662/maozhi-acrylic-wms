@@ -1,4 +1,6 @@
 import {
+  customFieldListQuerySchema,
+  customFieldPageSchema,
   miniappCatalogOwnersQuerySchema,
   miniappCatalogOwnersSchema,
   miniappCatalogLookupQuerySchema,
@@ -93,5 +95,14 @@ export const miniappReadOperations: Operation[] = [
     response: miniappDocsInboundListSchema,
     summary:
       '小程序入库单只读列表（批量读模型）：综合关键词/货主/仓库/状态/日期(业务日期或建单日)/分页；返回单据头摘要/数量/日期/状态/lineCount、关键词命中行 matchedLines 与 facets；不返回全部 lines（完整行走 /inbound/:id）；不改旧 /inbound 前缀搜索语义',
+  },
+  {
+    method: 'get',
+    path: '/miniapp/custom-fields',
+    channel: 'miniapp',
+    query: customFieldListQuerySchema,
+    response: customFieldPageSchema,
+    summary:
+      '小程序只读自定义字段定义列表：仅 miniapp 会话可读，复用既有对象类型/数据类型/状态/标签或字段键筛选与分页；不放宽 /master*，不返回字段值或写/回填能力',
   },
 ];

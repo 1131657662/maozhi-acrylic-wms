@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import {
+  customFieldListQuerySchema,
+  customFieldPageSchema,
   miniappCatalogOwnersQuerySchema,
   miniappCatalogLookupQuerySchema,
   miniappCatalogLookupSchema,
@@ -16,6 +18,7 @@ import { isoDate } from '../../db/dates.ts';
 import { p51Ready, wechatBindingReady } from '../../db/schema-support.ts';
 import { ok, requireAuth, requireChannel } from '../../middleware/http.ts';
 import { lookupCatalogBarcode } from '../catalog/query.ts';
+import { listCustomFields } from '../custom-fields/read.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { listPublishedCatalogOwners } from './catalog-owners.ts';
 import { listMiniappDocsInbound, listMiniappDocsOutbound } from './docs.ts';
@@ -203,6 +206,12 @@ export function miniappReadRouter(db: Database): Router {
   router.get('/catalog-owners', ...miniappOnly, async (req, res) => {
     const query = miniappCatalogOwnersQuerySchema.parse(req.query);
     ok(res, await listPublishedCatalogOwners(db, query));
+  });
+
+  // Phase 1B R1：小程序只读字段定义列表；复用既有 listCustomFields/查询/响应契约，仅 miniapp 会话可读。
+  router.get('/custom-fields', ...miniappOnly, async (req, res) => {
+    const query = customFieldListQuerySchema.parse(req.query);
+    ok(res, customFieldPageSchema.parse(await listCustomFields(db, query)));
   });
 
   return router;
