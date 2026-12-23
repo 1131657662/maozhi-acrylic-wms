@@ -138,6 +138,92 @@ test('2a custom-display：buildObjectFieldRows 对象归属隔离；product 必�
   assert.deepEqual(display.buildObjectFieldRows(null, 'batch', { dye: 'x' }), []);
 });
 
+test('2a custom-display：field-context header/line rows helper 按 lineId/order 裁剪、owner 仅所属单 header、缺行返回 null', () => {
+  const defs = {
+    outbound_header: [
+      def('outbound_header', 'urgent', '是否加急', { dataType: 'boolean', sortOrder: 1 }),
+    ],
+    outbound_line: [def('outbound_line', 'line_note', '行备注', { sortOrder: 1 })],
+    product: [
+      def('product', 'color', '颜色', { sortOrder: 5 }),
+      def('product', 'spec', '规格', { sortOrder: 1 }),
+      def('product', 'secret', '停用商品', { active: false, sortOrder: 0 }),
+      def('product', 'uuid_only', '外部标识', { sortOrder: 2 }),
+    ],
+    batch: [def('batch', 'dye', '染色属性', { sortOrder: 1 })],
+    owner: [
+      def('owner', 'tier', '货主等级', { sortOrder: 2 }),
+      def('owner', 'region', '区域', { sortOrder: 1 }),
+    ],
+  };
+  const context = {
+    documentType: 'outbound',
+    documentId: 'order-1',
+    header: {
+      customFields: { urgent: false, other: '不显示' },
+      ownerValues: { tier: 'A类', region: '华东', hidden: 'x' },
+    },
+    linesById: new Map([
+      [
+        'line-1',
+        {
+          customFields: { line_note: '行一' },
+          productValues: { color: '本白', spec: '1.2d', secret: '不应显示', uuid_only: UUID },
+          batchValues: { dye: '不褪色' },
+          productOrder: ['color', 'uuid_only', 'secret', 'spec'],
+        },
+      ],
+      [
+        'line-2',
+        {
+          customFields: {},
+          productValues: { color: '浅灰', spec: '2.0d' },
+          batchValues: {},
+          productOrder: ['spec', 'color'],
+        },
+      ],
+    ]),
+  };
+  const header = display.buildContextHeaderFieldRows(context, defs, 'outbound_header');
+  assert.deepEqual(header.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '否' }]);
+  assert.deepEqual(header.headerOwnerFieldRows, [
+    { key: 'region', label: '区域', valueText: '华东' },
+    { key: 'tier', label: '货主等级', valueText: 'A类' },
+  ]);
+  assert.deepEqual(display.fieldContextHeaderTypes(context, 'outbound_header'), [
+    'outbound_header',
+    'owner',
+  ]);
+  assert.deepEqual(display.fieldContextLineTypes(context, 'line-1', 'outbound_line'), [
+    'outbound_line',
+    'product',
+    'batch',
+    'owner',
+  ]);
+  assert.deepEqual(display.fieldContextLineTypes(context, 'line-2', 'outbound_line'), [
+    'product',
+    'owner',
+  ]);
+  assert.deepEqual(display.fieldContextLineTypes(context, 'missing', 'outbound_line'), []);
+  const line1 = display.buildContextLineFieldRows(context, 'line-1', defs, 'outbound_line');
+  assert.deepEqual(line1.fieldRows, [{ key: 'line_note', label: '行备注', valueText: '行一' }]);
+  assert.deepEqual(line1.productFieldRows, [
+    { key: 'color', label: '颜色', valueText: '本白' },
+    { key: 'spec', label: '规格', valueText: '1.2d' },
+  ]);
+  assert.deepEqual(line1.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '不褪色' }]);
+  assert.deepEqual(line1.ownerFieldRows, header.headerOwnerFieldRows);
+  const line2 = display.buildContextLineFieldRows(context, 'line-2', defs, 'outbound_line');
+  assert.deepEqual(line2.fieldRows, []);
+  assert.deepEqual(line2.batchFieldRows, []);
+  assert.deepEqual(line2.productFieldRows.map((row) => row.valueText), ['2.0d', '浅灰']);
+  assert.equal(JSON.stringify(line1).includes('浅灰'), false, '不串其他行值');
+  assert.equal(JSON.stringify(line1).includes('不应显示'), false, '停用字段不显示');
+  assert.equal(JSON.stringify(line1).includes(UUID), false, 'UUID 值不显示');
+  assert.equal(display.buildContextLineFieldRows(context, 'missing', defs, 'outbound_line'), null);
+  assert.equal(display.buildContextLineFieldRows(null, 'line-1', defs, 'outbound_line'), null);
+});
+
 test('2a custom-definitions：字段加载 token 支持命名空间（bucket 失效不影响默认；全失效清所有）', () => {
   const page = {};
   const lineToken = definitions.beginFieldLoad(page);

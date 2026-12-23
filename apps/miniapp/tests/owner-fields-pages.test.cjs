@@ -562,13 +562,14 @@ afterEach(() => {
 });
 
 function stubApi(overrides) {
-  const withDefaults = Object.assign(
-    {
-      getOutboundFieldContext: async () => null,
-      getInboundFieldContext: async () => null,
-    },
-    overrides,
-  );
+  const defaults = {};
+  if (!apiOriginals.has('getOutboundFieldContext')) {
+    defaults.getOutboundFieldContext = async () => null;
+  }
+  if (!apiOriginals.has('getInboundFieldContext')) {
+    defaults.getInboundFieldContext = async () => null;
+  }
+  const withDefaults = Object.assign(defaults, overrides);
   Object.keys(withDefaults).forEach((key) => {
     if (!apiOriginals.has(key)) apiOriginals.set(key, api[key]);
     api[key] = withDefaults[key];
@@ -1300,11 +1301,11 @@ test('1B WXML/WXSS/JS 静态约束：节点位置/绑定/仅只读；docs/stock/
     ['pages/detail/index', ['headerFieldRows', 'item.fieldRows', 'headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
     ['pages/outbound-detail/index', ['detail.headerFieldRows', 'item.fieldRows', 'detail.headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
     ['pages/inbound-detail/index', ['receipt.headerFieldRows', 'item.fieldRows', 'receipt.headerOwnerFieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
-    ['pages/review/index', ['rv.headerFieldRows', 'item.fieldRows'], 2, 2],
-    ['pages/line-record/index', ['context.fieldRows'], 1, 1],
-    ['pages/scan/index', ['context.fieldRows'], 1, 1],
-    ['pages/manual/index', ['context.fieldRows'], 1, 1],
-    ['pages/bucket/index', ['context.fieldRows', 'group.productFieldRows', 'group.batchFieldRows', 'group.ownerFieldRows'], 4, 1],
+    ['pages/review/index', ['rv.headerFieldRows', 'rv.headerOwnerFieldRows', 'item.fieldRows', 'item.productFieldRows', 'item.batchFieldRows'], 5, 2],
+    ['pages/line-record/index', ['context.fieldRows', 'context.productFieldRows', 'context.batchFieldRows', 'context.ownerFieldRows'], 4, 1],
+    ['pages/scan/index', ['context.fieldRows', 'context.productFieldRows', 'context.batchFieldRows', 'context.ownerFieldRows'], 4, 1],
+    ['pages/manual/index', ['context.fieldRows', 'context.productFieldRows', 'context.batchFieldRows', 'context.ownerFieldRows'], 4, 1],
+    ['pages/bucket/index', ['context.fieldRows', 'context.productFieldRows', 'context.ownerFieldRows', 'group.productFieldRows', 'group.batchFieldRows', 'group.ownerFieldRows'], 6, 1],
   ];
   for (const [base, bindings, blockCount, ownTitleCount] of expectations) {
     const wxml = read(base + '.wxml');
@@ -1459,4 +1460,398 @@ test('1B WXML 落点：表头/行块位于规格指定位置，不改既有区�
   const outbound = read('pages/outbound/index.wxml');
   assert.ok(outbound.indexOf('order-plan-row') < outbound.indexOf('order-cf-list'));
   assert.ok(outbound.indexOf('order-cf-list') < outbound.indexOf('order-own-aux'));
+});
+
+// ===========================================================================
+// Phase 2a 缺口补齐：review / line-record / scan / manual / bucket 行上下文关联字段
+// ===========================================================================
+
+function gapDefs() {
+  return {
+    outbound_header: [
+      fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean', sortOrder: 1 }),
+    ],
+    outbound_line: opsDefs().outbound_line,
+    owner: [
+      fieldDef('owner', 'owner_tier', '货主等级', { sortOrder: 1 }),
+      fieldDef('owner', 'owner_region', '区域', { sortOrder: 2 }),
+      fieldDef('owner', 'owner_hidden', '停用货主字段', { active: false, sortOrder: 0 }),
+    ],
+    product: [
+      fieldDef('product', 'color', '颜色', { sortOrder: 5 }),
+      fieldDef('product', 'spec', '规格', { sortOrder: 1 }),
+      fieldDef('product', 'secret', '隐藏商品字段', { active: false, sortOrder: 0 }),
+      fieldDef('product', 'uuid_only', '外部标识', { sortOrder: 2 }),
+    ],
+    batch: [fieldDef('batch', 'dye', '染色属性', { sortOrder: 1 })],
+  };
+}
+
+function gapContext(documentId) {
+  return {
+    documentType: 'outbound',
+    documentId: documentId || 'order-1',
+    asOf: '2026-12-22T00:00:00.000Z',
+    header: {
+      customFields: { urgent: false, header_hidden: '不应显示' },
+      customFieldsByObject: {
+        owner: { owner_tier: 'A类', owner_region: '华东', owner_hidden: '不应显示' },
+      },
+    },
+    lines: [
+      {
+        lineId: 'line-1',
+        customFields: {
+          qty: '12.5',
+          color: '本白',
+          zero: 0,
+          flag: false,
+          uuid_field: UUID,
+          hidden_key: '不应显示',
+        },
+        customFieldsByObject: {
+          product: { color: '本白', spec: '1.2d', secret: '不应显示', uuid_only: UUID },
+          batch: { dye: '行关联批次' },
+        },
+        customFieldOrderByObject: { product: ['color', 'uuid_only', 'secret', 'spec'] },
+        customFieldSearchKeysByObject: {
+          outbound_line: ['qty'],
+          product: ['color'],
+          batch: ['dye'],
+        },
+      },
+      {
+        lineId: 'line-2',
+        customFields: { qty: '7.0', color: '浅灰', zero: 0, flag: true },
+        customFieldsByObject: {
+          product: { color: '浅灰', spec: '2.0d' },
+          batch: { dye: '第二行批次' },
+        },
+        customFieldOrderByObject: { product: ['spec', 'color'] },
+        customFieldSearchKeysByObject: {
+          outbound_line: ['qty'],
+          product: ['spec'],
+          batch: ['dye'],
+        },
+      },
+      {
+        lineId: 'stray-line',
+        customFields: { qty: '99.0', color: '其他行' },
+        customFieldsByObject: {
+          product: { color: '其他行商品色', spec: '9.9d' },
+          batch: { dye: '其他行批次' },
+        },
+        customFieldOrderByObject: { product: ['color', 'spec'] },
+        customFieldSearchKeysByObject: {
+          outbound_line: ['qty'],
+          product: ['color'],
+          batch: ['dye'],
+        },
+      },
+    ],
+  };
+}
+
+const GAP_PRODUCT_ROWS = [
+  { key: 'color', label: '颜色', valueText: '本白' },
+  { key: 'spec', label: '规格', valueText: '1.2d' },
+];
+const GAP_OWNER_ROWS = [
+  { key: 'owner_tier', label: '货主等级', valueText: 'A类' },
+  { key: 'owner_region', label: '区域', valueText: '华东' },
+];
+
+function bucketOptionsFixture() {
+  return {
+    lines: [
+      {
+        lineId: 'line-1',
+        productName: '腈纶短纤',
+        measureMode: 'piece_weight',
+        batchNo: null,
+        grade: null,
+        buckets: [
+          {
+            id: 'b-1',
+            batchId: 'batch-real',
+            batchNo: 'REAL',
+            grade: 'A',
+            batchNoText: 'REAL',
+            gradeText: 'A',
+            pieceWeightGrams: 25000,
+            pieces: 4,
+            weightGrams: 100000,
+            selectable: true,
+            customFieldsByObject: {
+              product: { color: '候选色', spec: '9.9d' },
+              batch: { dye: '候选实际批次' },
+              owner: { owner_tier: 'B类', owner_region: '西南' },
+            },
+            customFieldOrderByObject: { product: ['color', 'spec'] },
+            customFieldSearchKeysByObject: { product: ['color'], batch: ['dye'] },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function gapOpsOverrides(spec) {
+  const overrides = {
+    getOrder: async () => opsOrder(),
+    getWorkList: async () => opsWorkList(opsOrder()),
+    listOrders: async () => ({ items: [], total: 0 }),
+    getOutboundFieldContext: async (id, options) => {
+      assert.equal(id, 'order-1');
+      assert.equal(options.skipRelogin, true);
+      assert.equal(options.skipAuthRedirect, true);
+      return gapContext('order-1');
+    },
+  };
+  if (spec.name === 'bucket') overrides.listBucketOptions = async () => bucketOptionsFixture();
+  return overrides;
+}
+
+for (const spec of OPS_PAGE_SPECS) {
+  test(`2a ${spec.name}：当前行 own/product/batch/owner 经 field-context 展示；不串其他行；重算保留；行上下文与候选批次不混`, async () => {
+    installPageWx();
+    stubApi(gapOpsOverrides(spec));
+    stubBindContext();
+    stubDefinitions(defsResponder(gapDefs()));
+    const page = loadPage(spec.rel);
+    page.onLoad({ orderId: 'order-1', lineId: 'line-1', from: 'detail' });
+    await flushAsync();
+    assert.equal(page.data.context.goodsCodeText, '002', '1A 商品编码保留');
+    assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS);
+    assert.deepEqual(page.data.context.productFieldRows, GAP_PRODUCT_ROWS);
+    assert.deepEqual(page.data.context.ownerFieldRows, GAP_OWNER_ROWS);
+    if (spec.name === 'bucket') {
+      assert.equal(page.data.context.batchFieldRows, undefined, 'bucket 行上下文只显示 own/product/owner，不显示计划/行批次字段');
+      assert.equal(page.data.groups.length, 1);
+      const group = page.data.groups[0];
+      assert.deepEqual(group.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '候选实际批次' }]);
+      assert.deepEqual(group.productFieldRows, [
+        { key: 'color', label: '颜色', valueText: '候选色' },
+        { key: 'spec', label: '规格', valueText: '9.9d' },
+      ]);
+      assert.deepEqual(group.ownerFieldRows, [
+        { key: 'owner_tier', label: '货主等级', valueText: 'B类' },
+        { key: 'owner_region', label: '区域', valueText: '西南' },
+      ]);
+      assert.equal(group.batchFieldRows[0].valueText.includes('行关联批次'), false, '候选 batch 不取行/计划批次值');
+      assert.equal(page.data.context.productFieldRows[0].valueText, '本白', '行上下文不取候选商品值');
+      assert.equal(page.data.context.ownerFieldRows[0].valueText, 'A类', '行上下文不取候选 owner 值');
+      assert.equal(group.rows.length, 1);
+      assert.equal(group.rows[0].bucketKey, 'batch-real|A|25000', '候选身份/key 不变');
+      assert.equal(group.rows[0].availablePieces, 4, '候选可用件数不变');
+      assert.equal(group.rows[0].selectable, true, '可选性不变');
+      assert.equal(group.rows[0].selectedPieces, 0);
+      assert.equal(page.data.selectedKey, '', '选择状态不变');
+    } else {
+      assert.deepEqual(page.data.context.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '行关联批次' }]);
+      const text = JSON.stringify(page.data.context);
+      assert.equal(text.includes('第二行批次'), false, '不串其他行 batch');
+      assert.equal(text.includes('其他行'), false, '不串无关行 own 值');
+      assert.equal(text.includes('其他行批次'), false, '不串无关行 batch');
+      assert.equal(text.includes(UUID), false, 'UUID 不显示');
+      assert.equal(text.includes('不应显示'), false, '停用/隐藏字段不显示');
+      assert.equal(text.includes('行关联批次'), true);
+    }
+    assertNoDefinitionMetadata(page.data.context);
+    assert.equal(page.data.context.fieldRows.some((row) => row.valueText === '99.0 kg'), false);
+
+    // context 重算（操作后刷新）保留字段行；定义/字段缓存不被清空。
+    definitionResponder = defsResponder(gapDefs());
+    spec.rebuild(page);
+    await flushAsync();
+    assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS, `${spec.name} 重算后 own 字段仍在`);
+    assert.deepEqual(page.data.context.productFieldRows, GAP_PRODUCT_ROWS, `${spec.name} 重算后 product 字段仍在`);
+    assert.deepEqual(page.data.context.ownerFieldRows, GAP_OWNER_ROWS, `${spec.name} 重算后 owner 字段仍在`);
+    if (spec.name === 'bucket') {
+      assert.equal(page.data.context.batchFieldRows, undefined);
+      assert.deepEqual(page.data.groups[0].batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '候选实际批次' }]);
+    } else {
+      assert.deepEqual(page.data.context.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '行关联批次' }]);
+    }
+    // 关联上下文随后失败：下一次重建回退 1B 自身字段，不能残留上次 product/batch/owner 行。
+    api.getOutboundFieldContext = async () => {
+      throw new Error('404');
+    };
+    spec.rebuild(page);
+    await flushAsync();
+    assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS, `${spec.name} 关联失败仍保留 own 行`);
+    assert.equal(page.data.context.productFieldRows, undefined, `${spec.name} 失败后不残留 product 行`);
+    assert.equal(page.data.context.batchFieldRows, undefined, `${spec.name} 失败后不残留 batch 行`);
+    assert.equal(page.data.context.ownerFieldRows, undefined, `${spec.name} 失败后不残留 owner 行`);
+  });
+
+  test(`2a ${spec.name}：field-context 404/失败/过期 documentId 静默降级保留 1B 自身字段；离页慢响应丢弃`, async () => {
+    for (const scenario of ['throw', 'stale']) {
+      installPageWx();
+      const overrides = Object.assign(gapOpsOverrides(spec), {
+        getOutboundFieldContext: async () => {
+          if (scenario === 'throw') throw new Error('404');
+          return gapContext('old-order');
+        },
+      });
+      stubApi(overrides);
+      stubBindContext();
+      stubDefinitions(defsResponder({ outbound_line: opsDefs().outbound_line }));
+      const page = loadPage(spec.rel);
+      page.onLoad({ orderId: 'order-1', lineId: 'line-1', from: 'detail' });
+      await flushAsync();
+      assert.equal(page.data.context.goodsCodeText, '002');
+      assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS, `${spec.name}/${scenario} 保留 1B 自身行`);
+      assert.equal(page.data.context.productFieldRows, undefined);
+      assert.equal(page.data.context.batchFieldRows, undefined);
+      assert.equal(page.data.context.ownerFieldRows, undefined);
+      assert.equal((page.data.context.error || '').includes('404'), false);
+    }
+    // 离页竞态：field-context 未返回即离开，迟到响应不得写 rows/触发定义加载。
+    installPageWx();
+    let resolveContext;
+    stubApi(
+      Object.assign(gapOpsOverrides(spec), {
+        getOutboundFieldContext: () =>
+          new Promise((resolve) => {
+            resolveContext = resolve;
+          }),
+      }),
+    );
+    stubBindContext();
+    stubDefinitions(defsResponder({ outbound_line: opsDefs().outbound_line }));
+    const stalePage = loadPage(spec.rel);
+    stalePage.onLoad({ orderId: 'order-1', lineId: 'line-1', from: 'detail' });
+    await flushAsync();
+    const defsBeforeLeave = definitionRequests.length;
+    stalePage.onUnload();
+    resolveContext(gapContext('order-1'));
+    await flushAsync();
+    assert.deepEqual(stalePage.data.context.fieldRows, [], `${spec.name} 离页后迟到 context 不写 own`);
+    assert.equal(stalePage.data.context.productFieldRows, undefined);
+    assert.equal(stalePage.data.context.batchFieldRows, undefined);
+    assert.equal(stalePage.data.context.ownerFieldRows, undefined);
+    assert.equal(definitionRequests.length, defsBeforeLeave, `${spec.name} 离页后迟到 context 不再请求定义`);
+  });
+}
+
+test('2a review：header 自身+owner、各原行 own/product/batch 按 lineId 展示，不跨行/跨单/跨趟；筛选/展开/事件重算保留', async () => {
+  installPageWx();
+  const line1 = opsLine();
+  const line2 = opsLine({
+    id: 'line-2',
+    lineNo: 2,
+    productName: '腈纶长丝',
+    customFields: { qty: '7.0', color: '浅灰', zero: 0, flag: true },
+  });
+  const order = Object.assign(opsOrder({ lines: [line1, line2] }), {
+    customFields: { urgent: true, fallback_header: '旧表头' },
+  });
+  const list = opsWorkList(order);
+  const context = gapContext('order-1');
+  context.header.customFields.urgent = true;
+  stubApi({
+    getOrder: async () => order,
+    getWorkList: async () => list,
+    getOutboundFieldContext: async () => context,
+  });
+  stubBindContext();
+  stubDefinitions(defsResponder(gapDefs()));
+  const page = loadPage('pages/review/index');
+  page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+  await flushAsync();
+  assert.deepEqual(page.data.rv.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+  assert.deepEqual(page.data.rv.headerOwnerFieldRows, GAP_OWNER_ROWS);
+  const rvLine1 = page.data.rv.lines.find((line) => line.lineId === 'line-1');
+  const rvLine2 = page.data.rv.lines.find((line) => line.lineId === 'line-2');
+  assert.ok(rvLine1 && rvLine2, '仅展示当前单真实原行');
+  assert.equal(page.data.rv.lines.some((line) => line.lineId === 'stray-line'), false, '不造其他单/行分组');
+  assert.deepEqual(rvLine1.fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(rvLine1.productFieldRows, GAP_PRODUCT_ROWS);
+  assert.deepEqual(rvLine1.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '行关联批次' }]);
+  assert.deepEqual(rvLine2.fieldRows, [
+    { key: 'qty', label: '数量', valueText: '7.0 kg' },
+    { key: 'color', label: '色号', valueText: '浅灰' },
+    { key: 'zero', label: '零值', valueText: '0' },
+    { key: 'flag', label: '是否抽检', valueText: '是' },
+  ]);
+  assert.deepEqual(rvLine2.productFieldRows, [
+    { key: 'spec', label: '规格', valueText: '2.0d' },
+    { key: 'color', label: '颜色', valueText: '浅灰' },
+  ]);
+  assert.deepEqual(rvLine2.batchFieldRows, [{ key: 'dye', label: '染色属性', valueText: '第二行批次' }]);
+  assert.equal(JSON.stringify(rvLine1).includes('第二行批次'), false, '行一不串行二批次');
+  assert.equal(JSON.stringify(rvLine2).includes('行关联批次'), false, '行二不串行一批次');
+  assert.equal(JSON.stringify(rvLine1).includes('其他行'), false, '不串 stray-line');
+  assert.equal(JSON.stringify(page.data.rv).includes(UUID), false);
+  assert.equal(JSON.stringify(page.data.rv).includes('不应显示'), false);
+  assertNoDefinitionMetadata(page.data.rv);
+  assert.equal(rvLine1.goodsCodeText, '002', '1A 商品编码保留');
+  // 展开/收起、筛选、事件展开重算后保留；不混行。
+  page.toggleLine({ currentTarget: { dataset: { key: rvLine2.key } } });
+  assert.deepEqual(page.data.rv.lines.find((line) => line.lineId === 'line-2').batchFieldRows, rvLine2.batchFieldRows);
+  page.selectFilter({ currentTarget: { dataset: { key: 'pending' } } });
+  page.selectFilter({ currentTarget: { dataset: { key: 'all' } } });
+  page.toggleEvents();
+  assert.deepEqual(page.data.rv.headerOwnerFieldRows, GAP_OWNER_ROWS);
+  assert.deepEqual(page.data.rv.lines.find((line) => line.lineId === 'line-1').productFieldRows, GAP_PRODUCT_ROWS);
+  assert.deepEqual(page.data.rv.lines.find((line) => line.lineId === 'line-2').productFieldRows, rvLine2.productFieldRows);
+  assert.deepEqual(page.data.rv.lines.find((line) => line.lineId === 'line-1').batchFieldRows, rvLine1.batchFieldRows);
+});
+
+test('2a review：field-context 失败/过期 documentId 静默回退 1B；离页迟到 context 不写 rv', async () => {
+  for (const scenario of ['throw', 'stale']) {
+    installPageWx();
+    const line1 = opsLine();
+    const line2 = opsLine({ id: 'line-2', lineNo: 2, customFields: { qty: '7.0', color: '浅灰', zero: 0, flag: true } });
+    const order = Object.assign(opsOrder({ lines: [line1, line2] }), { customFields: { urgent: true } });
+    const list = opsWorkList(order);
+    stubApi({
+      getOrder: async () => order,
+      getWorkList: async () => list,
+      getOutboundFieldContext: async () => {
+        if (scenario === 'throw') throw new Error('404');
+        return gapContext('old-order');
+      },
+    });
+    stubBindContext();
+    stubDefinitions(defsResponder({ outbound_header: gapDefs().outbound_header, outbound_line: opsDefs().outbound_line }));
+    const page = loadPage('pages/review/index');
+    page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+    await flushAsync();
+    assert.deepEqual(page.data.rv.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+    assert.equal(page.data.rv.headerOwnerFieldRows, undefined);
+    const rvLine1 = page.data.rv.lines.find((line) => line.lineId === 'line-1');
+    const rvLine2 = page.data.rv.lines.find((line) => line.lineId === 'line-2');
+    assert.deepEqual(rvLine1.fieldRows, EXPECTED_OPS_ROWS, `${scenario} 保留 1B 行一`);
+    assert.equal(rvLine2.fieldRows.length, 4, `${scenario} 保留 1B 行二`);
+    assert.equal(rvLine1.productFieldRows, undefined);
+    assert.equal(rvLine1.batchFieldRows, undefined);
+    assert.equal(rvLine2.productFieldRows, undefined);
+  }
+  // 离页竞态
+  installPageWx();
+  const order = Object.assign(opsOrder({ lines: [opsLine()] }), { customFields: { urgent: true } });
+  let resolveContext;
+  stubApi({
+    getOrder: async () => order,
+    getWorkList: async () => opsWorkList(order),
+    getOutboundFieldContext: () =>
+      new Promise((resolve) => {
+        resolveContext = resolve;
+      }),
+  });
+  stubBindContext();
+  stubDefinitions(defsResponder({ outbound_header: gapDefs().outbound_header, outbound_line: opsDefs().outbound_line }));
+  const page = loadPage('pages/review/index');
+  page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+  await flushAsync();
+  page.onUnload();
+  resolveContext(gapContext('order-1'));
+  await flushAsync();
+  assert.equal(page.data.rv.headerOwnerFieldRows, undefined);
+  const line = page.data.rv.lines.find((item) => item.lineId === 'line-1');
+  assert.deepEqual(line.fieldRows, EXPECTED_OPS_ROWS, '离页后仍保留 1B 必填自身字段或已有状态');
+  assert.equal(line.productFieldRows, undefined);
+  assert.equal(line.batchFieldRows, undefined);
 });

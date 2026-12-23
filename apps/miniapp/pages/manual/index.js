@@ -16,7 +16,13 @@ const {
   isFieldLoadCurrent,
   invalidateFieldLoads,
 } = require('../../utils/custom-definitions');
-const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  buildCustomFieldRows,
+  buildContextLineFieldRows,
+  fieldContextLineTypes,
+  hasAnyCustomFieldValue,
+} = require('../../utils/custom-display');
+const { loadDocumentFieldContext } = require('../../utils/field-context');
 const {
   overlayFrozenSession,
   presentSiteContext,
@@ -97,7 +103,7 @@ Page({
     if (!ops) return null;
     invalidateFieldLoads(this);
     this.setData({
-      context: Object.assign({}, ops.header, { fieldRows: this._lineFieldRows || [] }),
+      context: Object.assign({}, ops.header, this.lineFieldPatch()),
       progress: ops.progress,
       recentBarcodes: ops.recentBarcodes,
     });
@@ -105,16 +111,73 @@ Page({
     return ops;
   },
 
+  lineFieldPatch() {
+    const patch = { fieldRows: this._lineFieldRows || [] };
+    if (this._lineProductFieldRows && this._lineProductFieldRows.length) {
+      patch.productFieldRows = this._lineProductFieldRows;
+    }
+    if (this._lineBatchFieldRows && this._lineBatchFieldRows.length) {
+      patch.batchFieldRows = this._lineBatchFieldRows;
+    }
+    if (this._lineOwnerFieldRows && this._lineOwnerFieldRows.length) {
+      patch.ownerFieldRows = this._lineOwnerFieldRows;
+    }
+    return patch;
+  },
+
+  applyLineFieldPatch() {
+    const next = Object.assign({}, this.data.context, this.lineFieldPatch());
+    if (!this._lineProductFieldRows || !this._lineProductFieldRows.length) delete next.productFieldRows;
+    if (!this._lineBatchFieldRows || !this._lineBatchFieldRows.length) delete next.batchFieldRows;
+    if (!this._lineOwnerFieldRows || !this._lineOwnerFieldRows.length) delete next.ownerFieldRows;
+    this.setData({ context: next });
+  },
+
   loadLineFieldRows() {
     const raw = this._lineRawFields || {};
-    if (!hasAnyCustomFieldValue(raw)) return;
+    const expectedOrderId = this.data.orderId || '';
+    const expectedLineId = this.data.lineId || '';
     const token = beginFieldLoad(this);
-    loadActiveDefinitions(['outbound_line']).then((defs) => {
+    loadDocumentFieldContext('outbound', expectedOrderId).then((context) => {
       if (!isFieldLoadCurrent(this, token)) return;
-      const rows = buildCustomFieldRows((defs && defs.outbound_line) || [], raw);
-      this._lineFieldRows = rows;
-      if (!rows.length || !this.data.context) return;
-      this.setData({ context: Object.assign({}, this.data.context, { fieldRows: rows }) });
+      if (this.data.orderId !== expectedOrderId || this.data.lineId !== expectedLineId) return;
+      if (!this.data.context) return;
+      const contextUsable = Boolean(
+        context && context.linesById && context.linesById.has(expectedLineId),
+      );
+      const types = contextUsable
+        ? fieldContextLineTypes(context, expectedLineId, 'outbound_line')
+        : [];
+      if (!contextUsable && hasAnyCustomFieldValue(raw)) types.push('outbound_line');
+      if (!types.length) {
+        this._lineFieldRows = [];
+        this._lineProductFieldRows = [];
+        this._lineBatchFieldRows = [];
+        this._lineOwnerFieldRows = [];
+        this.applyLineFieldPatch();
+        return;
+      }
+      loadActiveDefinitions(types).then((defs) => {
+        if (!isFieldLoadCurrent(this, token)) return;
+        if (this.data.orderId !== expectedOrderId || this.data.lineId !== expectedLineId) return;
+        if (!this.data.context) return;
+        let nextRows = contextUsable
+          ? buildContextLineFieldRows(context, expectedLineId, defs, 'outbound_line')
+          : null;
+        if (!nextRows) {
+          nextRows = {
+            fieldRows: buildCustomFieldRows((defs && defs.outbound_line) || [], raw),
+            productFieldRows: [],
+            batchFieldRows: [],
+            ownerFieldRows: [],
+          };
+        }
+        this._lineFieldRows = nextRows.fieldRows || [];
+        this._lineProductFieldRows = nextRows.productFieldRows || [];
+        this._lineBatchFieldRows = nextRows.batchFieldRows || [];
+        this._lineOwnerFieldRows = nextRows.ownerFieldRows || [];
+        this.applyLineFieldPatch();
+      });
     });
   },
 
@@ -179,6 +242,9 @@ Page({
           ? currentLine.customFields
           : {};
       this._lineFieldRows = [];
+      this._lineProductFieldRows = [];
+      this._lineBatchFieldRows = [];
+      this._lineOwnerFieldRows = [];
       let workList = initialList;
       let binding = null;
       if (!this._frozen) {
@@ -218,7 +284,7 @@ Page({
       this.setData(
         Object.assign(
           {
-            context: Object.assign({}, ops.header, { fieldRows: this._lineFieldRows || [] }),
+            context: Object.assign({}, ops.header, this.lineFieldPatch()),
             progress: ops.progress,
             recentBarcodes: ops.recentBarcodes,
             loading: false,

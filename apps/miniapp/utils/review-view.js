@@ -301,9 +301,20 @@ function buildReviewView(view, raw, state) {
   const headerFieldRows = Array.isArray(options.headerFieldRows)
     ? options.headerFieldRows.slice()
     : [];
+  const headerOwnerFieldRows = Array.isArray(options.headerOwnerFieldRows)
+    ? options.headerOwnerFieldRows.slice()
+    : [];
   const lineFieldRowsById =
     options.lineFieldRowsById && typeof options.lineFieldRowsById === 'object'
       ? options.lineFieldRowsById
+      : {};
+  const lineProductFieldRowsById =
+    options.lineProductFieldRowsById && typeof options.lineProductFieldRowsById === 'object'
+      ? options.lineProductFieldRowsById
+      : {};
+  const lineBatchFieldRowsById =
+    options.lineBatchFieldRowsById && typeof options.lineBatchFieldRowsById === 'object'
+      ? options.lineBatchFieldRowsById
       : {};
   function fieldRowsForLine(lineId) {
     if (!lineId) return [];
@@ -311,6 +322,12 @@ function buildReviewView(view, raw, state) {
       typeof lineFieldRowsById.get === 'function'
         ? lineFieldRowsById.get(lineId)
         : lineFieldRowsById[lineId];
+    return Array.isArray(rows) ? rows.slice() : [];
+  }
+  function objectFieldRowsForLine(rowsById, lineId) {
+    if (!lineId) return [];
+    const rows =
+      typeof rowsById.get === 'function' ? rowsById.get(lineId) : rowsById[lineId];
     return Array.isArray(rows) ? rows.slice() : [];
   }
   const groups = [];
@@ -422,7 +439,7 @@ function buildReviewView(view, raw, state) {
       statusTone = 'success';
     }
     const isSelectedLine = Boolean(group.lineId && selectedLineId && group.lineId === selectedLineId);
-    return {
+    const lineView = {
       key: group.key,
       lineId: group.lineId,
       lineNo: group.lineNo,
@@ -449,6 +466,11 @@ function buildReviewView(view, raw, state) {
       measureMode: group.rawLine && group.rawLine.measureMode ? group.rawLine.measureMode : '',
       expanded: false,
     };
+    const productFieldRows = objectFieldRowsForLine(lineProductFieldRowsById, group.lineId);
+    const batchFieldRows = objectFieldRowsForLine(lineBatchFieldRowsById, group.lineId);
+    if (productFieldRows.length) lineView.productFieldRows = productFieldRows;
+    if (batchFieldRows.length) lineView.batchFieldRows = batchFieldRows;
+    return lineView;
   });
 
   const visible = prepared.filter((group) => {
@@ -501,7 +523,7 @@ function buildReviewView(view, raw, state) {
     events = view.events.map(fromPresentedEvent);
   }
 
-  return {
+  const reviewView = {
     statusPillTone: pillTone(view.statusTone),
     registeredDisplay: metrics.registered && metrics.registered.displayText ? metrics.registered.displayText : '待确认',
     planDisplay: metrics.plan && metrics.plan.displayText ? metrics.plan.displayText : '待确认',
@@ -527,6 +549,8 @@ function buildReviewView(view, raw, state) {
     eventsCount: events.length,
     eventsExpanded: Boolean(options.eventsExpanded) && events.length > 0,
   };
+  if (headerOwnerFieldRows.length) reviewView.headerOwnerFieldRows = headerOwnerFieldRows;
+  return reviewView;
 }
 
 module.exports = {

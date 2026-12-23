@@ -77,6 +77,24 @@
           <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
         </view>
       </view>
+      <view wx:if="{{context.productFieldRows.length}}" class="cf-block">
+        <text class="cf-title">商品字段</text>
+        <view wx:for="{{context.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{context.batchFieldRows.length}}" class="cf-block">
+        <text class="cf-title">批次字段</text>
+        <view wx:for="{{context.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{context.ownerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{context.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
     </view>
 
     <view class="card scan-action">

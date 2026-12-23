@@ -167,6 +167,62 @@ function buildObjectFieldRows(definitionsByType, objectType, values, orderKeys) 
   return buildCustomFieldRows(defs, values);
 }
 
+/** 归一化 field-context（utils/field-context.js）中 header 身体现的对象类型（值驱动）。 */
+function fieldContextHeaderTypes(context, ownObjectType) {
+  if (!context || !context.header || typeof context.header !== 'object') return [];
+  const types = [];
+  if (hasAnyCustomFieldValue(context.header.customFields)) types.push(ownObjectType);
+  if (hasAnyCustomFieldValue(context.header.ownerValues)) types.push('owner');
+  return types;
+}
+
+/** 归一化 field-context header → 自身行 + owner 行（不放行/不猜测未投影值）。 */
+function buildContextHeaderFieldRows(context, definitionsByType, ownObjectType) {
+  const map =
+    definitionsByType && typeof definitionsByType === 'object' && !Array.isArray(definitionsByType)
+      ? definitionsByType
+      : {};
+  const header = context && context.header && typeof context.header === 'object' ? context.header : {};
+  return {
+    headerFieldRows: buildCustomFieldRows((map[ownObjectType] || []), header.customFields || {}),
+    headerOwnerFieldRows: buildCustomFieldRows((map.owner || []), header.ownerValues || {}),
+  };
+}
+
+/** 归一化 field-context 指定行实际有值的对象类型（own/product/batch + 所属单 owner）；无该行返回 []。 */
+function fieldContextLineTypes(context, lineId, ownObjectType) {
+  if (!context || !context.linesById || typeof context.linesById.get !== 'function') return [];
+  if (!lineId || !context.linesById.has(lineId)) return [];
+  const line = context.linesById.get(lineId) || {};
+  const types = [];
+  if (hasAnyCustomFieldValue(line.customFields)) types.push(ownObjectType);
+  if (hasAnyCustomFieldValue(line.productValues)) types.push('product');
+  if (hasAnyCustomFieldValue(line.batchValues)) types.push('batch');
+  if (context.header && hasAnyCustomFieldValue(context.header.ownerValues)) types.push('owner');
+  return types;
+}
+
+/**
+ * 归一化 field-context 指定行 → 当前行 own / product（按 line.productOrder 裁剪）/ batch / owner（所属单 header）；
+ * context 或该 lineId 缺失返回 null；不读取非当前行/其他单值，不把 header own 当行字段。
+ */
+function buildContextLineFieldRows(context, lineId, definitionsByType, ownObjectType) {
+  if (!context || !context.linesById || typeof context.linesById.get !== 'function') return null;
+  if (!lineId || !context.linesById.has(lineId)) return null;
+  const map =
+    definitionsByType && typeof definitionsByType === 'object' && !Array.isArray(definitionsByType)
+      ? definitionsByType
+      : {};
+  const line = context.linesById.get(lineId) || {};
+  const header = context.header && typeof context.header === 'object' ? context.header : {};
+  return {
+    fieldRows: buildCustomFieldRows((map[ownObjectType] || []), line.customFields || {}),
+    productFieldRows: buildObjectFieldRows(map, 'product', line.productValues || {}, line.productOrder),
+    batchFieldRows: buildCustomFieldRows((map.batch || []), line.batchValues || {}),
+    ownerFieldRows: buildCustomFieldRows((map.owner || []), header.ownerValues || {}),
+  };
+}
+
 module.exports = {
   isBlankCustomFieldValue,
   hasAnyCustomFieldValue,
@@ -176,4 +232,8 @@ module.exports = {
   rawFieldKeysFromViewFields,
   buildOrderedFieldRows,
   buildObjectFieldRows,
+  fieldContextHeaderTypes,
+  buildContextHeaderFieldRows,
+  fieldContextLineTypes,
+  buildContextLineFieldRows,
 };

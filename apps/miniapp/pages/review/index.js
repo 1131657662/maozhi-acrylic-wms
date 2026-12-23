@@ -6,7 +6,15 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { presentReview } = require('../../utils/present');
 const { buildReviewView, errorDisplayText, ERROR_FALLBACK } = require('../../utils/review-view');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
-const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
+  buildCustomFieldRows,
+  buildContextHeaderFieldRows,
+  buildContextLineFieldRows,
+  fieldContextHeaderTypes,
+  fieldContextLineTypes,
+  hasAnyCustomFieldValue,
+} = require('../../utils/custom-display');
+const { loadDocumentFieldContext } = require('../../utils/field-context');
 const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
@@ -23,6 +31,16 @@ const {
   sourceNavigationQuery,
 } = require('../../utils/work-context');
 const contextSync = require('../../utils/context-sync');
+
+function emptyFieldRowsState() {
+  return {
+    header: [],
+    headerOwner: [],
+    byLineId: {},
+    productByLineId: {},
+    batchByLineId: {},
+  };
+}
 
 Page({
   data: {
@@ -66,7 +84,7 @@ Page({
     this._filter = 'all';
     this._eventsExpanded = false;
     this._shownList = null;
-    this._fieldRowsState = { header: [], byLineId: {} };
+    this._fieldRowsState = emptyFieldRowsState();
     this._rawHeaderFields = {};
     this._rawLineFields = new Map();
     const orderId = options && options.orderId ? decodeURIComponent(options.orderId) : '';
@@ -136,7 +154,10 @@ Page({
       selectedLineId: this.data.lineId || '',
       eventsExpanded: Boolean(this._eventsExpanded),
       headerFieldRows: (this._fieldRowsState && this._fieldRowsState.header) || [],
+      headerOwnerFieldRows: (this._fieldRowsState && this._fieldRowsState.headerOwner) || [],
       lineFieldRowsById: (this._fieldRowsState && this._fieldRowsState.byLineId) || {},
+      lineProductFieldRowsById: (this._fieldRowsState && this._fieldRowsState.productByLineId) || {},
+      lineBatchFieldRowsById: (this._fieldRowsState && this._fieldRowsState.batchByLineId) || {},
     });
     this.setData({
       rv,
@@ -160,6 +181,7 @@ Page({
     if (!types.length) return;
     loadActiveDefinitions(types).then((defs) => {
       if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      if (this._fieldContextTicket === ticket) return;
       const header = buildCustomFieldRows(defs.outbound_header || [], headerFields);
       const byLineId = {};
       let hasLineRows = false;
@@ -169,8 +191,62 @@ Page({
         if (rows.length) hasLineRows = true;
       });
       if (!header.length && !hasLineRows) return;
-      this._fieldRowsState = { header, byLineId };
+      this._fieldRowsState = Object.assign(emptyFieldRowsState(), { header, byLineId });
       this.refreshReviewView();
+    });
+  },
+
+  loadFieldContext(ticket) {
+    const expectedOrderId = this.data.orderId || '';
+    loadDocumentFieldContext('outbound', expectedOrderId).then((context) => {
+      if (!context || !this.gate || !this.gate.isCurrent(ticket)) return;
+      if (this.data.orderId !== expectedOrderId) return;
+      const types = fieldContextHeaderTypes(context, 'outbound_header');
+      context.linesById.forEach((line, lineId) => {
+        fieldContextLineTypes(context, lineId, 'outbound_line').forEach((type) => types.push(type));
+      });
+      const uniqueTypes = Array.from(new Set(types));
+      if (!uniqueTypes.length) return;
+      loadActiveDefinitions(uniqueTypes).then((defs) => {
+        if (!this.gate || !this.gate.isCurrent(ticket)) return;
+        if (this.data.orderId !== expectedOrderId) return;
+        const headerRows = buildContextHeaderFieldRows(context, defs, 'outbound_header');
+        const byLineId = {};
+        const productByLineId = {};
+        const batchByLineId = {};
+        let hasLineRows = false;
+        context.linesById.forEach((line, lineId) => {
+          const rows = buildContextLineFieldRows(context, lineId, defs, 'outbound_line');
+          if (!rows) return;
+          byLineId[lineId] = rows.fieldRows;
+          if (rows.fieldRows.length) hasLineRows = true;
+          if (rows.productFieldRows.length) {
+            productByLineId[lineId] = rows.productFieldRows;
+            hasLineRows = true;
+          }
+          if (rows.batchFieldRows.length) {
+            batchByLineId[lineId] = rows.batchFieldRows;
+            hasLineRows = true;
+          }
+        });
+        if (
+          !headerRows.headerFieldRows.length &&
+          !headerRows.headerOwnerFieldRows.length &&
+          !hasLineRows
+        ) {
+          this._fieldContextTicket = ticket;
+          return;
+        }
+        this._fieldContextTicket = ticket;
+        this._fieldRowsState = {
+          header: headerRows.headerFieldRows,
+          headerOwner: headerRows.headerOwnerFieldRows,
+          byLineId,
+          productByLineId,
+          batchByLineId,
+        };
+        this.refreshReviewView();
+      });
     });
   },
 
@@ -258,7 +334,8 @@ Page({
             : {},
         );
       });
-      this._fieldRowsState = { header: [], byLineId: {} };
+      this._fieldRowsState = emptyFieldRowsState();
+      this._fieldContextTicket = null;
       let workingList = workList;
       let contextChanged = '';
       let latestSite = null;
@@ -314,6 +391,7 @@ Page({
       );
       this.refreshReviewView();
       this.loadFieldRows(ticket, this._rawHeaderFields, this._rawLineFields);
+      this.loadFieldContext(ticket);
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
         this.applyPatch(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));

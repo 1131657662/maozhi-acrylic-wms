@@ -79,9 +79,9 @@ const UNCHANGED_TEXT_FILES = {
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选商品/批次/货主字段块；PA-01 按钮原文/属性不在改动范围。
-  'pages/bucket/index.wxml': 'f040e145c9f64f80157f59571df57ed4bbc999b81f0332f8ca9647f2ea52fab7',
-  'pages/line-record/index.wxml': '58a710ee43219d174c75cc0479c99a604dcf9896f088b851a1aab25b69188c95',
+  // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选/行上下文商品、批次、货主字段块；PA-01 按钮原文/属性不在改动范围。
+  'pages/bucket/index.wxml': '24a7f9f8cb96097da94362a5b948f51715901d1bd4fd26ee2383a015e2535f4d',
+  'pages/line-record/index.wxml': '0dcf7cb51c4adc76e7096889def21b27e82ff42fe924958aec3549ab0ceee935',
   'config.js': 'bc121046fc590b42573dba812310ca329dfea3a4a1a644760dbc3bde008b0f5e',
   'project.config.json': 'e264aada38836920349be356f741995354daa05a0fadb158285f5ddac6abf2a0',
 };
