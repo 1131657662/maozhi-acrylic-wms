@@ -6,6 +6,8 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { getToken } = require('../../utils/session');
 const { presentOrderSummary } = require('../../utils/present');
 const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
 const {
   buildFilterDisplay,
   buildVehicleGroups,
@@ -119,6 +121,8 @@ Page({
     this._ownerLoaded = 0;
     this._ownerHasMore = false;
     this._searchTimer = null;
+    this._headerFieldsById = new Map();
+    this._outboundHeaderDefs = null;
   },
 
   onShow() {
@@ -492,6 +496,18 @@ Page({
       if (!result || !Array.isArray(result.items) || typeof result.total !== 'number') {
         throw createAppError('INVALID_RESPONSE', '发货计划响应异常，请重试');
       }
+      const rawHeaderEntries = result.items.map((order) => [
+        order.id,
+        order.customFields &&
+        typeof order.customFields === 'object' &&
+        !Array.isArray(order.customFields)
+          ? order.customFields
+          : {},
+      ]);
+      if (reset || !this._headerFieldsById) this._headerFieldsById = new Map();
+      rawHeaderEntries.forEach(([orderId, fields]) => {
+        if (orderId) this._headerFieldsById.set(orderId, fields);
+      });
       const workListEntries = await Promise.all(
         result.items.map(async (order) => {
           try {
@@ -504,9 +520,15 @@ Page({
       );
       if (!this.gate.isCurrent(ticket)) return;
       const workListMap = new Map(workListEntries.map((entry) => [entry.id, entry.workList]));
-      const incoming = result.items.map((order) =>
-        presentOrderSummary(order, workListMap.get(order.id) || null),
-      );
+      const headerDefs = Array.isArray(this._outboundHeaderDefs) ? this._outboundHeaderDefs : null;
+      const incoming = result.items.map((order) => {
+        const summary = presentOrderSummary(order, workListMap.get(order.id) || null);
+        if (headerDefs) {
+          const rows = buildCustomFieldRows(headerDefs, this._headerFieldsById.get(order.id) || {});
+          if (rows.length) summary.customFieldRows = rows;
+        }
+        return summary;
+      });
       const expandedIds = new Set(
         (this.data.cards || []).filter((card) => card.expanded).map((card) => card.id),
       );
@@ -548,6 +570,13 @@ Page({
         loadingMore: false,
         error: '',
       });
+      if (rawHeaderEntries.some(([, fields]) => hasAnyCustomFieldValue(fields))) {
+        loadActiveDefinitions(['outbound_header']).then((defs) => {
+          if (!this.gate || !this.gate.isCurrent(ticket)) return;
+          this._outboundHeaderDefs = defs.outbound_header || [];
+          this.applyHeaderFieldRows();
+        });
+      }
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
@@ -568,6 +597,29 @@ Page({
     );
     // 同步重建显示投影，保证 WXML 中分组内订单的 expanded 与 cards 一致。
     this.setData({ cards, vehicleGroups: buildVehicleGroups(cards) });
+  },
+
+  applyHeaderFieldRows() {
+    const defs = Array.isArray(this._outboundHeaderDefs) ? this._outboundHeaderDefs : [];
+    const fieldsById = this._headerFieldsById || new Map();
+    const expandedById = new Map(
+      (this.data.cards || []).map((card) => [card.id, Boolean(card.expanded)]),
+    );
+    const orders = (this.data.orders || []).map((order) => {
+      const rows = buildCustomFieldRows(defs, fieldsById.get(order.id) || {});
+      return rows.length ? Object.assign({}, order, { customFieldRows: rows }) : order;
+    });
+    const cards = orders.map((order) =>
+      Object.assign({}, order, { expanded: Boolean(expandedById.get(order.id)) }),
+    );
+    if (
+      !cards.some(
+        (card) => Array.isArray(card.customFieldRows) && card.customFieldRows.length > 0,
+      )
+    ) {
+      return;
+    }
+    this.setData({ orders, cards, vehicleGroups: buildVehicleGroups(cards) });
   },
 
   openOrder(event) {

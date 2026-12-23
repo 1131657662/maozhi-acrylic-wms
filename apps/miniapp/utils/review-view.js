@@ -298,6 +298,21 @@ function buildReviewView(view, raw, state) {
     if (item && item.id) rawById.set(item.id, item);
   });
   const rawLines = Array.isArray(rawWorkList.lines) ? rawWorkList.lines : [];
+  const headerFieldRows = Array.isArray(options.headerFieldRows)
+    ? options.headerFieldRows.slice()
+    : [];
+  const lineFieldRowsById =
+    options.lineFieldRowsById && typeof options.lineFieldRowsById === 'object'
+      ? options.lineFieldRowsById
+      : {};
+  function fieldRowsForLine(lineId) {
+    if (!lineId) return [];
+    const rows =
+      typeof lineFieldRowsById.get === 'function'
+        ? lineFieldRowsById.get(lineId)
+        : lineFieldRowsById[lineId];
+    return Array.isArray(rows) ? rows.slice() : [];
+  }
   const groups = [];
   const byKey = new Map();
   const byLineId = new Map();
@@ -415,6 +430,7 @@ function buildReviewView(view, raw, state) {
       lineChip: group.lineChip,
       productLabel: group.productLabel,
       goodsCodeText: group.goodsCodeText,
+      fieldRows: fieldRowsForLine(group.lineId),
       planText: group.planText,
       registeredText: `已记 ${Math.round(totals.pieces)} ${unit} / ${formatTonnesText(totals.weightGrams)}`,
       lineMetaText: group.lineMetaText,
@@ -506,6 +522,7 @@ function buildReviewView(view, raw, state) {
     totalLineCount: prepared.length,
     visibleLineCount: visible.length,
     lines: visible,
+    headerFieldRows,
     events,
     eventsCount: events.length,
     eventsExpanded: Boolean(options.eventsExpanded) && events.length > 0,

@@ -4,6 +4,13 @@ const { createAppError, errorText, isCancelled, isOutcomeUnknown } = require('..
 const { eventValue } = require('../../utils/events');
 const { formatKg, formatTonnesText, formatDateTime } = require('../../utils/format');
 const { entryMethodLabel, orderStatusLabel, orderStatusTone } = require('../../utils/labels');
+const {
+  loadActiveDefinitions,
+  beginFieldLoad,
+  isFieldLoadCurrent,
+  invalidateFieldLoads,
+} = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
 const workClient = require('../../utils/work-client');
 const { getPendingAction } = require('../../utils/pending-action');
 const { describeRecoveryResult } = require('../../utils/pending-messages');
@@ -135,6 +142,10 @@ Page({
       this._refreshOnShow = false;
       this.load(true);
     }
+  },
+
+  onUnload() {
+    invalidateFieldLoads(this);
   },
 
   retry() {
@@ -298,6 +309,13 @@ Page({
       }
       this._order = order;
       this._options = options;
+      this._lineRawFields =
+        orderLine.customFields &&
+        typeof orderLine.customFields === 'object' &&
+        !Array.isArray(orderLine.customFields)
+          ? orderLine.customFields
+          : {};
+      this._lineFieldRows = [];
       let workList = initialList;
       let binding = null;
       let contextChanged = '';
@@ -393,9 +411,10 @@ Page({
       }
       const resetSelection = this.data.replaceMode && !silent;
       const replaceSource = this.buildReplaceSource(shownList, header);
+      invalidateFieldLoads(this);
       this.setData(
         Object.assign({
-          context: header,
+          context: Object.assign({}, header, { fieldRows: this._lineFieldRows || [] }),
           progress,
           replaceSource,
           emptyText,
@@ -408,6 +427,7 @@ Page({
             : {}),
         }),
       );
+      this.loadLineFieldRows();
       this.refreshGroups();
       if (!this.data.replaceMode) this.loadSameVehicle(header.vehicleNo);
       else this.setData({ hasOtherSameVehicle: false, switchCandidates: [] });
@@ -446,12 +466,27 @@ Page({
     this._bucketLine = bucketLine;
     this._allGroups = bucketView.groupBuckets(bucketLine);
     this.initExpanded();
+    invalidateFieldLoads(this);
     this.setData({
-      context: header,
+      context: Object.assign({}, header, { fieldRows: this._lineFieldRows || [] }),
       progress,
       replaceSource: this.buildReplaceSource(shownList, header),
     });
+    this.loadLineFieldRows();
     this.refreshGroups();
+  },
+
+  loadLineFieldRows() {
+    const raw = this._lineRawFields || {};
+    if (!hasAnyCustomFieldValue(raw)) return;
+    const token = beginFieldLoad(this);
+    loadActiveDefinitions(['outbound_line']).then((defs) => {
+      if (!isFieldLoadCurrent(this, token)) return;
+      const rows = buildCustomFieldRows((defs && defs.outbound_line) || [], raw);
+      this._lineFieldRows = rows;
+      if (!rows.length || !this.data.context) return;
+      this.setData({ context: Object.assign({}, this.data.context, { fieldRows: rows }) });
+    });
   },
 
   refreshOptions() {

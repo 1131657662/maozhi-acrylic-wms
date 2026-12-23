@@ -5,6 +5,8 @@ const { eventValue } = require('../../utils/events');
 const { createRequestGate } = require('../../utils/request-sequence');
 const { presentReview } = require('../../utils/present');
 const { buildReviewView, errorDisplayText, ERROR_FALLBACK } = require('../../utils/review-view');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
 const workClient = require('../../utils/work-client');
 const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry');
 const { getPendingAction } = require('../../utils/pending-action');
@@ -64,6 +66,9 @@ Page({
     this._filter = 'all';
     this._eventsExpanded = false;
     this._shownList = null;
+    this._fieldRowsState = { header: [], byLineId: {} };
+    this._rawHeaderFields = {};
+    this._rawLineFields = new Map();
     const orderId = options && options.orderId ? decodeURIComponent(options.orderId) : '';
     const sessionId = options && options.sessionId ? decodeURIComponent(options.sessionId) : '';
     const lineId = options && options.lineId ? decodeURIComponent(options.lineId) : '';
@@ -130,11 +135,42 @@ Page({
       expanded: this._expandedOverrides || {},
       selectedLineId: this.data.lineId || '',
       eventsExpanded: Boolean(this._eventsExpanded),
+      headerFieldRows: (this._fieldRowsState && this._fieldRowsState.header) || [],
+      lineFieldRowsById: (this._fieldRowsState && this._fieldRowsState.byLineId) || {},
     });
     this.setData({
       rv,
       filter: (rv && rv.filter) || 'all',
       eventsExpanded: Boolean(rv && rv.eventsExpanded),
+    });
+  },
+
+  loadFieldRows(ticket, rawHeader, rawLineFields) {
+    const headerFields =
+      rawHeader && typeof rawHeader === 'object' && !Array.isArray(rawHeader) ? rawHeader : {};
+    const lineFields = rawLineFields instanceof Map ? rawLineFields : new Map();
+    const needHeader = hasAnyCustomFieldValue(headerFields);
+    let needLine = false;
+    lineFields.forEach((values) => {
+      if (hasAnyCustomFieldValue(values)) needLine = true;
+    });
+    const types = [];
+    if (needHeader) types.push('outbound_header');
+    if (needLine) types.push('outbound_line');
+    if (!types.length) return;
+    loadActiveDefinitions(types).then((defs) => {
+      if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      const header = buildCustomFieldRows(defs.outbound_header || [], headerFields);
+      const byLineId = {};
+      let hasLineRows = false;
+      lineFields.forEach((values, lineId) => {
+        const rows = buildCustomFieldRows(defs.outbound_line || [], values);
+        byLineId[lineId] = rows;
+        if (rows.length) hasLineRows = true;
+      });
+      if (!header.length && !hasLineRows) return;
+      this._fieldRowsState = { header, byLineId };
+      this.refreshReviewView();
     });
   },
 
@@ -208,6 +244,21 @@ Page({
         throw createAppError('INVALID_RESPONSE', '本趟记录响应格式异常，请重试');
       }
       this._order = order;
+      this._rawHeaderFields =
+        order && order.customFields && typeof order.customFields === 'object' && !Array.isArray(order.customFields)
+          ? order.customFields
+          : {};
+      this._rawLineFields = new Map();
+      ((order && Array.isArray(order.lines) ? order.lines : [])).forEach((line) => {
+        if (!line || !line.id) return;
+        this._rawLineFields.set(
+          line.id,
+          line.customFields && typeof line.customFields === 'object' && !Array.isArray(line.customFields)
+            ? line.customFields
+            : {},
+        );
+      });
+      this._fieldRowsState = { header: [], byLineId: {} };
       let workingList = workList;
       let contextChanged = '';
       let latestSite = null;
@@ -262,6 +313,7 @@ Page({
         ),
       );
       this.refreshReviewView();
+      this.loadFieldRows(ticket, this._rawHeaderFields, this._rawLineFields);
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
         this.applyPatch(Object.assign({ recoveryResult: message, busyItemId: '' }, pendingView()));

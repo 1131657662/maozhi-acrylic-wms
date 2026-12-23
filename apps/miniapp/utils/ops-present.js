@@ -106,6 +106,7 @@ function presentOpsHeader(order, lineId, workList, site) {
     ownerName: site.ownerName,
     warehouseName: site.warehouseName,
     tripLabel: site.tripLabel,
+    fieldRows: [],
   };
 }
 

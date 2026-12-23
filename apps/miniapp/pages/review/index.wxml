@@ -83,6 +83,12 @@
         <text wx:else class="caption">尚未开始本趟记录</text>
         <text wx:if="{{view.originalLineLabel}}" class="rv-current-tag">当前原行：{{view.originalLineLabel}}</text>
       </view>
+      <view wx:if="{{rv.headerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{rv.headerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
     </view>
 
     <view class="card rv-summary">
@@ -195,6 +201,12 @@
       </view>
 
       <block wx:if="{{item.expanded}}">
+        <view wx:if="{{item.fieldRows.length}}" class="cf-block">
+          <text class="cf-title">自定义字段</text>
+          <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
         <view class="rv-items">
           <view wx:if="{{!item.validItems.length && !item.pendingItems.length && !item.historyItems.length}}" class="rv-empty-line">本行暂无登记记录</view>
 

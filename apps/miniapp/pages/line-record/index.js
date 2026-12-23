@@ -13,6 +13,13 @@ const { getSessionMeta } = require('../../utils/session');
 const bucketView = require('../../utils/bucket-view');
 const { presentLineRecordView, isEffectiveItem } = require('../../utils/ops-present');
 const {
+  loadActiveDefinitions,
+  beginFieldLoad,
+  isFieldLoadCurrent,
+  invalidateFieldLoads,
+} = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
   overlayFrozenSession,
   activeTripFromWorkList,
   frozenMatchesActiveTrip,
@@ -208,6 +215,10 @@ Page({
     else if (!this.data.context && !this.data.loading) this.load();
   },
 
+  onUnload() {
+    invalidateFieldLoads(this);
+  },
+
   retry() {
     this.load();
   },
@@ -230,8 +241,9 @@ Page({
   applyListView(view) {
     this._view = view;
     if (!view) return;
+    invalidateFieldLoads(this);
     this.setData({
-      context: view.header,
+      context: Object.assign({}, view.header, { fieldRows: this._lineFieldRows || [] }),
       progress: view.progress,
       validItems: view.validItems,
       validCount: view.validCount || 0,
@@ -239,6 +251,20 @@ Page({
       pendingItems: view.pendingItems,
       historyItems: view.historyItems,
       hasCurrentSession: view.hasCurrentSession !== false,
+    });
+    this.loadLineFieldRows();
+  },
+
+  loadLineFieldRows() {
+    const raw = this._lineRawFields || {};
+    if (!hasAnyCustomFieldValue(raw)) return;
+    const token = beginFieldLoad(this);
+    loadActiveDefinitions(['outbound_line']).then((defs) => {
+      if (!isFieldLoadCurrent(this, token)) return;
+      const rows = buildCustomFieldRows((defs && defs.outbound_line) || [], raw);
+      this._lineFieldRows = rows;
+      if (!rows.length || !this.data.context) return;
+      this.setData({ context: Object.assign({}, this.data.context, { fieldRows: rows }) });
     });
   },
 
@@ -262,6 +288,16 @@ Page({
         api.getWorkList(this.data.orderId, undefined, { taskKey: 'line-record-work-list' }),
       ]);
       this._order = order;
+      const orderLines = order && Array.isArray(order.lines) ? order.lines : [];
+      const currentLine = orderLines.find((line) => line && line.id === this.data.lineId);
+      this._lineRawFields =
+        currentLine &&
+        currentLine.customFields &&
+        typeof currentLine.customFields === 'object' &&
+        !Array.isArray(currentLine.customFields)
+          ? currentLine.customFields
+          : {};
+      this._lineFieldRows = [];
       let workList = latestList;
       let binding = null;
       let contextChanged = '';

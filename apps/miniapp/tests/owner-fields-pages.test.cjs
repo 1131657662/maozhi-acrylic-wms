@@ -1,7 +1,8 @@
-const { test } = require('node:test');
+const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { installWx } = require('./helpers.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -11,6 +12,10 @@ const docsView = require('../utils/docs-view');
 const opsPresent = require('../utils/ops-present');
 const reviewView = require('../utils/review-view');
 const stockView = require('../utils/stock-view');
+const api = require('../utils/api');
+const customDefinitions = require('../utils/custom-definitions');
+const contextSync = require('../utils/context-sync');
+const { STORAGE_KEYS } = require('../utils/constants');
 
 const UUID = '123e4567-e89b-42d3-a456-426614174000';
 const SETTLE = { customerName: '甲纺织厂', vehicleNo: '浙B·31268', ownerName: '来货方甲', warehouseName: '龙山库', tripLabel: '第 1 趟' };
@@ -528,4 +533,923 @@ test('1A WXSS：新增规则仅 token，outbound-detail/inbound-detail 作用域
   assert.match(inRule[1], /overflow-wrap:\s*anywhere/);
   const before = inboundDetail.slice(0, markerAt);
   assert.equal(before.includes('goods-code'), false, 'inbound 旧段不得含 goods-code');
+});
+
+// ===========================================================================
+// Phase 1B：动态自定义字段页面行为（只读加载/格式化/降级/生命周期）
+// ===========================================================================
+
+const apiOriginals = new Map();
+let contextSyncOriginal = null;
+let definitionRequests = [];
+let definitionResponder = null;
+let defSeq = 0;
+
+afterEach(() => {
+  apiOriginals.forEach((fn, key) => {
+    api[key] = fn;
+  });
+  apiOriginals.clear();
+  if (contextSyncOriginal) {
+    contextSync.bindContextFromList = contextSyncOriginal;
+    contextSyncOriginal = null;
+  }
+  definitionResponder = null;
+  definitionRequests = [];
+  customDefinitions.resetCustomFieldDefinitionCache();
+  delete global.wx;
+  delete global.Page;
+});
+
+function stubApi(overrides) {
+  Object.keys(overrides).forEach((key) => {
+    if (!apiOriginals.has(key)) apiOriginals.set(key, api[key]);
+    api[key] = overrides[key];
+  });
+}
+
+function stubDefinitions(responder) {
+  definitionResponder = responder;
+  stubApi({
+    listCustomFieldDefinitions(params) {
+      definitionRequests.push({
+        objectType: params.objectType,
+        status: params.status,
+        page: params.page,
+        pageSize: params.pageSize,
+      });
+      return definitionResponder(params);
+    },
+  });
+}
+
+function stubBindContext() {
+  if (!contextSyncOriginal) contextSyncOriginal = contextSync.bindContextFromList;
+  contextSync.bindContextFromList = async (orderId, initialList) => ({
+    list: initialList,
+    frozen: null,
+    noActiveTrip: false,
+    contextMissing: false,
+  });
+}
+
+function installPageWx() {
+  const env = installWx({
+    storage: {
+      [STORAGE_KEYS.token]: 'tok',
+      [STORAGE_KEYS.sessionMeta]: { username: 'operator1', role: 'operator' },
+    },
+    envVersion: 'develop',
+  });
+  for (const name of ['stopPullDownRefresh', 'pageScrollTo', 'navigateTo', 'redirectTo', 'navigateBack', 'switchTab']) {
+    env.wx[name] = (opts) => env.calls.push({ kind: name, opts });
+  }
+  return env;
+}
+
+function loadPage(rel) {
+  let captured = null;
+  const previousPage = global.Page;
+  global.Page = (config) => {
+    captured = config;
+  };
+  const full = path.join(ROOT, rel + '.js');
+  delete require.cache[require.resolve(full)];
+  try {
+    require(full);
+  } finally {
+    global.Page = previousPage;
+  }
+  assert.ok(captured, `${rel} 未调用 Page()`);
+  const page = Object.assign({}, captured);
+  page.data = JSON.parse(JSON.stringify(captured.data || {}));
+  page.setData = function setData(patch, callback) {
+    Object.assign(this.data, patch || {});
+    if (typeof callback === 'function') callback();
+  };
+  return page;
+}
+
+async function flushAsync(rounds = 60) {
+  for (let i = 0; i < rounds; i += 1) await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+function fieldDef(objectType, fieldKey, label, extra) {
+  defSeq += 1;
+  return Object.assign(
+    {
+      id: `00000000-0000-4000-8000-${String(defSeq).padStart(12, '0')}`,
+      objectType,
+      fieldKey,
+      label,
+      dataType: 'text',
+      unit: null,
+      decimalPlaces: null,
+      required: true,
+      searchable: true,
+      exportable: true,
+      options: [],
+      sortOrder: defSeq,
+      active: true,
+      description: '定义描述敏感元数据',
+      updatedAt: '2026-12-22T00:00:00.000Z',
+    },
+    extra || {},
+  );
+}
+
+function defsResponder(byType) {
+  return (params) => {
+    // R1 按 status=active 过滤，total 为启用定义数；测试替身同样只返回 active 且 objectType 匹配的项。
+    const items = ((byType && byType[params.objectType]) || []).filter(
+      (item) => item && item.active === true && item.objectType === params.objectType,
+    );
+    return Promise.resolve({
+      items: items.map((item) => Object.assign({}, item)),
+      total: items.length,
+      page: params.page || 1,
+      pageSize: params.pageSize || 200,
+    });
+  };
+}
+
+function deferredDefinitions() {
+  let resolvePending;
+  let rejectPending;
+  const promise = new Promise((resolve, reject) => {
+    resolvePending = resolve;
+    rejectPending = reject;
+  });
+  return { promise, resolve: resolvePending, reject: rejectPending };
+}
+
+const OPS_FIELDS = {
+  color: '本白',
+  qty: '12.5',
+  flag: false,
+  zero: 0,
+  hidden_key: '不应显示',
+  uuid_field: UUID,
+};
+
+function opsLine(overrides) {
+  return Object.assign(
+    {
+      id: 'line-1',
+      lineNo: 1,
+      productCode: '002',
+      productName: '腈纶短纤',
+      productModel: '3D',
+      contractNo: 'ZX-01',
+      measureMode: 'piece_weight',
+      batchId: null,
+      batchNo: null,
+      grade: null,
+      plannedPackages: 4,
+      plannedWeightGrams: 1000000,
+      actualPackages: 0,
+      actualWeightGrams: 0,
+      customFields: Object.assign({}, OPS_FIELDS),
+    },
+    overrides || {},
+  );
+}
+
+function opsOrder(overrides) {
+  const line = (overrides && overrides.lines && overrides.lines[0]) || opsLine();
+  return Object.assign(
+    {
+      id: 'order-1',
+      orderNo: 'OUT-001',
+      status: 'open',
+      customerName: '收货方甲',
+      customerCode: 'C001',
+      vehicleNo: '浙B·31268',
+      ownerCode: 'S0001',
+      ownerName: '来货方甲',
+      warehouseCode: 'WH1',
+      warehouseName: '龙山库',
+      plannedPackages: 4,
+      plannedWeightGrams: 1000000,
+      lines: [line],
+    },
+    overrides || {},
+  );
+}
+
+function opsWorkList(order) {
+  return {
+    order: { id: order.id, orderNo: order.orderNo, status: order.status, vehicleNo: order.vehicleNo },
+    lines: order.lines,
+    context: {
+      activeTrip: { id: 'trip-1', tripNo: 1, vehicleNo: '浙B·31268', status: 'loading' },
+      latestSession: {
+        id: 'sess-1',
+        attemptNo: 1,
+        status: 'open',
+        tripId: 'trip-1',
+        tripNo: 1,
+        tripVehicleNo: '浙B·31268',
+      },
+    },
+    session: {
+      id: 'sess-1',
+      attemptNo: 1,
+      status: 'open',
+      tripId: 'trip-1',
+      tripNo: 1,
+      tripVehicleNo: '浙B·31268',
+      createdAt: '2026-12-22T00:00:00.000Z',
+      updatedAt: '2026-12-22T00:00:00.000Z',
+    },
+    items: [],
+    events: [],
+    summary: {
+      itemCount: 0,
+      packages: 0,
+      weightGrams: 0,
+      pendingReview: { itemCount: 0, packages: 0, weightGrams: 0 },
+    },
+    confirmed: { matched: false, packages: null, weightGrams: null, lines: [] },
+  };
+}
+
+function opsDefs() {
+  return {
+    outbound_line: [
+      fieldDef('outbound_line', 'qty', '数量', { dataType: 'number', decimalPlaces: 1, unit: 'kg', sortOrder: 1 }),
+      fieldDef('outbound_line', 'color', '色号', { sortOrder: 2 }),
+      fieldDef('outbound_line', 'zero', '零值', { dataType: 'number', decimalPlaces: 0, sortOrder: 3 }),
+      fieldDef('outbound_line', 'flag', '是否抽检', { dataType: 'boolean', sortOrder: 4 }),
+      fieldDef('outbound_line', 'uuid_field', '文本UUID', { sortOrder: 5 }),
+      fieldDef('outbound_line', 'hidden_key', '停用字段', { active: false, sortOrder: 0 }),
+    ],
+  };
+}
+
+const EXPECTED_OPS_ROWS = [
+  { key: 'qty', label: '数量', valueText: '12.5 kg' },
+  { key: 'color', label: '色号', valueText: '本白' },
+  { key: 'zero', label: '零值', valueText: '0' },
+  { key: 'flag', label: '是否抽检', valueText: '否' },
+];
+
+function assertNoDefinitionMetadata(value) {
+  const serialized = JSON.stringify(value);
+  for (const forbidden of [
+    '定义描述敏感元数据',
+    '00000000-0000-4000-8000-',
+    'updatedAt',
+    'searchable',
+    'exportable',
+    'required',
+    'description',
+  ]) {
+    assert.equal(serialized.includes(forbidden), false, `页面数据/返回不得包含定义元数据 ${forbidden}`);
+  }
+}
+
+test('1B detail：表头/行动态字段值驱动加载、canonical 格式化、排序与交互保留', async () => {
+  installPageWx();
+  const l1 = outboundLine({
+    id: 'l1',
+    lineNo: 1,
+    productCode: '002',
+    customFields: { color: '本白', qty: '12.5', flag: false, zero: 0, hidden_key: '不应显示', uuid_field: UUID },
+  });
+  const l2 = outboundLine({ id: 'l2', lineNo: 2, productCode: '003', customFields: {} });
+  const order = Object.assign(outboundOrder([l1, l2]), { customFields: { urgent: true, memo: '加急说明', stale: 'x' } });
+  stubApi({ getOrder: async () => order, getWorkList: async () => null });
+  stubDefinitions(
+    defsResponder({
+      outbound_header: [
+        fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean', sortOrder: 1 }),
+        fieldDef('outbound_header', 'stale', '停用表头', { active: false, sortOrder: 0 }),
+      ],
+      outbound_line: opsDefs().outbound_line,
+    }),
+  );
+  const page = loadPage('pages/detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.deepEqual(
+    definitionRequests.map((req) => req.objectType).sort(),
+    ['outbound_header', 'outbound_line'],
+    '有值才请求对应两类定义',
+  );
+  assert.equal(definitionRequests.every((req) => req.status === 'active' && req.pageSize === 200), true);
+  assert.deepEqual(page.data.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+  assert.deepEqual(page.data.order.headerFieldRows, page.data.headerFieldRows);
+  assert.deepEqual(page.data.lines[0].fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.displayLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.lines[1].fieldRows, []);
+  assert.equal(page.data.lines[0].goodsCodeText, '002', '与 Phase 1A 商品编码并存');
+  page.selectLine({ currentTarget: { dataset: { id: 'l1' } } });
+  assert.equal(page.data.selectedLine.id, 'l1');
+  assert.deepEqual(page.data.selectedLine.fieldRows, EXPECTED_OPS_ROWS);
+  assertNoDefinitionMetadata(page.data);
+  // 既有本地搜索/排序/展开重算后字段行保留。
+  page.lineQueryChanged({ detail: '短纤' });
+  assert.deepEqual(page.data.displayLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  page.selectLine({ currentTarget: { dataset: { id: 'l2' } } });
+  page.selectLine({ currentTarget: { dataset: { id: 'l1' } } });
+  assert.deepEqual(page.data.selectedLine.fieldRows, EXPECTED_OPS_ROWS);
+  page.changeLineSort({ currentTarget: { dataset: { value: 'code' } } });
+  assert.deepEqual(page.data.displayLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  page.toggleOrderMetrics();
+  page.lineQueryChanged({ detail: '不存在' });
+  assert.deepEqual(page.data.displayLines, []);
+  page.resetLineTools();
+  assert.equal(page.data.displayLines.length, 2);
+});
+
+test('1B detail：无值零定义请求；定义失败/空静默降级；卸载后慢响应丢弃不写 data', async () => {
+  installPageWx();
+  const plainOrder = outboundOrder([outboundLine({ id: 'l1', customFields: {} })]);
+  let definitionCalls = 0;
+  stubApi({ getOrder: async () => plainOrder, getWorkList: async () => null });
+  stubDefinitions(() => {
+    definitionCalls += 1;
+    return Promise.resolve({ items: [], total: 0, page: 1, pageSize: 200 });
+  });
+  let page = loadPage('pages/detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.equal(definitionCalls, 0, '记录无 customFields 值 → 零定义请求');
+  assert.equal(page.data.lines[0].goodsCodeText, '002');
+  assert.deepEqual(page.data.headerFieldRows, []);
+
+  restoreApiAndDefinitions();
+  installPageWx();
+  const valuedOrder = Object.assign(outboundOrder([outboundLine({ id: 'l1', customFields: {} })]), {
+    customFields: { urgent: true },
+  });
+  stubApi({ getOrder: async () => valuedOrder, getWorkList: async () => null });
+  stubDefinitions(() => Promise.reject(new Error('403 forbidden')));
+  page = loadPage('pages/detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.equal(definitionRequests.length, 1);
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.order.id, 'order-1');
+  assert.equal(page.data.lines[0].goodsCodeText, '002');
+  assert.deepEqual(page.data.headerFieldRows, []);
+  assert.equal(page.data.lines[0].fieldRows, undefined, '定义失败不新增字段行');
+
+  restoreApiAndDefinitions();
+  installPageWx();
+  const pending = deferredDefinitions();
+  stubApi({ getOrder: async () => valuedOrder, getWorkList: async () => null });
+  stubDefinitions(() => pending.promise);
+  page = loadPage('pages/detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.equal(page.data.headerFieldRows.length, 0);
+  page.onUnload();
+  pending.resolve({
+    items: [fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean' })],
+    total: 1,
+    page: 1,
+    pageSize: 200,
+  });
+  await flushAsync();
+  assert.deepEqual(page.data.headerFieldRows, [], '卸载后的慢响应不得 setData 字段行');
+  assert.equal(page.data.lines[0].fieldRows, undefined);
+});
+
+function restoreApiAndDefinitions() {
+  apiOriginals.forEach((fn, key) => {
+    api[key] = fn;
+  });
+  apiOriginals.clear();
+  definitionResponder = null;
+  definitionRequests = [];
+  customDefinitions.resetCustomFieldDefinitionCache();
+}
+
+test('1B outbound-detail：表头/行字段展示、搜索/折叠/展开保留字段行、失败静默降级', async () => {
+  installPageWx();
+  const l1 = outboundLine({ id: 'l1', lineNo: 1, customFields: { color: '本白', qty: '12.5', flag: false, zero: 0 } });
+  const l2 = outboundLine({ id: 'l2', lineNo: 2, productCode: '003', productName: '腈纶长丝', customFields: {} });
+  const order = Object.assign(outboundOrder([l1, l2]), { customFields: { urgent: true } });
+  stubApi({ getOrder: async () => order, getWorkList: async () => null });
+  stubDefinitions(
+    defsResponder({
+      outbound_header: [fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean' })],
+      outbound_line: opsDefs().outbound_line,
+    }),
+  );
+  const page = loadPage('pages/outbound-detail/index');
+  page.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.deepEqual(definitionRequests.map((r) => r.objectType).sort(), ['outbound_header', 'outbound_line']);
+  assert.deepEqual(page.data.detail.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+  assert.deepEqual(page.data.detail.lines[0].fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.detailLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.detailLines.find((line) => line.id === 'l2').fieldRows, []);
+  assert.equal(page.data.detailLines.find((line) => line.id === 'l1').goodsCodeText, '002');
+  assertNoDefinitionMetadata(page.data);
+  // 既有折叠/展开/搜索重算保留 fieldRows。
+  const key = page.data.detailLines.find((line) => line.id === 'l1').key;
+  page.toggleDetailLine({ currentTarget: { dataset: { key } } });
+  assert.equal(page.data.detailLines.find((line) => line.id === 'l1').expanded, true);
+  assert.deepEqual(page.data.detailLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  page.toggleDetailLine({ currentTarget: { dataset: { key } } });
+  assert.equal(page.data.detailLines.find((line) => line.id === 'l1').expanded, false);
+  assert.deepEqual(page.data.detailLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  page.toggleDetailSearch();
+  page.detailQueryChanged({ detail: '短纤' });
+  assert.equal(page.data.detailVisibleCount, 1);
+  assert.deepEqual(page.data.detailLines[0].fieldRows, EXPECTED_OPS_ROWS);
+  page.clearDetailQuery();
+  page.toggleDetailDates();
+  assert.equal(page.data.detailDatesOpen, true);
+  assert.deepEqual(page.data.detailLines.find((line) => line.id === 'l1').fieldRows, EXPECTED_OPS_ROWS);
+  // 失败降级：基础详情/商品编码不受影响、无技术错误 UI、不新增字段行键。
+  restoreApiAndDefinitions();
+  installPageWx();
+  stubApi({ getOrder: async () => order, getWorkList: async () => null });
+  stubDefinitions(() => Promise.reject(new Error('timeout')));
+  const failed = loadPage('pages/outbound-detail/index');
+  failed.onLoad({ id: 'order-1' });
+  await flushAsync();
+  assert.equal(failed.data.detailError, '');
+  assert.equal(failed.data.detail.id, 'order-1');
+  assert.equal(failed.data.detailLines.find((line) => line.id === 'l1').goodsCodeText, '002');
+  assert.equal(failed.data.detail.headerFieldRows, undefined);
+  assert.equal(failed.data.detailLines[0].fieldRows, undefined);
+});
+
+test('1B inbound-detail：表头/行字段展示、展开与逐包件重状态保留、失败降级', async () => {
+  installPageWx();
+  const il1 = inboundLine({ id: 'il1', lineNo: 1, customFields: { color: '本白', qty: '12.5', flag: false, zero: 0 } });
+  const il2 = inboundLine({ id: 'il2', lineNo: 2, productCode: '011', productModel: 'H815B1.7RE64', customFields: {} });
+  const receipt = Object.assign(inboundReceipt([il1, il2]), { customFields: { urgent: true } });
+  stubApi({ getInbound: async () => receipt });
+  stubDefinitions(
+    defsResponder({
+      inbound_header: [fieldDef('inbound_header', 'urgent', '是否加急', { dataType: 'boolean' })],
+      inbound_line: opsDefs().outbound_line.map((item) => Object.assign({}, item, { objectType: 'inbound_line' })),
+    }),
+  );
+  const page = loadPage('pages/inbound-detail/index');
+  page.onLoad({ id: 'receipt-1' });
+  await flushAsync();
+  assert.deepEqual(definitionRequests.map((r) => r.objectType).sort(), ['inbound_header', 'inbound_line']);
+  assert.deepEqual(page.data.receipt.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+  assert.deepEqual(page.data.receipt.lines[0].fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.visibleLines.find((line) => line.id === 'il1').fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.visibleLines.find((line) => line.id === 'il2').fieldRows, []);
+  assert.equal(page.data.visibleLines.find((line) => line.id === 'il1').goodsCodeText, '003');
+  assertNoDefinitionMetadata(page.data);
+  const lineKey = page.data.visibleLines.find((line) => line.id === 'il1').key;
+  page.toggleLine({ currentTarget: { dataset: { key: lineKey } } });
+  assert.equal(page.data.visibleLines.find((line) => line.id === 'il1').expanded, true);
+  assert.deepEqual(page.data.visibleLines.find((line) => line.id === 'il1').fieldRows, EXPECTED_OPS_ROWS);
+  page.toggleSearch();
+  page.lineQueryChanged({ detail: 'RE38' });
+  assert.equal(page.data.visibleCount, 1);
+  assert.deepEqual(page.data.visibleLines[0].fieldRows, EXPECTED_OPS_ROWS);
+  page.clearLineQuery();
+  // 失败降级
+  restoreApiAndDefinitions();
+  installPageWx();
+  stubApi({ getInbound: async () => receipt });
+  stubDefinitions(() => Promise.reject(new Error('500')));
+  const failed = loadPage('pages/inbound-detail/index');
+  failed.onLoad({ id: 'receipt-1' });
+  await flushAsync();
+  assert.equal(failed.data.error, '');
+  assert.equal(failed.data.receipt.id, 'receipt-1');
+  assert.equal(failed.data.visibleLines[0].goodsCodeText, '003');
+  assert.equal(failed.data.receipt.headerFieldRows, undefined);
+  assert.equal(failed.data.visibleLines[0].fieldRows, undefined);
+});
+
+test('1B review：表头/行字段经 buildReviewView 透传，筛选/展开/事件重算后仍保留', async () => {
+  installPageWx();
+  const order = Object.assign(opsOrder(), { customFields: { urgent: true } });
+  const list = opsWorkList(order);
+  stubApi({ getOrder: async () => order, getWorkList: async () => list });
+  stubBindContext();
+  stubDefinitions(
+    defsResponder({
+      outbound_header: [fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean' })],
+      outbound_line: opsDefs().outbound_line,
+    }),
+  );
+  const page = loadPage('pages/review/index');
+  page.onLoad({ orderId: 'order-1', lineId: 'line-1' });
+  await flushAsync();
+  assert.deepEqual(definitionRequests.map((r) => r.objectType).sort(), ['outbound_header', 'outbound_line']);
+  assert.deepEqual(page.data.rv.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+  const line = page.data.rv.lines.find((item) => item.lineId === 'line-1');
+  assert.ok(line, '应显示原行分组');
+  assert.deepEqual(line.fieldRows, EXPECTED_OPS_ROWS);
+  assertNoDefinitionMetadata(page.data.rv);
+  page.toggleLine({ currentTarget: { dataset: { key: line.key } } });
+  assert.deepEqual(
+    page.data.rv.lines.find((item) => item.lineId === 'line-1').fieldRows,
+    EXPECTED_OPS_ROWS,
+    '展开/收起重算后字段仍在',
+  );
+  page.selectFilter({ currentTarget: { dataset: { key: 'pending' } } });
+  page.selectFilter({ currentTarget: { dataset: { key: 'all' } } });
+  assert.deepEqual(page.data.rv.lines.find((item) => item.lineId === 'line-1').fieldRows, EXPECTED_OPS_ROWS);
+  page.toggleEvents();
+  assert.deepEqual(page.data.rv.lines.find((item) => item.lineId === 'line-1').fieldRows, EXPECTED_OPS_ROWS);
+  assert.deepEqual(page.data.rv.headerFieldRows, [{ key: 'urgent', label: '是否加急', valueText: '是' }]);
+});
+
+const OPS_PAGE_SPECS = [
+  {
+    name: 'line-record',
+    rel: 'pages/line-record/index',
+    rebuild(page) {
+      page.applyListView(page.buildView(page._workList));
+    },
+  },
+  {
+    name: 'scan',
+    rel: 'pages/scan/index',
+    rebuild(page) {
+      page.applyWorkspaceList(page._list);
+    },
+  },
+  {
+    name: 'manual',
+    rel: 'pages/manual/index',
+    rebuild(page) {
+      page.applyWorkspaceList(page._list);
+    },
+  },
+  {
+    name: 'bucket',
+    rel: 'pages/bucket/index',
+    rebuild(page) {
+      page.rebuildFromList(page._list);
+    },
+  },
+];
+
+for (const spec of OPS_PAGE_SPECS) {
+  test(`1B ${spec.name}：仅当前行 outbound_line 字段，context 重算保留，onUnload 后慢响应丢弃`, async () => {
+    installPageWx();
+    const order = opsOrder();
+    const list = opsWorkList(order);
+    const overrides = {
+      getOrder: async () => order,
+      getWorkList: async () => list,
+      listOrders: async () => ({ items: [], total: 0 }),
+    };
+    if (spec.name === 'bucket') {
+      overrides.listBucketOptions = async () => ({
+        lines: [
+          {
+            lineId: 'line-1',
+            productName: '腈纶短纤',
+            measureMode: 'piece_weight',
+            batchNo: null,
+            grade: null,
+            buckets: [
+              { id: 'b-1', batchId: null, batchNo: null, grade: null, pieceWeightGrams: 25000, pieces: 4, weightGrams: 100000 },
+            ],
+          },
+        ],
+      });
+    }
+    stubApi(overrides);
+    stubBindContext();
+    let resolveDefs;
+    stubDefinitions(
+      () =>
+        new Promise((resolve) => {
+          resolveDefs = resolve;
+        }),
+    );
+    const page = loadPage(spec.rel);
+    page.onLoad({ orderId: 'order-1', lineId: 'line-1', from: 'detail' });
+    await flushAsync();
+    assert.ok(page.data.context && page.data.context.goodsCodeText === '002', `${spec.name} 基础上下文先显示`);
+    assert.deepEqual(page.data.context.fieldRows, [], `${spec.name} 定义加载中不渲染字段`);
+    assert.equal(definitionRequests.length, 1);
+    assert.equal(definitionRequests[0].objectType, 'outbound_line', '仅请求当前行动态字段定义');
+    const activeLineDefs = opsDefs().outbound_line.filter((item) => item.active === true);
+    resolveDefs({ items: activeLineDefs, total: activeLineDefs.length, page: 1, pageSize: 200 });
+    await flushAsync();
+    assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS);
+    assert.ok(page.data.context.productName, '既有上下文内容保持');
+    assertNoDefinitionMetadata(page.data.context);
+    assert.equal(definitionRequests.some((req) => req.objectType === 'outbound_header'), false);
+    // 同一页面 context 重算（操作后刷新）保留字段行。
+    definitionResponder = defsResponder(opsDefs());
+    spec.rebuild(page);
+    await flushAsync();
+    assert.deepEqual(page.data.context.fieldRows, EXPECTED_OPS_ROWS, `${spec.name} 重算后字段仍在`);
+
+    // 离页慢响应竞态：新页面实例，定义挂起 → onUnload → 旧响应 resolve 后不得 setData。
+    restoreApiAndDefinitions();
+    installPageWx();
+    stubApi(overrides);
+    stubBindContext();
+    let staleResolve;
+    stubDefinitions(
+      () =>
+        new Promise((resolve) => {
+          staleResolve = resolve;
+        }),
+    );
+    const stalePage = loadPage(spec.rel);
+    assert.equal(typeof stalePage.onUnload, 'function', `${spec.name} 需新增 onUnload 生命周期`);
+    stalePage.onLoad({ orderId: 'order-1', lineId: 'line-1', from: 'detail' });
+    await flushAsync();
+    assert.equal(stalePage.data.context.fieldRows.length, 0);
+    stalePage.onUnload();
+    const staleDefs = opsDefs().outbound_line.filter((item) => item.active === true);
+    staleResolve({ items: staleDefs, total: staleDefs.length, page: 1, pageSize: 200 });
+    await flushAsync();
+    assert.deepEqual(stalePage.data.context.fieldRows, [], `${spec.name} 离页后慢响应不得写入字段行`);
+  });
+}
+
+test('1B outbound 列表：仅表头 outbound_header 常规字段，卡片/分组透传，展开与加载更多保留', async () => {
+  installPageWx();
+  const orderA = {
+    id: 'o1',
+    orderNo: 'OUT-001',
+    status: 'open',
+    customerName: '甲纺织厂',
+    ownerCode: 'S0001',
+    ownerName: '来货方甲',
+    warehouseCode: 'WH1',
+    warehouseName: '龙山库',
+    vehicleNo: '浙B·31268',
+    taskState: 'pending',
+    customFields: { urgent: true, memo: '加急说明', stale: 'x' },
+    lines: [],
+  };
+  const orderB = Object.assign({}, orderA, {
+    id: 'o2',
+    orderNo: 'OUT-002',
+    vehicleNo: '浙C·99999',
+    customerName: '乙纺织厂',
+    customFields: {},
+    lines: [],
+  });
+  const orderC = Object.assign({}, orderA, { id: 'o3', orderNo: 'OUT-003', customerName: '丙纺织厂', vehicleNo: '浙D·11111', customFields: { urgent: false, zero: 0, memo: '第二页说明' }, lines: [] });
+  let listCalls = 0;
+  stubApi({
+    listOrders: async (params) => {
+      if (params && params.pageSize === 50) {
+        return { items: [orderA], total: 1, page: 1, pageSize: 50 };
+      }
+      listCalls += 1;
+      if (params && params.page === 1) {
+        return {
+          items: [orderA, orderB],
+          total: 3,
+          page: 1,
+          pageSize: 10,
+          counts: { all: 3, pending: 3, working: 0, confirmed: 0, other: 0 },
+        };
+      }
+      return { items: [orderC], total: 3, page: 2, pageSize: 10, counts: { all: 3, pending: 3, working: 0, confirmed: 0, other: 0 } };
+    },
+    getWorkList: async () => null,
+  });
+  stubDefinitions(
+    defsResponder({
+      outbound_header: [
+        fieldDef('outbound_header', 'urgent', '是否加急', { dataType: 'boolean', sortOrder: 1 }),
+        fieldDef('outbound_header', 'memo', '加急说明', { sortOrder: 2 }),
+        fieldDef('outbound_header', 'zero', '零值', { dataType: 'number', decimalPlaces: 0, sortOrder: 3 }),
+        fieldDef('outbound_header', 'stale', '停用', { active: false, sortOrder: 0 }),
+      ],
+    }),
+  );
+  const page = loadPage('pages/outbound/index');
+  page.onLoad();
+  page.onShow();
+  await flushAsync();
+  assert.equal(definitionRequests.length >= 1, true);
+  assert.equal(definitionRequests.every((req) => req.objectType === 'outbound_header'), true, '发货列表仅表头字段，不请求行字段');
+  const cardA = page.data.cards.find((card) => card.id === 'o1');
+  assert.deepEqual(cardA.customFieldRows, [
+    { key: 'urgent', label: '是否加急', valueText: '是' },
+    { key: 'memo', label: '加急说明', valueText: '加急说明' },
+  ]);
+  const cardB = page.data.cards.find((card) => card.id === 'o2');
+  assert.equal(cardB.customFieldRows, undefined, '空值订单不新增字段节点/字段数组');
+  const groupOrderA = page.data.vehicleGroups
+    .flatMap((group) => group.receivers.flatMap((receiver) => receiver.orders))
+    .find((order) => order.id === 'o1');
+  assert.deepEqual(groupOrderA.customFieldRows, cardA.customFieldRows);
+  assertNoDefinitionMetadata(page.data);
+  page.toggleQuantities({ currentTarget: { dataset: { id: 'o1' } } });
+  assert.equal(page.data.cards.find((card) => card.id === 'o1').expanded, true);
+  assert.deepEqual(page.data.cards.find((card) => card.id === 'o1').customFieldRows, cardA.customFieldRows);
+  page.loadMore();
+  await flushAsync();
+  assert.equal(listCalls, 2);
+  const cardC = page.data.cards.find((card) => card.id === 'o3');
+  assert.ok(cardC, '第二页卡片应加载');
+  assert.deepEqual(cardC.customFieldRows, [
+    { key: 'urgent', label: '是否加急', valueText: '否' },
+    { key: 'memo', label: '加急说明', valueText: '第二页说明' },
+    { key: 'zero', label: '零值', valueText: '0' },
+  ]);
+  assert.equal(
+    page.data.cards.find((card) => card.id === 'o1').expanded,
+    true,
+    '加载更多保留既有展开状态',
+  );
+  // 全空值：零定义请求且不伪造字段。
+  restoreApiAndDefinitions();
+  installPageWx();
+  let emptyListCalls = 0;
+  stubApi({
+    listOrders: async () => {
+      emptyListCalls += 1;
+      return { items: [orderB], total: 1, page: 1, pageSize: 10, counts: { all: 1, pending: 1, working: 0, confirmed: 0, other: 0 } };
+    },
+    getWorkList: async () => null,
+  });
+  stubDefinitions(() => {
+    throw new Error('不应请求定义');
+  });
+  const emptyPage = loadPage('pages/outbound/index');
+  emptyPage.onLoad();
+  emptyPage.onShow();
+  await flushAsync();
+  assert.equal(emptyListCalls >= 1, true);
+  assert.equal(definitionRequests.length, 0, '无表头字段值时不请求定义');
+  assert.equal(emptyPage.data.cards[0].customFieldRows, undefined);
+});
+
+test('1B WXML/WXSS/JS 静态约束：节点位置/绑定/仅只读；docs/stock/catalog 不请求定义', () => {
+  const expectations = [
+    ['pages/detail/index', ['headerFieldRows', 'item.fieldRows'], 2],
+    ['pages/outbound-detail/index', ['detail.headerFieldRows', 'item.fieldRows'], 2],
+    ['pages/inbound-detail/index', ['receipt.headerFieldRows', 'item.fieldRows'], 2],
+    ['pages/review/index', ['rv.headerFieldRows', 'item.fieldRows'], 2],
+    ['pages/line-record/index', ['context.fieldRows'], 1],
+    ['pages/scan/index', ['context.fieldRows'], 1],
+    ['pages/manual/index', ['context.fieldRows'], 1],
+    ['pages/bucket/index', ['context.fieldRows'], 1],
+  ];
+  for (const [base, bindings, blockCount] of expectations) {
+    const wxml = read(base + '.wxml');
+    const js = read(base + '.js');
+    assert.equal((wxml.match(/class="cf-block"/g) || []).length, blockCount, `${base} cf-block 数量/位置`);
+    assert.equal((wxml.match(/<text class="cf-title">自定义字段<\/text>/g) || []).length, blockCount);
+    for (const binding of bindings) assert.ok(wxml.includes(`{{${binding}}}`), `${base} 缺绑定 ${binding}`);
+    assert.ok(wxml.includes('wx:for-item="row" wx:key="key"'), `${base} 字段行 wx:for/wx:key`);
+    assert.ok(wxml.includes('{{row.label}}：'), `${base} 展示定义 label`);
+    assert.ok(wxml.includes('{{row.valueText}}'), `${base} 展示格式化值`);
+    assert.equal(wxml.includes('{{row.fieldKey}}'), false, `${base} 不得渲染 fieldKey`);
+    const newLines = wxml
+      .split('\n')
+      .filter((line) => line.includes('cf-') || line.includes('fieldRows') || line.includes('customFieldRows'));
+    for (const line of newLines) {
+      assert.equal(/bind(?:tap|:click)?=/.test(line), false, `${base} 新增字段不得绑定事件`);
+    }
+    const cfValueLines = wxml
+      .split('\n')
+      .filter((line) => line.includes('cf-label') || line.includes('cf-value') || line.includes('cf-row'));
+    for (const line of cfValueLines) {
+      assert.equal(line.includes('row.key'), false, `${base} 自定义字段行不得渲染 wx:key`);
+    }
+    assert.ok(js.includes('loadActiveDefinitions'), `${base} 经 helper 读取定义`);
+    assert.equal(js.includes('api.listCustomFieldDefinitions('), false, `${base} 页面 JS 不直接调用定义 API`);
+  }
+  for (const page of ['line-record', 'scan', 'manual', 'bucket']) {
+    const base = `pages/${page}/index`;
+    const wxml = read(base + '.wxml');
+    const js = read(base + '.js');
+    assert.equal(wxml.includes('headerFieldRows'), false, `${page} 不显示表头字段`);
+    assert.equal(wxml.includes('outbound_header'), false);
+    assert.equal(js.includes('outbound_header'), false, `${page} 不请求表头定义`);
+    assert.ok(js.includes('onUnload()'), `${page} 需新增 onUnload 生命周期`);
+    assert.ok(js.includes('invalidateFieldLoads(this)'), `${page} context/离页需失效 token`);
+    assert.ok(js.includes('isFieldLoadCurrent(this, token)'), `${page} 回调需 token 校验`);
+    assert.equal(js.includes('gate.begin'), false);
+  }
+  assert.ok(read('pages/review/index.js').includes('headerFieldRows'));
+  assert.ok(read('pages/review/index.js').includes('lineFieldRowsById'));
+
+  const outboundWxml = read('pages/outbound/index.wxml');
+  assert.ok(outboundWxml.includes('wx:if="{{item.customFieldRows.length}}" class="order-cf-list"'));
+  assert.ok(outboundWxml.includes('{{row.label}}：'));
+  assert.ok(outboundWxml.includes('{{row.valueText}}'));
+  for (const line of outboundWxml.split('\n').filter((line) => line.includes('order-cf-'))) {
+    assert.equal(line.includes('row.key'), false, 'outbound 字段行不得渲染 wx:key');
+  }
+  assert.equal(outboundWxml.includes('headerFieldRows'), false, 'outbound 仅表头常态字段，不显示行字段');
+  assert.equal(outboundWxml.includes('item.fieldRows'), false);
+  assert.equal(read('pages/outbound/index.js').includes('outbound_line'), false, 'outbound 不请求行定义');
+
+  for (const base of ['pages/docs/index', 'pages/stock/index', 'pages/catalog/index']) {
+    const js = read(base + '.js');
+    const wxml = read(base + '.wxml');
+    for (const forbidden of ['custom-definitions', 'loadActiveDefinitions', 'listCustomFieldDefinitions']) {
+      assert.equal(js.includes(forbidden), false, `${base}.js Phase 1B 不请求定义 (${forbidden})`);
+    }
+    for (const forbidden of ['fieldRows', 'headerFieldRows', 'customFieldRows', 'cf-block']) {
+      assert.equal(wxml.includes(forbidden), false, `${base}.wxml Phase 1B 不显示动态字段 (${forbidden})`);
+    }
+  }
+
+  // WXSS：所有新 cf 规则 token-only；outbound-detail/inbound-detail 作用域与分段；outbound 轻量列表样式。
+  const plainCssPages = ['detail', 'review', 'line-record', 'scan', 'manual', 'bucket'];
+  for (const page of plainCssPages) {
+    const wxss = read(`pages/${page}/index.wxss`);
+    for (const selector of ['.cf-block', '.cf-title', '.cf-row', '.cf-label', '.cf-value']) {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = new RegExp(escaped + '\\s*\\{([^}]*)\\}').exec(wxss);
+      assert.ok(match, `${page} 缺 ${selector} 规则`);
+      const body = match[1];
+      assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(body), false, `${page} ${selector} 裸 hex`);
+      assert.equal(/\brgba?\s*\(|\bhsla?\s*\(/.test(body), false, `${page} ${selector} 裸 rgb/hsl`);
+      assert.equal(/!important|overflow:\s*hidden|overflow:hidden|ellipsis|font-family/.test(body), false, `${page} ${selector} 禁用写法`);
+      assert.equal(/font-size:\s*\d/.test(body), false, `${page} ${selector} 字号仅 token`);
+    }
+    const cfValue = /\.cf-value\s*\{([^}]*)\}/.exec(wxss)[1];
+    assert.match(cfValue, /white-space:\s*pre-wrap/, `${page} 长文保留换行`);
+    assert.match(cfValue, /overflow-wrap:\s*anywhere/);
+    assert.match(cfValue, /word-break:\s*break-word/);
+  }
+  const outboundDetailCss = read('pages/outbound-detail/index.wxss');
+  for (const selector of ['.cf-block', '.cf-title', '.cf-row', '.cf-label', '.cf-value']) {
+    assert.ok(outboundDetailCss.includes(`.outbound-detail-v2 ${selector} {`), `outbound-detail ${selector} 须带作用域`);
+  }
+  const outboundDetailHeaders = [...outboundDetailCss.matchAll(/([^{}]+)\{/g)]
+    .map((match) => match[1].trim())
+    .filter((header) => header.includes('.cf-'));
+  assert.equal(outboundDetailHeaders.length, 5);
+  assert.equal(outboundDetailHeaders.every((header) => header.startsWith('.outbound-detail-v2 .cf-')), true);
+  const inboundCss = read('pages/inbound-detail/index.wxss');
+  const marker = '/* ===== P13-WX 入库单详情视觉：按日归档 · 单据凭证（仅 .docs-inbound-v2；不改旧基础规则） ===== */';
+  const markerAt = inboundCss.indexOf(marker);
+  const before = inboundCss.slice(0, markerAt);
+  const after = inboundCss.slice(markerAt);
+  assert.equal(before.includes('.cf-block'), false, 'inbound 旧段不得含动态字段样式');
+  for (const selector of ['.cf-block', '.cf-title', '.cf-row', '.cf-label', '.cf-value']) {
+    assert.ok(after.includes(`.docs-inbound-v2 ${selector} {`), `inbound-detail ${selector} 须在 marker 后带作用域`);
+  }
+  const inboundCfHeaders = [...after.matchAll(/([^{}]+)\{/g)]
+    .map((match) => match[1].trim())
+    .filter((header) => header.includes('.cf-'));
+  assert.equal(inboundCfHeaders.length, 5);
+  assert.equal(inboundCfHeaders.every((header) => header.startsWith('.docs-inbound-v2 .cf-')), true);
+  const outboundCss = read('pages/outbound/index.wxss');
+  for (const selector of ['.order-cf-list', '.order-cf-row', '.order-cf-label', '.order-cf-value']) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(escaped + '\\s*\\{([^}]*)\\}').exec(outboundCss);
+    assert.ok(match, `outbound 缺 ${selector} 规则`);
+    const body = match[1];
+    assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(body), false);
+    assert.equal(/\brgba?\s*\(|\bhsla?\s*\(/.test(body), false);
+    assert.equal(/!important|overflow:\s*hidden|ellipsis|font-family/.test(body), false);
+  }
+  assert.equal((outboundCss.match(/@media \(max-width: 340px\)/g) || []).length, 1, 'outbound 既有 320 唯一媒体查询保持');
+  assert.match(outboundCss, /\n\}\s*$/, 'outbound 文件仍以既有窄屏媒体块结尾');
+});
+
+test('1B WXML 落点：表头/行块位于规格指定位置，不改既有区块顺序', () => {
+  const detail = read('pages/detail/index.wxml');
+  assert.ok(detail.indexOf('detail-doc-row') < detail.indexOf('headerFieldRows'));
+  assert.ok(detail.indexOf('headerFieldRows') < detail.indexOf('detail-more-toggle'));
+  assert.ok(detail.indexOf('line-actions') < detail.indexOf('item.fieldRows'));
+  assert.ok(detail.indexOf('item.fieldRows') < detail.indexOf('line-pending-tip'));
+  assert.ok(detail.indexOf('item.goodsCodeText') < detail.indexOf('line-quantities'));
+
+  const outboundDetail = read('pages/outbound-detail/index.wxml');
+  assert.ok(outboundDetail.indexOf('detail.headerFieldRows') < outboundDetail.indexOf('doc-reference'));
+  assert.ok(outboundDetail.indexOf('doc-line-body') < outboundDetail.indexOf('item.fieldRows'));
+  assert.ok(outboundDetail.indexOf('item.goodsCodeText') < outboundDetail.indexOf('doc-line-sub'));
+
+  const inboundDetail = read('pages/inbound-detail/index.wxml');
+  assert.ok(inboundDetail.indexOf('idoc-reference-body') < inboundDetail.indexOf('receipt.headerFieldRows'));
+  assert.ok(inboundDetail.indexOf('receipt.headerFieldRows') < inboundDetail.indexOf('idoc-lines-head'));
+  assert.ok(inboundDetail.indexOf('idoc-line-body') < inboundDetail.indexOf('item.fieldRows'));
+  assert.ok(inboundDetail.indexOf('item.goodsCodeText') < inboundDetail.indexOf('idoc-line-sub'));
+
+  const review = read('pages/review/index.wxml');
+  assert.ok(review.indexOf('rv-head-meta') < review.indexOf('rv.headerFieldRows'));
+  assert.ok(review.indexOf('rv.headerFieldRows') < review.indexOf('rv-summary'));
+  assert.ok(review.indexOf('item.fieldRows') < review.indexOf('rv-items'));
+
+  for (const page of ['line-record', 'scan', 'manual', 'bucket']) {
+    const wxml = read(`pages/${page}/index.wxml`);
+    assert.ok(wxml.indexOf('context.goodsCodeText') < wxml.indexOf('context.fieldRows'), `${page} 字段块在商品编码后`);
+  }
+  const bucket = read('pages/bucket/index.wxml');
+  assert.ok(bucket.indexOf('context.planText') < bucket.indexOf('context.fieldRows'));
+  assert.ok(bucket.indexOf('context.fieldRows') < bucket.indexOf('正在换包：先核对原记录'));
+
+  const outbound = read('pages/outbound/index.wxml');
+  assert.ok(outbound.indexOf('order-plan-row') < outbound.indexOf('order-cf-list'));
+  assert.ok(outbound.indexOf('order-cf-list') < outbound.indexOf('order-own-aux'));
 });

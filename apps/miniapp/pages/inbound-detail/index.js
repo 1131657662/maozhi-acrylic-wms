@@ -5,6 +5,8 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
 const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
 
 const WEIGHT_PREVIEW_COUNT = 8;
 
@@ -174,6 +176,18 @@ Page({
       if (!receipt || !receipt.receiptNo || !Array.isArray(receipt.lines)) {
         throw createAppError('INVALID_RESPONSE', '入库单详情响应格式异常，请重试');
       }
+      const rawHeaderFields =
+        receipt.customFields &&
+        typeof receipt.customFields === 'object' &&
+        !Array.isArray(receipt.customFields)
+          ? receipt.customFields
+          : {};
+      this._rawHeaderFields = rawHeaderFields;
+      this._rawLineFields = receipt.lines.map((line) =>
+        line && line.customFields && typeof line.customFields === 'object' && !Array.isArray(line.customFields)
+          ? line.customFields
+          : {},
+      );
       const detail = docsSubviewsDisplay.presentInboundDetailView(docsView.presentInboundDocDetail(receipt));
       this._baseLines = detail.lines || [];
       this._weightsExpanded = {};
@@ -194,6 +208,7 @@ Page({
       this.setData({ receipt: detail, loading: false, refreshing: false, error: '' });
       this.applyLineView();
       if (targetNo > 0) this.scrollToLine(targetNo);
+      this.loadFieldRows(ticket);
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
@@ -204,5 +219,39 @@ Page({
         wx.stopPullDownRefresh();
       }
     }
+  },
+
+  loadFieldRows(ticket) {
+    const rawHeader = this._rawHeaderFields || {};
+    const rawLineFields = Array.isArray(this._rawLineFields) ? this._rawLineFields : [];
+    const needHeader = hasAnyCustomFieldValue(rawHeader);
+    const needLine = rawLineFields.some((values) => hasAnyCustomFieldValue(values));
+    const types = [];
+    if (needHeader) types.push('inbound_header');
+    if (needLine) types.push('inbound_line');
+    if (!types.length) return;
+    loadActiveDefinitions(types).then((defs) => {
+      if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      const headerRows = buildCustomFieldRows(defs.inbound_header || [], rawHeader);
+      const baseLines = needLine
+        ? (this._baseLines || []).map((line, index) =>
+            Object.assign({}, line, {
+              fieldRows: buildCustomFieldRows(
+                defs.inbound_line || [],
+                rawLineFields[index] || {},
+              ),
+            }),
+          )
+        : this._baseLines || [];
+      const hasLineRows = needLine && baseLines.some((line) => line.fieldRows.length);
+      if (!headerRows.length && !hasLineRows) return;
+      if (needLine) this._baseLines = baseLines;
+      const receipt = Object.assign({}, this.data.receipt, {
+        lines: needLine ? baseLines : this.data.receipt.lines,
+      });
+      if (headerRows.length) receipt.headerFieldRows = headerRows;
+      this.setData({ receipt });
+      if (needLine) this.applyLineView();
+    });
   },
 });

@@ -1,5 +1,12 @@
 const { STORAGE_KEYS } = require('./constants');
 
+// 只读会话代际：仅用于进程内派生缓存（如自定义字段定义）随登录/清会话失效；不改变认证语义。
+let sessionGeneration = 0;
+
+function getSessionGeneration() {
+  return sessionGeneration;
+}
+
 function read(key) {
   try {
     return wx.getStorageSync(key);
@@ -37,6 +44,7 @@ function setSession(token, info) {
     role: info && info.role ? info.role : '',
     channel: info && info.channel ? info.channel : 'miniapp',
   });
+  sessionGeneration += 1;
 }
 
 function getSessionMeta() {
@@ -47,6 +55,7 @@ function getSessionMeta() {
 function clearSession() {
   remove(STORAGE_KEYS.token);
   remove(STORAGE_KEYS.sessionMeta);
+  sessionGeneration += 1;
 }
 
-module.exports = { getToken, setSession, getSessionMeta, clearSession };
+module.exports = { getToken, setSession, getSessionMeta, clearSession, getSessionGeneration };

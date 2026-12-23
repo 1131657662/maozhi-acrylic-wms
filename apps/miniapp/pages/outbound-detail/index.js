@@ -5,6 +5,8 @@ const { createRequestGate } = require('../../utils/request-sequence');
 const { recordRecent } = require('../../utils/recent');
 const docsView = require('../../utils/docs-view');
 const docsSubviewsDisplay = require('../../utils/docs-subviews-display');
+const { loadActiveDefinitions } = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
 
 function safeDecode(value) {
   const text = String(value === null || value === undefined ? '' : value);
@@ -162,6 +164,22 @@ Page({
       if (!order || !Array.isArray(order.lines)) {
         throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
       }
+      const rawHeaderFields =
+        order.customFields && typeof order.customFields === 'object' && !Array.isArray(order.customFields)
+          ? order.customFields
+          : {};
+      const rawLineFields = new Map();
+      order.lines.forEach((line) => {
+        if (!line || !line.id) return;
+        rawLineFields.set(
+          line.id,
+          line.customFields && typeof line.customFields === 'object' && !Array.isArray(line.customFields)
+            ? line.customFields
+            : {},
+        );
+      });
+      this._rawHeaderFields = rawHeaderFields;
+      this._rawLineFields = rawLineFields;
       const presented = docsView.presentOutboundDocDetail(order, work.ok ? work.value : null);
       if (!presented) throw createAppError('INVALID_RESPONSE', '单据详情读取异常，请重试');
       const detail = docsSubviewsDisplay.presentOutboundDetailView(presented);
@@ -190,6 +208,7 @@ Page({
       });
       this.applyDetailLineView();
       if (targetNo > 0) this.scrollToLine(targetNo);
+      this.loadFieldRows(ticket);
     } catch (error) {
       if (isCancelled(error) || !this.gate.isCurrent(ticket)) return;
       const message = errorText(error);
@@ -198,5 +217,42 @@ Page({
     } finally {
       if (this.gate.isCurrent(ticket)) this.stopRefresh();
     }
+  },
+
+  loadFieldRows(ticket) {
+    const rawHeader = this._rawHeaderFields || {};
+    const rawLineFields = this._rawLineFields || new Map();
+    const needHeader = hasAnyCustomFieldValue(rawHeader);
+    let needLine = false;
+    rawLineFields.forEach((values) => {
+      if (hasAnyCustomFieldValue(values)) needLine = true;
+    });
+    const types = [];
+    if (needHeader) types.push('outbound_header');
+    if (needLine) types.push('outbound_line');
+    if (!types.length) return;
+    loadActiveDefinitions(types).then((defs) => {
+      if (!this.gate || !this.gate.isCurrent(ticket)) return;
+      const headerRows = buildCustomFieldRows(defs.outbound_header || [], rawHeader);
+      const baseLines = needLine
+        ? (this._detailBaseLines || []).map((line) =>
+            Object.assign({}, line, {
+              fieldRows: buildCustomFieldRows(
+                defs.outbound_line || [],
+                rawLineFields.get(line.id) || {},
+              ),
+            }),
+          )
+        : this._detailBaseLines || [];
+      const hasLineRows = needLine && baseLines.some((line) => line.fieldRows.length);
+      if (!headerRows.length && !hasLineRows) return;
+      if (needLine) this._detailBaseLines = baseLines;
+      const detail = Object.assign({}, this.data.detail, {
+        lines: needLine ? baseLines : this.data.detail.lines,
+      });
+      if (headerRows.length) detail.headerFieldRows = headerRows;
+      this.setData({ detail });
+      this.applyDetailLineView();
+    });
   },
 });

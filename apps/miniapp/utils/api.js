@@ -225,6 +225,20 @@ function listWorkHistory(params, options) {
   return request(`/miniapp/work-history${query}`, options);
 }
 
+/** Phase 1B：小程序只读自定义字段定义（R1）；401/403 静默降级由 custom-definitions 处理（不重登/不重定向）。 */
+function listCustomFieldDefinitions(params, options) {
+  const query = toQuery({
+    objectType: params && params.objectType,
+    status: (params && params.status) || 'active',
+    page: (params && params.page) || 1,
+    pageSize: (params && params.pageSize) || 200,
+  });
+  return request(
+    `/miniapp/custom-fields${query}`,
+    withOptions(options, { skipRelogin: true, skipAuthRedirect: true }),
+  );
+}
+
 function compatLogin(username, password) {
   // 本地开发密码兼容登录只允许在 develop 且显式开启开发验证能力时使用；
   // 其他环境即使直接调用此 API 也必须拒绝且不发出任何请求。
@@ -294,4 +308,5 @@ module.exports = {
   getInbound,
   catalogLookup,
   listWorkHistory,
+  listCustomFieldDefinitions,
 };

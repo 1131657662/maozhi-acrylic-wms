@@ -44,6 +44,13 @@
         <text class="detail-doc-text ellipsis">{{order.warehouseName}} · {{order.orderNo}}</text>
       </view>
 
+      <view wx:if="{{headerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{headerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+
       <view class="detail-more-toggle" bindtap="toggleOrderMetrics">
         <text>{{orderMetricsOpen ? '收起数量明细' : '数量明细'}}</text>
         <view class="chevron {{orderMetricsOpen ? 'is-up' : ''}}"></view>
@@ -169,6 +176,13 @@
           <view class="line-action" data-id="{{item.id}}" catchtap="goManual">手输条码</view>
           <view wx:if="{{item.isPieceWeight}}" class="line-action" data-id="{{item.id}}" catchtap="goBucket">选件重</view>
           <view class="line-action" data-id="{{item.id}}" catchtap="goLineRecord">本行记录</view>
+        </view>
+
+        <view wx:if="{{item.expanded && item.fieldRows.length}}" class="cf-block">
+          <text class="cf-title">自定义字段</text>
+          <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
         </view>
 
         <view wx:if="{{item.expanded && item.pendingCount > 0}}" class="line-pending-tip">本行有 {{item.pendingCount}} 条待核对记录，可在本行记录查看。</view>

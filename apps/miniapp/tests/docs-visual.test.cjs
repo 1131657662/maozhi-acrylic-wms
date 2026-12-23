@@ -62,9 +62,10 @@ const SUBVIEW_MARKER =
   '/* ===== P13-WX 单据子视图视觉：按日归档 · 单据凭证（筛选弹层；仅 .docs-sheet-v2；不改旧基础与列表 v2 规则） ===== */';
 
 const UNCHANGED_TEXT_FILES = {
-  'pages/outbound/index.wxml': '65ee4c8eb2c15c5bd49ab1fc20fa842bb2e087f6a29aaaebd0193805e92d496b',
-  'pages/outbound/index.wxss': '383c5d232dc512d2008dff74b5836f036c9179449d319f9846f685a25b1789e0',
-  'pages/outbound/index.js': '1a45a34e15e6ecbce419541044100e0c65ee1e0fc7df83d572861ef080ef075c',
+  // P13-WX owner fields Phase 1B（用户批准范围）：outbound 仅追加 outbound_header 表头常规字段只读节点/行内加载与轻量样式；旧结构断言保留。
+  'pages/outbound/index.wxml': '70711ab9f9af6a093e428f40ef215a8218b919ce80f4b55cbfb1119d932f7c5e',
+  'pages/outbound/index.wxss': '4675c9a6a79eeb9fc4c10359a37598d51b90ec404695a33fbd18d8d7a80e92ed',
+  'pages/outbound/index.js': '264318abbfbf06df2faf5f2690ab8f6b5ceaa2ffadc62d7573c972e631a1e49e',
   'pages/stock/index.wxml': 'bc0a25bc3b496eebe13e427a6c87cde265f3747b95709aebf1c636f3c2474fbe',
   'pages/stock/index.wxss': '91982a65f42b550acdcc7303198899c27c8548dd188381456454451523d3100e',
   'pages/stock/index.js': '3d373d3f332666233e3779785045c1c35cb5ce28f1956354de1d41988e35f942',
@@ -77,9 +78,9 @@ const UNCHANGED_TEXT_FILES = {
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  // Phase 1A 仅追加只读「商品编码」节点；PA-01 按钮原文/属性不在改动范围。
-  'pages/bucket/index.wxml': '117a9678e4a304733638baf9828f4444a2d12bf6cd688fd7519484f3455bd3a8',
-  'pages/line-record/index.wxml': '0d2a091a69df422889c9b85db0d830651e541d8193b3cf47fd294007fba63e0c',
+  // Phase 1A 追加只读「商品编码」节点、Phase 1B 追加只读自定义字段块；PA-01 按钮原文/属性不在改动范围。
+  'pages/bucket/index.wxml': '00fd787b92aa7e4b666802bdd5b665dd1b8b1fcb6290ca77f25d3a7ef7998275',
+  'pages/line-record/index.wxml': '58a710ee43219d174c75cc0479c99a604dcf9896f088b851a1aab25b69188c95',
   'config.js': 'bc121046fc590b42573dba812310ca329dfea3a4a1a644760dbc3bde008b0f5e',
   'project.config.json': 'e264aada38836920349be356f741995354daa05a0fadb158285f5ddac6abf2a0',
 };

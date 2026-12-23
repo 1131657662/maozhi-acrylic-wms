@@ -69,6 +69,12 @@
         <text class="goods-code-label">商品编码</text>
         <text class="goods-code-value">{{context.goodsCodeText}}</text>
       </view>
+      <view wx:if="{{context.fieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{context.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
     </view>
 
     <view class="card rec-summary">

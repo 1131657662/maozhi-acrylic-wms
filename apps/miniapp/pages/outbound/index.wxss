@@ -821,6 +821,41 @@
   flex: 1;
 }
 
+/* P13-WX Phase 1B：发货列表表头自定义字段（只读增量） */
+.order-cf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: var(--space-2);
+}
+
+.order-cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: var(--space-1) 0;
+}
+
+.order-cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.order-cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 /* 320×568 空搜索结果态首屏可操作：仅窄屏（≤340px）压缩空态留白与装饰插图，
  * 让 44px「清除筛选」完整位于首屏内（390 不命中媒体查询，保持原留白/层级）。
  * Vant Empty 通过 addGlobalClass 接收页面级 .van-empty* 覆盖；不改 Vant 源码/资源。 */

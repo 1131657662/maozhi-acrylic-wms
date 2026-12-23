@@ -11,6 +11,13 @@ const { validateBarcodeInput, pendingView } = require('../../utils/barcode-entry
 const { presentLineOps } = require('../../utils/ops-present');
 const { orderStatusLabel, orderStatusTone } = require('../../utils/labels');
 const {
+  loadActiveDefinitions,
+  beginFieldLoad,
+  isFieldLoadCurrent,
+  invalidateFieldLoads,
+} = require('../../utils/custom-definitions');
+const { buildCustomFieldRows, hasAnyCustomFieldValue } = require('../../utils/custom-display');
+const {
   overlayFrozenSession,
   presentSiteContext,
   presentFrozenSiteContext,
@@ -71,6 +78,10 @@ Page({
     if (!this.data.context && !this.data.loading) this.loadContext();
   },
 
+  onUnload() {
+    invalidateFieldLoads(this);
+  },
+
   retry() {
     this.loadContext();
   },
@@ -84,12 +95,27 @@ Page({
       : presentSiteContext(this._order, shownList);
     const ops = presentLineOps(this._order, this.data.lineId, shownList, { frozen: this._frozen, site });
     if (!ops) return null;
+    invalidateFieldLoads(this);
     this.setData({
-      context: ops.header,
+      context: Object.assign({}, ops.header, { fieldRows: this._lineFieldRows || [] }),
       progress: ops.progress,
       recentBarcodes: ops.recentBarcodes,
     });
+    this.loadLineFieldRows();
     return ops;
+  },
+
+  loadLineFieldRows() {
+    const raw = this._lineRawFields || {};
+    if (!hasAnyCustomFieldValue(raw)) return;
+    const token = beginFieldLoad(this);
+    loadActiveDefinitions(['outbound_line']).then((defs) => {
+      if (!isFieldLoadCurrent(this, token)) return;
+      const rows = buildCustomFieldRows((defs && defs.outbound_line) || [], raw);
+      this._lineFieldRows = rows;
+      if (!rows.length || !this.data.context) return;
+      this.setData({ context: Object.assign({}, this.data.context, { fieldRows: rows }) });
+    });
   },
 
   loadSameVehicle(vehicleNo) {
@@ -143,6 +169,16 @@ Page({
         api.getWorkList(this.data.orderId, undefined, { taskKey: 'manual-work-list' }),
       ]);
       this._order = order;
+      const orderLines = order && Array.isArray(order.lines) ? order.lines : [];
+      const currentLine = orderLines.find((line) => line && line.id === this.data.lineId);
+      this._lineRawFields =
+        currentLine &&
+        currentLine.customFields &&
+        typeof currentLine.customFields === 'object' &&
+        !Array.isArray(currentLine.customFields)
+          ? currentLine.customFields
+          : {};
+      this._lineFieldRows = [];
       let workList = initialList;
       let binding = null;
       if (!this._frozen) {
@@ -178,10 +214,11 @@ Page({
         contextChanged = contextSync.noActiveTripMessage();
         latestSite = presentSiteContext(order, shownList);
       }
+      invalidateFieldLoads(this);
       this.setData(
         Object.assign(
           {
-            context: ops.header,
+            context: Object.assign({}, ops.header, { fieldRows: this._lineFieldRows || [] }),
             progress: ops.progress,
             recentBarcodes: ops.recentBarcodes,
             loading: false,
@@ -192,6 +229,7 @@ Page({
           pendingView(),
         ),
       );
+      this.loadLineFieldRows();
       this.loadSameVehicle(ops.header.vehicleNo);
       if (binding && binding.recoveryResult) {
         const message = describeRecoveryResult(binding.recoveryResult);
