@@ -53,6 +53,42 @@ async function expectModalFits(
     [1280, 800],
   ] as const) {
     await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        dialog.evaluate((element, options) => {
+          const barActive = (node: HTMLElement) => {
+            const id = node.dataset.wmsScrollbarId ?? '';
+            return [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+              .some((bar) => bar.dataset.active === 'true');
+          };
+          const body = element.querySelector<HTMLElement>('.ant-modal-body');
+          const clipBottom = body
+            ? body.getBoundingClientRect().top + body.clientTop + body.clientHeight
+            : window.innerHeight;
+          if (
+            options.bodyScroll &&
+            body &&
+            body.scrollHeight > body.clientHeight + 1 &&
+            !barActive(body)
+          ) {
+            return false;
+          }
+          if (options.tableScroll) {
+            const tables = [...element.querySelectorAll<HTMLElement>('.ant-table-content')]
+              .filter((table) => {
+                const rect = table.getBoundingClientRect();
+                return (
+                  table.scrollWidth > table.clientWidth &&
+                  rect.bottom > 0 &&
+                  rect.top < clipBottom
+                );
+              });
+            if (tables.some((table) => !barActive(table))) return false;
+          }
+          return true;
+        }, options),
+      )
+      .toBe(true);
     if (options.shot) {
       await page.screenshot({ path: `.local/evidence/p22/t3/${options.shot}-${width}.png`, animations: 'disabled' });
     }
@@ -62,6 +98,30 @@ async function expectModalFits(
       const footer = element.querySelector('.ant-modal-footer');
       const footerRect = footer?.getBoundingClientRect();
       const tables = Array.from(element.querySelectorAll('.ant-table-content')) as HTMLElement[];
+      const bodyRect = body?.getBoundingClientRect();
+      const activeBars = (node: HTMLElement) => {
+        const id = node.dataset.wmsScrollbarId ?? '';
+        return [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+          .filter((bar) => bar.dataset.active === 'true')
+          .map((bar) => {
+            const thumb = bar.querySelector<HTMLElement>('.wms-scrollbar__thumb')!;
+            const track = bar.querySelector<HTMLElement>('.wms-scrollbar__track')!;
+            const thumbRect = thumb.getBoundingClientRect();
+            const trackRect = track.getBoundingClientRect();
+            return {
+              axis: bar.dataset.wmsScrollbarAxis,
+              ariaHidden: bar.getAttribute('aria-hidden'),
+              tabIndex: bar.tabIndex,
+              thumbThickness: bar.dataset.wmsScrollbarAxis === 'vertical' ? thumbRect.width : thumbRect.height,
+              thumbLength: bar.dataset.wmsScrollbarAxis === 'vertical' ? thumbRect.height : thumbRect.width,
+              trackLength: bar.dataset.wmsScrollbarAxis === 'vertical' ? trackRect.height : trackRect.width,
+              thumbColor: getComputedStyle(thumb).backgroundColor,
+              trackColor: getComputedStyle(track).backgroundColor,
+              thumbRadius: getComputedStyle(thumb).borderRadius,
+              stuck: bar.dataset.stuck,
+            };
+          });
+      };
       return {
         wrap: wrap ? { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth } : null,
         doc: { scrollWidth: document.documentElement.scrollWidth, innerWidth },
@@ -73,19 +133,24 @@ async function expectModalFits(
               clientHeight: body.clientHeight,
               overflowX: getComputedStyle(body).overflowX,
               overflowY: getComputedStyle(body).overflowY,
+              scrollbarWidth: getComputedStyle(body).scrollbarWidth,
+              paddingRight: getComputedStyle(body).paddingRight,
+              vbar: body.offsetWidth - body.clientWidth,
+              clipBottom: bodyRect ? bodyRect.top + body.clientTop + body.clientHeight : window.innerHeight,
+              bars: activeBars(body),
             }
           : null,
         footer: footerRect ? { top: footerRect.top, bottom: footerRect.bottom } : null,
         tables: tables.map((table) => ({
           scrollWidth: table.scrollWidth,
           clientWidth: table.clientWidth,
+          top: table.getBoundingClientRect().top,
+          bottom: table.getBoundingClientRect().bottom,
           overflowX: getComputedStyle(table).overflowX,
-          scrollbarColor: getComputedStyle(table).scrollbarColor,
           scrollbarWidth: getComputedStyle(table).scrollbarWidth,
+          paddingRight: getComputedStyle(table).paddingRight,
           hbar: table.offsetHeight - table.clientHeight,
-          webkitWidth: getComputedStyle(table, '::-webkit-scrollbar').width,
-          thumb: getComputedStyle(table, '::-webkit-scrollbar-thumb').backgroundColor,
-          track: getComputedStyle(table, '::-webkit-scrollbar-track').backgroundColor,
+          bars: activeBars(table),
         })),
       };
     });
@@ -99,20 +164,35 @@ async function expectModalFits(
     expect(metrics.body!.scrollWidth).toBeLessThanOrEqual(metrics.body!.clientWidth);
     expect(metrics.body!.overflowX).toBe('hidden');
     expect(metrics.body!.overflowY).toBe('auto');
-    if (options.bodyScroll) expect(metrics.body!.scrollHeight).toBeGreaterThan(metrics.body!.clientHeight);
+    if (options.bodyScroll) {
+      expect(metrics.body!.scrollHeight).toBeGreaterThan(metrics.body!.clientHeight);
+      expect(metrics.body!.scrollbarWidth).toBe('none');
+      expect(metrics.body!.vbar).toBe(0);
+      expect(metrics.body!.paddingRight).toBe('16px');
+      expect(metrics.body!.bars.some((bar) => bar.axis === 'vertical')).toBe(true);
+    }
     if (options.tableScroll) {
       expect(metrics.tables.length).toBeGreaterThan(0);
       expect(metrics.tables.some((table) => table.scrollWidth > table.clientWidth)).toBeTruthy();
       for (const table of metrics.tables) {
         expect(table.overflowX).toBe('auto');
-        // 关账弹窗内 .ant-table-content 同样不被 antd 继承 scrollbar-color 覆盖：运行时 6px/token、轨道透明。
-        expect(table.scrollbarColor).toBe('auto');
-        expect(table.scrollbarWidth).toBe('auto');
-        expect(table.webkitWidth).toBe('6px');
-        expect(table.thumb).toBe('rgb(216, 224, 229)');
-        expect(table.track).toBe('rgba(0, 0, 0, 0)');
-        // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
-        if (table.hbar > 0) expect(table.hbar).toBe(6);
+        // 关账弹窗内 .ant-table-content 的原生条隐藏，由共享 overlay 绘制横向 4px/token 细条。
+        expect(table.scrollbarWidth).toBe('none');
+        expect(table.hbar).toBe(0);
+        if (table.scrollWidth <= table.clientWidth) continue;
+        const clipBottom = metrics.body?.clipBottom ?? height;
+        if (table.bottom <= 0 || table.top >= clipBottom) continue;
+        expect(table.paddingRight).toBe('0px');
+        const horizontal = table.bars.find((bar) => bar.axis === 'horizontal');
+        expect(horizontal).toBeTruthy();
+        expect(horizontal!.ariaHidden).toBe('true');
+        expect(horizontal!.tabIndex).toBe(-1);
+        expect(horizontal!.thumbThickness).toBe(4);
+        expect(horizontal!.thumbRadius).toBe('8px');
+        expect(horizontal!.thumbLength).toBeGreaterThanOrEqual(32);
+        expect(horizontal!.thumbLength).toBeLessThanOrEqual(horizontal!.trackLength * 0.4 + 1);
+        expect(horizontal!.thumbColor).toMatch(/\/ 0\.[34]\)|rgb\(216, 224, 229\)/);
+        expect(horizontal!.trackColor).toContain('/ 0)');
       }
     }
     console.log(`G1_MODAL_FIT ${width}x${height} ${JSON.stringify(metrics)}`);

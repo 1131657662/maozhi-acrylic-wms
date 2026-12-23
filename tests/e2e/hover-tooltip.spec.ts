@@ -109,7 +109,7 @@ for (const { kind, key, query } of samples) {
   });
 }
 
-test('表格滚动容器运行时为 6px/token 细滚动条（不被 antd 继承的 scrollbar-color 覆盖）', async ({ page }) => {
+test('表格滚动容器运行时原生条隐藏并由共享 overlay 绘制（token、4px、可访问性、cap）', async ({ page }) => {
   await Promise.all([
     page.waitForResponse((response) => response.url().includes('/api/v1/web/lists/inbound?') && response.ok()),
     page.goto('/inbound'),
@@ -121,36 +121,75 @@ test('表格滚动容器运行时为 6px/token 细滚动条（不被 antd 继承
     [1280, 800],
   ]) {
     await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        body.evaluate((element) => {
+          const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+          return [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+            .filter((bar) => bar.dataset.active === 'true').length;
+        }),
+      )
+      .toBe(2);
     const metrics = await body.evaluate((element) => {
       const style = getComputedStyle(element);
+      const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+      document.body.appendChild(probe);
+      const probeWidth = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      const bars = [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+        .filter((bar) => bar.dataset.active === 'true')
+        .map((bar) => {
+          const thumb = bar.querySelector<HTMLElement>('.wms-scrollbar__thumb')!;
+          const track = bar.querySelector<HTMLElement>('.wms-scrollbar__track')!;
+          const thumbRect = thumb.getBoundingClientRect();
+          const trackRect = track.getBoundingClientRect();
+          return {
+            axis: bar.dataset.wmsScrollbarAxis,
+            mode: bar.dataset.mode,
+            visible: bar.dataset.visible,
+            ariaHidden: bar.getAttribute('aria-hidden'),
+            tabIndex: bar.tabIndex,
+            thumbThickness: bar.dataset.wmsScrollbarAxis === 'vertical' ? thumbRect.width : thumbRect.height,
+            thumbLength: bar.dataset.wmsScrollbarAxis === 'vertical' ? thumbRect.height : thumbRect.width,
+            trackLength: bar.dataset.wmsScrollbarAxis === 'vertical' ? trackRect.height : trackRect.width,
+            thumbColor: getComputedStyle(thumb).backgroundColor,
+            trackColor: getComputedStyle(track).backgroundColor,
+            thumbRadius: getComputedStyle(thumb).borderRadius,
+          };
+        });
       return {
-        scrollbarColor: style.scrollbarColor,
         scrollbarWidth: style.scrollbarWidth,
+        paddingRight: style.paddingRight,
         vbar: element.offsetWidth - element.clientWidth,
         hbar: element.offsetHeight - element.clientHeight,
         verticalOverflow: element.scrollHeight > element.clientHeight,
         horizontalOverflow: element.scrollWidth > element.clientWidth,
-        webkitWidth: getComputedStyle(element, '::-webkit-scrollbar').width,
-        webkitHeight: getComputedStyle(element, '::-webkit-scrollbar').height,
-        thumb: getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor,
-        track: getComputedStyle(element, '::-webkit-scrollbar-track').backgroundColor,
-        thumbRadius: getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius,
+        probeWidth,
+        bars,
       };
     });
     expect(metrics.verticalOverflow).toBe(true);
     expect(metrics.horizontalOverflow).toBe(true);
-    // antd 在 .ant-table 上声明可继承 scrollbar-color，Chrome 121+ 会因此忽略 ::-webkit-scrollbar；
-    // 共享入口已在 Chromium 作用域复位为 auto，运行时计算值必须为 auto 而不是 antd 的 rgba(...)。
-    expect(metrics.scrollbarColor).toBe('auto');
-    expect(metrics.scrollbarWidth).toBe('auto');
-    expect(metrics.webkitWidth).toBe('6px');
-    expect(metrics.webkitHeight).toBe('6px');
-    expect(metrics.thumb).toBe('rgb(216, 224, 229)');
-    expect(metrics.track).toBe('rgba(0, 0, 0, 0)');
-    expect(metrics.thumbRadius).toBe('8px');
-    // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
-    if (metrics.vbar > 0) expect(metrics.vbar).toBe(6);
-    if (metrics.hbar > 0) expect(metrics.hbar).toBe(6);
+    expect(metrics.scrollbarWidth).toBe('none');
+    expect(metrics.vbar).toBe(0);
+    expect(metrics.hbar).toBe(0);
+    expect(metrics.paddingRight).toBe('0px');
+    expect(metrics.bars).toHaveLength(2);
+    for (const bar of metrics.bars) {
+      expect(bar.ariaHidden).toBe('true');
+      expect(bar.tabIndex).toBe(-1);
+      expect(bar.thumbThickness).toBe(4);
+      expect(bar.thumbLength).toBeGreaterThanOrEqual(32);
+      expect(bar.thumbLength).toBeLessThanOrEqual(bar.trackLength * 0.4 + 1);
+      expect(bar.thumbRadius).toBe('8px');
+      expect(bar.thumbColor).toContain(metrics.probeWidth > 0 ? '/ 0.4)' : '/ 0.3)');
+      expect(bar.trackColor).toContain('/ 0)');
+      expect(bar.mode).toBe(metrics.probeWidth > 0 ? 'always' : 'scroll');
+      if (metrics.probeWidth > 0) expect(bar.visible).toBe('true');
+      else expect(bar.visible).toBe('false');
+    }
     console.log(`SCROLLBAR_TABLE ${JSON.stringify({ width, height, ...metrics })}`);
   }
 });

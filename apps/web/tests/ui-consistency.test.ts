@@ -5,43 +5,109 @@ import test from 'node:test';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不破坏隐藏例外', () => {
+test('kubai-scrollbars 方案 A：共享 overlay 样式、覆盖清单与隐藏例外（取代 UI-CONSISTENCY 6px 原生条）', () => {
   const styles = read('../src/styles.css');
   const raw = read('../src/styles/scrollbar.css');
   const scrollbar = stripComments(raw);
+  const selectors = read('../src/components/scrollbar-overlay/selectors.ts');
+  const engine = read('../src/components/scrollbar-overlay/engine.ts');
+  const component = read('../src/components/scrollbar-overlay/index.tsx');
+  const app = read('../src/app.tsx');
 
-  // 单一共享入口：styles.css 引入，6px 与颜色/圆角只在入口以变量维护。
+  // 单一共享样式入口 + 单一全站控制器。
   assert.match(styles, /@import '\.\/styles\/scrollbar\.css';/);
-  assert.match(scrollbar, /--wms-scrollbar-size:\s*6px;/);
-  assert.match(scrollbar, /--wms-scrollbar-thumb:\s*var\(--wms-color-border\);/);
-  assert.match(scrollbar, /--wms-scrollbar-thumb-hover:\s*var\(--wms-color-text-secondary\);/);
-  assert.match(scrollbar, /width:\s*var\(--wms-scrollbar-size\);/);
-  assert.match(scrollbar, /height:\s*var\(--wms-scrollbar-size\);/);
-  assert.match(scrollbar, /background:\s*none;/);
-  assert.match(scrollbar, /background-color:\s*var\(--wms-scrollbar-thumb\);/);
-  assert.match(scrollbar, /border-radius:\s*var\(--wms-radius-control\);/);
-  assert.match(scrollbar, /background-color:\s*var\(--wms-scrollbar-thumb-hover\);/);
+  assert.match(app, /import \{ ScrollbarOverlay \} from '\.\/components\/scrollbar-overlay';/);
+  assert.match(app, /<ScrollbarOverlay \/>/);
+  assert.match(component, /new ScrollbarOverlayController\(window\)/);
+  assert.match(component, /controller\.destroy\(\)/);
+  assert.match(engine, /root\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(engine, /el\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(engine, /el\.tabIndex = -1/);
 
-  // 作用范围：页面主体、表格内部、侧栏真实滚动容器、Modal/Drawer 内容区、有独立滚动的浮层与页内内联滚动容器。
-  for (const selector of [
-    'html::-webkit-scrollbar',
-    '.ant-table-body::-webkit-scrollbar',
-    '.ant-table-content::-webkit-scrollbar',
-    '.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar',
-    '.ant-modal-body::-webkit-scrollbar',
-    '.ant-drawer-body::-webkit-scrollbar',
-    '.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar',
-    '.ant-picker-time-panel-column::-webkit-scrollbar',
-    '.ant-dropdown-menu::-webkit-scrollbar',
-    '.stock-warehouse-facets::-webkit-scrollbar',
-    "[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar",
-    '.custom-field-options::-webkit-scrollbar',
-    '.wms-empty-state::-webkit-scrollbar',
-    "[data-testid='stock-customer-image-canvas']::-webkit-scrollbar",
-  ]) {
-    assert.equal(scrollbar.includes(selector), true, selector);
+  // §1：只隐藏原生条，不给 ::-webkit-scrollbar 设宽；几何/动画/墨水值按批准方案。
+  assert.match(scrollbar, /scrollbar-width:\s*none !important;/);
+  assert.match(scrollbar, /::-webkit-scrollbar[\s\S]*?display:\s*none !important;/);
+  assert.equal(/::-webkit-scrollbar[\s\S]{0,120}?(?:\bwidth\s*:|\bheight\s*:)/.test(scrollbar), false, 'no webkit bar sizing');
+  assert.match(scrollbar, /--wms-scrollbar-hit-zone:\s*16px;/);
+  assert.match(scrollbar, /--wms-scrollbar-thumb-rest:\s*4px;/);
+  assert.match(scrollbar, /--wms-scrollbar-thumb-hover:\s*8px;/);
+  assert.match(scrollbar, /--wms-scrollbar-edge-inset:\s*3px;/);
+  assert.match(scrollbar, /--wms-scrollbar-menu-lane:\s*10px;/);
+  assert.match(scrollbar, /--wms-scrollbar-fade:\s*200ms;/);
+  assert.match(scrollbar, /--wms-scrollbar-motion:\s*150ms;/);
+  assert.match(scrollbar, /--wms-scrollbar-ink:\s*var\(--wms-color-text\);/);
+  assert.match(scrollbar, /--wms-scrollbar-stuck:\s*var\(--wms-color-border\);/);
+  for (const alpha of ['6%', '30%', '40%', '50%', '60%']) {
+    assert.match(scrollbar, new RegExp(`color-mix\\(in srgb, var\\(--wms-scrollbar-ink\\) ${alpha},`), alpha);
   }
-  // 内联 overflow 容器使用既有稳定类名/测试标识纳入（无 * 通配）。
+  assert.match(scrollbar, /border-radius:\s*var\(--wms-radius-control\);/);
+  assert.match(scrollbar, /padding-right:\s*var\(--wms-space-16\) !important;/);
+  assert.match(scrollbar, /padding-right:\s*var\(--wms-scrollbar-menu-lane\) !important;/);
+  assert.match(scrollbar, /\.wms-scrollbar\[data-visible='true'\]\s*\{\s*opacity:\s*1;/);
+  assert.match(scrollbar, /data-stuck='true'[\s\S]*?background-color:\s*var\(--wms-scrollbar-stuck\);/);
+  assert.match(scrollbar, /box-shadow:\s*0 0 0 2px var\(--wms-scrollbar-surface\);/);
+
+  // §2/§3/§8 静态规则：发现探针、Always/When scrolling、sticky、forced-colors、reduced-motion。
+  const probe = read('../src/components/scrollbar-overlay/probe.ts');
+  const geometry = read('../src/components/scrollbar-overlay/geometry.ts');
+  assert.match(probe, /overflow:scroll/);
+  assert.match(probe, /offsetWidth - probe\.clientWidth/);
+  assert.match(probe, /addEventListener\('resize'/);
+  assert.match(probe, /addEventListener\('focus'/);
+  assert.match(geometry, /thumbMin:\s*32/);
+  assert.match(geometry, /thumbCap:\s*0\.4/);
+  assert.match(geometry, /hideDelay:\s*800/);
+  assert.match(geometry, /fadeDuration:\s*200/);
+  assert.match(geometry, /pageRatio:\s*0\.9/);
+  assert.match(geometry, /pageDuration:\s*260/);
+  assert.match(geometry, /lengthEaseRate:\s*14/);
+  assert.match(geometry, /Math\.exp\(-SCROLLBAR\.lengthEaseRate \* dt\)/);
+  assert.match(geometry, /position: sticky|stickyHorizontalAnchor/);
+  assert.match(scrollbar, /@media \(forced-colors: active\)[\s\S]*?scrollbar-width:\s*auto !important;/);
+  assert.match(scrollbar, /@media \(forced-colors: active\)[\s\S]*?\.wms-scrollbar-root\s*\{\s*display:\s*none !important;/);
+  assert.match(scrollbar, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition:\s*none !important;/);
+  assert.match(engine, /prefers-reduced-motion: reduce/);
+  assert.match(engine, /pointerType === 'touch'/);
+
+  // 覆盖清单：所有已盘点滚动区域都由共享控制器按明确选择器接入。
+  for (const selector of [
+    "'.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)'",
+    "'.ant-menu-submenu-popup .ant-menu'",
+    "'.ant-table-body'",
+    "'.ant-table-content'",
+    "'.receipt-table-scroll'",
+    "'.p51-table-scroll'",
+    "'.statement-table-scroll'",
+    "'.period-list-body'",
+    "'.piece-weight-groups'",
+    "'.outbound-trip-list'",
+    "'.ant-modal-body'",
+    "'.ant-drawer-body'",
+    "'.ant-modal-wrap'",
+    "'.ant-select-dropdown .rc-virtual-list-holder'",
+    "'.custom-field-options'",
+    "'.ant-dropdown-menu'",
+    "'.ant-picker-dropdown .ant-picker-time-panel-column'",
+    "'.ant-pro-table-column-setting-list .ant-tree-list-holder'",
+    "'.wms-print-template-list'",
+    "'.an-calendar-wrap'",
+    "'.stock-warehouse-facets'",
+    "\"[data-testid='stock-selection-bar-wrap']\"",
+    "'.wms-empty-state'",
+    "\"[data-testid='stock-customer-image-canvas']\"",
+    "'textarea'",
+    "'.wb-vehicle-chips'",
+  ]) {
+    assert.equal(selectors.includes(selector), true, selector);
+  }
+  assert.match(selectors, /doc\.documentElement/);
+  assert.match(engine, /classifyLane/);
+  assert.match(engine, /isChipElement/);
+  assert.match(engine, /isTextAreaElement/);
+  assert.match(engine, /element\.dataset\.wmsScrollbar = ''/);
+  assert.match(engine, /policy: chips \? 'interaction' : 'system'/);
+
+  // 内联 overflow 容器仍使用既有稳定类名/测试标识，未改页面结构。
   const inlineContainers = read('../src/features/stock/query-warehouse-bar.tsx');
   assert.match(inlineContainers, /className="stock-warehouse-facets"/);
   const customFieldEditor = read('../src/features/master-data/custom-fields/custom-field-editor.tsx');
@@ -53,68 +119,29 @@ test('UI-CONSISTENCY S：共享 6px/token 细滚动条覆盖约定容器且不�
   const customerImage = read('../src/features/stock/customer-image.tsx');
   assert.match(customerImage, /data-testid="stock-customer-image-canvas"/);
 
-  // Chromium 121+ 的标准 scrollbar-color 会压过 ::-webkit-scrollbar；共享入口在 Chromium 作用域复位 antd 的继承/直设值。
-  assert.match(scrollbar, /@supports selector\(::-webkit-scrollbar\)\s*\{/);
-  // 切片边界使用 stripComments 后仍存在的下一个选择器标记，避免依赖被删除的注释。
-  const resetStart = scrollbar.indexOf('@supports selector(::-webkit-scrollbar)');
-  const resetEnd = scrollbar.indexOf('html::-webkit-scrollbar,', resetStart);
-  assert.equal(resetStart >= 0 && resetEnd > resetStart, true, 'chromium reset block slice');
-  const chromiumReset = scrollbar.slice(resetStart, resetEnd);
-  for (const selector of [
-    'html .ant-table-wrapper .ant-table',
-    'html .ant-table-wrapper .ant-table-body',
-    'html .ant-table-wrapper .ant-table-content',
-    'html .ant-picker-dropdown .ant-picker-time-panel-column',
-  ]) {
-    assert.equal(chromiumReset.includes(selector), true, selector);
-  }
-  assert.match(chromiumReset, /scrollbar-color:\s*auto;/);
-  assert.match(chromiumReset, /scrollbar-width:\s*auto;/);
-  // Firefox 降级使用标准属性，但不覆盖 Chromium 的 6px webkit 规则；侧栏真实滚动容器同样获得细滚动条。
-  assert.match(scrollbar, /@supports not selector\(::-webkit-scrollbar\)\s*\{/);
-  assert.match(scrollbar, /scrollbar-width:\s*thin;/);
-  assert.match(scrollbar, /scrollbar-color:\s*var\(--wms-scrollbar-thumb\) var\(--wms-scrollbar-track\);/);
-  const firefoxFallback = scrollbar.slice(scrollbar.indexOf('@supports not selector(::-webkit-scrollbar)'));
-  for (const selector of [
-    '.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)',
-    'html .ant-picker-dropdown .ant-picker-time-panel-column',
-    '.stock-warehouse-facets',
-    "[data-testid='stock-selection-bar-wrap']",
-    '.custom-field-options',
-    '.wms-empty-state',
-    "[data-testid='stock-customer-image-canvas']",
-  ]) {
-    assert.equal(firefoxFallback.includes(selector), true, selector);
-  }
-
-  // 不用 * 全站覆盖、不改变 overflow/滚动语义、不全局 overscroll-behavior、不新增全局 scrollbar-gutter。
+  // 不用 * 全站覆盖、不改变 overflow/滚动语义、不全局 overscroll-behavior、不使用 scrollbar-gutter。
   assert.equal(/(^|[\s,}])\*(?=[\s,{:]|$)/m.test(scrollbar), false);
   assert.equal(/\boverflow(?:-[xy])?\s*:/.test(scrollbar), false);
   assert.equal(/overscroll-behavior/.test(scrollbar), false);
   assert.equal(/scrollbar-gutter/.test(scrollbar), false);
-  // 颜色/圆角只用 token；不出现裸色值或裸圆角/内边距。
+  // 颜色/圆角/内边距只用 token；不出现裸色值或裸圆角/内边距。
   assert.equal(/#[0-9a-f]{3,8}\b/i.test(scrollbar), false);
   assert.equal(/\b(?:transparent|white|black|red|blue)\b/.test(scrollbar), false);
   assert.equal(/border-radius:\s+(?!var\()/.test(scrollbar), false);
-  assert.equal(/padding(?:-[a-z-]+)?\s*:/.test(scrollbar), false);
+  const withoutTokenLanes = scrollbar.replace(/padding-right:\s*var\([^)]+\)\s*!important;/g, '');
+  assert.equal(/padding(?:-[a-z-]+)?\s*:/.test(withoutTokenLanes), false);
 
-  // 刻意隐藏例外与侧栏既有规则保持：共享入口不覆盖它们。
+  // 工作台车辆 chips 保留原生隐藏，并改由控制器显示滚动/悬停/拖动薄条；不叠加第二套原生条。
   const workbench = read('../src/features/workbench/layout.css');
   assert.match(workbench, /\.wb-vehicle-chips\s*\{[\s\S]*?overflow-x:\s*auto;[\s\S]*?scrollbar-width:\s*none;/);
   assert.match(workbench, /\.wb-vehicle-chips::-webkit-scrollbar\s*\{\s*display:\s*none;\s*\}/);
   const sidebar = read('../src/components/sidebar-menu/style.css');
   assert.match(sidebar, /overscroll-behavior:\s*contain;/);
   assert.equal(scrollbar.includes('wb-vehicle-chips'), false);
-  // 只给 .ant-pro-sider-menu 的真实父级滚动容器应用共享规则，不重复引入 ProComponents 自己的 .ant-pro-sider-scroll 规则。
   assert.equal(scrollbar.includes('ant-pro-sider-scroll'), false);
-  const widthRule = scrollbar.slice(
-    scrollbar.indexOf('html::-webkit-scrollbar,'),
-    scrollbar.indexOf('width: var(--wms-scrollbar-size);'),
-  );
-  assert.equal(
-    widthRule.includes('.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar'),
-    true,
-  );
+  assert.equal(scrollbar.includes('::-webkit-scrollbar-thumb'), false);
+  assert.equal(scrollbar.includes('scrollbar-width: thin'), false);
+  assert.equal(scrollbar.includes('--wms-scrollbar-size'), false);
 });
 
 test('UI-CONSISTENCY T：纯文本仅真实截断提示；默认视图与纯图标按钮按场景提示', () => {

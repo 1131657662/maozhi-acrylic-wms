@@ -442,3 +442,38 @@
 - **无产品/CSS/UI 变化**：t50 `f1ad144e` 仅 `tests/e2e/analysis-dashboard.spec.ts` +15/−2，更新 P14 测试以匹配 t44/P02 已批准的 1280 dashboard 2×2 布局（≤1366 `.an-filters` 2×2，1440 保持四列单行；P02 已在 R2 L3-R2 记录、t46 owner-filter 11/11 验证）；不写产品新修复，F19/F02 等产品状态不变。
 - **P14 测试同步**：1440 `.an-field` 四字段同一行（rounded top 分组 `[4]`，top distinct=1）；1280 明确两行、每行2（`[2, 2]`，top distinct=2/2×2）；其余 `.an-kpi`4/`.an-top-col`3/`.an-row-2-1 .an-section`2 仍 top distinct=1；原四字段/四KPI/三排行/两结论/对账、无横溢、1440 页高、图表 ready、卡片高度108/圆角8/字号28、URL/请求、390 移动、双宽/390 截图/metrics 全保留；无产品/CSS/其他测试改动、无删/放宽/retry/sleep/force/改阈值。t50 preflight exit0、定向16/16 pass 1.5m、--list 783/165；t51 复验 PASS（16/16 pass 1.6m，无环境复现）；t52 评审 PASS（无未关闭 blocker/high/medium）；F-L3R3-01 关闭（测试侧）。
 - t49 完整 L3 第三次（候选 `1a831b06`/代码 `638159e1`）原始结果保留：unit 1344/1344、catalog 39/39、main 782/783/1 fail（唯一 P14 旧布局期望）——整体 FAIL 不改写；E-T41-01/E-T46-01 本次预热后未复现（历史保留，不关 FL）；low R2-T47-O1 保留观察；FL-09/FL-20 OPEN。新代码候选 `f1ad144e`；第四次完整 L3 未执行/未通过，须用户另行明确批准并登记预算原因（本批已用3次，不自动第四次）；未 merge/push/预览/迁移/发布。残余 F04/F05/L01/L02/2560×1440原生/真实125%/满数据打印计费/count-variance/B9-0/U-09/实体套打/t39 26 main specs 保留。详见 `R2_ACCEPTANCE` §13、`DECISION_LOG` R2-25…R2-27、`E2E_FLAKE_LEDGER` R2 L3-R3 段。
+
+## kubai-scrollbars 方案 A 增量验收（2026-12-23，只追加；既有 §2–§13 历史保留）
+
+> 用户 2026-12-23 确认选择 **A**：全站统一 overlay 滚动条 **§1+§2+§3**、宽表/日历等横向条 **§4 sticky**、`.wb-vehicle-chips` 交互薄条；**不做 §5/§6/§7**。本节登记新滚动条验收，不删除、不重判上文历史 6px 原生条结论；冲突处以本节及 `DECISION_LOG` KSR-1…KSR-3 为准。既有 Tooltip/键盘/侧栏 IA/R2 布局结论继续生效。
+
+### 范围与实现
+
+- 共享能力：`apps/web/src/components/scrollbar-overlay/`（`geometry.ts` 纯几何/时序、`probe.ts` 系统探针、`selectors.ts` 明确选择器/清让分类、`engine.ts` 单一全站控制器、`index.tsx` React 挂载）与 `apps/web/src/styles/scrollbar.css` 唯一样式入口；`app.tsx` rootContainer 挂载 `<ScrollbarOverlay />` 一次。原生滚动、溢出、wheel/keyboard/touch/scroll anchoring/find-in-page 保留；无假滚动/虚拟化/新依赖/字体；无 `*` 覆盖。
+- 已接入：html 文档页面、展开侧栏真实滚动容器、折叠侧栏 Popup `.ant-menu-submenu-popup .ant-menu`、`.ant-table-body`/`.ant-table-content`、`.receipt-table-scroll`/`.p51-table-scroll`/`.statement-table-scroll`/`.period-list-body`/`.piece-weight-groups`/`.outbound-trip-list`、`.ant-modal-body`/`.ant-drawer-body`/`.ant-modal-wrap`、`.ant-select-dropdown .rc-virtual-list-holder`/`.custom-field-options`/`.ant-dropdown-menu`/`.ant-picker-dropdown .ant-picker-time-panel-column`、`.ant-pro-table-column-setting-list .ant-tree-list-holder`、`.wms-print-template-list`、`.an-calendar-wrap`、`.stock-warehouse-facets`/`[data-testid='stock-selection-bar-wrap']`/`.wms-empty-state`/`[data-testid='stock-customer-image-canvas']`、多行 `textarea`、`.wb-vehicle-chips`。
+- 清让：仅滚动区实际溢出且条激活时，内容类右 padding 16px（`--wms-space-16`），菜单/弹层类（dropdown/select/picker/popover/submenu popup）10px lane（`--wms-scrollbar-menu-lane`）；`.ant-table-body`/`.ant-table-content` 例外：不追加容器 padding，保持 R2 固定列/表头对齐与 b6b/F19 的精确定量 scrollWidth（已由 b6b/list-status 回归验证，现有单元格 padding 清让操作区）；非溢出侧栏不缩内容、不改变 R2 折叠/展开宽度；Modal/Drawer body 归内容类 16px，`.ant-modal-wrap` 不补 padding。条自身全局 `pointer-events:none`，仅 hit zone/thumb 接收指针；textarea 全禁用指针以保选字。
+
+### 验证结果（本批，L0/L2 定向；不构成完整 L3）
+
+- `npm run check:preflight`：**exit0**；文案禁用词 0、design-token 新增 0（Web 文件 987，现有 18/待清理 0）、裸 DOM title 0。
+- `npm run build`：**exit0**（typecheck + Webpack Umi v4.7.3 compiled successfully）。
+- Web 单测（`npx tsx --test apps/web/tests/scrollbar-overlay.test.ts apps/web/tests/ui-consistency.test.ts apps/web/tests/print-b9.test.ts`）：**20/20 pass**（0 fail/0 skipped）。覆盖几何 cap40/min32、长度缓动 14/s、拖动比例、轨道 90%/260ms、Always/When scrolling 800ms+200ms/30% ink、probe offset 判定与 resize/focus、sticky 2px 锚点、forced-colors/reduced-motion 静态规则、选择器清单、更新后的 UI-CONSISTENCY S/print-b9 静态断言。
+- 新增 headed 真实浏览器 E2E `tests/e2e/scrollbar-overlay.spec.ts`（Playwright Chromium，1440×960/1280×800，另 1280×520 sticky；`--workers=1 --retries=0`）：**11 用例全部通过**（最终代码同轮 2–11 通过；首例仅修正测试自身的临时原生条测量样式后复跑通过，非产品改动）。覆盖 page/sidebar expanded + collapsed popup/column settings/inbound table 实页、Modal（关账阻断，body 1138/720 与 1280 下 560）、Audit Drawer（4283/903）、sticky 宽表 1280×520、chips（mock 10 车号）、textarea DOM fixture、19 个剩余选择器 DOM harness、reduced-motion、forced-colors、When scrolling 模拟。
+- 受影响既有定向 E2E 按新设计真实结果更新（未删业务/可访问性语义、未放宽阈值；仅旧 6px 原生条断言改为 overlay 原生隐藏/4px/cap/aria/清让/sticky 可接受状态，并增加动画/激活等待）：`hover-tooltip.spec.ts` **6/6 pass**、`sidebar-ia.spec.ts` **8/8 pass**、`period-close.spec.ts` **5/5 pass**（最终测试文件复跑；本机 warm 时）。未运行完整 `npm run test` / 完整 `npm run test:e2e` / L3。
+- **R2 不变量回归**：`workbench-density.spec.ts` **6/6 pass**（chips 单行/隐藏原生条/查看全部/四档密度未回归）；`b6b-resizable-columns.spec.ts` **4/4 pass**、`list-status-layout.spec.ts` **4/4 pass**（最终 8/8）。初次跑 b6b/list-status 发现给 `.ant-table-body` 加 16px 清让 padding 会令 scrollWidth +16 且固定 status 列 alignment 偏差 15px（antd 挂载时按原生滚动条宽度插入 header scrollbar 占位列）；已改为表体不追加容器 padding，并在 `scrollbar.css` 首屏对 `.ant-table-body/.ant-table-content` 隐藏原生条使 antd `getTargetScrollBarSize` 测得 0，从而表头/表体同宽、固定列对齐而 overlay 仍零占位。最终重跑 8/8；未改/弱化 b6b 或 list-status 断言。
+
+### 量测摘要（headed, DPR1, 实际日志 `.local/scrollbar-overlay/e2e-measurements.json`）
+
+- 系统探针 Always：隐藏 probe `offsetWidth-clientWidth=15`；overlay bar `data-mode=always` 静止可见，ink alpha 0.4、thumb 宽 4、track alpha 0；悬停 8px/0.5、track 0.06；拖动 8px/0.6；轨道右/下内缩 3px；bar 宽/高 16 命中区。
+- 表格原生隐藏增益：/inbound `.ant-table-body` 1440 从 native `clientWidth=1169` → hidden **1184**（+15），1280 `1153→1168`（+15）；`scrollbarWidth=none`、`offsetWidth-clientWidth=0`（vbar/hbar=0），表体 `paddingRight=0px`（例外见下）、`scrollWidth=2196`（保持列宽求和/固定列对齐）。页面文档 `scrollWidth-innerWidth=0`（1440/1280）；表格高度保持 440（1440，10 整行）/308（1280，7 整行）。
+- thumb cap：page 1440/960 高 381.59/954 usable（≈40%）；页面 1280 高 327.95/…；inbound 表格竖 thumb 83.39/track 434（<40%）、横 471.19/track 1178；侧栏全展开高 341.59/track 854；小于 cap 的短内容仍 ≥32px（floor；tiny track 服从 cap）。
+- sticky：1280×520、页面滚 100 后 `.ant-table-body` 底 630>viewport，横条 pinned 视觉轨道底=518（视口底−2），stuck 时 thumb `rgb(216,224,229)` 实色 + surface ring，悬停恢复 alpha 0.5/无 ring；滚到页面底部后条回表底不 stuck。Modal/Drawer 内横向条锚定到最近纵向滚动区（Modal body），不在视口底部压 footer。
+- 菜单 lane：折叠侧栏 Popup `paddingRight=10px`、bar 宽 16/thumb 4；列设置 tree `paddingRight=10px`、track 高 274、thumb 109.6（cap）；展开侧栏实际溢出时才 `paddingRight=16px`，默认 1440 不溢出时 `paddingRight=0px` 保持原宽。
+- 遮挡/层级：Modal/Drawer 打开时背景页面/侧栏条不显示、不拦截点击（reopen 复选框可点、关账表内横条可见）；动画期间控制器以 `elementsFromPoint` 防错位条截获内容；During 800ms When scrolling 静止淡出至 opacity 0，悬浮 hit zone 可再显；reduced-motion transition-duration 0s、40ms 内分页直接跳至 1044/1168；forced-colors 下 native `scrollbarWidth=auto`、nativeWidth=15、overlay root `display:none`。
+
+### 边界与残余
+
+- **不做**：§5 搜索标记、§6 章节刻度、§7 分组气泡；无搜索 hover 卡片/landmark/泡泡。
+- **验证边界**：未跑完整单测/完整 E2E/L3，未 merge/push/预览重建/服务器写；真实系统设置 Only Always（探针 15）实测，When scrolling 以确定性 QA 开关 + 前端真实行为模拟；未实跑 Firefox、2560×1440 原生/125% 缩放、真实触屏设备；pick-time/打印模板列表/日历/部分 inline 容器用真实浏览器 DOM harness（真实选择器/样式/共享控制器）而非逐页自然数据打开；textarea 用真实页面插入的真实 `textarea` fixture 验证 pointer-events/选字（不修改产品数据）。
+- 表体例外说明：`.ant-table-body`/`.ant-table-content` 的 `paddingRight` 保持 `0px`（不清让也不改现有单元格布局）；其 overlay bar 仍同为 16px hit zone/4px token 细条，横向条仍按 §4 sticky。Modal/Drawer body 与侧栏等非表体容器在实际溢出时分别保持 16px/10px 清让/菜单 lane。
+- 新增/更新测试：`apps/web/tests/scrollbar-overlay.test.ts`（新）、`apps/web/tests/ui-consistency.test.ts`（S 首测改为方案 A 静态断言，T 保留）、`apps/web/tests/print-b9.test.ts`（滚动条断言改为方案 A，几何/业务保持）、`tests/e2e/scrollbar-overlay.spec.ts`（新 11 用例）、`tests/e2e/hover-tooltip.spec.ts`、`tests/e2e/sidebar-ia.spec.ts`、`tests/e2e/period-close.spec.ts`。逐文件提交与证据见 `DECISION_LOG` KSR-3 与 `.local/scrollbar-overlay/`（不进 Git）。
