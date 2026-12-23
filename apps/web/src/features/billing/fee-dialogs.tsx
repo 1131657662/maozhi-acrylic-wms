@@ -168,7 +168,7 @@ export function FeePriceModal({
   onClose: () => void;
   onDone: (event: FeeEvent) => void;
 }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<PriceFormValues>();
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
@@ -238,16 +238,33 @@ export function FeePriceModal({
   }
 
   const qty = method === 'quantity_times_unit_price';
+  function handleClose() {
+    if (mutation.isPending) return;
+    if (!form.isFieldsTouched()) {
+      onClose();
+      return;
+    }
+    modal.confirm({
+      title: t.fees.drawer.unsavedTitle,
+      content: t.fees.drawer.unsavedBody,
+      okText: t.fees.drawer.unsavedDiscard,
+      cancelText: t.fees.drawer.unsavedKeep,
+      onOk: () => {
+        form.resetFields();
+        onClose();
+      },
+    });
+  }
   return (
     <Modal
       open={Boolean(event)}
       title={t.fees.price.title}
-      onCancel={onClose}
+      onCancel={handleClose}
       destroyOnHidden
       width={560}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button onClick={handleClose}>{t.common.cancel}</Button>
           <Button type="primary" loading={mutation.isPending} onClick={() => void submit()}>
             {t.fees.price.submit}
           </Button>
@@ -345,7 +362,7 @@ export function FeeTransferModal({
   onClose: () => void;
   onDone: (event: FeeEvent) => void;
 }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<TransferFormValues>();
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
@@ -391,16 +408,33 @@ export function FeeTransferModal({
   }
 
   const current = event?.allocationMonth ?? '';
+  function handleClose() {
+    if (mutation.isPending) return;
+    if (!form.isFieldsTouched()) {
+      onClose();
+      return;
+    }
+    modal.confirm({
+      title: t.fees.drawer.unsavedTitle,
+      content: t.fees.drawer.unsavedBody,
+      okText: t.fees.drawer.unsavedDiscard,
+      cancelText: t.fees.drawer.unsavedKeep,
+      onOk: () => {
+        form.resetFields();
+        onClose();
+      },
+    });
+  }
   return (
     <Modal
       open={Boolean(event)}
       title={t.fees.transfer.title}
-      onCancel={onClose}
+      onCancel={handleClose}
       destroyOnHidden
       width={560}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button onClick={handleClose}>{t.common.cancel}</Button>
           <Button type="primary" loading={mutation.isPending} onClick={() => void submit()}>
             {t.fees.transfer.submit}
           </Button>

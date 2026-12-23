@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Descriptions, Drawer, Flex, Input, Modal, Popconfirm, Progress, Select, Skeleton, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, App, Button, Descriptions, Drawer, Flex, Input, Modal, Popconfirm, Progress, Select, Skeleton, Space, Table, Tag, Typography } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   listTime,
@@ -438,9 +439,9 @@ export function PrintJobDetailDrawer({
                 <Button onClick={() => setReprintOpen(true)}>{printCopy.records.reprint}</Button>
               )}
               {job.jobType === 'statement_reprint' && (
-                <Tooltip title={printCopy.records.newVersionHint} trigger={['hover', 'focus']}>
+                <HintTooltip title={printCopy.records.newVersionHint} trigger={['hover', 'focus']}>
                   <Link to="/statements">{printCopy.records.newVersion}</Link>
-                </Tooltip>
+                </HintTooltip>
               )}
             </Flex>
           </Space>

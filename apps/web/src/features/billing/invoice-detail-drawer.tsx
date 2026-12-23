@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, App, Button, Drawer, Skeleton, Table, Tabs, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Drawer, Skeleton, Table, Tabs, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useIsAdmin } from '../auth/role-gate';
 import { RequestError } from '../../components/RequestError';
@@ -380,7 +381,7 @@ export function InvoiceDetailDrawer({
             <Button onClick={() => setPreviewOpen(true)} disabled={!data} data-testid="invoice-detail-preview">
               {copy.preview}
             </Button>
-            <Tooltip title={data && !data.hasExcelTemplate ? t.invoices.actions.exportExcelDisabled : ''}>
+            <HintTooltip title={data && !data.hasExcelTemplate ? t.invoices.actions.exportExcelDisabled : ''}>
               <span className="billing-disabled-wrap">
                 <Button
                   icon={<DownloadOutlined aria-hidden />}
@@ -392,7 +393,7 @@ export function InvoiceDetailDrawer({
                   {copy.exportExcel}
                 </Button>
               </span>
-            </Tooltip>
+            </HintTooltip>
             {printTarget ? (
               <BillingPrintTrigger target={printTarget} label={copy.print} type="default" size="middle" testId="invoice-detail-print" />
             ) : null}

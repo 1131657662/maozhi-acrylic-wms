@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Radio, Select, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Radio, Select, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ApiError } from '../../api/errors';
@@ -460,13 +461,13 @@ export function SettingsWarehouse({
         <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
           <div className="billing-drawer-section-title">{agreementCopy.title}</div>
           {readOnlyReason ? (
-            <Tooltip title={readOnlyReason}>
+            <HintTooltip title={readOnlyReason}>
               <span className="billing-disabled-wrap">
                 <Button icon={<PlusOutlined aria-hidden />} disabled>
                   {agreementCopy.add}
                 </Button>
               </span>
-            </Tooltip>
+            </HintTooltip>
           ) : (
             <Button icon={<PlusOutlined aria-hidden />} onClick={() => setAgreementOpen(true)}>
               {agreementCopy.add}
@@ -518,13 +519,13 @@ export function SettingsWarehouse({
               width: 84,
               render: (_, row) =>
                 readOnlyReason ? (
-                  <Tooltip title={readOnlyReason}>
+                  <HintTooltip title={readOnlyReason}>
                     <span className="billing-disabled-wrap">
                       <Button type="link" size="small" disabled>
                         {row.enabled ? agreementCopy.disable : agreementCopy.enable}
                       </Button>
                     </span>
-                  </Tooltip>
+                  </HintTooltip>
                 ) : (
                   <Button
                     type="link"

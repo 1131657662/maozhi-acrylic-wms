@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, DatePicker, Drawer, Select, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, DatePicker, Drawer, Select, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { AccountBookOutlined, CalculatorOutlined, PlusOutlined } from '@ant-design/icons';
@@ -439,7 +440,7 @@ export function SettlementPage() {
                   {t.settlement.preview.action}
                 </Button>
                 {admin ? (
-                  <Tooltip title={confirmReason ?? ''}>
+                  <HintTooltip title={confirmReason ?? ''}>
                     <span className="billing-disabled-wrap">
                       <Button
                         type="primary"
@@ -450,7 +451,7 @@ export function SettlementPage() {
                         {t.settlement.confirm.action}
                       </Button>
                     </span>
-                  </Tooltip>
+                  </HintTooltip>
                 ) : (
                   <GuardedButton type="primary" reason={confirmReason} data-testid="settlement-confirm">
                     {t.settlement.confirm.action}

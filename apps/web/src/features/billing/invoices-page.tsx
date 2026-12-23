@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { App, Button, DatePicker, Drawer, Dropdown, Form, Select, Skeleton, Table, Tooltip } from 'antd';
+import { App, Button, DatePicker, Drawer, Dropdown, Form, Select, Skeleton, Table } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
@@ -177,12 +178,12 @@ export function InvoicesPage() {
         key: 'excel',
         disabled: !row.hasExcelTemplate || exportingId === row.id,
         label: (
-          <Tooltip title={excelReason ?? t.invoices.actions.exportExcelHint}>
+          <HintTooltip title={excelReason ?? t.invoices.actions.exportExcelHint}>
             <span>
               {t.invoices.actions.exportExcel}
               {excelReason ? `（${excelReason}）` : ''}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ),
       },
       {
@@ -190,12 +191,12 @@ export function InvoicesPage() {
         danger: true,
         disabled: Boolean(correctReason) || correctLoadingId === row.id,
         label: (
-          <Tooltip title={correctReason ?? ''}>
+          <HintTooltip title={correctReason ?? ''}>
             <span>
               {t.invoices.actions.correct}
               {correctReason ? `（${correctReason}）` : ''}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ),
       },
     ];

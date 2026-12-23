@@ -114,17 +114,39 @@ export function InvoiceCorrectModal({
     });
   }
 
+  function handleClose() {
+    if (mutation.isPending) return;
+    if (!reason.trim() && selectedIds.length === 0) {
+      onClose();
+      return;
+    }
+    modal.confirm({
+      title: t.fees.drawer.unsavedTitle,
+      content: t.fees.drawer.unsavedBody,
+      okText: t.fees.drawer.unsavedDiscard,
+      cancelText: t.fees.drawer.unsavedKeep,
+      onOk: () => {
+        setReason('');
+        setSelectedIds([]);
+        setReasonError(null);
+        setError(null);
+        setConflict(false);
+        onClose();
+      },
+    });
+  }
+
   return (
     <Modal
       open={open}
       title={detail ? `${copy.title} · ${detail.invoiceNo} v${detail.versionNo}` : copy.title}
-      onCancel={() => (!mutation.isPending ? onClose() : undefined)}
+      onCancel={handleClose}
       destroyOnHidden
       width={720}
       maskClosable={false}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose} disabled={mutation.isPending}>
+          <Button onClick={handleClose} disabled={mutation.isPending}>
             {t.common.cancel}
           </Button>
           <Button

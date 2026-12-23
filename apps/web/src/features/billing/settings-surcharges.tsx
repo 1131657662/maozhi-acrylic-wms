@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Radio, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Radio, Select, Space, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -286,13 +287,13 @@ export function SettingsSurcharges({
       <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
         <span className="billing-hint">{t.settings.sectionHints.surcharge}</span>
         {readOnlyReason ? (
-          <Tooltip title={readOnlyReason}>
+          <HintTooltip title={readOnlyReason}>
             <span className="billing-disabled-wrap">
               <Button icon={<PlusOutlined aria-hidden />} disabled>
                 {copy.add}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <Button icon={<PlusOutlined aria-hidden />} onClick={() => setDrawer({ open: true, item: null })}>
             {copy.add}
@@ -343,13 +344,13 @@ export function SettingsSurcharges({
             width: 128,
             render: (_, row) =>
               readOnlyReason ? (
-                <Tooltip title={readOnlyReason}>
+                <HintTooltip title={readOnlyReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled>
                       {copy.edit}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               ) : (
                 <div className="billing-row-actions">
                   <Button type="link" size="small" onClick={() => setDrawer({ open: true, item: row })}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -248,13 +249,13 @@ export function SettingsPrices({
       <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
         <span className="billing-hint">{t.settings.sectionHints[kind === 'handling' ? 'handling' : 'container']}</span>
         {readOnlyReason ? (
-          <Tooltip title={readOnlyReason}>
+          <HintTooltip title={readOnlyReason}>
             <span className="billing-disabled-wrap">
               <Button icon={<PlusOutlined aria-hidden />} disabled>
                 {kind === 'handling' ? copy.addHandling : copy.addContainer}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <Button icon={<PlusOutlined aria-hidden />} onClick={() => setDrawerOpen(true)}>
             {kind === 'handling' ? copy.addHandling : copy.addContainer}
@@ -316,13 +317,13 @@ export function SettingsPrices({
             width: 84,
             render: (_, row) =>
               readOnlyReason ? (
-                <Tooltip title={readOnlyReason}>
+                <HintTooltip title={readOnlyReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled>
                       {row.enabled ? copy.disable : copy.enable}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               ) : (
                 <Button
                   type="link"
