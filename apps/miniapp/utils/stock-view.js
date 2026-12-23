@@ -8,6 +8,7 @@
  * - 按件重库存行：所需字段齐全且与条件不符 → 已知不匹配；字段缺失无法判断 → 资料不足；匹配 → 已知匹配。
  */
 const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
+const { productCodeText } = require('./product-code');
 
 const STOCK_VIEW = {
   maxRowsPerLayer: 200,
@@ -456,7 +457,7 @@ function groupDisplay(group, index, warehouseOptions) {
     productName: group.productName,
     productCode: group.productCode,
     productModel: group.productModel,
-    subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+    subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
     aggregate: aggregateSum
       ? {
           packages: aggregateSum.packages,
@@ -768,7 +769,7 @@ function buildDetail(group, filter, options) {
     productName: group.productName,
     productCode: group.productCode,
     productModel: group.productModel,
-    subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+    subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
     scopeText: `${group.ownerName} · ${
       whEntries.length === 1 ? whEntries[0].name : `${whEntries.length} 个仓库合计`
     }`,
@@ -894,7 +895,7 @@ function buildLabelResult(input) {
         index: groupIndexByKey.has(key) ? groupIndexByKey.get(key) : -1,
         ownerName: hit.ownerName,
         productName: hit.productName,
-        subTitle: [hit.productCode, hit.productModel].filter(Boolean).join(' · '),
+        subTitle: [productCodeText(hit.productCode), hit.productModel].filter(Boolean).join(' · '),
         breakdownText: warehouses.map((warehouse) => `${warehouse.name} ${warehouse.pieces} 件`).join(' · '),
         knownText: `匹配 ${hit.pieces} 件 / ${formatTonnesText(hit.weightGrams)}`,
         pieces: hit.pieces,
@@ -932,7 +933,7 @@ function buildLabelResult(input) {
         kind: 'bucket',
         scopeLine: `${group.ownerName} · ${value.name}`,
         productName: group.productName,
-        subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+        subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `资料不足 ${value.pieces} 件 / ${formatTonnesText(value.weightGrams)}`,
       });
     });
@@ -957,7 +958,7 @@ function buildLabelResult(input) {
         kind: 'aggregate',
         scopeLine: `${group.ownerName} · ${value.name}`,
         productName: group.productName,
-        subTitle: [group.productCode, group.productModel].filter(Boolean).join(' · '),
+        subTitle: [productCodeText(group.productCode), group.productModel].filter(Boolean).join(' · '),
         text: `按包/吨库存 ${value.packages} 包 / ${formatTonnesText(value.weightGrams)}，无件重标签明细`,
       });
     });

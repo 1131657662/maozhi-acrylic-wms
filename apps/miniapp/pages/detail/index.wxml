@@ -152,6 +152,10 @@
           <view class="line-info">
             <text class="line-name">{{item.productNameText}}</text>
             <text wx:if="{{item.productModelText}}" class="line-model">{{item.productModelText}}</text>
+            <view wx:if="{{item.goodsCodeText}}" class="goods-code">
+              <text class="goods-code-label">商品编码</text>
+              <text class="goods-code-value">{{item.goodsCodeText}}</text>
+            </view>
             <view class="line-quantities">
               <text class="line-plan">计划 {{item.metrics.plan.displayText}}</text>
               <text class="line-registered">本行已记 {{item.metrics.registered.displayText}}</text>

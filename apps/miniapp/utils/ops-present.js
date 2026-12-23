@@ -14,6 +14,7 @@ const {
   activeTripFromWorkList,
   sessionMatchesActiveTrip,
 } = require('./work-context');
+const { productCodeText } = require('./product-code');
 
 /**
  * R5 现场作业（扫码 / 手输 / 选件重 / 本行记录）共用展示：
@@ -60,6 +61,7 @@ function findOrderLine(order, workList, lineId) {
     plannedWeightGrams,
     batchNo: asText(base.batchNo, asText(work.batchNo, '')),
     grade: asText(base.grade, asText(work.grade, '')),
+    productCode: asText(base.productCode, asText(work.productCode, '')),
   };
 }
 
@@ -84,6 +86,7 @@ function presentOpsHeader(order, lineId, workList, site) {
     productModel: line.productModel,
     productLabel: line.productModel ? `${productName} · ${line.productModel}` : productName,
     specText: line.productModel || '规格未填',
+    goodsCodeText: productCodeText(line.productCode),
     measureMode: line.measureMode,
     measureModeLabel: measureModeLabel(line.measureMode),
     isPieceWeight,

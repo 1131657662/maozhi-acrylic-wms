@@ -97,6 +97,7 @@
     <view class="kv-row"><text class="kv-label">条码</text><text class="kv-value">{{result.barcode}}</text></view>
     <view class="kv-row"><text class="kv-label">货主</text><text class="kv-value">{{result.ownerName}}</text></view>
     <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">商品</text><text class="kv-value">{{result.productLabel}}</text></view>
+    <view wx:if="{{result.mapped && result.goodsCodeText}}" class="kv-row"><text class="kv-label">商品编码</text><text class="kv-value">{{result.goodsCodeText}}</text></view>
     <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">参考件重</text><text class="kv-value">{{result.weightText}}</text></view>
     <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">原始规格</text><text class="kv-value">{{result.sourceSpecText}}</text></view>
     <view wx:if="{{result.mapped && result.externalCodeText !== '—'}}" class="kv-row"><text class="kv-label">商品外部编码</text><text class="kv-value">{{result.externalCodeText}}</text></view>

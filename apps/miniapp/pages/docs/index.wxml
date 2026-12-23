@@ -154,6 +154,9 @@
                   <view class="doc-hit-product">
                     <text wx:for="{{hit.productSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
                   </view>
+                  <view wx:if="{{hit.hasGoodsCode}}" class="doc-hit-meta">
+                    <text>商品编码 </text><text wx:for="{{hit.goodsCodeSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+                  </view>
                   <view wx:if="{{hit.hasMeta}}" class="doc-hit-meta">
                     <text wx:for="{{hit.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
                   </view>

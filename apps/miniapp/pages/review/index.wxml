@@ -172,6 +172,10 @@
           <text class="sub-title grow rv-line-name">{{item.productLabel}}</text>
           <text class="status-pill status-pill-{{item.statusTone}}">{{item.statusLabel}}</text>
         </view>
+        <view wx:if="{{item.goodsCodeText}}" class="goods-code">
+          <text class="goods-code-label">商品编码</text>
+          <text class="goods-code-value">{{item.goodsCodeText}}</text>
+        </view>
         <view class="rv-line-figures">
           <text class="rv-plan">{{item.planText}}</text>
           <text class="rv-registered">{{item.registeredText}}</text>

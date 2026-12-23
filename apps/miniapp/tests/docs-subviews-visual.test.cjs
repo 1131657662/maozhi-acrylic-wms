@@ -57,7 +57,8 @@ const INBOUND_SUBVIEW_MARKER =
 
 const PROTECTED = {
   'utils/docs-display.js': '85d1b9f61b2847834910b2962a310d5f8fcff072b9454016463d2df4ec3444e3',
-  'utils/docs-view.js': 'afef7a8561e27a19807cd1dd8fdb7df30042173fd95ed8e880ed10da1c703c3c',
+  // P13-WX owner fields Phase 1A（用户批准范围）：docs-view 仅新增净化商品编码/视图白名单；其余保护文件哈希不变。
+  'utils/docs-view.js': '34e7af4837d8dbe8b58881faede98947b3a5874ffb2c5d88c9145457625c1783',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
@@ -72,8 +73,9 @@ const PROTECTED = {
   'pages/stock/index.js': '3d373d3f332666233e3779785045c1c35cb5ce28f1956354de1d41988e35f942',
   'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
-  'pages/bucket/index.wxml': '9ce41ae891bf462eb679272b72529b7293f4cdb16965161875cdfb12c5f25758',
-  'pages/line-record/index.wxml': '56eceba86d612e3036b16f606fcd936da925afe619f83ae85b8686ddffb550fa',
+  // Phase 1A 仅追加只读「商品编码」节点；PA-01 按钮原文/属性不在改动范围。
+  'pages/bucket/index.wxml': '117a9678e4a304733638baf9828f4444a2d12bf6cd688fd7519484f3455bd3a8',
+  'pages/line-record/index.wxml': '0d2a091a69df422889c9b85db0d830651e541d8193b3cf47fd294007fba63e0c',
 };
 
 afterEach(() => {

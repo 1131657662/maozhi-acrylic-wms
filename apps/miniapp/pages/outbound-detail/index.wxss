@@ -75,3 +75,6 @@
 .outbound-detail-v2 .doc-line-extra { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-small); line-height: 18px; overflow-wrap: anywhere; word-break: break-word; }
 .outbound-detail-v2 .doc-mark { color: var(--color-primary-dark); font-weight: var(--weight-bold); background: var(--color-warning-soft); border-radius: 2px; }
 .outbound-detail-v2 .doc-readonly-note { padding: var(--space-3) var(--space-page) var(--space-7); color: var(--color-text-secondary); font-size: var(--font-small); line-height: 18px; text-align: center; }
+.outbound-detail-v2 .goods-code { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); row-gap: 0; margin-top: var(--space-2); }
+.outbound-detail-v2 .goods-code-label { flex: 0 0 auto; font-size: var(--font-small); line-height: 18px; color: var(--color-text-muted); }
+.outbound-detail-v2 .goods-code-value { flex: 1 1 auto; min-width: 0; font-size: var(--font-desc); line-height: 19px; font-weight: var(--weight-semibold); color: var(--color-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-word; }

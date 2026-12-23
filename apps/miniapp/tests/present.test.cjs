@@ -420,6 +420,8 @@ test('发货详情与列表不显示内部 UUID/货主编码/仓库编码，计�
   assert.equal('ownerCode' in detail, false);
   assert.equal('warehouseCode' in detail, false);
   assert.equal('productCode' in detail.lines[0], false);
+  assert.equal(detail.lines[0].goodsCodeText, '', '内部 productCode 的净化展示字段为空');
+  assert.equal('goodsCodeText' in detail.lines[0], true);
 });
 
 test('同车分卡：同车不同收货方分开，同车同收货方合并，缺车号不跨单合并', () => {
@@ -965,6 +967,7 @@ test('条码资料查询只展示当前目录字段：未映射/未找到不伪�
   assert.equal(mapped.productLabel, '腈纶短纤 · 3D');
   assert.equal(mapped.weightText, '25.0 千克');
   assert.equal(mapped.externalCodeText, 'ACR-032');
+  assert.equal(mapped.goodsCodeText, '', '未赋业务编码的内部值不作为商品编码显示');
   const mappedJson = JSON.stringify(mapped);
   assert.equal(mappedJson.includes(OWNER_CODE), false);
   assert.equal(mappedJson.includes(PRODUCT_UUID), false);
@@ -986,6 +989,7 @@ test('条码资料查询只展示当前目录字段：未映射/未找到不伪�
   assert.equal(unmapped.mapped, false);
   assert.equal(unmapped.statusText, '未映射商品');
   assert.equal(unmapped.productLabel, '');
+  assert.equal(unmapped.goodsCodeText, '', '未映射不显示商品编码');
   assert.equal(JSON.stringify(unmapped).includes('不应显示'), false);
   assert.equal(JSON.stringify(unmapped).includes(PRODUCT_UUID), false);
 

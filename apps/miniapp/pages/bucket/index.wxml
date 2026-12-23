@@ -66,6 +66,10 @@
         <text class="caption ellipsis bucket-head-spec">{{context.specText}}</text>
       </view>
       <view class="caption mt-4 ellipsis">{{context.planText}}<text wx:if="{{context.planBatchText !== '不限制' || context.planGradeText !== '不限制'}}"> · 计划批号 {{context.planBatchText}} · 计划等级 {{context.planGradeText}}</text></view>
+      <view wx:if="{{context.goodsCodeText}}" class="goods-code">
+        <text class="goods-code-label">商品编码</text>
+        <text class="goods-code-value">{{context.goodsCodeText}}</text>
+      </view>
     </view>
 
     <view wx:if="{{replaceMode}}" class="banner banner-warning">

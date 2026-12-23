@@ -485,6 +485,7 @@ test('新页单内搜索：打开/输入即时 0 请求，仅命中行默认展�
   coded.page.detailQueryChanged({ detail: { value: 'acr-032' } });
   assert.equal(coded.page.data.detailVisibleCount, 1);
   assert.equal(coded.page.data.detailLines[0].lineNo, 1);
+  assert.equal(coded.page.data.detailLines[0].goodsCodeText, 'ACR-032');
   coded.page.detailQueryChanged({ detail: { value: '大包' } });
   assert.equal(coded.page.data.detailVisibleCount, 1);
   coded.page.detailQueryChanged({ detail: { value: '大包 不存在' } });

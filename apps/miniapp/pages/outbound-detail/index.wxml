@@ -106,6 +106,10 @@
             <view wx:if="{{item.modelText}}" class="doc-line-model">
               <text wx:for="{{item.modelSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
             </view>
+            <view wx:if="{{item.goodsCodeText}}" class="goods-code">
+              <text class="goods-code-label">商品编码</text>
+              <text class="goods-code-value">{{item.goodsCodeText}}</text>
+            </view>
             <view class="doc-line-sub">
               <text wx:for="{{item.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
             </view>

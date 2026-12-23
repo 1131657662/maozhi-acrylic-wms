@@ -886,6 +886,9 @@ test('出库只读详情：三组数量取真实 metrics（计划/本趟现场�
 
   const line1 = detail.lines[0];
   assert.equal(line1.lineNo, 1);
+  assert.equal(line1.goodsCodeText, 'P1', '出库单据行展示净化商品编码');
+  assert.equal('productCode' in line1, false, '详情行不透传原始 productCode');
+  assert.equal('customFields' in line1, false, '详情行不透传原始 customFields');
   assert.equal(line1.metrics.plan.displayText, '15 包 / 5.0000 吨');
   assert.equal(line1.metrics.registered.displayText, '2 包 / 0.0500 吨');
   assert.equal(line1.metrics.actual.displayText, '1 包 / 0.0250 吨');
@@ -899,6 +902,7 @@ test('出库只读详情：三组数量取真实 metrics（计划/本趟现场�
   assert.ok(line1.searchText.includes('ZX-01'));
 
   const line2 = detail.lines[1];
+  assert.equal(line2.goodsCodeText, 'P2');
   assert.equal(line2.metaText, '原单第 2 行 · 按件重');
   assert.equal(line2.metrics.registered.displayText, '0 件 / 0.0000 吨');
   assert.equal(line2.metrics.actual.displayText, '0 件 / 0.0000 吨');
@@ -951,6 +955,9 @@ test('入库只读详情：确认入库口径、日期折叠、行字段与逐�
 
   const line1 = detail.lines[0];
   assert.equal(line1.lineNo, 1);
+  assert.equal(line1.goodsCodeText, 'P1', '入库单据行展示净化商品编码');
+  assert.equal('productCode' in line1, false, '详情行不透传原始 productCode');
+  assert.equal('customFields' in line1, false, '详情行不透传原始 customFields');
   assert.equal(line1.productLabel, '半光 S611 · 6.67 × 102');
   assert.equal(line1.measureModeLabel, '按件重');
   assert.equal(line1.isPieceWeight, true);

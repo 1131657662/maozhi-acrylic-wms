@@ -13,6 +13,7 @@ const {
   measureModeLabel,
 } = require('./labels');
 const { businessCodeOf, cleanText, presentDetail, presentInboundDetail } = require('./present');
+const { productCodeText } = require('./product-code');
 
 /**
  * 单据（出库单 / 入库单）只读视图投影：纯函数，不做网络请求、不写存储。
@@ -354,12 +355,16 @@ function outboundHitView(line, query, index) {
   if (cleanOptionalText(line && line.grade)) metaParts.push(`等级 ${cleanOptionalText(line.grade)}`);
   if (cleanOptionalText(line && line.measureMode)) metaParts.push(measureModeLabel(line.measureMode));
   const metaText = metaParts.join(' · ');
+  const goodsCodeText = productCodeText(line && line.productCode);
   return {
     key: `hit-${line && line.lineId ? line.lineId : lineNo}-${index}`,
     lineId: line && line.lineId ? line.lineId : '',
     lineNo,
     lineNoText: `第 ${lineNo} 行`,
     productSegments: keyedSegments(productText, query, 'text'),
+    goodsCodeText,
+    goodsCodeSegments: keyedSegments(goodsCodeText, query, 'text'),
+    hasGoodsCode: Boolean(goodsCodeText),
     metaSegments: keyedSegments(metaText, query, 'text'),
     hasMeta: Boolean(metaText),
   };
@@ -375,12 +380,16 @@ function inboundHitView(line, query, index) {
   if (cleanOptionalText(line && line.grade)) metaParts.push(`等级 ${cleanOptionalText(line.grade)}`);
   if (cleanOptionalText(line && line.measureMode)) metaParts.push(measureModeLabel(line.measureMode));
   const metaText = metaParts.join(' · ');
+  const goodsCodeText = productCodeText(line && line.productCode);
   return {
     key: `hit-${line && line.lineId ? line.lineId : lineNo}-${index}`,
     lineId: line && line.lineId ? line.lineId : '',
     lineNo,
     lineNoText: `第 ${lineNo} 行`,
     productSegments: keyedSegments(productText, query, 'text'),
+    goodsCodeText,
+    goodsCodeSegments: keyedSegments(goodsCodeText, query, 'text'),
+    hasGoodsCode: Boolean(goodsCodeText),
     metaSegments: keyedSegments(metaText, query, 'text'),
     hasMeta: Boolean(metaText),
   };
@@ -534,21 +543,46 @@ function outboundDetailLineView(line, index, order) {
   const batchNo = cleanOptionalText(line.batchNo) || cleanOptionalText(line.batchNoText);
   const grade = cleanOptionalText(line.grade) || cleanOptionalText(line.gradeText);
   const memoText = cleanOptionalText(line.memoText) || cleanOptionalText(line.memo);
-  return Object.assign({}, line, {
+  const goodsCodeText = productCodeText(line.productCode);
+  return {
+    id: line.id,
+    sourceIndex: line.sourceIndex,
     lineNo,
-    nameText: cleanOptionalText(line.productNameText) || cleanOptionalText(line.productName) || '商品名称待确认',
+    nameText:
+      cleanOptionalText(line.productNameText) || cleanOptionalText(line.productName) || '商品名称待确认',
     modelText: cleanOptionalText(line.productModelText) || cleanOptionalText(line.productModel),
+    productName: cleanOptionalText(line.productName),
+    productNameText: cleanOptionalText(line.productNameText),
+    productModel: cleanOptionalText(line.productModel),
+    productModelText: cleanOptionalText(line.productModelText),
+    productLabel: cleanOptionalText(line.productLabel),
+    packageType: cleanOptionalText(line.packageType),
     metaText,
     contractNoText: contractNo,
     businessCodeText: businessCode,
+    goodsCodeText,
+    measureMode: cleanOptionalText(line.measureMode),
+    measureModeLabel: measure,
+    isPieceWeight: Boolean(line.isPieceWeight),
+    batchNo: cleanOptionalText(line.batchNo),
     batchNoText: batchNo,
+    grade: cleanOptionalText(line.grade),
     gradeText: grade,
+    planBatchText: cleanOptionalText(line.planBatchText),
+    planGradeText: cleanOptionalText(line.planGradeText),
+    memo: cleanOptionalText(line.memo),
     memoText,
+    pieceWeightsGrams: Array.isArray(line.pieceWeightsGrams) ? line.pieceWeightsGrams.slice() : [],
+    metrics: line.metrics,
+    lineState: line.lineState,
+    stateLabel: line.stateLabel,
+    stateTone: line.stateTone,
+    pendingCount: Number(line.pendingCount) || 0,
     quantitySummary: `计划 ${line.metrics && line.metrics.plan ? line.metrics.plan.displayText : '待确认'}`,
     searchText: lineSearchHaystack([
       cleanOptionalText(line.productNameText) || cleanOptionalText(line.productName),
       cleanOptionalText(line.productModelText) || cleanOptionalText(line.productModel),
-      cleanOptionalText(line.productCode),
+      goodsCodeText,
       cleanOptionalText(line.packageType),
       contractNo,
       businessCode,
@@ -558,7 +592,7 @@ function outboundDetailLineView(line, index, order) {
       memoText,
       ...outboundPieceWeightTexts(line),
     ]),
-  });
+  };
 }
 
 function outboundPieceWeightTexts(line) {
@@ -588,6 +622,7 @@ function inboundDetailLineView(rawLine, baseLine, index) {
   }));
   const memoText = cleanOptionalText(line.memo);
   const metaText = `${measureLabel} · 批号 ${batchNoText} · 等级 ${gradeText}`;
+  const goodsCodeText = productCodeText(line.productCode);
   return {
     key: baseLine && baseLine.key ? baseLine.key : `line-${line.id || index}`,
     id: line.id || '',
@@ -603,6 +638,7 @@ function inboundDetailLineView(rawLine, baseLine, index) {
     batchNoText,
     gradeText,
     metaText,
+    goodsCodeText,
     packagesText: formatCountText(line.packages),
     weightText: formatWeightText(line.weightGrams),
     displayText: `${formatCountText(line.packages)} / ${formatWeightText(line.weightGrams)}`,
@@ -613,7 +649,7 @@ function inboundDetailLineView(rawLine, baseLine, index) {
     searchText: lineSearchHaystack([
       productName,
       model,
-      cleanOptionalText(line.productCode),
+      goodsCodeText,
       cleanOptionalText(line.packageType),
       cleanOptionalText(line.contractNo),
       businessCodeOf(line),

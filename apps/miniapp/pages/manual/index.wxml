@@ -67,6 +67,10 @@
         <text class="sub-title">{{context.productName}}</text>
         <text class="description">{{context.specText}}</text>
       </view>
+      <view wx:if="{{context.goodsCodeText}}" class="goods-code">
+        <text class="goods-code-label">商品编码</text>
+        <text class="goods-code-value">{{context.goodsCodeText}}</text>
+      </view>
     </view>
 
     <view class="card manual-card">

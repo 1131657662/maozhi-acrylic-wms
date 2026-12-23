@@ -30,6 +30,7 @@ const {
   sessionMatchesActiveTrip,
   presentSiteContext,
 } = require('./work-context');
+const { productCodeText } = require('./product-code');
 
 function cleanText(value, fallback) {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -248,6 +249,7 @@ function presentLine(order, line, workList, index, workLine) {
     planGradeText: grade || '不限制',
     contractNoText: contractNo,
     businessCodeText: businessCode,
+    goodsCodeText: productCodeText(line.productCode),
     memoText: cleanOptional(line.memo),
     lineState,
     stateLabel,
@@ -794,6 +796,7 @@ function presentCatalogResult(result, ownerName) {
     weightText: data.weightGrams !== null && data.weightGrams !== undefined ? formatKg(data.weightGrams) : '—',
     sourceSpecText: cleanOptional(data.sourceSpec) || '—',
     externalCodeText: cleanOptional(data.productExternalCode) || '—',
+    goodsCodeText: mapped ? productCodeText(data.productCode) : '',
     remark: mapped
       ? '当前发布目录资料，仅作参考；不证明实际库存桶，也不替代 Web 确认。'
       : '未形成有效商品映射，不会作为有效出库作业项。',

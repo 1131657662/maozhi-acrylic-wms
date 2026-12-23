@@ -1004,6 +1004,8 @@ test('R5 详情：搜索/筛选/排序组合、配置业务编码才可编码排
   assert.equal(byId('l3').lineState, 'pending');
   assert.equal(byId('l4').lineState, 'unregistered');
   assert.equal('productCode' in byId('l1'), false);
+  assert.equal(byId('l1').goodsCodeText, '', '缺商品编码/内部形态不显示');
+  assert.equal('goodsCodeText' in byId('l1'), true);
 
   const ids = () => page.data.displayLines.map((line) => line.id);
   assert.deepEqual(ids(), ['l1', 'l2', 'l3', 'l4']);

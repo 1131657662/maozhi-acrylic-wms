@@ -7,6 +7,7 @@
  */
 const { formatKg, formatTonnesText, formatDateTime, toFiniteNumber } = require('./format');
 const { entryMethodLabel, sourceLabel, eventActionLabel, measureModeLabel } = require('./labels');
+const { productCodeText } = require('./product-code');
 
 /** 用户可见文案清理：数据/安全字段不在这里改，只用于界面展示与提示。 */
 const COPY_REPLACEMENTS = [
@@ -322,6 +323,7 @@ function buildReviewView(view, raw, state) {
       rawLine,
       lineChip: lineNo ? `第 ${lineNo} 行` : '原行待确认',
       productLabel: product,
+      goodsCodeText: productCodeText(rawLine.productCode),
       planText: planTextOf(rawLine),
       lineMetaText: buildLineMeta(rawLine),
       validItems: [],
@@ -412,6 +414,7 @@ function buildReviewView(view, raw, state) {
       order: group.order,
       lineChip: group.lineChip,
       productLabel: group.productLabel,
+      goodsCodeText: group.goodsCodeText,
       planText: group.planText,
       registeredText: `已记 ${Math.round(totals.pieces)} ${unit} / ${formatTonnesText(totals.weightGrams)}`,
       lineMetaText: group.lineMetaText,
