@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createElement, type ReactNode } from 'react';
+import { Button, Tag, Typography } from 'antd';
 import { viewCopy } from '../src/components/BusinessList/view-copy';
 import {
   planRenameView,
@@ -59,11 +60,11 @@ test('OVR-3 共享文案：覆盖确认点名目标视图 + 动作词，重名/�
   assert.equal(viewNameErrorMessage('reserved'), viewCopy.invalid);
 });
 
-function FakeButton(_props: { disabled?: boolean; 'aria-label'?: string; children?: ReactNode }) {
+function UnknownWidget(_props: { disabled?: boolean; tabIndex?: number; 'aria-label'?: string; children?: ReactNode }) {
   return null;
 }
 
-test('P0-7 hint-tooltip-model：disabled Button / 无 tabIndex 非交互 span 需可聚焦外层；已可聚焦控件不重复包装', () => {
+test('P0-7 hint-tooltip-model（含 t17 F-01）：disabled Button / 无 tabIndex 非交互 span / Tag 等自定义组件需可聚焦外层；已可聚焦控件不重复包装', () => {
   const disabledButton = createElement('button', { disabled: true }, '删除');
   assert.equal(hintChildFocusable(disabledButton), false);
   assert.equal(hintTooltipNeedsWrapper(disabledButton), true);
@@ -78,10 +79,30 @@ test('P0-7 hint-tooltip-model：disabled Button / 无 tabIndex 非交互 span �
   assert.equal(hintTooltipNeedsWrapper(createElement('a', null, '无链接')), true);
   assert.equal(hintTooltipNeedsWrapper(createElement('input', null)), false);
 
-  // antd Button 等自定义组件：disabled 时需外层，可用时视为自带焦点，不额外加 Tab 停靠点。
-  assert.equal(hintTooltipNeedsWrapper(createElement(FakeButton, { disabled: true }, '禁用')), true);
-  assert.equal(hintTooltipNeedsWrapper(createElement(FakeButton, null, '可用')), false);
-  assert.equal(hintTooltipNeedsWrapper(createElement(FakeButton, { 'aria-label': '刷新' })), false);
+  // F-01（O6）：非原生自定义组件默认需要包装（antd Tag / Typography.Text / 未知组件不再被误判为可聚焦）。
+  const tag = createElement(Tag, { color: 'warning' }, '待定价');
+  assert.equal(hintChildFocusable(tag), false);
+  assert.equal(hintTooltipNeedsWrapper(tag), true);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Typography.Text, { ellipsis: true }, '文件名.csv')), true);
+  assert.equal(hintTooltipNeedsWrapper(createElement(UnknownWidget, null, '可用')), true);
+  assert.equal(hintTooltipNeedsWrapper(createElement(UnknownWidget, { disabled: true }, '禁用')), true);
+  assert.equal(hintTooltipNeedsWrapper(createElement(UnknownWidget, { 'aria-label': '刷新' })), true);
+  // 显式 tabIndex>=0（如带 tabIndex 的 Tag/自定义组件）视为明确可聚焦，不重复包。
+  assert.equal(hintTooltipNeedsWrapper(createElement(UnknownWidget, { tabIndex: 0 }, '显式可聚焦')), false);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Tag, { tabIndex: 0 }, '可聚焦标签')), false);
+  // 已可聚焦的 antd 交互控件：可用时不包，disabled 时包。
+  assert.equal(hintTooltipNeedsWrapper(createElement(Button, null, '确定')), false);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Button, { 'aria-label': '刷新' })), false);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Button, { disabled: true }, '导出')), true);
+  // 链接类自定义组件：带 to（Umi/react-router Link）或 href（Typography.Link 等）明确可聚焦；不带则需包装。
+  function RouterLink(_props: { to?: string; children?: ReactNode }) {
+    return null;
+  }
+  assert.equal(hintTooltipNeedsWrapper(createElement(RouterLink, { to: '/statements' }, '查看')), false);
+  assert.equal(hintTooltipNeedsWrapper(createElement(RouterLink, null, '无目标')), true);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Typography.Link, { href: '/x' }, '链接')), false);
+  assert.equal(hintTooltipNeedsWrapper(createElement(Typography.Link, null, '无链接')), true);
+
   assert.equal(hintTooltipNeedsWrapper('纯文本'), true);
   assert.equal(hintTooltipNeedsWrapper(null), true);
 
@@ -91,8 +112,39 @@ test('P0-7 hint-tooltip-model：disabled Button / 无 tabIndex 非交互 span �
     hintChildLabel(createElement('button', { disabled: true, 'aria-label': '移除第 1 行' }, 'x')),
     '移除第 1 行',
   );
-  assert.equal(hintChildLabel(createElement(FakeButton, { 'aria-label': '刷新' })), '刷新');
+  assert.equal(hintChildLabel(createElement(UnknownWidget, { 'aria-label': '刷新' })), '刷新');
   assert.equal(hintChildLabel(createElement('span', null, '说明文字')), '说明文字');
+  // F-01：Tag 文本可读（自动外层 aria-label=待定价）。
+  assert.equal(hintChildLabel(tag), '待定价');
+  assert.equal(hintChildLabel(createElement(Typography.Text, { ellipsis: true }, '文件名.csv')), '文件名.csv');
+
+  // F-02（O6）：child 为含元素子节点的 span/Tag 时递归提取内部可见文本作为可读 aria-label。
+  assert.equal(hintChildLabel(createElement('span', null, createElement(Tag, { color: 'warning' }, '待定价'))), '待定价');
+  assert.equal(
+    hintChildLabel(
+      createElement(
+        'span',
+        null,
+        createElement('span', { 'aria-hidden': true }, 'icon'),
+        ' 待',
+        createElement('b', null, '定价'),
+        ' ',
+      ),
+    ),
+    '待定价',
+  );
+  // 根元素自身 aria-label 优先；嵌套元素的 aria-label 不替代可见文本（嵌套只收集可见文本）。
+  assert.equal(hintChildLabel(createElement(Tag, { 'aria-label': '可读标签' }, '待定价')), '可读标签');
+  assert.equal(
+    hintChildLabel(createElement('span', null, createElement(Tag, { 'aria-label': '嵌套标签' }, '待定价'))),
+    '待定价',
+  );
+  // 嵌套装饰/图标 aria-label 不与可见文本重复；仅含装饰内容时无文本（由调用方 wrapperLabel 提供）。
+  assert.equal(
+    hintChildLabel(createElement(Tag, null, createElement('span', { 'aria-label': '图标' }), '待定价')),
+    '待定价',
+  );
+  assert.equal(hintChildLabel(createElement('span', null, createElement('span', { 'aria-hidden': true }, '装饰'))), undefined);
   assert.equal(hintChildLabel(null), undefined);
 });
 

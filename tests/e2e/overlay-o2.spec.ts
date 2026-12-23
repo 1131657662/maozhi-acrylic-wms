@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { WEB_LIST_VIEW_SCHEMA_VERSION } from '@wms/contracts';
+import { E2E_WEB_ORIGIN } from '../../scripts/e2e-endpoints';
+import { e2eDatabase } from './inventory-helpers';
 import { test } from './list-test';
 
 /**
@@ -44,6 +47,44 @@ async function inboundReady(page: Page, query: string) {
   await expect(trigger).toBeVisible({ timeout: 90000 });
   return trigger;
 }
+
+/** t17/F-01：登记一条「待定价」费用事项，使附加费用页渲染 `<HintTooltip><Tag>待定价</Tag></HintTooltip>`（不改 features/billing）。 */
+async function seedPendingFeeEvent(page: Page) {
+  const db = e2eDatabase();
+  let ownerCode = '';
+  let warehouseCode = '';
+  try {
+    ownerCode = String((await db.get('SELECT code FROM master_owners ORDER BY code LIMIT 1'))?.code ?? '');
+    warehouseCode = String((await db.get('SELECT code FROM master_warehouses ORDER BY code LIMIT 1'))?.code ?? '');
+  } finally {
+    await db.close();
+  }
+  expect(ownerCode).toBeTruthy();
+  expect(warehouseCode).toBeTruthy();
+  const response = await page.request.post('/api/v1/billing/fee-events', {
+    headers: { Origin: E2E_WEB_ORIGIN, 'Idempotency-Key': randomUUID() },
+    data: {
+      kind: 'normal',
+      ownerCode,
+      warehouseCode,
+      // 首个计费月为 2027-01（见 billing E2E 夹具）；费用事件归属月不能早于该月。
+      occurredOn: '2027-01-10',
+      name: 'O2 待定价提示校验',
+      reason: 'O2 F-01 Tag 自动可聚焦回归',
+      method: 'fixed_amount',
+      pricingState: 'pending_price',
+      receivable: null,
+    },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  const created = (await response.json()).data as { id?: string; pricingState?: string; occurredOn?: string; status?: string };
+  expect(created.pricingState).toBe('pending_price');
+  const listed = await page.request.get('/api/v1/billing/fee-events?status=pending_price&page=1&pageSize=20');
+  const listJson = await listed.json();
+  expect(listJson?.data?.total).toBeGreaterThan(0);
+}
+
+const PENDING_PRICE_HINT = '金额尚未确定，补价后才计入费用；不按 0 元处理';
 
 test('O2 报表视图菜单：同名=当前原地更新、他人点名覆盖（取消保留输入不写）、重命名拒重名、删除 Popconfirm', async ({
   page,
@@ -490,6 +531,52 @@ test('P0-7 HintIconButton：focus/hover 显示提示、aria-describedby 指向�
   await page.mouse.move(0, 0);
 });
 
+test('P0-7 F-01 Tag：无 tabIndex 的 antd Tag 自动外包可聚焦层，键盘 focus 显示提示，aria-label/aria-describedby 可读', async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await seedPendingFeeEvent(page);
+  await page.goto('/billing/fees?status=pending_price');
+  const feesPage = page.getByTestId('billing-fees-page');
+  await expect(feesPage).toBeVisible({ timeout: 90000 });
+  // 「待定价」金额 Tag 由 HintTooltip 自动包出 tabIndex=0 的可聚焦外层（修复前没有外层、只能 hover）。
+  const wrapper = feesPage.locator('[data-hint-focusable]').filter({ hasText: '待定价' }).first();
+  await expect(wrapper).toBeVisible({ timeout: 30000 });
+  const info = await wrapper.evaluate((element) => ({
+    tag: element.tagName,
+    tabIndex: element.getAttribute('tabindex'),
+    label: element.getAttribute('aria-label'),
+    role: element.getAttribute('role'),
+    text: element.textContent?.trim(),
+    innerTagText: element.querySelector('.ant-tag')?.textContent?.trim() ?? null,
+  }));
+  expect(info.tag).toBe('SPAN');
+  expect(info.tabIndex).toBe('0');
+  expect(info.label).toBe('待定价');
+  expect(info.role).not.toBe('button');
+  expect(info.text).toBe('待定价');
+  expect(info.innerTagText).toBe('待定价');
+  const tooltip = page.getByRole('tooltip');
+  await wrapper.focus();
+  await expect(wrapper).toBeFocused();
+  await expect(tooltip).toHaveText(PENDING_PRICE_HINT);
+  const tooltipId = await tooltip.getAttribute('id');
+  expect(tooltipId).toBeTruthy();
+  expect((await wrapper.getAttribute('aria-describedby'))?.split(/\s+/)).toContain(tooltipId);
+  await page.screenshot({
+    path: '.local/evidence/overlay-rectification/o2-fix-tag-focus-1440.png',
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toHaveCount(0);
+  // hover 仍可见（原有 hover 行为不回归）。
+  await wrapper.blur();
+  await page.mouse.move(0, 0);
+  await wrapper.hover();
+  await expect(tooltip).toHaveText(PENDING_PRICE_HINT);
+  await page.mouse.move(0, 0);
+});
+
 test.describe('P0-7 触屏上下文', () => {
   test.use({ hasTouch: true });
 
@@ -512,5 +599,19 @@ test.describe('P0-7 触屏上下文', () => {
     await expect(wrapper).toBeFocused();
     await expect(tooltip).toHaveText(label!);
     await expect(wrapper).toHaveAttribute('aria-describedby', /.+/);
+
+    // t17/F-01：antd Tag（待定价）自动外包的可聚焦层，触屏点按同样聚焦并显示提示。
+    await seedPendingFeeEvent(page);
+    await page.goto('/billing/fees?status=pending_price');
+    const feesPage = page.getByTestId('billing-fees-page');
+    await expect(feesPage).toBeVisible({ timeout: 90000 });
+    const tagWrapper = feesPage.locator('[data-hint-focusable]').filter({ hasText: '待定价' }).first();
+    await expect(tagWrapper).toBeVisible({ timeout: 30000 });
+    await expect(tagWrapper).toHaveAttribute('aria-label', '待定价');
+    await tagWrapper.tap();
+    await expect(tagWrapper).toBeFocused();
+    await expect(tooltip).toHaveText(PENDING_PRICE_HINT);
+    const tagTooltipId = await tooltip.getAttribute('id');
+    expect((await tagWrapper.getAttribute('aria-describedby'))?.split(/\s+/)).toContain(tagTooltipId);
   });
 });
