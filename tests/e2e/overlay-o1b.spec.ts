@@ -7,11 +7,22 @@ import { test } from './list-test';
  * sends exactly one revisioned PUT with the original enabled flag flipped.
  */
 const puts: { kind: 'price' | 'surcharge' | 'agreement'; body: Record<string, unknown> }[] = [];
+let settingsGets = 0;
 
 async function fulfillPut(route: Route, kind: 'price' | 'surcharge' | 'agreement') {
   if (route.request().method() !== 'PUT') return route.continue();
   puts.push({ kind, body: route.request().postDataJSON() as Record<string, unknown> });
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: {} }) });
+  const id = new URL(route.request().url()).pathname.split('/').filter(Boolean).pop() ?? kind;
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      code: 'OK',
+      message: '操作成功',
+      data: { id, revision: 2, enabled: false },
+      traceId: '',
+    }),
+  });
 }
 
 async function pickOwner(page: Page) {
@@ -33,6 +44,7 @@ test('t24 A19: cancel/Esc/outside/confirm return focus to the row toggle trigger
   await page.route('**/api/v1/billing/surcharge-items/**', (route) => fulfillPut(route, 'surcharge'));
   await page.route('**/api/v1/billing/package-agreements/**', (route) => fulfillPut(route, 'agreement'));
   await page.route('**/api/v1/billing/settings?**', async (route) => {
+    settingsGets += 1;
     const response = await route.fetch();
     const json = await response.json();
     const ownerCode =
@@ -145,11 +157,14 @@ test('t24 A19: cancel/Esc/outside/confirm return focus to the row toggle trigger
     await expect(pop).toBeVisible();
     const target = await trigger.elementHandle();
     expect(target).not.toBeNull();
+    const getsBeforeConfirm = settingsGets;
     await pop.getByRole('button', { name: /停\s*用/ }).click();
     await expect(pop).toBeHidden();
     await expect.poll(() => puts.length, { message: `${item.section}: confirm writes once` }).toBe(1);
     expect(puts[0]).toEqual({ kind: item.kind, body: { revision: 1, enabled: false } });
     expect(puts[0].kind).toBe(item.kind);
+    // A legal success envelope lets the mutation complete and invalidates/refetches settings.
+    await expect.poll(() => settingsGets).toBeGreaterThan(getsBeforeConfirm);
     await expect
       .poll(() => target!.evaluate((el) => el === document.activeElement), {
         message: `${item.section}: confirm must return focus to trigger`,

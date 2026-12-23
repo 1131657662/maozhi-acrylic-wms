@@ -408,7 +408,10 @@
       "tests/e2e/sidebar-table-layout.spec.ts",
       "tests/e2e/system-p12.spec.ts"
     ],
-    "apps/web/src/features/billing/": ["tests/e2e/billing.spec.ts"],
+    "apps/web/src/features/billing/": [
+      "tests/e2e/billing.spec.ts",
+      "tests/e2e/overlay-o1b.spec.ts"
+    ],
     "apps/web/src/features/statements/": [
       "tests/e2e/overlay-o4.spec.ts",
       "tests/e2e/p5-2-owner-statements.spec.ts",
