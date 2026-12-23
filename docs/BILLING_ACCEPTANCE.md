@@ -421,3 +421,16 @@
 
 - 本节仅回填 docs（in-scope 12 个 docs 路径）；未改 `apps/api`、`apps/web`、`packages/contracts`、`apps/api/migrations`、`tests`、`docs/references`、`scripts`；未跑完整 `test`/完整 `E2E`/L3/构建/迁移/Excel/Jimu；未合并/推送/重建预览。
 - 本收口不改变任何代码或测试字节；`git diff --check` 为文档门禁。验证命令数字/原始日志只在 `.local/`（不进 Git），仓库只登记结论/指针。
+
+## 15. 浮层审查整改批 A11 同步验收补记（2026-12-24，O7 docs-only；只追加）
+
+> 依据：`DECISION_LOG` OVR-FINAL-3/O7 合同；O6b `review-post.md` §7 收口待办要求「A11 由 Modal 改 720 Drawer 需在现行计费规格/验收口径中追加同步说明」。本节是现行计费验收口径的 append-only 同步补记，不修改 §1–§14 历史事实（§14 计费 L2 通过/对象 `004b31aa`/残余仍为原记录）；不重跑计费 L2 全量、不构成统一 L3、不代表合并/推送或用户/生产验收。
+
+- **变更对象**：`/billing/invoices` 行的更正流程由 720px `Modal` 改为 720px `Drawer`（`InvoiceCorrectDrawer`，实际代码 O1b `86e6d597`，最终代码 HEAD `d1c5a389`；`invoices-page`/`invoice-detail-drawer` 引用已替换；`invoice-correct-modal.tsx` 不再渲染 Modal）。与 `BILLING_SPEC` §13 同步。
+- **保留验收要点（重述 A11 范围，不改变既有 B-* 业务判据）**：候选费用查询/勾选表、原应收/预计差额/重开后应收金额对比、原因必填、`App.useApp().modal.confirm`「再次确认更正」（取消不写）、`Idempotency-Key`/提交锁/版本冲突文案、`内容尚未保存` 脏关闭确认（继续填写保留输入/Drawer；放弃并关闭才卸载；无改动直接关；遮罩关闭有输入仍确认）、提交中 guard、成功生成新版本/原版保留等既有业务与写链规则全部保持。O5b 独立真实组件场景与 t25/t27 billing E2E 不变量通过。
+- **验证证据（非完整 L3）**：`verify-post.md` §3 A11（O5b t22 独立 headed 真实组件+mock API）：720px、body overflowY auto、无 Modal 容器；勾选候选预计 100.00→110.00；空原因无确认/无 POST；Esc 脏关闭→继续填写保留原因与勾选→取消/放弃关闭 Drawer 卸载且 POST=0；重开再次确认取消仍保留原因/POST=0；再次确认后恰 1 次 `POST /billing/invoices/<id>/correct` body `{reason, expectedCurrentVersionId}` 带 `Idempotency-Key`。headed `billing.spec.ts` **8/8**（t22/t25/t27 独立重跑，含 F-RV-05 dirty/readonly）；`overlay-o1b.spec.ts` **1/1**（t25/t27）；相关单测 93/93（t27）。**O6b t23 独立评审 PASS**（`review-post.md` §2 A11、§6 证据真实性；对象 `d1c5a389`）。**边界/残余**：A11 关闭回焦未单独断言（沿用 rc-drawer 默认；同类 A16 探针关闭回焦通过）；未重跑计费 L2 全量/未跑完整 test/E2E/L3；不将上述数字写成计费 L2 重新通过或统一 L3 通过。
+- **计费批范围/状态不变**：本节只同步 A11 组件类型现状；计费功能/公式/Excel/B9/Jimu/API/迁移 064/模板/权限/写链均未因 OVR 改动（`review-post.md` §1：后段 `c201dc74..d1c5a389` 敏感路径零 diff、无新依赖/库/字体/CSS/token）；计费 L2 原结论与残余（B9-0 生产/真实生产模板/实体套打/生产账号、Microsoft Excel 未验证、F-RV-06/F-RV-07/L-R2-01 等）保持原记录；`/statements` 与六报表未因 OVR 改动（本批计数保持 45 path/15 hideInMenu/侧栏 28/报表 7）。未合并/未 push/未预览/未服务器写；未触碰外部未跟踪 `docs/BILLING_REDESIGN_DELIVERY_PLAN.md`。其 OVR 其余 UI 变更（A19 等）见 `docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`。
+
+| 日期 | 内容 |
+|---|---|
+| 2026-12-24 | O7 docs-only 追加 §15：A11 更正 720 Drawer 验收口径同步（O1b `86e6d597`→最终代码 `d1c5a389`）；保留行为、O5b 独立场景/billing 8/8/overlay-o1b 1/1/O6b PASS 为证；未改业务/写链/代码/测试，未重跑计费 L2 全量，未跑完整 L3，未合并/未 push。 |

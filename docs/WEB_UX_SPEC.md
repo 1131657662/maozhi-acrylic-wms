@@ -1126,3 +1126,53 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 
 - 实现域只跑 `check:preflight`、`build`、本域/相关 Web 单测、受影响定向 E2E（`workers=1`、`retries=0`；不跑完整 test/E2E/L3）；证据 `.local/overlay-rectification/<domain>/`；1440×960 截图与关键浮层代表性 1280×800 存 `.local/evidence/overlay-rectification/`（不进 Git）。
 - O5 独立验证按 `UI_CONSISTENCY_ACCEPTANCE.md` OVR 矩阵真实浏览器复核（键盘/触屏/脏关闭/确认取消/入口可达/DOM 语义）；O6 评审 + 设计/可访问性审计；最终只在**同一最终候选 SHA**跑完整 test + 完整 E2E（主/目录分别、最多 2 次、失败完整冻结后新 SHA 重跑），规则见 `DECISION_LOG` OVR-11；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+
+## 浮层审查整改批（OVR）最终实现口径补充（2026-12-24，O7；只追加，不改前文历史）
+
+> 依据 O0 规格（`DECISION_LOG` OVR-0…OVR-12）、实际落地（代码 HEAD `d1c5a389`）与最终验收（`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`；O5/O6/O5b/t25/t27/O6b PASS）。本节记录最终组件类型/交互/可访问性现状；O0 规范未被推翻，仅补实际实现细节。**最终 L3 未执行**；未合并/未 push。
+
+### 1. 实际组件类型与行为（核心）
+
+- **共享 Tooltip 可聚焦包装**：`apps/web/src/components/HintTooltip.tsx` + `hint-tooltip-model.ts` 为唯一共享实现，`HintIconButton` 委托 `HintTooltip` 保留原 API；默认 `trigger=['hover','focus']`；disabled `Button`/无 `tabIndex` 的非交互元素（含 antd `Tag`、`Typography.Text`、图标、未知自定义组件）自动外包 `<span tabIndex={0} aria-label=… data-hint-focusable>`，不设 `role=button`、不伪造点击；已知可聚焦组件/原生交互元素/带 href 的链接不重复包；打开时 `aria-describedby` 指向气泡；Esc 关闭；触屏 tap 聚焦可达；纯文本/装饰性不机械改。O1/O3/O4 均 import 共享组件，无第二套 wrapper。F-01/F-02 low 已由 t17 `1a0d3caf` 关闭。
+- **视图保存/重命名/删除**：`components/BusinessList/view-rules.ts`（`validateViewName`/`planSaveView`/`planRenameView`/`viewNameErrorMessage`）与 `view-overwrite.ts`（`confirmViewOverwrite`，`App.useApp().modal.confirm`，点名「已存在名为「X」的视图，是否覆盖？」+ `okText`「覆盖」）供 `list-view-toolbar`、`document-view-menu`、`report-view-menu` 共用。当前视图同名原地更新不确认；命中他人视图先点名确认，取消不写且保留底层输入；重命名严格拒绝重名仍 Dialog；三处单条本机保存视图删除统一 Popconfirm（标题「删除此保存视图？」+名称+危险「删除」）；默认回落/key/schema 不变。A28 随 O2 核心实现。
+- **打印面板/触发**：`features/print/print-trigger.tsx` 导出 `PrintTrigger`，`print-panel`、`billing-print-panel`、`report-export` 三处打印/导出触发统一仅 `onClick`（键盘 Enter/Space 走原生按钮）开放面板，不绑定 hover/focus 自动打开；disabled 时 `aria-disabled=true` 点击不执行。打印/计费两处的「前往打印配置」`Link to="/print-config?tab=templates"` 移出 Tooltip 作为 trigger `<span>` 兄弟，在「无模板 + 禁用 + admin」时仍可见可点可聚焦（Tooltip 内无可点击节点）；`report-export` Popover 使用 `<span>` 锚点 `trigger={[]}`。`template-drawer`「保存并启用」在 `enabled && !published` 时走 `Popconfirm`（复用列表页 `publishConfirm`/「发布」），确认前不创建/不发布；已发布模板只更新名称/启用不重复发布。
+- **关闭防丢输入**：
+  - billing：`useBillingDirtyClose` + `container-drawer`/`fee-dialogs`(price/transfer)/`invoice-correct-modal` 复用；仅 `isFieldsTouched`/extraDirty 才 `App.useApp().modal.confirm`，取消保留，提交锁保持。
+  - outbound/stock：`planChangeDirty`、`candidateRowsDirty`、`stockDisplayDirty`、trip 日期 `isFieldsTouched` 纯函数判定；`plan-change`/`trip-date-correction`/`bucket-switch` create+retry/`query-attributes` 脏关闭确认/继续编辑保留；`cycle-count/advanced-filters` 为纯筛选，不弹确认/不存草稿。
+  - statements/accounting-periods/accounts：`generateFormDirty`/`correctionFormDirty`/`reopenFormDirty`/`createAccountFormDirty`/`resetPasswordFormDirty` 纯函数，空或回原值直关、有输入才 `App.useApp().modal.confirm`（继续编辑保留/放弃修改才关）；新账号仍为 Drawer；密码不写 draft/localStorage/sessionStorage；提交锁/成功更新基线保持。
+  - P0-3：件重「清空全部件重」Popconfirm（取消保留/确认「清空」）；`assigned` 撤回与待归行共用 Popconfirm；异常包切换货主/商品在有已填从属字段时 `modal.confirm` 点名清空（取消还原原值），无内容直接切换。
+  - P0-5：循环盘点/异常包新建 `draft.leave` 回调内才 `setOpen(false)`/关闭，选继续编辑保持打开/草稿不丢。
+- **Dialog/Popover→Tooltip 类型修正**：A1 stocktake 新建确认 `Modal` 520；A2 stocktake 作废 480；A3 cycle-count 作废 500；A4 exception-packages 作废 500（均不再渲染 Drawer，原因/摘要/校验/提交锁/Esc/取消零写保留）；A5 确认入库 `Modal` 520（完整影响说明、取消「返回核对」、确认前零写、确认一次、失败页内 `RequestError` 可重试同键、点击确认即收起为既有/已接受 UX）；A18 统计方式为 antd 只读 `Tooltip`（focus/hover/blur/Esc，无操作节点）。
+- **命令式确认**：`billing/use-billing-dirty-close.ts`、`fee-form-drawer.tsx` 等改用 `App.useApp().modal` 或 `useLockedConfirm`；全库大小写敏感 `Modal.(confirm|info|warning|error|success)(` 调用 0（仅 view-overwrite 注释说明不引入静态 Modal）。
+
+### 2. 实际组件类型与交互（后段；核心通过后实现）
+
+| 项 | 最终类型/交互 | 关键行为/验证要点 |
+|---|---|---|
+| A19 | billing `settings-prices/surcharges/warehouse` 单行启停→**行内 Popconfirm** | 动作词停用/启用、原说明/loading/只读 HintTooltip/权限/写链保留；t24 加 `toggleTrigger` ref+rAF isConnected 回焦覆盖取消/Esc/点外/确认（F-O5B-01 关闭）；三段独立 headed 0/1 PUT、合法 envelope+refetch。 |
+| A11 | `billing/invoice-correct-modal.tsx` → **`InvoiceCorrectDrawer` 720px Drawer** | 候选费用 Pending/Transferred、勾选表、原应收/差额/预计对比、原因必填、`App.useApp().modal.confirm`「再次确认更正」、幂等/版本冲突/提交锁保留；`handleClose` 保留「内容尚未保存」脏确认（继续填写/放弃并关闭）；遮罩可关但脏仍确认（OVR-5）；billing E2E 8/8、O5b 独立真实组件场景通过。详见 `BILLING_SPEC` §13、`BILLING_ACCEPTANCE` §15 追加同步。 |
+| A7 | `stock/query-attributes.tsx` StockDisplaySettings → **Drawer size 880** | 范围 Radio/货主 Select/Tag、两列字段勾选、默认分行/数量方式/图片分行、实时预览前 3 行、一行代表什么/显示项、恢复默认/保存本机/保存公共/货主覆盖/恢复继承/应用全保留；`stockDisplayDirty` 脏关闭（继续编辑保留、放弃才关、应用/保存显式入口不弹）；`closeAndReturnFocus`（双 rAF 到 workspace `returnFocusRef`=「显示列与分行设置」）+ afterOpenChange 兜底 + openRef；Esc/放弃关闭后 trigger focused；1440/1280 实测宽 880。 |
+| A13 | `maintenance/restore-detail.tsx` → **Drawer size 90%** | Steps/分页核验表/阶段记录/失败隔离副本保留；backup-tab 查看报告显式回焦；1440 实测宽 1296；Esc 回焦。 |
+| A15 | `catalog/import-section.tsx` RuleCreateModal → **Drawer size 860** | 字段/校验/提交/失败/关闭重置保留；回焦「新建规则」；1440/1280 证据；规则启用既有 Modal 保持未改。 |
+| A16 | `catalog/upload-tasks.tsx` TaskErrorModal → **Drawer width 820** | 错误 message/明细表/空态/截断/返回关闭保留；1440 实测；O6b 探针关闭回焦「查看任务结果」；1280 未单独目检（残余）。 |
+| A20 | `stock/workspace.tsx` 清空已选→**锚定 Popconfirm** | 标题「清空已选？」/description「将移除全部已选行，不影响库存与筛选条件。」/危险「清空已选」/取消；onConfirm 才 clear+exitOnlySelected+toast；onOpenChange(false) rAF 回焦 `clearSelectionButton`；Esc/取消不写不丢已选，确认 0 后端写；其它 modal.confirm（按已选查截止）未动。 |
+| A21 | `scan-workbench/footer.tsx` 撤回最近计数→**锚定 Popconfirm** | 标题「撤销这条清点记录」/条码+undoNotice/确认「确认撤销」/取消/危险按钮；`undoLatest` 仍 `command.run({kind:'revoke', recordId})` 写链/幂等键/审计不变；onOpenChange(false) 回焦 undoButton；O5b 独立 500 失败：关闭 Popconfirm + 页内保守“操作结果暂时无法确认” + 记录/计数保留 + 同幂等键重试成功（UX 接受，不要求失败保留弹层）。 |
+| A22/A23 | `master-data/vehicle-table.tsx`、`dictionaries/dictionary-panel.tsx` 单行启停→**行内受控锚定 Popconfirm** | 锚定行内「更多」按钮，动作词停用/启用、危险态、取消 0 写/回焦、确认 1 次原 PATCH、失败回滚/loading 保留；编辑抽屉内确认保持未改。 |
+| A24 | `identity/sessions.tsx` 单个本人会话撤销→**锚定 Popconfirm** | 标题/描述保留（含当前会话提示/跳转）；取消保留行/确认才 DELETE；不扩大批量/他人会话；identity 3/3。 |
+| A25 | `catalog/handoff-clients.tsx` 旧客户端归属→**锚定 Popconfirm** | 动作词「确认归属并记录审计」等；取消 0 写、确认原 POST、失败保留/回焦；busy 仅由文字改 antd loading spinner（低风险观察）。 |
+| A26 | `catalog/candidate-rebuild.tsx` 候选重建→**锚定 Popconfirm** | filter/title「确认重建候选」；取消不重建、旧版/当前目录保留、确认原命令；stale 定向通过。 |
+| A27 | `catalog/import-section.tsx` `DuplicateRebuild`→**锚定 Popconfirm** | 标题「确认重建相同内容的版本？」/确认「确认重建版本」/取消「不重建」；失败 message.error 可重试、loading 保留、onOpenChange 回焦；完整上传→重复→重建数据流未直接 E2E（残余，单测 9/9+A26 同模式+目录套件佐证）。 |
+| A28 | 三处视图菜单单条本机保存视图删除→**Popconfirm**「删除」 | 重命名仍 Dialog；默认回落保留（见 §1 视图规则）。 |
+
+### 3. 可访问性/交互细节（实际）
+
+- Popconfirm 触发按钮锚定、取消/Esc/点外/确认后回焦触发按钮：A19 三段、A20、A21、A22/A23、A24、A25、A26 均 headed E2E 断言 focused；A27 同模式代码/rAF；Drawer 有 X/Esc/取消关闭；A7 干净/放弃后回焦 `stock-display-open`、A13 Esc 回焦「查看报告」、A15 取消回焦「新建规则」、A16 关闭回焦「查看任务结果」（O6b 探针）；A11 关闭回焦未单独断言（沿用 rc-drawer 默认，同类 A16 探针通过）。
+- Drawer 键盘焦点进入/焦点陷阱内部顺序沿用 antd 默认；rc-trigger 下拉关闭动画未退场时短时 Esc 栈为 antd v6 既有行为（X/取消即时生效）；A5 点击确认即收起、失败页内 `RequestError` 保留；`overlay-o4b.spec` 有 7 处 `waitForTimeout(400)` 仅紧邻截图 settle、不用于等待断言通过。
+- 未新增颜色/圆角/字体/动画/token/CSS 重绘（滚动条批仅 `scrollbar.css`；浮层批无 CSS/token 改动）；Drawer 尺寸沿用既有数值（880/720/90%/860/820）；无新 UI/浮层库/字体/依赖。
+- 保持不改项（A6/A8–A10/A12/A14/A29 及短表单 Drawer/只读核对 Modal/`statements/print`/`CompactViews`/报表统计方式 Popover/`DocumentLifecycle`/`statements/coverage`/analysis 只读/miniapp+pda）未动；无 §5–§7。
+
+### 4. 验证边界与残余（如实）
+
+- 最终 L3 未执行（待 verifier 在 O7 docs-only 最终候选 SHA 上完整 test + 完整 E2E 主/目录分别记录；最多 2 次；失败完整冻结→新 SHA→第二次；两次未过停止报告）。**不得把 O5/O6/O5b/t27/O6b 的 L0/build/定向单测/定向 E2E 数字写成完整 L3。**
+- 残余：A16 1280×800 未单独目检/E2E；A27 完整上传→重复→重建未直接 E2E；A21 失败 UX 仅 O5b 独立 500 场景（已接受）；`stock-three-pages` 仅定向（O5 3 例、O5b/t21 4 例等）；`reports-p20.test.ts` plain tsx 既有 umi `Link` 环境 exit1（诊断 stub 12/12）；真实 OS When scrolling 未真实切换（QA 探针模拟）、Firefox/2560×1440/真实 125%/真实触屏未实跑、稀有容器 DOM harness；A3/A4 无实现方新 headed Esc 专项、异常包切换确认无浏览器专项；Drawer 焦点陷阱内部顺序沿用 antd 默认、A11 关闭回焦未单独断言；`overlay-o4b.spec` 7 处 400ms 仅截图 settle；低风险观察（A25 busy spinner、A23 默认焦点、A11 遮罩可关但脏仍确认、rc-trigger 短时 Esc）；滚动条低风险提示（`scrollbar.css:1` 注释 KSB-1 应为 KSR-1、chips 4px 激活条可覆末 chip 最右 4px、motionUntil/MutationObserver 无性能基准）。FL-09/FL-20 保持 OPEN、未关闭/未继承例外。
+- 证据索引：`.local/overlay-rectification/{verify-core.md,review-core.md,verify-post.md,verify-fix.md,review-post.md,o1b/report.md,o3b/report.md,o4b/report.md,o2-fix/report.md,t24/report.md,t26/report.md}`、`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`。

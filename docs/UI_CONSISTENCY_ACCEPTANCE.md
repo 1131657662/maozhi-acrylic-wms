@@ -557,3 +557,63 @@
 
 - O5 独立验证 PASS（无未关闭 blocker/high/medium）且 O6 评审/设计审计 PASS 后，才可进入最终候选；后段纳入清单在**首次最终 L3 前冻结**（`.local/overlay-rectification/OVERLAY-SCOPE.md` 冻结记录）。
 - 最终 L3：同一最终候选 SHA 上完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`retries=0`、`workers=1`、独立临时库、串行）；**最多 2 次**；第一次失败也完整跑完并冻结全部原始证据，分类/缩小复现/修复落新 SHA，第二次只在新 SHA 完整重跑；两次均未通过即停止并向用户报告，不自动第三次。数字/证据落 `.local/`；**L3 通过 ≠ FL 关闭 ≠ 可合并**；合并/push/预览需用户明确批准。
+
+## 浮层审查整改批（OVR）最终验收结果与证据指针（2026-12-24，O7；只追加；O0 规格矩阵保留不改）
+
+> 状态回填：核心 **PASS**（O5 独立验证 t15 @ `c201dc74` / O6 独立评审 t16 @ `c201dc74`）；后段 **PASS**（O5b t22 初验 FAIL F-O5B-01 → t24 `ea64e589` → t25 FAIL F-O5B-02 → t26 `d1c5a389` → **t27 PASS**；O6b t23 PASS @ `d1c5a389`）；F-01/F-02（low）由 t17 `1a0d3caf` 关闭；F-O5B-01/F-O5B-02 均 CLOSED；t13 hit-zone 缺陷由 t14 独立复验 PASS 关闭；滚动条 V-01/V-02 由 t12 PASS/t3 评审 PASS 关闭（KSR-4）。**最终 L3 未执行、未合并/未 push/未重建预览**。最终候选 = 本 O7 docs-only 提交（含全部代码 `d1c5a389` + 全部收尾 docs；SHA 见回传与 `.local/overlay-rectification/OVR-FINAL-CLOSE-OUT.md`）。详细报告/数字/证据见 `docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`，此处登记逐项结论与指针；O0 的判据行保持原样，存在冲突时以本最终验收节为准（只反映实际落地状态）。
+
+### 核心逐项结果（P0-1…P0-9、A1–A5、A18）— O5/O6 PASS
+
+| 项 | 结论 | 实际验收证据指针（摘要） |
+|---|---|---|
+| P0-1 打印 Tooltip/入口 | PASS | 共享 `PrintTrigger` 仅点击/键盘；配置入口移出 Tooltip 为独立链接；无模板/禁用可进配置；`print-b9`、`inbound-detail-c` 独立复跑；`overlay-o1` 6/6。见 `verify-core.md` §3、`o5/`。 |
+| P0-2 同名保存视图 | PASS | `view-rules.ts`/`view-overwrite.ts`：当前视图原地更新、他人视图点名覆盖确认（「覆盖」）、取消不写且输入保留；独立 headed 场景验证 localStorage 仍原值；`overlay-o2` 5/5。见 `verify-core.md` §3、`o5/independent-core.json`。 |
+| P0-3 清空件重/撤回/异常包切换 | PASS | 件重 Popconfirm 取消保留/确认清空；assigned 撤回与 `:160` 同一 Popconfirm；异常包切换有从属字段时 modal.confirm 点名清空、取消还原；`overlay-o3` 6/6、`p5-1-trips-plan` 7/7。见 `verify-core.md` §3。 |
+| P0-4 模板保存并启用发布确认 | PASS | `template-drawer` 用 Popconfirm「确认发布？」/「发布」，确认前 POST 0、确认后 1 新建+1 publish；`print-b9` 独立复跑。见 `verify-core.md` §3。 |
+| P0-5 继续编辑恢复抽屉 | PASS | cycle-count/异常包新建 `draft.leave` 回调内才关闭；继续编辑保持打开/草稿不丢；`overlay-o3`、`cycle-count`、`exceptions-ledger` 通过。见 `verify-core.md` §3。 |
+| P0-6 关闭防丢输入 | PASS | 14 文件逐域：billing 用 `useBillingDirtyClose`/modal.confirm；plan-change/bucket-switch/query-attributes 纯函数脏判定；statements/periods/accounts 纯函数 form-dirty，有输入才确认，空/回原值直关，密码不写 storage；纯筛选 advanced-filters 不确认；`overlay-o3`/`overlay-o4`/billing 等通过。见 `verify-core.md` §3 表。 |
+| P0-7 Tooltip 可访问共享包装 | PASS | 唯一 `components/HintTooltip.tsx` + `hint-tooltip-model.ts`，`HintIconButton` 委托；默认 hover+focus、disabled/无 tabIndex 外包 `tabIndex=0`/aria-label/data-hint-focusable、无 role=button、aria-describedby、Esc、hasTouch；44 文件复用无第二套；F-01/F-02 后模型覆盖自定义组件/递归标签。`overlay-o2` 6/6（含 Tag 键盘/touch）、`ui-consistency`、O5b 24/24 回归。见 `verify-core.md` §3、`verify-post.md` §3、`o2-fix/report.md`。 |
+| P0-8 静态 Modal.confirm 清零 | PASS | 大小写敏感全量扫描 0 调用（仅 view-overwrite 注释说明）；billing `App.useApp().modal`/`useLockedConfirm` 上下文实例；billing E2E dirty 通过。见 `verify-core.md` §3、`review-post.md` §1。 |
+| P0-9 视图/打印触发收敛 | PASS | 三视图菜单共用 view-rules/view-overwrite（P0-9 视图）；三处打印/导出触发共用 `features/print/print-trigger.tsx` PrintTrigger；report-export Popover 用 span 锚点 trigger=[]（P0-9 print）。见 `verify-core.md` §3、`overlay-o1/o2`。 |
+| A1 stocktake 新建确认 | PASS | Drawer→Dialog Modal width 520，无 Drawer；取消/Esc 零建单、确认只 POST 一次；`overlay-o3`、`stocktake*` 通过。见 `verify-core.md` §3。 |
+| A2 stocktake 作废 | PASS | Drawer→Dialog Modal width 480；摘要/单原因/校验/提交锁保留，Esc/取消不提交回焦；`stocktake` 8/8 等。见 `verify-core.md` §3。 |
+| A3 cycle-count 作废 | PASS | Drawer→Dialog Modal width 500；内容/原因/计数保持/409 保留，Esc/取消不提交（共享 E2E）。见 `verify-core.md` §3、`review-core.md` §9（A3/A4 新 headed 专项边界）。 |
+| A4 exception-packages 作废 | PASS | Drawer→Dialog Modal width 500；终态作废/原因/权限/零库存；`exceptions-ledger` 2/2。见 `verify-core.md` §3、`review-core.md` §9。 |
+| A5 确认入库 | PASS | Popconfirm→Dialog Modal width 520，完整影响说明/「返回核对」；确认前零写、取消/Esc 回焦、确认只 POST 一次；失败页内 RequestError 保留可重试同键（`web-ux-b-submit` 5/5）；点击确认即收起为既有/已接受 UX。见 `verify-core.md` §3、`review-core.md` §9。 |
+| A18 统计方式只读 Tooltip | PASS | Popover→antd `Tooltip`（只读文本无操作），focus/hover 可显、blur/Esc 关；`stock-three-pages` 定向 3/3（O5）+ 后段回归通过。见 `verify-core.md` §3。 |
+
+### 后段逐项结果（A7/A11/A13/A15/A16/A19–A28）— O5b → t24 → t25 → t26 → t27 PASS；O6b PASS
+
+| 项 | 结论 | 实际验收证据指针（摘要） |
+|---|---|---|
+| A19 billing 三处单行启停→行内 Popconfirm | PASS（F-O5B-01 关闭） | 三处 settings 行内 Popconfirm（动作词停用/启用、原说明/loading/只读 HintTooltip/权限/写链）；t24 加 toggleTrigger ref + rAF isConnected 回焦覆盖取消/Esc/点外/确认；t25 独立三段 cancel/esc/outside/confirmFocus 全 true、0/1 PUT `{revision:1,enabled:false}`；t27 headed 9/9 再通过。见 `verify-post.md` §3、`verify-fix.md` §3/§5、`review-post.md` §2。 |
+| A11 费用单更正 Modal→720 Drawer | PASS | `InvoiceCorrectDrawer` 720px、body overflow-y auto、无 Modal 容器；保留候选费用/勾选/金额对比/原因必填/二次确认/幂等/冲突/脏关闭；O5b 独立真实组件 headed 场景（100→110、空原因拦截、Esc 保持/继续填写保留、取消放弃 0 POST、再次确认取消 0 POST、确认 1 POST 带 Idempotency-Key）；billing headed 8/8、overlay-o1b 1/1。见 `verify-post.md` §3、`review-post.md` §2。计费规格/验收已 append-only 同步。 |
+| A7 StockDisplaySettings Modal→880 Drawer | PASS | 880px Drawer，多段配置/实时预览/货主覆盖/恢复默认/保存/应用保留；P0-6 脏关闭；`closeAndReturnFocus` 双 rAF + afterOpenChange + openRef，Esc/放弃后回焦 `stock-display-open`；`overlay-o3b` headed 4/4（1440/1280）、O5b 通过。见 `verify-post.md` §3、`review-post.md` §2。 |
+| A20 清空已选→Popconfirm | PASS | 锚定 Popconfirm（清空已选？/不影响的说明/危险「清空已选」）；Esc/取消不写不丢选择并回焦；确认清空 0 后端写；`overlay-o3b`、`stock-three-pages`/`web-lists` 定向通过。见 `verify-post.md` §3。 |
+| A21 撤回最近计数→Popconfirm | PASS | 仅 `scan-workbench/footer.tsx`；title「撤销这条清点记录」+条码+说明、确认「确认撤销」；写链/幂等键/审计不变；O5b 独立 500 场景：首失败关闭 Popconfirm+页内保守“操作结果暂时无法确认”+记录保留、可再用同 Idempotency-Key 重试成功（UX 接受）；overlay-o3b/scan-workbench 通过。见 `verify-post.md` §3/§6、`review-post.md` §2。 |
+| A13 恢复报告 Modal→90% Drawer | PASS | 90% Drawer（1440 实测 1296），Steps/核验表分页/阶段日志保留；Esc/关闭回焦「查看报告」；`overlay-o4b` 5/5、maintenance-restore 定向通过。见 `verify-post.md` §3。 |
+| A15 导入规则长表单 Modal→860 Drawer | PASS | 860 Drawer，字段/校验/提交/失败/关闭重置保留，回焦「新建规则」；1440/1280 证据；`overlay-o4b` 通过；同文件规则启用 Modal 保持未改。见 `verify-post.md` §3、`review-post.md` §2/§5。 |
+| A16 解析错误明细 Modal→820 Drawer | PASS（1280 残余） | 820 Drawer，错误 message/明细表/空态/截断/返回关闭保留；1440 headed 通过；O6b 只读 focus probe 1/1 验证关闭回焦「查看任务结果」；**1280×800 未单独目检/E2E（记录残余）**。见 `verify-post.md` §3/§6、`review-post.md` §5/§6。 |
+| A22 vehicle 单车牌启停→行内 Popconfirm | PASS | 行内「更多」受控锚定 Popconfirm；停用/启用动作词、危险态、取消 0 写/回焦、确认 1 次 PATCH；写链保留；`overlay-o4b`、`configuration-p23`/`master-p11` 定向通过。见 `verify-post.md` §3、`review-post.md` §2。 |
+| A23 dictionary 单行字典启停→行内 Popconfirm | PASS | 同上（标题/描述/动作词/回焦）；取消 0 PATCH、确认原写链；O5b 定向通过；编辑抽屉内确认保持未改。见 `verify-post.md` §3。 |
+| A24 本人单会话撤销→Popconfirm | PASS | 仅单个本人会话；行内 Popconfirm 危险按钮、标题/描述保留，当前会话提示/跳转保留；取消保留行、确认 DELETE；`identity.spec` 3/3、overlay-o4b 通过。见 `verify-post.md` §3。 |
+| A25 旧客户端归属→Popconfirm | PASS | 锚定 Popconfirm、动作词「确认归属并记录审计」等、取消 0 写、确认原 POST/失败保留/回焦；A25 busy 仅文字改 spinner 为低风险观察；`overlay-o4b` 通过。见 `verify-post.md` §3、`review-post.md` §3。 |
+| A26 candidate-rebuild 候选重建→Popconfirm | PASS | 锚定 Popconfirm（确认重建候选）；取消不重建、旧版/当前目录保留、确认走原命令；catalog-p24-flow stale 定向通过；overlay-o4b 通过。见 `verify-post.md` §3。 |
+| A27 DuplicateRebuild 重复内容版本重建→Popconfirm | PASS（完整流残余） | `import-section` DuplicateRebuild 改 Popconfirm（确认重建版本/不重建，失败 message.error 可重试、回焦）；overlay-o4b 单测 9/9 + A26 同模式 E2E + 目录套件佐证；**完整上传→重复→重建数据流未直接 E2E（记录残余）**。见 `verify-post.md` §3/§6、`review-post.md` §5。 |
+| A28 单条本机保存视图删除→Popconfirm | PASS（随 O2 核心） | 三处视图菜单统一 Popconfirm（按钮「删除」）、重命名仍 Dialog；默认回落保留；`overlay-o2` 5/5（后 6/6）与 `inbound-list-toolbar`/`list-default-view` 独立复跑通过。见 `verify-core.md` §3、`review-post.md` §2。 |
+
+### 保持不改（范围检查）
+
+- A6/A8–A10/A12/A14/A29 及默认保持项（短表单 Drawer、可逆单行 Popconfirm、只读核对 Modal、`print/job-progress`、`statements/print.tsx:17`、`CompactViews` Popover、报表统计方式 Popover、`DocumentLifecycle` 抽屉、`statements/coverage`、`analysis` 常规只读弹窗、miniapp/pda 原生弹窗等）**零改动**；`review-post.md` §1 实跑保持文件 diff 为空；`cycle-count/advanced-filters.tsx` 仍零改；`scan-workbench/footer.tsx` 仅 A21 允许。无 §5–§7 实现。
+
+### 缺陷/Findings 关闭与残余
+
+- **已关闭**：滚动条 V-01 medium/V-02 low（t11 `2e65da13`，t12/t3）；hit-zone 隐藏态拦截弹层（t13 `d06f284f`，t14 PASS）；F-01 low/F-02 low（t17 `1a0d3caf`，O5b/O6b）；F-O5B-01 medium（t24 `ea64e589`，t25 CLOSED/t27 维持）；F-O5B-02 medium（t26 `d1c5a389`，t27 CLOSED）。**无未关闭 blocker/high/medium**；FL-09/FL-20 保持 OPEN、未关闭/未继承例外。
+- **最终验证数字（非完整 L3）**：O5 核心 101/101 + 128/128 + reports-p20 stub 12/12 + E2E 111/111；O5b 初验 132/132 单测 + 62/62 E2E（但 F-O5B-01 FAIL）；t25 排除 map 79/79、map.test 13/14 失败；t27 93/93（含 map 14/14）+ headed 9/9 + impact 选择/dry-run exit0；O6b 独立重跑 100/100 + preflight exit0 + focus probe 1/1。**不把上述写成完整 `npm run test`/完整 E2E/L3 通过。**
+- **残余/边界**：**最终 L3 未执行**（待 verifier 对本 O7 docs-only 最终候选 SHA 执行，规则最多 2 次）；A16 1280×800 未单独目检/E2E；A27 完整上传→重复→重建未直接 E2E；A21 失败 UX 仅 O5b 独立 500 场景（已接受：关闭 Popconfirm+页内保守提示+同幂等键重试成功）；`stock-three-pages` 仅定向（O5 3 例、O5b/t21 4 例等）；`reports-p20.test.ts` plain tsx 既有 umi `Link` 环境 exit1（stub 12/12，不写全绿）；真实 OS When scrolling 未真实切换（QA 探针模拟）、Firefox/2560×1440/真实 125%/真实触屏未实跑、稀有容器 DOM harness；A3/A4 无实现方新 headed Esc 专项、异常包切换确认无浏览器专项；Drawer 焦点陷阱内部顺序沿用 antd 默认、A11 关闭回焦未单独断言、rc-trigger 短时 Esc 栈既有行为；A5 点击确认即收起、失败页内 RequestError；`overlay-o4b.spec` 7 处 `waitForTimeout(400)` 仅截图 settle；low 观察 A25 busy spinner/A23 默认焦点/A11 Drawer 遮罩关可触发脏确认；滚动条低风险提示（注释 KSB-1 应为 KSR-1、chips 4px 激活条可覆末 chip 最右 4px、motionUntil/MutationObserver 无性能基准）。证据均落 `.local/`（不进 Git）。
+
+### 最终候选与最终 L3
+
+- 最终候选 = 本 O7 docs-only 提交（含滚动条批 + 浮层批全部代码与全部收尾 docs；代码 HEAD `d1c5a389`，O0 docs `65662639`）。最终候选 SHA 由回传与 `.local/overlay-rectification/OVR-FINAL-CLOSE-OUT.md` 登记。
+- 最终 L3：同一最终候选 SHA 上完整 `npm run test` + 完整 `npm run test:e2e`（主/目录分别执行、分别记录、分别判定；`workers=1`、`retries=0`、独立临时库、串行、清端口/临时库/缓存）；**最多 2 次**；第一次失败也完整跑完并冻结全部原始证据，分类/缩小复现/修复落新 SHA，第二次只在新 SHA 完整重跑；两次未过停止报告用户，不自动第三次；通过后不再追加提交（含 docs）；**L3 通过 ≠ FL 关闭 ≠ 可合并**；合并/push/预览需用户明确批准。
+- 报告指针：`.local/overlay-rectification/{verify-core.md,review-core.md,verify-post.md,verify-fix.md,review-post.md}`、`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`；原始日志/量测/截图 `.local/overlay-rectification/{o1,o2,o3,o4,o5,o1b,o3b,o4b,o5b,t13,tests,tests-p,t24,t25,t26,t27}/`、`.local/evidence/overlay-rectification/`、`.local/scrollbar-overlay/{verify.md,verify-r2.md,verify-hitbox.md,review.md}`。
