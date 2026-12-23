@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, Descriptions, Drawer, Input, Radio, Space, Table, Typography } from 'antd';
 import { tonnes, type BucketSwitchCell, type BucketSwitchPreview } from '@wms/contracts';
+import { formCopy } from '../../../components/form-protection/copy';
 import { RequestError } from '../../../components/RequestError';
 import { spacing } from '../../../theme/design-tokens';
 import { useBatches } from '../../master-data/batches/use-batches';
 import { CandidateEditor, type BatchOption } from './candidate-editor';
 import {
+  candidateRowsDirty,
   candidateTotals,
   completeCandidates,
   emptyCandidate,
@@ -24,11 +26,13 @@ interface Props {
 
 /** 发起切换抽屉：选来源 → 预检（expected/候选/差额/阻断）→ 原因与确认 → 建影子运行。 */
 export function CreateSwitchDrawer({ cell, onClose, onCreated }: Props) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const create = useCreateSwitchRun();
   const preview = usePreviewSwitch();
   const [sourceType, setSourceType] = useState<'rebuild' | 'count'>(cell.canRebuild ? 'rebuild' : 'count');
   const [rows, setRows] = useState<CandidateDraft[]>(() => (cell.canRebuild ? [] : [emptyCandidate()]));
+  const initial = useRef({ sourceType: cell.canRebuild ? 'rebuild' : 'count', rows });
+  const closing = useRef(false);
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [rowError, setRowError] = useState('');
@@ -51,6 +55,33 @@ export function CreateSwitchDrawer({ cell, onClose, onCreated }: Props) {
   const ready = Boolean(data && data.reconciliation.matches && blockers.length === 0);
   const canSubmit = ready && confirmed && Boolean(reason.trim()) && !create.isPending;
   const totals = data?.totals ?? candidateTotals(rows);
+  const dirty =
+    sourceType !== initial.current.sourceType ||
+    candidateRowsDirty(rows, initial.current.rows) ||
+    Boolean(reason.trim()) ||
+    confirmed;
+  // OVR-5 L：候选行/原因/来源/确认勾选任一被编辑，关闭前确认；取消留在抽屉且输入保留；提交中不可关闭。
+  async function requestClose() {
+    if (create.isPending) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: t.leaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) onClose();
+    } finally {
+      closing.current = false;
+    }
+  }
 
   const edit = (next: CandidateDraft[]) => {
     setRows(next);
@@ -106,12 +137,12 @@ export function CreateSwitchDrawer({ cell, onClose, onCreated }: Props) {
       open
       size={BUCKET_SWITCH_UI.drawerWidth}
       title={t.createTitle(cell.productName)}
-      onClose={create.isPending ? undefined : onClose}
+      onClose={create.isPending ? undefined : () => void requestClose()}
       mask={{ closable: false }}
       closable={!create.isPending}
       footer={
         <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button onClick={onClose} disabled={create.isPending}>
+          <Button onClick={() => void requestClose()} disabled={create.isPending}>
             取消
           </Button>
           <Button onClick={() => void runPreview()} loading={preview.isPending} disabled={create.isPending}>

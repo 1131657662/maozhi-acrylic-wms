@@ -15,7 +15,6 @@ import {
   Space,
   Tag,
   theme,
-  Tooltip,
 } from 'antd';
 import type { FormInstance } from 'antd';
 import {
@@ -47,6 +46,9 @@ import { useWarehouseOptions } from './stock-master-fields';
 import { stockPageCopy } from './stock-copy';
 import { useIsAdmin } from '../auth/role-gate';
 import { saveStockDisplayPlan, stockDisplayPlanQuery } from './keys';
+import { HintTooltip } from '../../components/HintTooltip';
+import { formCopy } from '../../components/form-protection/copy';
+import { stockDisplayDirty } from './display-settings-dirty';
 
 const copy = stockPageCopy;
 
@@ -530,11 +532,11 @@ export function StockQueryFilter({
             maxTagPlaceholder={(omitted) => {
               const names = omittedTagNames(omitted);
               return (
-                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                <HintTooltip title={names.join('、') || undefined}>
                   <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
                     {`+${omitted.length}`}
                   </span>
-                </Tooltip>
+                </HintTooltip>
               );
             }}
             loading={ownerQuery.isFetching}
@@ -553,11 +555,11 @@ export function StockQueryFilter({
             maxTagPlaceholder={(omitted) => {
               const names = omittedTagNames(omitted);
               return (
-                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                <HintTooltip title={names.join('、') || undefined}>
                   <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
                     {`+${omitted.length}`}
                   </span>
-                </Tooltip>
+                </HintTooltip>
               );
             }}
             loading={warehouseQuery.isFetching}
@@ -1020,12 +1022,13 @@ export function StockDisplaySettings({
   onReset: () => void;
 }) {
   const { token } = theme.useToken();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const admin = useIsAdmin();
   const client = useQueryClient();
   const { owners } = useOwnerDirectory();
   const [scopeOwner, setScopeOwner] = useState<string | undefined>();
   const [forceOverride, setForceOverride] = useState(false);
+  const closing = useRef(false);
   const planQuery = useQuery({
     ...stockDisplayPlanQuery(scopeOwner),
     enabled: open,
@@ -1057,6 +1060,28 @@ export function StockDisplaySettings({
   }, [plan, scopeOwner, effective]);
   const [draft, setDraft] = useState<StockDisplayPrefs>(value);
   const [planDraft, setPlanDraft] = useState<StockDisplayPlanConfig>(serverConfig);
+  const dirty = stockDisplayDirty(draft, value, planDraft, serverConfig);
+  // OVR-5 L/配置：显示偏好或服务端方案草稿有未保存修改时，关闭前确认；取消留在弹窗且输入保留。
+  async function requestClose() {
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: copy.display.leaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) onClose();
+    } finally {
+      closing.current = false;
+    }
+  }
   const signature = `${value.view}|${value.split}|${value.show.join(',')}`;
   const planSignature = `${scopeOwner ?? ''}|${plan?.revision ?? ''}|${JSON.stringify(serverConfig)}`;
   useEffect(() => {
@@ -1166,7 +1191,7 @@ export function StockDisplaySettings({
     <Modal
       open={open}
       title={copy.display.title}
-      onCancel={onClose}
+      onCancel={() => void requestClose()}
       width={880}
       footer={
         <Space wrap>

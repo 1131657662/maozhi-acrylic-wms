@@ -8,7 +8,7 @@ import {
   type Detail,
   type ShipmentQuantity,
 } from '@wms/contracts';
-import { Alert, App, Button, Form, Popconfirm, Tooltip } from 'antd';
+import { Alert, App, Button, Form, Popconfirm } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MasterSelect } from '../master-data/select';
@@ -16,6 +16,7 @@ import { productLabel } from '../../lib/product-label';
 import { useMasterItem } from '../master-data/use-master-item';
 import { CustomFieldLineFields } from '../custom-fields/fields';
 import { LineMeasureFields } from '../document-lines/measure-fields';
+import { HintTooltip } from '../../components/HintTooltip';
 import { planEditorCopy as text } from './editor-copy';
 import { webListKeys } from '../web-lists/keys';
 
@@ -319,7 +320,7 @@ function NewPlanLines({ ownerCode, warehouseCode }: { ownerCode?: string | undef
             <Extras />
             <CustomFieldLineFields objectType="outbound_line" namePrefix={['customFields']} />
             <div role="cell" className="receipt-actions">
-              <Tooltip title={text.copy}>
+              <HintTooltip title={text.copy} wrapperLabel={text.copy}>
                 <Button
                   type="text"
                   icon={<CopyOutlined />}
@@ -333,7 +334,7 @@ function NewPlanLines({ ownerCode, warehouseCode }: { ownerCode?: string | undef
                     );
                   }}
                 />
-              </Tooltip>
+              </HintTooltip>
               <PlanRowRemove index={index} count={count} onRemove={() => action.remove(index)} />
             </div>
           </div>

@@ -5,6 +5,7 @@ import { Button, Dropdown, Space, Tag, Tooltip, theme } from 'antd';
 import type { MenuProps } from 'antd';
 import { EllipsisOutlined } from '@ant-design/icons';
 import { OverflowText } from '../../components/OverflowText';
+import { HintTooltip } from '../../components/HintTooltip';
 import { ListDetailLink } from '../../components/BusinessList/navigation';
 import { AvailableStock } from './available-stock';
 import { StockAgingCell } from './aging-cell';
@@ -219,17 +220,17 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       ellipsis: false,
       render: (_, row) =>
         splitRow ? (
-          <Tooltip title={stockPageCopy.split.hint}>
+          <HintTooltip title={stockPageCopy.split.hint}>
             <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap', color: 'inherit' }} tabIndex={0}>
               {stockPageCopy.split.pendingUnallocated}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : row.pendingUnknown === true || row.pendingAllocation === 'unallocated' ? (
-          <Tooltip title={stockPageCopy.unknownPendingHint}>
+          <HintTooltip title={stockPageCopy.unknownPendingHint}>
             <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap' }} tabIndex={0}>
               {stockPageCopy.unknown}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap' }}>
             {row.pending.packages} {stockBalanceCopy.packages}
@@ -246,19 +247,19 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       ellipsis: false,
       render: (_, row) =>
         splitRow ? (
-          <Tooltip title={stockPageCopy.split.hint}>
+          <HintTooltip title={stockPageCopy.split.hint}>
             <span data-testid="stock-available" tabIndex={0}>
               {stockPageCopy.missing}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : row.availableUnknown === true ||
           row.pendingUnknown === true ||
           row.pendingAllocation === 'unallocated' ? (
-          <Tooltip title={stockPageCopy.unknownAvailableHint}>
+          <HintTooltip title={stockPageCopy.unknownAvailableHint}>
             <span data-testid="stock-available" tabIndex={0}>
               {stockPageCopy.unknown}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <span style={{ alignItems: 'center', display: 'inline-flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
             <AvailableStock quantity={row.available} />

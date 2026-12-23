@@ -109,4 +109,11 @@ export const exceptionPageCopy = {
   sectionObject: '异常对象',
   sectionInfo: '异常信息',
   gradeBeforeBatch: '先选批次才能填写等级',
+  switchOwnerTitle: '切换货主将清空已填内容',
+  switchOwnerBody: '当前已填的商品、批次或等级将被清空；是否继续切换货主？',
+  switchOwnerOk: '切换并清空',
+  switchProductTitle: '切换商品将清空已填内容',
+  switchProductBody: '当前已填的批次或等级将被清空；是否继续切换商品？',
+  switchProductOk: '切换并清空',
+  switchCancel: '继续编辑',
 } as const;

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { App, Alert, Button, Checkbox, DatePicker, Drawer, Form, Input, Skeleton, Space, Table, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import {
   type TripDateCorrection,
 } from '@wms/contracts';
 import { request } from '../../../api/client';
+import { formCopy } from '../../../components/form-protection/copy';
 import { useSubmissionKey } from '../../../components/form-protection/use-submission-key';
 import { RequestError } from '../../../components/RequestError';
 import { spacing } from '../../../theme/design-tokens';
@@ -32,8 +34,9 @@ export function TripDateCorrectionDrawer({
   trip: Trip;
   onClose: () => void;
 }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<Values>();
+  const closing = useRef(false);
   const client = useQueryClient();
   const intent = useSubmissionKey();
   const history = useQuery(p51Keys.tripDateCorrections(orderId, trip.id));
@@ -76,13 +79,35 @@ export function TripDateCorrectionDrawer({
       /* 失败原因在抽屉内展示，输入保留。 */
     }
   }
+  // OVR-5 S：仅当用户已输入未保存内容时关闭前确认；取消留在抽屉且输入保留；提交中不可关闭。
+  async function requestClose() {
+    if (mutation.isPending) return;
+    if (!form.isFieldsTouched()) {
+      onClose();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: t.leaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) onClose();
+    } finally {
+      closing.current = false;
+    }
+  }
 
   return (
     <Drawer
       open
       title={t.title(trip.tripNo)}
       size={TRIP_DATE_UI.drawerWidth}
-      onClose={onClose}
+      onClose={() => void requestClose()}
       mask={{ closable: false }}
       closable={!mutation.isPending}
     >
@@ -150,7 +175,7 @@ export function TripDateCorrectionDrawer({
               ) : null}
               {mutation.error ? <TripDateError error={mutation.error} /> : null}
               <Space>
-                <Button onClick={onClose} disabled={mutation.isPending}>
+                <Button onClick={() => void requestClose()} disabled={mutation.isPending}>
                   {t.cancel}
                 </Button>
                 <Button

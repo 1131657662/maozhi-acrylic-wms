@@ -21,6 +21,7 @@ import {
   type WebStockQuerySummary,
 } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
+import { HintTooltip } from '../../components/HintTooltip';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
 import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
 import { businessCopy } from '../../business-copy';
@@ -899,7 +900,11 @@ export function StockWorkspace() {
                   {copy.display.title}
                 </Button>
               )}
-              <Tooltip title={headerAsOf.dropped.length || headerAsOf.rangeChange ? copy.asOf.dropHint : undefined}>
+              <HintTooltip
+                title={headerAsOf.dropped.length || headerAsOf.rangeChange ? copy.asOf.dropHint : undefined}
+                focusable={Boolean(headerAsOf.dropped.length || headerAsOf.rangeChange)}
+                wrapperLabel={copy.asOf.dropHint}
+              >
                 <span style={{ alignItems: 'center', display: 'inline-flex', gap: spacing[4] }}>
                   <Link
                     to={headerAsOf.href}
@@ -926,7 +931,7 @@ export function StockWorkspace() {
                     />
                   )}
                 </span>
-              </Tooltip>
+              </HintTooltip>
             </>
           ),
         })}
@@ -1655,9 +1660,9 @@ function StockDensitySummary({
         value={`${summary.ownerCount} 货主 · ${summary.warehouseCount} 仓 · ${summary.productCount} 款`}
       />
       <SummaryText label="视图" value={viewLabel} />
-      <Popover
+      <Tooltip
         trigger={['hover', 'focus']}
-        content={
+        title={
           <div style={{ display: 'grid', gap: 4 }}>
             <span>
               按包数和吨数登记 {tonnes(subtotal?.weightGrams ?? 0)} 吨 / {subtotal?.packages ?? 0} 包
@@ -1677,7 +1682,7 @@ function StockDensitySummary({
         >
           统计方式
         </button>
-      </Popover>
+      </Tooltip>
     </div>
   );
 }
@@ -1760,17 +1765,18 @@ function StockCompareModal({
               <Tag>{group.ownerName}</Tag>
               {group.packages === 0 && group.weightGrams === 0 && <Tag>{copy.compare.zero}</Tag>}
               {group.hasGap && (
-                <Tooltip
+                <HintTooltip
                   title={copy.compare.gapDetail(
                     group.gapWarehouses.size,
                     group.gapPackages,
                     tonnes(group.gapWeightGrams),
                   )}
+                  wrapperLabel={copy.compare.gap}
                 >
                   <Tag color="error" tabIndex={0} data-testid="stock-compare-gap">
                     {copy.compare.gap}
                   </Tag>
-                </Tooltip>
+                </HintTooltip>
               )}
               {group.hasGap && (
                 <span data-testid="stock-compare-gap-detail" style={{ color: token.colorError }}>

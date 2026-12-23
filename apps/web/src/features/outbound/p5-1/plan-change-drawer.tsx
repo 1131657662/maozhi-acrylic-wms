@@ -1,6 +1,7 @@
 import { Alert, App, Button, Drawer, Flex, Form, Input, InputNumber, Select, Space, Table, Typography } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PlanChangeLine } from '@wms/contracts';
+import { formCopy } from '../../../components/form-protection/copy';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
 import { RequestError } from '../../../components/RequestError';
 import { OverflowText } from '../../../components/OverflowText';
@@ -14,6 +15,7 @@ import {
   buildPlanChange,
   emptyAddedLine,
   initialRows,
+  planChangeDirty,
   type AddedLineState,
   type PlanMode,
   type PlanRowState,
@@ -37,13 +39,38 @@ const modes: { value: PlanMode; label: string }[] = [
 ];
 
 export function PlanChangeDrawer({ open, order, loads, close }: Props) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [rows, setRows] = useState(() => initialRows(order));
   const [added, setAdded] = useState<AddedLineState[]>([]);
   const [reason, setReason] = useState('');
   const [issues, setIssues] = useState<string[]>([]);
+  const closing = useRef(false);
   const lock = useSubmitLock();
   const change = usePlanChange(order.id);
+  const dirty = planChangeDirty(order, rows, added, reason);
+
+  // OVR-5 L：计划变更多行编辑/新增行/原因离开前确认；取消留在抽屉且输入保留；提交中不可关闭。
+  async function requestClose() {
+    if (lock.busy || change.isPending) return;
+    if (!dirty) {
+      close();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: text.planLeaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) close();
+    } finally {
+      closing.current = false;
+    }
+  }
 
   function rowOf(line: OrderLine): PlanRowState {
     return (
@@ -85,12 +112,12 @@ export function PlanChangeDrawer({ open, order, loads, close }: Props) {
       open={open}
       width={P51_UI.drawerWidth}
       title={text.planTitle}
-      onClose={lock.busy ? undefined : close}
+      onClose={lock.busy ? undefined : () => void requestClose()}
       destroyOnHidden
       data-testid="plan-change-drawer"
       footer={
         <Flex justify="flex-end" gap="small">
-          <Button onClick={close} disabled={lock.busy}>
+          <Button onClick={() => void requestClose()} disabled={lock.busy}>
             {text.back}
           </Button>
           <Button type="primary" loading={lock.busy} onClick={() => void submit()}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DeleteOutlined } from '@ant-design/icons';
-import { Button, InputNumber, Modal, Typography } from 'antd';
+import { Button, InputNumber, Modal, Popconfirm, Typography } from 'antd';
 import { tonnes } from '@wms/contracts';
 import { lineMeasureCopy as copy } from './copy';
 import { HintIconButton } from '../../components/HintIconButton';
@@ -99,9 +99,19 @@ export function PieceWeightsField({ value, onChange, disabled }: Props) {
           {grams.length ? copy.editPieceWeights : copy.recordPieceWeights}
         </Button>
         {grams.length > 0 && (
-          <Button size="small" type="text" onClick={() => onChange?.(undefined)} disabled={disabled}>
-            {copy.clearAll}
-          </Button>
+          <Popconfirm
+            title={copy.clearConfirmTitle}
+            description={copy.clearConfirmHint}
+            okText={copy.clearConfirmOk}
+            cancelText={copy.cancel}
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onChange?.(undefined)}
+            disabled={disabled}
+          >
+            <Button size="small" type="text" disabled={disabled}>
+              {copy.clearAll}
+            </Button>
+          </Popconfirm>
         )}
       </span>
       <Modal

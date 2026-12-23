@@ -51,3 +51,20 @@ export function candidateTotals(rows: readonly CandidateDraft[]): { pieces: numb
     { pieces: 0, weightGrams: 0 },
   );
 }
+
+/** OVR-5：候选行是否有未保存编辑（忽略行 key，只比较用户可编辑的批号/等级/单件重量/件数）。 */
+export function candidateRowsDirty(
+  rows: readonly CandidateDraft[],
+  initial: readonly CandidateDraft[],
+): boolean {
+  if (rows.length !== initial.length) return true;
+  return rows.some((row, index) => {
+    const base = initial[index]!;
+    return (
+      row.batchId !== base.batchId ||
+      row.grade !== base.grade ||
+      row.kilograms !== base.kilograms ||
+      row.pieces !== base.pieces
+    );
+  });
+}

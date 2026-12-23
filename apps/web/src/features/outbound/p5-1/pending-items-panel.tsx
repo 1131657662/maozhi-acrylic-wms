@@ -56,6 +56,21 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
       /* 错误由页面下方 RequestError 呈现。 */
     }
   }
+  /** P0-3：已归行与待归行共用同一撤回确认（确认按钮均为「确认撤回」），取消不改状态。 */
+  function renderRevoke(item: PendingItem) {
+    return (
+      <Popconfirm
+        title={text.pendingRevokeConfirm}
+        okText={text.pendingRevokeConfirm}
+        cancelText={text.back}
+        onConfirm={() => void submitRevoke(item)}
+      >
+        <Button size="small" type="link" danger>
+          {text.pendingRevoke}
+        </Button>
+      </Popconfirm>
+    );
+  }
 
   return (
     <section className="p51-pending" aria-label={text.pendingTitle} data-testid="pending-items-panel">
@@ -124,9 +139,7 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                           <Typography.Text type="secondary">
                             {text.pendingAssignedTo(lineNo(order.lines, item.assignedLineId))}
                           </Typography.Text>
-                          <Button size="small" type="link" onClick={() => void submitRevoke(item)}>
-                            {text.pendingRevoke}
-                          </Button>
+                          {renderRevoke(item)}
                         </Flex>
                       );
                     return (
@@ -157,16 +170,7 @@ export function PendingItemsPanel({ order, tripId, data, editable, onAdd }: Prop
                             </Button>
                           </>
                         )}
-                        <Popconfirm
-                          title={text.pendingRevokeConfirm}
-                          okText={text.pendingRevokeConfirm}
-                          cancelText={text.back}
-                          onConfirm={() => void submitRevoke(item)}
-                        >
-                          <Button size="small" type="link" danger>
-                            {text.pendingRevoke}
-                          </Button>
-                        </Popconfirm>
+                        {renderRevoke(item)}
                       </Flex>
                     );
                   },

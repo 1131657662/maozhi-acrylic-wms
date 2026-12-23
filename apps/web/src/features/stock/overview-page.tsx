@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from '@umijs/max';
 import { DatabaseOutlined, InfoCircleOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Button, Segmented, Skeleton, Space, Tooltip, theme } from 'antd';
+import { Button, Segmented, Skeleton, Space, theme } from 'antd';
 import type { StockOverview } from '@wms/contracts';
 import { PageShell } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { HintIconButton } from '../../components/HintIconButton';
 import { fontSize, spacing } from '../../theme/design-tokens';
@@ -96,9 +97,9 @@ function OverviewContent({
     <>
       <div data-testid="overview-as-of" style={{ color: token.colorTextSecondary, fontSize: token.fontSizeSM }}>
         {overviewCopy.asOfLine(overviewTime(data.asOf))}
-        <Tooltip title={overviewCopy.asOfHint}>
+        <HintTooltip title={overviewCopy.asOfHint} focusable wrapperLabel={overviewCopy.asOfHint}>
           <InfoCircleOutlined aria-label={overviewCopy.asOfHint} style={{ marginInlineStart: spacing[8] }} />
-        </Tooltip>
+        </HintTooltip>
       </div>
       <OverviewGapNotice alerts={data.alerts} gapSummary={data.gapSummary} />
       <OverviewKpi data={data} />

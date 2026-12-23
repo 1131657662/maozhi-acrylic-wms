@@ -1,4 +1,4 @@
-import { App, Descriptions, Drawer, Form } from 'antd';
+import { App, Descriptions, Form, Modal } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
 import { cycleCountStatusLabels, type CycleCountRow } from '@wms/contracts';
 import { useSubmitLock } from '../../components/form-protection/use-submit-lock';
@@ -28,14 +28,15 @@ export function VoidCycleCountDrawer({ row, onClose }: { row: CycleCountRow; onC
     }
   }
   return (
-    <Drawer
+    <Modal
       open
       title={copy.voidForm.title(row.number)}
-      size={500}
-      onClose={lock.busy || voidCount.isPending ? undefined : () => void draft.leave(onClose)}
-      closable={{ disabled: lock.busy || voidCount.isPending }}
+      width={500}
+      onCancel={lock.busy || voidCount.isPending ? undefined : () => void draft.leave(onClose)}
+      closable={!(lock.busy || voidCount.isPending)}
       mask={{ closable: false }}
       keyboard={!lock.busy && !voidCount.isPending}
+      footer={null}
     >
       <Descriptions
         size="small"
@@ -70,6 +71,6 @@ export function VoidCycleCountDrawer({ row, onClose }: { row: CycleCountRow; onC
           fieldProps={{ maxLength: 500, rows: 3, showCount: true }}
         />
       </ProForm>
-    </Drawer>
+    </Modal>
   );
 }

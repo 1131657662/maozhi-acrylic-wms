@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Modal, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, ExportOutlined } from '@ant-design/icons';
 import type { StockAsOfExportPreview, StockAsOfPreviewSheet } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 import type { AsOfFormat, AsOfLayout, AsOfParams, AsOfSource } from './as-of-keys';
@@ -93,16 +94,16 @@ export function AsOfExportActions({
   return (
     <Space size={spacing[8]} wrap>
       {blockedReason ? (
-        <Tooltip title={blockedReason}>
-          <span style={{ display: 'inline-flex' }}>{previewButton}</span>
-        </Tooltip>
+        <HintTooltip title={blockedReason} wrapperLabel={asOfCopy.exportAction.preview}>
+          {previewButton}
+        </HintTooltip>
       ) : (
         previewButton
       )}
       {disabledReason ? (
-        <Tooltip title={disabledReason}>
-          <span style={{ display: 'inline-flex' }}>{primary}</span>
-        </Tooltip>
+        <HintTooltip title={disabledReason} wrapperLabel={label}>
+          {primary}
+        </HintTooltip>
       ) : (
         primary
       )}
@@ -211,11 +212,15 @@ export function AsOfExportDialog({
       destroyOnHidden
       footer={
         <div style={styles.footer}>
-          <Tooltip title={asOfCopy.exportAction.filenameHint}>
+          <HintTooltip
+            title={asOfCopy.exportAction.filenameHint}
+            focusable
+            wrapperLabel={data?.filename ?? asOfCopy.exportAction.filenameHint}
+          >
             <Typography.Text data-testid="as-of-export-filename" style={styles.filename} ellipsis>
               {data?.filename ?? '—'}
             </Typography.Text>
-          </Tooltip>
+          </HintTooltip>
           <Space size={spacing[8]}>
             <Button data-testid="as-of-export-close" onClick={close}>
               {asOfCopy.exportAction.close}
@@ -234,20 +239,21 @@ export function AsOfExportDialog({
             >
               {asOfCopy.exportAction.legacy}
             </Button>
-            <Tooltip title={disabledReason}>
-              <span style={{ display: 'inline-flex' }}>
-                <Button
-                  type="primary"
-                  icon={<DownloadOutlined />}
-                  data-testid="as-of-export-download"
-                  loading={mutation.isPending}
-                  disabled={Boolean(disabledReason)}
-                  onClick={download}
-                >
-                  {format === 'csv' ? asOfCopy.exportAction.downloadCsv : asOfCopy.exportAction.downloadXlsx}
-                </Button>
-              </span>
-            </Tooltip>
+            <HintTooltip
+              title={disabledReason}
+              wrapperLabel={format === 'csv' ? asOfCopy.exportAction.downloadCsv : asOfCopy.exportAction.downloadXlsx}
+            >
+              <Button
+                type="primary"
+                icon={<DownloadOutlined />}
+                data-testid="as-of-export-download"
+                loading={mutation.isPending}
+                disabled={Boolean(disabledReason)}
+                onClick={download}
+              >
+                {format === 'csv' ? asOfCopy.exportAction.downloadCsv : asOfCopy.exportAction.downloadXlsx}
+              </Button>
+            </HintTooltip>
           </Space>
         </div>
       }

@@ -1,4 +1,4 @@
-import { Alert, App, Descriptions, Drawer, Form } from 'antd';
+import { Alert, App, Descriptions, Form, Modal } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
 import { exceptionPackageReasonLabels, type ExceptionPackageRow } from '@wms/contracts';
 import { friendlyError } from '../../api/errors';
@@ -28,14 +28,15 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
     }
   }
   return (
-    <Drawer
+    <Modal
       open
       title={`${copy.voidTitle} · ${row.number}`}
-      size={500}
-      onClose={lock.busy || voidPackage.isPending ? undefined : () => void draft.leave(onClose)}
-      closable={{ disabled: lock.busy || voidPackage.isPending }}
+      width={500}
+      onCancel={lock.busy || voidPackage.isPending ? undefined : () => void draft.leave(onClose)}
+      closable={!(lock.busy || voidPackage.isPending)}
       mask={{ closable: false }}
       keyboard={!lock.busy && !voidPackage.isPending}
+      footer={null}
     >
       <Descriptions
         size="small"
@@ -82,6 +83,6 @@ export function VoidExceptionPackageDrawer({ row, onClose }: { row: ExceptionPac
           fieldProps={{ maxLength: 500, rows: 3, showCount: true }}
         />
       </ProForm>
-    </Drawer>
+    </Modal>
   );
 }

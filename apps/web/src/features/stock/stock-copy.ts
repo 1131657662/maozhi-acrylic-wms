@@ -440,6 +440,7 @@ export const stockPageCopy = {
     saveFailed: '显示方案保存失败，请重试',
     ownerMissing: '请先选择一个货主',
     inheritHint: '继承通用方案时，货主不单独保存显示项与分行（v1 旧配置同样按继承解释）。',
+    leaveHint: '放弃后本次显示方案调整与预览设置都不会保留；继续编辑可留在本窗口。',
   },
   compare: {
     title: '并排核对',
