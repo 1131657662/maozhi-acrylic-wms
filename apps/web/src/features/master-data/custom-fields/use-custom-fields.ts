@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 import {
   customFieldItemSchema,
@@ -8,6 +8,7 @@ import {
   type UpdateCustomFieldInput,
 } from '@wms/contracts';
 import { request } from '../../../api/client';
+import { masterMutationInvalidation } from '../invalidation';
 
 function queryString(query: Partial<CustomFieldListQuery>): string {
   const params = new URLSearchParams();
@@ -30,12 +31,25 @@ export function useCustomFields(query: Partial<CustomFieldListQuery> = {}) {
   return useQuery(customFieldKeys.list(query));
 }
 
+/**
+ * W1-A：字段定义创建/改名/更新/启停后的统一失效。
+ * 覆盖管理列表、跨对象 definitions、index-status、owner effective 与商品/搜索相关查询，
+ * 使在开的表单/owner capability drawer 同步重新取数。
+ */
+export async function invalidateCustomFieldDefinitionQueries(client: QueryClient): Promise<void> {
+  await Promise.all(
+    masterMutationInvalidation('customField').map((queryKey) =>
+      client.invalidateQueries({ queryKey: [...queryKey] }),
+    ),
+  );
+}
+
 export function useCreateCustomField() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateCustomFieldInput) =>
       request('/master/custom-fields', customFieldItemSchema, { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: customFieldKeys._def }),
+    onSuccess: () => invalidateCustomFieldDefinitionQueries(client),
   });
 }
 
@@ -46,7 +60,7 @@ export function useUpdateCustomField() {
       request(`/master/custom-fields/${id}`, customFieldItemSchema, { method: 'PATCH', body: JSON.stringify(body) }),
     // 行级启停只等写入本身；列表刷新异步进行，避免按钮 long loading。
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: customFieldKeys._def });
+      void invalidateCustomFieldDefinitionQueries(client);
     },
   });
 }
