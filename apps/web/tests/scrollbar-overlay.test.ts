@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   SCROLLBAR,
   chooseSystemMode,
+  clearanceFor,
   dragScrollTarget,
   easedThumbLength,
   hasOverflow,
@@ -38,6 +39,18 @@ test('scrollbar geometry: overflow and 40% cap with 32px floor', () => {
   // A tiny track obeys the 40% cap.
   assert.ok(thumbTargetLength(40, 50, 1000) <= trackMetrics(40).usable * SCROLLBAR.thumbCap + 1e-9);
   assert.equal(thumbTargetLength(0, 50, 1000), 0);
+});
+
+test('V-02 clearance is a floor: only original right padding below 16px (menu 10px) is raised', () => {
+  assert.equal(clearanceFor(0, 'content'), 'content');
+  assert.equal(clearanceFor(8, 'content'), 'content');
+  assert.equal(clearanceFor(15.5, 'content'), 'content');
+  assert.equal(clearanceFor(16, 'content'), null, '16px stays 16px');
+  assert.equal(clearanceFor(24, 'content'), null, 'drawer 24px/24px symmetry and 672px content width are preserved');
+  assert.equal(clearanceFor(4, 'menu'), 'menu');
+  assert.equal(clearanceFor(9, 'menu'), 'menu');
+  assert.equal(clearanceFor(10, 'menu'), null);
+  assert.equal(clearanceFor(12, 'menu'), null);
 });
 
 test('scrollbar geometry: thumb position follows proportion and clamps at both ends', () => {
@@ -239,4 +252,14 @@ test('static CSS keeps native scroll semantics and approved token-only contract'
   assert.equal(/\b(?:transparent|white|black|red|blue)\b/.test(css), false);
   const withoutTokenLanes = css.replace(/padding-right:\s*var\([^)]+\)\s*!important;/g, '');
   assert.equal(/padding(?:-[a-z-]+)?\s*:/.test(withoutTokenLanes), false);
+  // V-01: forced-colors must restore table native bars from first paint, before the controller
+  // can add data-wms-scrollbar; antd measures that in its first layout effect.
+  assert.match(
+    css,
+    /@media \(forced-colors: active\)[\s\S]*?\.ant-table-body,\s*\.ant-table-content\s*\{\s*scrollbar-width:\s*auto !important;/,
+  );
+  assert.match(
+    css,
+    /@media \(forced-colors: active\)[\s\S]*?\.ant-table-body::-webkit-scrollbar,\s*\.ant-table-content::-webkit-scrollbar\s*\{\s*display:\s*revert !important;/,
+  );
 });

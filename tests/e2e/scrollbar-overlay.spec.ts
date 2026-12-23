@@ -135,6 +135,40 @@ async function rootMetrics(page: Page) {
   });
 }
 
+async function fixedEndMetrics(page: Page, selector: string) {
+  return page.locator(selector).first().evaluate((element) => {
+    const el = element as HTMLElement;
+    const wrapper = (el.closest('.ant-table-wrapper') ?? el.closest('.ant-table') ?? document) as ParentNode;
+    const headers = [...wrapper.querySelectorAll<HTMLElement>('thead th')];
+    const firstRow = wrapper.querySelector<HTMLElement>('tbody tr[data-row-key]');
+    const cells = firstRow ? [...firstRow.querySelectorAll<HTMLElement>('td')] : [];
+    const fixedEnd = headers.flatMap((header, index) => {
+      if (!header.classList.contains('ant-table-cell-fix-end')) return [];
+      const body = cells[index];
+      if (!body) return [];
+      const headerRect = header.getBoundingClientRect();
+      const bodyRect = body.getBoundingClientRect();
+      return [
+        {
+          index,
+          key: header.dataset.columnKey ?? null,
+          header: { x: headerRect.x, right: headerRect.right, width: headerRect.width },
+          body: { x: bodyRect.x, right: bodyRect.right, width: bodyRect.width },
+          dx: headerRect.x - bodyRect.x,
+          dRight: headerRect.right - bodyRect.right,
+          dw: headerRect.width - bodyRect.width,
+        },
+      ];
+    });
+    return {
+      scrollbarCells: wrapper.querySelectorAll('.ant-table-cell-scrollbar').length,
+      headerCount: headers.length,
+      cellCount: cells.length,
+      fixedEnd,
+    };
+  });
+}
+
 test('overlay scrollbar: page + inbound table native width and bar geometry at 1440/1280', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await Promise.all([
@@ -172,8 +206,9 @@ test('overlay scrollbar: page + inbound table native width and bar geometry at 1
       return { hidden, native, restored, gain: hidden - native };
     });
     const sidebar = await targetMetrics(page, '.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)');
-    await saveMetric(`inbound-${width}`, { root, body, nativeWidth, sidebar });
-    console.log(`OVERLAY_INBOUND_${width} ${JSON.stringify({ root, body, nativeWidth, sidebar })}`);
+    const align = await fixedEndMetrics(page, '[data-testid="inbound-list"] .ant-table-body');
+    await saveMetric(`inbound-${width}`, { root, body, nativeWidth, sidebar, align });
+    console.log(`OVERLAY_INBOUND_${width} ${JSON.stringify({ root, body, nativeWidth, sidebar, align })}`);
     expect(root.htmlScrollbarWidth).toBe('none');
     expect(root.htmlVbar).toBe(0);
     expect(root.documentOverflowX).toBeLessThanOrEqual(1);
@@ -195,6 +230,15 @@ test('overlay scrollbar: page + inbound table native width and bar geometry at 1
     expect(vertical.thumb.height).toBeGreaterThanOrEqual(32);
     expect(vertical.thumb.height).toBeLessThanOrEqual(vertical.track.height * 0.4 + 1);
     expect(body.paddingRight).toBe('0px');
+    expect(body.rect.height).toBe(width === 1440 ? 440 : 308);
+    expect(body.scrollWidth).toBe(2196);
+    expect(align.scrollbarCells).toBe(0);
+    expect(align.fixedEnd.length).toBeGreaterThanOrEqual(3);
+    for (const column of align.fixedEnd) {
+      expect(Math.abs(column.dx)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(column.dRight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(column.dw)).toBeLessThanOrEqual(0.5);
+    }
     expect(horizontal).toBeTruthy();
     expect(horizontal.bar.height).toBe(16);
     expect(horizontal.thumb.height).toBe(4);
@@ -554,9 +598,60 @@ test('real modal body and audit drawer body use overlay scrollbars while title/f
   expect(dm.scrollbarWidth).toBe('none');
   expect(dm.offsetWidth - dm.clientWidth).toBe(0);
   expect(dm.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
-  expect(dm.paddingRight).toBe('16px');
+  const drawerLayout = await drawerBody.evaluate((element) => {
+    const body = element as HTMLElement;
+    const style = getComputedStyle(body);
+    const child = body.firstElementChild as HTMLElement | null;
+    const childRect = child?.getBoundingClientRect();
+    const id = body.dataset.wmsScrollbarId ?? '';
+    const bar = document.querySelector<HTMLElement>(
+      `.wms-scrollbar[data-wms-scrollbar-for="${id}"][data-wms-scrollbar-axis="vertical"]`,
+    );
+    const hit = bar?.getBoundingClientRect();
+    const hits: string[] = [];
+    if (hit) {
+      for (const node of body.querySelectorAll<HTMLElement>('a,button,input,textarea,select,[role="button"]')) {
+        const rect = node.getBoundingClientRect();
+        if (rect.right > hit.left && rect.left < hit.right && rect.bottom > hit.top && rect.top < hit.bottom)
+          hits.push(`interactive:${node.tagName}`);
+      }
+      const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode as Text;
+        if (!text.nodeValue?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const rect of range.getClientRects()) {
+          if (rect.right > hit.left && rect.left < hit.right && rect.bottom > hit.top && rect.top < hit.bottom) {
+            hits.push(`text:${text.nodeValue.trim().slice(0, 24)}`);
+            break;
+          }
+        }
+      }
+    }
+    return {
+      paddingTop: style.paddingTop,
+      paddingBottom: style.paddingBottom,
+      paddingLeft: style.paddingLeft,
+      paddingRight: style.paddingRight,
+      clientWidth: body.clientWidth,
+      contentWidth: childRect?.width ?? null,
+      contentRight: childRect?.right ?? null,
+      clear: body.dataset.wmsScrollbarClear ?? null,
+      hits,
+    };
+  });
+  expect(drawerLayout.paddingTop).toBe('24px');
+  expect(drawerLayout.paddingBottom).toBe('24px');
+  expect(drawerLayout.paddingLeft).toBe('24px');
+  expect(drawerLayout.paddingRight).toBe('24px');
+  expect(dm.paddingRight).toBe('24px');
+  expect(drawerLayout.clear).toBeNull();
+  expect(drawerLayout.contentWidth).toBeCloseTo(672, 0);
+  expect(drawerLayout.contentRight).toBeCloseTo(1416, 0);
+  expect(drawerLayout.hits).toEqual([]);
   await page.screenshot({ path: path.join(evidence, 'drawer-audit-1440.png') });
-  console.log(`OVERLAY_DIALOGS ${JSON.stringify({ modal, wrapMetrics, drawer: dm, footerBottom: footerBox!.y + footerBox!.height })}`);
+  console.log(`OVERLAY_DIALOGS ${JSON.stringify({ modal, wrapMetrics, drawer: dm, drawerLayout, footerBottom: footerBox!.y + footerBox!.height })}`);
 });
 
 test('workbench vehicle chips: thin overlay appears only while scrolling, hovering or dragging', async ({ page }) => {
@@ -697,7 +792,7 @@ test('coverage harness: every remaining approved scroll selector receives the sh
     page.waitForResponse((response) => response.url().includes('/api/v1/web/lists/inbound?') && response.ok()),
     page.goto('/inbound'),
   ]);
-  const fixtures: { selector: string; tag: string; cls: string; wrapper?: string; testid?: string; noClearance?: boolean }[] = [
+  const fixtures: { selector: string; tag: string; cls: string; wrapper?: string; testid?: string; noClearance?: boolean; expectedPadding?: string }[] = [
     { selector: '.receipt-table-scroll', tag: 'div', cls: 'receipt-table-scroll' },
     { selector: '.p51-table-scroll', tag: 'div', cls: 'p51-table-scroll' },
     { selector: '.statement-table-scroll', tag: 'div', cls: 'statement-table-scroll' },
@@ -706,6 +801,8 @@ test('coverage harness: every remaining approved scroll selector receives the sh
     { selector: '.outbound-trip-list', tag: 'ul', cls: 'outbound-trip-list' },
     { selector: '.ant-table-content', tag: 'div', cls: 'ant-table-content', noClearance: true },
     { selector: '.ant-modal-body', tag: 'div', cls: 'ant-modal-body' },
+    // The bare class harness has no antd drawer wrapper, so its original padding is 0 and the
+    // content lane still raises it to 16px. The real /audit drawer below keeps its 24px padding.
     { selector: '.ant-drawer-body', tag: 'div', cls: 'ant-drawer-body' },
     { selector: '.ant-select-dropdown .rc-virtual-list-holder', tag: 'div', cls: 'rc-virtual-list-holder', wrapper: 'ant-select-dropdown' },
     { selector: '.custom-field-options', tag: 'div', cls: 'custom-field-options', wrapper: 'ant-popover' },
@@ -768,7 +865,7 @@ test('coverage harness: every remaining approved scroll selector receives the sh
     expect(m.scrollbarWidth).toBe('none');
     expect(m.offsetWidth - m.clientWidth).toBe(0);
     expect(m.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
-    const expectedPadding = fixture.noClearance ? '0px' : isMenu ? '10px' : '16px';
+    const expectedPadding = fixture.expectedPadding ?? (fixture.noClearance ? '0px' : isMenu ? '10px' : '16px');
     expect(m.paddingRight).toBe(expectedPadding);
     expect(m.bars[0].ariaHidden).toBe('true');
     expect(m.bars[0].tabIndex).toBe(-1);
@@ -794,25 +891,61 @@ test('forced-colors active restores native scrollbars and hides the custom overl
   const table = page.getByTestId('inbound-list').locator('.ant-table-body');
   await expect(table).toBeVisible();
   await expect(table).toHaveAttribute('data-wms-scrollbar', '');
-  const highContrast = await table.evaluate((element) => {
-    const root = document.querySelector<HTMLElement>('.wms-scrollbar-root')!;
-    return {
-      tableScrollbarWidth: getComputedStyle(element).scrollbarWidth,
-      htmlScrollbarWidth: getComputedStyle(document.documentElement).scrollbarWidth,
-      rootDisplay: getComputedStyle(root).display,
-      nativeWidth: element.offsetWidth - element.clientWidth,
-      webkitDisplay: getComputedStyle(element, '::-webkit-scrollbar').display,
-    };
-  });
-  expect(highContrast.tableScrollbarWidth).toBe('auto');
-  expect(highContrast.htmlScrollbarWidth).toBe('auto');
-  expect(highContrast.rootDisplay).toBe('none');
-  expect(highContrast.webkitDisplay).not.toBe('none');
-  const afterRestore = await table.evaluate((element) => {
-    const width = element.offsetWidth - element.clientWidth;
-    return width;
-  });
-  expect(afterRestore).toBeGreaterThanOrEqual(0);
-  await saveMetric('forced-colors', highContrast);
-  console.log(`OVERLAY_FORCED_COLORS ${JSON.stringify(highContrast)}`);
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => table.evaluate((el) => el.clientHeight > 0)).toBe(true);
+    const highContrast = await table.evaluate((element) => {
+      const root = document.querySelector<HTMLElement>('.wms-scrollbar-root')!;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+      document.body.appendChild(probe);
+      const probeWidth = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      return {
+        tableScrollbarWidth: getComputedStyle(element).scrollbarWidth,
+        htmlScrollbarWidth: getComputedStyle(document.documentElement).scrollbarWidth,
+        rootDisplay: getComputedStyle(root).display,
+        nativeWidth: element.offsetWidth - element.clientWidth,
+        probeWidth,
+        webkitDisplay: getComputedStyle(element, '::-webkit-scrollbar').display,
+        htmlClientWidth: document.documentElement.clientWidth,
+        innerWidth,
+      };
+    });
+    expect(highContrast.tableScrollbarWidth).toBe('auto');
+    expect(highContrast.htmlScrollbarWidth).toBe('auto');
+    expect(highContrast.rootDisplay).toBe('none');
+    expect(highContrast.webkitDisplay).not.toBe('none');
+    expect(highContrast.nativeWidth).toBe(highContrast.probeWidth);
+    expect(highContrast.innerWidth - highContrast.htmlClientWidth).toBe(highContrast.probeWidth);
+    await expect
+      .poll(async () => {
+        const fresh = await fixedEndMetrics(page, '[data-testid="inbound-list"] .ant-table-body');
+        const expectedCells = highContrast.probeWidth > 0 ? 1 : 0;
+        const aligned =
+          fresh.scrollbarCells === expectedCells &&
+          fresh.fixedEnd.length >= 3 &&
+          fresh.fixedEnd.every(
+            (column) =>
+              Math.abs(column.dx) <= 0.5 && Math.abs(column.dRight) <= 0.5 && Math.abs(column.dw) <= 0.5,
+          );
+        return aligned ? 0 : 1;
+      })
+      .toBe(0);
+    const align = await fixedEndMetrics(page, '[data-testid="inbound-list"] .ant-table-body');
+    // On classic-scrollbar systems antd must have inserted its scrollbar placeholder before
+    // measuring fixed-end offsets; in overlay-bar environments it must not insert one.
+    expect(align.scrollbarCells).toBe(highContrast.probeWidth > 0 ? 1 : 0);
+    expect(align.fixedEnd.length).toBeGreaterThanOrEqual(3);
+    for (const column of align.fixedEnd) {
+      expect(Math.abs(column.dx)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(column.dRight)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(column.dw)).toBeLessThanOrEqual(0.5);
+    }
+    await saveMetric(`forced-colors-${width}`, { highContrast, align });
+    console.log(`OVERLAY_FORCED_COLORS_${width} ${JSON.stringify({ highContrast, align })}`);
+  }
 });

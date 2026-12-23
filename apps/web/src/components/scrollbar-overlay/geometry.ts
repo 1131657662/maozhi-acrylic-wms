@@ -150,3 +150,13 @@ export function stickyHorizontalAnchor(
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
+
+/**
+ * V-02: clearance is a floor, never a shrink. Only containers whose original right padding is
+ * below the lane minimum (16px content / 10px menu) receive the overlay lane; 24px drawers keep
+ * their symmetric padding and original content width.
+ */
+export function clearanceFor(originalPaddingRight: number, lane: 'content' | 'menu'): 'content' | 'menu' | null {
+  const minimum = lane === 'menu' ? SCROLLBAR.menuLane : SCROLLBAR.hitZone;
+  return originalPaddingRight >= minimum ? null : lane;
+}

@@ -1,5 +1,6 @@
 import {
   SCROLLBAR,
+  clearanceFor,
   dragScrollTarget,
   easedThumbLength,
   hasOverflow,
@@ -468,11 +469,19 @@ export class ScrollbarOverlayController {
   private updateClearance(entry: Entry): void {
     const active =
       entry.bars.vertical.el.dataset.active === 'true' || entry.bars.horizontal.el.dataset.active === 'true';
-    const clear = active && (entry.lane === 'content' || entry.lane === 'menu');
-    if (clear === entry.appliedClearance && !(clear && !entry.element.dataset.wmsScrollbarClear)) return;
+    const lane = entry.lane === 'content' || entry.lane === 'menu' ? entry.lane : null;
+    const clear = active && lane !== null;
+    if (clear === entry.appliedClearance) return;
     entry.appliedClearance = clear;
-    if (clear) entry.element.dataset.wmsScrollbarClear = entry.lane;
-    else delete entry.element.dataset.wmsScrollbarClear;
+    if (clear && lane) {
+      // Clearance is a floor, never a shrink: a drawer with 24px symmetry keeps 24/24 and its
+      // original content width; only containers below the 16px/10px minimum receive the lane.
+      const original = Number.parseFloat(this.win.getComputedStyle(entry.element).paddingRight) || 0;
+      const clearance = clearanceFor(original, lane);
+      if (clearance) entry.element.dataset.wmsScrollbarClear = clearance;
+    } else if (entry.element.dataset.wmsScrollbarClear) {
+      delete entry.element.dataset.wmsScrollbarClear;
+    }
   }
 
   private markActivity(entry: Entry): void {

@@ -149,11 +149,19 @@ html[data-wms-scrollbar]::-webkit-scrollbar,
 /* §8 Windows high contrast: restore the native bar and hide the custom overlay entirely. */
 @media (forced-colors: active) {
   html[data-wms-scrollbar],
-  [data-wms-scrollbar] {
+  [data-wms-scrollbar],
+  /* First-paint native restoration must not wait for the controller's data attribute:
+   * antd measures the table body's scrollbar in its first layout effect to size the
+   * sticky header placeholder and fixed-end offsets. Without this unconditional rule
+   * it measures 0px and the fixed-end header shifts 15px relative to the body. */
+  .ant-table-body,
+  .ant-table-content {
     scrollbar-width: auto !important;
   }
   html[data-wms-scrollbar]::-webkit-scrollbar,
-  [data-wms-scrollbar]::-webkit-scrollbar {
+  [data-wms-scrollbar]::-webkit-scrollbar,
+  .ant-table-body::-webkit-scrollbar,
+  .ant-table-content::-webkit-scrollbar {
     display: revert !important;
   }
   .wms-scrollbar-root {
