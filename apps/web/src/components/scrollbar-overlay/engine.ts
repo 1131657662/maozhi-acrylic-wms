@@ -106,7 +106,6 @@ function createBar(entry: Entry, axis: ScrollAxis, root: HTMLDivElement, doc: Do
   }
   if (entry.chips) {
     el.style.pointerEvents = 'none';
-    thumbEl.style.pointerEvents = 'auto';
   }
   trackEl.appendChild(thumbEl);
   el.appendChild(trackEl);
@@ -173,6 +172,45 @@ export class ScrollbarOverlayController {
     this.schedule();
   };
   private readonly onInput = () => this.schedule();
+  private readonly onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
+    const { clientX: x, clientY: y } = event;
+    const mode = this.probe.getMode();
+    let changed = false;
+    for (const entry of this.entries.values()) {
+      if (entry.textarea || entry.chips || entry.policy !== 'system' || mode !== 'scroll') continue;
+      for (const bar of [entry.bars.vertical, entry.bars.horizontal]) {
+        if (bar.el.dataset.active !== 'true' || bar.dragging) continue;
+        const inside =
+          x >= bar.lastLeft &&
+          x <= bar.lastLeft + bar.lastWidth &&
+          y >= bar.lastTop &&
+          y <= bar.lastTop + bar.lastHeight;
+        if (inside) {
+          if (bar.el.dataset.visible === 'true' && bar.hovered) continue;
+          // Hidden When-scrolling hit zones are pointer-events:none. Reveal only when the
+          // pointer is on plain content near the edge, never over an overlay or interactive control.
+          const under = this.doc.elementsFromPoint(x, y).find((element) => !this.root.contains(element));
+          if (under && this.blocksProximity(under)) continue;
+          bar.hovered = true;
+          bar.activeUntil = this.win.performance.now() + SCROLLBAR.hideDelay;
+          if (bar.hideTimer) {
+            this.win.clearTimeout(bar.hideTimer);
+            bar.hideTimer = undefined;
+          }
+          bar.el.dataset.visible = 'true';
+          bar.el.dataset.hovered = 'true';
+          changed = true;
+        } else if (bar.hovered) {
+          bar.hovered = false;
+          bar.el.dataset.hovered = 'false';
+          this.scheduleHide(entry, bar);
+          changed = true;
+        }
+      }
+    }
+    if (changed) this.schedule();
+  };
   private readonly onMotion = (event: Event) => {
     if (event.target instanceof Node && this.root.contains(event.target)) return;
     this.motionUntil = this.win.performance.now() + 700;
@@ -232,6 +270,7 @@ export class ScrollbarOverlayController {
     this.doc.addEventListener('animationstart', this.onMotion, true);
     this.doc.addEventListener('transitionrun', this.onMotion, true);
     this.doc.addEventListener('pointerdown', this.cancelPages, { capture: true, passive: true });
+    this.doc.addEventListener('pointermove', this.onPointerMove, { capture: true, passive: true });
     this.doc.addEventListener('wheel', this.cancelPages, { capture: true, passive: true });
     this.doc.addEventListener('touchstart', this.cancelPages, { capture: true, passive: true });
     this.mutationObserver?.observe(this.doc.documentElement, {
@@ -255,6 +294,7 @@ export class ScrollbarOverlayController {
     this.doc.removeEventListener('animationstart', this.onMotion, true);
     this.doc.removeEventListener('transitionrun', this.onMotion, true);
     this.doc.removeEventListener('pointerdown', this.cancelPages, { capture: true });
+    this.doc.removeEventListener('pointermove', this.onPointerMove, { capture: true });
     this.doc.removeEventListener('wheel', this.cancelPages, { capture: true });
     this.doc.removeEventListener('touchstart', this.cancelPages, { capture: true });
     this.mutationObserver?.disconnect();
@@ -445,8 +485,41 @@ export class ScrollbarOverlayController {
     return bottom;
   }
 
-  /** Bars behind an open modal/drawer, or transiently misplaced during zoom motion, must not intercept content. */
+  private blocksProximity(element: Element): boolean {
+    return Boolean(
+      element.closest(
+        'a, button, input, textarea, select, summary, label, [role="button"], [role="menuitem"], [role="option"], [role="checkbox"], [role="radio"], [role="tab"], .ant-table-selection-column, .ant-checkbox-wrapper, .ant-radio-wrapper, .ant-dropdown, .ant-dropdown-menu, .ant-popover, .ant-select-dropdown, .ant-picker-dropdown, .ant-menu-submenu-popup, .ant-modal, .ant-drawer',
+      ),
+    );
+  }
+
+  /** Any open antd floating layer overlapping the bar owns the pointer; the bar yields entirely. */
+  private overlapsFloatingLayer(entry: Entry, left: number, top: number, width: number, height: number): boolean {
+    const layer = entry.element.closest(
+      '.ant-modal, .ant-drawer-content, .ant-popover, .ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-menu-submenu-popup',
+    );
+    const candidates = this.doc.querySelectorAll<HTMLElement>(
+      '.ant-dropdown:not(.ant-dropdown-hidden), .ant-dropdown-menu, .ant-menu-submenu-popup, .ant-popover:not(.ant-popover-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden), .ant-modal-wrap, .ant-drawer-content-wrapper, .ant-image-preview-root',
+    );
+    for (const element of candidates) {
+      if (element.contains(entry.element) || (layer && layer.contains(element))) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (
+        rect.right > left &&
+        rect.left < left + width &&
+        rect.bottom > top &&
+        rect.top < top + height
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Bars behind an open modal/drawer/dropdown, or misplaced during zoom motion, must not intercept content. */
   private isOccluded(entry: Entry, left: number, top: number, width: number, height: number): boolean {
+    if (this.overlapsFloatingLayer(entry, left, top, width, height)) return true;
     const viewportWidth = this.doc.documentElement.clientWidth || this.win.innerWidth;
     const viewportHeight = this.doc.documentElement.clientHeight || this.win.innerHeight;
     const x = Math.min(viewportWidth - 1, Math.max(0, left + width / 2));

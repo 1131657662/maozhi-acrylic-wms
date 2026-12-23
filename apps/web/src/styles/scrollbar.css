@@ -66,6 +66,9 @@ html[data-wms-scrollbar]::-webkit-scrollbar,
 .wms-scrollbar[data-visible='true'] {
   opacity: 1;
 }
+.wms-scrollbar[data-visible='false'] {
+  pointer-events: none;
+}
 .wms-scrollbar[data-active='false'] {
   visibility: hidden;
   pointer-events: none;
@@ -105,6 +108,9 @@ html[data-wms-scrollbar]::-webkit-scrollbar,
     height var(--wms-scrollbar-motion) ease,
     background-color var(--wms-scrollbar-motion) ease,
     box-shadow var(--wms-scrollbar-motion) ease;
+}
+.wms-scrollbar[data-visible='false'] .wms-scrollbar__thumb {
+  pointer-events: none;
 }
 .wms-scrollbar--vertical .wms-scrollbar__thumb {
   top: 0;

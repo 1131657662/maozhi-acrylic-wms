@@ -262,4 +262,15 @@ test('static CSS keeps native scroll semantics and approved token-only contract'
     css,
     /@media \(forced-colors: active\)[\s\S]*?\.ant-table-body::-webkit-scrollbar,\s*\.ant-table-content::-webkit-scrollbar\s*\{\s*display:\s*revert !important;/,
   );
+  // t13: hidden hit zones/thumbs never intercept clicks; proximity reveal skips overlays/controls.
+  assert.match(css, /\.wms-scrollbar\[data-visible='false'\]\s*\{\s*pointer-events:\s*none;/);
+  assert.match(css, /\.wms-scrollbar\[data-visible='false'\]\s+\.wms-scrollbar__thumb\s*\{\s*pointer-events:\s*none;/);
+  const engine = readFileSync(
+    new URL('../src/components/scrollbar-overlay/engine.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(engine, /blocksProximity/);
+  assert.match(engine, /overlapsFloatingLayer/);
+  assert.match(engine, /pointermove/);
+  assert.match(engine, /bar\.el\.dataset\.visible = 'true';/);
 });
