@@ -51,6 +51,9 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 1280, height: 800
     await expect(popup.getByRole('separator').last()).toHaveCSS('margin-bottom', '6px');
     await capture(page, 'multi');
     await input.press('Escape');
+    // R1-01：Escape 后等下拉真正隐藏（open=false → popupRender inert 生效）再做 footer 按钮不可聚焦断言；
+    // 整轮负载下 React 状态提交晚于立即求值会误判为按钮可聚焦。
+    await expect(popup).toBeHidden();
     expect(await page.locator('.master-select-footer button').evaluateAll(buttons => buttons.every(button => {
       (button as HTMLButtonElement).focus();
       return document.activeElement !== button;

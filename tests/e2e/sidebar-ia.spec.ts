@@ -323,6 +323,28 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
         }),
       )
       .toBe(1);
+    // R1-08：When scrolling（headless probeWidth=0）在最后一次交互后需等 800ms 隐藏延时 + 200ms 淡出结束；
+    // 先按系统模式条件轮询 data-visible 与 opacity 收敛，再取静置态量测（不固定 sleep）。
+    const expectedVisible = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+      document.body.appendChild(probe);
+      const probeWidth = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      return probeWidth > 0 ? 'true' : 'false';
+    });
+    await expect
+      .poll(() =>
+        scrollRegion.evaluate((element, expected) => {
+          const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+          const bar = [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+            .find((item) => item.dataset.active === 'true');
+          if (!bar) return false;
+          const opacity = getComputedStyle(bar).opacity;
+          return bar.dataset.visible === expected && opacity === (expected === 'true' ? '1' : '0');
+        }, expectedVisible),
+      )
+      .toBe(true);
     const sidebarScrollbar = await scrollRegion.evaluate((element) => {
       const style = getComputedStyle(element);
       const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';

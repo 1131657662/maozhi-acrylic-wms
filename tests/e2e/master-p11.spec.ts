@@ -287,11 +287,34 @@ test('P11 旧库 058 未应用：商品导入仍可用，5 类新导入禁用', 
   await page.getByRole('tab', { name: '客户', exact: true }).click();
   const customerImport = page.getByRole('button', { name: '导入客户', exact: true });
   await expect(customerImport).toBeDisabled();
-  // F-10：禁用原因改由可聚焦包装承载（antd Tooltip / aria-label），不再使用不可聚焦的原生 title。
-  await expect(customerImport.locator('xpath=..')).toHaveAttribute(
-    'aria-label',
-    /业务字典暂不可用，请联系系统维护人员完成升级后再试/,
-  );
+  // O2/P0-7 HintTooltip 共享口径（t31 R1-03）：disabled 按钮外层可聚焦包装的可读名 = 可见名「导入客户」，
+  // 禁用原因改由 focus Tooltip 承载，并通过 aria-describedby 指向 role=tooltip 的气泡（不再写进 aria-label）。
+  const customerImportWrapper = customerImport.locator('xpath=..');
+  await expect(customerImportWrapper).toHaveAttribute('data-hint-focusable', '');
+  await expect(customerImportWrapper).toHaveAttribute('tabindex', '0');
+  await expect(customerImportWrapper).toHaveAttribute('aria-label', '导入客户');
+  await expect(customerImportWrapper).not.toHaveAttribute('role', 'button');
+  const importDisabledReason =
+    '业务字典暂不可用，请联系系统维护人员完成升级后再试';
+  const importHint = page.getByRole('tooltip').filter({ hasText: importDisabledReason });
+  await customerImportWrapper.focus();
+  await expect(customerImportWrapper).toBeFocused();
+  await expect(importHint).toBeVisible();
+  await expect(importHint).toContainText(importDisabledReason);
+  const importHintId = await importHint.getAttribute('id');
+  expect(importHintId).toBeTruthy();
+  expect((await customerImportWrapper.getAttribute('aria-describedby'))?.split(/\s+/)).toContain(importHintId);
+  await expect(page.locator(`[id="${importHintId}"]`)).toHaveAttribute('role', 'tooltip');
+  // 可聚焦包装不等于可操作：按钮仍原生禁用，点击/Enter 不打开导入抽屉（不允许导入）。
+  await expect(customerImport).toBeDisabled();
+  await customerImport.evaluate((button) => (button as HTMLButtonElement).click());
+  await customerImportWrapper.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // 键盘 Esc 可关说明 Tooltip；包装仍保留焦点，按钮仍禁用。
+  await page.keyboard.press('Escape');
+  await expect(importHint).toHaveCount(0);
+  await expect(customerImportWrapper).toBeFocused();
+  await expect(customerImport).toBeDisabled();
 });
 
 test('P11 六类导出 CSV、质量筛选导出与 cf.* 导出', async ({ page }) => {

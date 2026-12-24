@@ -124,6 +124,20 @@ test('P2-6 批次导入：自动建商品、文件内复用、错误行与批次
   await expect(drawer.getByText('已新增 2 行，错误 1 行', { exact: true })).toBeVisible();
   await expect(drawer.getByText('新增批次 2 个、商品 1 个。', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: '完 成', exact: true }).click();
+  // O4 起「导入批次」触发按钮使用 HintTooltip（trigger hover+focus，t31 R1-02）：
+  // 关闭导入抽屉后焦点回到触发按钮并自动打开说明 Tooltip；第一次 Esc 先收 Tooltip（下层「批次」Drawer 仍在），
+  // 第二次 Esc 才关闭批次抽屉。按真实层级断言并保留最终 dialog=0 与后续批次列表刷新断言。
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  const batchDrawer = page.getByRole('dialog').filter({ hasText: '正在核对' });
+  await expect(batchDrawer).toBeVisible();
+  await expect(page.getByRole('button', { name: '导入批次', exact: true })).toBeFocused();
+  const importHint = page
+    .getByRole('tooltip')
+    .filter({ hasText: '进入新增步骤后沿用本次明确选择的商品和货主；批量导入仍按文件逐行识别。' });
+  await expect(importHint).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(importHint).toBeHidden();
+  await expect(batchDrawer).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('搜索基础资料').fill(productName);

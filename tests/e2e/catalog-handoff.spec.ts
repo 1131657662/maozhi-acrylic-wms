@@ -49,7 +49,25 @@ test('catalog-handoff-batch：60条按原单批量交接，门禁展示未收妥
   // P2-1：商品显示顺序是「品名 · 历史编码 · 包数」，新商品的内部 UUID 不展示（不能回退成编码在前）。
   await page.getByTitle('隔离验证商品 · TEST-ERP · 61 包', { exact: true }).click();
   await page.getByRole('button', { name: '批量确认本单 58 条', exact: true }).click();
+  // R1-10：整套件负载下 bind POST 可达 5.2s，超过 not.toBeVisible 的默认 5s 期望窗口。
+  // 先等待 bind 响应与其触发的明细重取（条件/响应等待，不改业务阈值、不 retry），再断言提醒/确认框消失。
+  let bindSettled = false;
+  const bindResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/v1\/catalog\/handoffs\/[^/]+\/bind$/.test(new URL(response.url()).pathname),
+  );
+  const bindDetailRefresh = page.waitForResponse(
+    (response) =>
+      bindSettled &&
+      response.request().method() === 'GET' &&
+      /\/api\/v1\/catalog\/handoffs\/[^/]+$/.test(new URL(response.url()).pathname),
+  );
   await page.getByRole('button', { name: '批量确认原单商品行', exact: true }).click();
+  const bindResult = await bindResponse;
+  bindSettled = true;
+  expect(bindResult.status()).toBe(200);
+  await bindDetailRefresh;
   await expect(page.getByText('待确认商品行 58 条：可按单批量处理，无需逐条点击')).not.toBeVisible();
   await expect(page.getByRole('dialog', { name: /^将原单 / })).not.toBeVisible();
   await shot(page, 'handoff-records');
