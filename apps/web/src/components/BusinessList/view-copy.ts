@@ -15,6 +15,9 @@ export const viewCopy = {
   scope: '保存当前条件、筛选、状态标签、列设置和排序，不保存页码。',
   invalid: '请输入非空名称，不能使用「全部」。',
   duplicate: '此视图名称已存在，请换一个名称。',
+  /** 保存命中另一个已有视图时的点名覆盖确认（OVR-3）；确认按钮只用动作词。 */
+  overwriteConfirm: (name: string) => `已存在名为「${name}」的视图，是否覆盖？`,
+  overwriteButton: '覆盖',
   confirm: '确定',
   cancel: '取消',
   defaultTag: '默认',

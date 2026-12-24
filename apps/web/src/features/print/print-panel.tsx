@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CloseOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Input, InputNumber, Popover, Select, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Checkbox, Input, InputNumber, Popover, Select, Tag, Typography } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { Link } from '@umijs/max';
 import {
   printReprintReasonLabels,
@@ -15,6 +16,7 @@ import { submitPrintJob, submitPrintReprint } from './api';
 import { printCopy } from './copy';
 import { printSubmitErrorText } from './errors';
 import { PRINT_PANEL_WIDTH } from './constants';
+import { PrintTrigger } from './print-trigger';
 import { usePrintButtons, usePrintJob, usePrintJobs, usePrintSettings, usePrintTemplates } from './keys';
 import {
   buildDocumentOptions,
@@ -304,7 +306,7 @@ function PanelContent(props: PanelDataProps) {
             </span>
           </div>
         </div>
-        <Tooltip title={printCopy.panel.close} trigger={['hover', 'focus']}>
+        <HintTooltip title={printCopy.panel.close} trigger={['hover', 'focus']}>
           <Button
             type="text"
             size="small"
@@ -312,7 +314,7 @@ function PanelContent(props: PanelDataProps) {
             aria-label={printCopy.panel.close}
             onClick={() => onClose(true)}
           />
-        </Tooltip>
+        </HintTooltip>
       </div>
 
       {error && <Alert type="error" showIcon title={error} className="wms-print-panel-error" />}
@@ -687,59 +689,34 @@ export function PrintPanelTrigger({
   }, [open]);
 
   const disabled = Boolean(disabledReason);
-  const tooltip = disabled ? (
-    <span>
-      {disabledReason}
-      {noTemplate && admin && (
-        <>
-          {' '}
-          <Link to="/print-config?tab=templates">{printCopy.panel.openConfig}</Link>
-        </>
-      )}
-    </span>
-  ) : (
-    ''
-  );
-
   const trigger = (
-    <Tooltip title={tooltip} trigger={['hover', 'focus']}>
-      <span className={className}>
-        <Button
-          ref={triggerRef}
-          type={type}
-          size={size}
-          icon={icon}
-          aria-label={ariaLabel ?? label}
-          aria-disabled={disabled}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className={disabled ? 'wms-print-trigger-disabled' : undefined}
-          data-testid={testId}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (disabled) return;
-            if (open && openSource.current === 'click') {
-              close();
-              return;
-            }
-            openSource.current = 'click';
-            if (!open) openPanel();
-          }}
-          onMouseEnter={() => {
-            if (disabled || open) return;
-            openSource.current = 'hover';
-            openPanel();
-          }}
-          onFocus={() => {
-            if (disabled || open || skipFocusOpen.current) return;
-            openSource.current = 'focus';
-            openPanel();
-          }}
-        >
-          {label}
-        </Button>
-      </span>
-    </Tooltip>
+    <span className={className}>
+      <PrintTrigger
+        buttonRef={triggerRef}
+        label={label}
+        ariaLabel={ariaLabel ?? label}
+        testId={testId}
+        disabled={disabled}
+        disabledReason={disabledReason}
+        open={open}
+        type={type}
+        size={size}
+        icon={icon}
+        onClick={() => {
+          if (open && openSource.current === 'click') {
+            close();
+            return;
+          }
+          openSource.current = 'click';
+          if (!open) openPanel();
+        }}
+      />
+      {disabled && noTemplate && admin ? (
+        <Link to="/print-config?tab=templates" style={{ marginInlineStart: 'var(--wms-space-8)' }}>
+          {printCopy.panel.openConfig}
+        </Link>
+      ) : null}
+    </span>
   );
 
   return (

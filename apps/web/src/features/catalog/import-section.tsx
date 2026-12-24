@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   App,
   Button,
   Checkbox,
+  Drawer,
   Form,
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Radio,
   Select,
   Space,
@@ -25,6 +27,7 @@ import type {
   CatalogUploadResult,
   CatalogOwnerOverview,
 } from '@wms/contracts';
+import { errorMessage } from '../../api/errors';
 import { RequestError } from '../../components/RequestError';
 import { Card, EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
@@ -42,7 +45,6 @@ import { useCatalogP24Command } from './p24-command';
 import { UploadTasks, uploadFormatLabel, uploadScopeLabel } from './upload-tasks';
 import { UploadErrors } from './upload-errors';
 import { useRebuild } from './use-rebuild';
-import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { catalogUploadResultPresentation } from './query-display';
 import {
   keyImpactSourceFieldsText,
@@ -162,19 +164,26 @@ function RuleCreateModal({
       .catch(() => undefined);
   }
   return (
-    <Modal
+    <Drawer
       open={open}
       title={copy.ruleCreateTitle}
-      onCancel={onClose}
-      onOk={submit}
-      okText={copy.ruleCreateOk}
-      cancelText={copy.ruleCreateCancel}
-      okButtonProps={{ loading: create.isPending }}
-      width={860}
+      onClose={onClose}
+      footer={
+        <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button onClick={onClose}>{copy.ruleCreateCancel}</Button>
+          <Button type="primary" loading={create.isPending} onClick={submit}>
+            {copy.ruleCreateOk}
+          </Button>
+        </Space>
+      }
+      size={860}
+      styles={{ wrapper: { maxWidth: '100vw' } }}
       destroyOnHidden
-      afterClose={() => {
-        create.reset();
-        form.resetFields();
+      afterOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          create.reset();
+          form.resetFields();
+        }
       }}
     >
       <Space orientation="vertical" size={spacing[8]} style={{ width: '100%' }}>
@@ -292,7 +301,7 @@ function RuleCreateModal({
         </Form>
         {create.error && <RequestError type="error" error={create.error} />}
       </Space>
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -672,28 +681,42 @@ function DuplicateRebuild({
   versionId: number;
   onRebuilt: (result: CatalogUploadResult) => void;
 }) {
-  const modal = useLockedConfirm();
+  const { message } = App.useApp();
   const rebuild = useRebuild(versionId);
+  const trigger = useRef<HTMLElement | null>(null);
+  const restoreFocus = () => {
+    requestAnimationFrame(() => {
+      const node = trigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
   return (
-    <Button
-      size="small"
-      loading={rebuild.isPending}
-      disabled={modal.busy}
-      onClick={() =>
-        modal.confirm({
-          title: '确认重建相同内容的版本？',
-          content:
-            '内容与已有版本一致。重建会保留一条新的版本历史，仍需另行发布；旧版本、当前目录与既有扫码记录不变。',
-          okText: '确认重建版本',
-          cancelText: '不重建',
-          onOk: async () => {
-            onRebuilt(await rebuild.mutateAsync());
-          },
-        })
-      }
+    <Popconfirm
+      title="确认重建相同内容的版本？"
+      description="内容与已有版本一致。重建会保留一条新的版本历史，仍需另行发布；旧版本、当前目录与既有扫码记录不变。"
+      okText="确认重建版本"
+      cancelText="不重建"
+      onConfirm={async () => {
+        try {
+          onRebuilt(await rebuild.mutateAsync());
+        } catch (caught) {
+          void message.error(errorMessage(caught));
+        }
+      }}
+      onOpenChange={(next) => {
+        if (!next) restoreFocus();
+      }}
     >
-      {rebuild.isPending ? '正在重建' : '仍需重建'}
-    </Button>
+      <Button
+        size="small"
+        loading={rebuild.isPending}
+        onClick={(event) => {
+          trigger.current = event.currentTarget;
+        }}
+      >
+        {rebuild.isPending ? '正在重建' : '仍需重建'}
+      </Button>
+    </Popconfirm>
   );
 }
 
@@ -730,6 +753,21 @@ export function CatalogImportSection({
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<CatalogP24UploadResult | null>(null);
   const [creatingRule, setCreatingRule] = useState(false);
+  const ruleTrigger = useRef<HTMLElement | null>(null);
+  const openRuleCreate = () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      ruleTrigger.current = document.activeElement;
+    }
+    setCreatingRule(true);
+  };
+  const closeRuleCreate = () => {
+    setCreatingRule(false);
+    // 规则 Drawer 随条件挂载立即卸载，rc-drawer 的 afterClose 回焦不会触发；在此显式回焦「新建规则」。
+    const node = ruleTrigger.current;
+    requestAnimationFrame(() => {
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
   const activeRule = rules.data?.items.find((rule) => rule.ruleId === rules.data?.activeRuleId) ?? null;
   const upload = useCatalogP24Command((input: P24UploadInput, key: string) => uploadCatalogP24(input, key));
   const resultVersionId = result?.version?.versionId ?? null;
@@ -819,7 +857,7 @@ export function CatalogImportSection({
                   <RuleList
                     ownerCode={ownerCode}
                     rules={rules.data}
-                    onCreate={() => setCreatingRule(true)}
+        onCreate={openRuleCreate}
                     onActivated={() => void rules.refetch()}
                   />
                 )}
@@ -984,7 +1022,7 @@ export function CatalogImportSection({
         )}
       </Space>
       {creatingRule && (
-        <RuleCreateModal ownerCode={ownerCode} open={creatingRule} onClose={() => setCreatingRule(false)} />
+        <RuleCreateModal ownerCode={ownerCode} open={creatingRule} onClose={closeRuleCreate} />
       )}
     </section>
   );

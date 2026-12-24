@@ -11,11 +11,11 @@ import {
   Switch,
   Tag,
   theme,
-  Tooltip,
   Typography,
 } from 'antd';
 import { InfoCircleOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
+import { HintTooltip } from '../../components/HintTooltip';
 import {
   masterItemSchema,
   masterPageSchema,
@@ -386,9 +386,9 @@ function HintLabel({ text, hint }: { text: string; hint: string }) {
   return (
     <span style={{ whiteSpace: 'nowrap' }}>
       {text}
-      <Tooltip title={hint}>
+      <HintTooltip title={hint} focusable wrapperLabel={hint}>
         <InfoCircleOutlined style={{ marginInlineStart: spacing[4], opacity: 0.65 }} aria-label={hint} />
-      </Tooltip>
+      </HintTooltip>
     </span>
   );
 }
@@ -808,9 +808,9 @@ function PresetButton({ preset, enabled, onClick }: { preset: AsOfPreset; enable
   );
   if (enabled) return button;
   return (
-    <Tooltip title={asOfCopy.presetUnavailable}>
-      <span style={{ display: 'inline-flex' }}>{button}</span>
-    </Tooltip>
+    <HintTooltip title={asOfCopy.presetUnavailable} wrapperLabel={asOfCopy.preset[preset]}>
+      {button}
+    </HintTooltip>
   );
 }
 

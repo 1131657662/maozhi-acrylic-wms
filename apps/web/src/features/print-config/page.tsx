@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PrinterOutlined } from '@ant-design/icons';
-import { Button, Space, Tabs, Tooltip } from 'antd';
+import { Button, Space, Tabs } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { useSearchParams } from '@umijs/max';
 import { PageShell } from '../../components/ui';
 import { useIsAdmin } from '../auth/role-gate';
@@ -57,7 +58,7 @@ export function PrintConfigPage() {
           <Button onClick={() => setCatalogOpen(true)} data-testid="print-catalog-open">
             {printCopy.config.dataAndFields}
           </Button>
-          <Tooltip title={workbenchDisabled ?? ''} trigger={['hover', 'focus']}>
+          <HintTooltip title={workbenchDisabled ?? ''} trigger={['hover', 'focus']}>
             <span>
               <Button
                 disabled={Boolean(workbenchDisabled)}
@@ -70,7 +71,7 @@ export function PrintConfigPage() {
                 {printCopy.config.openWorkbench}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         </Space>
       }
     >

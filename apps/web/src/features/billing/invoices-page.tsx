@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { App, Button, DatePicker, Drawer, Dropdown, Form, Select, Skeleton, Table, Tooltip } from 'antd';
+import { App, Button, DatePicker, Drawer, Dropdown, Form, Select, Skeleton, Table } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
@@ -36,7 +37,7 @@ import {
 } from './shared';
 import { BillingPrintTrigger } from './billing-print-panel';
 import { InvoiceDetailDrawer } from './invoice-detail-drawer';
-import { InvoiceCorrectModal } from './invoice-correct-modal';
+import { InvoiceCorrectDrawer } from './invoice-correct-modal';
 import { PublicPreview } from './public-preview';
 
 interface FilterFields {
@@ -177,12 +178,12 @@ export function InvoicesPage() {
         key: 'excel',
         disabled: !row.hasExcelTemplate || exportingId === row.id,
         label: (
-          <Tooltip title={excelReason ?? t.invoices.actions.exportExcelHint}>
+          <HintTooltip title={excelReason ?? t.invoices.actions.exportExcelHint}>
             <span>
               {t.invoices.actions.exportExcel}
               {excelReason ? `（${excelReason}）` : ''}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ),
       },
       {
@@ -190,12 +191,12 @@ export function InvoicesPage() {
         danger: true,
         disabled: Boolean(correctReason) || correctLoadingId === row.id,
         label: (
-          <Tooltip title={correctReason ?? ''}>
+          <HintTooltip title={correctReason ?? ''}>
             <span>
               {t.invoices.actions.correct}
               {correctReason ? `（${correctReason}）` : ''}
             </span>
-          </Tooltip>
+          </HintTooltip>
         ),
       },
     ];
@@ -444,7 +445,7 @@ export function InvoicesPage() {
       </Drawer>
 
       <InvoiceDetailDrawer invoiceId={detailId} onClose={closeDetail} />
-      <InvoiceCorrectModal
+      <InvoiceCorrectDrawer
         detail={correctDetail}
         onClose={() => setCorrectDetail(null)}
         onDone={(created) => {

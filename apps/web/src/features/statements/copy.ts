@@ -18,6 +18,12 @@ export const statementCopy = {
   reprint: '重印',
   refresh: '刷新',
   dash: '—',
+  unsaved: {
+    title: '有未保存的修改',
+    hint: '关闭后已填写的内容不会保存。',
+    discard: '放弃修改',
+    keep: '继续编辑',
+  },
   missing: '历史未记录',
   missingCustomer: '未填写客户',
   emptyMonth: '本业务月无已确认收发',

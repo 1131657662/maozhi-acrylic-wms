@@ -886,11 +886,11 @@ test('P20 Wave7 F03 O-1：报告视图菜单 Tab 先关闭菜单并回触发按�
   assert.match(source, /event\.key === 'Tab' && open/);
   // P10 保存/重命名/设为默认/取消默认/删除仍走原 model 方法（行为/key/schema 未改）。
   for (const marker of [
-    'model.save(trimmed)',
-    'model.rename(current.name, trimmed)',
+    'model.save(viewName)',
+    'model.rename(current.name, plan.name)',
     'model.setDefault(current.name)',
     'model.clearDefault()',
-    'model.remove(current.name)',
+    'model.remove(target)',
   ]) {
     assert.equal(source.includes(marker), true, marker);
   }

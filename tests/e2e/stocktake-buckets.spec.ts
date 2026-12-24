@@ -100,9 +100,9 @@ test('P3-3b2b1 桶层盘点：按桶键计数、差异回写、作废、导出�
     await expect(page.getByText(stocktakeCopy.open, { exact: true })).toBeVisible();
     await screenshotWidths(page, 'p3-3b2b1-stocktake-create');
 
-    // P17：确认抽屉是唯一提交入口。
+    // P17：确认对话框（OVR-8 A1）是唯一提交入口。
     await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
-    const startConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    const startConfirm = page.getByRole('dialog').filter({ hasText: '确认盘点范围' });
     await expect(startConfirm).toBeVisible();
     await expect(startConfirm).toContainText(stocktakeCopy.layerBucket);
     await expect(startConfirm).toContainText('全部商品');
@@ -239,7 +239,7 @@ test('P3-3b2b1 桶层空范围：无实桶显示中文提示且不建单', async
   await page.getByLabel(stocktakeCopy.layer, { exact: true }).click();
   await page.getByTitle(stocktakeCopy.layerBucket, { exact: true }).click();
     await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
-    const emptyConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    const emptyConfirm = page.getByRole('dialog').filter({ hasText: '确认盘点范围' });
     await expect(emptyConfirm).toBeVisible();
     const creation = page.waitForResponse((r) => r.url().endsWith('/stocktakes') && r.request().method() === 'POST');
     await emptyConfirm.getByRole('button', { name: '开始盘点', exact: true }).click();

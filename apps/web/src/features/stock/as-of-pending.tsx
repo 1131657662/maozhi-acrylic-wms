@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Table, Tooltip, Typography } from 'antd';
+import { Table, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import {
   STOCK_AS_OF_PENDING_LIMIT,
@@ -11,6 +11,7 @@ import {
   type StockAsOfPendingOutbound,
 } from '@wms/contracts';
 import { EmptyState, SectionTitle, StatusTag, type StatusTagType } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 
@@ -129,8 +130,8 @@ function totalText(page: { total: number; truncated: boolean }): string {
 function dateCell(row: { businessDate: string; effectiveBusinessDate: string }) {
   if (row.businessDate === row.effectiveBusinessDate) return row.effectiveBusinessDate;
   return (
-    <Tooltip title={asOfCopy.originalDate(row.businessDate)}>
+    <HintTooltip title={asOfCopy.originalDate(row.businessDate)}>
       <span>{row.effectiveBusinessDate}</span>
-    </Tooltip>
+    </HintTooltip>
   );
 }

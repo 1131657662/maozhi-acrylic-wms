@@ -1,166 +1,185 @@
-/* UI-CONSISTENCY（2026-12-19 生效）：共享 6px/token 细滚动条。
- * 规则只作用于明确列出的滚动容器，不使用 `*` 通配；滚动仍由原生滚动承担，不改变 overflow/宽高。
- * 侧栏真实滚动容器（.ant-pro-sider-menu 的父级 div）使用同一套规则；工作台 .wb-vehicle-chips 等刻意隐藏例外不在范围内。
- * 内联 overflow 容器通过既有稳定类名/测试标识纳入（.stock-warehouse-facets、.custom-field-options、.wms-empty-state、
- * [data-testid='stock-selection-bar-wrap']、[data-testid='stock-customer-image-canvas']）。
- * 6px 与颜色/圆角只在这里通过 CSS 变量维护，颜色/圆角全部复用既有 --wms-* 主题 token。 */
+/* kubai-scrollbars 方案 A（2026-12-23 用户确认；DECISION_LOG KSB-1）：
+ * 原生滚动保留（wheel/keyboard/touch/scroll anchoring/find-in-page），只隐藏原生滚动条，
+ * 由 ScrollbarOverlayController 在固定覆盖层绘制 4px/8px、动画 150ms、可拖拽/分页的细条。
+ * 作用范围在 components/scrollbar-overlay/selectors.ts 中逐项列明，不使用 * 通配。
+ * 颜色/间距/圆角全部复用既有 --wms-* token；不引入依赖、字体或全局滚动库。
+ * §5 搜索标记 / §6 章节刻度 / §7 分组气泡不在本次范围。 */
 :root {
-  --wms-scrollbar-size: 6px;
-  --wms-scrollbar-thumb: var(--wms-color-border);
-  --wms-scrollbar-thumb-hover: var(--wms-color-text-secondary);
-  /* 透明轨道：用主题色 0% 混合得到透明值，避免引入裸颜色值。 */
-  --wms-scrollbar-track: color-mix(in srgb, var(--wms-color-border) 0%, var(--wms-color-border) 0%);
+  --wms-scrollbar-hit-zone: 16px;
+  --wms-scrollbar-thumb-rest: 4px;
+  --wms-scrollbar-thumb-hover: 8px;
+  --wms-scrollbar-edge-inset: 3px;
+  --wms-scrollbar-track-hover: 8px;
+  --wms-scrollbar-menu-lane: 10px;
+  --wms-scrollbar-fade: 200ms;
+  --wms-scrollbar-motion: 150ms;
+  --wms-scrollbar-ink: var(--wms-color-text);
+  --wms-scrollbar-surface: var(--wms-color-surface);
+  --wms-scrollbar-stuck: var(--wms-color-border);
+  --wms-scrollbar-clear: color-mix(in srgb, var(--wms-scrollbar-ink) 0%, var(--wms-scrollbar-ink) 0%);
 }
 
-/* Chromium 121+ 在元素存在标准 scrollbar-color / scrollbar-width 时会忽略 ::-webkit-scrollbar 规则。
- * antd 在 .ant-table 上声明了可继承的 scrollbar-color（tableScrollThumbBg/tableScrollBg），
- * 在 .ant-picker-time-panel-column 上直接声明了 scrollbar-width/scrollbar-color；
- * 会让表格滚动容器退回 15px 默认滚动条、时间列退回 antd 的 8px 规则。这里只在支持 webkit 伪元素的浏览器中
- * 把这些容器的标准属性复位为 auto，使共享 6px/token 规则实际生效；
- * Firefox 不匹配本块，继续走文件末尾的 scrollbar-width: thin / scrollbar-color token 降级。 */
-@supports selector(::-webkit-scrollbar) {
-  html .ant-table-wrapper .ant-table,
-  html .ant-table-wrapper .ant-table-body,
-  html .ant-table-wrapper .ant-table-content,
-  html .ant-picker-dropdown .ant-picker-time-panel-column {
-    scrollbar-color: auto;
-    scrollbar-width: auto;
+/* §1 hide only the native bar; never style ::-webkit-scrollbar width and keep native overflow. */
+html[data-wms-scrollbar],
+[data-wms-scrollbar],
+/* Antd measures the table body's scrollbar on mount to size its sticky header placeholder.
+ * Hiding these approved table bodies from first paint makes that measurement 0px, so the
+ * overlay keeps the header/body width identical instead of leaving a stale 15px column. */
+.ant-table-body,
+.ant-table-content {
+  scrollbar-width: none !important;
+}
+html[data-wms-scrollbar]::-webkit-scrollbar,
+[data-wms-scrollbar]::-webkit-scrollbar,
+.ant-table-body::-webkit-scrollbar,
+.ant-table-content::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* Keep content and row highlights clear of the 16px edge hit zone; menus/popovers get a 10px lane. */
+[data-wms-scrollbar-clear='content'] {
+  padding-right: var(--wms-space-16) !important;
+}
+[data-wms-scrollbar-clear='menu'] {
+  padding-right: var(--wms-scrollbar-menu-lane) !important;
+}
+
+.wms-scrollbar-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* The hit zone is fixed to the scrolling element's edge and never takes layout width. */
+.wms-scrollbar {
+  position: fixed;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  transition: opacity var(--wms-scrollbar-fade) var(--wms-motion-ease-in-out);
+}
+.wms-scrollbar[data-visible='true'] {
+  opacity: 1;
+}
+.wms-scrollbar[data-visible='false'] {
+  pointer-events: none;
+}
+.wms-scrollbar[data-active='false'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.wms-scrollbar__track {
+  position: absolute;
+  pointer-events: none;
+  border-radius: var(--wms-radius-control);
+  background-color: var(--wms-scrollbar-clear);
+  transition: background-color var(--wms-scrollbar-motion) ease;
+}
+.wms-scrollbar--vertical .wms-scrollbar__track {
+  top: var(--wms-scrollbar-edge-inset);
+  bottom: var(--wms-scrollbar-edge-inset);
+  right: var(--wms-scrollbar-edge-inset);
+  width: var(--wms-scrollbar-track-hover);
+}
+.wms-scrollbar--horizontal .wms-scrollbar__track {
+  left: var(--wms-scrollbar-edge-inset);
+  right: var(--wms-scrollbar-edge-inset);
+  bottom: var(--wms-scrollbar-edge-inset);
+  height: var(--wms-scrollbar-track-hover);
+}
+.wms-scrollbar[data-hovered='true'] .wms-scrollbar__track,
+.wms-scrollbar[data-dragging='true'] .wms-scrollbar__track {
+  background-color: color-mix(in srgb, var(--wms-scrollbar-ink) 6%, var(--wms-scrollbar-clear));
+}
+
+.wms-scrollbar__thumb {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: var(--wms-radius-control);
+  background-color: color-mix(in srgb, var(--wms-scrollbar-ink) 40%, var(--wms-scrollbar-clear));
+  transition:
+    width var(--wms-scrollbar-motion) ease,
+    height var(--wms-scrollbar-motion) ease,
+    background-color var(--wms-scrollbar-motion) ease,
+    box-shadow var(--wms-scrollbar-motion) ease;
+}
+.wms-scrollbar[data-visible='false'] .wms-scrollbar__thumb {
+  pointer-events: none;
+}
+.wms-scrollbar--vertical .wms-scrollbar__thumb {
+  top: 0;
+  right: 0;
+  width: var(--wms-scrollbar-thumb-rest);
+  transform: translate3d(0, var(--wms-scrollbar-thumb-offset, 0px), 0);
+}
+.wms-scrollbar--horizontal .wms-scrollbar__thumb {
+  left: 0;
+  bottom: 0;
+  height: var(--wms-scrollbar-thumb-rest);
+  transform: translate3d(var(--wms-scrollbar-thumb-offset, 0px), 0, 0);
+}
+/* §2 "When scrolling" shows the thumb at 30% ink; "Always" keeps the §1 40% rest ink. */
+.wms-scrollbar[data-mode='scroll'] .wms-scrollbar__thumb,
+.wms-scrollbar[data-policy='interaction'] .wms-scrollbar__thumb {
+  background-color: color-mix(in srgb, var(--wms-scrollbar-ink) 30%, var(--wms-scrollbar-clear));
+}
+.wms-scrollbar[data-hovered='true'] .wms-scrollbar__thumb {
+  background-color: color-mix(in srgb, var(--wms-scrollbar-ink) 50%, var(--wms-scrollbar-clear));
+}
+.wms-scrollbar[data-dragging='true'] .wms-scrollbar__thumb {
+  background-color: color-mix(in srgb, var(--wms-scrollbar-ink) 60%, var(--wms-scrollbar-clear));
+}
+.wms-scrollbar--vertical[data-hovered='true'] .wms-scrollbar__thumb,
+.wms-scrollbar--vertical[data-dragging='true'] .wms-scrollbar__thumb {
+  width: var(--wms-scrollbar-thumb-hover);
+}
+.wms-scrollbar--horizontal[data-hovered='true'] .wms-scrollbar__thumb,
+.wms-scrollbar--horizontal[data-dragging='true'] .wms-scrollbar__thumb {
+  height: var(--wms-scrollbar-thumb-hover);
+}
+
+/* §4 a wide block taller than the viewport pins its horizontal bar 2px above the viewport bottom.
+ * While stuck over content the thumb is opaque light grey with a 2px surface ring; hover/drag restore it. */
+.wms-scrollbar--horizontal[data-stuck='true']:not([data-hovered='true']):not([data-dragging='true'])
+  .wms-scrollbar__thumb {
+  background-color: var(--wms-scrollbar-stuck);
+  box-shadow: 0 0 0 2px var(--wms-scrollbar-surface);
+}
+
+/* §8 Windows high contrast: restore the native bar and hide the custom overlay entirely. */
+@media (forced-colors: active) {
+  html[data-wms-scrollbar],
+  [data-wms-scrollbar],
+  /* First-paint native restoration must not wait for the controller's data attribute:
+   * antd measures the table body's scrollbar in its first layout effect to size the
+   * sticky header placeholder and fixed-end offsets. Without this unconditional rule
+   * it measures 0px and the fixed-end header shifts 15px relative to the body. */
+  .ant-table-body,
+  .ant-table-content {
+    scrollbar-width: auto !important;
+  }
+  html[data-wms-scrollbar]::-webkit-scrollbar,
+  [data-wms-scrollbar]::-webkit-scrollbar,
+  .ant-table-body::-webkit-scrollbar,
+  .ant-table-content::-webkit-scrollbar {
+    display: revert !important;
+  }
+  .wms-scrollbar-root {
+    display: none !important;
   }
 }
 
-/* Chromium 系：6px 细滚动条；轨道透明不铺底色；滑块静置可见、hover 变深、主题圆角。 */
-html::-webkit-scrollbar,
-.ant-table-body::-webkit-scrollbar,
-.ant-table-content::-webkit-scrollbar,
-.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar,
-.receipt-table-scroll::-webkit-scrollbar,
-.p51-table-scroll::-webkit-scrollbar,
-.statement-table-scroll::-webkit-scrollbar,
-.period-list-body::-webkit-scrollbar,
-.piece-weight-groups::-webkit-scrollbar,
-.outbound-trip-list::-webkit-scrollbar,
-.wms-print-template-list::-webkit-scrollbar,
-.an-calendar-wrap::-webkit-scrollbar,
-.stock-warehouse-facets::-webkit-scrollbar,
-[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar,
-.custom-field-options::-webkit-scrollbar,
-.wms-empty-state::-webkit-scrollbar,
-[data-testid='stock-customer-image-canvas']::-webkit-scrollbar,
-.ant-modal-body::-webkit-scrollbar,
-.ant-drawer-body::-webkit-scrollbar,
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar,
-html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar,
-.ant-dropdown-menu::-webkit-scrollbar {
-  width: var(--wms-scrollbar-size);
-  height: var(--wms-scrollbar-size);
-}
-
-html::-webkit-scrollbar-track,
-.ant-table-body::-webkit-scrollbar-track,
-.ant-table-content::-webkit-scrollbar-track,
-.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-track,
-.receipt-table-scroll::-webkit-scrollbar-track,
-.p51-table-scroll::-webkit-scrollbar-track,
-.statement-table-scroll::-webkit-scrollbar-track,
-.period-list-body::-webkit-scrollbar-track,
-.piece-weight-groups::-webkit-scrollbar-track,
-.outbound-trip-list::-webkit-scrollbar-track,
-.wms-print-template-list::-webkit-scrollbar-track,
-.an-calendar-wrap::-webkit-scrollbar-track,
-.stock-warehouse-facets::-webkit-scrollbar-track,
-[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-track,
-.custom-field-options::-webkit-scrollbar-track,
-.wms-empty-state::-webkit-scrollbar-track,
-[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-track,
-.ant-modal-body::-webkit-scrollbar-track,
-.ant-drawer-body::-webkit-scrollbar-track,
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-track,
-html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-track,
-.ant-dropdown-menu::-webkit-scrollbar-track,
-html::-webkit-scrollbar-corner,
-.ant-table-body::-webkit-scrollbar-corner,
-.ant-table-content::-webkit-scrollbar-corner,
-.ant-modal-body::-webkit-scrollbar-corner,
-.ant-drawer-body::-webkit-scrollbar-corner {
-  background: none;
-}
-
-html::-webkit-scrollbar-thumb,
-.ant-table-body::-webkit-scrollbar-thumb,
-.ant-table-content::-webkit-scrollbar-thumb,
-.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-thumb,
-.receipt-table-scroll::-webkit-scrollbar-thumb,
-.p51-table-scroll::-webkit-scrollbar-thumb,
-.statement-table-scroll::-webkit-scrollbar-thumb,
-.period-list-body::-webkit-scrollbar-thumb,
-.piece-weight-groups::-webkit-scrollbar-thumb,
-.outbound-trip-list::-webkit-scrollbar-thumb,
-.wms-print-template-list::-webkit-scrollbar-thumb,
-.an-calendar-wrap::-webkit-scrollbar-thumb,
-.stock-warehouse-facets::-webkit-scrollbar-thumb,
-[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-thumb,
-.custom-field-options::-webkit-scrollbar-thumb,
-.wms-empty-state::-webkit-scrollbar-thumb,
-[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-thumb,
-.ant-modal-body::-webkit-scrollbar-thumb,
-.ant-drawer-body::-webkit-scrollbar-thumb,
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb,
-html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-thumb,
-.ant-dropdown-menu::-webkit-scrollbar-thumb {
-  background-color: var(--wms-scrollbar-thumb);
-  border-radius: var(--wms-radius-control);
-}
-
-html::-webkit-scrollbar-thumb:hover,
-.ant-table-body::-webkit-scrollbar-thumb:hover,
-.ant-table-content::-webkit-scrollbar-thumb:hover,
-.ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu)::-webkit-scrollbar-thumb:hover,
-.receipt-table-scroll::-webkit-scrollbar-thumb:hover,
-.p51-table-scroll::-webkit-scrollbar-thumb:hover,
-.statement-table-scroll::-webkit-scrollbar-thumb:hover,
-.period-list-body::-webkit-scrollbar-thumb:hover,
-.piece-weight-groups::-webkit-scrollbar-thumb:hover,
-.outbound-trip-list::-webkit-scrollbar-thumb:hover,
-.wms-print-template-list::-webkit-scrollbar-thumb:hover,
-.an-calendar-wrap::-webkit-scrollbar-thumb:hover,
-.stock-warehouse-facets::-webkit-scrollbar-thumb:hover,
-[data-testid='stock-selection-bar-wrap']::-webkit-scrollbar-thumb:hover,
-.custom-field-options::-webkit-scrollbar-thumb:hover,
-.wms-empty-state::-webkit-scrollbar-thumb:hover,
-[data-testid='stock-customer-image-canvas']::-webkit-scrollbar-thumb:hover,
-.ant-modal-body::-webkit-scrollbar-thumb:hover,
-.ant-drawer-body::-webkit-scrollbar-thumb:hover,
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover,
-html .ant-picker-dropdown .ant-picker-time-panel-column::-webkit-scrollbar-thumb:hover,
-.ant-dropdown-menu::-webkit-scrollbar-thumb:hover {
-  background-color: var(--wms-scrollbar-thumb-hover);
-}
-
-/* Firefox 等不支持 webkit 伪元素的浏览器：使用标准属性；不覆盖 Chromium 的 6px 规则。 */
-@supports not selector(::-webkit-scrollbar) {
-  html,
-  .ant-table-body,
-  .ant-table-content,
-  .ant-pro-sider .ant-layout-sider-children > div:has(> .ant-pro-sider-menu),
-  .receipt-table-scroll,
-  .p51-table-scroll,
-  .statement-table-scroll,
-  .period-list-body,
-  .piece-weight-groups,
-  .outbound-trip-list,
-  .wms-print-template-list,
-  .an-calendar-wrap,
-  .stock-warehouse-facets,
-  [data-testid='stock-selection-bar-wrap'],
-  .custom-field-options,
-  .wms-empty-state,
-  [data-testid='stock-customer-image-canvas'],
-  .ant-modal-body,
-  .ant-drawer-body,
-  .ant-select-dropdown .rc-virtual-list-holder,
-  html .ant-picker-dropdown .ant-picker-time-panel-column,
-  .ant-dropdown-menu {
-    scrollbar-width: thin;
-    scrollbar-color: var(--wms-scrollbar-thumb) var(--wms-scrollbar-track);
+/* §8 reduced motion: no fades, width/colour transitions or thumb-length easing. */
+@media (prefers-reduced-motion: reduce) {
+  .wms-scrollbar,
+  .wms-scrollbar__track,
+  .wms-scrollbar__thumb {
+    transition: none !important;
   }
 }

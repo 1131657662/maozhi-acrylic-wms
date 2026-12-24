@@ -23,6 +23,7 @@ import { HeaderMessageLink } from './components/app-header';
 import { EnvironmentChip } from './features/shell/environment-chip';
 import { AppContent } from './components/app-shell';
 import { DesignTokenVariables } from './components/app-shell/design-token-variables';
+import { ScrollbarOverlay } from './components/scrollbar-overlay';
 import { ErrorNotifications } from './components/ErrorNotifications';
 import { ERROR_MAX_VISIBLE } from './text';
 import { UnsavedNavigation } from './components/form-protection/UnsavedNavigation';
@@ -67,6 +68,7 @@ export function rootContainer(container: ReactNode) {
           }}
         >
           <DesignTokenVariables />
+          <ScrollbarOverlay />
           <AntApp notification={{ maxCount: ERROR_MAX_VISIBLE }} message={{ maxCount: ERROR_MAX_VISIBLE }}>
             <ErrorNotifications />
             <QueryClientProvider client={client}>

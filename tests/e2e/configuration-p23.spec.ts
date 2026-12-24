@@ -182,18 +182,20 @@ test('P23-08 字典停用：更多菜单 + 二次确认，取消不写入、确�
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: '更多 KG', exact: true }).click();
   await page.getByRole('menuitem', { name: '停用 KG' }).click();
-  const cancelDialog = page.locator('.ant-modal-confirm');
+  // O4b/A23：字典列表停用由命令式 Modal 改为行内锚定 Popconfirm（编辑抽屉内停用确认仍为 Modal，不改）。
+  const cancelDialog = page.locator('.ant-popconfirm:visible');
   await expect(cancelDialog).toContainText('确认停用「KG」？');
   await expect(cancelDialog).toContainText('停用后历史商品保留原值');
   await cancelDialog.getByRole('button', { name: /取\s*消/ }).click();
-  await expect(page.locator('.ant-modal-confirm')).toHaveCount(0);
+  await expect(page.locator('.ant-popconfirm:visible')).toHaveCount(0);
   expect(patchBodies).toHaveLength(0);
   await expect(row).toContainText('启用');
 
   await row.getByRole('button', { name: '更多 KG', exact: true }).click();
   await page.getByRole('menuitem', { name: '停用 KG' }).click();
-  const confirmDialog = page.locator('.ant-modal-confirm');
-  await confirmDialog.getByRole('button', { name: /确\s*认/ }).click();
+  const confirmDialog = page.locator('.ant-popconfirm:visible');
+  await expect(confirmDialog).toContainText('确认停用「KG」？');
+  await confirmDialog.getByRole('button', { name: /^停\s*用$/ }).click();
   await expect(row).toContainText('停用');
   expect(patchBodies).toEqual([{ active: false }]);
 });

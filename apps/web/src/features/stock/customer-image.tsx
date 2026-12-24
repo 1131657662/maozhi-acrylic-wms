@@ -719,7 +719,10 @@ export function StockCustomerImage({
         {!blockedReason && (
           <div
             data-testid="stock-customer-image-canvas"
-            style={{ background: token.colorFillQuaternary, padding: spacing[8], overflowX: 'auto' }}
+            style={{
+              background: token.colorFillQuaternary,
+              overflowX: 'auto',
+            }}
           >
             <canvas ref={canvasRef} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} />
           </div>

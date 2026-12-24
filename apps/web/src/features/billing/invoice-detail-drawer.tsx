@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, App, Button, Drawer, Skeleton, Table, Tabs, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Drawer, Skeleton, Table, Tabs, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useIsAdmin } from '../auth/role-gate';
 import { RequestError } from '../../components/RequestError';
@@ -22,7 +23,7 @@ import type { BillingLine, BillingSummaryRow, InvoiceDetail } from './schema';
 import { GuardedButton, Money, billingErrorText, useWarehouseDirectory } from './shared';
 import { PublicPreview } from './public-preview';
 import { BillingPrintTrigger } from './billing-print-panel';
-import { InvoiceCorrectModal } from './invoice-correct-modal';
+import { InvoiceCorrectDrawer } from './invoice-correct-modal';
 
 function summaryColumns() {
   const copy = t.settlement.summaryColumns;
@@ -380,7 +381,7 @@ export function InvoiceDetailDrawer({
             <Button onClick={() => setPreviewOpen(true)} disabled={!data} data-testid="invoice-detail-preview">
               {copy.preview}
             </Button>
-            <Tooltip title={data && !data.hasExcelTemplate ? t.invoices.actions.exportExcelDisabled : ''}>
+            <HintTooltip title={data && !data.hasExcelTemplate ? t.invoices.actions.exportExcelDisabled : ''}>
               <span className="billing-disabled-wrap">
                 <Button
                   icon={<DownloadOutlined aria-hidden />}
@@ -392,7 +393,7 @@ export function InvoiceDetailDrawer({
                   {copy.exportExcel}
                 </Button>
               </span>
-            </Tooltip>
+            </HintTooltip>
             {printTarget ? (
               <BillingPrintTrigger target={printTarget} label={copy.print} type="default" size="middle" testId="invoice-detail-print" />
             ) : null}
@@ -451,7 +452,7 @@ export function InvoiceDetailDrawer({
         ) : null}
       </Drawer>
 
-      <InvoiceCorrectModal
+      <InvoiceCorrectDrawer
         detail={correctOpen ? data ?? null : null}
         onClose={() => setCorrectOpen(false)}
         onDone={(created) => {

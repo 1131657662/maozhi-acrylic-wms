@@ -1,19 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert,
-  Button,
-  Empty,
-  Input,
-  Popconfirm,
-  Segmented,
-  Select,
-  Space,
-  Table,
-  Tooltip,
-  Typography,
-  type TableProps,
-} from 'antd';
+  Alert, Button, Empty, Input, Popconfirm, Segmented, Select, Space, Table, Typography, type TableProps } from 'antd';
 import { Link } from '@umijs/max';
+import { HintTooltip } from '../../components/HintTooltip';
 import {
   listTime,
   printJobStatusLabels,
@@ -142,9 +131,9 @@ export function RecordsTab() {
           </Button>
         )}
         {isStatement && admin && (
-          <Tooltip title={copy.newVersionHint} trigger={['hover', 'focus']}>
+          <HintTooltip title={copy.newVersionHint} trigger={['hover', 'focus']}>
             <Link to="/statements">{copy.newVersion}</Link>
-          </Tooltip>
+          </HintTooltip>
         )}
       </Space>
     );

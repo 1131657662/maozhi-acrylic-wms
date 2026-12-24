@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, Descriptions, Drawer, Input, Space, Typography } from 'antd';
 import { tonnes, type BucketSwitchRun } from '@wms/contracts';
 import { spacing } from '../../../theme/design-tokens';
+import { formCopy } from '../../../components/form-protection/copy';
 import { useBatches } from '../../master-data/batches/use-batches';
 import { CandidateEditor, type BatchOption } from './candidate-editor';
-import { completeCandidates, emptyCandidate, hasIncompleteRow, type CandidateDraft } from './candidate-model';
+import {
+  candidateRowsDirty,
+  completeCandidates,
+  emptyCandidate,
+  hasIncompleteRow,
+  type CandidateDraft,
+} from './candidate-model';
 import { BUCKET_SWITCH_UI, switchCopy as t } from './copy';
 import { switchActionError } from './error-text';
 import { useRetrySwitch } from './use-switch';
@@ -20,9 +27,11 @@ interface Props {
  * 接管时该商品已有影子桶，按证据重建无法区分来源，因此只提供逐桶实盘候选。
  */
 export function RetrySwitchDrawer({ run, close, done }: Props) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const retry = useRetrySwitch();
   const [rows, setRows] = useState<CandidateDraft[]>([emptyCandidate()]);
+  const initialRows = useRef(rows);
+  const closing = useRef(false);
   const [reason, setReason] = useState('');
   const [abandon, setAbandon] = useState(false);
   const [rowError, setRowError] = useState('');
@@ -46,6 +55,29 @@ export function RetrySwitchDrawer({ run, close, done }: Props) {
     rows.length > 0 &&
     !hasIncompleteRow(rows) &&
     !retry.isPending;
+  const dirty = candidateRowsDirty(rows, initialRows.current) || Boolean(reason.trim()) || abandon;
+  // OVR-5 L：候选行/原因/放弃勾选任一被编辑，关闭前确认；取消留在抽屉且输入保留；提交中不可关闭。
+  async function requestClose() {
+    if (retry.isPending) return;
+    if (!dirty) {
+      close();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: t.leaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) close();
+    } finally {
+      closing.current = false;
+    }
+  }
   async function submit() {
     if (rows.length === 0 || hasIncompleteRow(rows)) {
       setRowError(t.incompleteRow);
@@ -74,12 +106,12 @@ export function RetrySwitchDrawer({ run, close, done }: Props) {
       open
       size={BUCKET_SWITCH_UI.drawerWidth}
       title={t.retry.title(run.productName)}
-      onClose={retry.isPending ? undefined : close}
+      onClose={retry.isPending ? undefined : () => void requestClose()}
       mask={{ closable: false }}
       closable={!retry.isPending}
       footer={
         <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button onClick={close} disabled={retry.isPending}>
+          <Button onClick={() => void requestClose()} disabled={retry.isPending}>
             取消
           </Button>
           <Button type="primary" onClick={() => void submit()} loading={retry.isPending} disabled={!valid}>

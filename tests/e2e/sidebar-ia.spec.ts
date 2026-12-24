@@ -311,29 +311,85 @@ test('1440 与 1280 侧栏无溢出、遮挡、错位', async ({ page }) => {
     await expect
       .poll(() => scrollRegion.evaluate((element) => element.scrollHeight > element.clientHeight + 1))
       .toBe(true);
-    // 真实滚动容器（.ant-pro-sider-menu 的父 div）使用共享 6px/token 细滚动条；七组展开时 1440/1280 均溢出。
-    // 先把指针移出侧栏（点击分组后指针停留在侧栏上会命中 thumb:hover），测量静置滑块 token 色。
+    // 真实滚动容器（.ant-pro-sider-menu 的父 div）隐藏原生条，由共享 overlay 绘制 4px/token 细条；
+    // 七组展开时 1440/1280 均溢出。先把指针移出侧栏，测量 Always/When scrolling 静置态。
     await page.mouse.move(0, 0);
+    await expect
+      .poll(() =>
+        scrollRegion.evaluate((element) => {
+          const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+          return [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+            .filter((bar) => bar.dataset.active === 'true').length;
+        }),
+      )
+      .toBe(1);
+    // R1-08：When scrolling（headless probeWidth=0）在最后一次交互后需等 800ms 隐藏延时 + 200ms 淡出结束；
+    // 先按系统模式条件轮询 data-visible 与 opacity 收敛，再取静置态量测（不固定 sleep）。
+    const expectedVisible = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+      document.body.appendChild(probe);
+      const probeWidth = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      return probeWidth > 0 ? 'true' : 'false';
+    });
+    await expect
+      .poll(() =>
+        scrollRegion.evaluate((element, expected) => {
+          const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+          const bar = [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+            .find((item) => item.dataset.active === 'true');
+          if (!bar) return false;
+          const opacity = getComputedStyle(bar).opacity;
+          return bar.dataset.visible === expected && opacity === (expected === 'true' ? '1' : '0');
+        }, expectedVisible),
+      )
+      .toBe(true);
     const sidebarScrollbar = await scrollRegion.evaluate((element) => {
       const style = getComputedStyle(element);
+      const id = (element as HTMLElement).dataset.wmsScrollbarId ?? '';
+      const bar = [...document.querySelectorAll<HTMLElement>(`.wms-scrollbar[data-wms-scrollbar-for="${id}"]`)]
+        .find((item) => item.dataset.active === 'true')!;
+      const thumb = bar.querySelector<HTMLElement>('.wms-scrollbar__thumb')!;
+      const track = bar.querySelector<HTMLElement>('.wms-scrollbar__track')!;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:-9999px;width:100px;height:100px;overflow:scroll;visibility:hidden';
+      document.body.appendChild(probe);
+      const probeWidth = probe.offsetWidth - probe.clientWidth;
+      probe.remove();
+      const thumbRect = thumb.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
       return {
-        scrollbarColor: style.scrollbarColor,
         scrollbarWidth: style.scrollbarWidth,
+        paddingRight: style.paddingRight,
         vbar: element.offsetWidth - element.clientWidth,
-        webkitWidth: getComputedStyle(element, '::-webkit-scrollbar').width,
-        thumb: getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor,
-        track: getComputedStyle(element, '::-webkit-scrollbar-track').backgroundColor,
-        thumbRadius: getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius,
+        mode: bar.dataset.mode,
+        visible: bar.dataset.visible,
+        ariaHidden: bar.getAttribute('aria-hidden'),
+        tabIndex: bar.tabIndex,
+        thumbWidth: thumbRect.width,
+        thumbHeight: thumbRect.height,
+        trackHeight: trackRect.height,
+        thumb: getComputedStyle(thumb).backgroundColor,
+        track: getComputedStyle(track).backgroundColor,
+        thumbRadius: getComputedStyle(thumb).borderRadius,
+        probeWidth,
       };
     });
-    expect(sidebarScrollbar.scrollbarColor).toBe('auto');
-    expect(sidebarScrollbar.scrollbarWidth).toBe('auto');
-    expect(sidebarScrollbar.webkitWidth).toBe('6px');
-    expect(sidebarScrollbar.thumb).toBe('rgb(216, 224, 229)');
-    expect(sidebarScrollbar.track).toBe('rgba(0, 0, 0, 0)');
+    expect(sidebarScrollbar.scrollbarWidth).toBe('none');
+    expect(sidebarScrollbar.vbar).toBe(0);
+    expect(sidebarScrollbar.paddingRight).toBe('16px');
+    expect(sidebarScrollbar.ariaHidden).toBe('true');
+    expect(sidebarScrollbar.tabIndex).toBe(-1);
+    expect(sidebarScrollbar.thumbWidth).toBe(4);
+    expect(sidebarScrollbar.thumbHeight).toBeGreaterThanOrEqual(32);
+    expect(sidebarScrollbar.thumbHeight).toBeLessThanOrEqual(sidebarScrollbar.trackHeight * 0.4 + 1);
     expect(sidebarScrollbar.thumbRadius).toBe('8px');
-    // headless 为 overlay（占位 0）；Windows 非 overlay（headed Chrome）实测占位必须为 6px。
-    if (sidebarScrollbar.vbar > 0) expect(sidebarScrollbar.vbar).toBe(6);
+    expect(sidebarScrollbar.thumb).toContain(sidebarScrollbar.probeWidth > 0 ? '/ 0.4)' : '/ 0.3)');
+    expect(sidebarScrollbar.track).toContain('/ 0)');
+    expect(sidebarScrollbar.mode).toBe(sidebarScrollbar.probeWidth > 0 ? 'always' : 'scroll');
+    if (sidebarScrollbar.probeWidth > 0) expect(sidebarScrollbar.visible).toBe('true');
+    else expect(sidebarScrollbar.visible).toBe('false');
     console.log(`SCROLLBAR_SIDEBAR ${JSON.stringify({ width, height, ...sidebarScrollbar })}`);
     await expect(hint).toBeVisible();
     await expect(hint).toHaveText('滚动查看');

@@ -1,8 +1,9 @@
-import { Table, Tag, theme, Tooltip, Typography } from 'antd';
+import { Table, Tag, theme, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 import { STOCK_AS_OF_PAGE_SIZES, tonnes, type StockAsOf } from '@wms/contracts';
 import { EmptyState } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { asOfCopy } from './as-of-copy';
 import { asOfSortField, type AsOfSort } from './as-of-keys';
 
@@ -74,9 +75,9 @@ export function AsOfSummaryTable({
         { title: asOfCopy.columns.owner, dataIndex: 'ownerName', width: 120 },
         {
           title: (
-            <Tooltip title={asOfCopy.sourceNote}>
+            <HintTooltip title={asOfCopy.sourceNote}>
               <span>{asOfCopy.columns.product}</span>
-            </Tooltip>
+            </HintTooltip>
           ),
           key: 'productCode',
           dataIndex: 'productName',
@@ -142,12 +143,12 @@ export function AsOfSummaryTable({
           width: 110,
           render: (_, row) =>
             row.negative ? (
-              <Tooltip title={asOfCopy.negative}>
+              <HintTooltip title={asOfCopy.negative} focusable wrapperLabel={asOfCopy.negative}>
                 <Tag color="error" data-testid="as-of-negative">
                   <WarningOutlined aria-label={asOfCopy.negative} />
                   {asOfCopy.negative}
                 </Tag>
-              </Tooltip>
+              </HintTooltip>
             ) : (
               '—'
             ),

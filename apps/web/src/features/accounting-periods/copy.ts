@@ -55,6 +55,12 @@ export const periodCopy = {
   close: '关账',
   reopen: '重开',
   dash: '—',
+  unsaved: {
+    title: '有未保存的修改',
+    hint: '关闭后已填写的内容不会保存。',
+    discard: '放弃修改',
+    keep: '继续编辑',
+  },
   detail: {
     title: (period: string) => `${period} 期间详情`,
     status: '状态',

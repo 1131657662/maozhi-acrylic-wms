@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Dropdown, Input, Popconfirm, Select, Space, Tag, Typography } from 'antd';
 import { ProTable } from '@ant-design/pro-components';
 import type { Vehicle } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { OverflowText } from '../../components/OverflowText';
 import { Card, SectionTitle, Toolbar } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
-import { useLockedConfirm } from '../../components/form-protection/use-locked-confirm';
 import { vehicleKeys } from './vehicle-keys';
 import { useUpdateVehicle } from './use-update-vehicle';
 import { VehicleEditor } from './vehicle-editor';
@@ -42,10 +42,12 @@ export function VehicleTable({ keyword, navigationKey }: { keyword?: string; nav
   const [keywordDraft, setKeywordDraft] = useState(keyword ?? '');
   const [editor, setEditor] = useState<{ item: Vehicle | null } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<Vehicle | null>(null);
+  const moreTrigger = useRef<HTMLElement | null>(null);
   const { data: vehicles, isLoading: loading, error, refetch } = useQuery(vehicleKeys.list(query));
   const update = useUpdateVehicle();
   const exporter = useMasterExport('vehicles', '车辆');
-  const confirm = useLockedConfirm();
   useEffect(() => {
     setQuery(baseQuery(keyword));
     setKeywordDraft(keyword ?? '');
@@ -70,15 +72,23 @@ export function VehicleTable({ keyword, navigationKey }: { keyword?: string; nav
     hasFilters: Boolean((query.keyword ?? '').trim() || query.status !== 'all'),
   });
   const totalText = listTotalText(vehicles?.total, { loading, error: Boolean(error) });
-  const toggle = (row: Vehicle) =>
-    confirm.confirm({
-      title: row.active ? t.confirmDisable : t.confirmEnable,
-      content: row.plate,
-      okText: t.confirm,
-      cancelText: t.cancel,
-      okButtonProps: { danger: row.active },
-      onOk: () => update.mutateAsync({ id: row.id, active: !row.active }),
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = moreTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
     });
+  };
+  const closeToggle = () => {
+    setPendingToggle(null);
+    returnToggleFocus();
+  };
+  const confirmToggle = () => {
+    if (!pendingToggle || update.isPending) return;
+    const target = pendingToggle;
+    setPendingToggle(null);
+    update.mutate({ id: target.id, active: !target.active });
+    returnToggleFocus();
+  };
   const emptyNode =
     stateKind === 'loading' ? (
       <span>{t.loading}</span>
@@ -159,30 +169,22 @@ export function VehicleTable({ keyword, navigationKey }: { keyword?: string; nav
             actions: [
               ...(admin
                 ? [
-                    <Tooltip key="import" title={config.ready ? undefined : config.reason}>
-                      <span
-                        tabIndex={config.ready ? -1 : 0}
-                        aria-label={config.ready ? undefined : config.reason}
-                        style={{ display: 'inline-block' }}
-                      >
-                        <Button disabled={!config.ready} onClick={() => setImporting(true)}>
-                          {importCopy.entry.vehicles}
-                        </Button>
-                      </span>
-                    </Tooltip>,
+                    <HintTooltip key="import" title={config.ready ? undefined : config.reason}>
+                      <Button disabled={!config.ready} onClick={() => setImporting(true)}>
+                        {importCopy.entry.vehicles}
+                      </Button>
+                    </HintTooltip>,
                   ]
                 : []),
-              <Tooltip key="export" title={exportReason ?? t.exportHint(vehicles?.total)}>
-                <span>
-                  <Button
-                    loading={exporter.isPending}
-                    disabled={Boolean(exportReason)}
-                    onClick={() => exporter.mutate(query)}
-                  >
-                    {t.exportCurrentView}
-                  </Button>
-                </span>
-              </Tooltip>,
+              <HintTooltip key="export" title={exportReason ?? t.exportHint(vehicles?.total)}>
+                <Button
+                  loading={exporter.isPending}
+                  disabled={Boolean(exportReason)}
+                  onClick={() => exporter.mutate(query)}
+                >
+                  {t.exportCurrentView}
+                </Button>
+              </HintTooltip>,
               ...(admin
                 ? [
                     <Toolbar key="new">
@@ -222,39 +224,74 @@ export function VehicleTable({ keyword, navigationKey }: { keyword?: string; nav
                     valueType: 'option' as const,
                     width: 150,
                     fixed: 'right' as const,
-                    render: (_: unknown, row: Vehicle) => (
-                      <Space size={4}>
-                        <Button
-                          type="link"
-                          size="small"
-                          aria-label={rowActionLabel(t.edit, row.plate)}
-                          onClick={() => setEditor({ item: row })}
-                        >
-                          {t.edit}
-                        </Button>
-                        <Dropdown
-                          trigger={['click']}
-                          menu={{
-                            items: [
-                              {
-                                key: 'toggle',
-                                label: (
-                                  <span>
-                                    {row.active ? t.inactive : t.active}
-                                    <span style={visuallyHidden}>{` ${row.plate}`}</span>
-                                  </span>
-                                ),
-                                onClick: () => toggle(row),
-                              },
-                            ],
-                          }}
-                        >
-                          <Button type="link" size="small" aria-label={rowActionLabel(t.more, row.plate)}>
-                            {t.more}
+                    render: (_: unknown, row: Vehicle) => {
+                      const pendingForRow = pendingToggle?.id === row.id ? pendingToggle : null;
+                      return (
+                        <Space size={4}>
+                          <Button
+                            type="link"
+                            size="small"
+                            aria-label={rowActionLabel(t.edit, row.plate)}
+                            onClick={() => setEditor({ item: row })}
+                          >
+                            {t.edit}
                           </Button>
-                        </Dropdown>
-                      </Space>
-                    ),
+                          <Popconfirm
+                            open={Boolean(pendingForRow)}
+                            title={pendingForRow?.active ? t.confirmDisable : t.confirmEnable}
+                            description={row.plate}
+                            okText={pendingForRow?.active ? t.inactive : t.active}
+                            cancelText={t.cancel}
+                            okButtonProps={{ danger: pendingForRow?.active }}
+                            disabled={!pendingForRow}
+                            onConfirm={confirmToggle}
+                            onCancel={closeToggle}
+                            onOpenChange={(next) => {
+                              if (!next && pendingForRow) closeToggle();
+                            }}
+                          >
+                            <span style={{ display: 'inline-flex' }}>
+                              <Dropdown
+                                trigger={['click']}
+                                open={menuFor === row.id}
+                                onOpenChange={(next) => setMenuFor(next ? row.id : null)}
+                                menu={{
+                                  items: [
+                                    {
+                                      key: 'toggle',
+                                      label: (
+                                        <span>
+                                          {row.active ? t.inactive : t.active}
+                                          <span style={visuallyHidden}>{` ${row.plate}`}</span>
+                                        </span>
+                                      ),
+                                      onClick: () => {
+                                        setMenuFor(null);
+                                        setPendingToggle(row);
+                                      },
+                                    },
+                                  ],
+                                }}
+                              >
+                                <Button
+                                  type="link"
+                                  size="small"
+                                  aria-haspopup="menu"
+                                  aria-expanded={menuFor === row.id}
+                                  aria-label={rowActionLabel(t.more, row.plate)}
+                                  loading={update.isPending && update.variables?.id === row.id}
+                                  onClick={(event) => {
+                                    moreTrigger.current = event.currentTarget;
+                                  }}
+                                >
+                                  {t.more}
+                                </Button>
+                              </Dropdown>
+                            </span>
+                          </Popconfirm>
+                        </Space>
+                      );
+                    },
                   },
                 ]
               : []),

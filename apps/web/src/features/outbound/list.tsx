@@ -15,6 +15,7 @@ import { DraftBadge } from '../../components/form-protection/DraftBadge';
 import { BusinessList } from '../../components/BusinessList';
 import { listFeedback } from '../../components/BusinessList/list-feedback';
 import { ListDetailButton, ListDetailLink } from '../../components/BusinessList/navigation';
+import { HintTooltip } from '../../components/HintTooltip';
 import { ListPreviewDrawer, previewQuantityCopy } from '../../components/BusinessList/preview-drawer';
 import { StatusTabs } from '../../components/BusinessList/status-tabs';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
@@ -129,11 +130,11 @@ function OutboundResultSummary({
   if (loading) return <span className="business-list-summary" data-testid="outbound-summary">全量 —</span>;
   if (!summary)
     return (
-      <Tooltip title={reason ?? text.summaryUnavailable}>
+      <HintTooltip title={reason ?? text.summaryUnavailable}>
         <span className="business-list-summary" data-testid="outbound-summary" tabIndex={0}>
           全量 —
         </span>
-      </Tooltip>
+      </HintTooltip>
     );
   const full = `全量：计划 ${summary.plannedPackages} 包 / ${tonnes(summary.plannedWeightGrams)} 吨 · 已发 ${summary.actualPackages} 包 / ${tonnes(summary.actualWeightGrams)} 吨 · 待发 ${summary.remainingPackages} 包 / ${tonnes(summary.remainingWeightGrams)} 吨`;
   const narrow = `全量 计划 ${summary.plannedPackages} 包 · 已发 ${summary.actualPackages} 包 · 待发 ${summary.remainingPackages} 包`;

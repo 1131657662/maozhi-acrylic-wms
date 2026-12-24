@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, App, Form, Input, Modal } from 'antd';
 import { passwordRuleError, type ManagedAccount } from '@wms/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { RequestError } from '../../components/RequestError';
 import { accountKeys } from './queries';
 import { resetAccountPassword } from './commands';
 import { accountCopy as t } from './copy';
+import { resetPasswordFormDirty } from './form-dirty';
 
 interface Values {
   password: string;
@@ -14,9 +15,10 @@ interface Values {
 
 /** 重置密码：成功后该账号全部登录失效，需要用新密码重新登录。 */
 export function ResetPasswordModal({ account, onClose }: { account: ManagedAccount; onClose: () => void }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [form] = Form.useForm<Values>();
+  const closing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   async function submit(values: Values) {
@@ -33,6 +35,30 @@ export function ResetPasswordModal({ account, onClose }: { account: ManagedAccou
       setError(cause);
     }
   }
+  function requestClose() {
+    if (busy || closing.current) return;
+    if (!resetPasswordFormDirty(form.getFieldsValue(true))) {
+      onClose();
+      return;
+    }
+    closing.current = true;
+    modal.confirm({
+      title: t.unsaved.title,
+      content: t.unsaved.hint,
+      okText: t.unsaved.discard,
+      cancelText: t.unsaved.keep,
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: () => {
+        onClose();
+      },
+      onCancel: () => {
+        closing.current = false;
+      },
+      afterClose: () => {
+        closing.current = false;
+      },
+    });
+  }
   return (
     <Modal
       title={t.resetTitle(account.username)}
@@ -41,7 +67,7 @@ export function ResetPasswordModal({ account, onClose }: { account: ManagedAccou
       cancelText={t.cancel}
       confirmLoading={busy}
       okButtonProps={{ disabled: busy }}
-      onCancel={() => (busy ? undefined : onClose())}
+      onCancel={requestClose}
       onOk={() => form.submit()}
       destroyOnHidden
     >

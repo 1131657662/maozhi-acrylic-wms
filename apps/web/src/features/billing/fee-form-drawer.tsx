@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, AutoComplete, Button, DatePicker, Drawer, Form, Input, InputNumber, Modal, Radio, Tag } from 'antd';
+import { Alert, App, AutoComplete, Button, DatePicker, Drawer, Form, Input, InputNumber, Radio, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useIsAdmin } from '../auth/role-gate';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -88,7 +88,7 @@ export interface FeeFormDrawerProps {
 
 export function FeeFormDrawer({ open, event, seed, onClose, onSaved }: FeeFormDrawerProps) {
   const admin = useIsAdmin();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<FeeFormValues>();
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
@@ -192,7 +192,7 @@ export function FeeFormDrawer({ open, event, seed, onClose, onSaved }: FeeFormDr
     setOwnerError(null);
     setSurchargeItemId(null);
     if (form.isFieldsTouched() && form.getFieldValue('name')) {
-      Modal.confirm({
+      modal.confirm({
         title: t.fees.drawer.ownerSwitchTitle,
         content: t.fees.drawer.ownerSwitchBody,
         okText: t.fees.drawer.unsavedDiscard,

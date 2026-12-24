@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Button, Menu, Skeleton, Tag, Tooltip } from 'antd';
+import { Button, Menu, Skeleton, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { SettingOutlined } from '@ant-design/icons';
 import { useSearchParams } from '@umijs/max';
 import { PageShell } from '../../components/ui/PageShell';
@@ -120,7 +121,7 @@ export function SettingsPage() {
               {dirty ? t.settings.dirty : t.settings.clean}
             </Tag>
           ) : null}
-          <Tooltip title={saveReason ?? ''}>
+          <HintTooltip title={saveReason ?? ''}>
             <span className="billing-disabled-wrap">
               <Button
                 type="primary"
@@ -132,7 +133,7 @@ export function SettingsPage() {
                 {t.settings.save}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         </>
       }
     >

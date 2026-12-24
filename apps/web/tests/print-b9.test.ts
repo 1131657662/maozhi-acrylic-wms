@@ -267,7 +267,7 @@ test('别名导入 Excel：读取模板表头、共享字符串与行内字符�
   );
 });
 
-test('打印面板几何：360px 固定宽度、48px 模板行、5 行后自身滚动与共享 6px 细滚动条', () => {
+test('打印面板几何：360px 固定宽度、48px 模板行、5 行后自身滚动与共享 overlay 滚动条', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const constants = read('../src/features/print/constants.ts');
   assert.match(constants, /PRINT_PANEL_WIDTH = 360;/);
@@ -277,9 +277,10 @@ test('打印面板几何：360px 固定宽度、48px 模板行、5 行后自身�
   assert.match(css, /\.wms-print-template-row \{[\s\S]*?height: 48px;/);
   assert.match(css, /\.wms-print-template-list \{[\s\S]*?max-height: 240px;[\s\S]*?overflow-y: auto;/);
   const scrollbar = read('../src/styles/scrollbar.css');
-  assert.match(scrollbar, /--wms-scrollbar-size:\s*6px;/);
-  assert.match(scrollbar, /\.wms-print-template-list::-webkit-scrollbar,/);
-  assert.match(scrollbar, /\.wms-print-template-list::-webkit-scrollbar-thumb,/);
+  const selectors = read('../src/components/scrollbar-overlay/selectors.ts');
+  assert.match(scrollbar, /scrollbar-width:\s*none !important;/);
+  assert.match(selectors, /'\.wms-print-template-list'/);
+  assert.equal(scrollbar.includes('--wms-scrollbar-size'), false);
 });
 
 test('别名导入错误清单：带 BOM、中文表头与需修正行', () => {

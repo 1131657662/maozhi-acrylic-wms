@@ -1,6 +1,7 @@
 import { Link } from '@umijs/max';
-import { Alert, Button, Table, Tooltip } from 'antd';
+import { Alert, Button, Table } from 'antd';
 import { STOCK_DETAIL_PENDING_LIMIT, statusText, tonnes, type StockProductDetail } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { stockDetailCopy } from './stock-detail-copy';
 
 type Row = StockProductDetail['pendingOutbound'][number];
@@ -21,9 +22,9 @@ function businessDateCell(row: Row) {
   if (!effective) return stockDetailCopy.missing;
   if (!row.businessDate || row.businessDate === effective) return effective;
   return (
-    <Tooltip title={stockDetailCopy.originalBusinessDate(row.businessDate)}>
+    <HintTooltip title={stockDetailCopy.originalBusinessDate(row.businessDate)}>
       <span data-testid="product-pending-effective-date">{effective}</span>
-    </Tooltip>
+    </HintTooltip>
   );
 }
 

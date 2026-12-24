@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Drawer, Input, Select, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Drawer, Input, Select, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { useNavigate } from '@umijs/max';
 import { useIsAdmin } from '../auth/role-gate';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -30,7 +31,7 @@ export function ContainerChargeDrawer({
 }) {
   const copy = t.settlement.container;
   const admin = useIsAdmin();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const intent = useSubmissionKey();
   const invalidate = useInvalidateBilling();
@@ -90,18 +91,41 @@ export function ContainerChargeDrawer({
   }
 
   const assignDisabledReason = !editable ? copy.billedReadonly : !admin ? copy.operatorAssign : null;
+  const baselineWarehouse = (updated ?? charge).chargedWarehouseCode ?? undefined;
+  const baselineReason = updated ? (updated.reason ?? '') : '';
+  const dirty = editable && admin && (warehouseCode !== baselineWarehouse || reason.trim() !== baselineReason.trim());
+
+  function handleClose() {
+    if (assign.isPending) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    modal.confirm({
+      title: t.fees.drawer.unsavedTitle,
+      content: t.fees.drawer.unsavedBody,
+      okText: t.fees.drawer.unsavedDiscard,
+      cancelText: t.fees.drawer.unsavedKeep,
+      onOk: () => {
+        setWarehouseCode(baselineWarehouse);
+        setReason(baselineReason);
+        setError(null);
+        onClose();
+      },
+    });
+  }
 
   return (
     <Drawer
       open={Boolean(charge)}
       width={760}
       title={copy.drawerTitle}
-      onClose={onClose}
+      onClose={handleClose}
       destroyOnHidden
       styles={{ body: { overflowY: 'auto' } }}
       footer={
         <div className="billing-drawer-footer">
-          <Button onClick={onClose}>{t.common.close}</Button>
+          <Button onClick={handleClose}>{t.common.close}</Button>
         </div>
       }
     >
@@ -253,7 +277,7 @@ export function ContainerChargeDrawer({
                   />
                 </label>
               </div>
-              <Tooltip title={assignDisabledReason ?? ''}>
+              <HintTooltip title={assignDisabledReason ?? ''}>
                 <span className="billing-disabled-wrap">
                   <Button
                     type="primary"
@@ -264,7 +288,7 @@ export function ContainerChargeDrawer({
                     {copy.assign}
                   </Button>
                 </span>
-              </Tooltip>
+              </HintTooltip>
             </div>
           ) : (
             <Alert type="info" showIcon title={copy.billedReadonly} />

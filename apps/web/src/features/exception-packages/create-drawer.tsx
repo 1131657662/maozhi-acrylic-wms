@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Col, Drawer, Form, Modal, Row, Typography } from 'antd';
@@ -57,9 +57,10 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
   const draft = useFormDraft(form, 'exception-package-create', 'new');
   const lock = useSubmitLock();
   const create = useCreateExceptionPackage();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [open, setOpen] = useState(true);
   const [review, setReview] = useState<Values | null>(null);
+  const switching = useRef(false);
   const ownerCode = Form.useWatch('ownerCode', form);
   const productCode = Form.useWatch('productCode', form);
   const batchId = Form.useWatch('batchId', form);
@@ -79,6 +80,52 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
     staleTime: 60_000,
   });
   const batchNo = batchQuery.data?.items.find((batch) => batch.id === review?.batchId)?.batchNo;
+  // P0-3：切换货主/商品只清空从属字段（商品、批次、等级）；已填从属内容时先确认，取消还原原选择与内容。
+  async function confirmSwitch(kind: 'owner' | 'product', next: string | undefined) {
+    if (switching.current) return;
+    switching.current = true;
+    try {
+      const accepted = await modal.confirm({
+        title: kind === 'owner' ? copy.switchOwnerTitle : copy.switchProductTitle,
+        content: kind === 'owner' ? copy.switchOwnerBody : copy.switchProductBody,
+        okText: kind === 'owner' ? copy.switchOwnerOk : copy.switchProductOk,
+        cancelText: copy.switchCancel,
+        autoFocusButton: 'cancel',
+      });
+      if (kind === 'owner') {
+        form.setFieldsValue(
+          accepted
+            ? { ownerCode: next, productCode: undefined, batchId: null, grade: null }
+            : { ownerCode },
+        );
+      } else {
+        form.setFieldsValue(accepted ? { productCode: next, batchId: null, grade: null } : { productCode });
+      }
+      draft.change();
+    } finally {
+      switching.current = false;
+    }
+  }
+  function handleOwnerChange(next: string | undefined) {
+    if (next === ownerCode) return;
+    const values = form.getFieldsValue(['productCode', 'batchId', 'grade']);
+    if (values.productCode || values.batchId || values.grade) {
+      void confirmSwitch('owner', next);
+      return;
+    }
+    form.setFieldsValue({ productCode: undefined, batchId: null, grade: null });
+    draft.change();
+  }
+  function handleProductChange(next: string | undefined) {
+    if (next === productCode) return;
+    const values = form.getFieldsValue(['batchId', 'grade']);
+    if (values.batchId || values.grade) {
+      void confirmSwitch('product', next);
+      return;
+    }
+    form.setFieldsValue({ batchId: null, grade: null });
+    draft.change();
+  }
   async function submit(values: Values) {
     try {
       const created: ExceptionPackageRow = await create.mutateAsync({
@@ -102,8 +149,11 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
   }
   function close() {
     if (lock.busy || create.isPending) return;
-    setOpen(false);
-    void draft.leave(onClose);
+    // P0-5 同型修正：选「继续编辑」时保持抽屉打开；确认放弃后才关闭。
+    void draft.leave(() => {
+      setOpen(false);
+      onClose();
+    });
   }
   function confirmReview() {
     if (!review) return;
@@ -149,7 +199,7 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
             <ProForm.Item name="ownerCode" label={copy.ownerLabel} rules={[{ required: true, message: copy.ownerRequired }]}>
               <MasterSelect
                 catalog="owners"
-                onChange={() => form.setFieldsValue({ productCode: undefined, batchId: null, grade: null })}
+                onChange={handleOwnerChange}
               />
             </ProForm.Item>
           </Col>
@@ -171,7 +221,7 @@ export function CreateExceptionPackageDrawer({ onClose }: { onClose: () => void 
           <MasterSelect
             catalog="products"
             owner={ownerCode ? [ownerCode] : []}
-            onChange={() => form.setFieldsValue({ batchId: null, grade: null })}
+            onChange={handleProductChange}
           />
         </ProForm.Item>
         <Row gutter={spacing[16]}>

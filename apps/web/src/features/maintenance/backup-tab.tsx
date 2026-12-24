@@ -1,5 +1,5 @@
 import { Button, Tabs } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { BackupArtifact } from '@wms/contracts';
 import { RestoreConfirm } from './restore-confirm';
 import { RestoreDetail } from './restore-detail';
@@ -22,6 +22,22 @@ export function BackupTab() {
   const [restoring, setRestoring] = useState<BackupArtifact | null>(null),
     [reportId, setReportId] = useState<string | null>(null),
     [view, setView] = useState<BackupSubview>(DEFAULT_BACKUP_SUBVIEW);
+  const reportTrigger = useRef<HTMLElement | null>(null);
+  const openReport = (id: string) => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      reportTrigger.current = document.activeElement;
+    }
+    setReportId(id);
+  };
+  const closeReport = () => {
+    setReportId(null);
+    // 报告 Drawer 随条件挂载立即卸载，rc-drawer 的 afterClose 回焦不会触发；在此显式回焦「查看报告」。
+    const node = reportTrigger.current;
+    requestAnimationFrame(() => {
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+    void refreshJobs();
+  };
   const {
     data: jobs,
     error: jobsError,
@@ -54,7 +70,7 @@ export function BackupTab() {
               children: jobsError ? (
                 <MaintenanceError error={jobsError} retry={refreshJobs} />
               ) : (
-                <JobsTable jobs={jobs?.items ?? []} loading={loadingJobs} showReport={setReportId} />
+                <JobsTable jobs={jobs?.items ?? []} loading={loadingJobs} showReport={openReport} />
               ),
             },
             {
@@ -84,14 +100,7 @@ export function BackupTab() {
         />
       )}
       {reportId && (
-        <RestoreDetail
-          key={reportId}
-          id={reportId}
-          close={() => {
-            setReportId(null);
-            void refreshJobs();
-          }}
-        />
+        <RestoreDetail key={reportId} id={reportId} close={closeReport} />
       )}
     </div>
   );

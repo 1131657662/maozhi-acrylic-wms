@@ -572,11 +572,12 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
       expect(densityText).toMatch(/计划缺口\s*\d+\s*行\s*·\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
     }
     await page.getByTestId('stock-summary-scope').focus();
-    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
-    await expect(scopePopover).not.toContainText(/按包数和吨数登记\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
-    await expect(scopePopover).not.toContainText(/按件重登记\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
+    // OVR-8（A18）：只读统计口径由 Popover 改为 Tooltip（role=tooltip），文案与顺序断言保留。
+    const scopeTooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)');
+    await expect(scopeTooltip).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopeTooltip).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    await expect(scopeTooltip).not.toContainText(/按包数和吨数登记\s*\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
+    await expect(scopeTooltip).not.toContainText(/按件重登记\s*\d+\s*件\s*\/\s*[0-9.]+\s*吨/);
     await page.getByTestId('stock-summary-scope').blur();
     await page.getByRole('button', { name: '核对', exact: true }).first().click();
     await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
@@ -634,7 +635,12 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await filters.getByRole('button', { name: /^重\s*置$/ }).click();
   await expect(page.getByTestId('stock-selection-bar')).toContainText(`跨搜索已选 ${selectedCount} 行`);
   await page.getByTestId('stock-selection-clear').click();
-  await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+  // O3b/A20：清空已选改为锚定 Popconfirm（不再是 dialog 角色）；确认后才清空。
+  const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+  await expect(clearConfirm).toBeVisible();
+  await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+  await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+  await expect(clearConfirm).toBeHidden();
   await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
 
   // 统一选择：行尾「加入已选」后左侧勾选同步为已选（表格勾选与已选集合是同一状态）。
@@ -680,6 +686,8 @@ test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户
   await expect(page.getByTestId('stock-display-settings')).toBeVisible();
   await page.getByTestId('stock-display-settings').getByText('最近变动', { exact: true }).click();
   await page.getByRole('button', { name: /^应\s*用$/ }).click();
+  // O3b/A7：显示方案 Drawer 应用后关闭并回焦；等抽屉真正关闭再做下一步筛选交互（避免关闭动画/回焦竞态）。
+  await expect(page.getByTestId('stock-display-settings')).toBeHidden();
   await expect.poll(() => new URL(page.url()).searchParams.get('show')).toContain('lastMovement');
   await expect(page.getByRole('columnheader', { name: '最近变动', exact: true })).toBeVisible();
 
@@ -1417,7 +1425,12 @@ test('P19 F-03/F-04：精确含空格与逗号多组；即时刷新、组合输�
   await input.press('Enter');
   await expect(page.getByTestId('stock-selection-bar')).toContainText('跨搜索已选 1 行');
   await page.getByTestId('stock-selection-clear').click();
-  await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+  // O3b/A20：Popconfirm 确认后才清空已选（非 dialog）。
+  const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+  await expect(clearConfirm).toBeVisible();
+  await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+  await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+  await expect(clearConfirm).toBeHidden();
   await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
   // 多结果 Enter 不误加；只刷新查询。
   await filters.getByLabel('匹配方式').click();
@@ -1644,6 +1657,8 @@ test('P19 F-08/F-09/F-06/A8：清单分隔符、并排核对方案字段、显�
     await expect(page.getByTestId('stock-display-save-common')).toHaveCount(0);
     await page.getByTestId('stock-display-settings').getByRole('checkbox', { name: /包装/ }).first().click();
     await page.getByTestId('stock-display-apply-temp').click();
+    // O3b/A7：应用后 Display Drawer 关闭（destroyOnHidden），再断言列表与列变化。
+    await expect(page.getByTestId('stock-display-settings')).toBeHidden();
     await expect(page.getByTestId('stock-list')).toBeVisible();
     await expect(page.getByRole('columnheader', { name: '包装', exact: true })).toBeVisible();
     await page.reload();
@@ -1786,7 +1801,12 @@ test('P19 T32 L-03/F-DR-08：首次勾选/加入已选/清空/取消勾选前后
     expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
     // 2) 清空已选（固定栏消失但占位仍在）。
     await page.getByTestId('stock-selection-clear').click();
-    await page.getByRole('dialog').getByRole('button', { name: '清空已选' }).click();
+    // O3b/A20：清空已选改为锚定 Popconfirm（非 dialog），确认后固定栏消失、占位仍保留。
+    const clearConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '清空已选？' });
+    await expect(clearConfirm).toBeVisible();
+    await expect(page.getByRole('dialog').filter({ hasText: '清空已选？' })).toHaveCount(0);
+    await clearConfirm.getByRole('button', { name: '清空已选', exact: true }).click();
+    await expect(clearConfirm).toBeHidden();
     await expect(page.getByTestId('stock-selection-bar')).toHaveCount(0);
     expect(Math.abs((await yOf()) - baseline)).toBeLessThanOrEqual(1);
     expect(Math.abs((await shellHeight()) - baselineShell)).toBeLessThanOrEqual(1);
@@ -1980,9 +2000,10 @@ test('P20 V03：商品单选移入高级筛选，综合搜索占主宽，1440/12
     await expect(density).not.toContainText(/\d+\s*包\s*\/\s*[0-9.]+\s*吨/);
     const scopeButton = page.getByTestId('stock-summary-scope');
     await scopeButton.focus();
-    const scopePopover = page.locator('.ant-popover:not(.ant-popover-hidden)');
-    await expect(scopePopover).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
-    await expect(scopePopover).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
+    // OVR-8（A18）：只读统计口径 Tooltip（focus 可达）保留吨/包与吨/件顺序断言。
+    const scopeTooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)');
+    await expect(scopeTooltip).toContainText(/按包数和吨数登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*包/);
+    await expect(scopeTooltip).toContainText(/按件重登记\s*[0-9.]+\s*吨\s*\/\s*\d+\s*件/);
     await scopeButton.blur();
     await page.getByTestId('stock-advanced-open').click();
     const advanced = page.getByTestId('stock-advanced-filters');

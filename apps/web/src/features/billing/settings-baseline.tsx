@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
-  Alert,
-  App,
-  Button,
-  Checkbox,
-  DatePicker,
-  Drawer,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Table,
-  Tag,
-  Tooltip,
-} from 'antd';
+  Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
+import { HintTooltip } from '../../components/HintTooltip';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
 import { useBillingDirtyClose } from './use-billing-dirty-close';
 import {
@@ -770,9 +757,9 @@ export function SettingsBaseline({
             </GuardedButton>
           ) : null}
           {readOnlyReason ? (
-            <Tooltip title={readOnlyReason}>
+            <HintTooltip title={readOnlyReason}>
               <span className="billing-hint">{readOnlyReason}</span>
-            </Tooltip>
+            </HintTooltip>
           ) : null}
         </div>
       </div>

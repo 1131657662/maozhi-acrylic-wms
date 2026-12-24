@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Space, Table, Tooltip, Typography } from 'antd';
+import { Space, Table, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import {
   knownStatus,
@@ -15,6 +15,7 @@ import {
   type TripStatus,
 } from '@wms/contracts';
 import { EmptyState, SectionTitle, StatusTag, type StatusTagType } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { spacing } from '../../theme/design-tokens';
 import { PERIOD_UI, periodCopy as t } from './copy';
 
@@ -269,9 +270,9 @@ function dateCell(row: { businessDate?: string | null; effectiveBusinessDate: st
   if (row.businessDate == null) return t.pendingColumns.noDate;
   if (row.businessDate === row.effectiveBusinessDate) return row.effectiveBusinessDate;
   return (
-    <Tooltip title={t.pendingColumns.originalDate(row.businessDate)}>
+    <HintTooltip title={t.pendingColumns.originalDate(row.businessDate)}>
       <span>{row.effectiveBusinessDate}</span>
-    </Tooltip>
+    </HintTooltip>
   );
 }
 

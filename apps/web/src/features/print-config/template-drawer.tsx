@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { App, AutoComplete, Button, Drawer, Input, Select, Skeleton, Space, Switch, Tag, Typography } from 'antd';
+import { App, AutoComplete, Button, Drawer, Input, Popconfirm, Select, Skeleton, Space, Switch, Tag, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   printReportIdSchema,
@@ -227,9 +227,22 @@ export function TemplateDrawer({ open, mode, template, owners, onClose, onSaved 
             <Button loading={checking} onClick={() => void runCheck()}>
               {checking ? copy.checking : copy.check}
             </Button>
-            <Button type="primary" loading={saving} onClick={() => void save()}>
-              {enabled ? copy.saveAndEnable : copy.save}
-            </Button>
+            {enabled && !published ? (
+              <Popconfirm
+                title={copy.publishConfirm}
+                okText={copy.publish}
+                cancelText={copy.cancel}
+                onConfirm={() => void save()}
+              >
+                <Button type="primary" loading={saving}>
+                  {copy.saveAndEnable}
+                </Button>
+              </Popconfirm>
+            ) : (
+              <Button type="primary" loading={saving} onClick={() => void save()}>
+                {enabled ? copy.saveAndEnable : copy.save}
+              </Button>
+            )}
           </Space>
         )
       }

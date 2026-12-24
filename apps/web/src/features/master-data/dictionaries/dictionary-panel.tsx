@@ -1,9 +1,8 @@
-import { useState, type ReactNode } from 'react';
-import { Alert, Button, Dropdown, Grid, Input, Result, Select, Space, Table, Tag, Typography, theme } from 'antd';
+import { useRef, useState, type ReactNode } from 'react';
+import { Alert, Button, Dropdown, Grid, Input, Popconfirm, Result, Select, Space, Table, Tag, Typography, theme } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { masterOptionTypeLabels, masterOptionTypes, type MasterOption, type MasterOptionType } from '@wms/contracts';
 import { ApiError } from '../../../api/client';
-import { useLockedConfirm } from '../../../components/form-protection/use-locked-confirm';
 import { OverflowText } from '../../../components/OverflowText';
 import { RequestError } from '../../../components/RequestError';
 import { Card as UiCard, SectionTitle, Toolbar } from '../../../components/ui';
@@ -33,10 +32,12 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [editing, setEditing] = useState<MasterOption | null | undefined>(undefined);
   const [mapping, setMapping] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<MasterOption | null>(null);
+  const moreTrigger = useRef<HTMLElement | null>(null);
   const query = useMasterOptionList({ type, keyword, status });
   const allQuery = useMasterOptionList({ status: 'all' });
   const update = useUpdateMasterOption();
-  const confirm = useLockedConfirm();
   const options = query.data?.items ?? [];
   const notReady = query.error instanceof ApiError && query.error.code === 'SCHEMA_NOT_MIGRATED';
   const forbidden = query.error instanceof ApiError && query.error.status === 403;
@@ -73,17 +74,22 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
     setKeyword('');
     setStatus('all');
   }
-  function toggle(row: MasterOption) {
-    confirm.confirm({
-      title: row.active ? t.confirmDisable(row.name) : t.confirmEnable(row.name),
-      content: row.active ? t.confirmDisableHint : t.confirmEnableHint,
-      okText: t.confirm,
-      cancelText: t.cancel,
-      autoFocusButton: 'cancel',
-      onOk: async () => {
-        await update.mutateAsync({ id: row.id, active: !row.active });
-      },
+  function returnToggleFocus() {
+    requestAnimationFrame(() => {
+      const node = moreTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
     });
+  }
+  function closeToggle() {
+    setPendingToggle(null);
+    returnToggleFocus();
+  }
+  function confirmToggle() {
+    if (!pendingToggle || update.isPending) return;
+    const target = pendingToggle;
+    setPendingToggle(null);
+    update.mutate({ id: target.id, active: !target.active });
+    returnToggleFocus();
   }
   // PG-1：固定表布局 + 明确列宽，长名称/长备注仅在单元格内省略（OverflowText 悬停/聚焦查看全文），
   // 不再撑宽表格；排序/使用次数按表头文字留足宽度并 nowrap，操作列固定在右侧保证 1440/1280 可达。
@@ -120,39 +126,73 @@ export function DictionaryPanel({ active = true }: { active?: boolean }) {
             width: 128,
             fixed: 'right' as const,
             onHeaderCell: nowrapHeader,
-            render: (_: unknown, row: MasterOption) => (
-              <Space size={4}>
-                <Button
-                  type="link"
-                  size="small"
-                  aria-label={rowActionLabel(t.edit, row.name)}
-                  onClick={() => setEditing(row)}
-                >
-                  {t.edit}
-                </Button>
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'toggle',
-                        label: (
-                          <span>
-                            {row.active ? t.inactive : t.active}
-                            <span style={visuallyHidden}>{` ${row.name}`}</span>
-                          </span>
-                        ),
-                        onClick: () => toggle(row),
-                      },
-                    ],
-                  }}
-                >
-                  <Button type="link" size="small" aria-label={rowActionLabel(t.more, row.name)}>
-                    {t.more}
+            render: (_: unknown, row: MasterOption) => {
+              const pendingForRow = pendingToggle?.id === row.id ? pendingToggle : null;
+              return (
+                <Space size={4}>
+                  <Button
+                    type="link"
+                    size="small"
+                    aria-label={rowActionLabel(t.edit, row.name)}
+                    onClick={() => setEditing(row)}
+                  >
+                    {t.edit}
                   </Button>
-                </Dropdown>
-              </Space>
-            ),
+                  <Popconfirm
+                    open={Boolean(pendingForRow)}
+                    title={pendingForRow?.active ? t.confirmDisable(row.name) : t.confirmEnable(row.name)}
+                    description={pendingForRow?.active ? t.confirmDisableHint : t.confirmEnableHint}
+                    okText={pendingForRow?.active ? t.inactive : t.active}
+                    cancelText={t.cancel}
+                    disabled={!pendingForRow}
+                    onConfirm={confirmToggle}
+                    onCancel={closeToggle}
+                    onOpenChange={(next) => {
+                      if (!next && pendingForRow) closeToggle();
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex' }}>
+                      <Dropdown
+                        trigger={['click']}
+                        open={menuFor === row.id}
+                        onOpenChange={(next) => setMenuFor(next ? row.id : null)}
+                        menu={{
+                          items: [
+                            {
+                              key: 'toggle',
+                              label: (
+                                <span>
+                                  {row.active ? t.inactive : t.active}
+                                  <span style={visuallyHidden}>{` ${row.name}`}</span>
+                                </span>
+                              ),
+                              onClick: () => {
+                                setMenuFor(null);
+                                setPendingToggle(row);
+                              },
+                            },
+                          ],
+                        }}
+                      >
+                        <Button
+                          type="link"
+                          size="small"
+                          aria-haspopup="menu"
+                          aria-expanded={menuFor === row.id}
+                          aria-label={rowActionLabel(t.more, row.name)}
+                          loading={update.isPending && update.variables?.id === row.id}
+                          onClick={(event) => {
+                            moreTrigger.current = event.currentTarget;
+                          }}
+                        >
+                          {t.more}
+                        </Button>
+                      </Dropdown>
+                    </span>
+                  </Popconfirm>
+                </Space>
+              );
+            },
           },
         ]
       : []),

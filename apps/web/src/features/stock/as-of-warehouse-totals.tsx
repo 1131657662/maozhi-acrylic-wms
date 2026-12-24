@@ -1,7 +1,8 @@
-import { Segmented, Table, theme, Tooltip, Typography } from 'antd';
+import { Segmented, Table, theme, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import { tonnes, type StockAsOf, type StockAsOfSummaryRow } from '@wms/contracts';
 import { Card, EmptyState, SectionTitle } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { spacing } from '../../theme/design-tokens';
 import { asOfCopy } from './as-of-copy';
 import type { AsOfSummaryBy } from './as-of-keys';
@@ -184,7 +185,11 @@ function RowAction({
   onClick: () => void;
 }) {
   return (
-    <Tooltip title={disabled ? (hint ?? asOfCopy.summaryActionUnavailable) : undefined}>
+    <HintTooltip
+      title={disabled ? (hint ?? asOfCopy.summaryActionUnavailable) : undefined}
+      focusable={disabled}
+      wrapperLabel={label}
+    >
       <Typography.Link
         aria-disabled={disabled}
         onClick={() => {
@@ -194,6 +199,6 @@ function RowAction({
       >
         {label}
       </Typography.Link>
-    </Tooltip>
+    </HintTooltip>
   );
 }

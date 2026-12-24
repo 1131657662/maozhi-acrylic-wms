@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from '@umijs/max';
 import { CalendarOutlined } from '@ant-design/icons';
-import { Alert, Button, Skeleton, Tabs, Tag, Tooltip } from 'antd';
+import { Alert, Button, Skeleton, Tabs, Tag } from 'antd';
 import { shanghaiToday } from '@wms/contracts';
 import { Card, PageShell } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { friendlyError } from '../../api/errors';
 import { fontSize, spacing } from '../../theme/design-tokens';
@@ -260,17 +261,17 @@ export function StockAsOfPage() {
         ) : (
           <>
             <div data-testid="as-of-cutoff-line" style={styles.cutoff}>
-              <Tooltip title={asOfCopy.cutoverTooltip}>
+              <HintTooltip title={asOfCopy.cutoverTooltip}>
                 <span>{asOfCopy.cutover(data.date)}</span>
-              </Tooltip>
+              </HintTooltip>
               {data.basis === 'close_snapshot' ? (
                 <Tag color="processing" data-testid="as-of-basis">
                   {asOfCopy.closeVersion(data.closeVersion ?? 0)}
                 </Tag>
               ) : (
-                <Tooltip title={asOfCopy.basis.recalcNote}>
+                <HintTooltip title={asOfCopy.basis.recalcNote} focusable wrapperLabel={asOfCopy.basis.recalc}>
                   <Tag data-testid="as-of-basis">{asOfCopy.basis.recalc}</Tag>
-                </Tooltip>
+                </HintTooltip>
               )}
               {parsed.droppedScope && (
                 <Tag color="warning" data-testid="as-of-scope-chip">

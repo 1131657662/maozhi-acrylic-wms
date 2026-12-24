@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Popover, Select, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Input, Popover, Select, Tag, Typography } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { CloseOutlined } from '@ant-design/icons';
 import { Link } from '@umijs/max';
 import {
@@ -17,6 +18,7 @@ import { PRINT_PANEL_WIDTH } from '../print/constants';
 import { usePrintJob, usePrintJobs } from '../print/keys';
 import { usePrintLauncher } from '../print/use-launch';
 import { PrintJobProgressModal } from '../print/job-progress';
+import { PrintTrigger } from '../print/print-trigger';
 import { printSubmitErrorText } from '../print/errors';
 import { submitPrintReprint } from '../print/api';
 import '../print/print.css';
@@ -193,43 +195,32 @@ export function BillingPrintTrigger({
   }
 
   const trigger = (
-    <Tooltip title={disabledReason ?? ''} trigger={['hover', 'focus']}>
-      <span className="billing-disabled-wrap">
-        <Button
-          ref={triggerRef}
-          type={type}
-          size={size}
-          aria-label={label ?? copy.action}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-disabled={disabled}
-          className={disabled ? 'wms-print-trigger-disabled' : undefined}
-          data-testid={testId}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (disabled) return;
-            if (open && openSource.current === 'click') {
-              closePanel();
-              return;
-            }
-            openSource.current = 'click';
-            if (!open) openPanel();
-          }}
-          onMouseEnter={() => {
-            if (disabled || open) return;
-            openSource.current = 'hover';
-            openPanel();
-          }}
-          onFocus={() => {
-            if (disabled || open || skipFocusOpen.current) return;
-            openSource.current = 'focus';
-            openPanel();
-          }}
-        >
-          {label ?? copy.action}
-        </Button>
-      </span>
-    </Tooltip>
+    <span className="billing-disabled-wrap">
+      <PrintTrigger
+        buttonRef={triggerRef}
+        label={label ?? copy.action}
+        ariaLabel={label ?? copy.action}
+        testId={testId}
+        type={type}
+        size={size}
+        disabled={disabled}
+        disabledReason={disabledReason}
+        open={open}
+        onClick={() => {
+          if (open && openSource.current === 'click') {
+            closePanel();
+            return;
+          }
+          openSource.current = 'click';
+          if (!open) openPanel();
+        }}
+      />
+      {disabled && noTemplate && admin ? (
+        <Link to="/print-config?tab=templates" style={{ marginInlineStart: 'var(--wms-space-8)' }}>
+          {copy.openConfig}
+        </Link>
+      ) : null}
+    </span>
   );
 
   return (
@@ -257,7 +248,7 @@ export function BillingPrintTrigger({
                     </span>
                   </div>
                 </div>
-                <Tooltip title={copy.close}>
+                <HintTooltip title={copy.close}>
                   <Button
                     type="text"
                     size="small"
@@ -265,7 +256,7 @@ export function BillingPrintTrigger({
                     aria-label={copy.close}
                     onClick={() => setOpen(false)}
                   />
-                </Tooltip>
+                </HintTooltip>
               </div>
               {error ? <Alert type="error" showIcon title={error} className="wms-print-panel-error" /> : null}
               {historyJob ? (

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Modal, type FormInstance } from 'antd';
+import { App, type FormInstance } from 'antd';
 import { billingCopy as t } from './copy';
 
 /**
@@ -7,6 +7,7 @@ import { billingCopy as t } from './copy';
  * 仅当表单无变更（或额外 dirty 标记为空）才直接 close/reset；有变更必须先确认放弃。
  */
 export function useBillingDirtyClose(form: FormInstance, onClose: () => void, extraDirty = false): () => void {
+  const { modal } = App.useApp();
   return useCallback(() => {
     const discard = () => {
       form.resetFields();
@@ -16,12 +17,12 @@ export function useBillingDirtyClose(form: FormInstance, onClose: () => void, ex
       discard();
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: t.fees.drawer.unsavedTitle,
       content: t.fees.drawer.unsavedBody,
       okText: t.fees.drawer.unsavedDiscard,
       cancelText: t.fees.drawer.unsavedKeep,
       onOk: discard,
     });
-  }, [extraDirty, form, onClose]);
+  }, [extraDirty, form, modal, onClose]);
 }

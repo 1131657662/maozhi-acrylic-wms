@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Alert, App, Button, DatePicker, Form, Input, Table, Tabs, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, DatePicker, Form, Input, Table, Tabs, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined, AccountBookOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from '@umijs/max';
@@ -44,9 +45,9 @@ interface FilterFields {
 function moneyOrPending(event: FeeEvent) {
   if (event.pricingState === 'pending_price' || event.receivable === null) {
     return (
-      <Tooltip title={t.fees.pendingPriceHint}>
+      <HintTooltip title={t.fees.pendingPriceHint}>
         <Tag color="warning">{t.fees.pendingPrice}</Tag>
-      </Tooltip>
+      </HintTooltip>
     );
   }
   return <span className="billing-text-right">{formatAmount(event.receivable)}</span>;
@@ -245,13 +246,13 @@ export function FeesPage() {
                   {t.fees.priceAction}
                 </Button>
               ) : (
-                <Tooltip title={t.fees.operatorPriceReason}>
+                <HintTooltip title={t.fees.operatorPriceReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled aria-disabled="true">
                       {t.fees.priceAction}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               )
             ) : null}
             {transferable ? (
@@ -260,13 +261,13 @@ export function FeesPage() {
                   {t.fees.transferAction}
                 </Button>
               ) : (
-                <Tooltip title={t.fees.operatorTransferReason}>
+                <HintTooltip title={t.fees.operatorTransferReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled aria-disabled="true">
                       {t.fees.transferAction}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               )
             ) : null}
           </div>

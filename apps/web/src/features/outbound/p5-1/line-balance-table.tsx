@@ -1,5 +1,6 @@
-import { Button, Flex, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Button, Flex, Space, Table, Tag, Typography } from 'antd';
 import type { Trip } from '@wms/contracts';
+import { HintTooltip } from '../../../components/HintTooltip';
 import { OverflowText } from '../../../components/OverflowText';
 import { lineMeasureMeta } from '../../document-lines/measure-format';
 import type { OutboundDocument } from '../object-header';
@@ -108,11 +109,11 @@ export function LineBalanceTable({ order, trip, loads, pendingByProduct, editabl
             return (
               <Flex gap="small" wrap>
                 {canEnd && (
-                  <Tooltip title={loaded ? text.endLoadedBlocked : undefined}>
+                  <HintTooltip title={loaded ? text.endLoadedBlocked : undefined} wrapperLabel={text.endLine}>
                     <Button size="small" disabled={loaded} onClick={() => onEnd(line)}>
                       {text.endLine}
                     </Button>
-                  </Tooltip>
+                  </HintTooltip>
                 )}
                 {editable && trip && pending > 0 && !line.pendingClosed && (
                   <Button size="small" onClick={() => onAssign(line)}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Space, Tag, Typography } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { listTime } from '@wms/contracts';
 import { printCopy } from '../print/copy';
 import { usePrintSettings } from '../print/keys';
@@ -65,7 +66,7 @@ export function ConnectionBar() {
       {checks.length > 0 && (
         <Space wrap size={4} className="wms-print-connection-checks">
           {checks.map((check) => (
-            <Tooltip key={check.category} title={check.message} trigger={['hover', 'focus']}>
+            <HintTooltip key={check.category} title={check.message} trigger={['hover', 'focus']}>
               <Tag
                 tabIndex={0}
                 color={check.status === 'ok' ? 'success' : 'error'}
@@ -74,7 +75,7 @@ export function ConnectionBar() {
                 {printCopy.connection.categories[check.category]}：
                 {check.status === 'ok' ? printCopy.connection.ok : printCopy.connection.failed}
               </Tag>
-            </Tooltip>
+            </HintTooltip>
           ))}
         </Space>
       )}

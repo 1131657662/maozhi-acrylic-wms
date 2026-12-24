@@ -1,6 +1,7 @@
 import { Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { tonnes, type WebInboundRow, type WebInboundSummary } from '@wms/contracts';
+import { HintTooltip } from '../../components/HintTooltip';
 import { inboundListCopy as text } from './list-copy';
 
 /** P8 H3：页头一句任务说明；技术口径收进 ⓘ，不再常驻 Alert。 */
@@ -44,11 +45,11 @@ export function InboundResultSummary({
   if (loading) return <span className="business-list-summary" data-testid="inbound-summary">全量 —</span>;
   if (!summary)
     return (
-      <Tooltip title={reason ?? text.summaryUnavailable}>
+      <HintTooltip title={reason ?? text.summaryUnavailable}>
         <span className="business-list-summary" data-testid="inbound-summary" tabIndex={0}>
           全量 —
         </span>
-      </Tooltip>
+      </HintTooltip>
     );
   return (
     <span className="business-list-summary" data-testid="inbound-summary">

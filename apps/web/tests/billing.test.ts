@@ -269,7 +269,9 @@ test('公开试算行契约：billingLineSchema 强校验 lineKind，顶层/sele
 
 test('BILL-RV 所有 billing 可编辑抽屉统一 dirty guard：Esc/取消/遮罩共用 handleClose，确认放弃才 reset/close', () => {
   const hook = read('../src/features/billing/use-billing-dirty-close.ts');
-  assert.ok(hook.includes('Modal.confirm'));
+  assert.ok(hook.includes('App.useApp()'));
+  assert.ok(hook.includes('modal.confirm'));
+  assert.equal(hook.includes('Modal.confirm'), false);
   assert.ok(hook.includes('if (!form.isFieldsTouched() && !extraDirty)'));
   assert.ok(hook.includes('form.resetFields();'));
   for (const file of ['fee-form-drawer.tsx', 'settings-baseline.tsx', 'settings-prices.tsx', 'settings-surcharges.tsx', 'settings-warehouse.tsx']) {

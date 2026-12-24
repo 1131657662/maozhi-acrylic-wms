@@ -60,6 +60,12 @@ export const accountCopy = {
     '重置密码会撤销该账号的全部登录并解绑小程序；停用会结束全部登录但保留小程序绑定。PDA 本机未上传记录保留，重新登录同一账号后继续上传。',
   self: '当前登录',
   dash: '—',
+  unsaved: {
+    title: '有未保存的修改',
+    hint: '关闭后已填写的内容不会保存。',
+    discard: '放弃修改',
+    keep: '继续编辑',
+  },
   neverLoggedIn: '从未登录',
   confirmDisable: (username: string) => `停用 ${username}？停用后该账号立即退出登录，且不能再登录。`,
   confirmDisableOk: '确认停用',

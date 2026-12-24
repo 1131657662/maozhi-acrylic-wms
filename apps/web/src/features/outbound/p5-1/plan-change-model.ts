@@ -36,6 +36,26 @@ export function emptyAddedLine(): AddedLineState {
   return { key: crypto.randomUUID(), productCode: null, packages: null, weightTonnes: null, contractNo: '', memo: '' };
 }
 
+/** OVR-5：计划变更抽屉是否有未保存编辑（行方式/数量、新增行、原因任一变化）。 */
+export function planChangeDirty(
+  order: OutboundDocument,
+  rows: Record<string, PlanRowState>,
+  added: AddedLineState[],
+  reason: string,
+): boolean {
+  if (reason.trim() || added.length) return true;
+  const initial = initialRows(order);
+  const lineIds = new Set([...Object.keys(initial), ...Object.keys(rows)]);
+  for (const lineId of lineIds) {
+    const before = initial[lineId];
+    const after = rows[lineId];
+    if (!before || !after) return true;
+    if (before.mode !== after.mode || before.packages !== after.packages || before.weightTonnes !== after.weightTonnes)
+      return true;
+  }
+  return false;
+}
+
 function grams(weightTonnes: number | null): number | null {
   if (weightTonnes == null) return null;
   try {

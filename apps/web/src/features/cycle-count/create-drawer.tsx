@@ -144,8 +144,11 @@ export function CreateCycleCountDrawer({
   }
   function close() {
     if (lock.busy || create.isPending) return;
-    setOpen(false);
-    void draft.leave(onClose);
+    // P0-5：先确认再关闭；选「继续编辑」时抽屉保持打开且草稿不丢，确认放弃后才卸载。
+    void draft.leave(() => {
+      setOpen(false);
+      onClose();
+    });
   }
   function confirmReview() {
     if (!review) return;

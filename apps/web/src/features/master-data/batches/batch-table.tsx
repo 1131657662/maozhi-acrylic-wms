@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ProTable, type ProColumns } from '@ant-design/pro-components';
-import { Button, DatePicker, Input, Popconfirm, Select, Space, Tag, Tooltip, Typography, theme } from 'antd';
+import { Button, DatePicker, Input, Popconfirm, Select, Space, Tag, Typography, theme } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import type { BatchItem, BatchListQuery } from '@wms/contracts';
+import { HintTooltip } from '../../../components/HintTooltip';
 import { RequestError } from '../../../components/RequestError';
 import { OwnerSelect } from '../../../components/owner-filter/owner-select';
 import { useSubmitLock } from '../../../components/form-protection/use-submit-lock';
@@ -115,11 +116,11 @@ export function BatchTable({
   });
   const totalText = listTotalText(data?.total, { loading: isLoading, error: Boolean(error) });
   const gradeCell = (
-    <Tooltip title={batchCopy.gradeHint}>
+    <HintTooltip title={batchCopy.gradeHint}>
       <span tabIndex={0} aria-label={batchCopy.gradeHint}>
         {batchCopy.gradePlaceholder}
       </span>
-    </Tooltip>
+    </HintTooltip>
   );
   const productionCell = (row: BatchItem) =>
     [row.productionDate, row.originPlace].filter(Boolean).join(' · ') || '—';
@@ -355,24 +356,14 @@ export function BatchTable({
             title: <SectionTitle title={batchCopy.batchView} />,
             actions: admin
               ? [
-                  <Tooltip key="import" title={batchCopy.contextScopeHint}>
+                  <HintTooltip key="import" title={batchCopy.contextScopeHint}>
                     <Button onClick={() => setImporting(true)}>{importCopy.entry.batches}</Button>
-                  </Tooltip>,
-                  <Tooltip key="new" title={productVerified ? undefined : batchCopy.newButtonBlocked}>
-                    <span
-                      tabIndex={productVerified ? -1 : 0}
-                      aria-label={productVerified ? undefined : batchCopy.newButtonBlocked}
-                      style={{ display: 'inline-block' }}
-                    >
-                      <Button
-                        type="primary"
-                        disabled={!productVerified}
-                        onClick={() => setCreating(true)}
-                      >
-                        {batchCopy.newBatch}
-                      </Button>
-                    </span>
-                  </Tooltip>,
+                  </HintTooltip>,
+                  <HintTooltip key="new" title={productVerified ? undefined : batchCopy.newButtonBlocked}>
+                    <Button type="primary" disabled={!productVerified} onClick={() => setCreating(true)}>
+                      {batchCopy.newBatch}
+                    </Button>
+                  </HintTooltip>,
                 ]
               : [],
           }}

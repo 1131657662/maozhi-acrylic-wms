@@ -21,9 +21,9 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
     await page.getByLabel('盘点仓库', { exact: true }).fill(cell.warehouseCode);
     await masterOption(page, cell.name, cell.warehouseCode).click();
     await screenshotWidths(page, 'b3a-new');
-    // P17：表单只打开「确认盘点范围」抽屉，抽屉内「开始盘点」才是唯一提交入口。
+    // P17：表单只打开「确认盘点范围」对话框（OVR-8 A1），对话框内「开始盘点」才是唯一提交入口。
     await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
-    const startConfirm = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
+    const startConfirm = page.getByRole('dialog').filter({ hasText: '确认盘点范围' });
     await expect(startConfirm).toBeVisible();
     await expect(startConfirm).toContainText(cell.name);
     await expect(startConfirm).toContainText('按包数和吨数盘点');
@@ -35,7 +35,7 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
     await screenshotWidths(page, 'p17-start-confirm');
     // 取消：不提交，保留表单与已选仓库。
     await startConfirm.getByRole('button', { name: /^取\s*消$/ }).click();
-    await expect(page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' })).toHaveCount(0);
+    await expect(startConfirm).toHaveCount(0);
     await expect(page).toHaveURL('/stocktakes/new');
     await expect(page.getByTestId('stocktake-create-check')).toContainText(cell.name);
     await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
@@ -46,7 +46,7 @@ test('B3a Web 新建/实盘/未入账确认/故障恢复/重复回写/SQL', asyn
     });
     const creation = page.waitForResponse((r) => r.url().endsWith('/stocktakes') && r.request().method() === 'POST');
     const confirmStart = page
-      .locator('.ant-drawer')
+      .getByRole('dialog')
       .filter({ hasText: '确认盘点范围' })
       .getByRole('button', { name: '开始盘点', exact: true });
     await confirmStart.click();
@@ -509,7 +509,7 @@ test('P19 盘点列表 1280：作废摘要换行可读、不挤压溢出，页�
   }
 });
 
-test('P20 F-06 作废盘点确认抽屉：Esc/关闭后焦点回到作废盘点触发按钮', async ({ page }) => {
+test('P20 F-06 作废盘点确认对话框：Esc/关闭后焦点回到作废盘点触发按钮', async ({ page }) => {
   test.setTimeout(90000);
   const db = e2eDatabase();
   try {
@@ -520,17 +520,18 @@ test('P20 F-06 作废盘点确认抽屉：Esc/关闭后焦点回到作废盘点�
     await expect(trigger).toBeVisible();
     await trigger.focus();
     await page.keyboard.press('Enter');
-    const drawer = () => page.locator('.ant-drawer').filter({ hasText: '作废盘点并释放暂停' });
-    await expect(drawer()).toBeVisible();
-    // Esc 关闭：抽屉卸载后焦点回触发按钮。
+    const dialog = () => page.getByRole('dialog').filter({ hasText: '作废盘点并释放暂停' });
+    await expect(dialog()).toBeVisible();
+    await expect(page.locator('.ant-drawer:visible')).toHaveCount(0);
+    // Esc 关闭：对话框卸载后焦点回触发按钮。
     await page.keyboard.press('Escape');
-    await expect(drawer()).toHaveCount(0);
+    await expect(dialog()).toHaveCount(0);
     await expect(trigger).toBeFocused();
     // 关闭按钮同样回焦；不改变作废二次确认/权限/业务。
     await trigger.click();
-    await expect(drawer()).toBeVisible();
-    await drawer().locator('.ant-drawer-close').click();
-    await expect(drawer()).toHaveCount(0);
+    await expect(dialog()).toBeVisible();
+    await dialog().locator('.ant-modal-close').click();
+    await expect(dialog()).toHaveCount(0);
     await expect(trigger).toBeFocused();
     const cleaned = await post(page, `/stocktakes/${take.id}/void`, {
       expectedRevision: take.revision,

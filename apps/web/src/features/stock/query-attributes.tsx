@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -8,14 +8,12 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Popover,
   Radio,
   Select,
   Space,
   Tag,
   theme,
-  Tooltip,
 } from 'antd';
 import type { FormInstance } from 'antd';
 import {
@@ -47,6 +45,9 @@ import { useWarehouseOptions } from './stock-master-fields';
 import { stockPageCopy } from './stock-copy';
 import { useIsAdmin } from '../auth/role-gate';
 import { saveStockDisplayPlan, stockDisplayPlanQuery } from './keys';
+import { HintTooltip } from '../../components/HintTooltip';
+import { formCopy } from '../../components/form-protection/copy';
+import { stockDisplayDirty } from './display-settings-dirty';
 
 const copy = stockPageCopy;
 
@@ -530,11 +531,11 @@ export function StockQueryFilter({
             maxTagPlaceholder={(omitted) => {
               const names = omittedTagNames(omitted);
               return (
-                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                <HintTooltip title={names.join('、') || undefined}>
                   <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
                     {`+${omitted.length}`}
                   </span>
-                </Tooltip>
+                </HintTooltip>
               );
             }}
             loading={ownerQuery.isFetching}
@@ -553,11 +554,11 @@ export function StockQueryFilter({
             maxTagPlaceholder={(omitted) => {
               const names = omittedTagNames(omitted);
               return (
-                <Tooltip title={names.join('、') || undefined} trigger={['hover', 'focus']}>
+                <HintTooltip title={names.join('、') || undefined}>
                   <span aria-label={names.length ? `另有 ${omitted.length} 项：${names.join('、')}` : undefined}>
                     {`+${omitted.length}`}
                   </span>
-                </Tooltip>
+                </HintTooltip>
               );
             }}
             loading={warehouseQuery.isFetching}
@@ -1009,6 +1010,7 @@ export function StockDisplaySettings({
   onApply,
   onSave,
   onReset,
+  returnFocusRef,
 }: {
   open: boolean;
   value: StockDisplayPrefs;
@@ -1018,14 +1020,19 @@ export function StockDisplaySettings({
   onApply: (next: StockDisplayPrefs, plan: StockDisplayPlanConfig) => void;
   onSave: (next: StockDisplayPrefs) => void;
   onReset: () => void;
+  /** A7：Drawer 关闭动画结束后的回焦目标（工作台的「显示列与分行设置」入口）。 */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const { token } = theme.useToken();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const admin = useIsAdmin();
   const client = useQueryClient();
   const { owners } = useOwnerDirectory();
   const [scopeOwner, setScopeOwner] = useState<string | undefined>();
   const [forceOverride, setForceOverride] = useState(false);
+  const closing = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
   const planQuery = useQuery({
     ...stockDisplayPlanQuery(scopeOwner),
     enabled: open,
@@ -1057,6 +1064,28 @@ export function StockDisplaySettings({
   }, [plan, scopeOwner, effective]);
   const [draft, setDraft] = useState<StockDisplayPrefs>(value);
   const [planDraft, setPlanDraft] = useState<StockDisplayPlanConfig>(serverConfig);
+  const dirty = stockDisplayDirty(draft, value, planDraft, serverConfig);
+  // OVR-5 L/配置：显示偏好或服务端方案草稿有未保存修改时，关闭前确认；取消留在抽屉且输入保留。
+  async function requestClose() {
+    if (!dirty) {
+      closeAndReturnFocus();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      const discard = await modal.confirm({
+        title: formCopy.unsaved,
+        content: copy.display.leaveHint,
+        okText: formCopy.abandon,
+        cancelText: formCopy.keep,
+        autoFocusButton: 'cancel',
+      });
+      if (discard) closeAndReturnFocus();
+    } finally {
+      closing.current = false;
+    }
+  }
   const signature = `${value.view}|${value.split}|${value.show.join(',')}`;
   const planSignature = `${scopeOwner ?? ''}|${plan?.revision ?? ''}|${JSON.stringify(serverConfig)}`;
   useEffect(() => {
@@ -1070,6 +1099,17 @@ export function StockDisplaySettings({
   useEffect(() => {
     setForceOverride(false);
   }, [open, scopeOwner, plan?.revision]);
+  // A7：Drawer 关闭动画结束后把焦点还给打开它的入口按钮（取消/放弃/应用统一；组件被卸载则跳过）。
+  function returnFocusAfterClose() {
+    if (openRef.current) return;
+    const opener = returnFocusRef?.current;
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+  }
+  /** destroyOnHidden 的 Drawer 在关闭提交后立即移除 DOM，做一次下一帧回焦（不依赖 rc-drawer 动画回调）。 */
+  function closeAndReturnFocus() {
+    onClose();
+    window.requestAnimationFrame(() => window.requestAnimationFrame(returnFocusAfterClose));
+  }
   const catalog = plan?.fieldCatalog ?? [];
   const ownerOverview = useOwnerCapabilityOverview(scopeOwner ?? '', Boolean(scopeOwner) && admin && open);
   const saveOwner = useSaveOwnerCapability(scopeOwner ?? '');
@@ -1163,11 +1203,15 @@ export function StockDisplaySettings({
   const dropped = effective?.droppedFields ?? [];
   const preview = previewRows.slice(0, 3);
   return (
-    <Modal
+    <Drawer
       open={open}
       title={copy.display.title}
-      onCancel={onClose}
-      width={880}
+      onClose={() => void requestClose()}
+      size={880}
+      afterOpenChange={(next) => {
+        // rc-drawer 自身在 afterOpenChange 同步阶段会再执行一次入口回焦；用下一帧确保最终焦点落在可见入口上。
+        if (!next) window.requestAnimationFrame(returnFocusAfterClose);
+      }}
       footer={
         <Space wrap>
           <Button onClick={() => { onReset(); setDraft({ view: 'rows', split: '', show: [] }); setPlanDraft(defaultStockDisplayPlan()); }}>
@@ -1199,7 +1243,7 @@ export function StockDisplaySettings({
             data-testid="stock-display-apply-temp"
             onClick={() => {
               onApply(draft, planDraft);
-              onClose();
+              closeAndReturnFocus();
             }}
           >
             应用
@@ -1378,7 +1422,7 @@ export function StockDisplaySettings({
           <span style={{ color: token.colorTextSecondary, fontSize: fontSize.auxiliary }}>{copy.display.localOnly}</span>
         </section>
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 

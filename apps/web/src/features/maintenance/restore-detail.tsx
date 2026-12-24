@@ -1,4 +1,4 @@
-import { Alert, Modal, Steps } from 'antd';
+import { Alert, Drawer, Steps } from 'antd';
 import { listTime, type RestoreDetail as Detail, type RestoreStage } from '@wms/contracts';
 import { spacing } from '../../theme/design-tokens';
 import { useRestore } from './hooks/use-restore';
@@ -10,7 +10,7 @@ const stages: RestoreStage[] = ['backup', 'provision', 'import', 'verify', 'repo
 export function RestoreDetail({ id, close }: { id: string; close: () => void }) {
   const { data: detail, error: detailError, refetch: refreshDetail } = useRestore(id);
   return (
-    <Modal open title={t.report} footer={null} width={RESTORE_UI.reportWidth} onCancel={close}>
+    <Drawer open title={t.report} size={RESTORE_UI.reportWidth} footer={null} onClose={close}>
       {detailError ? (
         <MaintenanceError error={detailError} retry={refreshDetail} />
       ) : detail ? (
@@ -18,7 +18,7 @@ export function RestoreDetail({ id, close }: { id: string; close: () => void }) 
       ) : (
         <p>{t.loading}</p>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 function RestoreProgress({ detail }: { detail: Detail }) {

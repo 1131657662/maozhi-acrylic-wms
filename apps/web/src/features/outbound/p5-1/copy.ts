@@ -119,6 +119,7 @@ export const p51Copy = {
   planBelowShipped: '改后计划不能小于该行有效已发数量',
   planBelowLoaded: '改后计划不能小于本趟已记数量',
   planSaved: (changeNo: number) => `计划变更已保存（第 ${changeNo} 次变更）。`,
+  planLeaveHint: '放弃后本次行编辑、新增行与已填原因都不会保留；继续编辑可留在本抽屉。',
   planLineClosed: '已结束待发的行不能再增减计划。',
   pendingTitle: '待归行',
   pendingHint:

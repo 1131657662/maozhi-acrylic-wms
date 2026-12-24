@@ -1056,3 +1056,135 @@ B6i-4（2026-11-16）取代下文“pointerup一次提交React状态”的实现
 - **无产品/CSS/UI 变化**：t50 `f1ad144e` 仅 `tests/e2e/analysis-dashboard.spec.ts` +15/−2，更新 P14 测试以匹配 t44/P02 已批准的 1280 dashboard 2×2 布局（≤1366 `.an-filters` 2×2，1440 保持四列单行；P02 已在 R2 L3-R2 记录、t46 owner-filter 11/11 验证）；不写产品新修复，F19/F02 等产品状态不变。
 - **P14 测试同步**：1440 `.an-field` 四字段同一行（rounded top 分组 `[4]`，top distinct=1）；1280 明确两行、每行2（`[2, 2]`，top distinct=2/2×2）；其余 `.an-kpi`4/`.an-top-col`3/`.an-row-2-1 .an-section`2 仍 top distinct=1；原四字段/四KPI/三排行/两结论/对账、无横溢、1440 页高、图表 ready、卡片高度108/圆角8/字号28、URL/请求、390 移动、双宽/390 截图/metrics 全保留；无产品/CSS/其他测试改动、无删/放宽/retry/sleep/force/改阈值。t50 preflight exit0、定向16/16 pass 1.5m、--list 783/165；t51 复验 PASS（16/16 pass 1.6m，无环境复现）；t52 评审 PASS（无未关闭 blocker/high/medium）；F-L3R3-01 关闭（测试侧）。
 - t49 完整 L3 第三次（候选 `1a831b06`/代码 `638159e1`）原始结果保留：unit 1344/1344、catalog 39/39、main 782/783/1 fail（唯一 P14 旧布局期望）——整体 FAIL 不改写；E-T41-01/E-T46-01 本次预热后未复现（历史保留，不关 FL）；low R2-T47-O1 保留观察；FL-09/FL-20 OPEN。新代码候选 `f1ad144e`；第四次完整 L3 未执行/未通过，须用户另行明确批准并登记预算原因（本批已用3次，不自动第四次）；未 merge/push/预览/迁移/发布。残余 F04/F05/L01/L02/2560×1440原生/真实125%/满数据打印计费/count-variance/B9-0/U-09/实体套打/t39 26 main specs 保留。详见 `R2_ACCEPTANCE` §13、`DECISION_LOG` R2-25…R2-27、`E2E_FLAKE_LEDGER` R2 L3-R3 段。
+
+## kubai-scrollbars 方案 A 交互补充（2026-12-23 生效，只追加；不改前文历史）
+
+> 用户 2026-12-23 确认选择 **A**。滚动条视觉/实现口径由 `UI-CONSISTENCY` 的 6px 原生宽条变更为全站共享 overlay：隐藏系统条、保留原生滚动（wheel/keyboard/touch/scroll anchoring/find-in-page），不新增依赖/字体，不改变业务/布局/权限。前文 §9.2 历史文本与本文件既有 Tooltip/键盘/R2 结论保留有效；滚动条部分以本节及 `DECISION_LOG` KSR-1…KSR-3、`UI_CONSISTENCY_ACCEPTANCE.md` 增量节为准。
+
+- **§1 条与命中区**：原生条 `scrollbar-width:none` + WebKit `display:none`；不设 `::-webkit-scrollbar` 宽；16px 边缘 hit zone 覆盖滚动内容之外、不占布局；thumb 4px/3px 边距、hover 8px/50%、track 8px/6%、drag 8px/60%、150ms、圆角/ink 40%；容器实际溢出时内容类右清让 16px，菜单/弹层类 10px lane；`.ant-table-body`/`.ant-table-content` 为保 R2 固定列/表头对齐不追加容器 padding（现有单元格 padding 清让），并在首屏隐藏其原生条使 antd 测量到 0（不插入 15px 表头占位列）；`aria-hidden`、不可 Tab 聚焦，滚动元素保持原生滚动/焦点；拖动按比例、轨道点击约 90% view/约 260ms。`textarea` bar/thumb 不接指针以保选字；`.wb-vehicle-chips` 仅在滚动/悬停/拖动时显示薄条（不改变其原生隐藏例外与单行布局）。
+- **§2 系统设置跟随**：隐藏 probe `overflow:scroll` 的 `offsetWidth−clientWidth` 测 Always(>0)/When scrolling(0)，resize/focus 重测；Always 常驻；When scrolling 静止 opacity 0 仍可命中、滚动/悬停/拖动显示、末次 800ms 后 200ms 淡出、ink 30%。确定性 QA 开关仅供测试模拟，**不**改 OS 设置；不以平台名猜测。
+- **§3 长度**：thumb ≤40% track、≥32px（tiny track 服从 cap）、长度变化按 `1-e^(-14dt)` 缓动、滚动只移动；**§4 宽表 sticky**：页面或 Modal/Drawer 最近纵向滚动区内横向条 sticky 底部 2px（视觉轨道），stuck 时实色浅灰 token thumb + 2px surface ring，hover/drag 恢复正常；Modal/Drawer 下定位其 body 滚动区，不压 footer；背景条在 Modal/Drawer 打开时隐藏且不拦截点击。
+- **§8 平台/无障碍**：forced-colors active 恢复原生条并隐藏 overlay；reduced-motion 无过渡/立即显隐/分页跳转；触屏不触发 hover 显示、可拖动、无 hover 卡片；覆盖清单与清让/焦点策略见 `UI_CONSISTENCY_ACCEPTANCE.md` 增量节；**不做 §5/§6/§7**（搜索标记/章节刻度/分组气泡）。
+- **验证落点**：L0 `npm run check:preflight`、`npm run build`、新增/更新 Web 单测（20/20）、新增 headed `scrollbar-overlay.spec.ts`（11 用例全部通过：最终代码同轮 2–11；首例仅修正测试临时测量样式后复跑通过，1440×960/1280×800/1280×520）及受影响定向 `hover-tooltip`(6/6)、`sidebar-ia`(8/8)、`period-close`(5/5)、`workbench-density`(6/6)、`b6b-resizable-columns`(4/4)、`list-status-layout`(4/4) 通过；证据 `.local/scrollbar-overlay/` 不进 Git；未跑完整 test/E2E/L3，未合并/推送/预览重建；残余边界（Firefox、2560/125%、真实触屏、稀有容器 DOM harness）见验收增量节。
+
+## 浮层审查整改批（OVR）交互规范补充（2026-12-23，用户确认；只追加，不改前文历史）
+
+> 依据 `kubai-overlays` 只读审查交接（`.local/overlay-rectification/AUDIT-SOURCE.md`）与用户 2026-12-23 确认：核心 P0-1…P0-9、A1–A5、A18；后段 A19–A28、A7/A11/A13/A15/A16（核心通过并复验后启动，首次最终 L3 前冻结）；A6/A8–A10/A12/A14/A29 与默认保持项不变。本节只约定浮层**行为/类型/可访问性/确认层级**；视觉 token、颜色、字体、动画、布局体系沿用既有 `VISUAL_SPEC`/`WEB_UX_SPEC`/KSR 决定。决策见 `DECISION_LOG` OVR-0…OVR-12，逐项归属/验收见 `.local/overlay-rectification/OVERLAY-SCOPE.md` 与 `UI_CONSISTENCY_ACCEPTANCE.md` OVR 增量节。
+
+### 1. 浮层选型与确认层级（OVR-2）
+
+- **Tooltip**：只承载纯只读文本或禁用原因；**不得**内含可点击链接、按钮、`Select`/`Input` 等交互件。含输入/选择的打印面板改用可交互 `Popover` 或把入口移出；Tooltip 仅 hover/focus 打开，交互面板仅点击/键盘打开。
+- **Popover**：承载带操作的面板（配置入口、链接、筛选项）；点击/键盘开合，Esc 关闭并回焦，不因 hover 自动开合导致误触。
+- **Popconfirm**：锚定在触发器的单行/局部轻确认，适用于可逆启停、单条本机视图删除、清空已选、撤回单条计数等；确认按钮用动作词（删除/清空/撤回/停用/启用/覆盖），取消不改数据。
+- **Dialog（`Modal`）**：大影响或不可逆确认（确认入库、新建/作废盘点、作废循环盘点、异常包作废等）或需完整说明/原因的短确认；确认按钮点名动作，取消/Esc 不提交；不得把大影响动作降级成锚定 Popconfirm。
+- **Drawer**：多字段表单、配置、需并读上下文的核验/详情/大内容；仅批准项 A7/A11/A13/A15/A16 将大内容 Modal 改为 Drawer；其余短表单 Drawer 保持（默认保持项）。
+- **命令式确认**：只使用 `App.useApp().modal` 或既有 `useLockedConfirm` 等上下文实例，不用静态 `Modal.confirm`（P0-8）。
+- **确认量**：不弱化既有二次确认、提交锁、幂等/写链时机；纯筛选不弹确认；可逆单行启停保留轻确认（不改成无确认）。
+
+### 2. 视图保存 / 重命名 / 删除统一规则（OVR-3；P0-2/P0-9/A28）
+
+`list-view-toolbar`、`document-view-menu`、`report-view-menu` 三处共用 O2 在 `components` 的同一规则/helper：
+
+| 动作 | 规则 |
+|---|---|
+| 保存名称校验 | `trim` 后为空或等于保留名「全部」→ 拒绝并字段提示，不写入。 |
+| 保存，名称 == 当前视图 | 原地更新当前视图，不弹覆盖确认（保留“保存当前视图=更新”）。 |
+| 保存，名称命中另一已有视图 | 先明确覆盖确认，文案点名目标视图（「已存在名为「X」的视图，是否覆盖？」），确认按钮「覆盖」；取消 = 不写入、目标视图数据不动，底层输入弹窗保持打开且保留已输入名称供改名。 |
+| 重命名 | 空/「全部」/重名一律拒绝并提示；**不提供覆盖**；重命名仍为 Dialog。 |
+| 删除单条本机保存视图 | Modal → Popconfirm，确认按钮动作词「删除」；取消不变；默认指向清理/回落「全部」等既有逻辑不变。 |
+| 默认/切换 | 设/取消默认、删除默认回落、同名覆盖默认视图不取消默认、保存/默认 key 与 schema 均不改。 |
+
+### 3. 打印面板与打印触发（OVR-4；P0-1/P0-9）
+
+- 打印 Tooltip 内**无 `<Link>`/可点击节点**；「前往打印配置」位于可交互 Popover 或移出 Tooltip，必须是真实可聚焦/可点击入口；**无模板/禁用时也能打开该入口**（仅禁止执行打印，不阻断进入配置）。
+- 含 Select/Input 的打印面板只由点击/键盘（Enter/Space/Arrow 等既有模式）打开，hover/focus 不自动弹出。
+- `print/print-panel.tsx` 与 `billing/billing-print-panel.tsx` 两套打印触发收敛同一规则/共享 helper：打开条件一致、键盘一致、禁用/无模板提示一致；不改打印契约、输出、模板执行与权限。
+
+### 4. 草稿与关闭防丢输入（OVR-5；P0-3/P0-5/P0-6）
+
+- **长表单/多字段配置**（如计费 container/invoice-correct、出库 p5-1 plan-change、库存 bucket-switch create/retry、对账单 correction/generate、库存查询方案设置等）：优先接既有 `useFormDraft` / `useBillingDirtyClose` 或等价脏关闭确认；恢复草稿后仍视为脏，离开仍需确认（§10.5 既有规则）。
+- **短表单/单字段确认**（原因、日期、重置密码、新建账号、费用调价/转期等）：不要求持久化草稿；仅当用户已输入未保存内容时，Esc/X/取消/遮罩关闭前做脏检查确认（确认按钮用放弃动作，如「放弃修改/放弃并关闭」；取消留在表单、输入保留）；空表单直接关；**密码永不写草稿/本地存储**。
+- **纯筛选/只读筛选面板**（如 `cycle-count/advanced-filters.tsx`）：不弹确认、不存草稿；关闭丢弃未应用的筛选编辑属预期，只有显式清空才重置；不视为业务数据丢失。
+- **高危清空/撤回/切换**（P0-3）：清空全部件重须确认或 Undo；`assigned` 撤回与同文件既有确认对齐；异常包切换货主/商品将清空已填字段前须确认；取消保留原值/原选择/已填字段，确认后才执行原清空/切换行为。
+- **P0-5 继续编辑**：循环盘点新建抽屉选择「继续编辑」后保持/恢复打开、草稿不丢；选放弃才关闭；提交成功正常关闭。
+- 提交中/锁定行为保持既有规则（不可关闭、防重复提交），脏确认不得绕过锁定。
+
+### 5. Tooltip 可访问性与共享包装（OVR-6；P0-7）
+
+- O2 提供唯一共享可聚焦 Tooltip 包装并升级 `HintIconButton`；O1/O3/O4 只复用，不重复造 wrapper（导出名/API 以 O2 交付为准）。
+- disabled Button、无 tabIndex 的非交互 span 外层必须可 Tab 聚焦；非交互外层提供 `tabIndex=0` 与可读 `aria-label`；不冒充具有激活行为的 `role=button`。
+- Tooltip 触发包含 hover+focus（按场景），focus 时可见；有提示语义处关联 `aria-describedby`（或等效可访问描述关联）；Esc 可关；触屏点按/聚焦可达；纯文本/装饰性 Tooltip 不机械改、不破坏布局。
+- 域内点名点位：O1 `print/print-config/report-export`；O3 `outbound/p5-1/line-balance-table`、`outbound/plan-fields`；O4 `catalog/groups-section` 等及各自域内排查；见 `OVERLAY-SCOPE.md` §4.5。
+
+### 6. 类型修正与后段（OVR-8）
+
+- 核心 A1–A4 Drawer→Dialog（短确认）；A5 inbound 确认入库 Popconfirm→Dialog；A18 库存只读统计口径 Popover→Tooltip。
+- 后段 A19–A28（单行/单条可逆或局部确认改为锚定 Popconfirm 或行内 Popconfirm）与 A7/A11/A13/A15/A16（大内容 Modal→Drawer）；归属与逐项验收见矩阵；A6/A8–A10/A12/A14/A29 及默认保持项不改。
+- 类型转换只改容器语义/确认层级，不重画视觉、不改字段/校验/提交行为/写链；确认按钮命名动作；Dialog 的 Esc/遮罩/焦点行为与现有 Modal 一致。
+
+### 7. 验证与证据
+
+- 实现域只跑 `check:preflight`、`build`、本域/相关 Web 单测、受影响定向 E2E（`workers=1`、`retries=0`；不跑完整 test/E2E/L3）；证据 `.local/overlay-rectification/<domain>/`；1440×960 截图与关键浮层代表性 1280×800 存 `.local/evidence/overlay-rectification/`（不进 Git）。
+- O5 独立验证按 `UI_CONSISTENCY_ACCEPTANCE.md` OVR 矩阵真实浏览器复核（键盘/触屏/脏关闭/确认取消/入口可达/DOM 语义）；O6 评审 + 设计/可访问性审计；最终只在**同一最终候选 SHA**跑完整 test + 完整 E2E（主/目录分别、最多 2 次、失败完整冻结后新 SHA 重跑），规则见 `DECISION_LOG` OVR-11；**L3 通过 ≠ FL 关闭 ≠ 可合并**。
+
+## 浮层审查整改批（OVR）最终实现口径补充（2026-12-24，O7；只追加，不改前文历史）
+
+> 依据 O0 规格（`DECISION_LOG` OVR-0…OVR-12）、实际落地（代码 HEAD `d1c5a389`）与最终验收（`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`；O5/O6/O5b/t25/t27/O6b PASS）。本节记录最终组件类型/交互/可访问性现状；O0 规范未被推翻，仅补实际实现细节。**最终 L3 未执行**；未合并/未 push。
+
+### 1. 实际组件类型与行为（核心）
+
+- **共享 Tooltip 可聚焦包装**：`apps/web/src/components/HintTooltip.tsx` + `hint-tooltip-model.ts` 为唯一共享实现，`HintIconButton` 委托 `HintTooltip` 保留原 API；默认 `trigger=['hover','focus']`；disabled `Button`/无 `tabIndex` 的非交互元素（含 antd `Tag`、`Typography.Text`、图标、未知自定义组件）自动外包 `<span tabIndex={0} aria-label=… data-hint-focusable>`，不设 `role=button`、不伪造点击；已知可聚焦组件/原生交互元素/带 href 的链接不重复包；打开时 `aria-describedby` 指向气泡；Esc 关闭；触屏 tap 聚焦可达；纯文本/装饰性不机械改。O1/O3/O4 均 import 共享组件，无第二套 wrapper。F-01/F-02 low 已由 t17 `1a0d3caf` 关闭。
+- **视图保存/重命名/删除**：`components/BusinessList/view-rules.ts`（`validateViewName`/`planSaveView`/`planRenameView`/`viewNameErrorMessage`）与 `view-overwrite.ts`（`confirmViewOverwrite`，`App.useApp().modal.confirm`，点名「已存在名为「X」的视图，是否覆盖？」+ `okText`「覆盖」）供 `list-view-toolbar`、`document-view-menu`、`report-view-menu` 共用。当前视图同名原地更新不确认；命中他人视图先点名确认，取消不写且保留底层输入；重命名严格拒绝重名仍 Dialog；三处单条本机保存视图删除统一 Popconfirm（标题「删除此保存视图？」+名称+危险「删除」）；默认回落/key/schema 不变。A28 随 O2 核心实现。
+- **打印面板/触发**：`features/print/print-trigger.tsx` 导出 `PrintTrigger`，`print-panel`、`billing-print-panel`、`report-export` 三处打印/导出触发统一仅 `onClick`（键盘 Enter/Space 走原生按钮）开放面板，不绑定 hover/focus 自动打开；disabled 时 `aria-disabled=true` 点击不执行。打印/计费两处的「前往打印配置」`Link to="/print-config?tab=templates"` 移出 Tooltip 作为 trigger `<span>` 兄弟，在「无模板 + 禁用 + admin」时仍可见可点可聚焦（Tooltip 内无可点击节点）；`report-export` Popover 使用 `<span>` 锚点 `trigger={[]}`。`template-drawer`「保存并启用」在 `enabled && !published` 时走 `Popconfirm`（复用列表页 `publishConfirm`/「发布」），确认前不创建/不发布；已发布模板只更新名称/启用不重复发布。
+- **关闭防丢输入**：
+  - billing：`useBillingDirtyClose` + `container-drawer`/`fee-dialogs`(price/transfer)/`invoice-correct-modal` 复用；仅 `isFieldsTouched`/extraDirty 才 `App.useApp().modal.confirm`，取消保留，提交锁保持。
+  - outbound/stock：`planChangeDirty`、`candidateRowsDirty`、`stockDisplayDirty`、trip 日期 `isFieldsTouched` 纯函数判定；`plan-change`/`trip-date-correction`/`bucket-switch` create+retry/`query-attributes` 脏关闭确认/继续编辑保留；`cycle-count/advanced-filters` 为纯筛选，不弹确认/不存草稿。
+  - statements/accounting-periods/accounts：`generateFormDirty`/`correctionFormDirty`/`reopenFormDirty`/`createAccountFormDirty`/`resetPasswordFormDirty` 纯函数，空或回原值直关、有输入才 `App.useApp().modal.confirm`（继续编辑保留/放弃修改才关）；新账号仍为 Drawer；密码不写 draft/localStorage/sessionStorage；提交锁/成功更新基线保持。
+  - P0-3：件重「清空全部件重」Popconfirm（取消保留/确认「清空」）；`assigned` 撤回与待归行共用 Popconfirm；异常包切换货主/商品在有已填从属字段时 `modal.confirm` 点名清空（取消还原原值），无内容直接切换。
+  - P0-5：循环盘点/异常包新建 `draft.leave` 回调内才 `setOpen(false)`/关闭，选继续编辑保持打开/草稿不丢。
+- **Dialog/Popover→Tooltip 类型修正**：A1 stocktake 新建确认 `Modal` 520；A2 stocktake 作废 480；A3 cycle-count 作废 500；A4 exception-packages 作废 500（均不再渲染 Drawer，原因/摘要/校验/提交锁/Esc/取消零写保留）；A5 确认入库 `Modal` 520（完整影响说明、取消「返回核对」、确认前零写、确认一次、失败页内 `RequestError` 可重试同键、点击确认即收起为既有/已接受 UX）；A18 统计方式为 antd 只读 `Tooltip`（focus/hover/blur/Esc，无操作节点）。
+- **命令式确认**：`billing/use-billing-dirty-close.ts`、`fee-form-drawer.tsx` 等改用 `App.useApp().modal` 或 `useLockedConfirm`；全库大小写敏感 `Modal.(confirm|info|warning|error|success)(` 调用 0（仅 view-overwrite 注释说明不引入静态 Modal）。
+
+### 2. 实际组件类型与交互（后段；核心通过后实现）
+
+| 项 | 最终类型/交互 | 关键行为/验证要点 |
+|---|---|---|
+| A19 | billing `settings-prices/surcharges/warehouse` 单行启停→**行内 Popconfirm** | 动作词停用/启用、原说明/loading/只读 HintTooltip/权限/写链保留；t24 加 `toggleTrigger` ref+rAF isConnected 回焦覆盖取消/Esc/点外/确认（F-O5B-01 关闭）；三段独立 headed 0/1 PUT、合法 envelope+refetch。 |
+| A11 | `billing/invoice-correct-modal.tsx` → **`InvoiceCorrectDrawer` 720px Drawer** | 候选费用 Pending/Transferred、勾选表、原应收/差额/预计对比、原因必填、`App.useApp().modal.confirm`「再次确认更正」、幂等/版本冲突/提交锁保留；`handleClose` 保留「内容尚未保存」脏确认（继续填写/放弃并关闭）；遮罩可关但脏仍确认（OVR-5）；billing E2E 8/8、O5b 独立真实组件场景通过。详见 `BILLING_SPEC` §13、`BILLING_ACCEPTANCE` §15 追加同步。 |
+| A7 | `stock/query-attributes.tsx` StockDisplaySettings → **Drawer size 880** | 范围 Radio/货主 Select/Tag、两列字段勾选、默认分行/数量方式/图片分行、实时预览前 3 行、一行代表什么/显示项、恢复默认/保存本机/保存公共/货主覆盖/恢复继承/应用全保留；`stockDisplayDirty` 脏关闭（继续编辑保留、放弃才关、应用/保存显式入口不弹）；`closeAndReturnFocus`（双 rAF 到 workspace `returnFocusRef`=「显示列与分行设置」）+ afterOpenChange 兜底 + openRef；Esc/放弃关闭后 trigger focused；1440/1280 实测宽 880。 |
+| A13 | `maintenance/restore-detail.tsx` → **Drawer size 90%** | Steps/分页核验表/阶段记录/失败隔离副本保留；backup-tab 查看报告显式回焦；1440 实测宽 1296；Esc 回焦。 |
+| A15 | `catalog/import-section.tsx` RuleCreateModal → **Drawer size 860** | 字段/校验/提交/失败/关闭重置保留；回焦「新建规则」；1440/1280 证据；规则启用既有 Modal 保持未改。 |
+| A16 | `catalog/upload-tasks.tsx` TaskErrorModal → **Drawer width 820** | 错误 message/明细表/空态/截断/返回关闭保留；1440 实测；O6b 探针关闭回焦「查看任务结果」；1280 未单独目检（残余）。 |
+| A20 | `stock/workspace.tsx` 清空已选→**锚定 Popconfirm** | 标题「清空已选？」/description「将移除全部已选行，不影响库存与筛选条件。」/危险「清空已选」/取消；onConfirm 才 clear+exitOnlySelected+toast；onOpenChange(false) rAF 回焦 `clearSelectionButton`；Esc/取消不写不丢已选，确认 0 后端写；其它 modal.confirm（按已选查截止）未动。 |
+| A21 | `scan-workbench/footer.tsx` 撤回最近计数→**锚定 Popconfirm** | 标题「撤销这条清点记录」/条码+undoNotice/确认「确认撤销」/取消/危险按钮；`undoLatest` 仍 `command.run({kind:'revoke', recordId})` 写链/幂等键/审计不变；onOpenChange(false) 回焦 undoButton；O5b 独立 500 失败：关闭 Popconfirm + 页内保守“操作结果暂时无法确认” + 记录/计数保留 + 同幂等键重试成功（UX 接受，不要求失败保留弹层）。 |
+| A22/A23 | `master-data/vehicle-table.tsx`、`dictionaries/dictionary-panel.tsx` 单行启停→**行内受控锚定 Popconfirm** | 锚定行内「更多」按钮，动作词停用/启用、危险态、取消 0 写/回焦、确认 1 次原 PATCH、失败回滚/loading 保留；编辑抽屉内确认保持未改。 |
+| A24 | `identity/sessions.tsx` 单个本人会话撤销→**锚定 Popconfirm** | 标题/描述保留（含当前会话提示/跳转）；取消保留行/确认才 DELETE；不扩大批量/他人会话；identity 3/3。 |
+| A25 | `catalog/handoff-clients.tsx` 旧客户端归属→**锚定 Popconfirm** | 动作词「确认归属并记录审计」等；取消 0 写、确认原 POST、失败保留/回焦；busy 仅由文字改 antd loading spinner（低风险观察）。 |
+| A26 | `catalog/candidate-rebuild.tsx` 候选重建→**锚定 Popconfirm** | filter/title「确认重建候选」；取消不重建、旧版/当前目录保留、确认原命令；stale 定向通过。 |
+| A27 | `catalog/import-section.tsx` `DuplicateRebuild`→**锚定 Popconfirm** | 标题「确认重建相同内容的版本？」/确认「确认重建版本」/取消「不重建」；失败 message.error 可重试、loading 保留、onOpenChange 回焦；完整上传→重复→重建数据流未直接 E2E（残余，单测 9/9+A26 同模式+目录套件佐证）。 |
+| A28 | 三处视图菜单单条本机保存视图删除→**Popconfirm**「删除」 | 重命名仍 Dialog；默认回落保留（见 §1 视图规则）。 |
+
+### 3. 可访问性/交互细节（实际）
+
+- Popconfirm 触发按钮锚定、取消/Esc/点外/确认后回焦触发按钮：A19 三段、A20、A21、A22/A23、A24、A25、A26 均 headed E2E 断言 focused；A27 同模式代码/rAF；Drawer 有 X/Esc/取消关闭；A7 干净/放弃后回焦 `stock-display-open`、A13 Esc 回焦「查看报告」、A15 取消回焦「新建规则」、A16 关闭回焦「查看任务结果」（O6b 探针）；A11 关闭回焦未单独断言（沿用 rc-drawer 默认，同类 A16 探针通过）。
+- Drawer 键盘焦点进入/焦点陷阱内部顺序沿用 antd 默认；rc-trigger 下拉关闭动画未退场时短时 Esc 栈为 antd v6 既有行为（X/取消即时生效）；A5 点击确认即收起、失败页内 `RequestError` 保留；`overlay-o4b.spec` 有 7 处 `waitForTimeout(400)` 仅紧邻截图 settle、不用于等待断言通过。
+- 未新增颜色/圆角/字体/动画/token/CSS 重绘（滚动条批仅 `scrollbar.css`；浮层批无 CSS/token 改动）；Drawer 尺寸沿用既有数值（880/720/90%/860/820）；无新 UI/浮层库/字体/依赖。
+- 保持不改项（A6/A8–A10/A12/A14/A29 及短表单 Drawer/只读核对 Modal/`statements/print`/`CompactViews`/报表统计方式 Popover/`DocumentLifecycle`/`statements/coverage`/analysis 只读/miniapp+pda）未动；无 §5–§7。
+
+### 4. 验证边界与残余（如实）
+
+- 最终 L3 未执行（待 verifier 在 O7 docs-only 最终候选 SHA 上完整 test + 完整 E2E 主/目录分别记录；最多 2 次；失败完整冻结→新 SHA→第二次；两次未过停止报告）。**不得把 O5/O6/O5b/t27/O6b 的 L0/build/定向单测/定向 E2E 数字写成完整 L3。**
+- 残余：A16 1280×800 未单独目检/E2E；A27 完整上传→重复→重建未直接 E2E；A21 失败 UX 仅 O5b 独立 500 场景（已接受）；`stock-three-pages` 仅定向（O5 3 例、O5b/t21 4 例等）；`reports-p20.test.ts` plain tsx 既有 umi `Link` 环境 exit1（诊断 stub 12/12）；真实 OS When scrolling 未真实切换（QA 探针模拟）、Firefox/2560×1440/真实 125%/真实触屏未实跑、稀有容器 DOM harness；A3/A4 无实现方新 headed Esc 专项、异常包切换确认无浏览器专项；Drawer 焦点陷阱内部顺序沿用 antd 默认、A11 关闭回焦未单独断言；`overlay-o4b.spec` 7 处 400ms 仅截图 settle；低风险观察（A25 busy spinner、A23 默认焦点、A11 遮罩可关但脏仍确认、rc-trigger 短时 Esc）；滚动条低风险提示（`scrollbar.css:1` 注释 KSB-1 应为 KSR-1、chips 4px 激活条可覆末 chip 最右 4px、motionUntil/MutationObserver 无性能基准）。FL-09/FL-20 保持 OPEN、未关闭/未继承例外。
+- 证据索引：`.local/overlay-rectification/{verify-core.md,review-core.md,verify-post.md,verify-fix.md,review-post.md,o1b/report.md,o3b/report.md,o4b/report.md,o2-fix/report.md,t24/report.md,t26/report.md}`、`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md`。
+
+## 浮层审查整改批（OVR）最终 L3 R1 修复口径补充（2026-12-24，O8；只追加，不改前文历史）
+
+> 记录 t30 `1e53b651` / t31 `03da66d1` 对 O7 候选 `e3c60bf7` 第一次完整最终 L3 R1 失败的修复与重验；R1 数字/状态见 `docs/DECISION_LOG.md` OVR-R1-1…6、`docs/OVERLAY_RECTIFICATION_ACCEPTANCE.md` §9、`docs/E2E_FLAKE_LEDGER.md` OVR-R1 段。**最终 L3 未通过（R1 FAIL；第二次/最后一次待跑）**；核心/后段既有验收结论保留。
+
+- **R1-09 窄屏客户图（产品修复 `1e53b651`）**：`stock/customer-image.tsx` 的 `stock-customer-image-canvas` 容器为满足 390 窄屏可读性，去掉容器 8px 全侧内边距（`padding: spacing[8]`→0）；仅此容器改动，不改 canvas 自然宽 480 / Modal 宽 / 全局 overlay lane / token / 阈值，非页面或测试特判，保留背景 `token.colorFillQuaternary` 与 `overflowX:'auto'`。效果：390×844 下画布显示宽由 294→**310px**、有效字号约 `10.33px`（≥10；R1 失败时为 9.8）；1440/1280 自然宽 480 居中不变（t32 390/1440 实测；1280 代码核对未单测，低残余）。这是本批唯一新增产品改动，目的为恢复既有 F-DR-06 可读性阈值，不放宽阈值。
+- **R1-03 HintTooltip 可访问名称口径（t31 测试同步，无产品改）**：disabled 按钮由共享 `HintTooltip` 外包可聚焦 wrapper 时，wrapper 的 `aria-label` 取**可见名称**（如「导入客户」），不是禁用原因；禁用原因由 focus 时显示的 `role=tooltip` 文本与 `aria-describedby` 关联承载；wrapper `tabIndex=0`/`data-hint-focusable`、不设 `role=button`，原生 disabled 按钮不可点击、Enter 不误触导入；Esc 关 Tooltip 后 wrapper 保持焦点、按钮仍 disabled。`master-p11` 旧库 058 的旧断言已按此更强语义同步。
+- **R1-02 导入批次焦点/两段 Esc（预期行为，无产品改）**：O4 将批次抽屉「导入批次」按钮改用共享 `HintTooltip`（trigger hover+focus，title=contextScopeHint「进入新增步骤后沿用本次明确选择的商品和货主；批量导入仍按文件逐行识别。」）；关闭 ImportDrawer 后焦点回到该触发按钮并自动显示说明 Tooltip；在 rc-trigger 行为下第一次 Esc 仅关闭 Tooltip（下层 BatchDrawer「正在核对」仍在），第二次 Esc 才关闭下层 BatchDrawer。这是既有 OVR-6/P0-7 可访问性预期，不是焦点缺陷；`master-import` 已按两段 Esc 真实层级同步并保留后续原断言。
+- **R1-04..R1-07 headless When-scrolling 验收口径（t30 测试适配，无产品行为改）**：默认 L3 E2E 为 headless Chromium，系统探针实测 `probeWidth=0` → overlay 按真实策略为 When-scrolling（`mode=scroll`，静息 `visible=false`、root/table 原生增益 0）；旧 spec 硬编码 Always/静息可见/原生 gain>0 不成立。`scrollbar-overlay.spec.ts` 现按真实 `probeWidth` 分支：Always（probe>0）保留全几何断言；headless（probe=0）断言 mode=scroll/静息 hidden/native gain=0，modal/drawer 真实 `scrollTop` 后 `expect.poll` 可见再断几何/padding/标题底栏固定，textarea 断 `gain=0`/`withNative===hidden`/pointer-events none/选区保留，coverage 每 fixture 静息 hidden→`scrollTop=40` 后可见再断 padding/aria/几何。产品 When-scrolling/Always 行为未改；t30 headed scrollbar-overlay 11/11（probe15 Always）保留。
+- **R1-08 侧栏 When-scrolling 淡出（t31 测试适配，无产品改）**：`sidebar-ia.spec.ts` 按 probeWidth 用 `expect.poll` 等 active bar 的 `data-visible` 与 computed opacity 收敛到静置态（Always 'true'/'1'；When-scrolling 'false'/'0'，覆盖 800ms+200ms 淡出）后再取原静置快照；mode/颜色/尺寸/轨道/无溢出/遮挡/错位原断言保留，无固定 sleep。
+- **R1-01/R1-10 测试等待口径（t31 测试同步，无产品改）**：`master-dropdown` 在 Escape 后等 `popup` hidden 再断 footer 不可聚焦（避免整套件负载下 React `inert` 提交晚于同步求值）；`catalog-handoff` 等 bind POST 200 + 后续详情 GET 刷新后再断原 Alert/Dialog/60/60/门禁（整套件 load 下 bind 5.2s 超 5s 默认 `not.toBeVisible` 窗口）。二者本次 t32 定向通过但 **不关闭**：登记 `E2E_FLAKE_LEDGER` 新观察 **FL-26（master-dropdown 1280）/ FL-27（catalog-handoff）OPEN/待复现**，未 repeat5、不称 L3，须第二次完整 L3 验证；FL-09/FL-20 保持 OPEN。
+- **范围/状态**：R1 修复 `e3c60bf7..03da66d1` 7 文件 +171/−13（1 产品 + 6 测试）；无后端/API/契约/迁移/路由/权限/token/视觉体系/新依赖；无 §5–§7；迁移 068、计数 45/15/28（2/2/6/4/7/4/3）/7 不变。O8 docs-only 提交为新最终候选（父 `03da66d1`；SHA 见回传/本地收口）；**最终 L3 未通过（R1 FAIL）**，第二次（最后一次）完整 L3 待执行；未 merge/push/预览/服务器。证据 `.local/overlay-rectification/{final-l3-r1.md,verify-r1-fixes.md,t30/,t31/,r1-verify/}`、`.local/evidence/final-l3/r1/`、`.local/evidence/overlay-rectification/r1-verify/`。

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type Key } from 'react';
 import { CloseOutlined } from '@ant-design/icons';
-import { Alert, Button, Popover, Radio, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Popover, Radio, Tag, Typography } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { Link } from '@umijs/max';
 import type { PrintButtonKey, PrintTemplate } from '@wms/contracts';
 import { RequestError } from '../../components/RequestError';
 import { useIsAdmin } from '../auth/role-gate';
 import { submitPrintJob } from './api';
 import { printCopy } from './copy';
+import { PrintTrigger } from './print-trigger';
 import { printSubmitErrorText } from './errors';
 import { PRINT_PANEL_WIDTH } from './constants';
 import { usePrintTemplates } from './keys';
@@ -149,7 +151,7 @@ function ReportExportPanel({
             {copy.title} · {context.reportLabel}
           </div>
         </div>
-        <Tooltip title={printCopy.panel.close} trigger={['hover', 'focus']}>
+        <HintTooltip title={printCopy.panel.close} trigger={['hover', 'focus']}>
           <Button
             type="text"
             size="small"
@@ -157,7 +159,7 @@ function ReportExportPanel({
             aria-label={printCopy.panel.close}
             onClick={() => onClose(true)}
           />
-        </Tooltip>
+        </HintTooltip>
       </div>
       <Typography.Paragraph type="secondary" className="wms-print-panel-desc">
         {copy.description}
@@ -323,30 +325,25 @@ export function ReportTemplateExportTrigger({ context }: { context: ReportExport
           </div>
         }
       >
-        <Tooltip title={disabled ? disabledReason : ''} trigger={['hover', 'focus']}>
-          <span>
-            <Button
-              ref={triggerRef}
-              aria-label={printCopy.reportExport.button}
-              aria-disabled={disabled}
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              className={disabled ? 'wms-print-trigger-disabled' : undefined}
-              data-testid="report-template-export"
-              onClick={() => {
-                if (disabled) return;
-                if (open) {
-                  setOpen(false);
-                  return;
-                }
-                setOpenSeq((value) => value + 1);
-                setOpen(true);
-              }}
-            >
-              {printCopy.reportExport.button}
-            </Button>
-          </span>
-        </Tooltip>
+        <span>
+          <PrintTrigger
+            buttonRef={triggerRef}
+            label={printCopy.reportExport.button}
+            ariaLabel={printCopy.reportExport.button}
+            testId="report-template-export"
+            disabled={disabled}
+            disabledReason={disabledReason}
+            open={open}
+            onClick={() => {
+              if (open) {
+                setOpen(false);
+                return;
+              }
+              setOpenSeq((value) => value + 1);
+              setOpen(true);
+            }}
+          />
+        </span>
       </Popover>
       <PrintJobProgressModal
         jobId={launcher.progressJobId}

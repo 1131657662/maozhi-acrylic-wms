@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Radio, Select, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, InputNumber, Popconfirm, Radio, Select, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { ApiError } from '../../api/errors';
@@ -223,7 +224,7 @@ export function SettingsWarehouse({
 }: SettingsSectionProps) {
   const copy = t.settings.warehouseSection;
   const agreementCopy = t.settings.agreementSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const firstWarehouse = settings.warehousePriorities[0]?.warehouseCode ?? warehouses.find((item) => item.active)?.code ?? '';
   const [warehouseCode, setWarehouseCode] = useState(firstWarehouse);
@@ -234,6 +235,13 @@ export function SettingsWarehouse({
   const [localError, setLocalError] = useState<string | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const toggleTrigger = useRef<HTMLElement | null>(null);
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = toggleTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
 
   const ruleFor = (warehouse: string, targetMonth: string) =>
     settings.warehouseMonthRules.find(
@@ -460,13 +468,13 @@ export function SettingsWarehouse({
         <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
           <div className="billing-drawer-section-title">{agreementCopy.title}</div>
           {readOnlyReason ? (
-            <Tooltip title={readOnlyReason}>
+            <HintTooltip title={readOnlyReason}>
               <span className="billing-disabled-wrap">
                 <Button icon={<PlusOutlined aria-hidden />} disabled>
                   {agreementCopy.add}
                 </Button>
               </span>
-            </Tooltip>
+            </HintTooltip>
           ) : (
             <Button icon={<PlusOutlined aria-hidden />} onClick={() => setAgreementOpen(true)}>
               {agreementCopy.add}
@@ -518,30 +526,38 @@ export function SettingsWarehouse({
               width: 84,
               render: (_, row) =>
                 readOnlyReason ? (
-                  <Tooltip title={readOnlyReason}>
+                  <HintTooltip title={readOnlyReason}>
                     <span className="billing-disabled-wrap">
                       <Button type="link" size="small" disabled>
                         {row.enabled ? agreementCopy.disable : agreementCopy.enable}
                       </Button>
                     </span>
-                  </Tooltip>
+                  </HintTooltip>
                 ) : (
-                  <Button
-                    type="link"
-                    size="small"
-                    loading={togglingId === row.id}
-                    onClick={() =>
-                      modal.confirm({
-                        title: row.enabled ? agreementCopy.disable : agreementCopy.enable,
-                        content: row.enabled ? agreementCopy.overlapHint : agreementCopy.overlapHint,
-                        okText: row.enabled ? agreementCopy.disable : agreementCopy.enable,
-                        cancelText: t.common.cancel,
-                        onOk: () => toggleAgreement(row),
-                      })
-                    }
+                  <Popconfirm
+                    title={row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    description={agreementCopy.overlapHint}
+                    okText={row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    cancelText={t.common.cancel}
+                    onConfirm={() => {
+                      returnToggleFocus();
+                      return toggleAgreement(row);
+                    }}
+                    onOpenChange={(next) => {
+                      if (!next) returnToggleFocus();
+                    }}
                   >
-                    {row.enabled ? agreementCopy.disable : agreementCopy.enable}
-                  </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      loading={togglingId === row.id}
+                      onClick={(event) => {
+                        toggleTrigger.current = event.currentTarget;
+                      }}
+                    >
+                      {row.enabled ? agreementCopy.disable : agreementCopy.enable}
+                    </Button>
+                  </Popconfirm>
                 ),
             },
           ]}

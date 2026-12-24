@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Radio, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Select, Space, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -263,10 +264,17 @@ export function SettingsSurcharges({
   warehouses,
 }: SettingsSectionProps) {
   const copy = t.settings.surchargeSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const [drawer, setDrawer] = useState<{ open: boolean; item: SurchargeItem | null }>({ open: false, item: null });
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const toggleTrigger = useRef<HTMLElement | null>(null);
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = toggleTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
 
   async function toggle(item: SurchargeItem) {
     setTogglingId(item.id);
@@ -286,13 +294,13 @@ export function SettingsSurcharges({
       <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
         <span className="billing-hint">{t.settings.sectionHints.surcharge}</span>
         {readOnlyReason ? (
-          <Tooltip title={readOnlyReason}>
+          <HintTooltip title={readOnlyReason}>
             <span className="billing-disabled-wrap">
               <Button icon={<PlusOutlined aria-hidden />} disabled>
                 {copy.add}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <Button icon={<PlusOutlined aria-hidden />} onClick={() => setDrawer({ open: true, item: null })}>
             {copy.add}
@@ -343,34 +351,42 @@ export function SettingsSurcharges({
             width: 128,
             render: (_, row) =>
               readOnlyReason ? (
-                <Tooltip title={readOnlyReason}>
+                <HintTooltip title={readOnlyReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled>
                       {copy.edit}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               ) : (
                 <div className="billing-row-actions">
                   <Button type="link" size="small" onClick={() => setDrawer({ open: true, item: row })}>
                     {copy.edit}
                   </Button>
-                  <Button
-                    type="link"
-                    size="small"
-                    loading={togglingId === row.id}
-                    onClick={() =>
-                      modal.confirm({
-                        title: row.enabled ? copy.disable : copy.enable,
-                        content: row.enabled ? copy.disabledDone : copy.enabledDone,
-                        okText: row.enabled ? copy.disable : copy.enable,
-                        cancelText: t.common.cancel,
-                        onOk: () => toggle(row),
-                      })
-                    }
+                  <Popconfirm
+                    title={row.enabled ? copy.disable : copy.enable}
+                    description={row.enabled ? copy.disabledDone : copy.enabledDone}
+                    okText={row.enabled ? copy.disable : copy.enable}
+                    cancelText={t.common.cancel}
+                    onConfirm={() => {
+                      returnToggleFocus();
+                      return toggle(row);
+                    }}
+                    onOpenChange={(next) => {
+                      if (!next) returnToggleFocus();
+                    }}
                   >
-                    {row.enabled ? copy.disable : copy.enable}
-                  </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      loading={togglingId === row.id}
+                      onClick={(event) => {
+                        toggleTrigger.current = event.currentTarget;
+                      }}
+                    >
+                      {row.enabled ? copy.disable : copy.enable}
+                    </Button>
+                  </Popconfirm>
                 </div>
               ),
           },

@@ -120,9 +120,12 @@ async function checkWidth(page: Page, receipt: InboundReceipt, width: number) {
   await expect(stamp).toHaveCSS('white-space', 'nowrap');
   await page.evaluate(() => window.scrollTo(0, 0));
   const titleLinks = page.locator('.object-heading').getByRole('link');
-  await expect(titleLinks).toHaveCount(2);
+  // OVR-4（P0-1）：未配置打印模板时，管理员的「前往打印配置」从 Tooltip 内移出为标题区独立可达入口。
+  await expect(titleLinks).toHaveCount(3);
   await expect(titleLinks.nth(0)).toHaveAccessibleName('返回入库记录');
   await expect(titleLinks.nth(1)).toHaveAttribute('href', '/inbound/new?from=' + receipt.id);
+  await expect(titleLinks.nth(2)).toHaveAccessibleName('前往打印配置');
+  await expect(titleLinks.nth(2)).toHaveAttribute('href', '/print-config?tab=templates');
   await expect(page.getByTestId('document-bottom-actions').getByRole('button', { name: '核对并作废' })).toBeVisible();
   await expect(page.getByRole('button', { name: '核对并作废' })).toHaveCount(1);
   await submit(page).click({ trial: true });

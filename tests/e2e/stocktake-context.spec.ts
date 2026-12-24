@@ -101,7 +101,7 @@ test('F06 复制带筛选和页码的 URL 直接恢复', async ({ page, context 
   }
 });
 
-test('P17 新建盘点：1440 两列/1280 单列、确认抽屉 Esc 与未保存确认层', async ({ page }) => {
+test('P17 新建盘点：1440 两列/1280 单列、确认对话框 Esc 与未保存确认层', async ({ page }) => {
   test.setTimeout(90000);
   const db = e2eDatabase();
   try {
@@ -149,16 +149,17 @@ test('P17 新建盘点：1440 两列/1280 单列、确认抽屉 Esc 与未保存
       animations: 'disabled',
     });
 
-    // 确认抽屉行为不变：Esc 取消不建单，表单与已选仓库保留。
+    // 确认对话框行为不变（OVR-8 A1）：Esc 取消不建单，表单与已选仓库保留。
     await page.getByRole('button', { name: '核对并开始盘点', exact: true }).click();
-    const drawer = page.locator('.ant-drawer').filter({ hasText: '确认盘点范围' });
-    await expect(drawer).toBeVisible();
-    await expect(drawer).toContainText(cell.name);
-    await expect(drawer).toContainText('按包数和吨数盘点');
-    await expect(drawer).toContainText('明盘');
-    await expect(drawer).toContainText('全部商品');
+    const dialog = page.getByRole('dialog').filter({ hasText: '确认盘点范围' });
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('.ant-drawer:visible')).toHaveCount(0);
+    await expect(dialog).toContainText(cell.name);
+    await expect(dialog).toContainText('按包数和吨数盘点');
+    await expect(dialog).toContainText('明盘');
+    await expect(dialog).toContainText('全部商品');
     await page.keyboard.press('Escape');
-    await expect(drawer).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL('/stocktakes/new');
     await expect(page.getByTestId('stocktake-create-check')).toContainText(cell.name);
 

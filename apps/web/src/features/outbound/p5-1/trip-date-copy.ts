@@ -29,6 +29,7 @@ export const tripDateCopy = {
   periodClosed: '该月已关账，不能移动库存流水；请先由管理员重开该月',
   statementHint: '已生成的月单不会自动改写；如需更新，请到「货主对账单」生成该月更正版。',
   noDate: '未记录',
+  leaveHint: '放弃后本次填写的新日期、原因与超期勾选都不会保留；继续编辑可留在本抽屉。',
 } as const;
 
 export const TRIP_DATE_UI = {

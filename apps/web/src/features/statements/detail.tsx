@@ -15,7 +15,6 @@ import {
   Space,
   Table,
   Tag,
-  Tooltip,
   Typography,
 } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
@@ -27,6 +26,7 @@ import {
   type StatementPrintResult,
 } from '@wms/contracts';
 import { EmptyState, StatusTag } from '../../components/ui';
+import { HintTooltip } from '../../components/HintTooltip';
 import { RequestError } from '../../components/RequestError';
 import { useFocusReturn } from '../stock/use-focus-return';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
@@ -152,40 +152,43 @@ export function StatementDetailPage() {
             }}
           />
           {admin ? (
-            <Tooltip title={ownerInactive ? t.correctionForm.ownerInactive : undefined}>
-              <span>
-                <Dropdown
-                  trigger={['click']}
-                  open={moreOpen}
-                  onOpenChange={(next) => {
-                    if (next) moreFocus.remember(moreRef.current);
-                    setMoreOpen(next);
-                    if (!next) {
-                      if (!openingOverlay.current) moreFocus.returnFocus();
-                      openingOverlay.current = false;
-                    }
-                  }}
-                  menu={{
-                    items: [
-                      {
-                        key: 'correction',
-                        disabled: ownerInactive,
-                        label: <span data-testid="statement-correction-action">{t.correctionForm.trigger}</span>,
-                        onClick: () => {
-                          openingOverlay.current = true;
-                          setMoreOpen(false);
-                          moreFocus.remember(moreRef.current);
-                          setCorrecting(true);
-                        },
-                      },
-                    ],
-                    onKeyDown: (event) => {
-                      if (event.key !== 'Escape') return;
-                      event.stopPropagation();
+            <Dropdown
+              trigger={['click']}
+              open={moreOpen}
+              onOpenChange={(next) => {
+                if (next) moreFocus.remember(moreRef.current);
+                setMoreOpen(next);
+                if (!next) {
+                  if (!openingOverlay.current) moreFocus.returnFocus();
+                  openingOverlay.current = false;
+                }
+              }}
+              menu={{
+                items: [
+                  {
+                    key: 'correction',
+                    disabled: ownerInactive,
+                    label: <span data-testid="statement-correction-action">{t.correctionForm.trigger}</span>,
+                    onClick: () => {
+                      openingOverlay.current = true;
                       setMoreOpen(false);
-                      moreFocus.returnFocus();
+                      moreFocus.remember(moreRef.current);
+                      setCorrecting(true);
                     },
-                  }}
+                  },
+                ],
+                onKeyDown: (event) => {
+                  if (event.key !== 'Escape') return;
+                  event.stopPropagation();
+                  setMoreOpen(false);
+                  moreFocus.returnFocus();
+                },
+              }}
+            >
+              <span style={{ display: 'inline-block' }}>
+                <HintTooltip
+                  title={ownerInactive ? t.correctionForm.ownerInactive : undefined}
+                  wrapperLabel={t.detail.moreActions}
                 >
                   <Button
                     ref={moreRef}
@@ -196,9 +199,9 @@ export function StatementDetailPage() {
                   >
                     {t.detail.moreActions}
                   </Button>
-                </Dropdown>
+                </HintTooltip>
               </span>
-            </Tooltip>
+            </Dropdown>
           ) : null}
         </Space>
       }

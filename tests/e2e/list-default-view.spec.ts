@@ -168,7 +168,11 @@ test('P10 取消默认、重命名默认视图、删除默认视图都会同步�
   await page.getByRole('menuitem', { name: /W02 常用/ }).click();
   await trigger(page).click();
   await page.getByRole('menuitem', { name: '删除' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /删\s*除/ }).click();
+  // A28/P0-9：删除默认视图走 Popconfirm 并点名目标视图，确认后才清默认 key/回落全部。
+  const removeConfirm = page.locator('.ant-popconfirm:visible').filter({ hasText: '删除此保存视图？' });
+  await expect(removeConfirm).toContainText('W02 常用');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await removeConfirm.getByRole('button', { name: /删\s*除/ }).click();
   await expect(page.getByText('默认视图已删除，已回到全部')).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), DEFAULT)).toBeNull();
   expect(await page.evaluate((key) => localStorage.getItem(key), VIEWS)).toBe('[]');

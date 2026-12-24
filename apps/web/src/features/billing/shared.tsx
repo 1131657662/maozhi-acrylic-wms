@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Checkbox, Select, Tag, Tooltip, Typography, type ButtonProps } from 'antd';
+import { Button, Checkbox, Select, Tag, Typography, type ButtonProps } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { useOwnerDirectory } from '../../components/owner-filter/owner-select';
 import { masterDataKeys } from '../master-data/keys';
 import { friendlyError, presentationFor } from '../../api/errors';
@@ -206,9 +207,9 @@ export function GuardedButton({
   );
   if (!reason) return button;
   return (
-    <Tooltip title={reason}>
+    <HintTooltip title={reason}>
       <span className="billing-disabled-wrap">{button}</span>
-    </Tooltip>
+    </HintTooltip>
   );
 }
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Select, Table, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Select, Table, Tag } from 'antd';
+import { HintTooltip } from '../../components/HintTooltip';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useSubmissionKey } from '../../components/form-protection/use-submission-key';
@@ -223,10 +224,17 @@ export function SettingsPrices({
   kind,
 }: SettingsSectionProps & { kind: 'handling' | 'container' }) {
   const copy = t.settings.priceSection;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const invalidate = useInvalidateBilling();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const toggleTrigger = useRef<HTMLElement | null>(null);
+  const returnToggleFocus = () => {
+    requestAnimationFrame(() => {
+      const node = toggleTrigger.current;
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  };
   const feeTypes = kind === 'handling' ? HANDLING_TYPES : CONTAINER_TYPES;
   const rows = settings.priceVersions.filter((row) => (feeTypes as readonly string[]).includes(row.feeType));
 
@@ -248,13 +256,13 @@ export function SettingsPrices({
       <div className="billing-inline-actions" style={{ justifyContent: 'space-between' }}>
         <span className="billing-hint">{t.settings.sectionHints[kind === 'handling' ? 'handling' : 'container']}</span>
         {readOnlyReason ? (
-          <Tooltip title={readOnlyReason}>
+          <HintTooltip title={readOnlyReason}>
             <span className="billing-disabled-wrap">
               <Button icon={<PlusOutlined aria-hidden />} disabled>
                 {kind === 'handling' ? copy.addHandling : copy.addContainer}
               </Button>
             </span>
-          </Tooltip>
+          </HintTooltip>
         ) : (
           <Button icon={<PlusOutlined aria-hidden />} onClick={() => setDrawerOpen(true)}>
             {kind === 'handling' ? copy.addHandling : copy.addContainer}
@@ -316,30 +324,38 @@ export function SettingsPrices({
             width: 84,
             render: (_, row) =>
               readOnlyReason ? (
-                <Tooltip title={readOnlyReason}>
+                <HintTooltip title={readOnlyReason}>
                   <span className="billing-disabled-wrap">
                     <Button type="link" size="small" disabled>
                       {row.enabled ? copy.disable : copy.enable}
                     </Button>
                   </span>
-                </Tooltip>
+                </HintTooltip>
               ) : (
-                <Button
-                  type="link"
-                  size="small"
-                  loading={togglingId === row.id}
-                  onClick={() =>
-                    modal.confirm({
-                      title: row.enabled ? copy.disable : copy.enable,
-                      content: row.enabled ? copy.disableConfirm : copy.enableConfirm,
-                      okText: row.enabled ? copy.disable : copy.enable,
-                      cancelText: t.common.cancel,
-                      onOk: () => toggle(row),
-                    })
-                  }
+                <Popconfirm
+                  title={row.enabled ? copy.disable : copy.enable}
+                  description={row.enabled ? copy.disableConfirm : copy.enableConfirm}
+                  okText={row.enabled ? copy.disable : copy.enable}
+                  cancelText={t.common.cancel}
+                  onConfirm={() => {
+                    returnToggleFocus();
+                    return toggle(row);
+                  }}
+                  onOpenChange={(next) => {
+                    if (!next) returnToggleFocus();
+                  }}
                 >
-                  {row.enabled ? copy.disable : copy.enable}
-                </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={togglingId === row.id}
+                    onClick={(event) => {
+                      toggleTrigger.current = event.currentTarget;
+                    }}
+                  >
+                    {row.enabled ? copy.disable : copy.enable}
+                  </Button>
+                </Popconfirm>
               ),
           },
         ]}

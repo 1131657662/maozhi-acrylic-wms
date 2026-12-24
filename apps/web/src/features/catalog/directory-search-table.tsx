@@ -1,6 +1,7 @@
-import { Alert, Button, Input, Space, Table, Tooltip, Typography, type TableColumnsType } from 'antd';
+import { Alert, Button, Input, Space, Table, Typography, type TableColumnsType } from 'antd';
 import { HistoryOutlined } from '@ant-design/icons';
 import type { CatalogSearchQuery, CatalogSearchResult } from '@wms/contracts';
+import { HintIconButton } from '../../components/HintIconButton';
 import { RequestError } from '../../components/RequestError';
 import { EmptyState, SectionTitle, StatusTag } from '../../components/ui';
 import { spacing } from '../../theme/design-tokens';
@@ -168,14 +169,12 @@ function searchColumns(
       render: (_: string, row) => (
         <Space size={spacing[4]}>
           <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{row.barcode}</span>
-          <Tooltip trigger={['hover', 'focus']} title={`${copy.traceAction} ${row.barcode}`}>
-            <Button
-              aria-label={`${copy.traceAction} ${row.barcode}`}
-              icon={<HistoryOutlined />}
-              onClick={(event) => onTrace(row.barcode, event.currentTarget)}
-              type="text"
-            />
-          </Tooltip>
+          <HintIconButton
+            aria-label={`${copy.traceAction} ${row.barcode}`}
+            icon={<HistoryOutlined />}
+            onClick={(event) => onTrace(row.barcode, event.currentTarget)}
+            type="text"
+          />
         </Space>
       ),
     },

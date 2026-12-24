@@ -3,7 +3,7 @@ import { useFormErrors } from '../../components/use-form-errors';
 import { useFormDraft } from '../../components/form-protection/use-form-draft';
 import { businessCopy } from '../../business-copy';
 import { RequestError } from '../../components/RequestError';
-import { Form, Alert, Drawer } from 'antd';
+import { Form, Alert, Modal } from 'antd';
 import { ProForm, ProFormTextArea } from '@ant-design/pro-components';
 import type { PublicStocktake } from '@wms/contracts';
 import { useVoidStocktake } from './use-void-stocktake';
@@ -25,13 +25,15 @@ export function VoidStocktakeDrawer({ take, onClose }: { take: PublicStocktake; 
     }
   }
   return (
-    <Drawer
+    <Modal
       open
-      size={480}
+      width={480}
       title="作废盘点并释放暂停"
-      onClose={isVoiding ? undefined : () => void draft.leave(onClose)}
+      onCancel={isVoiding ? undefined : () => void draft.leave(onClose)}
+      closable={!isVoiding}
       mask={{ closable: false }}
       keyboard={!isVoiding}
+      footer={null}
     >
       <Alert
         showIcon
@@ -65,6 +67,6 @@ export function VoidStocktakeDrawer({ take, onClose }: { take: PublicStocktake; 
           fieldProps={{ maxLength: 500, rows: 3 }}
         />
       </ProForm>
-    </Drawer>
+    </Modal>
   );
 }

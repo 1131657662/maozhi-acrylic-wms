@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
-import { theme, Tooltip } from 'antd';
+import { theme } from 'antd';
 import { tonnes, type StockOverview } from '@wms/contracts';
 import { chartTheme } from '../reports/chart-theme';
+import { HintTooltip } from '../../components/HintTooltip';
 import { fontSize, spacing } from '../../theme/design-tokens';
 import { stockPageCopy } from './stock-copy';
 import { overviewCopy } from './overview-copy';
@@ -57,11 +58,11 @@ export function AgingBar({ aging }: { aging: Aging }) {
   );
   if (verifiable) return bar;
   return (
-    <Tooltip title="无可确认库龄（FIFO 证据不足）；不可归龄仍在在库合计中，不填 0。">
+    <HintTooltip title="无可确认库龄（FIFO 证据不足）；不可归龄仍在在库合计中，不填 0。">
       <span data-testid="overview-aging-unknown" style={{ ...styles.noAging, color: token.colorTextSecondary }}>
         {overviewCopy.noAging}
       </span>
-    </Tooltip>
+    </HintTooltip>
   );
 }
 

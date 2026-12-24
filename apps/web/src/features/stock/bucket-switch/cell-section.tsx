@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Input, Space, Table, Tag, Typography } from 'antd';
 import { tonnes, type BucketSwitchCell } from '@wms/contracts';
 import { EmptyState, StatusTag } from '../../../components/ui';
+import { HintTooltip } from '../../../components/HintTooltip';
 import { RequestError } from '../../../components/RequestError';
 import { spacing } from '../../../theme/design-tokens';
 import { CreateSwitchDrawer } from './create-drawer';
@@ -145,13 +146,13 @@ function CellTable({
           width: 120,
           render: (_, row) =>
             row.canRebuild ? (
-              <Tooltip title={t.rebuildHint}>
+              <HintTooltip title={t.rebuildHint} focusable wrapperLabel={t.rebuild}>
                 <Tag color="success" data-testid="switch-cell-rebuild">
                   {t.rebuild}
                 </Tag>
-              </Tooltip>
+              </HintTooltip>
             ) : (
-              <Tooltip
+              <HintTooltip
                 title={
                   <ul style={{ margin: 0, paddingInlineStart: spacing[16] }}>
                     {row.rebuildBlockers.map((blocker) => (
@@ -159,9 +160,11 @@ function CellTable({
                     ))}
                   </ul>
                 }
+                focusable
+                wrapperLabel={t.count}
               >
                 <Tag data-testid="switch-cell-rebuild">{t.count}</Tag>
-              </Tooltip>
+              </HintTooltip>
             ),
         },
         {
@@ -192,7 +195,10 @@ function CellTable({
           title: t.cellsColumns.actions,
           width: 110,
           render: (_, row) => (
-            <Tooltip title={row.run ? t.createDisabled : row.stocktakePaused ? t.pausedDisabled : undefined}>
+            <HintTooltip
+              title={row.run ? t.createDisabled : row.stocktakePaused ? t.pausedDisabled : undefined}
+              wrapperLabel={t.create}
+            >
               <Button
                 type="link"
                 size="small"
@@ -201,7 +207,7 @@ function CellTable({
               >
                 {t.create}
               </Button>
-            </Tooltip>
+            </HintTooltip>
           ),
         },
       ]}
