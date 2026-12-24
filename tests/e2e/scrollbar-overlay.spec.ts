@@ -135,6 +135,17 @@ async function rootMetrics(page: Page) {
   });
 }
 
+async function probeScrollbarWidth(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:-9999px;top:0;width:100px;height:100px;overflow:scroll;visibility:hidden';
+    document.body.appendChild(probe);
+    const width = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    return width;
+  });
+}
+
 async function fixedEndMetrics(page: Page, selector: string) {
   return page.locator(selector).first().evaluate((element) => {
     const el = element as HTMLElement;
@@ -212,18 +223,29 @@ test('overlay scrollbar: page + inbound table native width and bar geometry at 1
     expect(root.htmlScrollbarWidth).toBe('none');
     expect(root.htmlVbar).toBe(0);
     expect(root.documentOverflowX).toBeLessThanOrEqual(1);
-    expect(root.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+    const always = root.probeWidth > 0;
+    if (always) {
+      expect(root.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+      expect(nativeWidth.gain).toBeGreaterThan(0);
+    } else {
+      // Headless Chromium has zero-width classic scrollbars: the probe selects When scrolling.
+      // At rest the overlay is present but hidden and no classic scrollbar width was reclaimed.
+      expect(root.bars.length).toBeGreaterThan(0);
+      expect(root.bars.every((bar) => bar.mode === 'scroll' && bar.visible === 'false')).toBe(true);
+      expect(nativeWidth.gain).toBe(0);
+      expect(nativeWidth.native).toBe(nativeWidth.hidden);
+    }
     expect(body.scrollbarWidth).toBe('none');
     expect(body.offsetWidth - body.clientWidth).toBe(0);
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
-    expect(nativeWidth.gain).toBeGreaterThan(0);
     expect(nativeWidth.restored).toBe(nativeWidth.hidden);
     const vertical = body.bars.find((bar) => bar.axis === 'vertical')!;
     const horizontal = body.bars.find((bar) => bar.axis === 'horizontal')!;
     expect(vertical).toBeTruthy();
     expect(vertical.ariaHidden).toBe('true');
     expect(vertical.tabIndex).toBe(-1);
-    expect(vertical.mode).toBe('always');
+    expect(vertical.mode).toBe(always ? 'always' : 'scroll');
+    expect(vertical.visible).toBe(always ? 'true' : 'false');
     expect(vertical.bar.width).toBe(16);
     expect(Math.abs(vertical.bar.x + vertical.bar.width - body.rect.x - body.rect.width)).toBeLessThanOrEqual(1);
     expect(vertical.thumb.width).toBe(4);
@@ -566,7 +588,20 @@ test('real modal body and audit drawer body use overlay scrollbars while title/f
   expect(modal.scrollHeight).toBeGreaterThan(modal.clientHeight + 1);
   const vertical = modal.bars.find((bar) => bar.axis === 'vertical')!;
   expect(vertical).toBeTruthy();
-  expect(vertical.visible).toBe('true');
+  const probeWidth = await probeScrollbarWidth(page);
+  if (probeWidth > 0) {
+    expect(vertical.mode).toBe('always');
+    expect(vertical.visible).toBe('true');
+  } else {
+    expect(vertical.mode).toBe('scroll');
+    expect(vertical.visible).toBe('false');
+    await modalBody.evaluate((element) => {
+      (element as HTMLElement).scrollTop = 40;
+    });
+    await expect
+      .poll(async () => (await targetMetrics(page, '.ant-modal-body')).bars.find((bar) => bar.axis === 'vertical')!.visible)
+      .toBe('true');
+  }
   expect(modal.paddingRight).toBe('16px');
   await expect
     .poll(async () => {
@@ -597,7 +632,19 @@ test('real modal body and audit drawer body use overlay scrollbars while title/f
   const dm = await targetMetrics(page, '.ant-drawer-body:visible');
   expect(dm.scrollbarWidth).toBe('none');
   expect(dm.offsetWidth - dm.clientWidth).toBe(0);
-  expect(dm.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+  if (probeWidth > 0) {
+    expect(dm.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+  } else {
+    const dv = dm.bars.find((bar) => bar.axis === 'vertical')!;
+    expect(dv.mode).toBe('scroll');
+    expect(dv.visible).toBe('false');
+    await drawerBody.evaluate((element) => {
+      (element as HTMLElement).scrollTop = 40;
+    });
+    await expect
+      .poll(async () => (await targetMetrics(page, '.ant-drawer-body:visible')).bars.find((bar) => bar.axis === 'vertical')!.visible)
+      .toBe('true');
+  }
   const drawerLayout = await drawerBody.evaluate((element) => {
     const body = element as HTMLElement;
     const style = getComputedStyle(body);
@@ -754,7 +801,16 @@ test('multiline textarea: overlay never blocks text selection; pointer-events no
     el.getBoundingClientRect();
     return { hidden, withNative, gain: hidden - withNative };
   });
-  expect(native.gain).toBeGreaterThan(0);
+  const textareaProbeWidth = await probeScrollbarWidth(page);
+  if (textareaProbeWidth > 0) {
+    expect(native.gain).toBeGreaterThan(0);
+    expect(native.withNative).toBeLessThan(native.hidden);
+  } else {
+    // No classic scrollbar to reclaim in headless; the overlay still owns the scrollport
+    // without a layout gutter and with pointer-events disabled for text selection.
+    expect(native.gain).toBe(0);
+    expect(native.withNative).toBe(native.hidden);
+  }
   expect(native.hidden).toBe(metrics.clientWidth);
   expect(vertical).toBeTruthy();
   expect(metrics.paddingRight).toBe('16px');
@@ -792,6 +848,7 @@ test('coverage harness: every remaining approved scroll selector receives the sh
     page.waitForResponse((response) => response.url().includes('/api/v1/web/lists/inbound?') && response.ok()),
     page.goto('/inbound'),
   ]);
+  const coverageProbeWidth = await probeScrollbarWidth(page);
   const fixtures: { selector: string; tag: string; cls: string; wrapper?: string; testid?: string; noClearance?: boolean; expectedPadding?: string }[] = [
     { selector: '.receipt-table-scroll', tag: 'div', cls: 'receipt-table-scroll' },
     { selector: '.p51-table-scroll', tag: 'div', cls: 'p51-table-scroll' },
@@ -864,7 +921,25 @@ test('coverage harness: every remaining approved scroll selector receives the sh
     const isMenu = Boolean(fixture.wrapper);
     expect(m.scrollbarWidth).toBe('none');
     expect(m.offsetWidth - m.clientWidth).toBe(0);
-    expect(m.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+    if (coverageProbeWidth > 0) {
+      expect(m.bars.some((bar) => bar.axis === 'vertical' && bar.visible === 'true')).toBe(true);
+    } else {
+      const vb = m.bars.find((bar) => bar.axis === 'vertical')!;
+      expect(vb.mode).toBe('scroll');
+      expect(vb.visible).toBe('false');
+      // A real scroll inside the target reveals the When-scrolling overlay; geometry is then
+      // checked on the visible bar just like on an Always system.
+      await target.evaluate((element) => {
+        (element as HTMLElement).scrollTop = 40;
+      });
+      await expect
+        .poll(async () =>
+          (await targetMetrics(page, `#wms-scrollbar-coverage-host ${fixture.selector}`)).bars.some(
+            (bar) => bar.axis === 'vertical' && bar.visible === 'true',
+          ),
+        )
+        .toBe(true);
+    }
     const expectedPadding = fixture.expectedPadding ?? (fixture.noClearance ? '0px' : isMenu ? '10px' : '16px');
     expect(m.paddingRight).toBe(expectedPadding);
     expect(m.bars[0].ariaHidden).toBe('true');
