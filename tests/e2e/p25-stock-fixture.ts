@@ -237,3 +237,93 @@ export async function cleanupP25PageRows(rowset: P25PageRows): Promise<void> {
     await db.close();
   }
 }
+
+export interface P25GapRows {
+  suffix: string;
+  codes: string[];
+  orderIds: string[];
+}
+
+/**
+ * A06 真实 planGap=1 + page=2 前置夹具：
+ * 21 款聚合库存商品（DEMO-WH，货主 DEMO-SUPPLIER），每款在库 1 包/0.1t、开放出库计划 2 包/0.2t，
+ * 形成 21 个真实「本仓有缺口」行；配合 pageSize=20 时第 2 页有真实行。
+ * 只写临时测试库；用例结束精确清理。
+ */
+export async function seedP25GapRows(count = 21): Promise<P25GapRows> {
+  const db = e2eDatabase();
+  const suffix = randomUUID().slice(0, 8);
+  const codes = Array.from({ length: count }, (_, index) => `P25G${suffix}${String(index).padStart(2, '0')}`);
+  const orderIds = codes.map((_, index) => `p25g-${suffix}-${index}`);
+  try {
+    await db.transaction(async (tx) => {
+      for (let index = 0; index < codes.length; index += 1) {
+        const code = codes[index]!;
+        await tx.run(
+          `INSERT INTO master_products(code,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
+           VALUES(?, 'DEMO-SUPPLIER', ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
+          [code, `P25缺口商品-${code}`],
+        );
+      }
+      await insertStockRows(
+        tx,
+        codes.map((code) => ({
+          warehouseCode: 'DEMO-WH',
+          ownerCode: 'DEMO-SUPPLIER',
+          productCode: code,
+          packages: 1,
+          tonnes: '0.1000',
+        })),
+      );
+      const productIds = new Map(
+        (await tx.all('SELECT code,id FROM master_products WHERE code IN (' + codes.map(() => '?').join(',') + ')', codes)).map(
+          (row) => [String(row.code), String(row.id)],
+        ),
+      );
+      for (let index = 0; index < codes.length; index += 1) {
+        const code = codes[index]!;
+        const orderId = orderIds[index]!;
+        const productName = `P25缺口商品-${code}`;
+        await tx.run(
+          `INSERT INTO outbound_orders(id,order_no,customer_name,customer_code,owner_code,owner_name_snapshot,warehouse_code,vehicle_no,status,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?)`,
+          [
+            orderId,
+            `P25GO-${suffix}-${index}`,
+            '合成客户 1',
+            'DEMO-CUST-1',
+            'DEMO-SUPPLIER',
+            '合成货主',
+            'DEMO-WH',
+            `P25车-${suffix}-${index}`,
+            'open',
+            '2026-12-20 00:00:00.000',
+          ],
+        );
+        await tx.run(
+          `INSERT INTO outbound_lines(id,order_id,owner_code,product_code,product_id,product_name,planned_packages,planned_weight_tonnes,source_del_flag)
+           VALUES(?,?,?,?,?,?,?,?,0)`,
+          [orderId + '-L1', orderId, 'DEMO-SUPPLIER', code, productIds.get(code)!, productName, 2, '0.2000'],
+        );
+      }
+    });
+    return { suffix, codes, orderIds };
+  } finally {
+    await db.close();
+  }
+}
+
+export async function cleanupP25GapRows(rowset: P25GapRows): Promise<void> {
+  const db = e2eDatabase();
+  try {
+    const orderMarks = rowset.orderIds.map(() => '?').join(',');
+    const codeMarks = rowset.codes.map(() => '?').join(',');
+    const table = await stockTable(db);
+    await db.run(`DELETE FROM outbound_lines WHERE order_id IN (${orderMarks})`, rowset.orderIds);
+    await db.run(`DELETE FROM outbound_orders WHERE id IN (${orderMarks})`, rowset.orderIds);
+    await db.run(`DELETE FROM ${table} WHERE product_code IN (${codeMarks})`, rowset.codes);
+    await db.run(`DELETE FROM master_products WHERE code IN (${codeMarks})`, rowset.codes);
+  } finally {
+    await db.close();
+  }
+}

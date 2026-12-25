@@ -9,10 +9,13 @@ import {
 } from '@wms/contracts';
 import { T1_THEME_TOKENS } from '../../apps/web/src/theme/design-tokens';
 import { test } from './list-test';
+import { signInAs } from './session';
 import {
   cleanupP25Fixture,
+  cleanupP25GapRows,
   cleanupP25PageRows,
   seedP25Fixture,
+  seedP25GapRows,
   seedP25PageRows,
   type P25Fixture,
 } from './p25-stock-fixture';
@@ -114,6 +117,24 @@ function parseRowScope(url: URL): Record<string, unknown> {
   const raw = url.searchParams.get('rowScope');
   expect(raw, '请求必须携带 rowScope').not.toBeNull();
   return JSON.parse(raw!) as Record<string, unknown>;
+}
+
+/** A12/R-03：同一关键态同时保存真实 1440×960 与 1280×800 截图（文件名带真实宽度），结束后回到 1440×960。 */
+async function captureBothViewports(page: Page, name: string) {
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
+    await page.screenshot({
+      path: `.local/evidence/p25/${name}-${width}.png`,
+      fullPage: false,
+      animations: 'disabled',
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1440, 960]);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -218,13 +239,33 @@ test('P25 A02/A10 首屏 1440×960 与 1280×800：推荐列完整可见、无�
     { width: 1280, height: 800, minRows: 5 },
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // 1280 下侧栏收起有过渡：待表体可用宽稳定（无内部横向滚动）再量测，避免在过渡中间态误判。
     await expect.poll(() => listBody(page).evaluate((body) => body.scrollWidth <= body.clientWidth + 1)).toBe(true);
+    // P25 T11 V-04：视图切换/高度重算后，等表底合计与分页在 scrollY=0 时完整回到首屏（桌面 1440 仍 7 行，1280 保底 5 行）。
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const footer = document.querySelector('[data-testid="stock-list"] tfoot.ant-table-summary');
+            const pager = document.querySelector('[data-testid="stock-list"] .ant-pagination');
+            if (!footer || !pager) return false;
+            const footerRect = footer.getBoundingClientRect();
+            const pagerRect = pager.getBoundingClientRect();
+            return window.scrollY === 0 && footerRect.bottom <= innerHeight && pagerRect.bottom <= innerHeight;
+          }),
+        { timeout: 8000 },
+      )
+      .toBe(true);
     const metrics = await page.evaluate((keys) => {
       const root = document.querySelector('[data-testid="stock-list"]') as HTMLElement;
       const body = root.querySelector('.ant-table-body') as HTMLElement;
       const bodyRect = body.getBoundingClientRect();
+      const footer = root.querySelector('tfoot.ant-table-summary') as HTMLElement | null;
+      const footerRect = footer?.getBoundingClientRect();
+      const pager = root.querySelector('.ant-pagination') as HTMLElement | null;
+      const pagerRect = pager?.getBoundingClientRect();
       const columns = keys.map((key) => {
         const th = root.querySelector(`thead th[data-column-key="${key}"]`) as HTMLElement | null;
         const rect = th?.getBoundingClientRect();
@@ -252,6 +293,26 @@ test('P25 A02/A10 首屏 1440×960 与 1280×800：推荐列完整可见、无�
         rowCount: rowEls.length,
         pageScrollWidth: document.documentElement.scrollWidth,
         pageClientWidth: document.documentElement.clientWidth,
+        scrollY: window.scrollY,
+        innerHeight: window.innerHeight,
+        docScrollHeight: document.documentElement.scrollHeight,
+        docClientHeight: document.documentElement.clientHeight,
+        footer: footerRect
+          ? {
+              top: footerRect.top,
+              bottom: footerRect.bottom,
+              height: footerRect.height,
+              text: (footer?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            }
+          : null,
+        pager: pagerRect
+          ? {
+              top: pagerRect.top,
+              bottom: pagerRect.bottom,
+              height: pagerRect.height,
+              text: (pager?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            }
+          : null,
       };
     }, DEFAULT_COLUMNS);
     expect(metrics.bodyScrollWidth, `表体不应横向滚动 ${viewport.width}`).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
@@ -265,6 +326,49 @@ test('P25 A02/A10 首屏 1440×960 与 1280×800：推荐列完整可见、无�
     expect(metrics.columns.find((column) => column.key === 'action')!.fixedClass).toContain('ant-table-cell-fix');
     expect(metrics.fullyVisibleRows, `${viewport.width} 首屏完整数据行`).toBeGreaterThanOrEqual(viewport.minRows);
     expect(metrics.rowHeight).toBeLessThanOrEqual(60);
+    // P25 T11 V-04：表底合计与分页在 1440×960 / 1280×800 的 scrollY=0 首屏完整可见（bottom<=innerHeight）。
+    expect(metrics.scrollY, '量测时页面回到顶部 scrollY=0').toBe(0);
+    expect(metrics.footer, '表底合计行存在').not.toBeNull();
+    expect(metrics.pager, '分页存在').not.toBeNull();
+    expect(metrics.footer!.top).toBeGreaterThanOrEqual(0);
+    expect(metrics.footer!.bottom, `${viewport.width} 表底 bottom<=innerHeight`).toBeLessThanOrEqual(metrics.innerHeight + 0.5);
+    expect(metrics.pager!.top).toBeGreaterThanOrEqual(0);
+    expect(metrics.pager!.bottom, `${viewport.width} 分页 bottom<=innerHeight`).toBeLessThanOrEqual(metrics.innerHeight + 0.5);
+    // T11 量测口径：分页底部保留既有 TABLE_BOTTOM_GAP=16 的安全距离（允许 1px 取整）。
+    expect(metrics.pager!.bottom).toBeLessThanOrEqual(metrics.innerHeight - 15);
+    expect(metrics.footer!.top).toBeGreaterThanOrEqual(metrics.bodyRect.bottom - 2);
+    expect(metrics.bodyRect.bottom).toBeLessThanOrEqual(metrics.footer!.top + 2);
+    expect(metrics.footer!.text).toContain('当前页合计（本页 ');
+    expect(metrics.pager!.text).toMatch(/条\/页/);
+    // V-04：表格自身不再为旧 7 行保底额外撑高；1280 页面下方剩余约 47px 既有 PageShell 底部留白（非表格溢出）。
+    expect(metrics.docScrollHeight, `${viewport.width} 文档高度不因表格多占而显著增长`).toBeLessThanOrEqual(
+      metrics.innerHeight + (viewport.width === 1280 ? 64 : 16),
+    );
+    // P25-14：不可归龄保持 14px/18px 两行完整显示，不缩字号、不裁切。
+    if (viewport.width === 1280) {
+      const unaging = page.getByTestId('stock-unaging').first();
+      await expect(unaging).toBeVisible();
+      await expect(unaging).toContainText('不可归龄');
+      await expect(unaging).toContainText('吨');
+      await expect(unaging).toHaveCSS('font-size', '14px');
+      await expect(unaging).toHaveCSS('line-height', '18px');
+      const unagingBox = await unaging.evaluate((node) => {
+        const el = node as HTMLElement;
+        const cell = el.closest('td') as HTMLElement | null;
+        const rect = el.getBoundingClientRect();
+        const cellRect = cell?.getBoundingClientRect();
+        return {
+          insideCell: Boolean(cellRect && rect.top >= cellRect.top - 1 && rect.bottom <= cellRect.bottom + 1 && rect.left >= cellRect.left - 1 && rect.right <= cellRect.right + 1),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+        };
+      });
+      expect(unagingBox.insideCell, '不可归龄状态与吨数完整位于库龄单元格内').toBe(true);
+      expect(unagingBox.scrollWidth).toBeLessThanOrEqual(unagingBox.clientWidth + 1);
+      expect(unagingBox.scrollHeight).toBeLessThanOrEqual(unagingBox.clientHeight + 2);
+    }
     measurements.push({ viewport, ...metrics });
     await page.screenshot({
       path: `.local/evidence/p25/e2e-default-${viewport.width}.png`,
@@ -273,6 +377,115 @@ test('P25 A02/A10 首屏 1440×960 与 1280×800：推荐列完整可见、无�
     });
   }
   console.log('P25_E2E_A02', JSON.stringify(measurements));
+});
+
+test('P25 V-04 1280×800 默认（含不可归龄行）：保底 5 完整行、表底合计/分页首屏可见且表格不额外撑高页面', async ({ page }) => {
+  const { data } = await openStock(page, '/stock/query');
+  expect(data.items.length).toBeGreaterThanOrEqual(5);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1280, 800]);
+  // 侧栏收起有过渡：等表体可用宽与高度稳定，且表底/分页在 scrollY=0 首屏内。
+  await expect.poll(() => listBody(page).evaluate((body) => body.scrollWidth <= body.clientWidth + 1)).toBe(true);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const footer = document.querySelector('[data-testid="stock-list"] tfoot.ant-table-summary');
+          const pager = document.querySelector('[data-testid="stock-list"] .ant-pagination');
+          if (!footer || !pager) return false;
+          const fr = footer.getBoundingClientRect();
+          const pr = pager.getBoundingClientRect();
+          return window.scrollY === 0 && fr.bottom <= innerHeight + 0.5 && pr.bottom <= innerHeight + 0.5;
+        }),
+      { timeout: 8000 },
+    )
+    .toBe(true);
+  const metrics = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="stock-list"]') as HTMLElement;
+    const body = root.querySelector('.ant-table-body') as HTMLElement;
+    const bodyRect = body.getBoundingClientRect();
+    const footer = root.querySelector('tfoot.ant-table-summary') as HTMLElement;
+    const footerRect = footer.getBoundingClientRect();
+    const pager = root.querySelector('.ant-pagination') as HTMLElement;
+    const pagerRect = pager.getBoundingClientRect();
+    const rowEls = [...root.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const fullyVisibleRows = rowEls.filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= bodyRect.top - 1 && rect.bottom <= bodyRect.bottom + 1;
+    }).length;
+    const unagingEl = root.querySelector('[data-testid="stock-unaging"]') as HTMLElement | null;
+    const unagingRect = unagingEl?.getBoundingClientRect();
+    const unagingCell = unagingEl?.closest('td')?.getBoundingClientRect();
+    const unaging = unagingEl
+      ? {
+          text: (unagingEl.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          fontSize: getComputedStyle(unagingEl).fontSize,
+          lineHeight: getComputedStyle(unagingEl).lineHeight,
+          height: unagingRect!.height,
+          scrollWidth: unagingEl.scrollWidth,
+          clientWidth: unagingEl.clientWidth,
+          scrollHeight: unagingEl.scrollHeight,
+          clientHeight: unagingEl.clientHeight,
+          insideCell: Boolean(
+            unagingCell &&
+              unagingRect!.top >= unagingCell.top - 1 &&
+              unagingRect!.bottom <= unagingCell.bottom + 1 &&
+              unagingRect!.left >= unagingCell.left - 1 &&
+              unagingRect!.right <= unagingCell.right + 1,
+          ),
+        }
+      : null;
+    return {
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      scrollY: window.scrollY,
+      docScrollHeight: document.documentElement.scrollHeight,
+      docClientHeight: document.documentElement.clientHeight,
+      bodyTop: bodyRect.top,
+      bodyBottom: bodyRect.bottom,
+      bodyClientHeight: body.clientHeight,
+      bodyClientWidth: body.clientWidth,
+      bodyScrollWidth: body.scrollWidth,
+      fullyVisibleRows,
+      rowHeight: rowEls[0]?.getBoundingClientRect().height ?? 0,
+      footerTop: footerRect.top,
+      footerBottom: footerRect.bottom,
+      footerHeight: footerRect.height,
+      pagerTop: pagerRect.top,
+      pagerBottom: pagerRect.bottom,
+      pagerHeight: pagerRect.height,
+      footerText: (footer.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      pagerText: (pager.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      unaging,
+    };
+  });
+  expect(metrics.scrollY).toBe(0);
+  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
+  expect(metrics.fullyVisibleRows, '1280×800 至少 5 个完整数据行').toBeGreaterThanOrEqual(5);
+  expect(metrics.footerTop).toBeGreaterThanOrEqual(0);
+  expect(metrics.footerBottom).toBeLessThanOrEqual(800 + 0.5);
+  expect(metrics.pagerTop).toBeGreaterThanOrEqual(0);
+  expect(metrics.pagerBottom).toBeLessThanOrEqual(800 + 0.5);
+  expect(metrics.pagerBottom).toBeLessThanOrEqual(800 - 15);
+  // 表底紧随表体底部（表底/分页是自然回到首屏，不是被页面滚动或裁切）。
+  expect(Math.abs(metrics.footerTop - metrics.bodyBottom)).toBeLessThanOrEqual(2);
+  expect(metrics.footerText).toContain('当前页合计（本页 ');
+  expect(metrics.pagerText).toMatch(/条\/页/);
+  // V-04：文档高度不再因 stock 旧 7 行保底而被表格撑长；1280 下方仅既有约 47px PageShell 底部留白（非表格溢出）。
+  expect(metrics.docScrollHeight, '1280 文档高度仅余既有底部留白（上限 64px）').toBeLessThanOrEqual(800 + 64);
+  // P25-14：不可归龄行仍为 14px/18px 两行完整显示（不被缩字号/裁切），使 rowHeight 自然为高行口径。
+  expect(metrics.unaging, '默认 1280 视图含不可归龄行').not.toBeNull();
+  expect(metrics.unaging!.text).toContain('不可归龄');
+  expect(metrics.unaging!.text).toContain('吨');
+  expect(metrics.unaging!.fontSize).toBe('14px');
+  expect(metrics.unaging!.lineHeight).toBe('18px');
+  expect(metrics.unaging!.insideCell).toBe(true);
+  expect(metrics.unaging!.scrollWidth).toBeLessThanOrEqual(metrics.unaging!.clientWidth + 1);
+  expect(metrics.unaging!.scrollHeight).toBeLessThanOrEqual(metrics.unaging!.clientHeight + 2);
+  expect(metrics.unaging!.height).toBeGreaterThanOrEqual(34);
+  await page.screenshot({ path: '.local/evidence/p25/e2e-default-1280.png', fullPage: false, animations: 'disabled' });
+  console.log('P25_E2E_V04_1280', JSON.stringify(metrics));
 });
 
 test('P25 A03 无偏好新用户得到推荐布局，老用户 show/order/fixed/width 保留且不被静默改写', async ({ page }) => {
@@ -457,6 +670,8 @@ test('P25 A03 默认视图激活时应用推荐布局禁用并说明原因，不
   expect(new URL(page.url()).search).toBe('');
   await expect(page.getByTestId('default-view-bar')).toBeVisible();
   await expect(page.getByTestId('default-view-name')).toHaveText('P25 默认');
+  // P25 T8 R-03：默认视图生效态真实 1440/1280 双视口证据。
+  await captureBothViewports(page, 'e2e-default-view');
 
   const prefWrites: string[] = [];
   page.on('request', (request) => {
@@ -476,6 +691,20 @@ test('P25 A03 默认视图激活时应用推荐布局禁用并说明原因，不
   expect(await page.evaluate((key) => localStorage.getItem(key), defaultKey)).toBe(JSON.stringify({ name: 'P25 默认' }));
   await expect(page.getByTestId('default-view-bar')).toBeVisible();
   await page.screenshot({ path: '.local/evidence/p25/e2e-default-view-disabled-1440.png', fullPage: false, animations: 'disabled' });
+  // 真实 1280×800：列设置弹层在视口切换后可能重排/关闭，关闭则重开并再次确认禁用态与说明可见。
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1280, 800]);
+  if (!(await page.getByTestId('stock-apply-recommended-layout').isVisible().catch(() => false))) {
+    await page.getByTestId('stock-column-setting').click();
+  }
+  await expect(page.getByTestId('stock-apply-recommended-layout')).toBeVisible();
+  await expect(page.getByTestId('stock-apply-recommended-layout')).toBeDisabled();
+  await expect(page.getByTestId('stock-apply-recommended-disabled-reason')).toBeVisible();
+  await expect(page.getByTestId('stock-apply-recommended-disabled-reason')).toHaveText(
+    '当前使用默认视图 P25 默认，请先退出默认视图再应用',
+  );
+  await page.screenshot({ path: '.local/evidence/p25/e2e-default-view-disabled-1280.png', fullPage: false, animations: 'disabled' });
+  await page.setViewportSize({ width: 1440, height: 960 });
 });
 
 test('P25 A04 展开行只留摘要/最近3条流水/件重入口；高度 ≤260、下一条主行可见、无第三层纵向滚动', async ({ page }) => {
@@ -745,7 +974,8 @@ test('P25 A05/A08 行级抽屉两页签各守其范围：默认分仓核对含�
     await expect(page.getByTestId('stock-gap-apply-hint')).toContainText('仅此主动动作会改变主表范围');
     // 未打开件重明细前不请求桶。
     expect(bucketRequests).toHaveLength(0);
-    await screenDrawer(page, 'e2e-row-drawer-gap');
+    // P25 T8 R-03：分仓核对页签真实 1440×960 与 1280×800 双视口截图（文件名即真实宽度）。
+    await captureBothViewports(page, 'e2e-row-drawer-gap');
 
     // 切到件重明细：只发起一次严格 rowScope 查询（仓库+货主+商品+批号 A+等级 优等品），不含旧过滤字段。
     const bucketResponse = page.waitForResponse((response) => new URL(response.url()).pathname === BUCKETS_PATH);
@@ -775,7 +1005,8 @@ test('P25 A05/A08 行级抽屉两页签各守其范围：默认分仓核对含�
     await expect(drawerTable).not.toContainText('AB');
     await expect(drawerTable).not.toContainText('合格品');
     expect(bucketRequests).toHaveLength(1);
-    await screenDrawer(page, 'e2e-row-drawer-buckets');
+    // P25 T8 R-03：件重明细页签真实 1440×960 与 1280×800 双视口截图。
+    await captureBothViewports(page, 'e2e-row-drawer-buckets');
 
     // 切回分仓核对再回件重明细：同一页签保留挂载与缓存，不再请求桶。
     await page.getByRole('tab', { name: '分仓核对' }).click();
@@ -783,7 +1014,12 @@ test('P25 A05/A08 行级抽屉两页签各守其范围：默认分仓核对含�
     await page.getByRole('tab', { name: '件重明细' }).click();
     await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 1 个桶 · 2 件 · 0.6110 吨');
     expect(bucketRequests).toHaveLength(1);
+    // 修正原先把 1440 视口误命名成 drawer-1280 的问题：这里先切到真实 1280×800 再截图。
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1280, 800]);
     await page.screenshot({ path: '.local/evidence/p25/e2e-drawer-1280.png', fullPage: false, animations: 'disabled' });
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1440, 960]);
 
     // 关闭（Esc）：改写主表 URL 的请求为 0，URL 与行不变、焦点回触发按钮。
     const beforeUrl = page.url();
@@ -1356,7 +1592,8 @@ test('P25 A09 汇总标签同响应；筛选范围变化延迟响应不混旧结
     await expect(page.locator('[data-summary-field="productName"]')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(0);
     await expect(page.getByText(oldTop, { exact: true })).toHaveCount(0);
-    await page.screenshot({ path: '.local/evidence/p25/e2e-scope-loading-1440.png', fullPage: false, animations: 'disabled' });
+    // P25 T8 R-03：筛选范围加载态真实 1440×960 与 1280×800 双视口证据。
+    await captureBothViewports(page, 'e2e-scope-loading');
     expect(scopeHeld).toBe(true);
     releaseScope();
     const scoped = webStockQueryListSchema.parse((await (await scopeResponse).json()).data);
@@ -1395,7 +1632,8 @@ test('P25 A09 汇总标签同响应；筛选范围变化延迟响应不混旧结
     await expect(page.locator('[data-summary-field="productName"]')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get('warehouseCodes')).toBe('DEMO-WH');
-    await page.screenshot({ path: '.local/evidence/p25/e2e-scope-failed-1440.png', fullPage: false, animations: 'disabled' });
+    // P25 T8 R-03：失败态真实 1440×960 与 1280×800 双视口证据。
+    await captureBothViewports(page, 'e2e-scope-failed');
     await page.unroute('**/api/v1/web/lists/stock?**');
     const retryResponse = page.waitForResponse(
       (response) =>
@@ -1421,13 +1659,18 @@ test('P25 A09 汇总标签同响应；筛选范围变化延迟响应不混旧结
   await expect(summaryField(page, 'packages')).toHaveText('—');
   await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(0);
-  await page.screenshot({ path: '.local/evidence/p25/e2e-empty-1440.png', fullPage: false, animations: 'disabled' });
+  // P25 T8 R-03：合法空态真实 1440×960 与 1280×800 双视口证据。
+  await captureBothViewports(page, 'e2e-empty');
   } finally {
     await cleanupP25PageRows(pageRows);
   }
 });
 
 test('P25 A11 既有入口回归：行内仅核对为文字主操作，其余在更多；全量桶层视图与全量流水入口保留', async ({ page }) => {
+  let fixture: P25Fixture | undefined;
+  try {
+  // 隔离运行本 spec 时种子库默认只有聚合库存；写入桶夹具以验证全量桶层视图确实有行可核对。
+  fixture = await seedP25Fixture();
   const { data } = await openStock(page, '/stock/query?pageSize=20&layer=all');
   const target = data.items.find((item) => item.bucket.pieces > 0) ?? data.items[0]!;
   const row = await rowForItem(page, target);
@@ -1442,6 +1685,287 @@ test('P25 A11 既有入口回归：行内仅核对为文字主操作，其余在
   await expect(menu.getByRole('menuitem', { name: '加入已选', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   // 图例/统计与“查看全部流水”入口仍在结果工具栏。
-  await expect(page.getByTestId('stock-all-movements')).toBeVisible();
+  const allMovements = page.getByTestId('stock-all-movements');
+  await expect(allMovements).toBeVisible();
+  await expect(allMovements).toHaveAttribute('href', /^\/reports\/stock-ledger/);
   await expect(page.getByTestId('stock-density-summary')).toBeVisible();
+  // P25 T8：A11 标题与断言对齐——真正切到全量桶层视图，确认桶表与管理员行内桶级操作仍在（非仅主表行）。
+  const bucketResponse = page.waitForResponse((response) => new URL(response.url()).pathname === BUCKETS_PATH);
+  await page.getByRole('radiogroup', { name: '库存计量方式视图' }).getByText('按件重登记', { exact: true }).click();
+  await bucketResponse;
+  await expect(page).toHaveURL(/layer=bucket/);
+  await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
+  const bucketRows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
+  await expect(bucketRows.first()).toBeVisible();
+  await expect(bucketRows.first().getByRole('button', { name: '更新粗位置', exact: true })).toBeVisible();
+  await expect(bucketRows.first().getByRole('button', { name: '调整件数', exact: true })).toBeVisible();
+  } finally {
+    if (fixture) await cleanupP25Fixture(fixture);
+  }
+});
+
+test('P25-11 分行行不可展开且无 /stock/peek 422；split 更多无更新粗位置，全量桶层与行抽屉桶级粗位置入口保留', async ({
+  page,
+}) => {
+  let fixture: P25Fixture | undefined;
+  try {
+    fixture = await seedP25Fixture();
+    const fx = fixture;
+    const peekResponses: { status: number; url: string }[] = [];
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname === '/api/v1/stock/peek') {
+        peekResponses.push({ status: response.status(), url: response.url() });
+      }
+    });
+
+    // layer=all + split=batch-grade：同仓/同货主/同商品 5 个分行行，显式开启粗位置列。
+    const { data } = await openStock(
+      page,
+      `/stock/query?owner=DEMO-SUPPLIER&productCode=${encodeURIComponent(fx.main.code)}&warehouseCodes=${fx.warehouse.code}&layer=all&split=batch-grade&show=rough&pageSize=50`,
+    );
+    await expect(rows(page)).toHaveCount(5);
+    expect(
+      data.items.every(
+        (item) =>
+          item.warehouseCode === fx.warehouse.code &&
+          item.ownerCode === 'DEMO-SUPPLIER' &&
+          item.productCode === fx.main.code &&
+          item.inventoryLayer === 'bucket',
+      ),
+    ).toBe(true);
+    await expect(page.getByRole('columnheader', { name: '区域', exact: true })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: '包装特征', exact: true })).toBeVisible();
+
+    // 全部 5 个 split 行展开按钮禁用；强制触发点击也不出现展开行、不请求 /stock/peek（无 422、无错误告警/流水）。
+    for (let index = 0; index < 5; index += 1) {
+      const expand = rows(page).nth(index).getByRole('button', { name: '展开最近流水', exact: true });
+      await expect(expand).toBeVisible();
+      await expect(expand).toBeDisabled();
+      await expand.dispatchEvent('click');
+    }
+    await expect(page.locator('.ant-table-expanded-row:visible')).toHaveCount(0);
+    await expect(page.locator('.ant-table-expanded-row')).toHaveCount(0);
+    expect(peekResponses).toHaveLength(0);
+    expect(peekResponses.filter((item) => item.status >= 400)).toHaveLength(0);
+    await expect(page.getByText('暂时无法读取', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('该商品暂无流水', { exact: true })).toHaveCount(0);
+
+    // split 行「更多」菜单：无“更新粗位置”（聚合层目标）、无“调整库存”；保留“查看件重明细”行抽屉入口。
+    for (let index = 0; index < 5; index += 1) {
+      await rows(page).nth(index).getByTestId('stock-row-more').click();
+      const menu = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu');
+      await expect(menu.getByRole('menuitem', { name: '查看件重明细', exact: true })).toBeVisible();
+      await expect(menu.getByRole('menuitem', { name: '更新粗位置', exact: true })).toHaveCount(0);
+      await expect(menu.getByRole('menuitem', { name: '调整库存', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.ant-dropdown:not(.ant-dropdown-hidden)')).toHaveCount(0);
+    }
+
+    // 行级件重明细抽屉仍可打开，且管理员桶级操作“更新粗位置/调整件数”保留（本次只打开不保存）。
+    const targetRow = await splitRow(page, { batchNo: 'A', grade: '优等品' });
+    await chooseMoreAction(page, targetRow, '查看件重明细');
+    await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 1 个桶 · 2 件 · 0.6110 吨');
+    await expect(page.getByTestId('stock-row-bucket-rough')).toBeVisible();
+    await expect(page.getByTestId('stock-row-bucket-adjust')).toBeVisible();
+    await page.getByTestId('stock-row-bucket-rough').click();
+    await expect(page.getByTestId('rough-location-target')).toContainText('按件重登记');
+    await page.locator('.ant-drawer:visible').last().locator('.ant-drawer-close').click();
+    await expect(page.getByTestId('rough-location-target')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
+
+    // 全量桶层视图仍保留管理员行内“更新粗位置/调整件数”，可打开桶级粗位置抽屉。
+    const bucketListResponse = page.waitForResponse((response) => new URL(response.url()).pathname === BUCKETS_PATH);
+    await page.goto(
+      `/stock/query?layer=bucket&owner=DEMO-SUPPLIER&productCode=${encodeURIComponent(fx.main.code)}&warehouseCodes=${fx.warehouse.code}&pageSize=50`,
+    );
+    await bucketListResponse;
+    await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
+    const bucketRows = page.getByTestId('stock-bucket-table').locator('tbody tr[data-row-key]');
+    await expect(bucketRows).toHaveCount(5);
+    for (let index = 0; index < 5; index += 1) {
+      await expect(bucketRows.nth(index).getByRole('button', { name: '更新粗位置', exact: true })).toBeVisible();
+      await expect(bucketRows.nth(index).getByRole('button', { name: '调整件数', exact: true })).toBeVisible();
+    }
+    await bucketRows.first().getByRole('button', { name: '更新粗位置', exact: true }).click();
+    await expect(page.getByTestId('rough-location-target')).toContainText('按件重登记');
+    await page.locator('.ant-drawer:visible').last().locator('.ant-drawer-close').click();
+    await expect(page.getByTestId('rough-location-target')).toHaveCount(0);
+    // 全程无 /stock/peek（422 无从发生）。
+    expect(peekResponses).toHaveLength(0);
+    console.log('P25_E2E_T8_SPLIT', JSON.stringify({ splitRows: 5, peekResponses: peekResponses.length, bucketRows: 5 }));
+  } finally {
+    if (fixture) await cleanupP25Fixture(fixture);
+  }
+});
+
+test('P25 operator 行抽屉桶级操作只读；admin 调整件数/更新粗位置可打开且取消不写', async ({ page }) => {
+  let fixture: P25Fixture | undefined;
+  try {
+    fixture = await seedP25Fixture();
+    const fx = fixture;
+    const username = `p25-op-${fx.suffix}`;
+    const origin = new URL(page.url()).origin;
+    const created = await page.request.post('/api/v1/accounts', {
+      headers: { Origin: origin },
+      data: { username, displayName: '合成仓管员', password: 'Operator-password-123', role: 'operator' },
+    });
+    expect(created.status()).toBe(200);
+    const stockUrl =
+      `/stock/query?owner=DEMO-SUPPLIER&productCode=${encodeURIComponent(fx.main.code)}` +
+      `&warehouseCodes=${fx.warehouse.code}&split=batch-grade&pageSize=50`;
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith('/api/v1/stock/') && request.method() !== 'GET') {
+        writes.push(`${request.method()} ${url.pathname}`);
+      }
+    });
+
+    // operator：行抽屉件重明细可见，但桶级调整/粗位置写入口不存在。
+    await page.context().clearCookies();
+    await signInAs(page, username, 'Operator-password-123');
+    await openStock(page, stockUrl);
+    await expect(rows(page)).toHaveCount(5);
+    const operatorRow = await splitRow(page, { batchNo: 'A', grade: '优等品' });
+    await chooseMoreAction(page, operatorRow, '查看件重明细');
+    await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 1 个桶 · 2 件 · 0.6110 吨');
+    const drawerTable = page.getByTestId('stock-row-buckets-table');
+    await expect(drawerTable.locator('tbody tr[data-row-key]')).toHaveCount(1);
+    await expect(drawerTable.getByTestId('stock-row-bucket-adjust')).toHaveCount(0);
+    await expect(drawerTable.getByTestId('stock-row-bucket-rough')).toHaveCount(0);
+    await expect(drawerTable.getByRole('button', { name: '调整件数', exact: true })).toHaveCount(0);
+    await expect(drawerTable.getByRole('button', { name: '更新粗位置', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
+
+    // admin：同一行抽屉出现调整件数/更新粗位置；分别打开并取消，零写请求。
+    await page.context().clearCookies();
+    await signInAs(page, 'owner', 'e2e-only-password');
+    await openStock(page, stockUrl);
+    await expect(rows(page)).toHaveCount(5);
+    const adminRow = await splitRow(page, { batchNo: 'A', grade: '优等品' });
+    await chooseMoreAction(page, adminRow, '查看件重明细');
+    await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 1 个桶 · 2 件 · 0.6110 吨');
+    const adjustButton = page.getByTestId('stock-row-bucket-adjust');
+    const roughButton = page.getByTestId('stock-row-bucket-rough');
+    await expect(adjustButton).toBeVisible();
+    await expect(adjustButton).toHaveText('调整件数');
+    await expect(roughButton).toBeVisible();
+    await expect(roughButton).toHaveText('更新粗位置');
+
+    await roughButton.click();
+    await expect(page.getByTestId('rough-location-target')).toContainText('按件重登记');
+    await page.locator('.ant-drawer:visible').last().locator('.ant-drawer-close').click();
+    await expect(page.getByTestId('rough-location-target')).toHaveCount(0);
+    await adjustButton.click();
+    await expect(page.getByTestId('bucket-adjust-before')).toHaveText('2');
+    await page.locator('.ant-drawer:visible').last().locator('.ant-drawer-close').click();
+    await expect(page.getByTestId('bucket-adjust-before')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
+    expect(writes).toEqual([]);
+    console.log('P25_E2E_T8_ROLES', JSON.stringify({ operatorButtons: 0, adminButtons: ['调整件数', '更新粗位置'], writes }));
+  } finally {
+    if (fixture) await cleanupP25Fixture(fixture);
+  }
+});
+
+test('P25 A06 真实 planGap=1 且 page=2 前置：主动应用清 planGap 并回到第 1 页', async ({ page }) => {
+  let gaps: Awaited<ReturnType<typeof seedP25GapRows>> | undefined;
+  try {
+    gaps = await seedP25GapRows(21);
+    const { data, requestUrl } = await openStock(page, '/stock/query?planGap=1&page=2&pageSize=20');
+    expect(requestUrl.searchParams.get('planGap')).toBe('1');
+    expect(requestUrl.searchParams.get('page')).toBe('2');
+    expect(data.page).toBe(2);
+    expect(data.total).toBeGreaterThanOrEqual(21);
+    expect(data.items.length).toBeGreaterThan(0);
+    expect(data.items.every((item) => item.hasGap === true)).toBe(true);
+    const target = data.items.find((item) => gaps!.codes.includes(item.productCode));
+    expect(target, '第 2 页含本夹具真实缺口行').toBeTruthy();
+    const targetRow = await rowForItem(page, target!);
+    await expect(targetRow.getByTestId('stock-row-gap-inline')).toBeVisible();
+
+    const { gapData } = await openRowDetailByCheck(page, targetRow);
+    expect(gapData.items.every((item) => item.ownerCode === target!.ownerCode && item.productCode === target!.productCode)).toBe(true);
+    expect(gapData.items.some((item) => item.warehouseCode === 'DEMO-WH')).toBe(true);
+    const appliedPromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === LIST_PATH &&
+        url.searchParams.get('owner') === 'DEMO-SUPPLIER' &&
+        url.searchParams.get('productCode') === target!.productCode
+      );
+    });
+    await page.getByTestId('stock-gap-drawer').getByRole('button', { name: '选择此款全部匹配仓库', exact: true }).click();
+    const appliedResponse = await appliedPromise;
+    const appliedUrl = new URL(appliedResponse.url());
+    const applied = webStockQueryListSchema.parse((await appliedResponse.json()).data);
+    expect(applied.page).toBe(1);
+    expect(appliedUrl.searchParams.get('planGap')).toBeNull();
+    expect(appliedUrl.searchParams.get('page')).not.toBe('2');
+    expect(appliedUrl.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    expect(appliedUrl.searchParams.get('productCode')).toBe(target!.productCode);
+    await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
+    const after = new URL(page.url());
+    expect(after.searchParams.get('planGap')).toBeNull();
+    expect([null, '1']).toContain(after.searchParams.get('page'));
+    expect(after.searchParams.get('owner')).toBe('DEMO-SUPPLIER');
+    expect(after.searchParams.get('productCode')).toBe(target!.productCode);
+    await expect(rows(page)).toHaveCount(applied.items.length);
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByTestId('stock-list')).toContainText('P25缺口商品');
+    console.log(
+      'P25_E2E_A06_PLANGAP_PAGE',
+      JSON.stringify({
+        before: { planGap: '1', page: 2, total: data.total, pageItems: data.items.length },
+        appliedRequest: appliedUrl.search,
+        appliedPage: applied.page,
+        appliedTotal: applied.total,
+      }),
+    );
+  } finally {
+    if (gaps) await cleanupP25GapRows(gaps);
+  }
+});
+
+test('P25 A04 非分行行件重入口 N=行内按件重登记件数（5 桶 15 件），不是桶数', async ({ page }) => {
+  let fixture: P25Fixture | undefined;
+  try {
+    fixture = await seedP25Fixture();
+    const fx = fixture;
+    const { data } = await openStock(
+      page,
+      `/stock/query?warehouseCodes=${fx.warehouse.code}&productCode=${encodeURIComponent(fx.main.code)}&pageSize=20`,
+    );
+    await expect(rows(page)).toHaveCount(1);
+    expect(data.items[0]!.bucket.pieces).toBe(15);
+    const row = rows(page).first();
+    await row.getByRole('button', { name: '展开最近流水' }).click();
+    const expanded = page.locator('.ant-table-expanded-row:visible').first();
+    const openButton = expanded.getByTestId('stock-peek-buckets-open');
+    await expect(openButton).toHaveText('查看件重明细（15 件）');
+    await expect(openButton).not.toContainText('5 个桶');
+    const bucketResponsePromise = page.waitForResponse((response) => new URL(response.url()).pathname === BUCKETS_PATH);
+    await openButton.click();
+    const bucketResponse = await bucketResponsePromise;
+    const bucketData = stockBucketListSchema.parse((await bucketResponse.json()).data);
+    expect(bucketData.total).toBe(5);
+    expect(bucketData.summary).toEqual({ pieces: 15, weightGrams: 4_499_500 });
+    expect(parseRowScope(new URL(bucketResponse.url()))).toEqual({
+      warehouseCode: fx.warehouse.code,
+      ownerCode: 'DEMO-SUPPLIER',
+      productCode: fx.main.code,
+    });
+    await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 5 个桶 · 15 件 · 4.4995 吨');
+    await expect(page.getByTestId('stock-row-buckets-scope')).toContainText(
+      '本行不分行：覆盖本行范围内的全部批号、等级与单件重量。',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
+    console.log('P25_E2E_A04_PIECES_VS_BUCKETS', JSON.stringify({ button: '查看件重明细（15 件）', buckets: 5, pieces: 15 }));
+  } finally {
+    if (fixture) await cleanupP25Fixture(fixture);
+  }
 });
