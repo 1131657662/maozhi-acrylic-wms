@@ -1,8 +1,8 @@
 # P25 库存查询页信息架构与件重明细优化（规格）
 
-> **状态（2026-12-25 P25 requirements，docs-only）**：用户确认“按照你的推荐来”，即采用 **A：为只读件重桶查询增加精确行范围契约**，并保留“分仓核对”的**当前筛选上下文**语义。本文件为已确认需求与合同，**未实现、未验证、未验收**。
+> **状态（2026-12-25 P25 requirements，docs-only）**：用户确认“按照你的推荐来”，即采用 **A：为只读件重桶查询增加精确行范围契约**，并保留“分仓核对”的**当前筛选上下文**语义。**2026-12-26 回填：实现、独立验证与最终复审完成；A01–A11 通过，A12 待最终 L3；未验收、未合并、未推送。**
 > 基线：`master@f1a275c8`。分支 `codex/p25-stock-query-ux`，worktree `.local/p25-work`。迁移仍为 **134 SQL 文件 / 67 组 / 最新 068**，本批无迁移。页面计数保持 **45 path / 15 hideInMenu / 侧栏 28（2/2/6/4/7/4/3）/ 报表分析 7**；不新增路由/侧栏/权限点/角色，角色仍仅 `admin`/`operator`。
-> 需求依据：`.local/stock-query-optimization-plan.md`（v0.2）、`.local/stock-query-readonly-verification.md`；用户 2026-12-25 确认；`DECISION_LOG` P25-1…P25-15。
+> 需求依据：`.local/stock-query-optimization-plan.md`（v0.2）、`.local/stock-query-readonly-verification.md`；用户 2026-12-25 确认；`DECISION_LOG` P25-1…P25-16。
 > 配套验收：[P25_ACCEPTANCE.md](P25_ACCEPTANCE.md)。本文件只登记合同；未授权 merge/push/预览重建/业务库迁移，不启动生产验收。
 
 ## 1. 目标、范围与不变量
