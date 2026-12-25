@@ -55,9 +55,13 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
     await blocked;
     await masterPage(route, []);
   });
+  // FL-26：防抖 300ms 边界由受控时钟精确驱动。时钟随页面加载自然流动（避免页面初始化被冻结），
+  // 页面就绪后立即 pauseAt 暂停；此后只有 runFor 会推进时钟，真实操作的耗时不再提前触发防抖定时器。
+  await page.clock.install();
   await page.goto('/outbound/new');
   const input = page.getByLabel('车号', { exact: true });
-  await page.clock.install();
+  await expect(input).toBeVisible();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await input.fill('8');
   await page.clock.runFor(100);
   await input.fill('80807');
@@ -65,6 +69,8 @@ test('B6g-2 车辆防抖后用 q 查询，加载显示 Spin，零结果与等待
   expect(requests).toEqual([]);
   await page.clock.runFor(1);
   await expect.poll(() => requests).toEqual(['80807']);
+  // 防抖边界已确定；恢复真实时钟让下拉加载态/动画正常推进，后续断言与时钟推进无关。
+  await page.clock.resume();
   await expect(searchPopup(page).getByRole('status', { name: '正在搜索' })).toBeVisible();
   await expect(searchPopup(page)).not.toContainText('没有匹配的车辆');
   release();
