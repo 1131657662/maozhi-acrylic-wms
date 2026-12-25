@@ -2,7 +2,8 @@
  * P13-WX「我的」页视觉修复 v2（个人工作台 · 分层归口）静态守卫。
  *
  * 范围：只验证 pages/mine/index.wxml + index.wxss 的视觉/层级/长文本/主次修复（design-audit F-01..F-10），
- * 以及本次视觉调整不得触碰的业务绑定、文案、只读口径、退出/解绑后置与确认保护（index.js/json 0 改动）。
+ * 以及账号与安全迁出后：我的页仅留低权重入口行、无直接退出/解绑控件与旧 handlers、无头像/社交化 hero；
+ * 退出/解绑的整宽按钮、确认与未确认登记保护移交 pages/account-security（见 account-security.test.cjs）。
  * 真实 DevTools 两视口截图/rect/注入由 integrator 与独立设计复验另做；本文件只做静态契约回归。
  */
 const { test } = require('node:test');
@@ -21,7 +22,7 @@ const JS = read('pages/mine/index.js');
 const MINE_JSON = JSON.parse(read('pages/mine/index.json'));
 const VISIBLE = WXML.replace(/<!--[\s\S]*?-->/g, '');
 
-const INDEX_JS_HASH = '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54';
+const INDEX_JS_HASH = '8f0cbdca8b077cba538a3c425b69da35bdded76eabf51b609cfd16de402b8eb2';
 const GROW_STYLE = 'custom-style="width: 100% !important; min-width: 0 !important;"';
 
 // ---------------------------------------------------------------------------
@@ -133,6 +134,8 @@ test('mine-visual 01 原生导航与作用域：仅原生 navigationBar「我的
     assert.equal(VISIBLE.includes(needle), false, `我的页不得自绘导航/页内大标题：${needle}`);
   });
   assert.equal(/hasOwnProperty/.test(VISIBLE), false);
+  // WMS 工具化身份带：不要头像/首字头像/社交化 hero，也不恢复微信个人资料采集。
+  assert.equal(/<image\b|avatar|头像|nickName|getUserProfile|getUserInfo|mine-hero/i.test(VISIBLE), false, '我的页不得出现头像/hero/微信资料采集');
 
   // 纯静态样式约束：无裸色、无字族/渐变/阴影/!important，全部字号走 token。
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(CSS), false, '不应包含裸 hex 色值');
@@ -167,7 +170,7 @@ test('mine-visual 01 原生导航与作用域：仅原生 navigationBar「我的
 // 02 F-02 三层级
 // ---------------------------------------------------------------------------
 
-test('mine-visual 02 F-02 三层级：身份带轻底锚点 + 库存唯一 KPI 焦点 + 作业/最近内容卡 + 账号页脚带，顺序不变', () => {
+test('mine-visual 02 F-02 三层级：身份带轻底锚点 + 库存唯一 KPI 焦点 + 作业/最近内容卡 + 低权重账号入口行，顺序不变', () => {
   const order = ['mine-identity', '仓库库存', '我的作业', '最近查看', '账号与安全'].map((marker) => WXML.indexOf(marker));
   order.forEach((index, i) => assert.ok(index >= 0, `缺少区块标记 ${i}`));
   for (let i = 1; i < order.length; i += 1) assert.ok(order[i] > order[i - 1], '区块顺序应为 身份→库存→作业→最近→账号（不变）');
@@ -196,15 +199,21 @@ test('mine-visual 02 F-02 三层级：身份带轻底锚点 + 库存唯一 KPI �
   assert.equal(declOf('.mine-layer-main', 'font-weight'), 'var(--weight-bold)');
   assert.equal(declOf('.mine-layer-main', 'font-variant-numeric'), 'tabular-nums');
 
-  // 第三层：账号与安全脱离白卡同权，改为无卡页脚带（顶部 hairline、加大上间距、次级标题）。
-  assert.ok(VISIBLE.includes('<view class="mine-footer">'), '账号与安全为独立页脚带，不再 .card');
-  assert.equal(/class="[^"]*\bcard\b[^"]*mine-footer/.test(VISIBLE), false);
-  const footer = rule('.mine-footer');
-  assert.equal(decl(footer, 'margin-top'), 'var(--space-8)', '页脚带与上一卡拉开 16px');
-  assert.ok(decl(footer, 'border-top').includes('var(--color-border-soft)'), '页脚带顶部 hairline');
-  assert.equal(declOf('.mine-footer .mine-section-title', 'font-size'), 'var(--font-body)');
-  assert.equal(declOf('.mine-footer .mine-section-title', 'color'), 'var(--color-text-secondary)');
-  assert.ok(WXML.trimEnd().endsWith('</view>\n</view>'), '页脚带仍是页面最后一个区块');
+  // 第三层：账号与安全已迁至独立原生子页，主页只留透明 hairline 入口行（不用第五张同权白卡）。
+  assert.ok(VISIBLE.includes('<view class="mine-account-entry" bindtap="goAccountSecurity">'), '账号与安全为低权重入口行');
+  assert.equal(VISIBLE.includes('mine-footer'), false, '旧账号页脚带（说明+退出/解绑）已移除');
+  assert.equal(/class="[^"]*\bcard\b[^"]*mine-account-entry/.test(VISIBLE), false, '入口行不套 .card 白卡');
+  const entry = rule('.mine-account-entry');
+  assert.equal(decl(entry, 'background'), '', '入口行透明底，不与业务白卡同权');
+  assert.equal(decl(entry, 'border-radius'), '', '入口行不做卡片圆角');
+  assert.equal(decl(entry, 'min-height'), 'var(--touch-target)', '入口行触控高度 ≥44');
+  assert.equal(decl(entry, 'border-top'), 'var(--border-width) solid var(--color-border-soft)', '入口行顶部 hairline');
+  assert.equal(declOf('.mine-account-entry-title', 'font-size'), 'var(--font-body)');
+  assert.equal(declOf('.mine-account-entry-title', 'font-weight'), 'var(--weight-medium)');
+  assert.equal(declOf('.mine-account-entry-title', 'color'), 'var(--color-text)');
+  assert.equal(declOf('.mine-account-entry-meta', 'font-size'), 'var(--font-desc)');
+  assert.equal(declOf('.mine-account-entry-meta', 'color'), 'var(--color-text-secondary)');
+  assert.ok(WXML.trimEnd().endsWith('</view>\n</view>'), '账号入口行仍是页面最后一个区块');
 });
 
 // ---------------------------------------------------------------------------
@@ -345,61 +354,47 @@ test('mine-visual 05 F-05 未确认提示主次：两态「到复核页核对」
 });
 
 // ---------------------------------------------------------------------------
-// 06 F-04 / F-07 账号页脚
+// 06 F-04 / F-07 账号操作迁出（入口行）
 // ---------------------------------------------------------------------------
 
-test('mine-visual 06 F-04/F-07 账号页脚：说明原文 12px muted；退出/解绑同宽整宽、纵向 8px 分离、后置、描边语义与 loading/disabled 保护不变', () => {
-  const logout = singleButton('退出登录');
-  const unbind = singleButton('解绑当前微信');
-  [logout, unbind].forEach((button) => {
-    assert.ok(hasTruthyBlock(button.attrs), `${button.label} 保持 block`);
-    assert.ok(button.attrs.includes(GROW_STYLE), `${button.label} 补 PA-01 同款内联整宽覆盖，消除原生 184px 默认宽度`);
-  });
+test('mine-visual 06 F-04/F-07 账号操作迁出：我的页无退出/解绑控件、说明与旧 handlers/状态；仅留低权重入口行指向独立原生子页', () => {
+  // 主页不得再出现直接退出/解绑控件（按钮、loading/disabled 标记或旧事件绑定）。
+  assert.equal(buttonsByLabel('退出登录').length, 0, '我的页不得再有「退出登录」按钮');
+  assert.equal(buttonsByLabel('解绑当前微信').length, 0, '我的页不得再有「解绑当前微信」按钮');
+  assert.equal(/bind(?:tap|:click)="(?:logout|unbind)"/.test(VISIBLE), false, '我的页 WXML 不得绑定 logout/unbind');
+  assert.equal(/loggingOut|unbinding/.test(VISIBLE), false, '我的页 WXML 不再保留账号操作 loading/disabled 标记');
+  assert.equal(/退出只结束当前小程序登录|解绑会解除当前账号与微信的绑定/.test(VISIBLE), false, '账号说明随操作迁至子页，不在主页重复');
+  assert.equal(VISIBLE.includes('mine-footer') || VISIBLE.includes('mine-account-note') || VISIBLE.includes('mine-account-actions'), false, '旧账号页脚节点/类名不残留');
 
-  // 退出：default 描边（无 type / 无 plain）；解绑：plain danger 描边。均非实心主色/实心红。
-  assert.equal(/\stype=/.test(` ${logout.attrs}`), false, '退出登录保持 default 描边，不改 primary/danger');
-  assert.equal(hasPlain(logout.attrs), false, '退出登录保持 default 描边，不改 plain 语义');
-  assert.ok(logout.attrs.includes('loading="{{loggingOut}}"'));
-  assert.ok(logout.attrs.includes('disabled="{{loggingOut || unbinding}}"'));
-  assert.ok(logout.attrs.includes('bind:click="logout"'));
+  // 入口行：真实 view 盒、透明 hairline、文案+绑定状态+chevron；只读 me 可为空时兜底「查看」。
+  const entryMatch = /<view class="mine-account-entry" bindtap="goAccountSecurity">([\s\S]*?)<\/view>/.exec(VISIBLE);
+  assert.ok(entryMatch, '我的页保留「账号与安全」入口行');
+  assert.ok(entryMatch[1].includes('<text class="mine-account-entry-title">账号与安全</text>'));
+  assert.ok(entryMatch[1].includes("<text class=\"mine-account-entry-meta\">{{me ? me.boundLabel : '查看'}} ›</text>"), '右侧显示真实绑定状态，me 为空时兜底「查看」');
+  assert.equal(/<image\b|avatar|头像|nickName|getUserProfile|getUserInfo/i.test(entryMatch[1]), false, '入口不含头像/社交化元素');
+  assert.equal(/<text[^>]*\bbind(?:tap|:click)=/.test(VISIBLE), false, '入口用真实 view 盒，不用 <text> 绑定点击');
+  const entry = rule('.mine-account-entry');
+  assert.equal(decl(entry, 'display'), 'flex');
+  assert.equal(decl(entry, 'align-items'), 'center');
+  assert.equal(decl(entry, 'justify-content'), 'space-between');
+  assert.ok(decl(entry, 'box-sizing') === 'border-box');
+  assert.equal(declOf('.mine-account-entry:active', 'background'), 'var(--color-info-soft)', '按压有明确反馈');
 
-  assert.ok(hasPlain(unbind.attrs), '解绑保持 plain 描边');
-  assert.ok(unbind.attrs.includes('type="danger"'), '解绑保持 danger 色');
-  assert.ok(unbind.attrs.includes('loading="{{unbinding}}"'));
-  assert.ok(unbind.attrs.includes('disabled="{{loggingOut || unbinding}}"'));
-  assert.ok(unbind.attrs.includes('bind:click="unbind"'));
-  assert.equal(/\stype="primary"/.test(` ${unbind.attrs}`), false, '解绑不得变成主色/实心');
-
-  const actions = rule('.mine-account-actions');
-  assert.equal(decl(actions, 'display'), 'flex');
-  assert.equal(decl(actions, 'flex-direction'), 'column', '退出/解绑纵向分列、不并排');
-  assert.equal(decl(actions, 'gap'), 'var(--space-4)', '两项间距 8px（≥8px）');
-
-  // 后置：账号与安全仍是最后一个区块，退出在解绑之前，均在最近查看之后。
+  // 位置：最近查看之后、页面最后；入口仅一处。
   const recentTitleAt = WXML.indexOf('<text class="mine-section-title">最近查看</text>');
-  const footerAt = WXML.indexOf('<view class="mine-footer">');
-  const titleAt = WXML.indexOf('<text class="mine-section-title">账号与安全</text>');
-  const logoutAt = WXML.indexOf('bind:click="logout"');
-  const unbindAt = WXML.indexOf('bind:click="unbind"');
-  assert.ok(recentTitleAt >= 0 && recentTitleAt < footerAt && footerAt < titleAt && titleAt < logoutAt && logoutAt < unbindAt, '退出/解绑后置顺序不变');
-  assert.equal((VISIBLE.match(/bind:click="(?:logout|unbind)"/g) || []).length, 2, '退出/解绑各仅一处，不新增入口');
-  assert.equal(/type="primary"[^>]*bind:click="(?:logout|unbind)"/.test(VISIBLE), false);
+  const entryAt = WXML.indexOf('<view class="mine-account-entry" bindtap="goAccountSecurity">');
+  assert.ok(recentTitleAt >= 0 && recentTitleAt < entryAt, '账号入口行位于最近查看之后（页面最后）');
+  assert.equal((VISIBLE.match(/bindtap="goAccountSecurity"/g) || []).length, 1, '入口仅一处');
+  assert.ok(WXML.trimEnd().endsWith('</view>\n</view>'), '入口行是页面最后一个区块');
 
-  // 说明原文完整保留（不删字、不改语义），12px muted、1.55 行高。
-  const noteText = '退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。';
-  assert.ok(VISIBLE.replace(/\s+/g, '').includes(noteText), '账号与安全长说明原文完整保留');
-  const note = rule('.mine-account-note');
-  assert.equal(decl(note, 'font-size'), 'var(--font-small)');
-  assert.equal(decl(note, 'color'), 'var(--color-text-muted)');
-  assert.equal(decl(note, 'line-height'), 'var(--line-desc)');
-
-  // index.js 0 改动：确认/未确认保护文案与互斥逻辑原样保留（运行时由 s2-mine/r4-pages-isolation/pages-smoke 覆盖）。
-  assert.equal(sha256(JS), INDEX_JS_HASH, 'index.js 必须保持 0 改动（与 docs-visual 保护值一致）');
-  ["title: '退出登录'", "confirmText: '退出登录'", "title: '解绑当前微信'", "confirmText: '确认解绑'", "title: '尚有未确认的登记'", "confirmText: '知道了'"].forEach((text) => {
-    assert.ok(JS.includes(text), `index.js 确认/阻断保护文案不得改动：${text}`);
+  // index.js：旧账号 handlers/状态/确认文案全部迁出，仅保留只读入口 goAccountSecurity → wx.navigateTo。
+  assert.equal(sha256(JS), INDEX_JS_HASH, 'index.js 新哈希（移除账号操作、新增只读入口，与 docs-visual 保护值一致）');
+  ["blockIfPending", "logout", "unbind", "loggingOut", "unbinding", "title: '退出登录'", "title: '解绑当前微信'", "title: '尚有未确认的登记'"].forEach((needle) => {
+    assert.equal(JS.includes(needle), false, `我的页 index.js 不得再保留账号操作：${needle}`);
   });
-  assert.equal((JS.match(/if \(this\.blockIfPending\(\)\) return;/g) || []).length, 2, '退出与解绑都必须先调用 blockIfPending 前置阻断');
-  assert.equal((JS.match(/if \(this\.data\.loggingOut \|\| this\.data\.unbinding\) return;/g) || []).length, 2, '退出与解绑保持互斥防重入');
+  assert.equal(/auth\.(?:logout|unbind)\(/.test(JS), false, '我的页 index.js 不得直接调用退出/解绑');
+  assert.ok(JS.includes("goAccountSecurity() {\n    wx.navigateTo({ url: '/pages/account-security/index' });\n  },"), '入口只做 wx.navigateTo 到独立原生子页');
+  // 账号保护未弱化：原确认文案/互斥/阻断守卫已在 account-security.test.cjs 逐条验证，主页不保留副本。
 });
 
 // ---------------------------------------------------------------------------
@@ -489,8 +484,8 @@ test('mine-visual 08 F-08 清空最近查看降为次级弱样式（仍 44×44 �
 
   const listAt = VISIBLE.indexOf('<view wx:if="{{recentVisible.length}}" class="mine-doc-list">');
   const clearAt = VISIBLE.indexOf('bindtap="clearRecent"');
-  const footerAt = VISIBLE.indexOf('<view class="mine-footer">');
-  assert.ok(listAt >= 0 && listAt < clearAt && clearAt < footerAt, '清空最近查看仍在最近查看卡尾部，位于账号页脚之前');
+  const entryAt = VISIBLE.indexOf('<view class="mine-account-entry" bindtap="goAccountSecurity">');
+  assert.ok(listAt >= 0 && listAt < clearAt && clearAt < entryAt, '清空最近查看仍在最近查看卡尾部，位于账号入口行之前');
 
   // 确认与仅清本机引用逻辑仍在 index.js（运行时由 s2-mine 覆盖）。
   assert.ok(JS.includes("title: '清空最近查看'"));
@@ -524,8 +519,7 @@ test('mine-visual 09 业务绑定、文案与只读口径零改动：全部 hand
     openRecent: 1,
     goDocs: 1,
     clearRecent: 1,
-    logout: 1,
-    unbind: 1,
+    goAccountSecurity: 1,
   }, '全部事件绑定/次数与视觉修复前一致（不新增/不丢失 handler）');
 
   ['data-order-id="{{item.orderId}}"', 'data-session-id="{{item.sessionId}}"', 'data-type="{{item.type}}"', 'data-id="{{item.id}}"'].forEach((attr) => {
@@ -590,7 +584,6 @@ test('mine-visual 09 业务绑定、文案与只读口径零改动：全部 hand
     '查单据',
     '清空最近查看',
     '账号与安全',
-    '退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。',
     '重试',
   ].forEach((copy) => {
     assert.ok(VISIBLE.replace(/\s+/g, ' ').includes(copy), `关键文案原文不得改动：${copy}`);

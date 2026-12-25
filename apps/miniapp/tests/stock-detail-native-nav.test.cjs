@@ -41,10 +41,11 @@ const DETAIL_PATH = 'pages/stock-detail/index';
 // 静态：原生导航 / 页面注册 / 无自定义返回
 // ---------------------------------------------------------------------------
 test('原生导航：app.json 末尾注册 pages/stock-detail/index（非 tabBar）；明细页 JSON 标题/下拉刷新/系统导航；列表与明细均无自定义返回条', () => {
-  assert.equal(app.pages[app.pages.length - 1], DETAIL_PATH, '库存明细页追加在 app.pages 末尾，保持其它页顺序');
+  assert.equal(app.pages[app.pages.length - 2], DETAIL_PATH, '库存明细页位于末尾新增的账号与安全页之前，保持其它页顺序');
   assert.equal(app.pages.filter((page) => page === DETAIL_PATH).length, 1);
-  assert.equal(app.pages.length, 16);
-  assert.deepEqual(app.pages.slice(0, 15), [
+  assert.equal(app.pages.length, 17);
+  assert.equal(app.pages[app.pages.length - 1], 'pages/account-security/index', '账号与安全独立原生页追加在末尾');
+  assert.deepEqual(app.pages.slice(0, 16), [
     'pages/login/index',
     'pages/outbound/index',
     'pages/stock/index',
@@ -60,6 +61,7 @@ test('原生导航：app.json 末尾注册 pages/stock-detail/index（非 tabBar
     'pages/catalog/index',
     'pages/line-record/index',
     'pages/outbound-detail/index',
+    'pages/stock-detail/index',
   ]);
   assert.equal(app.tabBar.list.some((item) => item.pagePath === DETAIL_PATH), false, '明细页非 tabBar 页（tabBar 仍 4 项）');
   assert.deepEqual(app.tabBar.list.map((item) => item.pagePath), [

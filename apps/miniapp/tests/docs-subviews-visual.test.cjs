@@ -73,9 +73,9 @@ const PROTECTED = {
   'pages/stock/index.wxml': '020136d2d01ed32e5f14f8e7ca5fe6d00728642c10668f05b650c17f48b7d3cf',
   'pages/stock/index.wxss': '099321b485f49ad2e8aeac188acc14e1337f2c98a21984d890975939268f09a5',
   'pages/stock/index.js': 'd255f0b47c0ae4b88000271d3f3f86479fa21edfb515982e22552014d86e68af',
-  // P13-WX 我的页视觉修复 v2（F-01..F-10）：仅 mine WXML 更新为新哈希；index.js 保持 0 改动，其余保护条目不变。
-  'pages/mine/index.wxml': '988aadbfd0756852711c7c63f199f05029f804db16a9226ff22383018a3ca3d0',
-  'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
+  // P13-WX 账号与安全独立原生子页：mine 移除底部账号操作卡/旧 handlers、改为低权重入口（WXML+JS 变更），保护值更新为新哈希；其余保护条目不变。
+  'pages/mine/index.wxml': '8e1f5616efa83e81efc4c029370c0a74ee65816db1d9bf3e18da29878ba42637',
+  'pages/mine/index.js': '8f0cbdca8b077cba538a3c425b69da35bdded76eabf51b609cfd16de402b8eb2',
   // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选/行上下文商品、批次、货主字段块；PA-01 按钮原文/属性不在改动范围。
   'pages/bucket/index.wxml': '24a7f9f8cb96097da94362a5b948f51715901d1bd4fd26ee2383a015e2535f4d',
   'pages/line-record/index.wxml': '0dcf7cb51c4adc76e7096889def21b27e82ff42fe924958aec3549ab0ceee935',
@@ -1075,13 +1075,14 @@ test('JS 范围保护：docs 不再含详情状态/helper；新页只读 2 GET +
     assert.ok(wxml.includes('custom-style="width: 100% !important; min-width: 0 !important;"'), `${file} 缺 PA-01 custom-style`);
     assert.ok(/\bblock\b/.test(wxml), `${file} 缺 PA-01 block`);
   }
-  // app.json：pages 末尾追加 outbound-detail（t8）与 stock-detail（库存明细独立原生页）；tabBar 4 项/8 PNG/custom false 不变；新页注册非 tabBar
+  // app.json：pages 末尾追加 outbound-detail（t8）、stock-detail（库存明细独立原生页）与 account-security（账号与安全独立原生页）；tabBar 4 项/8 PNG/custom false 不变；新页注册非 tabBar
   const app = APP_JSON;
-  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index','pages/stock-detail/index']);
+  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index','pages/stock-detail/index','pages/account-security/index']);
   assert.deepEqual(app.tabBar.list.map((i) => i.text), ['发货', '库存', '单据', '我的']);
   assert.deepEqual(app.tabBar.list.map((i) => i.pagePath), ['pages/outbound/index', 'pages/stock/index', 'pages/docs/index', 'pages/mine/index']);
   assert.equal(app.tabBar.list.some((i) => i.pagePath === 'pages/outbound-detail/index'), false, '出库详情不在 tabBar');
   assert.equal(app.tabBar.list.some((i) => i.pagePath === 'pages/stock-detail/index'), false, '库存明细不在 tabBar');
+  assert.equal(app.tabBar.list.some((i) => i.pagePath === 'pages/account-security/index'), false, '账号与安全不在 tabBar');
   assert.notEqual(app.tabBar.custom, true);
   assert.equal(app.tabBar.custom, undefined);
   assert.equal(exists('custom-tab-bar'), false);

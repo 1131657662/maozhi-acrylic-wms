@@ -324,6 +324,7 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
     byFile[item.file] = (byFile[item.file] || 0) + 1;
   });
   assert.deepEqual(byFile, {
+    'pages/account-security/index.wxml': 2,
     'pages/bucket/index.wxml': 4,
     'pages/line-record/index.wxml': 7,
     'pages/manual/index.wxml': 2,
@@ -332,7 +333,7 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
     'pages/scan/index.wxml': 2,
     'pages/stock/index.wxml': 2,
   });
-  assert.equal(found.length, 27);
+  assert.equal(found.length, 29);
 
   // 审查点名/同类伸缩行的控件必须都被扫描到且同时通过真值 block 与内部宽度覆盖断言。
   const mustHaveHandlers = [
@@ -363,6 +364,7 @@ test('PA-01 结构回归：全量 pages/**/*.wxml 中 class 含 btn-grow 的 van
   });
   const growFiles = Array.from(new Set(found.map((item) => item.file))).sort();
   assert.deepEqual(growFiles, [
+    'pages/account-security/index.wxml',
     'pages/bucket/index.wxml',
     'pages/line-record/index.wxml',
     'pages/manual/index.wxml',
@@ -408,6 +410,7 @@ test('PA-01 静态不变量：官方 block 与 host 收缩保留，无裁切/缩
 
   // 按钮文案不变（不删除/不缩短/不隐藏取消与主操作）。
   const expectedLabels = {
+    'pages/account-security/index.wxml': ['>到复核页核对</van-button>'],
     'pages/bucket/index.wxml': [
       '>核对结果</van-button>',
       '>重试上一笔</van-button>',

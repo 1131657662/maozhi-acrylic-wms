@@ -78,9 +78,9 @@ const UNCHANGED_TEXT_FILES = {
   'utils/docs-view.js': '4ac9d7eab33fc5a769f801d561bcb6e79124b6170e5309dab97b2e7bdd801ad5',
   'utils/docs-display.js': '85d1b9f61b2847834910b2962a310d5f8fcff072b9454016463d2df4ec3444e3',
   'pages/inbound-detail/index.json': 'b88423ff6324d24baacbd665b88f746dcd377df5fb6e8417121911519a2bed01',
-  // P13-WX 我的页视觉修复 v2（F-01..F-10）：仅 mine WXML 更新为新哈希；index.js 保持 0 改动，其余保护条目不变。
-  'pages/mine/index.wxml': '988aadbfd0756852711c7c63f199f05029f804db16a9226ff22383018a3ca3d0',
-  'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
+  // P13-WX 账号与安全独立原生子页：mine 移除底部账号操作卡/旧 handlers、改为低权重入口（WXML+JS 变更），保护值更新为新哈希；其余保护条目不变。
+  'pages/mine/index.wxml': '8e1f5616efa83e81efc4c029370c0a74ee65816db1d9bf3e18da29878ba42637',
+  'pages/mine/index.js': '8f0cbdca8b077cba538a3c425b69da35bdded76eabf51b609cfd16de402b8eb2',
   // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选/行上下文商品、批次、货主字段块；PA-01 按钮原文/属性不在改动范围。
   'pages/bucket/index.wxml': '24a7f9f8cb96097da94362a5b948f51715901d1bd4fd26ee2383a015e2535f4d',
   'pages/line-record/index.wxml': '0dcf7cb51c4adc76e7096889def21b27e82ff42fe924958aec3549ab0ceee935',
@@ -843,9 +843,9 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
     assert.ok(wxml.includes('custom-style="width: 100% !important; min-width: 0 !important;"'), `${file} 缺 PA-01 custom-style`);
     assert.ok(/\bblock\b/.test(wxml), `${file} 缺 PA-01 block`);
   }
-  // app.json 批准变更：pages 末尾追加 outbound-detail（t8）与 stock-detail（库存明细独立原生页）；其余配置/NAV-01 四 Tab/8 PNG 全保留
+  // app.json 批准变更：pages 末尾追加 outbound-detail（t8）、stock-detail（库存明细独立原生页）与 account-security（账号与安全独立原生页）；其余配置/NAV-01 四 Tab/8 PNG 全保留
   const app = APP_JSON;
-  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index','pages/stock-detail/index']);
+  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index','pages/stock-detail/index','pages/account-security/index']);
   assert.deepEqual(app.tabBar.list.map((i) => i.text), ['发货', '库存', '单据', '我的']);
   assert.deepEqual(app.tabBar.list.map((i) => i.pagePath), ['pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index']);
   assert.notEqual(app.tabBar.custom, true);
@@ -853,8 +853,10 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
   assert.equal(exists('custom-tab-bar'), false);
   assert.deepEqual(app.pages.slice(0, 14), ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index'], 'app.json 原 14 页顺序不变');
   assert.equal(app.pages[14], 'pages/outbound-detail/index', 't8 出库详情页顺序不变');
-  assert.equal(app.pages[15], 'pages/stock-detail/index', '库存明细独立原生页追加在末尾');
-  assert.equal(sha256FileText('app.json'), 'ee7c5b6f4eaa832adb77620ebfe16462f7d88203ead893125a9f556175075012', 'app.json 批准后新哈希（仅 pages 末尾追加 stock-detail）');
+  assert.equal(app.pages[15], 'pages/stock-detail/index', '库存明细独立原生页顺序不变');
+  assert.equal(app.pages[16], 'pages/account-security/index', '账号与安全独立原生页追加在末尾');
+  assert.equal(app.tabBar.list.some((i) => i.pagePath === 'pages/account-security/index'), false, '账号与安全不在 tabBar');
+  assert.equal(sha256FileText('app.json'), 'a96b640200a546df36c842fab9959188c1a25128b52d1789cff3613a47822d83', 'app.json 批准后新哈希（仅 pages 末尾追加 account-security）');
   assert.equal(OUTBOUND_DETAIL_JSON.navigationBarTitleText, '出库单详情');
   assert.equal(OUTBOUND_DETAIL_JSON.enablePullDownRefresh, true);
   assert.deepEqual(Object.keys(OUTBOUND_DETAIL_JSON.usingComponents), ['van-icon']);

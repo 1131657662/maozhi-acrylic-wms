@@ -216,17 +216,9 @@
     </block>
   </view>
 
-  <!-- 账号操作后置：退出/解绑均保留二次确认与未确认登记保护 -->
-  <view class="mine-footer">
-    <view class="mine-section-head mine-footer-head">
-      <text class="mine-section-title">账号与安全</text>
-    </view>
-    <view class="mine-account-note">
-      退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。
-    </view>
-    <view class="mine-account-actions">
-      <van-button block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
-      <van-button block plain type="danger" custom-style="width: 100% !important; min-width: 0 !important;" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>
-    </view>
+  <!-- 账号与安全：低权重入口行；退出/解绑等危险操作在独立原生子页 -->
+  <view class="mine-account-entry" bindtap="goAccountSecurity">
+    <text class="mine-account-entry-title">账号与安全</text>
+    <text class="mine-account-entry-meta">{{me ? me.boundLabel : '查看'}} ›</text>
   </view>
 </view>

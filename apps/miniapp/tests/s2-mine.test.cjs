@@ -972,7 +972,7 @@ test('我的页：作业卡片跳转本趟复核，404 最近查看被清除后 
   assert.deepEqual(navs, ['/pages/review/index?orderId=order-1&sessionId=sess-1']);
 });
 
-test('我的页：未登录回登录页；有待确认登记时退出/解绑被阻止并保留原记录', async () => {
+test('我的页：未登录回登录页；有待确认登记时只提示不自动清除，账号入口仅导航到独立子页且保留原记录', async () => {
   let env = createHarness({ storage: { [STORAGE_KEYS.token]: '' } });
   let page = instantiate('pages/mine/index');
   page.onLoad();
@@ -1002,22 +1002,23 @@ test('我的页：未登录回登录页；有待确认登记时退出/解绑被�
   await flush(50);
   assert.equal(page.data.pendingNotice.otherAccount, undefined);
   assert.equal(page.data.pendingReleasable, false);
+  assert.ok(page.data.pendingNotice && page.data.pendingNotice.text.length > 0, '原账号仍看到未确认提示');
   const held = JSON.stringify(getPendingAction());
 
-  page.logout();
-  let modals = modalCalls(env);
-  assert.equal(modals.length, 1);
-  assert.equal(modals[0].opts.title, '尚有未确认的登记');
-  assert.equal(modals[0].opts.showCancel, false);
+  // 退出/解绑已整体迁至独立原生子页：主页不再暴露危险 handlers；入口只做 navigateTo，不请求、不清记录。
+  assert.equal(typeof page.logout, 'undefined');
+  assert.equal(typeof page.unbind, 'undefined');
+  assert.equal(typeof page.blockIfPending, 'undefined');
+  const requestsBefore = env.state.requestLog.length;
+  page.goAccountSecurity();
+  await flush(10);
+  const navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, 1);
+  assert.equal(navs[0].opts.url, '/pages/account-security/index');
+  assert.equal(env.state.requestLog.length, requestsBefore, '入口导航不发起任何请求');
+  assert.equal(modalCalls(env).length, 0, '入口不弹账号操作确认框');
   assert.equal(env.calls.some((call) => call.kind === 'reLaunch'), false);
-  assert.equal(JSON.stringify(getPendingAction()), held);
-
-  page.unbind();
-  modals = modalCalls(env);
-  assert.equal(modals.length, 2);
-  assert.equal(modals[1].opts.title, '尚有未确认的登记');
-  assert.equal(env.calls.some((call) => call.kind === 'reLaunch'), false);
-  assert.equal(JSON.stringify(getPendingAction()), held);
+  assert.equal(JSON.stringify(getPendingAction()), held, '进入子页不会清除或改写原未确认记录');
   assert.equal(env.state.requestLog.some((entry) => entry.method !== 'GET'), false);
 });
 
@@ -1201,16 +1202,22 @@ test('我的与作业记录：彻底移除回传/回执旧语义与内部实现�
   assert.ok(historyWxml.includes('group.tripText'));
 });
 
-test('我的页结构：身份 → 仓库库存 → 我的作业 → 最近查看 → 账号与安全，后置危险操作且保留确认与禁用态', () => {
+test('我的页结构：身份 → 仓库库存 → 我的作业 → 最近查看 → 账号与安全入口，仅留低权重入口、无直接账号操作', () => {
   const wxml = read('pages/mine/index.wxml');
-  const order = ['mine-identity', '仓库库存', '我的作业', '最近查看', '账号与安全'].map((marker) => wxml.indexOf(marker));
+  const order = ['mine-identity', '仓库库存', '我的作业', '最近查看', 'mine-account-entry'].map((marker) => wxml.indexOf(marker));
   for (let i = 0; i < order.length; i += 1) assert.ok(order[i] >= 0, `缺少区块 ${i}`);
-  for (let i = 1; i < order.length; i += 1) assert.ok(order[i] > order[i - 1], '区块顺序应为 身份→库存→作业→最近→账号');
-  assert.ok(wxml.includes('bind:click="logout"'));
-  assert.ok(wxml.includes('bind:click="unbind"'));
-  assert.ok(wxml.includes('loading="{{loggingOut}}"'));
-  assert.ok(wxml.includes('loading="{{unbinding}}"'));
-  assert.ok(wxml.includes('disabled="{{loggingOut || unbinding}}"'));
+  for (let i = 1; i < order.length; i += 1) assert.ok(order[i] > order[i - 1], '区块顺序应为 身份→库存→作业→最近→账号入口');
+  // 账号与安全：只留低权重入口行，退出/解绑控件、确认说明与 loading/disabled 标记全部迁出主页。
+  assert.ok(wxml.includes('bindtap="goAccountSecurity"'));
+  assert.ok(wxml.includes('<view class="mine-account-entry" bindtap="goAccountSecurity">'));
+  assert.ok(wxml.includes("<text class=\"mine-account-entry-meta\">{{me ? me.boundLabel : '查看'}} ›</text>"));
+  assert.equal(wxml.includes('退出登录</van-button>'), false);
+  assert.equal(wxml.includes('解绑当前微信</van-button>'), false);
+  assert.equal(wxml.includes('bind:click="logout"') || wxml.includes('bindtap="logout"'), false);
+  assert.equal(wxml.includes('bind:click="unbind"') || wxml.includes('bindtap="unbind"'), false);
+  assert.equal(wxml.includes('loggingOut') || wxml.includes('unbinding'), false);
+  assert.equal(wxml.includes('mine-footer'), false);
+  assert.equal(/<image\b|avatar|头像|nickName|getUserProfile|getUserInfo/i.test(wxml), false, '工具化身份：无头像/微信资料采集');
   assert.ok(wxml.includes('stock.aggregate.packagesText'));
   assert.ok(wxml.includes('stock.aggregate.weightText'));
   assert.ok(wxml.includes('stock.buckets.piecesText'));
@@ -1226,8 +1233,11 @@ test('我的页结构：身份 → 仓库库存 → 我的作业 → 最近查�
     );
   }
   const page = instantiate('pages/mine/index');
-  for (const fn of ['goHistory', 'goStock', 'goDocs', 'goOutbound', 'openWork', 'openRecent', 'toggleRecentExpanded', 'clearRecent', 'retryStock', 'retryWork', 'retryRecent', 'retryMe', 'refreshPending', 'releasePending', 'reopenPending', 'clearPendingNotice', 'logout', 'unbind']) {
+  for (const fn of ['goHistory', 'goStock', 'goDocs', 'goOutbound', 'openWork', 'openRecent', 'toggleRecentExpanded', 'clearRecent', 'retryStock', 'retryWork', 'retryRecent', 'retryMe', 'refreshPending', 'releasePending', 'reopenPending', 'clearPendingNotice', 'goAccountSecurity']) {
     assert.equal(typeof page[fn], 'function', `缺少处理函数 ${fn}`);
+  }
+  for (const fn of ['logout', 'unbind', 'blockIfPending']) {
+    assert.equal(typeof page[fn], 'undefined', `我的页不再保留账号操作处理函数 ${fn}`);
   }
 });
 
@@ -1340,9 +1350,15 @@ test('S2-FS-04 我的热区：清空最近查看/行内重试用真实 view 盒 
   assert.ok(appCss.includes('--button-small-height: var(--control-height);'));
   assert.ok(wxml.includes('<van-button size="small" plain bind:click="goDocs">查单据</van-button>'));
   assert.ok(wxml.includes('<van-button size="small" plain bind:click="goOutbound">去发货</van-button>'));
-  // P13-WX 我的页视觉 v2（F-04）：账号两枚按钮同宽整宽，补 PA-01 同款内联宽度覆盖（不依赖微信原生 button 默认宽度）。
-  assert.ok(wxml.includes('<van-button block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>'));
-  assert.ok(wxml.includes('<van-button block plain type="danger" custom-style="width: 100% !important; min-width: 0 !important;" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>'));
+  // P13-WX 账号与安全迁至独立原生子页：我的页只留低权重入口行（真实 view 盒、透明 hairline、≥44 触控），不再有账号按钮。
+  assert.equal(wxml.includes('退出登录</van-button>'), false, '我的页不再有退出登录按钮');
+  assert.equal(wxml.includes('解绑当前微信</van-button>'), false, '我的页不再有解绑按钮');
+  assert.ok(wxml.includes('<view class="mine-account-entry" bindtap="goAccountSecurity">'));
+  assert.ok(block('.mine-account-entry').includes('min-height: var(--touch-target)'), '入口行真实盒 ≥44');
+  assert.ok(block('.mine-account-entry').includes('border-top: var(--border-width) solid var(--color-border-soft)'), '入口行为 hairline 低权重分隔');
+  assert.equal(/background\s*:/.test(block('.mine-account-entry')), false, '入口行透明，不套白卡');
+  assert.ok(wxml.indexOf('最近查看') < wxml.indexOf('<view class="mine-account-entry" bindtap="goAccountSecurity">'), '入口位于最近查看之后');
+  // 整宽账号按钮（block + custom-style）已迁至 pages/account-security，由 account-security.test.cjs 保护。
   // 清空最近查看的二次确认逻辑未改（仍走 clearRecent → wx.showModal）。
   assert.ok(read('pages/mine/index.js').includes("title: '清空最近查看'"));
 });

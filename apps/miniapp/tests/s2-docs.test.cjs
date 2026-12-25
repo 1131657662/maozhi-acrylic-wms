@@ -1926,7 +1926,8 @@ test('静态约束：单据/入库详情只读，不引用写链/ensureSession/�
   assert.equal(outboundDetailJson.navigationBarTitleText, '出库单详情');
   assert.equal(outboundDetailJson.enablePullDownRefresh, true);
   assert.deepEqual(Object.keys(outboundDetailJson.usingComponents), ['van-icon']);
-  assert.equal(appJson.pages[appJson.pages.length - 2], 'pages/outbound-detail/index');
-  assert.equal(appJson.pages[appJson.pages.length - 1], 'pages/stock-detail/index');
-  assert.equal(appJson.pages.length, 16);
+  assert.equal(appJson.pages[appJson.pages.length - 3], 'pages/outbound-detail/index');
+  assert.equal(appJson.pages[appJson.pages.length - 2], 'pages/stock-detail/index');
+  assert.equal(appJson.pages[appJson.pages.length - 1], 'pages/account-security/index');
+  assert.equal(appJson.pages.length, 17);
 });

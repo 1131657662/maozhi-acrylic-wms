@@ -1138,14 +1138,13 @@ test('F-02 入库单据列表保留 id 与多条记录，点击可跳转入库�
 
 test('F-04 退出登录后 login 页不自动 wx.login、不自动回发货页；显式重新点击才取新 code', async () => {
   const env = createHarness();
-  const mine = instantiate('pages/mine/index');
-  mine.onLoad();
-  await flush(20);
-  mine.onShow();
+  // 退出登录已迁至独立原生子页 pages/account-security。
+  const account = instantiate('pages/account-security/index');
+  account.onShow();
   await flush(20);
   assert.equal(env.store.get(STORAGE_KEYS.token), 'fixture-token');
 
-  mine.logout();
+  account.logout();
   const modal = env.calls.filter((call) => call.kind === 'modal').pop();
   assert.ok(modal);
   await modal.opts.success({ confirm: true });

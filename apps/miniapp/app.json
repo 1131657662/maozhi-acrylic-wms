@@ -15,7 +15,8 @@
     "pages/catalog/index",
     "pages/line-record/index",
     "pages/outbound-detail/index",
-    "pages/stock-detail/index"
+    "pages/stock-detail/index",
+    "pages/account-security/index"
   ],
   "window": {
     "navigationBarTitleText": "茂智云仓 · 腈纶仓储管理系统",

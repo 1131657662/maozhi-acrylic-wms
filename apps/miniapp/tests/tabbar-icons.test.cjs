@@ -77,6 +77,7 @@ const EXPECTED_PAGES = [
   'pages/line-record/index',
   'pages/outbound-detail/index',
   'pages/stock-detail/index',
+  'pages/account-security/index',
 ];
 
 const EXPECTED_WINDOW = {
@@ -341,7 +342,7 @@ function decodePng(label, buf) {
 
 test('原生外壳不变量：四入口中文标签/顺序/pagePath、原生 tabBar、主题色、窗口标题与页面清单未变', () => {
   const app = readJson('app.json');
-  assert.deepEqual(app.pages, EXPECTED_PAGES, 'app.json 页面清单仅允许批准后末尾追加非 tabBar 详情页（出库单详情、库存明细）；其余顺序不变');
+  assert.deepEqual(app.pages, EXPECTED_PAGES, 'app.json 页面清单仅允许批准后末尾追加非 tabBar 子页（出库单详情、库存明细、账号与安全）；其余顺序不变');
   assert.deepEqual(app.window, EXPECTED_WINDOW, 'app.json window 原生标题区配置必须保持原值');
   assert.equal(app.tabBar.custom !== true, true, 'tabBar 必须保持原生（custom 不得为 true）');
   assert.equal(app.tabBar.custom, undefined, 'tabBar 不应新增 custom 字段');

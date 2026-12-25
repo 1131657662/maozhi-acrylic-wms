@@ -40,8 +40,6 @@ Page({
     pendingOtherAccount: false,
     pendingReleasable: false,
     pendingText: '',
-    loggingOut: false,
-    unbinding: false,
   },
 
   onLoad() {
@@ -366,70 +364,8 @@ Page({
     wx.switchTab({ url: '/pages/outbound/index' });
   },
 
-  // ———————————————— 账号操作（后置，保留确认与未确认登记保护） ————————————————
-
-  blockIfPending() {
-    const pending = getPendingAction();
-    if (!pending) return false;
-    this.setData(pendingView());
-    wx.showModal({
-      title: '尚有未确认的登记',
-      content: '本机有一笔结果未确认的登记，请先到本趟复核核对或重试后，再退出或解绑。',
-      showCancel: false,
-      confirmText: '知道了',
-    });
-    return true;
-  },
-
-  logout() {
-    if (this.data.loggingOut || this.data.unbinding) return;
-    if (this.blockIfPending()) return;
-    wx.showModal({
-      title: '退出登录',
-      content: '仅退出当前小程序登录，不会解除微信绑定，也不影响网页端或手持终端的登录状态。',
-      confirmText: '退出登录',
-      cancelText: '取消',
-      success: async (res) => {
-        if (!res.confirm) return;
-        this.setData({ loggingOut: true });
-        try {
-          await auth.logout();
-          wx.reLaunch({ url: '/pages/login/index?reason=logout' });
-        } catch (error) {
-          this.setData({ loggingOut: false });
-          if (error && error.code === 'UNAUTHORIZED') {
-            wx.reLaunch({ url: '/pages/login/index?reason=logout' });
-            return;
-          }
-          wx.showToast({ title: errorText(error), icon: 'none' });
-        }
-      },
-    });
-  },
-
-  unbind() {
-    if (this.data.loggingOut || this.data.unbinding) return;
-    if (this.blockIfPending()) return;
-    wx.showModal({
-      title: '解绑当前微信',
-      content: '解绑会解除当前账号与微信的绑定并结束本小程序登录；不影响网页端与手持终端。解绑后需重新输入账号密码完成首次绑定。',
-      confirmText: '确认解绑',
-      cancelText: '取消',
-      success: async (res) => {
-        if (!res.confirm) return;
-        this.setData({ unbinding: true });
-        try {
-          await auth.unbind();
-          wx.reLaunch({ url: '/pages/login/index' });
-        } catch (error) {
-          this.setData({ unbinding: false });
-          if (error && error.code === 'UNAUTHORIZED') {
-            wx.reLaunch({ url: '/pages/login/index' });
-            return;
-          }
-          wx.showToast({ title: errorText(error), icon: 'none' });
-        }
-      },
-    });
+  // 退出登录 / 解绑当前微信已迁至独立原生子页 pages/account-security，此处仅保留只读入口。
+  goAccountSecurity() {
+    wx.navigateTo({ url: '/pages/account-security/index' });
   },
 });
