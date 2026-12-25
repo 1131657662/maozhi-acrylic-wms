@@ -1276,8 +1276,9 @@ test('F-01 我的库存概览使用业务词（按包/吨、按件重），不�
   assert.ok(wxml.includes('<view class="mine-layer-label">按件重</view>'));
   assert.ok(wxml.includes('按包/吨与按件重分列展示，不相加。'));
   assert.ok(wxml.includes('<text>按包/吨 / 按件重</text>'));
-  assert.ok(wxml.includes('按包/吨 {{item.aggregateText}}'));
-  assert.ok(wxml.includes('按件重 {{item.bucketText}}'));
+  // P13-WX 我的页视觉 v2（F-06）：分仓读数拆为 12px 弱标签 + 13px 深色数值（仍绑定原文整串，不改口径/不相加）。
+  assert.match(wxml, /<text class="mine-wh-label">按包\/吨<\/text>\s*<text class="mine-wh-value">\{\{item\.aggregateText\}\}<\/text>/);
+  assert.match(wxml, /<text class="mine-wh-label">按件重<\/text>\s*<text class="mine-wh-value">\{\{item\.bucketText\}\}<\/text>/);
   assert.equal(wxml.includes('上次登录'), false, '320 身份副文只保留角色·账号，不靠省略号截断关键信息');
   assert.ok(stripComments(wxml).includes('{{me.roleLabel}} · {{me.username}}'));
   // 双层分列/不相加语义不变：视图投影仍分开输出两类数字，且不存在相加总额。
@@ -1339,8 +1340,9 @@ test('S2-FS-04 我的热区：清空最近查看/行内重试用真实 view 盒 
   assert.ok(appCss.includes('--button-small-height: var(--control-height);'));
   assert.ok(wxml.includes('<van-button size="small" plain bind:click="goDocs">查单据</van-button>'));
   assert.ok(wxml.includes('<van-button size="small" plain bind:click="goOutbound">去发货</van-button>'));
-  assert.ok(wxml.includes('<van-button block loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>'));
-  assert.ok(wxml.includes('<van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>'));
+  // P13-WX 我的页视觉 v2（F-04）：账号两枚按钮同宽整宽，补 PA-01 同款内联宽度覆盖（不依赖微信原生 button 默认宽度）。
+  assert.ok(wxml.includes('<van-button block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>'));
+  assert.ok(wxml.includes('<van-button block plain type="danger" custom-style="width: 100% !important; min-width: 0 !important;" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>'));
   // 清空最近查看的二次确认逻辑未改（仍走 clearRecent → wx.showModal）。
   assert.ok(read('pages/mine/index.js').includes("title: '清空最近查看'"));
 });

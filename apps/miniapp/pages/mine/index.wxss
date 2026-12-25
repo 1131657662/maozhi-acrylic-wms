@@ -3,19 +3,22 @@
   padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
+/* —— 标准内容卡（我的作业 / 最近查看）；库存卡是页内唯一 KPI 焦点 —— */
 .mine-card {
   padding: 0;
   overflow: hidden;
 }
 
-/* —— 身份紧凑条 —— */
+/* —— 身份带：页首个人锚点（轻底，不再与业务白卡同权） —— */
 .mine-identity {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: 9px var(--space-card-inner);
-  min-height: 58px;
-  box-sizing: border-box;
+  padding: var(--space-6) var(--space-card-inner);
+  margin-bottom: var(--space-card);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-card);
 }
 
 .mine-loading-flat {
@@ -25,8 +28,9 @@
 
 .mine-identity-main {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -38,18 +42,30 @@
   min-width: 0;
 }
 
+/* 显示名/角色·用户名不省略、不 nowrap：长文本与 320 自然换行，绑定胶囊整枚跟随或下落。 */
 .mine-name {
-  font-size: var(--font-title);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--font-display);
   font-weight: var(--weight-bold);
   color: var(--color-text);
   line-height: 1.3;
-  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.mine-bound-chip {
+  flex: none;
 }
 
 .mine-identity-sub {
-  font-size: var(--font-small);
+  font-size: var(--font-desc);
   color: var(--color-text-muted);
-  line-height: 1.45;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .mine-head-link {
@@ -70,6 +86,12 @@
 
 .mine-head-link:active {
   opacity: 0.7;
+}
+
+/* 同屏两个作业记录入口：身份带入口降为次级，业务卡头「全部 N 条」保持主色主链接。 */
+.mine-identity-link {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-medium);
 }
 
 .mine-inline-state {
@@ -110,6 +132,11 @@
   white-space: nowrap;
 }
 
+/* 第二层：我的作业 / 最近查看为内容卡，分区标题比库存 KPI 卡降一档。 */
+.mine-list-card .mine-section-title {
+  font-size: var(--font-body);
+}
+
 .mine-section-meta {
   margin-left: var(--space-3);
   font-size: var(--font-small);
@@ -117,17 +144,19 @@
   line-height: 1.35;
 }
 
-/* —— 仓库库存概览（双层分列） —— */
+/* —— 仓库库存概览（双层分列；唯一 KPI 焦点） ——
+ * 两个面板等分栏宽；数值+单位整串不内断（nowrap），面板按内容最小宽度自适应，
+ * 超长数字把该面板撑宽；两列实在放不下时第二层面板才整块换行，绝不拆数字/裁切。 */
 .mine-stock-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   padding: 2px var(--space-card-inner) 0;
 }
 
 .mine-stock-layer {
-  min-width: 0;
-  padding: 8px 10px;
+  flex: 1 1 0;
+  padding: 9px 10px;
   background: var(--color-info-soft);
   border-radius: var(--radius-control);
 }
@@ -143,6 +172,7 @@
   line-height: 1.4;
 }
 
+/* KPI 数字：数值+单位整段不可内部换行（去掉 anywhere），长数字靠面板自适应宽度承载。 */
 .mine-layer-main {
   margin-top: 2px;
   font-size: var(--font-kpi);
@@ -150,7 +180,7 @@
   color: var(--color-text);
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .mine-layer-sub {
@@ -159,7 +189,7 @@
   color: var(--color-text);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .mine-layer-meta {
@@ -196,12 +226,14 @@
   line-height: 1.4;
 }
 
+/* 分仓行：390 两列（仓名 | 两项读数）；窄屏（如 320）两列放不下时读数整体落到下一行，
+ * 形成「仓名一行、按包/吨一行、按件重一行」的纵向排，不压窄数值列、不依赖媒体查询。 */
 .mine-wh-row {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  padding: 6px 0;
+  gap: var(--space-2) var(--space-4);
+  padding: 7px 0;
   min-height: 40px;
   box-sizing: border-box;
   border-bottom: var(--border-width) solid var(--color-border-soft);
@@ -211,28 +243,54 @@
   border-bottom: none;
 }
 
+/* 长仓名完整换行显示，不再用省略号裁切。 */
 .mine-wh-name {
+  flex: 1 1 68px;
+  min-width: 0;
   font-size: var(--font-body);
   font-weight: var(--weight-medium);
   color: var(--color-text);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
+/* flex-basis 之和 + 列距 = 316px（≤390 卡片内栏宽 334px）：390/375 并排两列；更窄时整块换行。 */
 .mine-wh-figures {
   display: flex;
+  flex: 2 1 240px;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
+  align-items: stretch;
+  gap: var(--space-1);
   min-width: 0;
 }
 
+/* 分仓读数：前缀降为 12px 弱标签，13px 深色数值右对齐；每段数值+单位不内部断行。 */
 .mine-wh-figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mine-wh-label {
+  flex: none;
+  min-width: 42px;
   font-size: var(--font-small);
-  color: var(--color-text-secondary);
-  line-height: 1.45;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.mine-wh-value {
+  flex: 1 1 auto;
+  font-size: var(--font-desc);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+  line-height: 1.5;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .mine-stock-foot {
@@ -334,18 +392,21 @@
 
 .mine-work-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
 }
 
+/* 单号完整显示：自然换行、不省略；状态胶囊整体固定在首行右侧。 */
 .mine-work-title {
   flex: 1;
   min-width: 0;
   font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
   color: var(--color-text);
-  line-height: 1.35;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mine-work-line {
@@ -381,7 +442,7 @@
 
 .mine-doc-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
 }
@@ -389,10 +450,12 @@
 .mine-doc-title {
   flex: 1;
   min-width: 0;
-  font-size: var(--font-body);
+  font-size: var(--font-subtitle);
   font-weight: var(--weight-semibold);
   color: var(--color-text);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mine-doc-line {
@@ -409,18 +472,57 @@
   line-height: 1.45;
 }
 
+/* 状态胶囊：与作业/最近行主标题同构，仅 CSS 增加状态圆点（不改文案/tone）。 */
+.mine-status-chip {
+  flex: none;
+}
+
+.mine-status-chip::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
 .mine-recent-foot {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  padding: 0 var(--space-card-inner) 4px;
+  padding: 0 var(--space-card-inner) var(--space-2);
 }
 
-/* —— 账号与安全（后置） —— */
-.mine-account-note {
-  padding: 0 var(--space-card-inner);
-  font-size: var(--font-desc);
+/* 清空最近查看是需二次确认的辅助动作：降为次级弱样式，仍保持真实 44×44 热区与位置。 */
+.mine-recent-foot .mine-inline-link {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+}
+
+/* —— 账号与安全：低权重页脚带，仍位于页面最后（后置） —— */
+.mine-footer {
+  box-sizing: border-box;
+  margin-top: var(--space-8);
+  padding: var(--space-2) var(--space-card-inner) 0;
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.mine-footer-head {
+  padding: 0;
+  min-height: 0;
+  justify-content: flex-start;
+}
+
+.mine-footer .mine-section-title {
+  font-size: var(--font-body);
   color: var(--color-text-secondary);
+}
+
+.mine-account-note {
+  padding: var(--space-2) 0 0;
+  font-size: var(--font-small);
+  color: var(--color-text-muted);
   line-height: var(--line-desc);
 }
 
@@ -428,5 +530,5 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: 10px var(--space-card-inner) 12px;
+  padding: var(--space-6) 0 0;
 }

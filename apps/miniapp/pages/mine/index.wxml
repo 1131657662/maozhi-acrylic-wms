@@ -3,7 +3,7 @@
     <view class="banner-title">有一笔登记结果未确认</view>
     <view>{{pendingNotice.text}}。请先到本趟复核核对或重试，再退出登录或解绑当前微信。</view>
     <view class="btn-row">
-      <van-button size="small" plain class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
+      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
       <van-button size="small" plain class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="clearPendingNotice">仅隐藏提示</van-button>
     </view>
     <view wx:if="{{pendingReleasable}}" class="btn-row">
@@ -18,13 +18,13 @@
     <view class="banner-title">有一笔已隐藏的未确认登记</view>
     <view>{{pendingText}}。提示已隐藏，未确认的登记仍保留，可随时重新打开核对。</view>
     <view class="btn-row">
-      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="reopenPending">重新打开未确认提示</van-button>
-      <van-button size="small" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
+      <van-button size="small" plain class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="reopenPending">重新打开未确认提示</van-button>
+      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
     </view>
   </view>
 
-  <!-- 身份紧凑条：显示名 / 角色 / 绑定状态；退出与解绑后置 -->
-  <view class="card mine-identity">
+  <!-- 身份带：页首个人锚点，显示名 / 角色 / 绑定状态；退出与解绑后置 -->
+  <view class="mine-identity">
     <view wx:if="{{meLoading && !me}}" class="loading-row mine-loading-flat">
       <van-loading size="32rpx" /><text>正在读取当前账号...</text>
     </view>
@@ -33,12 +33,12 @@
       <van-button size="small" plain type="primary" bind:click="retryMe">重试</van-button>
     </view>
     <block wx:elif="{{me}}">
-      <view class="grow mine-identity-main">
+      <view class="mine-identity-main">
         <view class="mine-identity-line">
-          <text class="mine-name ellipsis">{{me.displayName}}</text>
-          <text class="chip chip-{{me.boundTone}}">{{me.boundLabel}}</text>
+          <text class="mine-name">{{me.displayName}}</text>
+          <text class="chip chip-{{me.boundTone}} mine-bound-chip">{{me.boundLabel}}</text>
         </view>
-        <view class="mine-identity-sub ellipsis">{{me.roleLabel}} · {{me.username}}</view>
+        <view class="mine-identity-sub">{{me.roleLabel}} · {{me.username}}</view>
       </view>
       <view class="mine-head-link mine-identity-link" bindtap="goHistory">作业记录</view>
     </block>
@@ -49,7 +49,7 @@
   </view>
 
   <!-- 仓库库存概览：按包/吨与按件重分列展示，总量以汇总为准，不相加 -->
-  <view class="card mine-card">
+  <view class="card mine-card mine-stock-card">
     <view class="mine-section-head">
       <view class="row-baseline grow">
         <text class="mine-section-title">仓库库存</text>
@@ -88,10 +88,16 @@
             <text>按包/吨 / 按件重</text>
           </view>
           <view wx:for="{{stock.warehouseRows}}" wx:key="key" class="mine-wh-row">
-            <text class="mine-wh-name ellipsis">{{item.warehouseName}}</text>
+            <text class="mine-wh-name">{{item.warehouseName}}</text>
             <view class="mine-wh-figures">
-              <text class="mine-wh-figure">按包/吨 {{item.aggregateText}}</text>
-              <text class="mine-wh-figure">按件重 {{item.bucketText}}</text>
+              <view class="mine-wh-figure">
+                <text class="mine-wh-label">按包/吨</text>
+                <text class="mine-wh-value">{{item.aggregateText}}</text>
+              </view>
+              <view class="mine-wh-figure">
+                <text class="mine-wh-label">按件重</text>
+                <text class="mine-wh-value">{{item.bucketText}}</text>
+              </view>
             </view>
           </view>
         </view>
@@ -112,7 +118,7 @@
   </view>
 
   <!-- 我的作业：仅本人登记的作业，按单/趟聚合；最多 2 单，其余在作业记录 -->
-  <view class="card mine-card">
+  <view class="card mine-card mine-list-card">
     <view class="mine-section-head">
       <view class="row-baseline grow">
         <text class="mine-section-title">我的作业</text>
@@ -138,8 +144,8 @@
           bindtap="openWork"
         >
           <view class="mine-work-top">
-            <text class="mine-work-title ellipsis">{{item.orderNo}}</text>
-            <text class="chip chip-{{item.statusTone}}">{{item.statusText}}</text>
+            <text class="mine-work-title">{{item.orderNo}}</text>
+            <text class="chip chip-{{item.statusTone}} mine-status-chip">{{item.statusText}}</text>
           </view>
           <view class="mine-work-line ellipsis">收货方 {{item.customerName}} · 货主 {{item.ownerName}}</view>
           <view class="mine-work-foot">{{item.tripText}} · {{item.totalText}}</view>
@@ -164,7 +170,7 @@
   </view>
 
   <!-- 最近查看：本机只存单据引用，读取时重新获取最新内容；首页最多 2 张 -->
-  <view class="card mine-card">
+  <view class="card mine-card mine-list-card">
     <view class="mine-section-head">
       <view class="row-baseline grow">
         <text class="mine-section-title">最近查看</text>
@@ -192,8 +198,8 @@
           bindtap="openRecent"
         >
           <view class="mine-doc-top">
-            <text class="mine-doc-title ellipsis">{{item.typeLabel}} · {{item.noText}}</text>
-            <text class="chip chip-{{item.tone}}">{{item.statusLabel}}</text>
+            <text class="mine-doc-title">{{item.typeLabel}} · {{item.noText}}</text>
+            <text class="chip chip-{{item.tone}} mine-status-chip">{{item.statusLabel}}</text>
           </view>
           <view class="mine-doc-line">{{item.partyText}}</view>
           <view class="mine-doc-line ellipsis">{{item.metaText}}</view>
@@ -211,16 +217,16 @@
   </view>
 
   <!-- 账号操作后置：退出/解绑均保留二次确认与未确认登记保护 -->
-  <view class="card mine-card">
-    <view class="mine-section-head">
+  <view class="mine-footer">
+    <view class="mine-section-head mine-footer-head">
       <text class="mine-section-title">账号与安全</text>
     </view>
     <view class="mine-account-note">
       退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。
     </view>
     <view class="mine-account-actions">
-      <van-button block loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
-      <van-button block plain type="danger" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>
+      <van-button block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
+      <van-button block plain type="danger" custom-style="width: 100% !important; min-width: 0 !important;" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>
     </view>
   </view>
 </view>

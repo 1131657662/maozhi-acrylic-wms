@@ -73,7 +73,8 @@ const PROTECTED = {
   'pages/stock/index.wxml': '020136d2d01ed32e5f14f8e7ca5fe6d00728642c10668f05b650c17f48b7d3cf',
   'pages/stock/index.wxss': '099321b485f49ad2e8aeac188acc14e1337f2c98a21984d890975939268f09a5',
   'pages/stock/index.js': 'd255f0b47c0ae4b88000271d3f3f86479fa21edfb515982e22552014d86e68af',
-  'pages/mine/index.wxml': '11d83e5404a7db2e20236479ab379407e120fc349631503e7a09060531d18eae',
+  // P13-WX 我的页视觉修复 v2（F-01..F-10）：仅 mine WXML 更新为新哈希；index.js 保持 0 改动，其余保护条目不变。
+  'pages/mine/index.wxml': '988aadbfd0756852711c7c63f199f05029f804db16a9226ff22383018a3ca3d0',
   'pages/mine/index.js': '42b40b4fb8df2eb4fc654400fa727bffe20a9d948ca4b0ef91b07b76e12f6c54',
   // Phase 1A 追加只读「商品编码」节点、Phase 1B/2a 追加只读自定义字段及候选/行上下文商品、批次、货主字段块；PA-01 按钮原文/属性不在改动范围。
   'pages/bucket/index.wxml': '24a7f9f8cb96097da94362a5b948f51715901d1bd4fd26ee2383a015e2535f4d',
