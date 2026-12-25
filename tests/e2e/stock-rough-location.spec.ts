@@ -42,7 +42,14 @@ async function createAggregateCell() {
 }
 
 async function updateRough(page: Page, scope: ReturnType<Page['locator']>, area: string, trait: string) {
-  await scope.getByRole('button', { name: '更新粗位置', exact: true }).click();
+  // P25 §3.1.8：库存查询行「更新粗位置」移入「更多」菜单；全量桶层（stock-bucket-table）仍保留行内按钮。
+  const inline = scope.getByRole('button', { name: '更新粗位置', exact: true });
+  if ((await inline.count()) > 0) {
+    await inline.first().click();
+  } else {
+    await scope.getByTestId('stock-row-more').click();
+    await page.getByRole('menuitem', { name: '更新粗位置', exact: true }).click();
+  }
   const drawer = page.locator('.ant-drawer').filter({ hasText: '更新粗位置' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText('不建库位档案，不影响库存')).toBeVisible();

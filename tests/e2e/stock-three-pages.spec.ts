@@ -428,7 +428,8 @@ test('P61 查询页承接：全筛选汇总/仓库条/层视图标层/当前页�
   // V03：商品单选移入高级筛选；主行保留多选商品入口。
   await expect(page.getByTestId('list-filters').getByLabel('商品', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('stock-multi-product-open')).toBeVisible();
-  await expect(page.locator('[data-summary-field="productName"]')).toHaveText('当前页合计');
+  // P25 §3.7.2：表底补齐当前页条数；精确条数在同 spec 的 P25 A02/A09 用例与响应对照断言。
+  await expect(page.locator('[data-summary-field="productName"]')).toHaveText(/^当前页合计（本页 \d+ 条）$/);
     const layers = page.getByRole('radiogroup', { name: '库存计量方式视图' });
   await expect(page.getByRole('columnheader', { name: /库存包数（合计）/ })).toBeVisible();
   await layers.getByText('按包数和吨数登记', { exact: true }).click();
@@ -1089,7 +1090,13 @@ test('P17 gap 分仓抽屉：关闭与 Esc 后不可见（destroyOnHidden）', a
   await row.getByRole('button', { name: '核对', exact: true }).first().click();
   await expect(page.getByTestId('stock-gap-drawer')).toBeVisible();
   await expect(page.getByTestId('stock-gap-net')).toContainText('净可发');
-  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  // P25 §3.4：view=rows 的「核对」打开行级库存明细抽屉（含分仓核对页签），用抽屉关闭按钮关闭。
+  await expect(page.getByTestId('stock-row-detail-drawer')).toBeVisible();
+  await page
+    .locator('.ant-drawer')
+    .filter({ has: page.getByTestId('stock-row-detail-drawer') })
+    .locator('.ant-drawer-close')
+    .click();
   await expect(page.getByTestId('stock-gap-drawer')).toHaveCount(0);
 
   await row.getByRole('button', { name: '核对', exact: true }).first().click();

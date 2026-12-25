@@ -51,11 +51,10 @@ test('B1a3 调整空原因 422、库存不足 409；错误保留输入且数据�
     });
     expect(empty.status()).toBe(422);
     await page.goto(`/stock/query?product=${encodeURIComponent(cell.productCode)}`);
-    await page
-      .getByTestId('stock-list')
-      .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
-      .getByRole('button', { name: '调整库存' })
-      .click();
+    // P25 §3.1.8：库存查询行内仅保留「核对」，调整库存移入「更多」菜单。
+    const adjustRow = page.getByTestId('stock-list').locator(`tbody tr[data-row-key*="${cell.productCode}"]`);
+    await adjustRow.getByTestId('stock-row-more').click();
+    await page.getByRole('menuitem', { name: '调整库存', exact: true }).click();
     await page.getByLabel('包数调整量', { exact: true }).fill('-7');
     await page.getByLabel('调整原因', { exact: true }).fill('核验库存不足时的恢复');
     const response = page.waitForResponse((res) => res.url().endsWith('/stock/adjustments'));
@@ -117,11 +116,9 @@ test('B1a3 跨单调整：不改两张单据，调整前后值与 SQL delta 一�
     const second = await receipt(page, cell);
     expect((await post(page, `/inbound/${first.id}/confirm`, {})).status()).toBe(200);
     await page.goto(`/stock/query?product=${encodeURIComponent(cell.productCode)}`);
-    await page
-      .getByTestId('stock-list')
-      .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
-      .getByRole('button', { name: '调整库存' })
-      .click();
+    const adjustRow = page.getByTestId('stock-list').locator(`tbody tr[data-row-key*="${cell.productCode}"]`);
+    await adjustRow.getByTestId('stock-row-more').click();
+    await page.getByRole('menuitem', { name: '调整库存', exact: true }).click();
     await page.getByLabel('包数调整量', { exact: true }).fill('-1');
     await page.getByLabel('重量调整量（吨）', { exact: true }).fill('-0.2103');
     await page.getByLabel('调整原因', { exact: true }).fill('现场复核：按实物记录包数与总重量差异');

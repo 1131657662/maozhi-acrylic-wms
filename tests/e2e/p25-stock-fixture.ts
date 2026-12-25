@@ -1,0 +1,239 @@
+import { randomUUID } from 'node:crypto';
+import type { Database } from '../../apps/api/src/db/mysql';
+import { e2eDatabase } from './inventory-helpers';
+import { insertStockRows, stockTable } from '../../scripts/stock-fixture';
+
+/**
+ * P25 T4 定向 E2E 夹具：所有写入只落到本轮隔离的 maozhi_test_* 临时库，并在用例结束清理。
+ * - main：同仓同货主同商品下覆盖 有批号 A/AB（子串碰撞）、无批号、有等级/无等级、不同单件重量；
+ *   另在第二个仓库放一条同商品桶，验证严格 rowScope 不跨仓；
+ * - bulk：15/50/200 桶三款商品，用于展开高度与件重明细 200 桶分页/加载态。
+ */
+export interface P25Fixture {
+  suffix: string;
+  ownerCode: string;
+  warehouse: { code: string; name: string };
+  otherWarehouse: { code: string; name: string };
+  main: { code: string; name: string; id: string };
+  bulk: Array<{ code: string; name: string; id: string; count: number }>;
+}
+
+export interface P25BucketInput {
+  warehouseCode: string;
+  ownerCode: string;
+  productId: string;
+  batchId?: string | null;
+  grade?: string | null;
+  pieceWeightGrams: number;
+  pieces: number;
+}
+
+const OWNER = 'DEMO-SUPPLIER';
+
+export async function seedP25Fixture(): Promise<P25Fixture> {
+  const db = e2eDatabase();
+  const suffix = randomUUID().slice(0, 8);
+  const warehouse = { code: `P25W-${suffix}`, name: `P25仓-${suffix}` };
+  const otherWarehouse = { code: `P25W2-${suffix}`, name: `P25二仓-${suffix}` };
+  try {
+    return await db.transaction(async (tx) => {
+      for (const wh of [warehouse, otherWarehouse]) {
+        await tx.run(
+          'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+          [wh.code, wh.name],
+        );
+      }
+      const mainId = await insertProduct(tx, `P25-M-${suffix}`, `P25主商品-${suffix}`);
+      const main = { code: `P25-M-${suffix}`, name: `P25主商品-${suffix}`, id: mainId };
+      const batchA = await insertBatch(tx, main.id, 'A');
+      const batchAB = await insertBatch(tx, main.id, 'AB');
+      await insertBucket(tx, {
+        warehouseCode: warehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: batchA,
+        grade: '优等品',
+        pieceWeightGrams: 305500,
+        pieces: 2,
+      });
+      await insertBucket(tx, {
+        warehouseCode: warehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: batchAB,
+        grade: '优等品',
+        pieceWeightGrams: 305500,
+        pieces: 3,
+      });
+      await insertBucket(tx, {
+        warehouseCode: warehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: batchA,
+        grade: '合格品',
+        pieceWeightGrams: 305500,
+        pieces: 4,
+      });
+      // 无批号桶必须无等级（库约束 bucket_grade_batch_chk：有等级必须有批号）。
+      await insertBucket(tx, {
+        warehouseCode: warehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: null,
+        grade: null,
+        pieceWeightGrams: 250000,
+        pieces: 5,
+      });
+      await insertBucket(tx, {
+        warehouseCode: warehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: batchAB,
+        grade: null,
+        pieceWeightGrams: 500000,
+        pieces: 1,
+      });
+      // 第二个仓库的同商品桶：任何“当前行仓库”范围都不得混入。
+      await insertBucket(tx, {
+        warehouseCode: otherWarehouse.code,
+        ownerCode: OWNER,
+        productId: main.id,
+        batchId: batchA,
+        grade: '优等品',
+        pieceWeightGrams: 305500,
+        pieces: 7,
+      });
+
+      const bulk: P25Fixture['bulk'] = [];
+      for (const count of [15, 50, 200]) {
+        const code = `P25-N${count}-${suffix}`;
+        const name = `P25批量${count}-${suffix}`;
+        const id = await insertProduct(tx, code, name);
+        for (let i = 0; i < count; i += 1) {
+          const batchId = await insertBatch(tx, id, `K${String(i).padStart(3, '0')}`);
+          await insertBucket(tx, {
+            warehouseCode: warehouse.code,
+            ownerCode: OWNER,
+            productId: id,
+            batchId,
+            grade: i % 2 === 0 ? '优等品' : null,
+            pieceWeightGrams: 300000 + i * 100,
+            pieces: 1,
+          });
+        }
+        bulk.push({ code, name, id, count });
+      }
+      return { suffix, ownerCode: OWNER, warehouse, otherWarehouse, main, bulk };
+    });
+  } finally {
+    await db.close();
+  }
+}
+
+export async function cleanupP25Fixture(fixture: P25Fixture): Promise<void> {
+  const db = e2eDatabase();
+  try {
+    const ids = [fixture.main.id, ...fixture.bulk.map((item) => item.id)];
+    const marks = ids.map(() => '?').join(',');
+    await db.run(`DELETE FROM stock_buckets WHERE product_id IN (${marks})`, ids);
+    await db.run(`DELETE FROM product_batches WHERE product_id IN (${marks})`, ids);
+    await db.run(`DELETE FROM master_products WHERE id IN (${marks})`, ids);
+    await db.run('DELETE FROM master_warehouses WHERE code IN (?,?)', [
+      fixture.warehouse.code,
+      fixture.otherWarehouse.code,
+    ]);
+  } finally {
+    await db.close();
+  }
+}
+
+async function insertProduct(db: Database, code: string, name: string): Promise<string> {
+  await db.run(
+    `INSERT INTO master_products(code,owner_code,name,model,inventory_eligible,active,created_at,updated_at,source_kind,source_del_flag)
+     VALUES(?,?,?,?,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'erp-product',0)`,
+    [code, OWNER, name, '1.5dtex * 38mm'],
+  );
+  const row = await db.get('SELECT id FROM master_products WHERE code=?', [code]);
+  if (!row?.id) throw new Error(`P25 fixture product not found: ${code}`);
+  return String(row.id);
+}
+
+async function insertBatch(db: Database, productId: string, batchNo: string): Promise<string> {
+  await db.run(
+    `INSERT INTO product_batches(owner_code,product_id,batch_no,created_at,updated_at)
+     VALUES(?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [OWNER, productId, batchNo],
+  );
+  const row = await db.get('SELECT id FROM product_batches WHERE owner_code=? AND product_id=? AND batch_no=?', [
+    OWNER,
+    productId,
+    batchNo,
+  ]);
+  if (!row?.id) throw new Error(`P25 fixture batch not found: ${batchNo}`);
+  return String(row.id);
+}
+
+async function insertBucket(db: Database, input: P25BucketInput): Promise<void> {
+  await db.run(
+    `INSERT INTO stock_buckets(warehouse_code,owner_code,product_id,batch_id,grade,piece_weight_grams,pieces,
+       is_shadow,switch_run_id,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,0,NULL,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [
+      input.warehouseCode,
+      input.ownerCode,
+      input.productId,
+      input.batchId ?? null,
+      input.grade ?? null,
+      input.pieceWeightGrams,
+      input.pieces,
+    ],
+  );
+}
+
+export interface P25PageRows {
+  suffix: string;
+  codes: string[];
+}
+
+/** A09 分页/排序夹具：独立编码的 25 条聚合库存行（DEMO-WH），用例结束精确清理，不复用 seedListEvidence。 */
+export async function seedP25PageRows(count = 25): Promise<P25PageRows> {
+  const db = e2eDatabase();
+  const suffix = randomUUID().slice(0, 8);
+  const codes = Array.from({ length: count }, (_, index) => `P25P${suffix}${String(index).padStart(2, '0')}`);
+  try {
+    await db.transaction(async (tx) => {
+      for (const code of codes) {
+        await tx.run(
+          `INSERT INTO master_products(code,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
+           VALUES(?, 'DEMO-SUPPLIER', ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
+          [code, `P25分页商品-${code}`],
+        );
+      }
+      await insertStockRows(
+        tx,
+        codes.map((code, index) => ({
+          warehouseCode: 'DEMO-WH',
+          ownerCode: 'DEMO-SUPPLIER',
+          productCode: code,
+          packages: index + 1,
+          tonnes: ((index + 1) * 0.1).toFixed(4),
+        })),
+      );
+    });
+    return { suffix, codes };
+  } finally {
+    await db.close();
+  }
+}
+
+export async function cleanupP25PageRows(rowset: P25PageRows): Promise<void> {
+  const db = e2eDatabase();
+  try {
+    const marks = rowset.codes.map(() => '?').join(',');
+    const table = await stockTable(db);
+    await db.run(`DELETE FROM ${table} WHERE product_code IN (${marks})`, rowset.codes);
+    await db.run(`DELETE FROM master_products WHERE code IN (${marks})`, rowset.codes);
+  } finally {
+    await db.close();
+  }
+}

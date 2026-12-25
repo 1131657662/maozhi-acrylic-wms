@@ -37,7 +37,11 @@ test('用途隔离：库存仅资格商品，无 SPEC 或未归属入口、空�
   });
   await openStock(page);
   const expected = await expectedErpStock(page);
-  await expect(page.getByTestId('stock-source-label')).toHaveText('统计范围：库存商品');
+  // P25 §3.7.3：原 stock-source-label 并入统计方式 Tooltip；口径文案仍完整可达，不再重复显示标签。
+  await expect(page.getByTestId('stock-source-label')).toHaveCount(0);
+  await page.getByTestId('stock-summary-scope').focus();
+  await expect(page.locator('.ant-tooltip:not(.ant-tooltip-hidden)').last()).toContainText('统计范围：库存商品');
+  await page.getByTestId('stock-summary-scope').blur();
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByTestId('source-stock')).toHaveCount(1);
   await expect(page.getByTestId('source-stock')).toHaveAttribute('data-source', 'inventory');
