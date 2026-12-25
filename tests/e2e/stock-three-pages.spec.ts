@@ -544,6 +544,9 @@ test('P61 查询空态：普通/商品两类文案与清空/查看全部动作',
 });
 
 test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户图', async ({ page }) => {
+  // FL-28（P25 T16）：该旧长用例链路约 27–34s，负载下会越过 Playwright 默认 30s 单测超时；
+  // 仅本条用例显式 60s，不改全局配置、不改断言、不加 retries/sleep/性能阈值。
+  test.setTimeout(60_000);
   await page.goto('/stock/query?pageSize=20');
   await expect(page.getByTestId('stock-list')).toBeVisible();
   const viewGroup = page.getByRole('radiogroup', { name: '结果视图' });
