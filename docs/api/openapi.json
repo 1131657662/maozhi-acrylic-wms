@@ -79321,6 +79321,41 @@
           },
           {
             "in": "query",
+            "name": "rowScope",
+            "required": false,
+            "schema": {
+              "additionalProperties": false,
+              "description": "URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；字段见对象 schema，批号/等级 null 表示仅空值。",
+              "properties": {
+                "batchNo": {
+                  "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
+                },
+                "grade": {
+                  "$ref": "#/components/schemas/S_d79ca6dbf9b127c3"
+                },
+                "ownerCode": {
+                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+                },
+                "pieceWeightGrams": {
+                  "$ref": "#/components/schemas/S_2f59dcfa5ef38d0e"
+                },
+                "productCode": {
+                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+                },
+                "warehouseCode": {
+                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
+                }
+              },
+              "required": [
+                "warehouseCode",
+                "ownerCode",
+                "productCode"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "in": "query",
             "name": "sortBy",
             "required": false,
             "schema": {
@@ -79581,7 +79616,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示",
+        "summary": "件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示；P25 可选 rowScope（严格 JSON 对象字符串）按当前行精确范围过滤，total/summary/分页/排序同范围",
         "x-client-channel": "web"
       }
     },

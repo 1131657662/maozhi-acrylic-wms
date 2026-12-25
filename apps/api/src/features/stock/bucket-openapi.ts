@@ -14,7 +14,7 @@ export const stockBucketOperations: Operation[] = [
     query: stockBucketQuerySchema,
     response: stockBucketListSchema,
     summary:
-      '件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示',
+      '件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示；P25 可选 rowScope（严格 JSON 对象字符串）按当前行精确范围过滤，total/summary/分页/排序同范围',
   },
   {
     method: 'post',
