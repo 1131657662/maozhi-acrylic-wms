@@ -1882,7 +1882,7 @@ B4d 出库手工实发
 
 ## P25 库存查询页信息架构与件重明细优化（2026-12-25 requirements 已完成，docs-only；实现/验证/验收未开始）
 
-- **用户确认与依据**：用户 2026-12-25 确认“按照你的推荐来”＝采用 A（`GET /stock/buckets` 只读精确 `rowScope`）并保留“分仓核对”的当前筛选上下文语义；正式规格 [P25_SPEC.md](P25_SPEC.md)、验收 [P25_ACCEPTANCE.md](P25_ACCEPTANCE.md)、决策 `DECISION_LOG` P25-1…P25-10；只读核查 `.local/stock-query-readonly-verification.md`、建议稿 `.local/stock-query-optimization-plan.md`（不进 Git）。
+- **用户确认与依据**：用户 2026-12-25 确认“按照你的推荐来”＝采用 A（`GET /stock/buckets` 只读精确 `rowScope`）并保留“分仓核对”的当前筛选上下文语义；正式规格 [P25_SPEC.md](P25_SPEC.md)、验收 [P25_ACCEPTANCE.md](P25_ACCEPTANCE.md)、决策 `DECISION_LOG` P25-1…P25-14；只读核查 `.local/stock-query-readonly-verification.md`、建议稿 `.local/stock-query-optimization-plan.md`（不进 Git）。
 - **基线/分支**：`master@f1a275c8`；分支 `codex/p25-stock-query-ux`，worktree `.local/p25-work`；本 W0 只写 docs。迁移仍 **134 SQL/67 组/最新 068**、无 069；计数保持 **45 path / 15 hideInMenu / 侧栏 28（2/2/6/4/7/4/3）/ 报表 7**；角色仅 `admin`/`operator`。
 - **范围（4 个切片）**：
   - **S1 P0 主表**：推荐列集/顺序/列宽；1440/1280 首屏可见商品、仓库、货主、库存包数、重量、待发、可发、库龄、操作，≥7/≥5 数据行；14px、数值右对齐/等宽/0 值次色；列宽目标合计 1084px（min 980，实际可用宽约 1136/1120px），实施后按 DOM 实测复核，不能靠缩字号。
