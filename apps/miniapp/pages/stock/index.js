@@ -8,6 +8,7 @@ const { mergeOwnerOptions, ownerNames } = require('../../utils/owner-directory')
 const stockSnapshot = require('../../utils/stock-snapshot');
 const stockView = require('../../utils/stock-view');
 const stockDisplay = require('../../utils/stock-display');
+const { buildStockDetailUrl } = require('../../utils/stock-detail-route');
 const { loadActiveDefinitions } = require('../../utils/custom-definitions');
 const {
   hasAnyCustomFieldValue,
@@ -81,7 +82,6 @@ Page(
           appliedFilterText: '',
 
           // 商品卡与两层服务端汇总（仅完整同快照才显示）
-          view: 'list',
           groups: [],
           groupCountText: '—',
           listHasRows: false,
@@ -104,14 +104,7 @@ Page(
           searchNotice: '',
           clearableEmpty: false,
 
-          // 商品库存明细（页内，独立窄查询快照）
-          detail: null,
-          detailDisplay: null,
-          detailLoading: false,
-          detailError: '',
-          detailCheckOpen: false,
-
-          // 按标签找货 / 查件重明细
+          // 按标签找货（明细查询在独立页 pages/stock-detail）
           labelDialogOpen: false,
           labelDraftBatch: '',
           labelDraftKg: '',
@@ -142,17 +135,14 @@ Page(
         this._groups = [];
         this._snapshot = null;
         this._snapshotKey = '';
-        this._detailSnapshot = null;
-        this._detailSeq = 0;
+        this._detailOpening = false;
         this._labelSeq = 0;
         this._labelResultKey = '';
-        this._detailSelection = null;
-        this._detailGroup = null;
-        this._expandedBatch = {};
         ensureCatalogInternals(this, 'cat');
       },
 
       onShow() {
+        this._detailOpening = false;
         if (!getToken()) {
           wx.reLaunch({ url: '/pages/login/index' });
           return;
@@ -161,26 +151,14 @@ Page(
           this.catEnsureOwners();
           return;
         }
-        if (this.data.view === 'detail') {
-          this._detailSeq += 1;
-          this._detailSelection = null;
-          this._detailGroup = null;
-          this._detailSnapshot = null;
-          this._expandedBatch = {};
-          this.setData({
-            view: 'list',
-            detail: null,
-            detailDisplay: null,
-            detailLoading: false,
-            detailError: '',
-            detailCheckOpen: false,
-          });
-        }
         this.load();
       },
 
+      onHide() {
+        this._detailOpening = false;
+      },
+
       onUnload() {
-        this._detailSeq += 1;
         this._labelSeq += 1;
         if (this.gate) this.gate.invalidate();
         invalidateCatalog(this, 'cat');
@@ -193,21 +171,6 @@ Page(
           };
           Promise.resolve(this.catRetryOwners()).then(done, done);
           return;
-        }
-        if (this.data.view === 'detail') {
-          this._detailSeq += 1;
-          this._detailSelection = null;
-          this._detailGroup = null;
-          this._detailSnapshot = null;
-          this._expandedBatch = {};
-          this.setData({
-            view: 'list',
-            detail: null,
-            detailDisplay: null,
-            detailLoading: false,
-            detailError: '',
-            detailCheckOpen: false,
-          });
         }
         this.load();
       },
@@ -837,10 +800,6 @@ Page(
 
       onStockFieldDefsReady(snapshot) {
         if (!snapshot) return;
-        if (this.data.view === 'detail') {
-          if (this._detailSnapshot === snapshot && this._detailGroup) this.rebuildDetail();
-          return;
-        }
         if (this._snapshot !== snapshot) return;
         const patch = this.buildListPatch(snapshot);
         const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
@@ -1027,7 +986,7 @@ Page(
       },
 
       // -----------------------------------------------------------------------
-      // 商品库存明细（页内视图；只读）：按该货主/商品 + 当前仓库/关键字窄查询一致快照
+      // 商品库存明细：独立原生页 pages/stock-detail/index（系统导航返回）
       // -----------------------------------------------------------------------
       openGroup(event) {
         const dataset = datasetOf(event);
@@ -1035,144 +994,27 @@ Page(
         const groups = this._groups || [];
         const group = groups[index];
         if (!group) return;
-        this._detailSelection = { ownerCode: group.ownerCode, productCode: group.productCode };
-        this._expandedBatch = {};
-        this._detailGroup = null;
-        this._detailSnapshot = null;
-        this.setData({
-          view: 'detail',
-          detail: null,
-          detailDisplay: null,
-          detailLoading: true,
-          detailError: '',
-          detailCheckOpen: false,
-          filtersOpen: false,
+        // 防连点重复压栈：一次打开只导航一次；系统返回（onShow）或导航失败后恢复可点。
+        if (this._detailOpening) return;
+        this._detailOpening = true;
+        const url = buildStockDetailUrl(
+          { ownerCode: group.ownerCode, productCode: group.productCode },
+          {
+            owner: this.data.ownerCode,
+            warehouse: this.data.warehouse,
+            warehouseCode: this.data.warehouseCode,
+            product: this.data.product,
+            keyword: this.data.appliedKeyword,
+            labelBatch: this.data.labelBatch,
+            labelKg: this.data.labelKg,
+          },
+        );
+        wx.navigateTo({
+          url,
+          fail: () => {
+            this._detailOpening = false;
+          },
         });
-        this.loadDetail();
-      },
-
-      async loadDetail() {
-        const selection = this._detailSelection;
-        if (!selection) return;
-        if (!this.gate) this.gate = createRequestGate();
-        const ticket = this.gate.begin();
-        const seq = ++this._detailSeq;
-        this.setData({ detailLoading: true, detailError: '', detail: null, detailDisplay: null });
-        this._stockFieldDefs = {};
-        try {
-          const params = this.snapshotParams({
-            ownerCode: selection.ownerCode,
-            productCode: selection.productCode,
-          });
-          const result = await this.requestSnapshot(params, 'stock-detail');
-          if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
-          if (this.data.view !== 'detail' || !this._detailSelection) return;
-          if (
-            this._detailSelection.ownerCode !== selection.ownerCode ||
-            this._detailSelection.productCode !== selection.productCode
-          ) {
-            return;
-          }
-          const checked = stockSnapshot.validateSnapshot(result);
-          if (!checked.ok) {
-            this.setData({
-              detailLoading: false,
-              detail: null,
-              detailDisplay: null,
-              detailError:
-                checked.kind === 'incomplete' ? SNAPSHOT_TEXT.detailBlockedText : SNAPSHOT_TEXT.detailInvalidText,
-            });
-            return;
-          }
-          // 明细同快照 labelMatch 超限/不一致：明确拒绝，不把 null 当“全部已知”展示。
-          if (checked.labelProblem) {
-            this._detailGroup = null;
-            this._detailSnapshot = null;
-            this.setData({
-              detailLoading: false,
-              detail: null,
-              detailDisplay: null,
-              detailError: checked.labelProblem.message,
-            });
-            return;
-          }
-          const snapshot = checked.snapshot;
-          const rows = snapshot.aggregate.items.concat(snapshot.buckets.items);
-          const expectedWarehouseCode = stockView.plainText(this.data.warehouseCode);
-          const belongs = rows.every(
-            (row) =>
-              stockView.plainText(row.ownerCode) === stockView.plainText(selection.ownerCode) &&
-              stockView.plainText(row.productCode) === stockView.plainText(selection.productCode) &&
-              (!expectedWarehouseCode ||
-                stockView.plainText(row.warehouseCode) === expectedWarehouseCode),
-          );
-          if (!belongs) {
-            this.setData({
-              detailLoading: false,
-              detail: null,
-              detailDisplay: null,
-              detailError: SNAPSHOT_TEXT.detailInvalidText,
-            });
-            return;
-          }
-          const groups = stockView.buildGroups(snapshot.aggregate.items, snapshot.buckets.items);
-          const group = groups.find(
-            (item) => item.ownerCode === selection.ownerCode && item.productCode === selection.productCode,
-          );
-          if (!group) {
-            this.setData({
-              detailLoading: false,
-              detail: null,
-              detailDisplay: null,
-              detailError: SNAPSHOT_TEXT.detailGoneText,
-            });
-            return;
-          }
-          this._detailGroup = group;
-          this._detailSnapshot = snapshot;
-          this.setData({ detailLoading: false, detailError: '' });
-          this.rebuildDetail();
-          this.loadStockFieldDefs(snapshot, ticket);
-        } catch (error) {
-          if (isCancelled(error)) return;
-          if (seq !== this._detailSeq || !this.gate.isCurrent(ticket)) return;
-          this.setData({ detailLoading: false, detail: null, detailDisplay: null, detailError: errorText(error) });
-        }
-      },
-
-      retryDetail() {
-        if (!this._detailSelection) return;
-        this.loadDetail();
-      },
-
-      closeDetail() {
-        this._detailSeq += 1;
-        this._detailSelection = null;
-        this._detailGroup = null;
-        this._detailSnapshot = null;
-        this._expandedBatch = {};
-        this.setData({
-          view: 'list',
-          detail: null,
-          detailDisplay: null,
-          detailLoading: false,
-          detailError: '',
-          detailCheckOpen: false,
-        });
-        this._stockFieldDefs = {};
-        // 返回列表时重新读取一致快照：明细窄查询之后库存可能已变化，避免把新旧时点混在一起。
-        this._snapshot = null;
-        this._snapshotKey = '';
-        this._groups = [];
-        if (this.data.labelActive && !this.data.labelInvalid) {
-          this._labelResultKey = '';
-          this.runLabelSearch();
-        } else {
-          this._labelSeq += 1;
-          this._labelResultKey = '';
-          this.setData({ labelResult: null, labelError: '' });
-          this.load();
-        }
       },
 
       syncLabelMeta() {
@@ -1186,54 +1028,6 @@ Page(
           labelInvalidText: invalid ? stockView.filterInvalidText(filter) : '',
         });
         return { active, invalid, filter };
-      },
-
-      rebuildDetail() {
-        const group = this._detailGroup;
-        if (!group) return;
-        const meta = this.syncLabelMeta();
-        const detail = stockView.buildDetail(
-          group,
-          { batch: meta.filter.batch, kg: meta.filter.kg },
-          {
-            expandedKeys: this._expandedBatch,
-            labelMatch: this._detailSnapshot ? this._detailSnapshot.labelMatch : null,
-            warehouseOptions: this.data.warehouseOptions,
-            definitions: this._stockFieldDefs || {},
-          },
-        );
-        const detailDisplay = stockDisplay.buildDetailDisplay(detail);
-        this.setData({ detail, detailDisplay });
-      },
-
-      detailBatchChanged(event) {
-        this.setData({ labelBatch: String(eventValue(event) || '') });
-        this.rebuildDetail();
-      },
-
-      detailKgChanged(event) {
-        this.setData({ labelKg: String(eventValue(event) || '') });
-        this.rebuildDetail();
-      },
-
-      toggleBatch(event) {
-        const key = String(datasetOf(event).key || '');
-        if (!key) return;
-        const detail = this.data.detail;
-        let current = false;
-        if (detail && detail.bucketLayer && detail.bucketLayer.warehouses) {
-          detail.bucketLayer.warehouses.forEach((warehouse) => {
-            (warehouse.batchGroups || []).forEach((group) => {
-              if (group.toggleKey === key) current = Boolean(group.expanded);
-            });
-          });
-        }
-        this._expandedBatch[key] = !current;
-        this.rebuildDetail();
-      },
-
-      toggleDetailCheck() {
-        this.setData({ detailCheckOpen: !this.data.detailCheckOpen });
       },
 
       clearLabelFilter() {
@@ -1252,10 +1046,6 @@ Page(
           labelUnknownOpen: false,
           labelCheckOpen: false,
         });
-        if (this.data.view === 'detail') {
-          this.rebuildDetail();
-          return;
-        }
         if (!this._snapshot) {
           this.load();
           return;
@@ -1311,13 +1101,8 @@ Page(
           labelError: '',
           labelUnknownOpen: false,
           labelCheckOpen: false,
-          detailCheckOpen: false,
         });
         this.syncLabelMeta();
-        if (this.data.view === 'detail') {
-          this.rebuildDetail();
-          return;
-        }
         await this.runLabelSearch();
       },
 
@@ -1350,15 +1135,7 @@ Page(
       async runLabelSearch() {
         const filter = stockView.normalizeFilter({ batch: this.data.labelBatch, kg: this.data.labelKg });
         if (!stockView.filterActive(filter) || stockView.filterInvalid(filter)) {
-          if (this.data.view === 'detail') {
-            this.rebuildDetail();
-            return;
-          }
           this.setData({ labelResult: null, labelLoading: false, labelError: '' });
-          return;
-        }
-        if (this.data.view === 'detail') {
-          this.rebuildDetail();
           return;
         }
         const labelKey = this.labelKey();
@@ -1443,7 +1220,6 @@ Page(
       _resetLabelState() {
         this._labelSeq += 1;
         this._labelResultKey = '';
-        this._expandedBatch = {};
         this.setData({
           labelBatch: '',
           labelKg: '',
@@ -1460,7 +1236,6 @@ Page(
           labelResult: null,
           labelUnknownOpen: false,
           labelCheckOpen: false,
-          detailCheckOpen: false,
         });
       },
     },

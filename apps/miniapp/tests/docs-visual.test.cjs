@@ -67,10 +67,10 @@ const UNCHANGED_TEXT_FILES = {
   'pages/outbound/index.wxml': '8c64d35342f3d6b6c0b4fa3ce26834bb5a4125474897eba4a2c6ece468a94c22',
   'pages/outbound/index.wxss': '4675c9a6a79eeb9fc4c10359a37598d51b90ec404695a33fbd18d8d7a80e92ed',
   'pages/outbound/index.js': 'b565fad8ca955ff630d727e66674a117c32b8de8836712161e2bf46870fed6b8',
-  // Phase 2a/2b：stock 追加 product/owner/batch 字段只读节点（product 按 display.viewFields 裁剪，batch 仅真实批次块）与 2b searchNotice/matchedFieldRows；仅新增 .cf-* token 规则。
-  'pages/stock/index.wxml': 'b8561b700fe5d5c052a89ff257bb786a0b4044ce5b2fd70fe30aeb006bdc7726',
-  'pages/stock/index.wxss': '8a28f5ce011f44398eb2b9bcb32659cf91f64a381864db723b3e1252593d1688',
-  'pages/stock/index.js': 'a5821c7ca2a6d65616c5a531cb2474b2aa9f33dd8db9bbb38b5f489654463323',
+  // P13-WX 库存明细改独立原生页：stock 仅保留列表/筛选/标签结果/条码资料；页内明细 WXML 与自定义返回样式/方法迁出，受保护内容更新为新哈希。
+  'pages/stock/index.wxml': '020136d2d01ed32e5f14f8e7ca5fe6d00728642c10668f05b650c17f48b7d3cf',
+  'pages/stock/index.wxss': '099321b485f49ad2e8aeac188acc14e1337f2c98a21984d890975939268f09a5',
+  'pages/stock/index.js': 'd255f0b47c0ae4b88000271d3f3f86479fa21edfb515982e22552014d86e68af',
   'app.wxss': 'a3403d42d8514bca6b68563d55d092284e6fedf9ab3a0ae1cec954f37a9c34a6',
   'app.js': '89c74658e24985d8ab88ccf0d59bbd4b5a5698be3cd8e10722e48cb65d3ebc79',
   'pages/docs/index.json': 'dec094e3e1954c01c52b82eb22d42af9c5599d4f72f5f1c8e0e76a0d64f1e30d',
@@ -842,17 +842,18 @@ test('静态只读与范围保护：helper 纯函数、docs JS 仅 GET 读、采
     assert.ok(wxml.includes('custom-style="width: 100% !important; min-width: 0 !important;"'), `${file} 缺 PA-01 custom-style`);
     assert.ok(/\bblock\b/.test(wxml), `${file} 缺 PA-01 block`);
   }
-  // app.json 唯一批准变更：pages 末尾追加 outbound-detail；其余配置/NAV-01 四 Tab/8 PNG 全保留
+  // app.json 批准变更：pages 末尾追加 outbound-detail（t8）与 stock-detail（库存明细独立原生页）；其余配置/NAV-01 四 Tab/8 PNG 全保留
   const app = APP_JSON;
-  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index']);
+  assert.deepEqual(app.pages, ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index','pages/outbound-detail/index','pages/stock-detail/index']);
   assert.deepEqual(app.tabBar.list.map((i) => i.text), ['发货', '库存', '单据', '我的']);
   assert.deepEqual(app.tabBar.list.map((i) => i.pagePath), ['pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index']);
   assert.notEqual(app.tabBar.custom, true);
   assert.equal(app.tabBar.custom, undefined);
   assert.equal(exists('custom-tab-bar'), false);
   assert.deepEqual(app.pages.slice(0, 14), ['pages/login/index','pages/outbound/index','pages/stock/index','pages/docs/index','pages/mine/index','pages/detail/index','pages/scan/index','pages/manual/index','pages/bucket/index','pages/review/index','pages/inbound-detail/index','pages/history/index','pages/catalog/index','pages/line-record/index'], 'app.json 原 14 页顺序不变');
-  assert.equal(app.pages[14], 'pages/outbound-detail/index', '仅末尾追加新页');
-  assert.equal(sha256FileText('app.json'), 'e40665ac48889d1649d1f85d85174e3ec2197ac5d627dde041d6bbca353d9269', 'app.json 批准后新哈希（仅 pages 追加）');
+  assert.equal(app.pages[14], 'pages/outbound-detail/index', 't8 出库详情页顺序不变');
+  assert.equal(app.pages[15], 'pages/stock-detail/index', '库存明细独立原生页追加在末尾');
+  assert.equal(sha256FileText('app.json'), 'ee7c5b6f4eaa832adb77620ebfe16462f7d88203ead893125a9f556175075012', 'app.json 批准后新哈希（仅 pages 末尾追加 stock-detail）');
   assert.equal(OUTBOUND_DETAIL_JSON.navigationBarTitleText, '出库单详情');
   assert.equal(OUTBOUND_DETAIL_JSON.enablePullDownRefresh, true);
   assert.deepEqual(Object.keys(OUTBOUND_DETAIL_JSON.usingComponents), ['van-icon']);

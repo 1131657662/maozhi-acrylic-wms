@@ -544,32 +544,7 @@
   color: var(--color-danger);
 }
 
-/* ============ 商品库存明细 ============ */
-
-.detail-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  min-height: var(--touch-target);
-  padding: 4px 14px 2px;
-}
-
-.detail-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target);
-  padding-right: 6px;
-  font-size: var(--font-desc);
-  font-weight: var(--weight-semibold);
-  color: var(--color-primary);
-  white-space: nowrap;
-}
-
-.detail-title {
-  font-size: var(--font-subtitle);
-  font-weight: var(--weight-bold);
-  color: var(--color-text);
-}
+/* ============ 商品库存明细（独立页 pages/stock-detail 复用） ============ */
 
 .detail-head-card {
   margin: 4px 14px 9px;
@@ -1714,32 +1689,7 @@
   color: var(--color-primary-dark);
 }
 
-/* —— 库存明细 —— */
-.stock-subviews .detail-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-page);
-  box-sizing: border-box;
-}
-.stock-subviews .detail-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-target);
-  padding: 0 var(--space-2) 0 0;
-  color: var(--color-primary-dark);
-  font-size: var(--font-desc);
-  line-height: 18px;
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-}
-.stock-subviews .detail-title {
-  font-size: var(--font-subtitle);
-  line-height: 22px;
-  font-weight: var(--weight-bold);
-  color: var(--color-text);
-}
+/* —— 库存明细（独立页 pages/stock-detail 复用） —— */
 .stock-subviews .detail-head-card {
   margin: var(--space-3) var(--space-page) var(--space-4);
   padding: var(--space-6);

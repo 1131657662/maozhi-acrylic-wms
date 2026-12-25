@@ -18,6 +18,10 @@ const read = (rel) => fs.readFileSync(path.join(MINIAPP_DIR, rel), 'utf8');
 const WXML = read('pages/stock/index.wxml');
 const WXSS = read('pages/stock/index.wxss');
 const STOCK_JS = read('pages/stock/index.js');
+const DETAIL_WXML = read('pages/stock-detail/index.wxml');
+const DETAIL_WXSS = read('pages/stock-detail/index.wxss');
+const DETAIL_JS = read('pages/stock-detail/index.js');
+const DETAIL_JSON = JSON.parse(read('pages/stock-detail/index.json'));
 const APP_WXSS = read('app.wxss');
 const STOCK_JSON = JSON.parse(read('pages/stock/index.json'));
 const APP_JSON = read('app.json');
@@ -69,23 +73,22 @@ function parseFlatRules(source) {
 // 静态不变量
 // ---------------------------------------------------------------------------
 
-test('库存默认列表 v2 隔离：默认严格 stock-list-v2，labelActive 继承 v2+stock-subviews，detail/catalog 为 stock-subviews', () => {
+test('库存默认列表 v2 隔离：默认严格 stock-list-v2，labelActive 继承 v2+stock-subviews，catalog 为 stock-subviews；明细为独立原生页', () => {
   const ROOT =
-    '<view class="page stock-page {{tab === \'inventory\' && view === \'list\' ? \'stock-list-v2\' : \'stock-subviews\'}}{{tab === \'inventory\' && view === \'list\' && labelActive ? \' stock-subviews\' : \'\'}}">';
+    '<view class="page stock-page {{tab === \'inventory\' ? \'stock-list-v2\' : \'stock-subviews\'}}{{tab === \'inventory\' && labelActive ? \' stock-subviews\' : \'\'}}">';
   assert.ok(WXML.startsWith(ROOT), '根节点必须使用库存子视图统一作用域表达式');
   assert.equal((WXML.match(/stock-list-v2/g) || []).length, 1, 'stock-list-v2 只能出现在根节点表达式');
   assert.equal((WXML.match(/stock-subviews/g) || []).length, 2, 'stock-subviews 只在根表达式出现两次');
   assert.equal(WXML.slice(WXML.indexOf('\n')).includes('stock-subviews'), false, '子视图块内不得再写 stock-subviews 类名');
 
-  // 根类渲染结果：默认列表严格等价采用版；标签结果继承 v2 再叠加子视图；detail/catalog 只带子视图作用域。
+  // 根类渲染结果：默认列表严格等价采用版；标签结果继承 v2 再叠加子视图；catalog 只带子视图作用域。
   const rootClassExpr = /^<view class="([^"]+)">/.exec(WXML.split('\n')[0])[1];
   const template = rootClassExpr.replace(/\{\{([\s\S]*?)\}\}/g, (_, expression) => `\${${expression}}`);
-  const renderRootClass = new Function('tab', 'view', 'labelActive', `return \`${template}\`;`);
-  assert.equal(renderRootClass('inventory', 'list', false), 'page stock-page stock-list-v2');
-  assert.equal(renderRootClass('inventory', 'list', true), 'page stock-page stock-list-v2 stock-subviews');
-  assert.equal(renderRootClass('inventory', 'detail', false), 'page stock-page stock-subviews');
-  assert.equal(renderRootClass('inventory', 'detail', true), 'page stock-page stock-subviews');
-  assert.equal(renderRootClass('catalog', 'list', false), 'page stock-page stock-subviews');
+  const renderRootClass = new Function('tab', 'labelActive', `return \`${template}\`;`);
+  assert.equal(renderRootClass('inventory', false), 'page stock-page stock-list-v2');
+  assert.equal(renderRootClass('inventory', true), 'page stock-page stock-list-v2 stock-subviews');
+  assert.equal(renderRootClass('catalog', false), 'page stock-page stock-subviews');
+  assert.equal(renderRootClass('catalog', true), 'page stock-page stock-subviews');
 
   const catalogBlock = sliceBetween(WXML, '<!-- ======================= 条码资料', '<!-- 按标签找货弹层 -->');
   assert.equal(catalogBlock.includes('stock-list-v2'), false);
@@ -93,20 +96,31 @@ test('库存默认列表 v2 隔离：默认严格 stock-list-v2，labelActive �
     assert.ok(catalogBlock.includes(needle), `条码资料块应保持原样：${needle}`);
   });
 
-  const detailBlock = sliceBetween(WXML, '<!-- 商品库存明细（页内，只读） -->', '<!-- ======================= 条码资料');
-  assert.equal(detailBlock.includes('stock-list-v2'), false);
+  // 明细已抽成独立原生页：固定 stock-subviews 作用域，不再有页内自定义返回条。
+  assert.equal(DETAIL_WXML.split('\n')[0], '<view class="page stock-page stock-subviews">');
+  assert.equal(DETAIL_WXML.includes('stock-list-v2'), false);
   [
     '查件重明细',
     '核对账面合计',
     '按包/吨库存',
     '按件重库存',
-    'bindtap="closeDetail"',
     'bindtap="retryDetail"',
     'bindtap="toggleBatch"',
     'detail.reconciliation',
   ].forEach((needle) => {
-    assert.ok(detailBlock.includes(needle), `明细块应保持原样：${needle}`);
+    assert.ok(DETAIL_WXML.includes(needle), `独立明细页应保持原样：${needle}`);
   });
+  ['closeDetail', 'detail-head"', 'detail-back', 'detail-title', '返回库存', '‹'].forEach((needle) => {
+    assert.equal(DETAIL_WXML.includes(needle), false, `独立明细页不得自绘返回导航：${needle}`);
+    assert.equal(DETAIL_JS.includes(needle), false, `独立明细页 JS 不得残留自定义返回：${needle}`);
+  });
+  assert.equal(WXML.includes('detail-head'), false, '库存列表不再有页内明细导航/账头');
+  assert.equal(WXML.includes('返回库存'), false, '库存列表不得出现返回库存自定义导航');
+  assert.equal(WXML.includes('retryDetail'), false, '库存列表不再承载明细重试分支');
+  assert.equal(DETAIL_JSON.navigationBarTitleText, '库存明细');
+  assert.equal(DETAIL_JSON.enablePullDownRefresh, true);
+  assert.equal(DETAIL_JSON.navigationStyle, undefined);
+  assert.ok(DETAIL_WXSS.includes('@import "../stock/index.wxss";'));
 
   const labelBlock = sliceBetween(WXML, '<block wx:elif="{{labelActive && labelResult}}">', '<block wx:else>');
   assert.equal(labelBlock.includes('stock-list-v2'), false);
@@ -293,17 +307,31 @@ test('WXML 既有精确串/子视图/空错加载只读说明/PA-01/NAV-01 保�
     '刷新重试',
     '缩小范围',
     '清除条件',
-    '返回库存',
+    '核对账面合计',
+    '查询条码资料',
+    '包装条码查询',
+    '正在核对库存明细',
+  ].forEach((needle) => {
+    assert.ok(WXML.includes(needle), `库存页缺少既有精确节点/文案：${needle}`);
+  });
+  // 页内明细的精确节点/文案迁到独立原生明细页；库存列表不得再有自定义返回。
+  ['返回库存', '‹ 返回库存', 'detail-back', 'detail-head"', 'detail-title', 'closeDetail', 'retryDetail', '查件重明细', '正在加载库存明细', '按包/吨库存', '按件重库存'].forEach(
+    (needle) => {
+      assert.equal(WXML.includes(needle), false, `库存列表不得残留页内明细/自定义返回：${needle}`);
+    },
+  );
+  [
+    '正在加载库存明细',
     '查件重明细',
     '核对账面合计',
     '按包/吨库存',
     '按件重库存',
-    '查询条码资料',
-    '包装条码查询',
-    '正在加载库存明细',
-    '正在核对库存明细',
+    'bindtap="retryDetail"',
+    'bindtap="toggleBatch"',
+    'bindtap="toggleDetailCheck"',
+    'detail.reconciliation',
   ].forEach((needle) => {
-    assert.ok(WXML.includes(needle), `库存页缺少既有精确节点/文案：${needle}`);
+    assert.ok(DETAIL_WXML.includes(needle), `独立明细页缺少既有精确节点/文案：${needle}`);
   });
   assert.ok(WXML.includes('wx:if="{{error}}" class="inline-error"'));
   assert.ok(WXML.includes('class="inline-error-action" bindtap="retry"'));
@@ -588,15 +616,27 @@ test('index.js 静态：只接入只读显示投影，request/handlers/兼容字
     'closeLabelDialog() {',
     'submitLabelFind() {',
     'openGroup(event) {',
-    'closeDetail() {',
     'retry() {',
-    'retryDetail() {',
     'loadMoreOwners() {',
     'loadMore() {',
     'onReachBottom() {',
   ].forEach((needle) => {
     assert.ok(STOCK_JS.includes(needle), `库存页既有权能/handler 缺失：${needle}`);
   });
+  ['closeDetail() {', 'retryDetail() {', 'loadDetail() {', 'rebuildDetail() {', 'toggleBatch(event) {', 'toggleDetailCheck() {', 'detailBatchChanged(event) {', 'detailKgChanged(event) {'].forEach(
+    (needle) => {
+      assert.equal(STOCK_JS.includes(needle), false, `库存列表不得残留页内明细 handler：${needle}`);
+    },
+  );
+  assert.ok(STOCK_JS.includes('const { buildStockDetailUrl } = require'), '库存列表仅通过路由 helper 打开独立明细页');
+  assert.equal(STOCK_JS.includes('buildDetailDisplay'), false);
+  assert.equal((DETAIL_JS.match(/stockDisplay\.buildDetailDisplay\(/g) || []).length, 1);
+  assert.ok(DETAIL_JS.includes('async loadDetail() {'));
+  assert.ok(DETAIL_JS.includes('retryDetail() {'));
+  assert.ok(DETAIL_JS.includes('toggleDetailCheck() {'));
+  assert.ok(DETAIL_JS.includes('this.gate.invalidate()'));
+  assert.equal(DETAIL_JS.includes('closeDetail'), false);
+  assert.equal(DETAIL_JS.includes('wx.navigateTo'), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -818,6 +858,52 @@ function instantiateStockPage() {
   return page;
 }
 
+function instantiateDetailPage() {
+  let captured = null;
+  global.Page = (config) => {
+    captured = config;
+  };
+  const full = path.join(MINIAPP_DIR, 'pages/stock-detail/index.js');
+  delete require.cache[require.resolve(full)];
+  require(full);
+  assert.ok(captured, 'pages/stock-detail/index 未调用 Page()');
+  const page = Object.assign({}, captured);
+  page.data = JSON.parse(JSON.stringify(captured.data || {}));
+  page.setData = function setData(patch, callback) {
+    Object.assign(this.data, patch);
+    if (typeof callback === 'function') callback();
+  };
+  return page;
+}
+
+function openDetailFrom(listPage, env, index) {
+  const before = env.calls.filter((call) => call.kind === 'navigateTo').length;
+  listPage.openGroup({ currentTarget: { dataset: { index } } });
+  const navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, before + 1, 'openGroup 应仅 navigateTo 一次独立明细页');
+  const url = navs[navs.length - 1].opts.url;
+  assert.match(url, /^\/pages\/stock-detail\/index(\?|$)/);
+  const options = {};
+  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+  query
+    .split('&')
+    .filter(Boolean)
+    .forEach((pair) => {
+      const at = pair.indexOf('=');
+      const key = at >= 0 ? pair.slice(0, at) : pair;
+      const value = at >= 0 ? pair.slice(at + 1) : '';
+      options[decodeURIComponent(key)] = value;
+    });
+  const detailPage = instantiateDetailPage();
+  detailPage.onLoad(options);
+  return { detailPage, options, url };
+}
+
+function backToStockList(detailPage, listPage) {
+  detailPage.onUnload();
+  listPage.onShow();
+}
+
 async function flush(rounds = 60) {
   for (let i = 0; i < rounds; i += 1) await Promise.resolve();
   for (let i = 0; i < 6; i += 1) {
@@ -913,7 +999,7 @@ test('运行态真实 9 组：overviewView/groups 原文切片保真、旧字段
   });
 
   assert.equal(page.data.tab, 'inventory');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.labelActive, false);
   assert.equal(page.data.snapshotReady, true);
   assert.equal(page.data.snapshotComplete, true);
@@ -1357,7 +1443,7 @@ test('运行态状态机：失败/阻断/无效全部清空旧 overviewView/分�
   assert.ok(WXSS.includes('min-height: 44px;'));
 });
 
-test('运行态空态清除/明细入口返回/维度切换保留：clearAllFilters 复位、openGroup→detail→closeDetail、catalog tab', async () => {
+test('运行态空态清除/明细入口返回/维度切换保留：clearAllFilters 复位、openGroup→独立明细页→系统返回、catalog tab', async () => {
   const { env, page } = await openStock();
   let snapshots = env.snapshotCalls.length;
 
@@ -1389,22 +1475,28 @@ test('运行态空态清除/明细入口返回/维度切换保留：clearAllFilt
     assert.equal(typeof page[handler], 'function', `WXML 绑定的 handler 不存在：${handler}`);
   });
 
-  // 进入明细：旧明细视图状态（view='detail'，无 v2 根类由表达式保证），返回列表重载回 v2 列表。
-  page.openGroup({ currentTarget: { dataset: { index: 0 } } });
+  // 点击商品卡进入独立原生明细页：库存列表只 navigateTo，不切页内视图；明细页自行窄查询。
+  const openedDetail = openDetailFrom(page, env, 0);
+  const detailPage = openedDetail.detailPage;
+  assert.match(openedDetail.url, /^\/pages\/stock-detail\/index\?/);
+  assert.ok(openedDetail.url.includes('ownerCode=') && openedDetail.url.includes('productCode='));
   await flush();
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, false);
-  assert.ok(page.data.detail);
-  assert.equal(page.data.detail.productName, '腈纶短纤（半消光）');
-  assert.equal(page.data.detail.aggregateLayer.totalText, '65 包 / 20.8000 吨');
-  assert.equal(page.data.detail.bucketLayer.exists, false);
-  assert.equal(page.data.detailError, '');
+  assert.equal('view' in page.data, false);
+  assert.equal('detail' in page.data, false);
+  assert.equal(detailPage.data.detailLoading, false);
+  assert.ok(detailPage.data.detail);
+  assert.equal(detailPage.data.detail.productName, '腈纶短纤（半消光）');
+  assert.equal(detailPage.data.detail.aggregateLayer.totalText, '65 包 / 20.8000 吨');
+  assert.equal(detailPage.data.detail.bucketLayer.exists, false);
+  assert.equal(detailPage.data.detailError, '');
   const afterDetailSnapshots = env.snapshotCalls.length;
   assert.ok(afterDetailSnapshots > snapshots, '进入明细走窄查询快照');
-  page.closeDetail();
+  // 系统导航返回：明细页卸载，库存列表 onShow 重新读取一致快照，恢复默认 v2 列表。
+  backToStockList(detailPage, page);
   await flush();
-  assert.equal(page.data.view, 'list');
-  assert.equal(page.data.detail, null);
+  assert.equal('view' in page.data, false);
+  assert.equal('detail' in page.data, false);
+  assert.equal('detailDisplay' in page.data, false);
   assert.ok(env.snapshotCalls.length > afterDetailSnapshots);
   assertRealProjection(page);
   snapshots = env.snapshotCalls.length;
@@ -1413,11 +1505,11 @@ test('运行态空态清除/明细入口返回/维度切换保留：clearAllFilt
   page.switchTab({ currentTarget: { dataset: { tab: 'catalog' } } });
   await flush();
   assert.equal(page.data.tab, 'catalog');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   page.switchTab({ currentTarget: { dataset: { tab: 'inventory' } } });
   await flush();
   assert.equal(page.data.tab, 'inventory');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assertRealProjection(page);
 
   // 标签弹层开合与 loadMore/onReachBottom 空实现：不产生额外请求。

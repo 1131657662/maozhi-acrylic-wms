@@ -24,6 +24,7 @@ const SNAPSHOT_TEXT = {
   labelBlockedText: '匹配的库存明细较多，暂无法完整列出；请补充更精确的批号、等级或件重，或选择货主或仓库缩小范围后重试。',
   labelInvalidText: '标签匹配结果与库存数据不一致，已停止展示；请刷新重试或缩小范围。',
   detailGoneText: '当前筛选范围内已无该商品库存，请返回列表刷新。',
+  detailMissingText: '缺少商品库存明细参数，请返回库存列表重新进入。',
 };
 
 function plain(value) {

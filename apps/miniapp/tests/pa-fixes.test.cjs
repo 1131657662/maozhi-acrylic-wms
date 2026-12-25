@@ -808,6 +808,36 @@ async function openStockPage() {
   return { env, page };
 }
 
+/** 点击商品卡：库存列表只 navigateTo；从 URL 参数实例化独立明细原生页。 */
+function openDetailFrom(listPage, env, index) {
+  const before = env.calls.filter((call) => call.kind === 'navigateTo').length;
+  listPage.openGroup({ currentTarget: { dataset: { index } } });
+  const navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, before + 1, 'openGroup 应仅 navigateTo 一次独立明细页');
+  const url = navs[navs.length - 1].opts.url;
+  assert.match(url, /^\/pages\/stock-detail\/index(\?|$)/);
+  const options = {};
+  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+  query
+    .split('&')
+    .filter(Boolean)
+    .forEach((pair) => {
+      const at = pair.indexOf('=');
+      const key = at >= 0 ? pair.slice(0, at) : pair;
+      const value = at >= 0 ? pair.slice(at + 1) : '';
+      options[decodeURIComponent(key)] = value;
+    });
+  const detailPage = instantiate('pages/stock-detail/index');
+  detailPage.onLoad(options);
+  return { detailPage, options, url };
+}
+
+/** 系统导航返回：明细页卸载，库存列表 onShow 重载。 */
+function backToStockList(detailPage, listPage) {
+  detailPage.onUnload();
+  listPage.onShow();
+}
+
 /** 已应用派生快照（用于断言草稿编辑前后完全不变）。 */
 function appliedView(page) {
   return {
@@ -1476,8 +1506,12 @@ test('PA-02 (i) 明细/返回/按标签找货/键函数：全部只用已应用�
 
   // 打开明细窄查询：请求带已应用 keyword=H815B（不含草稿），明细只来自同一已应用范围。
   let before = requestCount(env);
-  page.openGroup({ currentTarget: { dataset: { index: 0 } } });
-  assert.equal(requestCount(env), before + 1);
+  const beforeSnapshots = snapshotUrls(env).length;
+  const openedDetail = openDetailFrom(page, env, 0);
+  const detailPage = openedDetail.detailPage;
+  assert.equal(snapshotUrls(env).length, beforeSnapshots + 1, '明细页 onLoad 发起 1 次快照窄查询');
+  assert.equal(requestCount(env), before + 2, '明细页仅快照 + 仓库候选 2 个只读 GET');
+  assert.equal(openedDetail.options.keyword, 'H815B', '导航只携带已应用关键词，不携带草稿');
   let lastUrl = snapshotUrls(env).pop();
   assert.match(lastUrl, /\/miniapp\/stock\/snapshot\?/);
   assert.match(lastUrl, /keyword=H815B/);
@@ -1485,19 +1519,21 @@ test('PA-02 (i) 明细/返回/按标签找货/键函数：全部只用已应用�
   assert.match(lastUrl, /productCode=ACR-H815B-28/);
   assert.equal(decodeURIComponent(lastUrl).includes(DRAFT_ZERO), false, '明细请求不得泄漏草稿');
   await flush(120);
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailError, '');
-  assert.ok(page.data.detail, '明细来自已应用范围的一致快照');
-  assert.equal(page.data.keyword, DRAFT_ZERO, '草稿保留');
+  assert.equal('view' in page.data, false);
+  assert.equal(detailPage.data.detailError, '');
+  assert.ok(detailPage.data.detail, '明细来自已应用范围的一致快照');
+  assert.equal(detailPage.data.keyword, 'H815B');
+  assert.equal(page.data.keyword, DRAFT_ZERO, '库存列表草稿保留');
   assert.equal(page.data.keywordDraftDirty, true);
   assert.equal(page.data.appliedFilterText, 'H815B');
   assert.equal(env.lastSnapshotResponse.aggregate.items.every((row) => row.productCode === 'ACR-H815B-28'), true);
 
-  // 返回列表重载：仍带已应用 keyword=H815B，不带草稿；草稿/提示保留。
+  // 系统返回列表重载：仍带已应用 keyword=H815B，不带草稿；草稿/提示保留。
   before = requestCount(env);
-  page.closeDetail();
+  backToStockList(detailPage, page);
   await flush(120);
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
+  assert.equal('detail' in page.data, false);
   assert.equal(requestCount(env), before + 1);
   lastUrl = snapshotUrls(env).pop();
   assert.match(lastUrl, /keyword=H815B/);

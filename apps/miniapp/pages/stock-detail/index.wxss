@@ -1,0 +1,2 @@
+/* 库存明细独立原生页：复用库存页同一套 token 样式（.stock-page / .stock-subviews），不另起视觉规则。 */
+@import "../stock/index.wxss";

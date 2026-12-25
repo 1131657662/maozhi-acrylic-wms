@@ -961,10 +961,15 @@ test('2b stock 页面：snapshot 根 searchNotice 固定提示按当前查询显
   const listHeadAt = wxml.indexOf('<!-- 结果头');
   assert.ok(toolsAt > 0 && noticeAt > toolsAt && noticeAt < overviewAt && noticeAt < listHeadAt);
   assert.ok(wxml.includes('item.matchedFieldRows.length'));
-  assert.ok(wxml.includes('detail.matchedFieldRows.length'));
-  assert.ok(wxml.includes('batch.matchedFieldRows.length'));
+  assert.equal(wxml.includes('batch.matchedFieldRows.length'), false, '批次命中字段块已迁独立明细页');
+  // 明细命中字段块已迁独立原生页（pages/stock-detail）；列表本身不再保留 detail 绑定。
+  const detailWxml = read('pages/stock-detail/index.wxml');
+  assert.ok(detailWxml.includes('detail.matchedFieldRows.length'));
+  assert.ok(detailWxml.includes('batch.matchedFieldRows.length'));
+  assert.equal(wxml.includes('detail.matchedFieldRows.length'), false);
   assert.equal(wxml.includes('unindexedFields'), false);
   assert.equal(wxml.includes('{{row.fieldKey}}'), false);
+  assert.equal(detailWxml.includes('{{row.fieldKey}}'), false);
 });
 
 // ===== 详情行内搜索（detail / outbound-detail / inbound-detail） =====

@@ -1324,11 +1324,14 @@ test('2a stock-snapshot：validateSnapshot 保留行上新字段（customFields/
 
 test('2a 静态补充：库存条码资料 sheet 复用 catalog 新映射字段；标签结果展示商品/货主字段；stock-subviews WXSS 作用域与 token 保持', () => {
   const stockWxml = read('pages/stock/index.wxml');
+  const stockDetailWxml = read('pages/stock-detail/index.wxml');
   assert.ok(stockWxml.includes('catResult.productFieldRows'));
   assert.ok(stockWxml.includes('catResult.ownerFieldRows'));
   assert.ok(stockWxml.includes('item.productFieldRows'));
   assert.ok(stockWxml.includes('item.ownerFieldRows'));
-  assert.ok(stockWxml.includes('batch.batchFieldRows'));
+  assert.equal(stockWxml.includes('batch.batchFieldRows'), false, '批次字段块随商品明细迁到独立原生页');
+  assert.ok(stockDetailWxml.includes('batch.batchFieldRows'), '独立明细页保留批次字段块');
+  assert.ok(stockDetailWxml.includes('detail.matchedFieldRows.length'), '独立明细页保留命中字段块');
   assert.equal(stockWxml.includes('loadBatch'), false);
   const stockWxss = read('pages/stock/index.wxss');
   const subAt = stockWxss.indexOf('库存子视图视觉');

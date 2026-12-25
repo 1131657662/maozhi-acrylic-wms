@@ -23,6 +23,10 @@ const read = (rel) => fs.readFileSync(path.join(MINIAPP_DIR, rel), 'utf8');
 const WXML = read('pages/stock/index.wxml');
 const WXSS = read('pages/stock/index.wxss');
 const STOCK_JS = read('pages/stock/index.js');
+const DETAIL_WXML = read('pages/stock-detail/index.wxml');
+const DETAIL_WXSS = read('pages/stock-detail/index.wxss');
+const DETAIL_JS = read('pages/stock-detail/index.js');
+const DETAIL_JSON = JSON.parse(read('pages/stock-detail/index.json'));
 const APP_WXSS = read('app.wxss');
 const APP_JSON = read('app.json');
 const STOCK_JSON = JSON.parse(read('pages/stock/index.json'));
@@ -66,13 +70,12 @@ function parseFlatRules(source) {
   return rules;
 }
 
-const DETAIL_MARK = '<!-- 商品库存明细（页内，只读） -->';
 const CATALOG_MARK = '<!-- ======================= 条码资料';
 const POPUP_MARK = '<!-- 按标签找货弹层 -->';
 const LABEL_BLOCK_START = '<block wx:elif="{{labelActive && labelResult}}">';
 const NORMAL_LIST_START = '<block wx:else>';
 
-const DETAIL_BLOCK = sliceBetween(WXML, DETAIL_MARK, CATALOG_MARK);
+const DETAIL_BLOCK = DETAIL_WXML;
 const CATALOG_BLOCK = sliceBetween(WXML, CATALOG_MARK, POPUP_MARK);
 const POPUP_BLOCK = WXML.slice(WXML.indexOf(POPUP_MARK));
 const LABEL_BLOCK = sliceBetween(WXML, LABEL_BLOCK_START, NORMAL_LIST_START);
@@ -81,26 +84,35 @@ const LABEL_BLOCK = sliceBetween(WXML, LABEL_BLOCK_START, NORMAL_LIST_START);
 // 静态：作用域 / 概览 / WXSS / WXML / JS / 文案与能力
 // ---------------------------------------------------------------------------
 
-test('根作用域：默认列表严格 page stock-page stock-list-v2；labelActive 叠加 stock-subviews；detail/catalog 仅 stock-subviews', () => {
+test('根作用域：默认列表严格 page stock-page stock-list-v2；labelActive 叠加 stock-subviews；catalog 仅 stock-subviews；明细独立页固定 stock-subviews', () => {
   const rootLine = WXML.split('\n')[0];
   const rootClassExpr = /^<view class="([^"]+)">/.exec(rootLine)[1];
   const template = rootClassExpr.replace(/\{\{([\s\S]*?)\}\}/g, (_, expression) => `\${${expression}}`);
-  const renderRootClass = new Function('tab', 'view', 'labelActive', `return \`${template}\`;`);
+  const renderRootClass = new Function('tab', 'labelActive', `return \`${template}\`;`);
 
-  assert.equal(renderRootClass('inventory', 'list', false), 'page stock-page stock-list-v2');
-  assert.equal(renderRootClass('inventory', 'list', true), 'page stock-page stock-list-v2 stock-subviews');
-  assert.equal(renderRootClass('inventory', 'detail', false), 'page stock-page stock-subviews');
-  assert.equal(renderRootClass('inventory', 'detail', true), 'page stock-page stock-subviews');
-  assert.equal(renderRootClass('catalog', 'list', false), 'page stock-page stock-subviews');
-  assert.equal(renderRootClass('catalog', 'list', true), 'page stock-page stock-subviews');
+  assert.equal(renderRootClass('inventory', false), 'page stock-page stock-list-v2');
+  assert.equal(renderRootClass('inventory', true), 'page stock-page stock-list-v2 stock-subviews');
+  assert.equal(renderRootClass('catalog', false), 'page stock-page stock-subviews');
+  assert.equal(renderRootClass('catalog', true), 'page stock-page stock-subviews');
+  assert.equal(WXML.includes("view === 'detail'"), false, '库存列表不再有页内 detail 分支');
+  assert.equal(DETAIL_WXML.split('\n')[0], '<view class="page stock-page stock-subviews">', '独立明细页固定子视图作用域');
+  assert.equal(DETAIL_WXML.includes('stock-list-v2'), false);
 
   assert.equal((WXML.match(/stock-list-v2/g) || []).length, 1, 'stock-list-v2 仅根表达式 1 处');
   assert.equal((WXML.match(/stock-subviews/g) || []).length, 2, 'stock-subviews 仅根表达式 2 处');
   assert.equal(WXML.slice(WXML.indexOf('\n')).includes('stock-subviews'), false);
-  [DETAIL_BLOCK, CATALOG_BLOCK, LABEL_BLOCK, POPUP_BLOCK].forEach((block, index) => {
+  [CATALOG_BLOCK, LABEL_BLOCK, POPUP_BLOCK].forEach((block, index) => {
     assert.equal(block.includes('stock-list-v2'), false, `子视图块 ${index} 不得重复写 stock-list-v2`);
     assert.equal(block.includes('stock-subviews'), false, `子视图块 ${index} 不得重复写 stock-subviews`);
   });
+  assert.equal(WXML.includes('detail-head'), false, '库存列表不得残留页内明细导航/账头');
+  assert.equal(WXML.includes('返回库存'), false, '库存列表不得残留自定义返回文字');
+  ['class="detail-head"', 'detail-back', 'detail-title', '返回库存', 'closeDetail'].forEach((needle) => {
+    assert.equal(DETAIL_BLOCK.includes(needle), false, `独立明细页不得自绘导航：${needle}`);
+  });
+  assert.equal(DETAIL_JSON.navigationBarTitleText, '库存明细');
+  assert.equal(DETAIL_JSON.enablePullDownRefresh, true);
+  assert.equal(DETAIL_JSON.navigationStyle, undefined, '使用系统原生导航栏');
 });
 
 test('统一概览：仅一份 .ov-row×2 记账结构（默认与 labelActive 共用），无旧 overview-line、无合计', () => {
@@ -512,18 +524,23 @@ test('WXML 明细：账头双列只读切片、查件重两字段并排、层卡
   const readonlyIndex = DETAIL_BLOCK.indexOf('<view class="stock-readonly-note">');
   const beforeReadonly = DETAIL_BLOCK.slice(0, readonlyIndex).replace(/\s+$/, '');
   assert.ok(beforeReadonly.endsWith('</block>'), '只读说明紧随 detail.invalid 判断块关闭之后（invalid 时仍显示）');
-  assert.equal((WXML.match(/库存仅查看，不在此调整；扣减以电脑端确认发货为准。/g) || []).length, 2, '只读说明原文复用（默认列表 + 明细）');
+  assert.equal((WXML.match(/库存仅查看，不在此调整；扣减以电脑端确认发货为准。/g) || []).length, 1, '库存列表保留只读说明');
+  assert.equal((DETAIL_WXML.match(/库存仅查看，不在此调整；扣减以电脑端确认发货为准。/g) || []).length, 1, '独立明细页保留只读说明');
 
-  // 加载/错误/重试/返回保持。
+  // 加载/错误/重试保持；返回只走系统导航，错误态不得再有自定义「返回库存」按钮。
   assert.ok(DETAIL_BLOCK.includes('wx:if="{{detailLoading}}" class="state-box"'));
   assert.ok(DETAIL_BLOCK.includes('正在加载库存明细'));
   assert.ok(DETAIL_BLOCK.includes('wx:elif="{{detailError}}" class="card state-card"'));
   assert.ok(DETAIL_BLOCK.includes('class="error-box">{{detailError}}</view>'));
-  assert.ok(DETAIL_BLOCK.includes('class="btn-outline btn-grow" bindtap="closeDetail">返回库存</view>'));
   assert.ok(DETAIL_BLOCK.includes('class="btn-primary btn-grow" bindtap="retryDetail">重试</view>'));
   const detailErrorBlock = sliceBetween(DETAIL_BLOCK, 'wx:elif="{{detailError}}"', '<block wx:elif="{{detail}}">');
   assert.equal(detailErrorBlock.includes('<van-button'), false, '明细错误卡不得使用 van-button');
-  assert.ok(DETAIL_BLOCK.includes('bindtap="closeDetail"'));
+  assert.equal(detailErrorBlock.includes('closeDetail'), false, '明细错误态只保留重试，返回走系统导航');
+  assert.equal(detailErrorBlock.includes('返回库存'), false, '明细错误态不得出现返回库存文字');
+  assert.equal(DETAIL_BLOCK.includes('bindtap="closeDetail"'), false);
+  assert.equal(DETAIL_BLOCK.includes('返回库存'), false);
+  assert.ok(DETAIL_WXSS.includes('@import "../stock/index.wxss";'), '独立页复用库存页样式文件');
+  assert.ok(DETAIL_JS.includes('retryDetail() {'), '独立页保留重试处理');
 });
 
 test('WXML 标签结果/弹层：统一概览继承、条件带/摘要/命中卡/未知卡/核对类名、旧命中字段与 PA-01 精确不变', () => {
@@ -685,45 +702,55 @@ test('WXML 条码资料：intro 轻卡、货主/条码 catalog-card、客制全�
   assert.equal(WXML.includes('<scroll-view'), false, '库存页不得使用 scroll-view');
 });
 
-test('stock/index.js 仅最小接入 detailDisplay：字段/复位/重建赋值明确，只读/请求/旧 handlers 不变', () => {
+test('stock 列表只做导航；独立明细页只读接入 detailDisplay：字段/复位/重建赋值明确，只读/请求/handlers 不变', () => {
   assert.ok(STOCK_JS.includes("const stockDisplay = require('../../utils/stock-display')"));
-  assert.equal((STOCK_JS.match(/detailDisplay:\s*null/g) || []).length, 11, 'detailDisplay:null 必须覆盖 data 与 10 处 detail 复位');
-  assert.equal((STOCK_JS.match(/stockDisplay\.buildDetailDisplay\(/g) || []).length, 1, 'buildDetailDisplay 仅一处只读接入');
-  const rebuildBody = sliceBetween(STOCK_JS, 'rebuildDetail() {', 'detailBatchChanged(event) {');
+  assert.equal((STOCK_JS.match(/detailDisplay/g) || []).length, 0, '库存列表不再承载明细显示投影');
+  assert.equal((STOCK_JS.match(/buildDetailDisplay\(/g) || []).length, 0, '库存列表不再接入明细 helper');
+  assert.ok(DETAIL_JS.includes("const stockDisplay = require('../../utils/stock-display')"));
+  assert.equal(
+    (DETAIL_JS.match(/detailDisplay:\s*null/g) || []).length,
+    7,
+    'detailDisplay:null 必须覆盖 data、加载开始、4 个失败分支与 catch',
+  );
+  assert.equal((DETAIL_JS.match(/stockDisplay\.buildDetailDisplay\(/g) || []).length, 1, 'buildDetailDisplay 仅一处只读接入');
+  const rebuildBody = sliceBetween(DETAIL_JS, 'rebuildDetail() {', 'detailBatchChanged(event) {');
   assert.ok(rebuildBody.includes('const detail = stockView.buildDetail('));
   assert.ok(rebuildBody.includes('const detailDisplay = stockDisplay.buildDetailDisplay(detail);'));
   assert.ok(rebuildBody.includes('this.setData({ detail, detailDisplay });'));
 
-  // 复位点：onShow/onPullDownRefresh/openGroup/loadDetail（开始+4 失败分支+catch）/closeDetail。
-  const resetRegions = [
-    sliceBetween(STOCK_JS, 'onShow() {', 'onUnload() {'),
-    sliceBetween(STOCK_JS, 'onPullDownRefresh() {', 'onReachBottom() {'),
-    sliceBetween(STOCK_JS, 'openGroup(event) {', 'async loadDetail() {'),
-    sliceBetween(STOCK_JS, 'async loadDetail() {', 'retryDetail() {'),
-    sliceBetween(STOCK_JS, 'closeDetail() {', 'syncLabelMeta() {'),
-  ];
-  resetRegions.forEach((region, index) => {
-    assert.ok(region.includes('detailDisplay: null'), `detail 复位区域 ${index} 必须同时清空 detailDisplay`);
-  });
-  const loadDetailRegion = resetRegions[3];
+  // 复位点：明细页 loadDetail（开始+4 失败分支+catch）与 data 初始值；库存列表不再有 detail 复位区域。
+  const loadDetailRegion = sliceBetween(DETAIL_JS, 'async loadDetail() {', 'retryDetail() {');
   assert.ok((loadDetailRegion.match(/detailDisplay:\s*null/g) || []).length >= 6, 'loadDetail 开始 + 4 个失败分支 + catch 均需清空 detailDisplay');
   assert.ok(loadDetailRegion.includes('this.setData({ detailLoading: false, detailError: \'\' });'));
+  ['onShow() {', 'onPullDownRefresh() {', 'openGroup(event) {'].forEach((marker) => {
+    const start = STOCK_JS.indexOf(marker);
+    assert.ok(start >= 0, `库存页缺少 ${marker}`);
+    const end = STOCK_JS.indexOf('\n      },', start);
+    const region = STOCK_JS.slice(start, end);
+    assert.equal(region.includes('detailDisplay'), false, `库存列表 ${marker} 不得再复位明细投影`);
+    assert.equal(region.includes("view: 'detail'"), false, `库存列表 ${marker} 不得再切页内明细视图`);
+  });
 
   // 只读/请求入口/既有 handlers/不引入写能力或新接口。
   assert.equal((STOCK_JS.match(/api\.getMiniappStockSnapshot\(/g) || []).length, 1);
-  [
-    'saveWorkList',
-    'addWorkItem',
-    'removeWorkItem',
-    'replaceWorkItem',
-    'createWorkSession',
-    'listBucketOptions',
-    'updateStock',
-    'adjustStock',
-    'writeStock',
-  ].forEach((name) => assert.equal(STOCK_JS.includes(name), false, `库存页只读：不得出现写能力 ${name}`));
-  assert.equal(/['"](POST|PUT|PATCH|DELETE)['"]/i.test(STOCK_JS), false, '库存页 JS 不得出现写 HTTP 方法');
-  assert.equal(/method\s*:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i.test(STOCK_JS), false);
+  assert.equal((DETAIL_JS.match(/api\.getMiniappStockSnapshot\(/g) || []).length, 1);
+  assert.equal((DETAIL_JS.match(/api\.getMiniappStockWarehouses\(/g) || []).length, 1);
+  [STOCK_JS, DETAIL_JS].forEach((source, index) => {
+    const label = index === 0 ? '库存列表' : '独立明细页';
+    [
+      'saveWorkList',
+      'addWorkItem',
+      'removeWorkItem',
+      'replaceWorkItem',
+      'createWorkSession',
+      'listBucketOptions',
+      'updateStock',
+      'adjustStock',
+      'writeStock',
+    ].forEach((name) => assert.equal(source.includes(name), false, `${label}只读：不得出现写能力 ${name}`));
+    assert.equal(/['"](POST|PUT|PATCH|DELETE)['"]/i.test(source), false, `${label} JS 不得出现写 HTTP 方法`);
+    assert.equal(/method\s*:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i.test(source), false);
+  });
   [
     'keywordChanged(event) {',
     'searchNow() {',
@@ -746,23 +773,36 @@ test('stock/index.js 仅最小接入 detailDisplay：字段/复位/重建赋值�
     'toggleLabelUnknown() {',
     'toggleLabelCheck() {',
     'openGroup(event) {',
-    'loadDetail() {',
-    'retryDetail() {',
-    'closeDetail() {',
-    'rebuildDetail() {',
-    'detailBatchChanged(event) {',
-    'detailKgChanged(event) {',
-    'toggleBatch(event) {',
-    'toggleDetailCheck() {',
     'retry() {',
     'loadMoreOwners() {',
     'loadMore() {',
     'onReachBottom() {',
   ].forEach((needle) => assert.ok(STOCK_JS.includes(needle), `库存页既有 handler 缺失：${needle}`));
+  ['loadDetail() {', 'retryDetail() {', 'closeDetail() {', 'rebuildDetail() {', 'detailBatchChanged(event) {', 'detailKgChanged(event) {', 'toggleBatch(event) {', 'toggleDetailCheck() {'].forEach(
+    (needle) => assert.equal(STOCK_JS.includes(needle), false, `库存列表不得再承载明细方法：${needle}`),
+  );
+  [
+    'async loadDetail() {',
+    'retryDetail() {',
+    'rebuildDetail() {',
+    'detailBatchChanged(event) {',
+    'detailKgChanged(event) {',
+    'toggleBatch(event) {',
+    'toggleDetailCheck() {',
+    'clearLabelFilter() {',
+    'stockFieldTypes(snapshot) {',
+    'loadStockFieldDefs(snapshot, ticket) {',
+    'onStockFieldDefsReady(snapshot) {',
+  ].forEach((needle) => assert.ok(DETAIL_JS.includes(needle), `独立明细页缺少既有明细能力：${needle}`));
+  assert.equal(DETAIL_JS.includes('closeDetail'), false, '独立明细页返回只走系统导航，不提供页内关闭方法');
   assert.ok(STOCK_JS.includes("createCatalogMethods('cat')"));
   assert.ok(STOCK_JS.includes('onPullDownRefresh() {'));
   assert.ok(STOCK_JS.includes('catRetryOwners'));
   assert.ok(WXML.includes('bindtap="catLookup"') || WXML.includes('bind:click="catLookup"'));
+  assert.ok(DETAIL_JS.includes('onPullDownRefresh() {'), '独立明细页支持下拉刷新');
+  assert.ok(DETAIL_JS.includes('onUnload() {'), '独立明细页离页使 gate 失效');
+  assert.ok(DETAIL_JS.includes('this.gate.invalidate()'));
+  assert.equal(DETAIL_JS.includes('wx.navigateTo'), false, '明细页不得自行再压栈');
 
   // NAV-01 / 页面配置 / 无新可见内部词（复用 s2 口径）。
   const app = JSON.parse(APP_JSON);
@@ -770,9 +810,18 @@ test('stock/index.js 仅最小接入 detailDisplay：字段/复位/重建赋值�
   assert.notEqual(app.tabBar.custom, true);
   assert.equal(STOCK_JSON.navigationBarTitleText, '库存');
   assert.equal(STOCK_JSON.enablePullDownRefresh, true);
+  assert.equal(DETAIL_JSON.navigationBarTitleText, '库存明细');
+  assert.equal(DETAIL_JSON.enablePullDownRefresh, true);
+  assert.equal(DETAIL_JSON.navigationStyle, undefined);
+  assert.equal(app.pages.includes('pages/stock-detail/index'), true);
+  assert.equal(app.tabBar.list.some((item) => item.pagePath === 'pages/stock-detail/index'), false);
   const visibleWxml = WXML.replace(/<!--[\s\S]*?-->/g, '');
   ['服务端', '分页', '幂等', 'UUID', 'P13', 'P12', 'R6', 'B9', '快照', '模拟', 'scanCode', 'ownerCode', 'warehouseCode'].forEach((word) => {
     assert.equal(visibleWxml.includes(word), false, `库存页用户可见内容不得包含内部词/旧能力：${word}`);
+  });
+  const detailVisibleWxml = DETAIL_WXML.replace(/<!--[\s\S]*?-->/g, '');
+  ['服务端', '分页', '幂等', 'UUID', 'P13', 'P12', 'R6', 'B9', '快照', '模拟', 'scanCode', 'ownerCode', 'warehouseCode', 'productCode', '返回库存'].forEach((word) => {
+    assert.equal(detailVisibleWxml.includes(word), false, `明细页用户可见内容不得包含内部词/旧能力：${word}`);
   });
   ['车头', '车牌', '同车', '按车', '车次', '收货方', '任务优先级', '任务状态', '作业状态', '阶段统计', '合计库存', '两层合计'].forEach((word) => {
     assert.equal(visibleWxml.includes(word), false, `库存子视图不得照搬发货页/任务结构或造合计：${word}`);
@@ -1086,6 +1135,54 @@ function instantiateStockPage() {
   return page;
 }
 
+function instantiateDetailPage() {
+  let captured = null;
+  global.Page = (config) => {
+    captured = config;
+  };
+  const full = path.join(MINIAPP_DIR, 'pages/stock-detail/index.js');
+  delete require.cache[require.resolve(full)];
+  require(full);
+  assert.ok(captured, 'pages/stock-detail/index 未调用 Page()');
+  const page = Object.assign({}, captured);
+  page.data = JSON.parse(JSON.stringify(captured.data || {}));
+  page.setData = function setData(patch, callback) {
+    Object.assign(this.data, patch);
+    if (typeof callback === 'function') callback();
+  };
+  return page;
+}
+
+/** 模拟点击商品卡：只从 navigateTo URL 取查询参数并交给独立明细页 onLoad。 */
+function openDetailFrom(listPage, env, index) {
+  const before = env.calls.filter((call) => call.kind === 'navigateTo').length;
+  listPage.openGroup(GROUP(index));
+  const navs = env.calls.filter((call) => call.kind === 'navigateTo');
+  assert.equal(navs.length, before + 1, 'openGroup 应仅 navigateTo 一次独立明细页');
+  const url = navs[navs.length - 1].opts.url;
+  assert.match(url, /^\/pages\/stock-detail\/index(\?|$)/);
+  const options = {};
+  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+  query
+    .split('&')
+    .filter(Boolean)
+    .forEach((pair) => {
+      const at = pair.indexOf('=');
+      const key = at >= 0 ? pair.slice(0, at) : pair;
+      const value = at >= 0 ? pair.slice(at + 1) : '';
+      options[decodeURIComponent(key)] = value;
+    });
+  const detailPage = instantiateDetailPage();
+  detailPage.onLoad(options);
+  return { detailPage, options, url };
+}
+
+/** 模拟系统导航返回：明细页卸载，库存列表 onShow 重载（保留筛选）。 */
+function backToStockList(detailPage, listPage) {
+  detailPage.onUnload();
+  listPage.onShow();
+}
+
 async function flush(rounds = 60) {
   for (let i = 0; i < rounds; i += 1) await Promise.resolve();
   for (let i = 0; i < 6; i += 1) {
@@ -1132,14 +1229,14 @@ const PICK = (value) => ({ detail: { value } });
 // 运行态：明细 / 标签 / 条码
 // ---------------------------------------------------------------------------
 
-test('运行态默认 v2 + 明细双层账头：detailDisplay 真实切片保真、不修改 detail、两层不合并、展开/收起不请求', async () => {
+test('运行态默认 v2 + 独立明细页双层账头：detailDisplay 真实切片保真、不修改 detail、两层不合并、展开/收起不请求、系统返回重载列表', async () => {
   const { env, page } = await openStock();
   assertAllReadOnly(env);
   assert.equal(env.snapshotCalls.length, 1);
   assert.equal(page.data.tab, 'inventory');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.labelActive, false);
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal('detailDisplay' in page.data, false, '库存列表不再持有明细投影');
   assert.equal(page.data.groups.length, 9);
   assert.equal(page.data.overviewView.aggregate.packages.numberText, '258');
   assert.equal(page.data.overviewView.buckets.pieces.numberText, '71');
@@ -1147,26 +1244,29 @@ test('运行态默认 v2 + 明细双层账头：detailDisplay 真实切片保真
     assert.equal(JSON.stringify({ overviewView: page.data.overviewView, groups: page.data.groups }).includes(needle), false);
   });
 
-  // 进入双层商品 #1：明细窄查询 1 次 stock-detail GET。
+  // 点击双层商品 #1：库存列表只 navigateTo；独立明细页自行窄查询 1 次 stock-detail GET。
   const snapshotsBeforeDetail = env.snapshotCalls.length;
-  page.openGroup(GROUP(1));
+  const opened = openDetailFrom(page, env, 1);
+  const detailPage = opened.detailPage;
+  assert.match(opened.url, /^\/pages\/stock-detail\/index\?/);
+  assert.ok(opened.url.includes('ownerCode=OWN-JC'));
+  assert.ok(opened.url.includes('productCode=ACR-H815D-22'));
   await flush();
   assertAllReadOnly(env);
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, false);
-  assert.equal(page.data.detailError, '');
+  assert.equal(detailPage.data.detailLoading, false);
+  assert.equal(detailPage.data.detailError, '');
   assert.equal(env.snapshotCalls.length, snapshotsBeforeDetail + 1);
   const detailUrl = env.snapshotCalls[env.snapshotCalls.length - 1];
   assert.ok(detailUrl.includes('ownerCode=OWN-JC'));
   assert.ok(detailUrl.includes('productCode=ACR-H815D-22'));
-  assert.ok(page.data.detail);
-  assert.equal(page.data.detail.aggregateLayer.totalText, '15 包 / 4.8000 吨');
-  assert.equal(page.data.detail.bucketLayer.totalText, '57 件 / 18.5118 吨');
-  assert.equal(page.data.detail.bucketLayer.exists, true);
-  assert.equal(page.data.detail.aggregateLayer.warehouses.length, 2);
-  assert.equal(page.data.detail.bucketLayer.warehouses.length, 2);
-  assert.equal(page.data.detail.reconciliation, null, '未筛选不显示账面核对');
-  assert.deepEqual(page.data.detailDisplay, {
+  assert.ok(detailPage.data.detail);
+  assert.equal(detailPage.data.detail.aggregateLayer.totalText, '15 包 / 4.8000 吨');
+  assert.equal(detailPage.data.detail.bucketLayer.totalText, '57 件 / 18.5118 吨');
+  assert.equal(detailPage.data.detail.bucketLayer.exists, true);
+  assert.equal(detailPage.data.detail.aggregateLayer.warehouses.length, 2);
+  assert.equal(detailPage.data.detail.bucketLayer.warehouses.length, 2);
+  assert.equal(detailPage.data.detail.reconciliation, null, '未筛选不显示账面核对');
+  assert.deepEqual(detailPage.data.detailDisplay, {
     aggregateTotal: {
       ok: true,
       first: { numberText: '15', unitText: '包' },
@@ -1180,62 +1280,62 @@ test('运行态默认 v2 + 明细双层账头：detailDisplay 真实切片保真
       fallbackText: '57 件 / 18.5118 吨',
     },
   });
-  const aggPair = page.data.detailDisplay.aggregateTotal;
-  const bucketPair = page.data.detailDisplay.bucketTotal;
+  const aggPair = detailPage.data.detailDisplay.aggregateTotal;
+  const bucketPair = detailPage.data.detailDisplay.bucketTotal;
   assert.equal(
     `${aggPair.first.numberText} ${aggPair.first.unitText} / ${aggPair.second.numberText} ${aggPair.second.unitText}`,
-    page.data.detail.aggregateLayer.totalText,
+    detailPage.data.detail.aggregateLayer.totalText,
   );
   assert.equal(
     `${bucketPair.first.numberText} ${bucketPair.first.unitText} / ${bucketPair.second.numberText} ${bucketPair.second.unitText}`,
-    page.data.detail.bucketLayer.totalText,
+    detailPage.data.detail.bucketLayer.totalText,
   );
-  const displaySerialized = JSON.stringify(page.data.detailDisplay);
+  const displaySerialized = JSON.stringify(detailPage.data.detailDisplay);
   ['329', '105.6014', '合计', '总计', '两层合计'].forEach((needle) => {
     assert.equal(displaySerialized.includes(needle), false, `明细账头投影不得含跨层合计：${needle}`);
   });
-  assert.equal('aggregateTotal' in page.data.detail, false, '不得向 detail 本体回写投影字段');
+  assert.equal('aggregateTotal' in detailPage.data.detail, false, '不得向 detail 本体回写投影字段');
 
   // 展开/收起批号：本地 rebuildDetail，不发请求；单包件重原文来自真实层。
-  const firstWh = page.data.detail.bucketLayer.warehouses[0];
+  const firstWh = detailPage.data.detail.bucketLayer.warehouses[0];
   assert.ok(firstWh.batchGroups.length > 0);
   const firstBatch = firstWh.batchGroups[0];
   assert.equal(firstBatch.expanded, false, '未筛选默认折叠');
   const requestsBeforeToggle = requestCount(env);
   const snapshotsBeforeToggle = env.snapshotCalls.length;
-  page.toggleBatch({ currentTarget: { dataset: { key: firstBatch.toggleKey } } });
+  detailPage.toggleBatch({ currentTarget: { dataset: { key: firstBatch.toggleKey } } });
   await flush();
-  let expandedBatch = page.data.detail.bucketLayer.warehouses[0].batchGroups[0];
+  let expandedBatch = detailPage.data.detail.bucketLayer.warehouses[0].batchGroups[0];
   assert.equal(expandedBatch.expanded, true);
   assert.ok(expandedBatch.weights.length > 0);
   assert.ok(expandedBatch.weights.some((weight) => /^\d+\.\d 千克$/.test(weight.weightText)));
-  assert.deepEqual(page.data.detailDisplay, {
+  assert.deepEqual(detailPage.data.detailDisplay, {
     aggregateTotal: aggPair,
     bucketTotal: bucketPair,
   });
-  page.toggleBatch({ currentTarget: { dataset: { key: firstBatch.toggleKey } } });
+  detailPage.toggleBatch({ currentTarget: { dataset: { key: firstBatch.toggleKey } } });
   await flush();
-  expandedBatch = page.data.detail.bucketLayer.warehouses[0].batchGroups[0];
+  expandedBatch = detailPage.data.detail.bucketLayer.warehouses[0].batchGroups[0];
   assert.equal(expandedBatch.expanded, false);
   assert.equal(requestCount(env), requestsBeforeToggle, '展开/收起批号不得发请求');
   assert.equal(env.snapshotCalls.length, snapshotsBeforeToggle);
 
   // 核对折叠态切换只改 detailCheckOpen，不请求、不重算。
-  assert.equal(page.data.detailCheckOpen, false);
-  page.toggleDetailCheck();
-  assert.equal(page.data.detailCheckOpen, true);
-  page.toggleDetailCheck();
-  assert.equal(page.data.detailCheckOpen, false);
+  assert.equal(detailPage.data.detailCheckOpen, false);
+  detailPage.toggleDetailCheck();
+  assert.equal(detailPage.data.detailCheckOpen, true);
+  detailPage.toggleDetailCheck();
+  assert.equal(detailPage.data.detailCheckOpen, false);
   assert.equal(requestCount(env), requestsBeforeToggle);
 
-  // 返回列表：detail/detailDisplay 清空，重新 load() 读一致快照（既有行为），默认 v2 数据不变。
+  // 系统导航返回：明细页卸载，库存列表 onShow 重新 load() 读一致快照，保留筛选且默认 v2 数据不变。
   const snapshotsBeforeClose = env.snapshotCalls.length;
-  page.closeDetail();
+  backToStockList(detailPage, page);
   await flush();
-  assert.equal(page.data.view, 'list');
-  assert.equal(page.data.detail, null);
-  assert.equal(page.data.detailDisplay, null);
-  assert.equal(page.data.detailLoading, false);
+  assert.equal('view' in page.data, false);
+  assert.equal('detail' in page.data, false);
+  assert.equal('detailDisplay' in page.data, false);
+  assert.equal(detailPage._unloaded, true);
   assert.equal(page.data.labelActive, false);
   assert.equal(env.snapshotCalls.length, snapshotsBeforeClose + 1);
   assert.equal(page.data.groups.length, 9);
@@ -1243,17 +1343,17 @@ test('运行态默认 v2 + 明细双层账头：detailDisplay 真实切片保真
   assertAllReadOnly(env);
 });
 
-test('运行态明细仅包吨/加载/失败复位：缺失件重层不补 0，detailDisplay 在 loading/error/close 清 null', async () => {
+test('运行态独立明细页仅包吨/加载/失败复位：缺失件重层不补 0，detailDisplay 在 loading/error 清 null；返回后列表不持有明细状态', async () => {
   const { env, page } = await openStock();
   // 仅包吨商品 #0（65 包 / 20.8000 吨）：bucketLayer.exists=false，不渲染/投影件重。
-  page.openGroup(GROUP(0));
+  const openedPack = openDetailFrom(page, env, 0);
+  const packDetail = openedPack.detailPage;
   await flush();
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detail.bucketLayer.exists, false);
-  assert.equal(page.data.detail.aggregateLayer.exists, true);
-  assert.equal(page.data.detail.aggregateLayer.totalText, '65 包 / 20.8000 吨');
-  assert.equal(page.data.detail.noBucketNote, '此商品仅有按包/吨库存汇总，暂无按件重库存明细。');
-  assert.deepEqual(page.data.detailDisplay, {
+  assert.equal(packDetail.data.detail.bucketLayer.exists, false);
+  assert.equal(packDetail.data.detail.aggregateLayer.exists, true);
+  assert.equal(packDetail.data.detail.aggregateLayer.totalText, '65 包 / 20.8000 吨');
+  assert.equal(packDetail.data.detail.noBucketNote, '此商品仅有按包/吨库存汇总，暂无按件重库存明细。');
+  assert.deepEqual(packDetail.data.detailDisplay, {
     aggregateTotal: {
       ok: true,
       first: { numberText: '65', unitText: '包' },
@@ -1262,74 +1362,76 @@ test('运行态明细仅包吨/加载/失败复位：缺失件重层不补 0，d
     },
     bucketTotal: null,
   });
-  assert.equal(JSON.stringify(page.data.detailDisplay).includes('0 件'), false, '缺失件重层不得补 0 件');
-  assert.equal(JSON.stringify(page.data.detailDisplay).includes('0.0000'), false);
-  assert.equal(page.data.detail.reconciliation, null);
+  assert.equal(JSON.stringify(packDetail.data.detailDisplay).includes('0 件'), false, '缺失件重层不得补 0 件');
+  assert.equal(JSON.stringify(packDetail.data.detailDisplay).includes('0.0000'), false);
+  assert.equal(packDetail.data.detail.reconciliation, null);
   assertAllReadOnly(env);
-  page.closeDetail();
+  backToStockList(packDetail, page);
   await flush();
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal('detailDisplay' in page.data, false);
+  assert.equal('detail' in page.data, false);
+  assert.ok(page.data.groups.length > 0, '系统返回后库存列表重新加载商品卡');
 
-  // 加载中：detailDisplay 立即清 null，重新进入后恢复。
+  // 加载中：独立明细页 detailDisplay 立即清 null，响应到达后恢复。
   env.state.hold = true;
-  page.openGroup(GROUP(0));
+  const openedHeld = openDetailFrom(page, env, 0);
+  const heldDetail = openedHeld.detailPage;
   await flush();
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, true);
-  assert.equal(page.data.detail, null);
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal(heldDetail.data.detailLoading, true);
+  assert.equal(heldDetail.data.detail, null);
+  assert.equal(heldDetail.data.detailDisplay, null);
   env.state.hold = false;
   env.release();
   await flush();
-  assert.equal(page.data.detailLoading, false);
-  assert.ok(page.data.detail);
-  assert.equal(page.data.detailDisplay.aggregateTotal.ok, true);
-  assert.equal(page.data.detailDisplay.bucketTotal, null);
-  page.closeDetail();
+  assert.equal(heldDetail.data.detailLoading, false);
+  assert.ok(heldDetail.data.detail);
+  assert.equal(heldDetail.data.detailDisplay.aggregateTotal.ok, true);
+  assert.equal(heldDetail.data.detailDisplay.bucketTotal, null);
+  backToStockList(heldDetail, page);
   await flush();
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal('detailDisplay' in page.data, false);
 
-  // 失败：detail null / detailError 原文 / detailDisplay null；重试恢复。
+  // 失败：独立明细页 detail null / detailError 原文 / detailDisplay null；重试恢复。
   env.state.fault = { status: 500, code: 'INTERNAL_ERROR', message: '库存读取失败' };
-  page.openGroup(GROUP(0));
+  const openedFault = openDetailFrom(page, env, 0);
+  const faultDetail = openedFault.detailPage;
   await flush();
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.detailLoading, false);
-  assert.equal(page.data.detail, null);
-  assert.equal(page.data.detailDisplay, null);
-  assert.ok(page.data.detailError.length > 0);
-  assert.equal(page.data.detailError.includes('0 包'), false, '失败态不得显示部分值/0');
+  assert.equal(faultDetail.data.detailLoading, false);
+  assert.equal(faultDetail.data.detail, null);
+  assert.equal(faultDetail.data.detailDisplay, null);
+  assert.ok(faultDetail.data.detailError.length > 0);
+  assert.equal(faultDetail.data.detailError.includes('0 包'), false, '失败态不得显示部分值/0');
   env.state.fault = null;
-  page.retryDetail();
+  faultDetail.retryDetail();
   await flush();
-  assert.equal(page.data.detailError, '');
-  assert.ok(page.data.detail);
-  assert.equal(page.data.detailDisplay.aggregateTotal.ok, true);
+  assert.equal(faultDetail.data.detailError, '');
+  assert.ok(faultDetail.data.detail);
+  assert.equal(faultDetail.data.detailDisplay.aggregateTotal.ok, true);
   assertAllReadOnly(env);
 });
 
 test('运行态查件重明细：即时过滤不请求、匹配/无效/无匹配/展开/清除恢复与账面核对原样', async () => {
   const { env, page } = await openStock();
-  page.openGroup(GROUP(1));
+  const openedDetail = openDetailFrom(page, env, 1);
+  const detailPage = openedDetail.detailPage;
   await flush();
-  assert.equal(page.data.view, 'detail');
   const requestsBefore = requestCount(env);
   const snapshotsBefore = env.snapshotCalls.length;
-  const initialDisplay = clone(page.data.detailDisplay);
+  const initialDisplay = clone(detailPage.data.detailDisplay);
 
   // 件重 320.0：即时过滤（无请求），匹配条原文来自既有投影，账面核对分列不合并。
-  page.detailKgChanged(FIELD('320.0'));
+  detailPage.detailKgChanged(FIELD('320.0'));
   await flush();
   assert.equal(requestCount(env), requestsBefore, '明细查件重不得发请求');
   assert.equal(env.snapshotCalls.length, snapshotsBefore);
-  assert.equal(page.data.detail.active, true);
-  assert.equal(page.data.detail.invalid, false);
-  assert.equal(page.data.detail.validActive, true);
+  assert.equal(detailPage.data.detail.active, true);
+  assert.equal(detailPage.data.detail.invalid, false);
+  assert.equal(detailPage.data.detail.validActive, true);
   assert.equal(
-    page.data.detail.matchText,
+    detailPage.data.detail.matchText,
     '已知匹配 8 组 · 37 件 / 11.8400 吨；已知不匹配 20 件；按包/吨库存 15 包待核对',
   );
-  assert.deepEqual(page.data.detail.reconciliation, {
+  assert.deepEqual(detailPage.data.detail.reconciliation, {
     bucketTitle: '按件重库存',
     knownText: '已知匹配 37 件 / 11.8400 吨',
     otherText: '已知不匹配 20 件 / 6.6718 吨',
@@ -1342,83 +1444,83 @@ test('运行态查件重明细：即时过滤不请求、匹配/无效/无匹配
     differenceText: '',
     note: '两类库存分别核对、不相加；资料不足不等于零。',
   });
-  assert.deepEqual(page.data.detailDisplay, initialDisplay, '过滤不得改变两层账头原文切片');
-  const validBatches = page.data.detail.bucketLayer.warehouses.flatMap((warehouse) => warehouse.batchGroups);
+  assert.deepEqual(detailPage.data.detailDisplay, initialDisplay, '过滤不得改变两层账头原文切片');
+  const validBatches = detailPage.data.detail.bucketLayer.warehouses.flatMap((warehouse) => warehouse.batchGroups);
   assert.equal(validBatches.length, 8);
   validBatches.forEach((batch) => {
     assert.equal(batch.expanded, true, '有效筛选中的已知批号默认展开');
     assert.ok(batch.weights.length > 0);
     assert.ok(batch.weights.every((weight) => weight.weightText.includes('千克') === false ? false : true));
   });
-  const serializedDetail = JSON.stringify({ detailDisplay: page.data.detailDisplay });
+  const serializedDetail = JSON.stringify({ detailDisplay: detailPage.data.detailDisplay });
   ['329', '105.6014', '合计'].forEach((needle) => {
     assert.equal(serializedDetail.includes(needle), false, `两层账头不得出现合计：${needle}`);
   });
 
-  // 清除条件：留在明细，回未过滤（折叠），不请求。
-  page.clearLabelFilter();
+  // 清除条件：留在独立明细页，回未过滤（折叠），不请求。
+  detailPage.clearLabelFilter();
   await flush();
-  assert.equal(page.data.view, 'detail');
-  assert.equal(page.data.labelBatch, '');
-  assert.equal(page.data.labelKg, '');
-  assert.equal(page.data.labelActive, false);
-  assert.equal(page.data.labelInvalid, false);
-  assert.equal(page.data.detail.active, false);
-  assert.equal(page.data.detail.invalid, false);
-  assert.equal(page.data.detail.validActive, false);
-  assert.equal(page.data.detail.reconciliation, null);
-  assert.equal(page.data.detail.matchText, '');
-  assert.deepEqual(page.data.detailDisplay, initialDisplay);
-  page.data.detail.bucketLayer.warehouses.forEach((warehouse) => {
+  assert.ok(detailPage.data.detail, '清除条件后仍停留在明细投影');
+  assert.equal(detailPage.data.labelBatch, '');
+  assert.equal(detailPage.data.labelKg, '');
+  assert.equal(detailPage.data.labelActive, false);
+  assert.equal(detailPage.data.labelInvalid, false);
+  assert.equal(detailPage.data.detail.active, false);
+  assert.equal(detailPage.data.detail.invalid, false);
+  assert.equal(detailPage.data.detail.validActive, false);
+  assert.equal(detailPage.data.detail.reconciliation, null);
+  assert.equal(detailPage.data.detail.matchText, '');
+  assert.deepEqual(detailPage.data.detailDisplay, initialDisplay);
+  detailPage.data.detail.bucketLayer.warehouses.forEach((warehouse) => {
     warehouse.batchGroups.forEach((batch) => assert.equal(batch.expanded, false, '清除条件后默认折叠'));
   });
   assert.equal(requestCount(env), requestsBefore);
   assert.equal(env.snapshotCalls.length, snapshotsBefore);
 
   // 批号/等级即时过滤：JC260312A → 4 组 34 件 / 11.0303 吨，仍不请求。
-  page.detailBatchChanged(FIELD('JC260312A'));
+  detailPage.detailBatchChanged(FIELD('JC260312A'));
   await flush();
-  assert.equal(page.data.detail.invalid, false);
-  assert.equal(page.data.detail.validActive, true);
+  assert.equal(detailPage.data.detail.invalid, false);
+  assert.equal(detailPage.data.detail.validActive, true);
   assert.equal(
-    page.data.detail.matchText,
+    detailPage.data.detail.matchText,
     '已知匹配 4 组 · 34 件 / 11.0303 吨；已知不匹配 23 件；按包/吨库存 15 包待核对',
   );
-  assert.equal(page.data.detail.reconciliation.totalText, '按件重合计 57 件 / 18.5118 吨');
-  assert.equal(page.data.detail.reconciliation.aggregateText, '账面合计 15 包 / 4.8000 吨');
+  assert.equal(detailPage.data.detail.reconciliation.totalText, '按件重合计 57 件 / 18.5118 吨');
+  assert.equal(detailPage.data.detail.reconciliation.aggregateText, '账面合计 15 包 / 4.8000 吨');
   assert.equal(requestCount(env), requestsBefore);
 
   // 无效件重：只保留 invalid + invalidText 语义；detailDisplay 不被改写；不请求。
-  page.detailKgChanged(FIELD('1.23'));
+  detailPage.detailKgChanged(FIELD('1.23'));
   await flush();
-  assert.equal(page.data.detail.invalid, true);
-  assert.equal(page.data.detail.validActive, false);
-  assert.equal(page.data.detail.invalidText, '件重须为正数，精确到 0.1 千克。');
-  assert.equal(page.data.detail.reconciliation, null);
-  assert.equal(page.data.detail.matchText, '');
-  assert.deepEqual(page.data.detailDisplay, initialDisplay);
+  assert.equal(detailPage.data.detail.invalid, true);
+  assert.equal(detailPage.data.detail.validActive, false);
+  assert.equal(detailPage.data.detail.invalidText, '件重须为正数，精确到 0.1 千克。');
+  assert.equal(detailPage.data.detail.reconciliation, null);
+  assert.equal(detailPage.data.detail.matchText, '');
+  assert.deepEqual(detailPage.data.detailDisplay, initialDisplay);
   assert.equal(requestCount(env), requestsBefore);
-  page.detailKgChanged(FIELD('abc'));
+  detailPage.detailKgChanged(FIELD('abc'));
   await flush();
-  assert.equal(page.data.detail.invalid, true);
-  assert.equal(page.data.detail.invalidText, '件重须为正数，精确到 0.1 千克。');
+  assert.equal(detailPage.data.detail.invalid, true);
+  assert.equal(detailPage.data.detail.invalidText, '件重须为正数，精确到 0.1 千克。');
   assert.equal(requestCount(env), requestsBefore);
 
   // 清除后有效无匹配：不显示 0 当全无，matchText 与空仓提示沿用既有投影。
-  page.clearLabelFilter();
+  detailPage.clearLabelFilter();
   await flush();
-  page.detailKgChanged(FIELD('999.9'));
+  detailPage.detailKgChanged(FIELD('999.9'));
   await flush();
-  assert.equal(page.data.detail.invalid, false);
-  assert.equal(page.data.detail.validActive, true);
+  assert.equal(detailPage.data.detail.invalid, false);
+  assert.equal(detailPage.data.detail.validActive, true);
   assert.equal(
-    page.data.detail.matchText,
+    detailPage.data.detail.matchText,
     '尚无已知匹配；已知不匹配 57 件；按包/吨库存 15 包待核对',
   );
-  assert.equal(page.data.detail.bucketLayer.exists, true);
-  assert.equal(page.data.detail.bucketLayer.warehouses.length, 0);
-  assert.equal(page.data.detail.reconciliation.knownText, '已知匹配 0 件 / 0.0000 吨');
-  assert.equal(page.data.detail.reconciliation.otherText, '已知不匹配 57 件 / 18.5118 吨');
+  assert.equal(detailPage.data.detail.bucketLayer.exists, true);
+  assert.equal(detailPage.data.detail.bucketLayer.warehouses.length, 0);
+  assert.equal(detailPage.data.detail.reconciliation.knownText, '已知匹配 0 件 / 0.0000 吨');
+  assert.equal(detailPage.data.detail.reconciliation.otherText, '已知不匹配 57 件 / 18.5118 吨');
   assert.equal(requestCount(env), requestsBefore);
   assertAllReadOnly(env);
 });
@@ -1480,7 +1582,7 @@ test('运行态标签弹层/结果：PA-02 草稿隔离、校验留在弹层、�
   assert.equal(page.data.labelCaption, 'JB260210A · 320.0 千克');
   assert.equal(page.data.labelLoading, true);
   assert.equal(page.data.labelResult, null);
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.snapshotReady, false);
   assert.equal(page.data.overviewView, null);
   assert.equal(env.snapshotCalls.length, baselineSnapshots + 1);
@@ -1544,7 +1646,7 @@ test('运行态标签弹层/结果：PA-02 草稿隔离、校验留在弹层、�
     note: '两类库存分别核对、不相加；资料不足不等于零。',
   });
   assert.equal(page.data.labelActive, true);
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal('detailDisplay' in page.data, false);
 
   // 未知/核对展开收起：本地状态，不请求。
   const afterResultRequests = requestCount(env);
@@ -1570,7 +1672,7 @@ test('运行态标签弹层/结果：PA-02 草稿隔离、校验留在弹层、�
   assert.equal(page.data.labelLoading, false);
   assert.equal(page.data.labelUnknownOpen, false);
   assert.equal(page.data.labelCheckOpen, false);
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.groups.length, 9);
   assert.equal(page.data.overviewView.aggregate.packages.numberText, '258');
   assert.equal(page.data.overviewView.buckets.pieces.numberText, '71');
@@ -1597,11 +1699,11 @@ test('运行态标签错误/重试：失败清空结果与旧时点，重试同�
   assert.equal(page.data.labelResult, null);
   assert.ok(page.data.labelError.length > 0, '标签请求失败必须显示错误卡文案');
   assert.equal(page.data.labelCaption, 'JB260210A · 320.0 千克');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.groups.length, 0, '失败后不得残留旧列表/0 读数');
   assert.equal(page.data.snapshotReady, false);
   assert.equal(page.data.overviewView, null);
-  assert.equal(page.data.detailDisplay, null);
+  assert.equal('detailDisplay' in page.data, false);
   assert.ok(page.data.labelError.includes('库存读取失败'));
   assertAllReadOnly(env);
 
@@ -1637,7 +1739,7 @@ test('运行态条码资料 D5 只读：切 tab/货主候选/关键词/错误重
   page.switchTab(TAB('catalog'));
   await flush();
   assert.equal(page.data.tab, 'catalog');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(env.snapshotCalls.length, 1, '切到条码资料不得再发库存快照');
   assert.equal(requestCount(env), requestsBeforeCatalog + 1, '仅在无候选时发一次货主 GET');
   const ownersCall = requestCalls(env)[requestCalls(env).length - 1];
@@ -1783,7 +1885,7 @@ test('运行态条码资料 D5 只读：切 tab/货主候选/关键词/错误重
   page.switchTab(TAB('inventory'));
   await flush();
   assert.equal(page.data.tab, 'inventory');
-  assert.equal(page.data.view, 'list');
+  assert.equal('view' in page.data, false);
   assert.equal(page.data.labelActive, false);
   assert.equal(requestCount(env), requestsAfterCatalog, '切回实际库存不得追加请求');
   assert.equal(env.snapshotCalls.length, 1);
