@@ -54,4 +54,8 @@ export interface ListTableProps<Row> {
   hideEmptySelectionAlert?: boolean;
   /** 不提供逐行勾选（汇总/分行等视图）。 */
   disableSelection?: boolean;
+  /** P25：结果工具栏（刷新/导出/列设置附近）的页面附加入口。 */
+  resultToolbarExtra?: ReactNode;
+  /** P25：现有列设置面板的附加动作（渲染在重置列宽/重置列设置旁）。 */
+  columnSettingExtra?: ReactNode;
 }

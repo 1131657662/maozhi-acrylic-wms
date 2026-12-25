@@ -21,10 +21,10 @@ import {
   type WebStockQuerySummary,
 } from '@wms/contracts';
 import { BusinessList } from '../../components/BusinessList';
+import type { ColumnSettingContext } from '../../components/BusinessList/config';
 import { HintTooltip } from '../../components/HintTooltip';
 import { OwnerEmpty } from '../../components/owner-filter/owner-state';
-import { EmptyState, StatusTag, Toolbar } from '../../components/ui';
-import { businessCopy } from '../../business-copy';
+import { EmptyState, Toolbar } from '../../components/ui';
 import { useListState, type ListState } from '../../components/BusinessList/use-list-state';
 import { spacing } from '../../theme/design-tokens';
 import { ListViewToolbar } from '../../components/BusinessList/list-view-toolbar';
@@ -53,7 +53,11 @@ import { MovementDrawer } from './movement-drawer';
 import { RoughLocationDrawer } from './rough-location/drawer';
 import type { RoughLocationTarget } from './rough-location/types';
 import { StockDisplaySettings, StockQueryFilter, type StockDisplayPrefs } from './query-attributes';
+import { StockColumnSettingsExtra } from './stock-column-settings';
+import { isStockScopeMismatch, stockScopeSignature } from './stock-query-scope';
 import { StockGapDrawer } from './query-gap';
+import { StockRowDetailDrawer, type StockRowDetailTab } from './stock-row-detail-drawer';
+import { rowBucketScope } from './stock-row-scope';
 import { StockListSearchDrawer } from './query-list-search';
 import {
   buildOnlySelectedParams,
@@ -416,8 +420,18 @@ export function StockWorkspace() {
     placeholderData: keepPreviousData,
     enabled: !bucketView && !onlyBlocked,
   });
-  // S05：只看已选阻断时不沿用上一次查询缓存（尤其不得显示当前筛选的缓存数据）。
-  const stockData = onlyBlocked ? undefined : stockList.data;
+  // P25 §3.7：筛选范围签名排除 page/pageSize/sortBy/direction；范围变化时不得把上一轮数据当作新结果。
+  const stockScopeKey = useMemo(() => stockScopeSignature(stockParams), [stockParams]);
+  const displayedScopeRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!bucketView && !onlyBlocked && stockList.data && !stockList.isPlaceholderData) {
+      displayedScopeRef.current = stockScopeKey;
+    }
+  }, [bucketView, onlyBlocked, stockList.data, stockList.isPlaceholderData, stockScopeKey]);
+  const scopeChanged =
+    !bucketView && isStockScopeMismatch(displayedScopeRef.current, stockScopeKey, stockList.isPlaceholderData ?? false);
+  // S05/P25：只看已选阻断、查询失败或筛选范围已变时，不沿用上一次查询缓存展示旧 summary/行/表底。
+  const stockData = onlyBlocked || Boolean(stockList.error) || scopeChanged ? undefined : stockList.data;
   const items = useMemo(() => stockData?.items ?? [], [stockData]);
   useEffect(() => {
     if (!bucketView) selection.refresh(items, layer);
@@ -513,6 +527,9 @@ export function StockWorkspace() {
   const [journalRow, setJournalRow] = useState<WebStockQueryRow | null>(null);
   const [roughTarget, setRoughTarget] = useState<RoughLocationTarget | null>(null);
   const [gapRow, setGapRow] = useState<WebStockQueryRow | null>(null);
+  // P25 §3.4：view=rows 的行级「库存明细」抽屉（核对→分仓核对；更多/展开→件重明细）。
+  const [rowDetail, setRowDetail] = useState<{ row: WebStockQueryRow; tab: StockRowDetailTab } | null>(null);
+  const rowDetailFocus = useFocusReturn<HTMLElement>();
   const [listOpen, setListOpen] = useState(false);
   const [listInitial, setListInitial] = useState<string | undefined>();
   const [imageOpen, setImageOpen] = useState(false);
@@ -578,21 +595,38 @@ export function StockWorkspace() {
     rows: items,
     scope,
     disabled:
-      bucketView || onlySelected || onlyBlocked || view !== 'rows' || Boolean(split) || (stockList.isPlaceholderData ?? false),
+      bucketView ||
+      onlySelected ||
+      onlyBlocked ||
+      view !== 'rows' ||
+      scopeChanged ||
+      (stockList.isPlaceholderData ?? false),
     open: setJournalRow,
     showLayers: layer === ALL_LAYER,
     onRoughLocation: setRoughTarget,
+    onViewBuckets: (row, trigger) => openRowDetail(row as WebStockQueryRow, 'buckets', trigger),
+    canViewBuckets: (row) => rowBucketScope(row as WebStockQueryRow, split) !== null,
   });
-  const listQuery = bucketView || onlyBlocked
-    ? {
-        data: EMPTY_STOCK_LIST,
-        error: null,
-        isPending: false,
-        isFetching: false,
-        isPlaceholderData: false,
-        refetch: () => undefined,
-      }
-    : stockList;
+  const listQuery =
+    bucketView || onlyBlocked
+      ? {
+          data: EMPTY_STOCK_LIST,
+          error: null,
+          isPending: false,
+          isFetching: false,
+          isPlaceholderData: false,
+          refetch: () => undefined,
+        }
+      : {
+          data: stockData,
+          error: stockList.error ?? null,
+          // 范围切换期间没有可展示的新数据：进入表体加载占位，不显示旧行/旧合计。
+          isPending: stockList.isPending || (!stockData && !stockList.error),
+          isFetching: stockList.isFetching,
+          isPlaceholderData: stockData ? Boolean(stockList.isPlaceholderData) : false,
+          refetch: () => stockList.refetch(),
+        };
+  const summaryLoading = !bucketView && !onlyBlocked && !stockList.error && !stockData;
   const visibleSelection = items.filter((row) => selection.keys.has(selectionKey(row, layer)));
   const summary = selectionSummary(selection.rows);
   const unknownState = selectionUnknownState(selection.rows);
@@ -707,9 +741,22 @@ export function StockWorkspace() {
     params.delete('page');
     setSearch(params);
   }
-  const gapAction = (row: WebStockQueryRow) => {
+  function openRowDetail(row: WebStockQueryRow, tab: StockRowDetailTab, trigger?: HTMLElement | null) {
+    if (trigger) rowDetailFocus.remember(trigger);
+    else rowDetailFocus.rememberActive();
+    setRowDetail({ row, tab });
+  }
+  function closeRowDetail() {
+    setRowDetail(null);
+    rowDetailFocus.returnFocus();
+  }
+  const gapAction = (row: WebStockQueryRow, trigger?: HTMLElement | null) => {
     if (view === 'by-warehouse') {
       state.change({ view: '', split: '', warehouseCodes: row.warehouseCode, owner: row.ownerCode, planGap: '1', page: '1' });
+      return;
+    }
+    if (view === 'rows') {
+      openRowDetail(row, 'gap', trigger);
       return;
     }
     setGapRow(row);
@@ -853,7 +900,7 @@ export function StockWorkspace() {
           displayFields,
           displayLabels,
           gapAction,
-          onViewBucket: () => switchLayer(BUCKET_LAYER),
+          onViewBucket: (row, trigger) => openRowDetail(row, 'buckets', trigger),
           onRoughLocation: (row) =>
             setRoughTarget({
               layer: 'aggregate',
@@ -922,6 +969,16 @@ export function StockWorkspace() {
               </HintTooltip>
             </>
           ),
+          // P25 §3.8.2：「查看全部流水」移出视图切换组，放到结果工具栏（刷新/导出/列设置附近）。
+          resultToolbarExtra: (
+            <Link to={stockLedgerHref()} data-testid="stock-all-movements">
+              {copy.viewAll}
+            </Link>
+          ),
+          // P25 §3.2：「应用推荐核对布局」入口在现有列设置面板附加动作中。
+          columnSettingExtra: ({ columns, defaultViewName }) => (
+            <StockColumnSettingsExtra columns={columns} defaultViewName={defaultViewName} />
+          ),
         })}
         filters={(views) =>
           onlySelected ? (
@@ -958,54 +1015,75 @@ export function StockWorkspace() {
               />
             )}
             <Toolbar wrap>
-              <Segmented
-                aria-label={bucketCopy.layerLabel}
-                value={layer}
-                disabled={onlySelected}
-                onChange={(value) => switchLayer(value as StockLayer)}
-                options={[
-                  { label: bucketCopy.layerAll, value: ALL_LAYER },
-                  { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
-                  { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
-                ]}
-              />
+              {/* P25 §3.8：库存层切换 + 视图切换自成一组；流水跳转移入结果工具栏（导出/刷新/列设置附近）。 */}
+              <div
+                role="group"
+                aria-label="库存层与视图切换"
+                data-testid="stock-layer-view-group"
+                style={{ alignItems: 'center', display: 'inline-flex', flexWrap: 'wrap', gap: spacing[8], minWidth: 0 }}
+              >
+                <Segmented
+                  aria-label={bucketCopy.layerLabel}
+                  value={layer}
+                  disabled={onlySelected}
+                  onChange={(value) => switchLayer(value as StockLayer)}
+                  options={[
+                    { label: bucketCopy.layerAll, value: ALL_LAYER },
+                    { label: bucketCopy.layerAggregate, value: AGGREGATE_LAYER },
+                    { label: bucketCopy.layerBucket, value: BUCKET_LAYER },
+                  ]}
+                />
+                {!bucketView && (
+                  <>
+                    <Segmented<StockView>
+                      aria-label={copy.view.label}
+                      value={tableView}
+                      disabled={onlySelected}
+                      onChange={(value) => switchView(value)}
+                      options={[
+                        { label: copy.view.rows, value: 'rows' },
+                        { label: copy.view.product, value: 'by-product' },
+                        { label: copy.view.warehouse, value: 'by-warehouse' },
+                      ]}
+                    />
+                    {(view !== 'rows' || split) && (
+                      <span data-testid="stock-view-hint" style={{ color: 'inherit' }}>
+                        {copy.view.splitDerivedHint}
+                      </span>
+                    )}
+                    {view !== 'rows' && (
+                      <span data-testid="stock-selection-view-disabled" style={{ color: 'inherit' }}>
+                        {copy.selection.viewNoSelect}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
               {!bucketView && (
-                <>
-                  <Segmented<StockView>
-                    aria-label={copy.view.label}
-                    value={tableView}
-                    disabled={onlySelected}
-                    onChange={(value) => switchView(value)}
-                    options={[
-                      { label: copy.view.rows, value: 'rows' },
-                      { label: copy.view.product, value: 'by-product' },
-                      { label: copy.view.warehouse, value: 'by-warehouse' },
-                    ]}
-                  />
-                  {(view !== 'rows' || split) && (
-                    <span data-testid="stock-view-hint" style={{ color: 'inherit' }}>
-                      {copy.view.splitDerivedHint}
+                <div
+                  role="group"
+                  aria-label="当前筛选合计"
+                  data-testid="stock-summary-group"
+                  style={{ alignItems: 'center', display: 'inline-flex', minWidth: 0 }}
+                >
+                  {summaryLoading ? (
+                    <span
+                      role="status"
+                      data-testid="stock-summary-loading"
+                      style={{ color: token.colorTextSecondary }}
+                    >
+                      {copy.summaryLoading}
                     </span>
+                  ) : (
+                    <StockDensitySummary
+                      summary={stockData?.summary}
+                      total={stockData?.total ?? 0}
+                      subtotal={stockData?.subtotal}
+                      bucketSubtotal={stockData?.bucketSubtotal}
+                      split={Boolean(split)}
+                    />
                   )}
-                  {view !== 'rows' && (
-                    <span data-testid="stock-selection-view-disabled" style={{ color: 'inherit' }}>
-                      {copy.selection.viewNoSelect}
-                    </span>
-                  )}
-                  <Link to={stockLedgerHref()} data-testid="stock-all-movements">
-                    {copy.viewAll}
-                  </Link>
-                  <span data-testid="stock-source-label">
-                    <StatusTag status={businessCopy.outboundStock1} />
-                  </span>
-                  <StockDensitySummary
-                    summary={stockData?.summary}
-                    subtotal={stockData?.subtotal}
-                    bucketSubtotal={stockData?.bucketSubtotal}
-                    split={Boolean(split)}
-                    viewLabel={viewLabel}
-                  />
-                </>
+                </div>
               )}
             </Toolbar>
             {split && (
@@ -1228,6 +1306,19 @@ export function StockWorkspace() {
         />
       )}
       {roughTarget && <RoughLocationDrawer target={roughTarget} onClose={() => setRoughTarget(null)} />}
+      {rowDetail && (
+        <StockRowDetailDrawer
+          row={rowDetail.row}
+          initialTab={rowDetail.tab}
+          split={split}
+          params={state.params}
+          onClose={closeRowDetail}
+          onApply={(patch) => {
+            closeRowDetail();
+            state.change(patch);
+          }}
+        />
+      )}
       <StockGapDrawer
         open={Boolean(gapRow)}
         target={gapRow}
@@ -1364,10 +1455,12 @@ function stockListConfig(options: {
   search?: { text: string; field: string; exact: boolean };
   displayFields: ReadonlySet<string>;
   displayLabels: ReadonlyMap<string, string>;
-  gapAction: (row: WebStockQueryRow) => void;
-  onViewBucket: () => void;
+  gapAction: (row: WebStockQueryRow, trigger?: HTMLElement | null) => void;
+  onViewBucket: (row: WebStockQueryRow, trigger?: HTMLElement | null) => void;
   onRoughLocation: (row: WebStockQueryRow) => void;
   headerExtra: ReactNode;
+  resultToolbarExtra: ReactNode;
+  columnSettingExtra: (context: ColumnSettingContext<WebStockQueryRow>) => ReactNode;
 }) {
   const {
     state,
@@ -1386,6 +1479,8 @@ function stockListConfig(options: {
     onViewBucket,
     onRoughLocation,
     headerExtra,
+    resultToolbarExtra,
+    columnSettingExtra,
   } = options;
   return {
     name: 'stock' as const,
@@ -1398,7 +1493,7 @@ function stockListConfig(options: {
       split,
       canAdjust: admin && !readOnly,
       onAdjust: setSelected,
-      onViewBucket: !readOnly && view === 'rows' && layer === 'all' ? () => onViewBucket() : undefined,
+      onViewBucket: !readOnly && view === 'rows' && layer === 'all' ? onViewBucket : undefined,
       onRoughLocation: readOnly ? undefined : onRoughLocation,
       onGap: readOnly ? undefined : gapAction,
       onToggleSelected: readOnly
@@ -1425,6 +1520,8 @@ function stockListConfig(options: {
     designShell: true,
     designViewToolbar: true,
     resultCardTitle: stockPageCopy.listSection,
+    resultToolbarExtra,
+    columnSettingExtra,
   };
 }
 
@@ -1604,16 +1701,16 @@ function CompactViews({ views, state }: { views: Parameters<typeof ListViewToolb
 
 function StockDensitySummary({
   summary,
+  total,
   subtotal,
   bucketSubtotal,
   split,
-  viewLabel,
 }: {
   summary?: WebStockQuerySummary;
+  total: number;
   subtotal?: { packages: number; weightGrams: number };
   bucketSubtotal?: { packages: number; weightGrams: number };
   split: boolean;
-  viewLabel: string;
 }) {
   const { token } = theme.useToken();
   if (!summary) return null;
@@ -1634,6 +1731,9 @@ function StockDensitySummary({
         paddingInline: spacing[8],
       }}
     >
+      <strong data-testid="stock-filter-total" style={{ whiteSpace: 'nowrap' }}>
+        {copy.filterTotal(total)}
+      </strong>
       <SummaryText label="在库" value={`${tonnes(summary.onHand.weightGrams)} 吨 · ${summary.onHand.packages} 包`} />
       <SummaryText
         label="待发"
@@ -1665,7 +1765,6 @@ function StockDensitySummary({
         label="覆盖"
         value={`${summary.ownerCount} 货主 · ${summary.warehouseCount} 仓 · ${summary.productCount} 款`}
       />
-      <SummaryText label="视图" value={viewLabel} />
       <Tooltip
         trigger={['hover', 'focus']}
         title={
@@ -1678,6 +1777,8 @@ function StockDensitySummary({
             </span>
             <span>两种计量方式的已入账库存合计，1 件按 1 包计。</span>
             <span>{split ? copy.split.hint : bucketCopy.mergedHint}</span>
+            <span>本栏为当前筛选合计（覆盖当前筛选的全部结果，不受分页影响）；表底“当前页合计”只累加本页返回行，不重算可发。</span>
+            <span>{copy.statScope}</span>
           </div>
         }
       >

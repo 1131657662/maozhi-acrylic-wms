@@ -269,7 +269,12 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     setting: {
                       draggable: true,
                       checkedReset: false,
-                      extra: <ColumnReset resetWidths={columnPrefs.resetWidths} resetAll={columnPrefs.resetAll} />,
+                      extra: (
+                        <>
+                          <ColumnReset resetWidths={columnPrefs.resetWidths} resetAll={columnPrefs.resetAll} />
+                          {props.columnSettingExtra}
+                        </>
+                      ),
                       children: <ColumnSettingButton testId={`${name}-column-setting`} />,
                     },
                   }
@@ -292,6 +297,13 @@ export function ListTable<Row extends { id: Key }>(props: ListTableProps<Row>) {
                     >
                       <Spin size="small" spinning={props.refreshing} />
                     </span>,
+                    ...(props.resultToolbarExtra
+                      ? [
+                          <span key="result-toolbar-extra" className="business-list-toolbar-slot">
+                            {props.resultToolbarExtra}
+                          </span>,
+                        ]
+                      : []),
                     ...(selected.length > 0 && reverseLookup
                       ? [
                           <BatchReverseActions

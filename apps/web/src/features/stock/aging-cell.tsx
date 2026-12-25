@@ -55,6 +55,9 @@ export function StockAgingCell(props: StockAging) {
             data-testid="stock-unaging"
             style={{
               color: token.colorWarningText,
+              // P25 §3.1.4：库龄列收至 140px 后仍完整显示「不可归龄」状态与吨数（次要信息 12px）；超长吨数才换行。
+              fontSize: token.fontSizeSM,
+              lineHeight: '16px',
               whiteSpace: 'normal',
               overflowWrap: 'anywhere',
             }}

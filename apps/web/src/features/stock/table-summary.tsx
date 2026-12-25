@@ -32,7 +32,7 @@ export function stockTableSummary(rows: readonly WebStockRow[]) {
         (row as WebStockRow & { availableUnknown?: boolean }).availableUnknown === true,
     );
   return {
-    productName: stockPageCopy.pageTotal,
+    productName: stockPageCopy.pageTotal(rows.length),
     packages: display(total.packages),
     weightGrams: display(total.weightGrams, true),
     pending: pendingUnknown ? stockPageCopy.unknown : quantity(total.pending),
@@ -45,7 +45,7 @@ export function stockTableSummaryFor(split: boolean) {
     if (!split) return stockTableSummary(rows);
     const total = stockPageTotals(rows);
     return {
-      productName: stockPageCopy.pageTotal,
+      productName: stockPageCopy.pageTotal(rows.length),
       packages: `${display(total.packages)} ${stockPageCopy.piecesUnit}`,
       weightGrams: display(total.weightGrams, true),
       pending: stockPageCopy.missing,

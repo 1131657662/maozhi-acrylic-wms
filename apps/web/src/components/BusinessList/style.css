@@ -207,11 +207,29 @@
 .stock-query-page .stock-row-more {
   padding-inline: var(--wms-space-4) !important;
 }
-/* 待发/可发双行紧凑行高，避免把首屏行数压到目标以下（仍保留包/吨两行完整数值）。 */
+/* P25 S4：库存主表行悬停/选中反馈沿用既有 token，不改变行高、按钮与勾选框位置。 */
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr[data-row-key]:hover > td.ant-table-cell {
+  background-color: var(--wms-color-row-hover);
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr[data-row-key].ant-table-row-selected > td.ant-table-cell {
+  background-color: var(--wms-color-row-selected);
+}
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr[data-row-key].ant-table-row-selected > td.ant-table-selection-column {
+  box-shadow: inset var(--wms-row-selection-stroke) 0 var(--wms-color-primary);
+}
+/* P25 §3.3：展开区最近 3 条流水紧凑表格（保持 14px，仅收紧单元格内边距，不构造内层纵向滚动）。 */
+.stock-query-page [data-testid='stock-peek'] .ant-table-wrapper .ant-table-thead > tr > th,
+.stock-query-page [data-testid='stock-peek'] .ant-table-wrapper .ant-table-tbody > tr > td {
+  padding-block: var(--wms-space-4) !important;
+}
+.stock-query-page [data-testid='stock-peek'] .ant-table-wrapper .ant-table-tbody > tr > td {
+  line-height: var(--wms-line-height-body);
+}
+/* 待发/可发双行紧凑行高；P25 §3.1.7 数值保持 14px（不再降为辅助字号），仍保留包/吨两行完整数值。 */
 .stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-pending'],
 .stock-query-page [data-testid='stock-table-shell'] [data-testid='stock-available'] {
   line-height: 16px;
-  font-size: var(--wms-font-size-auxiliary);
+  font-size: var(--wms-font-size-body);
 }
 /* V03（Wave 7 T6R）：筛选控件宽度/防压窄规则统一在 styles/p20-visual.css 的 .p20-filter-field 中声明，
  * 此处不再保留允许筛选控件被 flex 压窄的旧规则。 */
