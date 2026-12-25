@@ -886,3 +886,13 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | **FL-28（新观察；OPEN/待重复验证；未关闭）** | `tests/e2e/stock-three-pages.spec.ts` 的 P17 查询组合搜索长用例（T13 完整 spec 运行） | 默认单测 30s 下 35 passed / 1 failed，该 P17 用例耗时约 33.6s 撞 30s 超时，无稳定产品断言差异（`p25-t13-three-pages.log`） | 两次隔离在 30s 总超时下于不同等待点中断（`p25-t13-p17-isolate*.log`）；同文件不改测试/产品，以 runner `--timeout=60000` 重跑 36 passed（P17 30.2s，8.5m；`p25-t13-three-pages-t60.log`） | 测试/环境慢用例导致超时（非 V-04 产品回归证据，无代码/断言放宽、无 retries/固定 sleep）；T8 早前同文件 36/36 通过 | **OPEN/待验证**；未做 repeat5，不关闭/不称 L3；最终完整 L3 观察；当前只登记观察，不修改旧 spec、不增加 retries 或提高仓库默认阈值 |
 
 - 边界：本次 T13 的 P25 spec 18/18、回归 17/17、`check:preflight`/`build` 已通过；`stock-three-pages` 的 30s 超时观察仅作治理记录，不是 P25 产品缺陷，也不以 `--timeout=60000` 重跑结果替代最终 L3 或关闭 FL-28。历史 FL-09/FL-20 保持 OPEN，不继承例外。
+
+### FL-28 关闭（P25 T16，2026-12-26；append-only，不修改历史行）
+
+| 证据列 | 内容 |
+|---|---|
+| 首跑失败 | T13 默认 30s：`stock-three-pages.spec.ts` 35 passed / 1 failed，P17 用例 33.6s 撞 30s 超时；T14 独立默认 30s 两次 timeout（一次 32.94s），无稳定产品断言差异；旧日志 `.local/evidence/p25/t16-old-failure-*.log`、`p25-t13-three-pages.log`、`p25-t13-p17-isolate*.log`。 |
+| 重试/隔离 | 隔离同用例 60s 通过：T13 `--timeout=60000` 整文件 36/36；T14 60s 两次 pass（一次 25.329s）；不将这些重跑当 L3，仅归因测试超时。 |
+| 修复 | `b9c72bfd`（P25 T16）：仅 `tests/e2e/stock-three-pages.spec.ts` 的 P17 单条用例体加 `test.setTimeout(60_000)` + 注释（+3 行）；不改全局配置/产品/断言，不加 sleep/retries/放宽断言。 |
+| repeat5 | T16 修复后同用例 `--repeat-each=5` **5/5 pass**（27.0/20.3/23.8/17.1/17.4s，总 2.4m）；`stock-three-pages.spec.ts` 默认 runner 30s 下整文件 **36/36 pass**（5.6m，P17 22.6s），`.local/evidence/p25/t16-new-single.log`、`t16-new-repeat5.log`、`t16-new-three-pages.log`、`t16-summary.md`。 |
+| 状态 | **CLOSED（2026-12-26，test-only timeout 超时治理）**；FL-28 为旧长用例测试超时，无产品缺陷/无断言差异；不关闭 FL-09/FL-20；最终完整 L3 仍须在包含本修复的新候选 SHA 上执行，L3 未通过前不写 L3/验收/合并。 |

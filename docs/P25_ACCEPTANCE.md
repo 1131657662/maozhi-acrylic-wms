@@ -1,7 +1,7 @@
 # P25 库存查询页信息架构与件重明细优化（验收矩阵）
 
 > 状态：**2026-12-26 实现、独立验证与最终复审完成；A01–A11 通过，A12 待最终 L3；未验收、未合并、未推送。** 本文件记录验收口径与回填证据，不预写最终 L3 数字。
-> 规格：[P25_SPEC.md](P25_SPEC.md)；决策：`DECISION_LOG` P25-1…P25-16；批次：`IMPLEMENTATION_PLAN` P25；只读核查：`.local/stock-query-readonly-verification.md`（不进 Git）。
+> 规格：[P25_SPEC.md](P25_SPEC.md)；决策：`DECISION_LOG` P25-1…P25-17；批次：`IMPLEMENTATION_PLAN` P25；只读核查：`.local/stock-query-readonly-verification.md`（不进 Git）。
 > 基线：`master@f1a275c8`，分支 `codex/p25-stock-query-ux`，worktree `.local/p25-work`。无迁移；预期页面计数 45 path / 15 hideInMenu / 侧栏 28（2/2/6/4/7/4/3）/ 报表分析 7 不变。
 
 ## 1. 验收项
@@ -51,6 +51,6 @@
 - **最终代码/测试提交**：`7a62c72b`（最终代码状态还含 `0c1d96c0` API、`61c69c32` Web、`cbd43d8f` OpenAPI 修正、`f7fa06ca` split/固定列/14px 修复、`67ff76bf` 1280 5 行保底；docs 收口见后续候选提交）。未合并、未 push、未重建常驻预览。
 - **独立验证（T14，@ `578bbff4` 代码+测试 @ `7a62c72b`）**：`check:preflight` exit0 81.8s（Web1003/新增0、TSX556/裸title0）；`build` exit0 141.2s；rowScope+OpenAPI 18/18；Web 定向 69/69；`P25 E2E` 18/18（284.9s，0 flaky，workers=1/retries=0）；关键回归 17/17；22 张真实截图尺寸校验全通过。1440×960：7 完整行、行高57、body 386→785、summary 785→854、pager 870→894、doc961。1280×800：5 完整行、rowHeight57、body 386→671、summary 671→740、pager 756→780、doc847（47px 为已登记 PageShell 底部留白，表底/分页均在首屏）。无横滚、9 列宽 180/108/100/92/96/90/90/140/92、14px 不可归龄完整无裁切。
 - **独立评审/设计审计（T15，@ `578bbff4` + T8/T13 测试工作树，测试后提交为 `7a62c72b`，无代码差异）**：报告 `.local/p25-review-r3.md`、`.local/p25-visual-audit-r3.md`，证据 `.local/evidence/p25/reviewer-r3-*`；评审自写只读探针 2 passed；V-04、R-01…R-07、V-01…V-04 全闭合；设计 principle gap 0（AD-01…AD-09 为 acceptable deviation，含 AD-08 的 1280 底部 47px、AD-09 行高44→57使首屏 8/6→7/5）。browser 证据真实 1280/1440。
-- **残余**：`FL-28`（旧 `stock-three-pages` P17 长用例接近默认 30s timeout；已登记 OPEN，未做 repeat5、未关闭；T13 默认 35/36、60s 重跑 36/36；T14 独立默认两次 timeout、60s 两次通过 25.329s；最终 L3 前需治理/观察，不能以 60s 重跑宣称 L3 通过）。`L-02`（A03 browser apply 用例未带自定义 fixed/未断言新固定文案；真实 `mergeColumns` 单测与文案已覆盖）为 low；最终 L3 未执行。T8/T13 的 E2E 已提交为 `7a62c72b`。
+- **残余**：`FL-28` 已由 T16 关闭（`b9c72bfd` 仅给 P17 单条旧用例加显式 60s，不改全局配置/断言/产品/sleep/retries；T16 `--repeat-each=5` 5/5、`stock-three-pages` 整文件默认配置 36/36（5.6m）；旧 30s 失败/60s 隔离证据归档；详见 `E2E_FLAKE_LEDGER` FL-28 关闭段）。`L-02`（A03 browser apply 用例未带自定义 fixed/未断言新固定文案；真实 `mergeColumns` 单测与文案已覆盖）为 low；最终 L3 未执行。T8/T13 的 E2E 已提交为 `7a62c72b`，T16 超时治理为 `b9c72bfd`。
 - **证据指针**：`.local/p25-verification-r3.md`、`.local/p25-review-r3.md`、`.local/p25-visual-audit-r3.md`、`.local/evidence/p25/verifier-r3-*`、`.local/evidence/p25/reviewer-r3-*`、`.local/p25-test-ledger.md`（不进 Git）。
 - **结论边界**：A01–A11 通过不等于最终验收；A12 待最终 L3；当前可进入最终候选冻结/L3 准备，但**未获得 L3 批准、未合并/推送、未预览重建、未用户验收**。最终完整 L3 通过与否、FL 归因/关闭、合并授权三件事保持分离。
