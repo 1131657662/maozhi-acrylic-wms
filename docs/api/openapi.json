@@ -79324,34 +79324,13 @@
             "name": "rowScope",
             "required": false,
             "schema": {
-              "additionalProperties": false,
-              "description": "URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；字段见对象 schema，批号/等级 null 表示仅空值。",
-              "properties": {
-                "batchNo": {
-                  "$ref": "#/components/schemas/S_86ec77b1bd5c9e95"
-                },
-                "grade": {
-                  "$ref": "#/components/schemas/S_d79ca6dbf9b127c3"
-                },
-                "ownerCode": {
-                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-                },
-                "pieceWeightGrams": {
-                  "$ref": "#/components/schemas/S_2f59dcfa5ef38d0e"
-                },
-                "productCode": {
-                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-                },
-                "warehouseCode": {
-                  "$ref": "#/components/schemas/S_9eb0eb957a2a89f3"
-                }
-              },
-              "required": [
-                "warehouseCode",
-                "ownerCode",
-                "productCode"
+              "description": "单查询参数，值为 URL 编码后的严格 JSON 对象字符串（整段原始 JSON ≤2048 字符），不是嵌套查询对象；warehouseCode/ownerCode/productCode 必填精确（≤80），batchNo 可选（≤64）或 null，grade 可选（≤32）或 null，pieceWeightGrams 可选精确整数克（100..9999999999）；缺席=不限，批号/等级 null 仅匹配空值；未知键/非法 JSON/类型错误/空串/越界返回 422，不返回部分结果。",
+              "examples": [
+                "{\"warehouseCode\":\"DEMO-WH\",\"ownerCode\":\"DEMO-SUPPLIER\",\"productCode\":\"ACR-032\",\"batchNo\":null,\"grade\":null,\"pieceWeightGrams\":300000}"
               ],
-              "type": "object"
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
@@ -79616,7 +79595,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示；P25 可选 rowScope（严格 JSON 对象字符串）按当前行精确范围过滤，total/summary/分页/排序同范围",
+        "summary": "件重桶只读列表（is_shadow=0）：仓/货主/商品/批号/等级/具体件重与件数、折重；无批号/无等级按空值展示；P25 可选 rowScope 为单查询参数（值为 URL 编码后的严格 JSON 对象字符串，非嵌套对象），按当前行精确范围过滤，total/summary/分页/排序同范围",
         "x-client-channel": "web"
       }
     },

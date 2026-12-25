@@ -31,7 +31,7 @@ export type StockRowScope = z.infer<typeof stockRowScopeSchema>;
 /**
  * 查询串中的 `rowScope` 是 URL 编码后的 JSON 对象字符串。
  * 非字符串（重复参数数组/嵌套对象）、空串、超长、非法 JSON、非对象 JSON 统一转成校验失败（422）；
- * 合法对象的字段校验交给 `stockRowScopeSchema`（OpenAPI 也据其生成对象字段说明）。
+ * 合法对象的字段校验交给 `stockRowScopeSchema`；OpenAPI 文档另见 API 层仅供文档的字符串声明。
  */
 function decodeRowScope(value: unknown): unknown {
   if (value === undefined) return undefined;
