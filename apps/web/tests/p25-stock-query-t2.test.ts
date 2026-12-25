@@ -13,9 +13,9 @@ function currentState(): ColumnStates {
   return {
     productName: { show: true, order: 1, fixed: 'left', width: 190 },
     warehouseCode: { show: true, order: 0, width: 92 },
-    ownerName: { show: true, order: 3, width: 80 },
+    ownerName: { show: true, order: 3, fixed: 'left', width: 80 },
     productModel: { show: true, order: 2, width: 150 },
-    externalCode: { show: true, order: 4, width: 160 },
+    externalCode: { show: true, order: 4, fixed: 'right', width: 160 },
     packages: { show: true, order: 7, width: 80 },
     weightGrams: { show: true, order: 8, width: 86 },
     pending: { show: true, order: 9, width: 80 },
@@ -80,6 +80,14 @@ test('P25 §3.2 应用推荐核对布局只重写 stock 列偏好：推荐列显
   assert.equal(next.weightGrams!.width, 96);
   assert.equal(next.action!.width, 92);
   assert.equal(next.action!.show, true);
+  // P25-12：显式重置固定状态——商品左固定、操作右固定，其余（含老用户自定义固定的货主/业务编码）取消固定。
+  assert.equal(next.productName!.fixed, 'left');
+  assert.equal(next.action!.fixed, 'right');
+  for (const key of ['warehouseCode', 'ownerName', 'packages', 'weightGrams', 'pending', 'available', 'agingBuckets']) {
+    assert.equal(next[key]!.fixed, null, `${key} 取消自定义固定`);
+  }
+  assert.equal(next.ownerName!.fixed, null, '老用户自定义固定货主列在应用推荐后被重置');
+  assert.equal(next.externalCode!.fixed, null, '隐藏列的自定义固定也被重置');
   for (const key of ['productModel', 'externalCode', 'gap', 'cf', 'lastMovementAt']) {
     assert.equal(next[key]!.show, false, `${key} 默认隐藏但仍保留`);
   }
@@ -114,6 +122,8 @@ test('P25 §3.2 应用推荐入口必须先确认，说明不改筛选/显示方
   assert.equal(stockPageCopy.columnLayout.action, '应用推荐核对布局');
   assert.match(stockPageCopy.columnLayout.confirmTitle, /应用推荐核对布局/);
   assert.match(stockPageCopy.columnLayout.confirmContent, /列显隐、顺序和宽度/);
+  assert.match(stockPageCopy.columnLayout.confirmContent, /同时重置固定状态/);
+  assert.match(stockPageCopy.columnLayout.confirmContent, /商品左固定、操作右固定，其余取消自定义固定/);
   assert.match(stockPageCopy.columnLayout.confirmContent, /不会修改筛选、排序、显示方案、客户图显示项、保存视图或默认视图/);
   assert.match(stockPageCopy.columnLayout.confirmContent, /列 key、schema 或版本/);
   assert.equal(stockPageCopy.columnLayout.defaultViewDisabled('核对A'), '当前使用默认视图 核对A，请先退出默认视图再应用');

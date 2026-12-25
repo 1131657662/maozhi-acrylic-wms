@@ -351,7 +351,9 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
           row.bucket.pieces > 0 &&
           (split !== 'bucket' || typeof row.pieceWeightGrams === 'number') &&
           onViewBucket !== undefined;
-        const showRoughLocation = view === 'rows' && showRough && onRoughLocation !== undefined;
+        // P25-11（T6 R-02）：split 行不提供按聚合层目标执行的「更新粗位置」入口（含全部层开启粗位置列时）；
+        // 桶级粗位置维护仍在全量桶层视图与行级件重明细抽屉内按权限保留。
+        const showRoughLocation = view === 'rows' && showRough && !splitRow && onRoughLocation !== undefined;
         const showGap = onGap !== undefined && view !== 'by-warehouse';
         const showSelect = onToggleSelected !== undefined && view === 'rows';
         const showDetail = view !== 'by-warehouse' && Boolean(row.productCode);

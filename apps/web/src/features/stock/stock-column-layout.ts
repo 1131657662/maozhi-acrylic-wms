@@ -76,8 +76,9 @@ function optionalColumnWidth(key: string, current: ColumnStates[string] | undefi
 }
 
 /**
- * 生成「应用推荐核对布局」要写入的 stock 列偏好映射（show/order/width）。
- * 以当前生效列全集为准：推荐列显式显示并归位/设宽，其余业务列显式隐藏（仍可在列设置开启），
+ * 生成「应用推荐核对布局」要写入的 stock 列偏好映射（show/order/fixed/width，P25-12）。
+ * 以当前生效列全集为准：推荐列显式显示、归位、设宽并重置固定状态（商品左固定、操作右固定、其余取消固定）；
+ * 其余业务列显式隐藏并取消固定（仍可在列设置开启），
  * 不写入任何非 stock 偏好，也不返回/修改筛选、显示方案、视图等状态。
  */
 export function stockRecommendedColumns(current: ColumnStates): ColumnStates {
@@ -85,11 +86,12 @@ export function stockRecommendedColumns(current: ColumnStates): ColumnStates {
   const has = (key: string) => keys.includes(key);
   const next: ColumnStates = {};
   let order = 0;
-  const show = (key: string, width: number) => {
-    next[key] = { show: true, order: order++, width };
+  const show = (key: string, width: number, fixed: 'left' | 'right' | null = null) => {
+    next[key] = { show: true, order: order++, width, fixed };
   };
   for (const key of ['productName', 'warehouseCode', 'ownerName'] as const) {
-    if (has(key)) show(key, STOCK_RECOMMENDED_WIDTH[key]);
+    // 商品左固定、其余业务列取消自定义固定（显式 fixed:null，避免沿用旧 fixed）。
+    if (has(key)) show(key, STOCK_RECOMMENDED_WIDTH[key], key === 'productName' ? 'left' : null);
   }
   for (const key of STOCK_RECOMMENDED_SPLIT_KEYS) {
     if (has(key)) show(key, optionalColumnWidth(key, current[key]));
@@ -101,8 +103,8 @@ export function stockRecommendedColumns(current: ColumnStates): ColumnStates {
     .filter((key) => !next[key] && key !== 'action')
     .sort((left, right) => (current[left]?.order ?? 0) - (current[right]?.order ?? 0));
   for (const key of hidden) {
-    next[key] = { show: false, order: order++, width: optionalColumnWidth(key, current[key]) };
+    next[key] = { show: false, order: order++, width: optionalColumnWidth(key, current[key]), fixed: null };
   }
-  if (has('action')) next.action = { show: true, order: order++, width: STOCK_RECOMMENDED_WIDTH.action };
+  if (has('action')) next.action = { show: true, order: order++, width: STOCK_RECOMMENDED_WIDTH.action, fixed: 'right' };
   return next;
 }

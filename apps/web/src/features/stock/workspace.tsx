@@ -599,11 +599,18 @@ export function StockWorkspace() {
       onlySelected ||
       onlyBlocked ||
       view !== 'rows' ||
+      // P25-11（T6 R-01）：分行行不可展开——/stock/peek 按 (仓, 商品) 对提交，分行多行重复会 422；
+      // 分行行仍通过「核对」/「更多 → 查看件重明细」打开行级抽屉。
+      Boolean(split) ||
       scopeChanged ||
       (stockList.isPlaceholderData ?? false),
     open: setJournalRow,
     showLayers: layer === ALL_LAYER,
-    onRoughLocation: setRoughTarget,
+    // 分行行不可展开（下方 disabled），这里再守一层：任何 split 上下文都不产生聚合层粗位置目标。
+    onRoughLocation: (target) => {
+      if (split) return;
+      setRoughTarget(target);
+    },
     onViewBuckets: (row, trigger) => openRowDetail(row as WebStockQueryRow, 'buckets', trigger),
     canViewBuckets: (row) => rowBucketScope(row as WebStockQueryRow, split) !== null,
   });
@@ -901,7 +908,9 @@ export function StockWorkspace() {
           displayLabels,
           gapAction,
           onViewBucket: (row, trigger) => openRowDetail(row, 'buckets', trigger),
-          onRoughLocation: (row) =>
+          onRoughLocation: (row) => {
+            // P25-11（T6 R-02）：任何 split 行都不可打开按聚合层执行的粗位置目标（避免写错层）。
+            if (split) return;
             setRoughTarget({
               layer: 'aggregate',
               warehouseCode: row.warehouseCode,
@@ -912,7 +921,8 @@ export function StockWorkspace() {
               productName: row.productName,
               roughArea: row.roughArea ?? null,
               packagingTrait: row.packagingTrait ?? null,
-            }),
+            });
+          },
           headerExtra: (
             <>
               {!onlySelected && (
