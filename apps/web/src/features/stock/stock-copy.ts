@@ -64,6 +64,9 @@ export const stockPageCopy = {
   filterTotal: (total: number) => `当前筛选合计（全部 ${total} 条）`,
   summaryLoading: '正在按当前筛选重新统计…',
   statScope: '统计范围：库存商品',
+  /** P25 T19：覆盖货主/仓库/商品数保留在「统计方式」Tooltip 内；主摘要行不再占宽度，避免多仓多货主时换行推走表底。 */
+  coverage: (owners: number, warehouses: number, products: number) =>
+    `覆盖 ${owners} 货主 · ${warehouses} 仓 · ${products} 款`,
   columnLayout: {
     action: '应用推荐核对布局',
     confirmTitle: '应用推荐核对布局？',

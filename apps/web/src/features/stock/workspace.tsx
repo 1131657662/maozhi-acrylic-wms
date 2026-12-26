@@ -1771,10 +1771,6 @@ function StockDensitySummary({
         }`}
         color={gapTone}
       />
-      <SummaryText
-        label="覆盖"
-        value={`${summary.ownerCount} 货主 · ${summary.warehouseCount} 仓 · ${summary.productCount} 款`}
-      />
       <Tooltip
         trigger={['hover', 'focus']}
         title={
@@ -1789,6 +1785,10 @@ function StockDensitySummary({
             <span>{split ? copy.split.hint : bucketCopy.mergedHint}</span>
             <span>本栏为当前筛选合计（覆盖当前筛选的全部结果，不受分页影响）；表底“当前页合计”只累加本页返回行，不重算可发。</span>
             <span>{copy.statScope}</span>
+            {/* P25 T19：覆盖数移入同一只读说明，主摘要行稳定单行；值仍完整可读（悬停/聚焦「统计方式」）。 */}
+            <span data-testid="stock-summary-coverage">
+              {copy.coverage(summary.ownerCount, summary.warehouseCount, summary.productCount)}
+            </span>
           </div>
         }
       >
