@@ -217,6 +217,15 @@
 .stock-query-page [data-testid='stock-table-shell'] .ant-table-tbody > tr[data-row-key].ant-table-row-selected > td.ant-table-selection-column {
   box-shadow: inset var(--wms-row-selection-stroke) 0 var(--wms-color-primary);
 }
+/*
+ * P25 T23 V-05：库存查询专用表底合计行紧凑化（不缩 14px 字号、不裁两行标签/数值）。
+ * 仅收紧页脚合计单元格的上下 padding 与行高；1280×800 带筛选 chip 时释放垂直空间，保 5 完整行 + 表底/分页首屏。
+ */
+.stock-query-page [data-testid='stock-table-shell'] .ant-table-summary .ant-table-cell {
+  padding-block: var(--wms-space-4) !important;
+  padding-inline: var(--wms-space-8) !important;
+  line-height: 16px !important;
+}
 /* P25 §3.3：展开区最近 3 条流水紧凑表格（保持 14px，仅收紧单元格内边距，不构造内层纵向滚动）。 */
 .stock-query-page [data-testid='stock-peek'] .ant-table-wrapper .ant-table-thead > tr > th,
 .stock-query-page [data-testid='stock-peek'] .ant-table-wrapper .ant-table-tbody > tr > td {
