@@ -193,34 +193,44 @@ async function insertBucket(db: Database, input: P25BucketInput): Promise<void> 
 export interface P25PageRows {
   suffix: string;
   codes: string[];
+  ownerCode: string;
 }
 
-/** A09 分页/排序夹具：独立编码的 25 条聚合库存行（DEMO-WH），用例结束精确清理，不复用 seedListEvidence。 */
+/**
+ * A09 分页/排序夹具：独立货主 + 独立编码的 25 条聚合库存行（DEMO-WH，保持合成仓库 facet），
+ * 使按 owner 过滤后不受全库前序遗留数据影响；用例结束精确清理，不复用 seedListEvidence。
+ */
 export async function seedP25PageRows(count = 25): Promise<P25PageRows> {
   const db = e2eDatabase();
   const suffix = randomUUID().slice(0, 8);
+  const ownerCode = `P25O-${suffix}`;
   const codes = Array.from({ length: count }, (_, index) => `P25P${suffix}${String(index).padStart(2, '0')}`);
   try {
     await db.transaction(async (tx) => {
+      await tx.run(
+        `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag)
+         VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+        [ownerCode, `P25分页货主-${suffix}`],
+      );
       for (const code of codes) {
         await tx.run(
           `INSERT INTO master_products(code,owner_code,name,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
-           VALUES(?, 'DEMO-SUPPLIER', ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
-          [code, `P25分页商品-${code}`],
+           VALUES(?, ?, ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
+          [code, ownerCode, `P25分页商品-${code}`],
         );
       }
       await insertStockRows(
         tx,
         codes.map((code, index) => ({
           warehouseCode: 'DEMO-WH',
-          ownerCode: 'DEMO-SUPPLIER',
+          ownerCode,
           productCode: code,
           packages: index + 1,
           tonnes: ((index + 1) * 0.1).toFixed(4),
         })),
       );
     });
-    return { suffix, codes };
+    return { suffix, codes, ownerCode };
   } finally {
     await db.close();
   }
@@ -233,6 +243,7 @@ export async function cleanupP25PageRows(rowset: P25PageRows): Promise<void> {
     const table = await stockTable(db);
     await db.run(`DELETE FROM ${table} WHERE product_code IN (${marks})`, rowset.codes);
     await db.run(`DELETE FROM master_products WHERE code IN (${marks})`, rowset.codes);
+    await db.run('DELETE FROM master_owners WHERE code=?', [rowset.ownerCode]);
   } finally {
     await db.close();
   }
@@ -323,6 +334,140 @@ export async function cleanupP25GapRows(rowset: P25GapRows): Promise<void> {
     await db.run(`DELETE FROM outbound_orders WHERE id IN (${orderMarks})`, rowset.orderIds);
     await db.run(`DELETE FROM ${table} WHERE product_code IN (${codeMarks})`, rowset.codes);
     await db.run(`DELETE FROM master_products WHERE code IN (${codeMarks})`, rowset.codes);
+  } finally {
+    await db.close();
+  }
+}
+
+export interface P25AggregateScope {
+  suffix: string;
+  ownerCode: string;
+  warehouse: { code: string; name: string };
+  codes: string[];
+}
+
+/**
+ * A02/V-04/A06 独立确定性范围：单货主单仓的单款聚合库存（默认 10 条，均无流水→不可归龄 14px 两行、行高 57）。
+ * 配合 URL `warehouseCodes=<warehouse.code>` 使用，不受全库默认列表/前序遗留数据影响；用例结束精确清理。
+ */
+export async function seedP25AggregateScope(count = 10, prefix = 'P25FS'): Promise<P25AggregateScope> {
+  const db = e2eDatabase();
+  const suffix = randomUUID().slice(0, 8);
+  const warehouse = { code: `${prefix}W-${suffix}`, name: `${prefix}仓-${suffix}` };
+  const codes = Array.from({ length: count }, (_, index) => `${prefix}-${suffix}-${String(index).padStart(2, '0')}`);
+  try {
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+        [warehouse.code, warehouse.name],
+      );
+      for (const code of codes) {
+        await tx.run(
+          `INSERT INTO master_products(code,owner_code,name,model,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
+           VALUES(?, 'DEMO-SUPPLIER', ?, '1.5dtex * 38mm', 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
+          [code, `P25首屏商品-${code}`],
+        );
+      }
+      await insertStockRows(
+        tx,
+        codes.map((code) => ({
+          warehouseCode: warehouse.code,
+          ownerCode: 'DEMO-SUPPLIER',
+          productCode: code,
+          packages: 2,
+          tonnes: '0.6000',
+        })),
+      );
+    });
+    return { suffix, ownerCode: 'DEMO-SUPPLIER', warehouse, codes };
+  } finally {
+    await db.close();
+  }
+}
+
+export async function cleanupP25AggregateScope(scope: P25AggregateScope): Promise<void> {
+  const db = e2eDatabase();
+  try {
+    const marks = scope.codes.map(() => '?').join(',');
+    const table = await stockTable(db);
+    await db.run(`DELETE FROM ${table} WHERE product_code IN (${marks})`, scope.codes);
+    await db.run(`DELETE FROM master_products WHERE code IN (${marks})`, scope.codes);
+    await db.run('DELETE FROM master_warehouses WHERE code=?', [scope.warehouse.code]);
+  } finally {
+    await db.close();
+  }
+}
+
+export interface P25SummaryStress {
+  suffix: string;
+  keyword: string;
+  codes: string[];
+  ownerCode: string;
+  warehouseCodes: string[];
+}
+
+/**
+ * T19/T20 多货主多仓摘要边界夹具：2 货主 × 24 款 × 18 仓 = 432 条真实库存行，
+ * summary 应为 ownerCount=2 / warehouseCount=18 / productCount=24；不写任何其他既有商品/仓库。
+ * 配合 URL `keyword=<keyword>` 限定到本夹具，避免受全库前序遗留数据影响；用例结束精确清理。
+ */
+export async function seedP25SummaryStress(): Promise<P25SummaryStress> {
+  const db = e2eDatabase();
+  const suffix = randomUUID().slice(0, 8);
+  const keyword = `P25压力商品-${suffix}`;
+  const secondOwner = `P25O2-${suffix}`;
+  const codes = Array.from({ length: 24 }, (_, index) => `P25ST${suffix}-${String(index).padStart(2, '0')}`);
+  const warehouseCodes = Array.from({ length: 18 }, (_, index) => `P25SW-${suffix}-${String(index).padStart(2, '0')}`);
+  try {
+    await db.transaction(async (tx) => {
+      await tx.run(
+        `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag)
+         VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
+        [secondOwner, `P25压力货主-${suffix}`],
+      );
+      for (const code of warehouseCodes) {
+        await tx.run(
+          'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+          // 短名（单行）与 T19 夹具一致，避免仓库名换行改变行高、影响 1440 7 行门槛。
+          [code, `压测仓${suffix.slice(0, 4)}-${code.slice(-2)}`],
+        );
+      }
+      for (let index = 0; index < codes.length; index += 1) {
+        const code = codes[index]!;
+        const ownerCode = index < 12 ? 'DEMO-SUPPLIER' : secondOwner;
+        await tx.run(
+          `INSERT INTO master_products(code,owner_code,name,model,active,created_at,updated_at,source_kind,source_del_flag,inventory_eligible,origin_kind)
+           VALUES(?, ?, ?, NULL, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), 'erp-product', 0, 1, 'legacy')`,
+          [code, ownerCode, `压测商品${suffix.slice(0, 4)}-${String(index).padStart(2, '0')}`],
+        );
+      }
+      const cells = codes.flatMap((code, index) =>
+        warehouseCodes.map((warehouseCode) => ({
+          warehouseCode,
+          ownerCode: index < 12 ? 'DEMO-SUPPLIER' : secondOwner,
+          productCode: code,
+          packages: 1,
+          tonnes: '0.1000',
+        })),
+      );
+      await insertStockRows(tx, cells);
+    });
+    return { suffix, keyword, codes, ownerCode: secondOwner, warehouseCodes };
+  } finally {
+    await db.close();
+  }
+}
+
+export async function cleanupP25SummaryStress(stress: P25SummaryStress): Promise<void> {
+  const db = e2eDatabase();
+  try {
+    const codeMarks = stress.codes.map(() => '?').join(',');
+    const whMarks = stress.warehouseCodes.map(() => '?').join(',');
+    const table = await stockTable(db);
+    await db.run(`DELETE FROM ${table} WHERE product_code IN (${codeMarks})`, stress.codes);
+    await db.run(`DELETE FROM master_products WHERE code IN (${codeMarks})`, stress.codes);
+    await db.run(`DELETE FROM master_warehouses WHERE code IN (${whMarks})`, stress.warehouseCodes);
+    await db.run('DELETE FROM master_owners WHERE code=?', [stress.ownerCode]);
   } finally {
     await db.close();
   }
