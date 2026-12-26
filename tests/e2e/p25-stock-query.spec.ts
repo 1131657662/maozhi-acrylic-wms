@@ -639,6 +639,193 @@ test('P25 T19/T20 多货主/18仓/432条摘要不换行：1280 表底分页仍�
   }
 });
 
+test('P25 T23/T24 带单筛选 chip（warehouseCodes/owner）1280×800 首屏：5行、表底分页首屏、摘要单行、14px不可归龄', async ({
+  page,
+}) => {
+  let stress: P25SummaryStress | undefined;
+  try {
+    stress = await seedP25SummaryStress();
+    const chipBar = page.getByTestId('stock-query-chips');
+    const cases = [
+      {
+        id: 'warehouse',
+        url: `/stock/query?warehouseCodes=${stress.warehouseCodes[0]}&pageSize=50`,
+        chipText: `仓库：${stress.warehouseNames[0]}`,
+        expectedTotal: 24,
+        expectedOwners: 2,
+        expectedWarehouses: 1,
+        expectedProducts: 24,
+      },
+      {
+        id: 'owner',
+        url: `/stock/query?owner=${encodeURIComponent(stress.ownerCode)}&pageSize=50`,
+        chipText: `货主：${stress.ownerName}`,
+        expectedTotal: 216,
+        expectedOwners: 1,
+        expectedWarehouses: 18,
+        expectedProducts: 12,
+      },
+    ];
+    const results: Record<string, unknown>[] = [];
+    for (const item of cases) {
+      const { data } = await openStock(page, item.url);
+      expect(data.total).toBe(item.expectedTotal);
+      expect(data.items.length).toBe(Math.min(item.expectedTotal, 50));
+      expect(data.summary.ownerCount).toBe(item.expectedOwners);
+      expect(data.summary.warehouseCount).toBe(item.expectedWarehouses);
+      expect(data.summary.productCount).toBe(item.expectedProducts);
+      // 单筛选 chip 确实生效（仓库/货主各一种），不是无 chip 的默认态。
+      await expect(chipBar).toContainText(item.chipText);
+      expect(await chipBar.locator('.ant-tag').count()).toBeGreaterThanOrEqual(1);
+
+      for (const viewport of [
+        { width: 1440, height: 960, minRows: 7 },
+        { width: 1280, height: 800, minRows: 5 },
+      ]) {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([viewport.width, viewport.height]);
+        await expect.poll(() => listBody(page).evaluate((body) => body.scrollWidth <= body.clientWidth + 1)).toBe(true);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() => {
+                const footer = document.querySelector('[data-testid="stock-list"] tfoot.ant-table-summary');
+                const pager = document.querySelector('[data-testid="stock-list"] .ant-pagination');
+                if (!footer || !pager) return false;
+                const footerRect = footer.getBoundingClientRect();
+                const pagerRect = pager.getBoundingClientRect();
+                return (
+                  window.scrollY === 0 &&
+                  footerRect.bottom <= innerHeight + 0.5 &&
+                  pagerRect.bottom <= innerHeight + 0.5
+                );
+              }),
+            { timeout: 8000 },
+          )
+          .toBe(true);
+        const metrics = await page.evaluate(() => {
+          const root = document.querySelector('[data-testid="stock-list"]') as HTMLElement;
+          const body = root.querySelector('.ant-table-body') as HTMLElement;
+          const bodyRect = body.getBoundingClientRect();
+          const footer = root.querySelector('tfoot.ant-table-summary') as HTMLElement;
+          const footerRect = footer.getBoundingClientRect();
+          const pager = root.querySelector('.ant-pagination') as HTMLElement;
+          const pagerRect = pager.getBoundingClientRect();
+          const bar = document.querySelector('[data-testid="stock-density-summary"]') as HTMLElement;
+          const barRect = bar.getBoundingClientRect();
+          const childTops = [...bar.children].map((child) => child.getBoundingClientRect().top);
+          const chips = document.querySelector('[data-testid="stock-query-chips"]') as HTMLElement | null;
+          const rowEls = [...root.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+          const fullyVisibleRows = rowEls.filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top >= bodyRect.top - 1 && rect.bottom <= bodyRect.bottom + 1;
+          }).length;
+          const unagingEls = [...root.querySelectorAll<HTMLElement>('[data-testid="stock-unaging"]')];
+          const unagingStats = unagingEls.map((el) => {
+            const style = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            const cell = el.closest('td')?.getBoundingClientRect();
+            return {
+              fontSize: style.fontSize,
+              lineHeight: style.lineHeight,
+              insideCell: Boolean(
+                cell &&
+                  rect.top >= cell.top - 1 &&
+                  rect.bottom <= cell.bottom + 1 &&
+                  rect.left >= cell.left - 1 &&
+                  rect.right <= cell.right + 1,
+              ),
+              scrollWidth: el.scrollWidth,
+              clientWidth: el.clientWidth,
+              scrollHeight: el.scrollHeight,
+              clientHeight: el.clientHeight,
+            };
+          });
+          return {
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            scrollY: window.scrollY,
+            docScrollHeight: document.documentElement.scrollHeight,
+            pageScrollWidth: document.documentElement.scrollWidth,
+            pageClientWidth: document.documentElement.clientWidth,
+            chipText: (chips?.innerText ?? '').replace(/\s+/g, ' ').trim(),
+            chipTagCount: chips?.querySelectorAll('.ant-tag').length ?? 0,
+            summaryHeight: barRect.height,
+            summaryChildCount: childTops.length,
+            summaryTopSpread: Math.max(...childTops) - Math.min(...childTops),
+            summaryText: (bar.innerText ?? '').replace(/\s+/g, ' ').trim(),
+            bodyClientWidth: body.clientWidth,
+            bodyScrollWidth: body.scrollWidth,
+            bodyBottom: bodyRect.bottom,
+            fullyVisibleRows,
+            rowHeight: rowEls[0]?.getBoundingClientRect().height ?? 0,
+            footerTop: footerRect.top,
+            footerBottom: footerRect.bottom,
+            footerHeight: footerRect.height,
+            pagerTop: pagerRect.top,
+            pagerBottom: pagerRect.bottom,
+            footerText: (footer.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            pagerText: (pager.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            unagingCount: unagingEls.length,
+            unagingAllComplete:
+              unagingEls.length > 0 &&
+              unagingStats.every(
+                (stat) =>
+                  stat.fontSize === '14px' &&
+                  stat.lineHeight === '18px' &&
+                  stat.insideCell &&
+                  stat.scrollWidth <= stat.clientWidth + 1 &&
+                  stat.scrollHeight <= stat.clientHeight + 2,
+              ),
+            unagingSample: unagingStats[0] ?? null,
+          };
+        });
+        // 带筛选 chip 的结果态：统一按 V-05 / T23 口径核对（1440 仍 ≥7、1280 仍 ≥5）。
+        expect(metrics.chipText).toContain(item.chipText);
+        expect(metrics.chipTagCount).toBeGreaterThanOrEqual(1);
+        expect(metrics.summaryChildCount).toBeGreaterThanOrEqual(5);
+        expect(metrics.summaryTopSpread, '带 chip 摘要主行仍单行不换行').toBeLessThanOrEqual(1.5);
+        expect(metrics.summaryHeight, '带 chip 摘要主行高度保持单行').toBeLessThanOrEqual(32);
+        expect(metrics.summaryText).not.toContain('覆盖');
+        expect(metrics.summaryText).toContain(`当前筛选合计（全部 ${data.total} 条）`);
+        expect(metrics.pageScrollWidth).toBeLessThanOrEqual(metrics.pageClientWidth);
+        expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
+        expect(metrics.fullyVisibleRows, `${item.id} chip ${viewport.width} 完整数据行`).toBeGreaterThanOrEqual(
+          viewport.minRows,
+        );
+        expect(metrics.rowHeight).toBe(57);
+        expect(metrics.scrollY).toBe(0);
+        expect(metrics.footerTop).toBeGreaterThanOrEqual(0);
+        expect(metrics.footerBottom).toBeLessThanOrEqual(viewport.height + 0.5);
+        expect(metrics.pagerTop).toBeGreaterThanOrEqual(0);
+        expect(metrics.pagerBottom).toBeLessThanOrEqual(viewport.height + 0.5);
+        // V-05 核心：带 chip 的 1280×800 下分页底边须 ≤ innerHeight-15；1440 同口径保留 15px 安全距离。
+        expect(metrics.pagerBottom, `${item.id} chip ${viewport.width} 分页 bottom<=innerHeight-15`).toBeLessThanOrEqual(
+          viewport.height - 15,
+        );
+        expect(metrics.footerTop).toBeGreaterThanOrEqual(metrics.bodyBottom - 2);
+        expect(metrics.footerText).toContain(`当前页合计（本页 ${data.items.length} 条）`);
+        expect(metrics.pagerText).toMatch(/条\/页/);
+        expect(metrics.docScrollHeight - metrics.pagerBottom, '分页下方仅既有 PageShell 留白（≤70）').toBeLessThanOrEqual(70);
+        // 不可归龄保持 14px/18px 两行完整不裁切（本夹具全部聚合行无流水→不可归龄）。
+        expect(metrics.unagingCount).toBeGreaterThanOrEqual(viewport.minRows);
+        expect(metrics.unagingAllComplete, '带 chip 下全部不可归龄保持 14px/18px 完整不裁切').toBe(true);
+        await page.screenshot({
+          path: `.local/evidence/p25/e2e-chip-${item.id}-${viewport.width}.png`,
+          fullPage: false,
+          animations: 'disabled',
+        });
+        results.push({ chip: item.id, viewport, ...metrics });
+      }
+    }
+    console.log('P25_E2E_T24_CHIPS', JSON.stringify(results));
+  } finally {
+    if (stress) await cleanupP25SummaryStress(stress);
+  }
+});
+
 test('P25 A03 无偏好新用户得到推荐布局，老用户 show/order/fixed/width 保留且不被静默改写', async ({ page }) => {
   await openStock(page, '/stock/query');
   for (const header of ['商品名称', '仓库', '货主', '库存包数（合计）', '重量（吨，合计）', '待发（合计）', '可发（合计）', '库龄', '操作']) {

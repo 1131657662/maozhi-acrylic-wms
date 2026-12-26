@@ -403,7 +403,9 @@ export interface P25SummaryStress {
   keyword: string;
   codes: string[];
   ownerCode: string;
+  ownerName: string;
   warehouseCodes: string[];
+  warehouseNames: string[];
 }
 
 /**
@@ -416,20 +418,24 @@ export async function seedP25SummaryStress(): Promise<P25SummaryStress> {
   const suffix = randomUUID().slice(0, 8);
   const keyword = `P25压力商品-${suffix}`;
   const secondOwner = `P25O2-${suffix}`;
+  // 短货主名（单行）与 T23 LEGO1 夹具一致：避免货主单元格换行把行高从 57 拉到 75，掩盖页脚紧凑化后的 7/5 行门槛。
+  const secondOwnerName = `压测货主${suffix.slice(0, 2)}`;
   const codes = Array.from({ length: 24 }, (_, index) => `P25ST${suffix}-${String(index).padStart(2, '0')}`);
   const warehouseCodes = Array.from({ length: 18 }, (_, index) => `P25SW-${suffix}-${String(index).padStart(2, '0')}`);
+  const warehouseNames = warehouseCodes.map((code) => `压测仓${suffix.slice(0, 4)}-${code.slice(-2)}`);
   try {
     await db.transaction(async (tx) => {
       await tx.run(
         `INSERT INTO master_owners(code,name,active,created_at,updated_at,source_del_flag)
          VALUES(?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),0)`,
-        [secondOwner, `P25压力货主-${suffix}`],
+        [secondOwner, secondOwnerName],
       );
-      for (const code of warehouseCodes) {
+      for (let index = 0; index < warehouseCodes.length; index += 1) {
+        const code = warehouseCodes[index]!;
         await tx.run(
           'INSERT INTO master_warehouses(code,name,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
           // 短名（单行）与 T19 夹具一致，避免仓库名换行改变行高、影响 1440 7 行门槛。
-          [code, `压测仓${suffix.slice(0, 4)}-${code.slice(-2)}`],
+          [code, warehouseNames[index]!],
         );
       }
       for (let index = 0; index < codes.length; index += 1) {
@@ -452,7 +458,7 @@ export async function seedP25SummaryStress(): Promise<P25SummaryStress> {
       );
       await insertStockRows(tx, cells);
     });
-    return { suffix, keyword, codes, ownerCode: secondOwner, warehouseCodes };
+    return { suffix, keyword, codes, ownerCode: secondOwner, ownerName: secondOwnerName, warehouseCodes, warehouseNames };
   } finally {
     await db.close();
   }
