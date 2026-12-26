@@ -226,7 +226,7 @@ async function resolveActualBucket(
   const bucket = input.bucket;
   if (!bucket) throw new AppError('BUCKET_NOT_ALLOWED', workListCopy.bucketRequiredForSelect, 422);
   if (line.measureMode !== 'piece_weight')
-    throw new AppError('BUCKET_NOT_ALLOWED', '按包/吨行不接受按件重桶选择', 422);
+    throw new AppError('BUCKET_NOT_ALLOWED', '按包数和吨数登记的行不能选择按件重登记的库存', 422);
   const batchId = bucket.batchId ?? null;
   const grade = normalizeLineGrade(bucket.grade);
   if (batchId === null && grade !== null)
@@ -234,7 +234,7 @@ async function resolveActualBucket(
   const planGrade = normalizeLineGrade(line.grade);
   // D3：计划明确指定的维度必须精确相等；未指定（null/空）的维度通配，不按 null-only 过滤。
   if ((line.batchId != null && batchId !== line.batchId) || (planGrade != null && grade !== planGrade))
-    throw new AppError('BUCKET_NOT_ALLOWED', '所选实际件重桶的批次/等级不符合该行计划限制', 422, {
+    throw new AppError('BUCKET_NOT_ALLOWED', '所选按件重登记的库存，其批次/等级不符合该行计划限制', 422, {
       lineNo: lineNoOf(line),
     });
   const row = await db.get(
@@ -250,14 +250,14 @@ async function resolveActualBucket(
   if (!row)
     throw new AppError(
       'BUCKET_NOT_ALLOWED',
-      '所选实际件重桶在当前订单仓库/货主/商品下已无可用库存，请刷新候选后重试',
+      '所选按件重登记的库存，在当前订单仓库/货主/商品下已无可用库存，请刷新候选后重试',
       422,
       { lineNo: lineNoOf(line) },
     );
   const actualBatchId = row.batchId == null ? null : String(row.batchId);
   const actualGrade = normalizeLineGrade(row.grade == null ? null : String(row.grade));
   if (actualBatchId !== batchId || actualGrade !== grade || Number(row.pieceWeightGrams) !== bucket.pieceWeightGrams)
-    throw new AppError('BUCKET_NOT_ALLOWED', '所选实际件重桶与当前库存不一致，请刷新候选后重试', 422);
+    throw new AppError('BUCKET_NOT_ALLOWED', '所选按件重登记的库存与当前库存不一致，请刷新候选后重试', 422);
   return {
     batchId: actualBatchId,
     batchNo: row.batchNo == null ? null : String(row.batchNo),

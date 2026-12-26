@@ -353,7 +353,7 @@ export const miniappStockSnapshotLabelMatchSchema = z.strictObject({
 });
 export const miniappStockSnapshotSchema = z.strictObject({
   asOf: z.iso.datetime(),
-  snapshotVersion: z.string().regex(/^sha256:[0-9a-f]{64}$/, '快照版本必须是 sha256 十六进制规范哈希'),
+  snapshotVersion: z.string().regex(/^sha256:[0-9a-f]{64}$/, '数据版本格式不正确'),
   complete: z.boolean(),
   limits: miniappStockSnapshotLimitsSchema,
   aggregate: miniappStockSnapshotAggregateLayerSchema,

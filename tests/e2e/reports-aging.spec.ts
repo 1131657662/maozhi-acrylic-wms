@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
-import { tonnes } from '@wms/contracts';
+import { agingBandLabels, tonnes } from '@wms/contracts';
 import { test } from './list-test';
 import { fullyVisibleRows, padReportRows } from './report-helpers';
 import { seedChartEvidence } from './report-chart-helpers';
@@ -429,8 +429,17 @@ test('P18-7 库存库龄：quick 与 band 互斥（切换清空对方，quickCou
   });
   await page.getByRole('button', { name: '更多筛选' }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByLabel('库龄分段').click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '超 90 天' }).click();
+  // 键盘选中 band：从当前值「全部库龄」按契约选项顺序下移到「超 90 天」再回车。
+  // 不点击浮层选项，避免 Playwright 为滚动页面触发 rc-select 浮层重定位导致点击丢失。
+  const bandSelect = drawer.getByRole('combobox', { name: '库龄分段' });
+  const activeBandOption = page.locator('.ant-select-dropdown:visible .ant-select-item-option-active');
+  await bandSelect.click();
+  await expect(bandSelect).toBeFocused();
+  await expect(activeBandOption).toHaveText(agingBandLabels.all);
+  for (let step = 0; step < Object.keys(agingBandLabels).indexOf('over90'); step += 1)
+    await bandSelect.press('ArrowDown');
+  await expect(activeBandOption).toHaveText(agingBandLabels.over90);
+  await bandSelect.press('Enter');
   const bandResponse = await bandAgain;
   expect(new URL(bandResponse.url()).searchParams.get('quick')).toBeNull();
   await expect(page).toHaveURL(/band=over90/);

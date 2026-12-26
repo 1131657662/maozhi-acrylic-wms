@@ -91,14 +91,14 @@ export const workListCopy = {
   factOrderMismatch: '扫码记录不属于当前出库单',
   sessionClosed: '本次作业已结束，请开新作业次',
   bucketRequiredForSelect: '按产品信息选择件重必须指定实际库存桶',
-  bucketForbiddenWithBarcode: '有包装条码的扫码或手输记录不能指定实际件重桶',
+  bucketForbiddenWithBarcode: '有包装条码的扫码或手输记录不能指定按件重登记的库存',
   bucketOnlyForSelect: '只有按产品信息选择件重时才能指定实际库存桶',
   bucketWeightMismatch: '单件净重必须与实际库存桶件重一致',
   bucketGradeRequiresBatch: '无批次的实际库存桶不能填写等级',
   clientKeyConflict: '该记录标识已用于不同的作业内容，请刷新核对后再提交',
   /** P13-WX R3（§9.3）：原作业趟身份已变化（换车/换趟/已确认/已取消）时拒绝写入。 */
   tripChanged: '原作业趟次已变化（可能已换车、换趟或已确认/取消），请刷新核对后重新确认',
-  tripGuardIncomplete: '作业上下文校验参数不完整（expectedTripId 与 expectedTripVehicleNo 必须同时提供），请刷新后重试',
+  tripGuardIncomplete: '作业上下文信息不完整，请刷新后重试',
 } as const;
 
 /** 服务端在读取清单时附带的单据行快照（行号、商品、批次/等级、计量模式）。 */
