@@ -429,6 +429,7 @@ test('P13-WX R3 更正页显示实际批号：同重同等级不同批可辨，�
       });
       expect(created.status()).toBe(200);
       const receiptId = (await created.json()).data.id as string;
+      r1Owned()?.receipt(receiptId);
       const confirmed = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
@@ -455,11 +456,12 @@ test('P13-WX R3 更正页显示实际批号：同重同等级不同批可辨，�
     });
     expect(created.status()).toBe(200);
     const order = detailSchema.parse((await created.json()).data);
+    r1Owned()?.order(order.id);
     await page.goto(`/outbound/${order.id}`);
     await enterShipment(page);
     // 两个同重同等级桶的本次件数输入按实际批号各填 1 件（可访问名称含实际批号，能区分同重桶）。
-    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 ${batchA.batchNo} ${grade}`, exact: true }).fill('1');
-    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 ${batchB.batchNo} ${grade}`, exact: true }).fill('1');
+    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 批号 ${batchA.batchNo} 等级 ${grade}`, exact: true }).fill('1');
+    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 批号 ${batchB.batchNo} 等级 ${grade}`, exact: true }).fill('1');
     await confirmShipment(page);
 
     // 打开更正抽屉：可见文本与可访问名称都必须显示实际批号（不是只显示「已分批」，更不是 UUID）。
@@ -474,8 +476,8 @@ test('P13-WX R3 更正页显示实际批号：同重同等级不同批可辨，�
     await expect(table).not.toContainText(batchB.id);
     await expect(table).not.toContainText('已分批');
     // 可访问名称同样按实际批号区分两个同重同等级桶。
-    const inputA = drawer.getByLabel(`305.5 千克 更正后件数 ${batchA.batchNo} ${grade}`, { exact: true });
-    const inputB = drawer.getByLabel(`305.5 千克 更正后件数 ${batchB.batchNo} ${grade}`, { exact: true });
+    const inputA = drawer.getByLabel(`305.5 千克 更正后件数（${batchA.batchNo} · ${grade}）`, { exact: true });
+    const inputB = drawer.getByLabel(`305.5 千克 更正后件数（${batchB.batchNo} · ${grade}）`, { exact: true });
     await expect(inputA).toBeVisible();
     await expect(inputB).toBeVisible();
     // 只更正批 A 这一桶为 0 件；批 B 保持 1 件。
@@ -492,8 +494,8 @@ test('P13-WX R3 更正页显示实际批号：同重同等级不同批可辨，�
     // 更正摘要可见文本：展开「更正与业务日期」后，两桶实际批号可辨，仅批 A 有效件数变 0、批 B 仍 1。
     await page.locator('summary', { hasText: '更正与业务日期' }).first().click();
     const summary = page.getByTestId('correction-bucket-summary');
-    await expect(summary).toContainText(`305.5 kg 0 件（${batchA.batchNo} · ${grade}）`);
-    await expect(summary).toContainText(`305.5 kg 1 件（${batchB.batchNo} · ${grade}）`);
+    await expect(summary).toContainText(`${batchA.batchNo} · ${grade} · 305.5 kg 0 件`);
+    await expect(summary).toContainText(`${batchB.batchNo} · ${grade} · 305.5 kg 1 件`);
     await expect(summary).not.toContainText(batchA.id);
     await expect(summary).not.toContainText(batchB.id);
 

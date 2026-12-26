@@ -349,6 +349,16 @@ test('065 仅放宽 outbound_lines：up 移除出库等级依附批次约束、�
     );
     // 只移除 outbound 约束；入库约束保持不变。
     assert.deepEqual(await checkNames(), ['inbound_line_grade_batch_chk']);
+    // 整合后 065 之后还有 066–068；migrateDown 每次只回退一个迁移。
+    // 空库下 066/067/068 的守卫均无证据，先退回 068→067→066，使下一步真正命中 065 守卫。
+    for (const id of [
+      '068_correction_net_zero',
+      '067_outbound_line_closure_revisions',
+      '066_stocktake_owner',
+    ]) {
+      await migrateDown(context.db);
+      assert.equal(await context.db.get('SELECT id FROM schema_migrations WHERE id=?', [id]), undefined);
+    }
     // 出库计划行：仅指定等级（batch_id 为空、grade 非空）真实落库成功。
     await context.db.run(
       `INSERT INTO outbound_lines

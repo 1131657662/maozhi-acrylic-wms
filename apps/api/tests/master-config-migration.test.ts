@@ -123,13 +123,12 @@ test('P11 058 up/down/再 up：字典表与导入枚举扩展、约束、down �
     );
 
     // down 守卫：字典行/新 kind 任务/skip 行任一存在都拒绝；先逐步清理验证每条原因。
-  await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
-  await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
-  await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
+    await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
+    await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
     await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
-  await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
-  await migrateDown(c.db); // 063 B9 print (empty)
-  await migrateDown(c.db); // 062 P24 目录（空结构回退）
+    await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
+    await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空结构回退）
     await migrateDown(c.db); // 061 P21 出库趟次柜号（空证据，结构回退）
     await migrateDown(c.db); // 060 P19 通用显示方案（空表、无重量来源）

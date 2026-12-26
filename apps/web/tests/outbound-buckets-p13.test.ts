@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { OutboundBucketOptionsLine } from '@wms/contracts';
 import {
-  bucketInputLabel,
-  selectedBucketAllocations,
+  bucketBatchLabel,
+  bucketGradeLabel,
+  bucketIdentityLabel,
+  selectedBucketGroups,
   selectedBucketTotals,
-} from '../src/features/outbound/bucket-picker';
+} from '../src/features/outbound/bucket-identity';
 
 const BATCH_A = '11111111-1111-4111-8111-111111111111';
 const BATCH_B = '22222222-2222-4222-8222-222222222222';
@@ -62,41 +64,43 @@ test('P13-WX D3 Web 桶选择：表单键用完整实际桶键，同重不同批
   assert.deepEqual(selectedBucketTotals(options, { '305000': 3 }), { pieces: 0, grams: 0 });
 });
 
-test('P13-WX D3 Web 桶提交：allocations 取每个候选桶自己的实际 batchId/grade/件重，不取行级计划值', () => {
+test('P13-WX D3 Web 桶提交：bucketGroups 取每个候选桶自己的实际 batchId/grade/件重，不取行级计划值', () => {
   const values = {
     [options.buckets[0]!.id]: 1,
     [options.buckets[1]!.id]: null,
     [options.buckets[2]!.id]: 2,
   };
-  assert.deepEqual(selectedBucketAllocations(options, values), [
-    { batchId: BATCH_A, grade: '优等品', pieceWeightGrams: 305000, pieces: 1 },
-    { batchId: BATCH_B, grade: '优等品', pieceWeightGrams: 305000, pieces: 2 },
+  assert.deepEqual(selectedBucketGroups(options, values), [
+    { batchId: BATCH_A, grade: '优等品', amounts: [[305000, 1]] },
+    { batchId: BATCH_B, grade: '优等品', amounts: [[305000, 2]] },
   ]);
   // 行级计划值为空时，提交的批次/等级也必须来自候选桶自身。
   assert.ok(
-    selectedBucketAllocations(options, values).every((bucket) => bucket.batchId !== null),
+    selectedBucketGroups(options, values).every((group) => group.batchId !== null),
     '提交的批次必须来自候选桶自身',
   );
-  assert.deepEqual(selectedBucketAllocations(options, {}), []);
+  assert.deepEqual(selectedBucketGroups(options, {}), []);
   assert.deepEqual(selectedBucketTotals(undefined, values), { pieces: 0, grams: 0 });
-  assert.deepEqual(selectedBucketAllocations(undefined, values), []);
+  assert.deepEqual(selectedBucketGroups(undefined, values), []);
 });
 
-test('P13-WX F-11a 桶输入可访问名称含自身批号/等级：同重不同批/级不重复，并保留原前缀', () => {
-  const labels = options.buckets.map((bucket) => bucketInputLabel(0, bucket));
+test('P13-WX F-11a 桶输入可访问名称的身份段含自身批号/等级：同重不同批/级不重复，并保留原前缀', () => {
+  // master 的 bucket-picker 以「本次件数 行序 件重 + bucketIdentityLabel(bucket)」组装可访问名称；
+  // 前缀由 E2E 覆盖，这里验证 bucketIdentityLabel 输出的身份段（批号/等级）。
+  const labels = options.buckets.map((bucket) => bucketIdentityLabel(bucket));
   assert.equal(new Set(labels).size, options.buckets.length, '同重不同批/级的可访问名称必须互不相同');
-  assert.ok(labels[0]!.startsWith('本次件数 1 305 '), '保留“本次件数 行序 件重”既有匹配前缀');
+  assert.ok(labels[0]!.startsWith('批号 '), '保留“批号 … 等级 …”身份前缀');
   assert.ok(labels[0]!.includes('A-实际批号') && labels[0]!.includes('优等品'));
   assert.ok(labels[1]!.includes('A-实际批号') && labels[1]!.includes('合格品'));
   assert.ok(labels[2]!.includes('B-实际批号') && labels[2]!.includes('优等品'));
   assert.notEqual(labels[0], labels[1]);
   assert.notEqual(labels[0], labels[2]);
   // 未分批/未分级显式标注，且与有批号/等级的标签不同。
-  const unbatched = bucketInputLabel(0, {
-    batchNo: null,
-    grade: null,
-    pieceWeightGrams: 305000,
-  });
+  const unbatched = bucketIdentityLabel({ batchId: null, batchNo: null, grade: null });
   assert.ok(unbatched.includes('未分批') && unbatched.includes('未分级'));
   assert.notEqual(unbatched, labels[0]);
+  // 有批次但缺批号快照：明确显示「批号缺失」，不显示内部 UUID，也不伪造批号。
+  assert.equal(bucketBatchLabel({ batchId: BATCH_A, batchNo: null }), '批号缺失');
+  assert.equal(bucketGradeLabel({ grade: null }), '未分级');
+  assert.ok(!bucketIdentityLabel({ batchId: BATCH_A, batchNo: null, grade: '优等品' }).includes(BATCH_A));
 });

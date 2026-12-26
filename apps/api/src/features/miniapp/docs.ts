@@ -14,7 +14,7 @@ import {
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
-import { p51Ready } from '../../db/schema-support.ts';
+import { p51Ready, p52Ready } from '../../db/schema-support.ts';
 import { decimalSumToGrams, decimalToGrams } from '../../db/weight.ts';
 import { effectiveBusinessDateSql } from '../date-corrections/projection.ts';
 import { assembleOrders } from '../outbound/assemble.ts';
@@ -502,8 +502,9 @@ export async function listMiniappDocsOutbound(
     const items: MiniappDocOutboundItem[] = [];
     if (ids.length) {
       const slots = ids.map(() => '?').join(',');
-      // 页头一次取全并保持页内顺序（headerSql 与 getOrder 完全一致）。
-      const headerRows = await tx.all(`${headerSql} WHERE source_del_flag=0 AND id IN (${slots})`, ids);
+      // 页头一次取全并保持页内顺序（headerSql 与 getOrder 完全一致；master R1-F10 起按 tripDatesReady 生成）。
+      const tripDatesReady = await p52Ready(tx);
+      const headerRows = await tx.all(`${headerSql(tripDatesReady)} WHERE source_del_flag=0 AND id IN (${slots})`, ids);
       const headersById = new Map(z.array(headerSchema).parse(headerRows).map((header) => [header.id, header]));
       const headers = ids.flatMap((id) => {
         const header = headersById.get(id);

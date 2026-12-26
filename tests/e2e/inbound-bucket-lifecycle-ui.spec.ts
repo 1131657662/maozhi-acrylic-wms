@@ -115,10 +115,10 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   const rows = table.locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(2);
   const row305 = rows.filter({ hasText: '305.5 kg' });
-  // P13 列序：批号、等级、具体件重、原单件数、当前有效件数、更正后件数（原单件数/当前有效件数在第 4/5 列）。
-  await expect(row305.locator('td').nth(3)).toHaveText('2');
-  await expect(row305.locator('td').nth(4)).toHaveText('2');
-  await expect(rows.filter({ hasText: '306 kg' }).locator('td').nth(3)).toHaveText('1');
+  // 整合后的列序：具体件重(0)、原单件数(1)、当前有效件数(2)、批号(3)、等级(4)、更正后件数(5)。
+  await expect(row305.locator('td').nth(1)).toHaveText('2');
+  await expect(row305.locator('td').nth(2)).toHaveText('2');
+  await expect(rows.filter({ hasText: '306 kg' }).locator('td').nth(1)).toHaveText('1');
   await drawer.getByLabel('305.5 千克 更正后件数').fill('1');
   await expect(drawer).toContainText('本次差额：-1 件 / -0.3055 吨');
   await expect(drawer).toContainText('更正后 2 件 / 0.6115 吨');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { ShipmentList } from '@wms/contracts';
 import {
@@ -10,18 +11,20 @@ import {
 } from '../src/features/work-list/format';
 import {
   bucketPiecesOf,
-  correctionBucketBatchText,
-  correctionBucketInputLabel,
-  correctionBucketKey,
   correctionTotals,
   type CorrectionBucket,
   type CorrectionLine,
 } from '../src/features/corrections/fields';
-import { shipmentBucketKey } from '../src/features/outbound/shipment-records';
+import {
+  correctionBucketBatchLabel,
+  correctionBucketGradeLabel,
+  correctionBucketKey,
+} from '../src/features/corrections/bucket-identity';
 
 const BATCH_A = '11111111-1111-4111-8111-111111111111';
 const BATCH_B = '22222222-2222-4222-8222-222222222222';
 const quantity = (packages: number) => ({ packages, weightGrams: packages * 305000 });
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function bucket(
   batchId: string | null,
@@ -106,9 +109,19 @@ test('F-03 更正可访问名称按实际桶批/级区分；发货记录桶 rowK
   const qualified = bucket(BATCH_A, '合格品', 1, 'A-实际批号');
   const otherBatch = bucket(BATCH_B, '优等品', 1, 'B-实际批号');
   const unbatched = bucket(null, null, 1);
-  const labels = [excellent, qualified, otherBatch, unbatched].map(correctionBucketInputLabel);
-  // 保留既有 E2E 的子串匹配前缀。
-  for (const label of labels) assert.ok(label.startsWith('305 千克 更正后件数'));
+  const labels = [excellent, qualified, otherBatch, unbatched].map(
+    (item) => `${correctionBucketBatchLabel(item)} · ${correctionBucketGradeLabel(item)}`,
+  );
+  // master 的更正输入可访问名称 =「件重 千克 更正后件数（批号标签 · 等级标签）」，
+  // 由 fields.tsx 用 correctionBucketBatchLabel/correctionBucketGradeLabel 组装（不显示 UUID）。
+  const fieldsSource = source('../src/features/corrections/fields.tsx');
+  assert.ok(fieldsSource.includes("afterPieces: '更正后件数'"));
+  assert.ok(
+    fieldsSource.includes(
+      '${gramsToKilograms(bucket.pieceWeightGrams)} 千克 ${text.afterPieces}（${correctionBucketBatchLabel(bucket)} · ${correctionBucketGradeLabel(bucket)}）',
+    ),
+    '更正输入可访问名称须保留「件重 千克 更正后件数（批号 · 等级）」模板',
+  );
   assert.ok(labels[0]!.includes('A-实际批号') && labels[0]!.includes('优等品'));
   assert.ok(labels[1]!.includes('合格品'));
   assert.ok(labels[2]!.includes('B-实际批号'));
@@ -117,19 +130,30 @@ test('F-03 更正可访问名称按实际桶批/级区分；发货记录桶 rowK
   assert.notEqual(labels[0], labels[2], '同重同等级不同实际批号的可访问名称不同（可辨）');
   assert.notEqual(labels[0], labels[3], '已分批与未分批的可访问名称不同');
   // P13-WX R3：界面/可访问名称显示实际批号，绝不回显内部 batchId UUID。
-  for (const label of [...labels, correctionBucketInputLabel(otherBatch)])
+  for (const label of labels)
     assert.ok(!label.includes(BATCH_A) && !label.includes(BATCH_B), `可访问名称不得包含内部 UUID：${label}`);
   // 缺批号旧数据：有 batchId 但无 batchNo → 明确显示不可辨状态，不伪造批号。
   const missing = bucket(BATCH_B, '优等品', 1, null);
-  assert.equal(correctionBucketBatchText(missing), '批号缺失');
-  assert.ok(correctionBucketInputLabel(missing).includes('批号缺失'));
-  assert.ok(!correctionBucketInputLabel(missing).includes(BATCH_B));
-  assert.equal(correctionBucketBatchText(unbatched), '未分批');
-  assert.equal(correctionBucketBatchText(excellent), 'A-实际批号');
-  assert.equal(correctionBucketBatchText(otherBatch), 'B-实际批号');
-  // 旧调用未提供 batchNo 字段时保持「已分批」兼容文案（不伪造批号）。
-  assert.equal(correctionBucketBatchText({ batchId: BATCH_A }), '已分批');
+  const missingLabel = `${correctionBucketBatchLabel(missing)} · ${correctionBucketGradeLabel(missing)}`;
+  assert.equal(correctionBucketBatchLabel(missing), '批号缺失');
+  assert.ok(missingLabel.includes('批号缺失'));
+  assert.ok(!missingLabel.includes(BATCH_B));
+  assert.equal(correctionBucketBatchLabel(unbatched), '未分批');
+  assert.equal(correctionBucketGradeLabel(unbatched), '未分级');
+  assert.equal(correctionBucketBatchLabel(excellent), 'A-实际批号');
+  assert.equal(correctionBucketBatchLabel(otherBatch), 'B-实际批号');
+  // 旧快照未提供 batchNo 字段时同样显示「批号缺失」：不伪造批号、不显示内部 UUID、不写「已分批」。
+  assert.equal(correctionBucketBatchLabel({ batchId: BATCH_A }), '批号缺失');
+  assert.ok(!correctionBucketBatchLabel({ batchId: BATCH_A }).includes(BATCH_A));
 
+  // 发货记录桶行键在 master 内联为「batchId:grade:件重」，同重不同批/级必须唯一。
+  const shipmentSource = source('../src/features/outbound/shipment-records.tsx');
+  assert.ok(
+    shipmentSource.includes(
+      "rowKey={(bucket) => `${bucket.batchId ?? ''}:${bucket.grade ?? ''}:${bucket.pieceWeightGrams}`}",
+    ),
+    '发货记录桶 rowKey 须使用完整实际桶键（batchId + grade + 件重）',
+  );
   type ShipmentBucket = ShipmentList['items'][number]['lines'][number]['buckets'][number];
   const shipmentBuckets = [
     { batchId: BATCH_A, batchNo: 'A-1', grade: '优等品', pieceWeightGrams: 305000 },
@@ -137,7 +161,9 @@ test('F-03 更正可访问名称按实际桶批/级区分；发货记录桶 rowK
     { batchId: BATCH_B, batchNo: 'B-1', grade: '优等品', pieceWeightGrams: 305000 },
     { batchId: null, batchNo: null, grade: null, pieceWeightGrams: 305000 },
   ] as ShipmentBucket[];
-  const shipmentKeys = shipmentBuckets.map(shipmentBucketKey);
+  const shipmentKeys = shipmentBuckets.map(
+    (item) => `${item.batchId ?? ''}:${item.grade ?? ''}:${item.pieceWeightGrams}`,
+  );
   assert.equal(new Set(shipmentKeys).size, 4, '发货记录同重不同批/级桶行键必须唯一');
 });
 

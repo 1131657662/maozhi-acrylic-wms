@@ -117,7 +117,7 @@ test('P13-WX 065 在完整迁移链中：校验和稳定、重复 up 幂等、�
     const statementsOnly = lineGradeUp.replace(/^--.*$/gm, '');
     assert.doesNotMatch(statementsOnly, /inbound_lines|stock_|outbound_work|outbound_shipment|product_batches/i);
     assert.doesNotMatch(statementsOnly, /\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b/i);
-    // 063/064 为四组预留编号缺口（当前分支基线无 063_print/064_billing），065 即最新：入库约束仍在、出库约束已移除。
+    // 整合后的完整链 063_print→068 均已应用（含 065）；065 只放宽出库约束，后续 066–068 不改动该约束：入库约束仍在、出库约束已移除。
     const checks = await c.db.all(
       `SELECT table_name AS tableName,constraint_name AS name FROM information_schema.table_constraints
        WHERE table_schema=DATABASE() AND constraint_type='CHECK'

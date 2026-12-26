@@ -30,13 +30,15 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     const checkUp = await c.db.get("SELECT CHECK_CLAUSE AS clause FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME='print_job_item_type_chk'");
     assert.match(String(checkUp?.clause ?? ''), /billing_statement/);
     assert.equal((await c.db.get("SELECT state FROM schema_migrations WHERE id='064_billing'"))?.state, 'applied');
-    assert.equal(await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id LIKE '065_%'").then((r) => Number(r?.n)), 0);
+    assert.equal(await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id LIKE '065_%'").then((r) => Number(r?.n)), 1);
+    assert.equal((await c.db.get("SELECT state FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.state, 'applied');
     assert.deepEqual(await fingerprint(c.db), before);
     const columnsAfterUp = await c.db.all("SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
     await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
     await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
-    await migrateDown(c.db);
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
+    await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     assert.equal(await billingReady(c.db), false);
     assert.equal(await c.db.get("SHOW TABLES LIKE 'billing_invoices'"), undefined);
     assert.equal(await c.db.get("SHOW COLUMNS FROM outbound_trips LIKE 'container_type'"), undefined);
@@ -49,7 +51,8 @@ test('064 唯一计费迁移：063→064 up/down/再 up 保持既有数据，已
     assert.deepEqual(columnsAgain, columnsAfterUp);
     await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
     await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
-    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）；064 仍为最新，继续验证计费守卫
+    await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）；064 仍为最新，继续验证计费守卫
     await c.db.run("INSERT INTO billing_number_sequences(kind,last_no) VALUES('test',1)");
     await assert.rejects(() => migrateDown(c.db), /拒绝回退：计费设置、基线、事件、费用单、快照或占用已有数据/);
     assert.equal(await billingReady(c.db), true);
