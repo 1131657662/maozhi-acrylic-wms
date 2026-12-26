@@ -6,6 +6,13 @@ import { scanSourceSchema, scanAttributionSchema, scanBarcodeSchema } from './sc
 import { customFieldsValueSchema } from './custom-fields.ts';
 import { accountRoleSchema } from './identity.ts';
 import { lineMeasureResponseShape } from './line-measure.ts';
+import { ownerCodesSchema } from './owner-filter.ts';
+import {
+  miniappMatchedFieldSchema,
+  miniappOwnerFieldsByObjectSchema,
+  miniappRawFieldValuesSchema,
+  miniappSearchNoticeSchema,
+} from './miniapp-custom-fields.ts';
 export * from './scan-workbench.ts';
 export * from './request-limits.ts';
 export * from './bucket-groups.ts';
@@ -60,6 +67,8 @@ export * from './line-measure.ts';
 export * from './work-list.ts';
 export * from './billing.ts';
 export * from './billing-models.ts';
+export * from './miniapp.ts';
+export * from './miniapp-custom-fields.ts';
 
 export const idSchema = z
   .string()
@@ -74,11 +83,37 @@ export const loginSchema = z.strictObject({
   password: z.string().min(1).max(128),
   channel: channelSchema,
 });
+/**
+ * P13-WX R5 §11.3：发货列表任务状态（服务端只读派生，不落库）。
+ * pending=待开始，working=记录中，confirmed=已确认，other=已短关/已作废/已撤销/历史只读等保留类。
+ */
+export const outboundTaskStateSchema = z.enum(['pending', 'working', 'confirmed', 'other']);
+/** P13-WX R5 §11.3：taskState 查询只允许四类；other 仅由业务状态/全部展示，不新增第五 tab。 */
+export const outboundTaskStateFilterSchema = z.enum(['all', 'pending', 'working', 'confirmed']);
+/** P13-WX R5 §11.3：完整服务端 facet 统计；all = pending + working + confirmed + other。 */
+export const outboundListCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  working: z.number().int().nonnegative(),
+  confirmed: z.number().int().nonnegative(),
+  other: z.number().int().nonnegative(),
+});
 export const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
   status: statusSchema.optional(),
   keyword: z.string().max(50).default(''),
+  /** P13-WX R5 §11.3：小程序单框综合搜索（单号/车号/收货方名称或编码/货主名称包含 OR，与 keyword/其他筛选 AND）。 */
+  search: z.string().trim().max(80).default(''),
+  /** P13-WX R5 §11.3：all 或省略不加任务状态限制；业务 status 筛选语义保持不变。 */
+  taskState: outboundTaskStateFilterSchema.default('all'),
+  /** P13-WX R5 §11.3：仅 withFacets=1 时响应加性返回 counts 与每条 taskState/sameVehicleCount。 */
+  withFacets: z.enum(['0', '1']).optional(),
+  /** P13-WX：与 Web 列表同口径的可选组合筛选（全部可选、AND 组合；旧 keyword/status 保持）。 */
+  vehicle: z.string().trim().max(50).default(''),
+  customer: z.string().trim().max(50).default(''),
+  owner: ownerCodesSchema,
+  warehouse: z.string().trim().max(50).default(''),
 });
 export const lineSchema = z.object({
   id: idSchema,
@@ -226,11 +261,38 @@ export const endPendingResultSchema = z.object({
   cancelledWeightGrams: z.number().int().nonnegative(),
   order: detailSchema,
 });
+/** P13-WX R5 §11.3：列表条目加性字段仅 withFacets=1 时出现；旧调用不出现这些键。 */
+export const outboundListItemSchema = orderSchema.extend({
+  taskState: outboundTaskStateSchema.optional(),
+  sameVehicleCount: z.number().int().positive().optional(),
+});
 export const listSchema = z.object({
-  items: z.array(orderSchema),
+  items: z.array(outboundListItemSchema),
   total: z.number().int(),
   page: z.number().int(),
   pageSize: z.number().int(),
+  /** 仅 withFacets=1 时出现；应用当前全部其他筛选、排除当前 taskState、不含分页统计。 */
+  counts: outboundListCountsSchema.optional(),
+});
+/** v1.5：小程序出库列表命中表头自定义字段（仅 outbound_header；raw fieldKey）。 */
+export const miniappOutboundMatchedFieldSchema = miniappMatchedFieldSchema
+  .extend({ objectType: z.literal('outbound_header') })
+  .strict();
+/** v1.5：miniapp 专属列表项；在 legacy 全部字段上新增三字段并 strict；legacy schema 不改。 */
+export const miniappOutboundListItemSchema = outboundListItemSchema
+  .extend({
+    customFields: miniappRawFieldValuesSchema,
+    customFieldsByObject: miniappOwnerFieldsByObjectSchema,
+    matchedHeaderFields: z.array(miniappOutboundMatchedFieldSchema),
+  })
+  .strict();
+export const miniappOutboundListSchema = z.strictObject({
+  items: z.array(miniappOutboundListItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  counts: outboundListCountsSchema.optional(),
+  searchNotice: miniappSearchNoticeSchema.optional(),
 });
 export const revisionSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
@@ -270,6 +332,9 @@ export type Order = z.infer<typeof orderSchema>;
 export type Detail = z.infer<typeof detailSchema>;
 export type FactInput = z.infer<typeof factInputSchema>;
 export type ListQuery = z.infer<typeof listQuerySchema>;
+export type OutboundTaskState = z.infer<typeof outboundTaskStateSchema>;
+export type OutboundTaskStateFilter = z.infer<typeof outboundTaskStateFilterSchema>;
+export type OutboundListCounts = z.infer<typeof outboundListCountsSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type Revision = z.infer<typeof revisionSchema>;
 

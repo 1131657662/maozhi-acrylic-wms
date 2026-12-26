@@ -1,4 +1,4 @@
-import { DatePicker, Input, InputNumber, Radio, Select, Typography } from 'antd';
+import { Button, DatePicker, Input, InputNumber, Radio, Select, Typography } from 'antd';
 import { ProForm } from '@ant-design/pro-components';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
@@ -7,7 +7,7 @@ import {
   type CustomFieldObjectType,
 } from '@wms/contracts';
 import { customFieldCopy } from './copy';
-import { sortCustomFieldDefinitions } from './format';
+import { customFieldPresentation } from './form-state';
 import { useCustomFieldDefinitions } from './queries';
 import './custom-fields.css';
 
@@ -116,6 +116,30 @@ function CustomFieldInput({ definition, name }: { definition: CustomFieldItem; n
   }
 }
 
+/**
+ * W1 F-03：定义读取失败的既有失败文案 + 重试读取；不伪造字段，不改变无定义/加载中的空态。
+ * `heading` 用于商品编辑抽屉/表单区块在失败时保留小节标题。
+ */
+export function CustomFieldLoadError({
+  heading = false,
+  onRetry,
+}: {
+  heading?: boolean;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="custom-field-load-error" role="alert" data-testid="custom-field-load-error">
+      {heading && <Typography.Title level={5}>{customFieldCopy.section}</Typography.Title>}
+      <Typography.Text type="danger">{customFieldCopy.failed}</Typography.Text>
+      {onRetry && (
+        <Button type="link" size="small" onClick={onRetry}>
+          {customFieldCopy.filterStatusRetry}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** 只渲染启用字段；一个都没有时整块不出现（停用字段的历史值不进新表单）。 */
 export function CustomFieldForm({
   objectType,
@@ -131,10 +155,16 @@ export function CustomFieldForm({
   definitions?: readonly CustomFieldItem[];
 }) {
   const query = useCustomFieldDefinitions(objectType, true);
-  if (!provided && query.isError) return <Typography.Text type="danger">{customFieldCopy.failed}</Typography.Text>;
-  const source = provided ?? query.data?.items ?? [];
-  const definitions = sortCustomFieldDefinitions(source).filter((definition) => definition.active);
-  if (!definitions.length) return null;
+  const presentation = customFieldPresentation(query, provided);
+  if (presentation.kind === 'empty') return null;
+  if (presentation.kind === 'error')
+    return (
+      <>
+        {heading && <Typography.Title level={5}>{customFieldCopy.section}</Typography.Title>}
+        <CustomFieldLoadError onRetry={() => void query.refetch()} />
+      </>
+    );
+  const { definitions } = presentation;
   return (
     <>
       {heading && <Typography.Title level={5}>{customFieldCopy.section}</Typography.Title>}
@@ -164,11 +194,22 @@ export function CustomFieldLineFields({
   namePrefix: FieldPath;
 }) {
   const query = useCustomFieldDefinitions(objectType, true);
-  const definitions = sortCustomFieldDefinitions(query.data?.items ?? []).filter((definition) => definition.active);
-  if (!definitions.length) return null;
+  const presentation = customFieldPresentation(query);
+  if (presentation.kind === 'empty') return null;
+  if (presentation.kind === 'error')
+    return (
+      <div role="cell" className="custom-field-line">
+        <CustomFieldLoadError onRetry={() => void query.refetch()} />
+      </div>
+    );
   return (
     <div role="cell" className="custom-field-line">
-      <CustomFieldForm objectType={objectType} namePrefix={namePrefix} compact definitions={definitions} />
+      <CustomFieldForm
+        objectType={objectType}
+        namePrefix={namePrefix}
+        compact
+        definitions={presentation.definitions}
+      />
     </div>
   );
 }
@@ -182,12 +223,16 @@ export function CustomFieldFormSection({
   namePrefix?: FieldPath;
 }) {
   const query = useCustomFieldDefinitions(objectType, true);
-  const definitions = sortCustomFieldDefinitions(query.data?.items ?? []).filter((definition) => definition.active);
-  if (!definitions.length) return null;
+  const presentation = customFieldPresentation(query);
+  if (presentation.kind === 'empty') return null;
   return (
     <section className="receipt-section custom-field-section">
       <h2>{customFieldCopy.section}</h2>
-      <CustomFieldForm objectType={objectType} namePrefix={namePrefix} definitions={definitions} />
+      {presentation.kind === 'error' ? (
+        <CustomFieldLoadError onRetry={() => void query.refetch()} />
+      ) : (
+        <CustomFieldForm objectType={objectType} namePrefix={namePrefix} definitions={presentation.definitions} />
+      )}
     </section>
   );
 }

@@ -12,7 +12,7 @@ import { catalogTable } from './catalogs.ts';
 import { masterListPredicate } from './search-query.ts';
 import { dbIso } from './options/service.ts';
 import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
-import { assertOwnerFiltersSearchable } from './owner-fields.ts';
+import { assertOwnerFiltersSearchable, productCustomFieldOwnerPredicate } from './owner-fields.ts';
 import { activeContactFieldSql } from './party-contacts.ts';
 
 /**
@@ -286,6 +286,12 @@ export async function exportMasterCatalog(
           `${catalogTable(catalog)}.${objectType === 'owner' ? 'code' : 'id'}`,
         )
       : [];
+    // W1-B：与列表同一 WHERE 收紧（未显式选货主时按每行 owner 有效 visible && searchable）；
+    // COUNT、行查询与导出行共用该 filter，不做当前页后置过滤。
+    if (catalog === 'products' && filters.length && !query.owner?.length) {
+      const ownerPredicate = await productCustomFieldOwnerPredicate(db, filters);
+      if (ownerPredicate) customPredicates.push(ownerPredicate);
+    }
     const filter = masterListPredicate(catalog, query, customPredicates);
     const total = Number(
       (await db.get(`SELECT COUNT(*) AS n FROM ${catalogTable(catalog)} WHERE ${filter.sql}`, filter.values))?.n ?? 0,

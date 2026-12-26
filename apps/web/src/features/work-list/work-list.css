@@ -30,3 +30,12 @@
 .work-list-panel .ant-table-cell > div {
   min-width: 0;
 }
+/* R3 设计审查：商品/型号、批次/等级、条码/单件净重等列内逐行省略，禁止文字越出单元格叠压相邻列。 */
+.work-list-panel .ant-table-cell .work-list-cell-line {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

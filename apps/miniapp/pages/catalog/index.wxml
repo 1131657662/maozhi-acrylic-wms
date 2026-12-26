@@ -1,0 +1,111 @@
+<view class="page catalog-page">
+  <view class="tabs catalog-tabs" role="group" aria-label="查询维度">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="value"
+      class="tab {{tab === item.value ? 'is-active' : ''}}"
+      data-tab="{{item.value}}"
+      bindtap="switchTab"
+    >{{item.label}}</view>
+  </view>
+
+  <view class="card catalog-intro">
+    <view class="catalog-intro-title">包装条码查询</view>
+    <view class="description">选择包装上标明的货主，输入完整条码，查询该货主的条码资料。</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">选择货主</view>
+    <view class="catalog-search-row">
+      <view class="grow">
+        <van-field
+          value="{{ownerKeyword}}"
+          maxlength="80"
+          placeholder="输入货主名称关键词"
+          clearable
+          border="{{false}}"
+          bind:change="ownerKeywordChanged"
+        />
+      </view>
+      <view class="catalog-search-btn" bindtap="searchOwners">查询</view>
+    </view>
+    <view wx:if="{{ownersLoading}}" class="loading-row"><van-loading size="20px" /><text>正在加载货主</text></view>
+    <view wx:elif="{{ownersError}}" class="inline-error">
+      <text class="inline-error-text">{{ownersError}}</text>
+      <text class="inline-error-action" bindtap="retryOwners">重试</text>
+    </view>
+    <block wx:else>
+      <picker wx:if="{{owners.length}}" mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
+        <view class="picker-row">
+          <text class="picker-label">货主</text>
+          <text class="picker-value ellipsis grow">{{ownerDisplayName}}</text>
+          <view class="chevron-down"></view>
+        </view>
+      </picker>
+      <view wx:if="{{!owners.length}}" class="state-inline">
+        <text class="state-inline-text">没有符合条件的货主</text>
+        <text wx:if="{{ownerKeyword}}" class="btn-link" bindtap="resetOwnerSearch">清空关键词</text>
+      </view>
+      <view wx:if="{{ownersTotal > 0}}" class="catalog-count">货主共 {{ownersTotal}} 个，已显示 {{owners.length}} 个</view>
+      <view wx:if="{{ownersHasMore}}" class="btn-row">
+        <van-button
+          size="small"
+          plain
+          type="primary"
+          loading="{{ownersLoadingMore}}"
+          disabled="{{ownersLoadingMore}}"
+          bind:click="loadMoreOwners"
+        >加载更多货主</van-button>
+      </view>
+    </block>
+  </view>
+
+  <view class="card">
+    <view class="card-title">完整条码</view>
+    <van-field
+      value="{{barcode}}"
+      maxlength="{{barcodeMaxLength}}"
+      placeholder="输入或粘贴包装上的完整条码"
+      clearable
+      border="{{false}}"
+      bind:change="barcodeChanged"
+    />
+    <view class="description mt-8">保留条码全部字符（最多 {{barcodeMaxLength}} 个），不截断、不改大小写。</view>
+    <view wx:if="{{error}}" class="inline-error">
+      <text class="inline-error-text">{{error}}</text>
+      <text class="inline-error-action" bindtap="retry">重试</text>
+    </view>
+    <view class="btn-row">
+      <van-button
+        type="primary"
+        block
+        loading="{{loading}}"
+        disabled="{{loading || ownersLoading || !owners.length}}"
+        bind:click="lookup"
+      >查询条码资料</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-box">
+    <view class="loading-row"><van-loading size="24px" /><text>正在查询条码资料</text></view>
+  </view>
+  <view wx:elif="{{result}}" class="card catalog-result">
+    <view class="row-between">
+      <text class="card-title">查询结果</text>
+      <text class="chip chip-{{result.tone}}">{{result.statusText}}</text>
+    </view>
+    <view class="kv-row"><text class="kv-label">条码</text><text class="kv-value">{{result.barcode}}</text></view>
+    <view class="kv-row"><text class="kv-label">货主</text><text class="kv-value">{{result.ownerName}}</text></view>
+    <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">商品</text><text class="kv-value">{{result.productLabel}}</text></view>
+    <view wx:if="{{result.mapped && result.goodsCodeText}}" class="kv-row"><text class="kv-label">商品编码</text><text class="kv-value">{{result.goodsCodeText}}</text></view>
+    <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">参考件重</text><text class="kv-value">{{result.weightText}}</text></view>
+    <view wx:if="{{result.mapped}}" class="kv-row"><text class="kv-label">原始规格</text><text class="kv-value">{{result.sourceSpecText}}</text></view>
+    <view wx:if="{{result.mapped && result.externalCodeText !== '—'}}" class="kv-row"><text class="kv-label">商品外部编码</text><text class="kv-value">{{result.externalCodeText}}</text></view>
+    <view wx:for="{{result.productFieldRows}}" wx:if="{{result.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">商品 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+    <view wx:for="{{result.ownerFieldRows}}" wx:if="{{result.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">货主 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+    <view class="divider"></view>
+    <view class="description">{{result.remark}}</view>
+  </view>
+
+  <view class="catalog-readonly-note">条码资料仅作参考，不代表实际库存；资料维护在电脑端完成。</view>
+</view>

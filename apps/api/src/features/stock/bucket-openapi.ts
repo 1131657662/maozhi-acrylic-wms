@@ -10,7 +10,7 @@ export const stockBucketOperations: Operation[] = [
   {
     method: 'get',
     path: '/stock/buckets',
-    channel: 'web',
+    channel: 'web-miniapp',
     query: stockBucketQuerySchema,
     response: stockBucketListSchema,
     summary:

@@ -1,6 +1,6 @@
 import { Button, Flex, Table, Typography } from 'antd';
 import { tonnes, type WorkListLine } from '@wms/contracts';
-import { batchGradeText, modelText, productLine } from './format';
+import { modelText, planBatchGradeText, productLine } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 
 /** 按商品行加入：每条单据行一个入口，行上的型号、批次与等级随作业项一并登记。 */
@@ -38,33 +38,65 @@ export function WorkListLines({
         {
           title: copy.columnProduct,
           width: ui.productWidth,
+          ellipsis: true,
           render: (_, line) => {
             const remainingLabel = remainingText(line);
+            const productText = productLine(line);
+            const modelLine = modelText(line.productModel);
+            const extraLine = [
+              line.contractNo?.trim() ? copy.contractNo(line.contractNo.trim()) : '',
+              line.memo?.trim() ? copy.memo(line.memo.trim()) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <Flex vertical>
-                <span>{productLine(line)}</span>
-                <Typography.Text type="secondary">{modelText(line.productModel)}</Typography.Text>
-                {(line.contractNo?.trim() || line.memo?.trim()) && (
-                  <Typography.Text type="secondary">
-                    {[
-                      line.contractNo?.trim() ? copy.contractNo(line.contractNo.trim()) : '',
-                      line.memo?.trim() ? copy.memo(line.memo.trim()) : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                <span className="work-list-cell-line" aria-label={productText}>
+                  {productText}
+                </span>
+                <Typography.Text type="secondary" className="work-list-cell-line" aria-label={modelLine}>
+                  {modelLine}
+                </Typography.Text>
+                {extraLine && (
+                  <Typography.Text type="secondary" className="work-list-cell-line" aria-label={extraLine}>
+                    {extraLine}
                   </Typography.Text>
                 )}
-                {remainingLabel && <Typography.Text type="secondary">{remainingLabel}</Typography.Text>}
+                {remainingLabel && (
+                  <Typography.Text type="secondary" className="work-list-cell-line" aria-label={remainingLabel}>
+                    {remainingLabel}
+                  </Typography.Text>
+                )}
               </Flex>
             );
           },
         },
-        { title: copy.columnBatch, width: ui.batchWidth, render: (_, line) => batchGradeText(line) },
+        {
+          title: copy.columnBatch,
+          width: ui.batchWidth,
+          ellipsis: true,
+          render: (_, line) => {
+            const batchText = planBatchGradeText(line);
+            return (
+              <span className="work-list-cell-line" aria-label={batchText}>
+                {batchText}
+              </span>
+            );
+          },
+        },
         {
           title: copy.planned,
           width: ui.planWidth,
           align: 'right',
-          render: (_, line) => copy.plannedText(line.plannedPackages, tonnes(line.plannedWeightGrams)),
+          ellipsis: true,
+          render: (_, line) => {
+            const plannedText = copy.plannedText(line.plannedPackages, tonnes(line.plannedWeightGrams));
+            return (
+              <span className="work-list-cell-line" aria-label={plannedText}>
+                {plannedText}
+              </span>
+            );
+          },
         },
         {
           title: copy.columnActions,

@@ -543,6 +543,10 @@ test('P61 查询空态：普通/商品两类文案与清空/查看全部动作',
 });
 
 test('P17 查询：组合搜索/清单找货/视图切换/跨搜索已选/客户图', async ({ page }) => {
+  // FL-27：本用例串行覆盖视图切换、缺口核对、综合搜索、清单找货、跨搜索已选、客户图、显示项与搜索字段等多段流程，
+  // 正常情况下已耗时 22–24s、高负载下可超过默认 30s。这里的 60s 仅是该长用例的累计执行预算（与文件内其它长用例一致），
+  // 不放宽任何产品/性能阈值或断言，也不改变用例流程与覆盖。
+  test.setTimeout(60_000);
   await page.goto('/stock/query?pageSize=20');
   await expect(page.getByTestId('stock-list')).toBeVisible();
   const viewGroup = page.getByRole('radiogroup', { name: '结果视图' });

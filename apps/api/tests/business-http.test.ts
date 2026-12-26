@@ -15,16 +15,30 @@ async function loginWeb(app: Parameters<typeof request.agent>[0]) {
   return web;
 }
 
-test('PDA 和小程序会话不能读取或修改仅限 Web 的业务资源', async () => {
+test('PDA/小程序会话写权限保持 Web-only；miniapp 仅按 P13 基线放行入库只读（PDA 仍 403）', async () => {
   const { api, dispose } = await fixture();
   try {
-    for (const channel of ['pda', 'miniapp']) {
+    for (const channel of ['pda', 'miniapp'] as const) {
       const login = await api
         .post('/api/v1/auth/login')
         .send({ username: 'owner', password: 'test-only-password', channel })
         .expect(200);
       const token = login.body.data.token as string;
-      await api.get('/api/v1/inbound').auth(token, { type: 'bearer' }).expect(403);
+
+      // P13 基线 41dd4fe8 将 GET /inbound（及 GET /inbound/:id）改为 requireWebOrMiniapp：
+      // 仅 miniapp 获准只读，PDA 仍 403；入库创建/确认与其它写入口仍全部 web-only。
+      if (channel === 'miniapp') {
+        const inboundRead = await api
+          .get('/api/v1/inbound')
+          .auth(token, { type: 'bearer' })
+          .expect(200);
+        assert.equal(inboundRead.body.code, 'OK');
+        assert.ok(Array.isArray(inboundRead.body.data.items));
+      } else {
+        await api.get('/api/v1/inbound').auth(token, { type: 'bearer' }).expect(403);
+      }
+
+      // 主数据与以下业务写入/确认/调整入口均不因 miniapp 入库只读放行而放宽。
       await api.get('/api/v1/master-data/products').auth(token, { type: 'bearer' }).expect(403);
       await api.post('/api/v1/inbound').auth(token, { type: 'bearer' }).send({}).expect(403);
       await api.post('/api/v1/inbound/anything/confirm').auth(token, { type: 'bearer' }).send({}).expect(403);

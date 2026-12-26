@@ -11,6 +11,10 @@ export const masterInvalidationKeys = {
   contacts: ['contacts'] as const,
   batches: ['productBatches'] as const,
   ownerCapability: ['ownerCapability'] as const,
+  customFieldDefs: ['customFieldDefs'] as const,
+  customFieldDefinitions: ['customFieldValues', 'definitions'] as const,
+  customFieldIndexStatus: ['customFieldValues', 'indexStatus'] as const,
+  stockDisplayPlan: ['stock-display-plan'] as const,
   summary: ['master-summary'] as const,
   search: ['master-global-search'] as const,
   options: ['master-options'] as const,
@@ -22,7 +26,8 @@ export type MasterMutationKind =
   | 'contact'
   | 'batch'
   | 'import'
-  | 'capability';
+  | 'capability'
+  | 'customField';
 
 /**
  * 每类写操作必须失效的 key 前缀（P23-09 / P23-ACCEPTANCE MC-09）：
@@ -32,6 +37,9 @@ export type MasterMutationKind =
  * - 批次增改 → 批次列表 + 汇总 + 跨资料搜索
  * - 导入确认 → 资料列表 + 汇总 + 批次 + 车辆 + 跨资料搜索 + 字典选项（usage 计数会变化）
  * - 作业设置保存 → 作业设置有效配置（product 表单 / 选择器重新取数）
+ * - 字段定义增改/启停（W1-A）→ 管理列表 + 跨对象 definitions + index-status + owner effective + 商品/搜索相关查询
+ *   + 库存显示方案（字段目录/标签缓存 `['stock-display-plan', ownerCode]`，F-04）
+ * - 回填重试 → index-status（见 features/custom-fields/queries.ts）
  */
 export function masterMutationInvalidation(kind: MasterMutationKind): readonly (readonly string[])[] {
   const k = masterInvalidationKeys;
@@ -48,5 +56,16 @@ export function masterMutationInvalidation(kind: MasterMutationKind): readonly (
       return [k.masterData, k.summary, k.batches, k.vehicles, k.search, k.options];
     case 'capability':
       return [k.ownerCapability];
+    case 'customField':
+      return [
+        k.customFieldDefs,
+        k.customFieldDefinitions,
+        k.customFieldIndexStatus,
+        k.ownerCapability,
+        k.stockDisplayPlan,
+        k.masterData,
+        k.options,
+        k.search,
+      ];
   }
 }

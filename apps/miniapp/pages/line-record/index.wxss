@@ -1,0 +1,215 @@
+/* 本行记录：只引用 app.wxss 主题 token；390/320 同层级，首屏露出首条主要信息与操作入口。 */
+.rec-head {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.rec-summary {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.rec-section-title {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.record-card {
+  padding: var(--space-4) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.record-headline {
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.rec-group-detail {
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.rec-date {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rec-operator {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-actions {
+  margin-top: var(--space-3);
+}
+
+.record-pending {
+  border-left: var(--border-accent) solid var(--color-warning);
+}
+
+.record-history {
+  background: var(--color-info-soft);
+}
+
+.member-toggle {
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+}
+
+.member-mixed {
+  font-weight: var(--weight-regular);
+  flex-shrink: 0;
+}
+
+.member-row {
+  padding: var(--space-3) 0 var(--space-3) var(--space-5);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.member-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-5);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+  flex-shrink: 0;
+}
+
+.replace-context {
+  box-sizing: border-box;
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  border-left: var(--border-accent) solid var(--color-primary);
+}
+
+.replace-dialog {
+  width: 600rpx;
+  max-width: 86vw;
+}
+
+.replace-field {
+  box-sizing: border-box;
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+/* 320×568（windowHeight 约 500）：只收紧短屏垂直间距，保留全部信息与 44px 触控；390 不回归。 */
+@media (max-height: 620px) {
+  .rec-head {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .rec-summary {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-2);
+  }
+
+  .rec-section-title {
+    margin: 0 0 var(--space-1);
+  }
+
+  .record-card {
+    padding: var(--space-2) var(--space-card-inner);
+    margin-bottom: var(--space-3);
+  }
+
+  .record-card .mt-4 {
+    margin-top: var(--space-1);
+  }
+
+  .card-actions {
+    margin-top: var(--space-2);
+  }
+
+  .member-toggle {
+    margin-top: 0;
+  }
+}
+
+/* P13-WX Phase 1A：当前行商品编码（只读增量） */
+.goods-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  margin-top: var(--space-2);
+}
+
+.goods-code-label {
+  flex: 0 0 auto;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+.goods-code-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* P13-WX Phase 1B：自定义字段（只读增量） */
+.cf-block {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.cf-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+.cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+
+.cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

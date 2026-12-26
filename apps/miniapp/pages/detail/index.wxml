@@ -1,7 +1,221 @@
-<view class="page safe-bottom"><view wx:if="{{loading}}" class="loading"><van-loading size="40rpx"/>加载中...</view>
-<view wx:if="{{error}}" class="card"><view class="error">{{error}}</view><van-button bind:click="load" size="small">重试</van-button></view>
-<block wx:if="{{order}}"><view class="card"><view class="title ellipsis">{{order.orderNo}}</view><van-tag color="{{order.statusColor}}" text-color="#fff">{{order.statusLabel}}</van-tag>
-<view class="summary">计划 {{order.plannedPackages}} 包 / {{order.plannedTonnes}} 吨</view><view class="number">实扫 {{order.actualPackages}} 包 / {{order.actualTonnes}} 吨</view></view>
-<van-cell-group><van-cell title="客户" value="{{order.customerName}}"/><van-cell title="车辆" value="{{order.vehicleNo}}"/><van-cell title="仓库" value="{{order.warehouseCode}}"/><van-cell title="计划版本" value="{{order.planVersion}}"/></van-cell-group>
-<view class="title">商品明细</view><view wx:for="{{order.lines}}" wx:key="id" class="card"><view class="ellipsis">{{item.productLabel}}</view><view class="description">计划 {{item.plannedPackages}} 包 / 实扫 {{item.actualPackages}} 包</view></view>
-<view class="notice">每包重量可不同。总吨数来自实际重量累计。本端不进行扫码作业或库存修改。</view></block><van-empty wx:if="{{!order &amp;&amp; !loading &amp;&amp; !error}}" description="没有可显示的出库详情"/></view>
+<view class="page page-with-footer detail-page">
+  <view wx:if="{{order}}" class="detail-sticky {{showStickyHead ? 'is-visible' : ''}}">
+    <text class="detail-sticky-name ellipsis">{{order.customerName}}</text>
+    <text class="detail-sticky-sep">·</text>
+    <text class="detail-sticky-vehicle">{{order.vehicleNo}}</text>
+  </view>
+
+  <view wx:if="{{loading && !order}}" class="state-box">
+    <view class="loading-row"><van-loading size="24px" /><text>正在加载发货详情</text></view>
+  </view>
+
+  <view wx:elif="{{error && !order}}" class="card state-card detail-state-card">
+    <view class="error-box">{{error}}</view>
+    <view wx:if="{{id}}" class="btn-outline state-action" bindtap="retry">重试</view>
+  </view>
+
+  <van-empty wx:elif="{{!order}}" description="没有可显示的发货单详情" />
+
+  <block wx:if="{{order}}">
+    <view wx:if="{{refreshing}}" class="detail-refreshing">正在刷新…</view>
+    <view wx:if="{{error}}" class="detail-error">
+      <text class="detail-error-text">{{error}}</text>
+      <text class="detail-error-action" bindtap="retry">重试</text>
+    </view>
+
+    <view class="detail-header">
+      <view class="detail-top">
+        <view class="detail-receiver-main">
+          <text class="detail-kicker">收货方</text>
+          <text class="detail-receiver ellipsis">{{order.customerName}}</text>
+        </view>
+        <text class="status-pill status-pill-{{order.statusPillTone}}">{{order.statusLabel}}</text>
+      </view>
+
+      <view class="detail-plate-row">
+        <view class="plate-badge detail-plate">{{order.vehicleNo}}</view>
+        <view class="detail-plate-rule"></view>
+        <text class="detail-owner-label">货主</text>
+        <text class="detail-owner ellipsis">{{order.ownerName}}</text>
+      </view>
+
+      <view class="detail-doc-row">
+        <text class="detail-doc-label">发货仓库</text>
+        <text class="detail-doc-text ellipsis">{{order.warehouseName}} · {{order.orderNo}}</text>
+      </view>
+
+      <view wx:if="{{headerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{headerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{headerOwnerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{headerOwnerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+
+      <view class="detail-more-toggle" bindtap="toggleOrderMetrics">
+        <text>{{orderMetricsOpen ? '收起数量明细' : '数量明细'}}</text>
+        <view class="chevron {{orderMetricsOpen ? 'is-up' : ''}}"></view>
+      </view>
+
+      <view wx:if="{{orderMetricsOpen}}" class="detail-order-metrics">
+        <view class="metric-grid detail-metric-grid">
+          <view class="metric">
+            <view class="metric-label">计划量</view>
+            <view class="metric-value">{{order.metrics.plan.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">已登记作业量</view>
+            <view class="metric-value">{{order.metrics.registered.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">尚未确认量</view>
+            <view class="metric-value">{{order.metrics.unconfirmed.displayText}}</view>
+          </view>
+          <view class="metric">
+            <view class="metric-label">{{order.metrics.actual.label}}</view>
+            <view class="metric-value">{{order.metrics.actual.displayText}}</view>
+          </view>
+        </view>
+        <view class="detail-estimate">估算数量：{{order.metrics.estimateText}}</view>
+      </view>
+    </view>
+
+    <view class="detail-section-head">
+      <text class="detail-section-title">本单产品</text>
+      <view class="detail-section-tools">
+        <text class="detail-line-count">{{lineCountText}}</text>
+        <view
+          wx:if="{{showLineTools}}"
+          class="line-tools-trigger {{lineToolsOpen ? 'is-open' : ''}}"
+          bindtap="toggleLineTools"
+        >
+          <text>{{lineToolTriggerText}}</text>
+          <text wx:if="{{lineToolActiveCount > 0}}" class="line-tools-count">{{lineToolActiveCount}}</text>
+          <view class="chevron {{lineToolsOpen ? 'is-up' : ''}}"></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showLineTools && lineToolsOpen}}" class="line-tools-panel">
+      <view class="search-box line-search-box">
+        <van-search
+          value="{{lineQuery}}"
+          placeholder="{{lineSearchPlaceholder}}"
+          maxlength="{{80}}"
+          clearable
+          bind:change="lineQueryChanged"
+          bind:search="applyLineSearch"
+          bind:clear="clearLineQuery"
+        />
+      </view>
+
+      <view class="line-tool-row">
+        <text class="line-tool-label">筛选</text>
+        <view class="line-tool-chips">
+          <view
+            wx:for="{{lineFilterOptions}}"
+            wx:key="value"
+            class="line-tool-chip {{lineFilter === item.value ? 'is-active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="changeLineFilter"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view class="line-tool-row">
+        <text class="line-tool-label">排序</text>
+        <view class="line-tool-chips">
+          <view
+            wx:for="{{lineSortOptions}}"
+            wx:key="value"
+            class="line-tool-chip {{lineSort === item.value ? 'is-active' : ''}}"
+            data-value="{{item.value}}"
+            bindtap="changeLineSort"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{lineQuery || lineFilter !== 'all' || lineSort !== 'original'}}" class="line-tool-reset" bindtap="resetLineTools">清除条件</view>
+    </view>
+
+    <view wx:if="{{displayLines.length === 0}}" class="line-empty">
+      <text class="line-empty-text">没有符合条件的原行</text>
+      <view class="btn-link" bindtap="resetLineTools">清除条件</view>
+    </view>
+
+    <view wx:else class="detail-lines">
+      <view
+        wx:for="{{displayLines}}"
+        wx:key="id"
+        class="detail-line {{item.expanded ? 'is-expanded' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="selectLine"
+      >
+        <view class="line-head">
+          <text class="line-meta ellipsis">{{item.metaText}}</text>
+          <text class="line-state line-state-{{item.stateTone}}">{{item.stateLabel}}</text>
+        </view>
+
+        <view class="line-main">
+          <view class="line-info">
+            <text class="line-name">{{item.productNameText}}</text>
+            <text wx:if="{{item.productModelText}}" class="line-model">{{item.productModelText}}</text>
+            <view wx:if="{{item.goodsCodeText}}" class="goods-code">
+              <text class="goods-code-label">商品编码</text>
+              <text class="goods-code-value">{{item.goodsCodeText}}</text>
+            </view>
+            <view class="line-quantities">
+              <text class="line-plan">计划 {{item.metrics.plan.displayText}}</text>
+              <text class="line-registered">本行已记 {{item.metrics.registered.displayText}}</text>
+            </view>
+          </view>
+          <view class="line-arrow {{item.expanded ? 'is-up' : ''}}"></view>
+        </view>
+
+        <view wx:if="{{item.expanded}}" class="line-actions" catchtap="noop">
+          <view class="line-action line-action-primary" data-id="{{item.id}}" catchtap="goScan">扫码记录</view>
+          <view class="line-action" data-id="{{item.id}}" catchtap="goManual">手输条码</view>
+          <view wx:if="{{item.isPieceWeight}}" class="line-action" data-id="{{item.id}}" catchtap="goBucket">选件重</view>
+          <view class="line-action" data-id="{{item.id}}" catchtap="goLineRecord">本行记录</view>
+        </view>
+
+        <view wx:if="{{item.expanded && item.fieldRows.length}}" class="cf-block">
+          <text class="cf-title">自定义字段</text>
+          <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded && item.productFieldRows.length}}" class="cf-block">
+          <text class="cf-title">商品字段</text>
+          <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.expanded && item.batchFieldRows.length}}" class="cf-block">
+          <text class="cf-title">批次字段</text>
+          <view wx:for="{{item.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+            <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{item.expanded && item.pendingCount > 0}}" class="line-pending-tip">本行有 {{item.pendingCount}} 条待核对记录，可在本行记录查看。</view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{order}}" class="footer-bar detail-foot">
+    <view class="footer-bar-row">
+      <view class="detail-foot-summary">
+        <text class="detail-foot-label">本趟已记</text>
+        <text class="detail-foot-value">{{order.tripSummary.displayText}}</text>
+      </view>
+      <view wx:if="{{order.canViewTrip}}" class="btn-outline detail-foot-action" bindtap="goReview">查看本趟记录</view>
+      <text wx:else class="detail-foot-note">当前无活动趟</text>
+    </view>
+  </view>
+</view>

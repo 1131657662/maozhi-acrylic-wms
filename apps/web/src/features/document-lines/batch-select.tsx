@@ -13,13 +13,15 @@ interface Props {
   value?: string | null;
   onChange?: (value: string | null) => void;
   disabled?: boolean;
+  /** 出库计划行可传「批次不限（选填）」；入库保持默认「未分批（选填）」。 */
+  placeholder?: string | undefined;
 }
 
 /**
  * 单据行的批次选择（P3-3a）：候选按「货主 + 商品」过滤，只提供启用批次；
  * 当前已选批次即使停用也保留回显（历史单据/模板复制仍能看清批号），不展示批次 UUID。
  */
-export function LineBatchSelect({ ownerCode, productCode, value, onChange, disabled }: Props) {
+export function LineBatchSelect({ ownerCode, productCode, value, onChange, disabled, placeholder }: Props) {
   const product = useMasterItem('products', productCode);
   const productId = product.data?.id;
   const enabled = Boolean(ownerCode && productId);
@@ -82,7 +84,7 @@ export function LineBatchSelect({ ownerCode, productCode, value, onChange, disab
         options={options}
         disabled={disabled || !enabled}
         loading={query.isLoading}
-        placeholder={enabled ? copy.batchPlaceholder : copy.batchNeedsParties}
+        placeholder={placeholder ?? (enabled ? copy.batchPlaceholder : copy.batchNeedsParties)}
         aria-label={copy.batch}
         popupRender={(menu) => (
           <div className="line-batch-popup">

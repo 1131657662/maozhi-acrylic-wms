@@ -49,12 +49,14 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'monthly_statement_documents'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='065_outbound_line_grade_only' AND state='applied'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='066_stocktake_owner' AND state='applied'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='067_outbound_line_closure_revisions' AND state='applied'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='068_correction_net_zero' AND state='applied'"));
     await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（fixture('053') 无零差额更正行，结构回退）
     await migrateDown(c.db); // 067 R1-F05 结束行修订（无关闭行/修订证据，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（fixture('053') 无新冻结 owner 证据，结构回退）
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty)
     await migrateDown(c.db); // 062 P24 目录（空表、旧库无 P24 字段）
@@ -74,6 +76,10 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     await migrateUp(c.db);
     assert.ok(await c.db.get("SHOW TABLES LIKE 'outbound_trip_date_corrections'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='064_billing' AND state='applied'"));
+    assert.equal(
+      (await c.db.get("SELECT state FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.state,
+      'applied',
+    );
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='066_stocktake_owner' AND state='applied'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='067_outbound_line_closure_revisions' AND state='applied'"));
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='068_correction_net_zero' AND state='applied'"));
@@ -81,6 +87,47 @@ test('P5-2 054 down/再 up 只影响 054：前置迁移、既有库存/流水/�
     assert.deepEqual(await fingerprint(), before);
     assert.ok(await c.db.get("SELECT id FROM schema_migrations WHERE id='053_p51_trips_plan_changes'"));
     console.log('P52_CHAIN down_up=ok previous_migrations=kept stock_journal_docs_unchanged=ok');
+  } finally {
+    await c.dispose();
+  }
+});
+
+const lineGradeUp = readFileSync(
+  new URL('../migrations/065_outbound_line_grade_only.up.sql', import.meta.url),
+  'utf8',
+);
+
+test('P13-WX 065 在完整迁移链中：校验和稳定、重复 up 幂等、只放宽 outbound_lines 约束', async () => {
+  const c = await createTestDatabase();
+  try {
+    const row = await c.db.get(
+      "SELECT checksum,state FROM schema_migrations WHERE id='065_outbound_line_grade_only'",
+    );
+    assert.equal(row?.state, 'applied');
+    assert.equal(row?.checksum, createHash('sha256').update(lineGradeUp.replace(/\r\n/g, '\n')).digest('hex'));
+    await migrateUp(c.db);
+    assert.equal(
+      Number(
+        (await c.db.get("SELECT COUNT(*) AS n FROM schema_migrations WHERE id='065_outbound_line_grade_only'"))?.n,
+      ),
+      1,
+    );
+    // 只允许动 outbound_lines 的 042 约束：不 ALTER 入库/库存/事实表，不写数据。
+    assert.match(lineGradeUp, /ALTER TABLE outbound_lines DROP CHECK outbound_line_grade_batch_chk;/);
+    const statementsOnly = lineGradeUp.replace(/^--.*$/gm, '');
+    assert.doesNotMatch(statementsOnly, /inbound_lines|stock_|outbound_work|outbound_shipment|product_batches/i);
+    assert.doesNotMatch(statementsOnly, /\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b/i);
+    // 063/064 为四组预留编号缺口（当前分支基线无 063_print/064_billing），065 即最新：入库约束仍在、出库约束已移除。
+    const checks = await c.db.all(
+      `SELECT table_name AS tableName,constraint_name AS name FROM information_schema.table_constraints
+       WHERE table_schema=DATABASE() AND constraint_type='CHECK'
+         AND constraint_name IN ('inbound_line_grade_batch_chk','outbound_line_grade_batch_chk')
+       ORDER BY name`,
+    );
+    assert.deepEqual(checks, [
+      { tableName: 'inbound_lines', name: 'inbound_line_grade_batch_chk' },
+    ]);
+    console.log('P13_065_CHAIN checksum=stable up_idempotent=ok outbound_only=ok');
   } finally {
     await c.dispose();
   }

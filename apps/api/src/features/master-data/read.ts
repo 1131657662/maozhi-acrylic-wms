@@ -6,7 +6,7 @@ import { masterItem } from './fields.ts';
 import { partyProjection } from './party-projection.ts';
 import { masterListPredicate } from './search-query.ts';
 import { resolveCustomFieldFilters, takeCustomFieldFilters } from '../custom-fields/filter.ts';
-import { assertOwnerFiltersSearchable } from './owner-fields.ts';
+import { assertOwnerFiltersSearchable, productCustomFieldOwnerPredicate } from './owner-fields.ts';
 
 export function sourcePredicate(catalog: MasterCatalog): string {
   return `source_del_flag=0${catalog === 'products' ? " AND source_kind<>'sku-spec'" : ''}`;
@@ -58,6 +58,12 @@ export async function listMasterItems(db: Database, input: MasterCatalog, query:
           `${table}.${objectType === 'owner' ? 'code' : 'id'}`,
         )
       : [];
+    // W1-B：商品未显式选货主时（结果可能混合货主），显式 cf.* 仍按每行 owner 有效 visible && searchable 收紧；
+    // 谓词进入同一 WHERE，COUNT/分页/items 共用。显式 owner 沿用 assertOwnerFiltersSearchable 既有行为。
+    if (catalog === 'products' && filters.length && !parsed.owner?.length) {
+      const ownerPredicate = await productCustomFieldOwnerPredicate(tx, filters);
+      if (ownerPredicate) customPredicates.push(ownerPredicate);
+    }
     const filter = masterListPredicate(catalog, parsed, customPredicates);
     const total = Number((await tx.get(`SELECT COUNT(*) AS n FROM ${table} WHERE ${filter.sql}`, filter.values))?.n);
     // T2-6：商品编码是内部 UUID，不能按 code 排序；按建档时间倒序（新建商品在第一页），

@@ -78,7 +78,8 @@ export function WorkListEntryDialog({ line, ownerCode, replaceOf, close, submit 
         unitWeightGrams: grams,
         pieceCount: count,
         scanFactId: null,
-        entryMethod: 'select',
+        // P13-WX D3：无条码自由手输单件净重不是“选定实际库存桶”；select 仅用于带 bucket 的实际桶。
+        entryMethod: 'manual',
         clientKey: crypto.randomUUID(),
       },
       reasonText,

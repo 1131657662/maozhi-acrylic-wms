@@ -2,24 +2,55 @@
   "pages": [
     "pages/login/index",
     "pages/outbound/index",
-    "pages/detail/index"
+    "pages/stock/index",
+    "pages/docs/index",
+    "pages/mine/index",
+    "pages/detail/index",
+    "pages/scan/index",
+    "pages/manual/index",
+    "pages/bucket/index",
+    "pages/review/index",
+    "pages/inbound-detail/index",
+    "pages/history/index",
+    "pages/catalog/index",
+    "pages/line-record/index",
+    "pages/outbound-detail/index",
+    "pages/stock-detail/index",
+    "pages/account-security/index"
   ],
   "window": {
-    "navigationBarTitleText": "茂智腈纶仓",
+    "navigationBarTitleText": "茂智云仓 · 腈纶仓储管理系统",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f0f2f5"
+    "backgroundColor": "#f3f6f8",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#697880",
+    "selectedColor": "#315a78",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/outbound/index", "text": "发货", "iconPath": "assets/tabbar/tab-outbound.png", "selectedIconPath": "assets/tabbar/tab-outbound-active.png" },
+      { "pagePath": "pages/stock/index", "text": "库存", "iconPath": "assets/tabbar/tab-stock.png", "selectedIconPath": "assets/tabbar/tab-stock-active.png" },
+      { "pagePath": "pages/docs/index", "text": "单据", "iconPath": "assets/tabbar/tab-docs.png", "selectedIconPath": "assets/tabbar/tab-docs-active.png" },
+      { "pagePath": "pages/mine/index", "text": "我的", "iconPath": "assets/tabbar/tab-mine.png", "selectedIconPath": "assets/tabbar/tab-mine-active.png" }
+    ]
   },
   "usingComponents": {
     "van-button": "/miniprogram_npm/@vant/weapp/button/index",
     "van-field": "/miniprogram_npm/@vant/weapp/field/index",
     "van-cell": "/miniprogram_npm/@vant/weapp/cell/index",
     "van-cell-group": "/miniprogram_npm/@vant/weapp/cell-group/index",
-    "van-tag": "/miniprogram_npm/@vant/weapp/tag/index",
     "van-empty": "/miniprogram_npm/@vant/weapp/empty/index",
     "van-loading": "/miniprogram_npm/@vant/weapp/loading/index",
-    "van-search": "/miniprogram_npm/@vant/weapp/search/index"
+    "van-search": "/miniprogram_npm/@vant/weapp/search/index",
+    "van-tag": "/miniprogram_npm/@vant/weapp/tag/index",
+    "van-stepper": "/miniprogram_npm/@vant/weapp/stepper/index",
+    "van-popup": "/miniprogram_npm/@vant/weapp/popup/index",
+    "van-notice-bar": "/miniprogram_npm/@vant/weapp/notice-bar/index"
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
 }

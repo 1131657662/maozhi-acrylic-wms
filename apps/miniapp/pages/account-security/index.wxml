@@ -1,0 +1,56 @@
+<view class="page account-page">
+  <!-- 未确认登记提示：任何未确认记录都会阻断退出/解绑；本页只提示并引导到复核页核对 -->
+  <view wx:if="{{pendingOtherAccount}}" class="banner banner-warning">
+    <view class="banner-title">有其他账号的未确认登记</view>
+    <view>{{pendingNotice.text}}。当前账号不能核对、重试、隐藏或解除；请使用原账号登录后处理。</view>
+  </view>
+  <view wx:elif="{{pendingNotice}}" class="banner banner-warning">
+    <view class="banner-title">有一笔登记结果未确认</view>
+    <view>{{pendingNotice.text}}。请先到本趟复核核对或重试，再退出登录或解绑当前微信。</view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
+    </view>
+  </view>
+  <view wx:elif="{{pendingHidden && pendingCanRecover}}" class="banner banner-warning">
+    <view class="banner-title">有一笔已隐藏的未确认登记</view>
+    <view>{{pendingText}}。提示已隐藏，未确认的登记仍保留，可随时重新打开核对。</view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="goReviewFromPending">到复核页核对</van-button>
+    </view>
+  </view>
+
+  <!-- 当前账号：工具化身份信息（显示名 / 绑定状态 / 角色·用户名），无头像 -->
+  <view class="card account-card">
+    <view class="account-section-title">当前账号</view>
+    <view wx:if="{{meLoading && !me}}" class="loading-row account-loading">
+      <van-loading size="32rpx" /><text>正在读取当前账号...</text>
+    </view>
+    <view wx:elif="{{meError && !me}}" class="account-inline-state">
+      <view class="error-box">{{meError}}</view>
+      <van-button size="small" plain type="primary" bind:click="retryMe">重试</van-button>
+    </view>
+    <block wx:elif="{{me}}">
+      <view class="account-identity-line">
+        <text class="account-name">{{me.displayName}}</text>
+        <text class="chip chip-{{me.boundTone}} account-bound-chip">{{me.boundLabel}}</text>
+      </view>
+      <view class="account-sub">{{me.roleLabel}} · {{me.username}}</view>
+    </block>
+    <view wx:if="{{me && meError}}" class="account-inline-error">
+      <view class="account-inline-error-text">{{meError}}</view>
+      <view class="account-inline-link" bindtap="retryMe">重试</view>
+    </view>
+  </view>
+
+  <!-- 账号操作后置：退出/解绑均保留二次确认与未确认登记保护 -->
+  <view class="card account-actions-card">
+    <view class="account-section-title">退出与解绑</view>
+    <view class="account-note">
+      退出只结束当前小程序登录；解绑会解除当前账号与微信的绑定并结束当前登录，之后需重新输入账号密码绑定。两项均不影响网页端与手持终端。
+    </view>
+    <view class="account-actions">
+      <van-button block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{loggingOut}}" disabled="{{loggingOut || unbinding}}" bind:click="logout">退出登录</van-button>
+      <van-button block plain type="danger" custom-style="width: 100% !important; min-width: 0 !important;" loading="{{unbinding}}" disabled="{{loggingOut || unbinding}}" bind:click="unbind">解绑当前微信</van-button>
+    </view>
+  </view>
+</view>

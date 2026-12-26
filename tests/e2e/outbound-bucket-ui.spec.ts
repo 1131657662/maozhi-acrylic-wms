@@ -400,6 +400,135 @@ test('P3-3b2a 件重桶更正按原桶键回加件数，发货记录有效件数
   }
 });
 
+test('P13-WX R3 更正页显示实际批号：同重同等级不同批可辨，只更正其中一桶回原桶、另一桶不变', async ({ page }) => {
+  test.setTimeout(180000);
+  await openApp(page);
+  const suffix = randomUUID().slice(0, 8);
+  const product = await createProduct(page, `同重双批-${suffix}`);
+  const batchA = await createBatch(page, product.id, `双批-A-${suffix}`);
+  const batchB = await createBatch(page, product.id, `双批-B-${suffix}`);
+  const warehouse = await createWarehouse(page, `双批仓-${suffix}`);
+  const grade = '优等品';
+  const db = e2eDatabase();
+  try {
+    const inboundPiece = async (batchId: string, grams: number) => {
+      const created = await post(page, '/inbound', {
+        warehouseCode: warehouse.code,
+        supplierCode: 'DEMO-SUPPLIER',
+        lines: [
+          {
+            productCode: product.id,
+            packages: 1,
+            weightGrams: grams,
+            measureMode: 'piece_weight',
+            batchId,
+            grade,
+            pieceWeightsGrams: [grams],
+          },
+        ],
+      });
+      expect(created.status()).toBe(200);
+      const receiptId = (await created.json()).data.id as string;
+      const confirmed = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === `/api/v1/inbound/${receiptId}/confirm`,
+      );
+      await confirmReceipt(page, receiptId);
+      expect((await confirmed).ok()).toBe(true);
+    };
+    // 同商品、同件重 305.5kg、同等级、两个不同实际批号各 1 件。
+    await inboundPiece(batchA.id, 305500);
+    await inboundPiece(batchB.id, 305500);
+    const created = await post(page, '/outbound', {
+      warehouseCode: warehouse.code,
+      customerCode: 'DEMO-CUST-1',
+      vehicleNo: '苏F80807',
+      lines: [
+        {
+          productCode: product.id,
+          plannedPackages: 2,
+          plannedWeightGrams: 611000,
+          measureMode: 'piece_weight',
+        },
+      ],
+    });
+    expect(created.status()).toBe(200);
+    const order = detailSchema.parse((await created.json()).data);
+    await page.goto(`/outbound/${order.id}`);
+    await enterShipment(page);
+    // 两个同重同等级桶的本次件数输入按实际批号各填 1 件（可访问名称含实际批号，能区分同重桶）。
+    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 ${batchA.batchNo} ${grade}`, exact: true }).fill('1');
+    await page.getByRole('spinbutton', { name: `本次件数 1 305.5 ${batchB.batchNo} ${grade}`, exact: true }).fill('1');
+    await confirmShipment(page);
+
+    // 打开更正抽屉：可见文本与可访问名称都必须显示实际批号（不是只显示「已分批」，更不是 UUID）。
+    await openDetailMore(page);
+    await page.getByTestId('document-bottom-actions').getByRole('button', { name: '数量更正' }).click();
+    const drawer = page.getByRole('dialog', { name: /数量更正/ });
+    const table = drawer.getByTestId('correction-buckets');
+    await expect(table).toContainText('305.5 kg');
+    await expect(table).toContainText(batchA.batchNo);
+    await expect(table).toContainText(batchB.batchNo);
+    await expect(table).not.toContainText(batchA.id);
+    await expect(table).not.toContainText(batchB.id);
+    await expect(table).not.toContainText('已分批');
+    // 可访问名称同样按实际批号区分两个同重同等级桶。
+    const inputA = drawer.getByLabel(`305.5 千克 更正后件数 ${batchA.batchNo} ${grade}`, { exact: true });
+    const inputB = drawer.getByLabel(`305.5 千克 更正后件数 ${batchB.batchNo} ${grade}`, { exact: true });
+    await expect(inputA).toBeVisible();
+    await expect(inputB).toBeVisible();
+    // 只更正批 A 这一桶为 0 件；批 B 保持 1 件。
+    await inputA.fill('0');
+    await expect(drawer).toContainText('本次差额：-1 件 / -0.3055 吨');
+    await expect(drawer).toContainText('更正后 1 件 / 0.3055 吨');
+    await drawer.getByLabel('更正原因', { exact: true }).fill('同重同等级双批：只更正批A这一桶');
+    await drawer.getByRole('button', { name: '核对并提交' }).click();
+    const modal = page.getByRole('dialog').filter({ hasText: '确认提交数量更正？' });
+    await expect(modal).toContainText('-1 件（1 件 = 1 包）');
+    await modal.getByRole('button', { name: '确认更正并入账' }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // 更正摘要可见文本：展开「更正与业务日期」后，两桶实际批号可辨，仅批 A 有效件数变 0、批 B 仍 1。
+    await page.locator('summary', { hasText: '更正与业务日期' }).first().click();
+    const summary = page.getByTestId('correction-bucket-summary');
+    await expect(summary).toContainText(`305.5 kg 0 件（${batchA.batchNo} · ${grade}）`);
+    await expect(summary).toContainText(`305.5 kg 1 件（${batchB.batchNo} · ${grade}）`);
+    await expect(summary).not.toContainText(batchA.id);
+    await expect(summary).not.toContainText(batchB.id);
+
+    // 接口/数据库：更正摘要桶带实际 batchNo；仅 A 桶有效值变化；更正流水与桶余额回原桶 A，B 不变。
+    const detailRes = await page.request.get(`/api/v1/outbound/${order.id}`);
+    expect(detailRes.status()).toBe(200);
+    const refreshed = detailSchema.parse((await detailRes.json()).data);
+    const summaryBuckets = refreshed.corrections!.lines[0]!.shipments![0]!.buckets;
+    const byBatch = (batchId: string) => summaryBuckets.find((bucket) => bucket.batchId === batchId)!;
+    expect([byBatch(batchA.id).batchNo, byBatch(batchA.id).effective.packages]).toEqual([batchA.batchNo, 0]);
+    expect([byBatch(batchB.id).batchNo, byBatch(batchB.id).effective.packages]).toEqual([batchB.batchNo, 1]);
+    const correctionIds = refreshed.corrections!.records.map((record) => record.id);
+    const journal = await db.all(
+      `SELECT batch_id AS batchId,pieces_delta AS delta FROM stock_journal
+       WHERE inventory_layer='bucket' AND correction_id IN (${correctionIds.map(() => '?').join(',')})`,
+      correctionIds,
+    );
+    expect(journal.map((row) => [String(row.batchId), Number(row.delta)])).toEqual([[batchA.id, 1]]);
+    const balances = await db.all(
+      `SELECT batch_id AS batchId,pieces FROM stock_buckets WHERE product_id=? AND is_shadow=0 ORDER BY batch_id`,
+      [product.id],
+    );
+    expect(Object.fromEntries(balances.map((row) => [String(row.batchId), Number(row.pieces)]))).toEqual({
+      [batchA.id]: 1,
+      [batchB.id]: 0,
+    });
+    console.log(
+      'P13_R3_CORRECTION_BATCH_VISIBLE',
+      JSON.stringify({ batchA: '1->0', batchB: '1->1', journal: 'A:+1', balances: 'A=1,B=0' }),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
 test('P3-3b2a 件重桶候选过期：确认 409 保留输入、零写入，刷新可用量后重核', async ({ page }) => {
   test.setTimeout(180000);
   await openApp(page);

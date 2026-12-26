@@ -104,8 +104,8 @@ export const workListCopy = {
   weightLabel: '具体单件净重（千克）',
   countLabel: '件数',
   lineInfo: (model: string | null, batchNo: string | null, grade: string | null) => {
-    const parts = [`型号 ${model ?? '未记录'}`, `批次 ${batchNo ?? UNBATCHED}`];
-    if (grade) parts.push(`等级 ${grade}`);
+    // P13-WX D3：计划行留空表示该维度不限（不是“只选未分批/未分级”）。
+    const parts = [`型号 ${model ?? '未记录'}`, `批次 ${batchNo ?? '不限'}`, `等级 ${grade ?? '不限'}`];
     return `本项按该商品行登记：${parts.join(' · ')}`;
   },
   confirmAdd: '加入清单',
@@ -124,6 +124,18 @@ export const workListCopy = {
   tonnesUnit: '吨',
   kilogramsUnit: '千克',
   unbatched: UNBATCHED,
+  batchAny: '批次不限',
+  gradeAny: '等级不限',
+  /**
+   * P13WX-10：扫码/手输没有实物批号/等级来源，界面不得显示成“未分批”等已确认事实。
+   * R3 设计审查：窄列内可见文案用短句「未确认」（绝非“未分批”）；完整说明保留在 aria 提示常量。
+   */
+  batchUnconfirmed: '未确认',
+  batchUnconfirmedHint: '预填，未确认实物批次/等级',
+  bucketBatchYes: '已分批',
+  bucketBatchNo: '未分批',
+  bucketGradeNone: '未分级',
+  bucketActualStaged: (batch: string, grade: string) => `实际桶 · ${batch} · ${grade}`,
   modelText: (model: string) => `型号 ${model}`,
   modelUnknown: '型号未记录',
   pendingTotal: '保存后显示',

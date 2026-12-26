@@ -8,6 +8,7 @@ import { lineMeasureCopy as copy } from './copy';
 import './line-measure.css';
 import { useOwnerCapabilityEffective } from '../master-data/owner-capability';
 import { useMasterItem } from '../master-data/use-master-item';
+import { gradeFieldEnabled, shouldClearGradeOnBatchChange } from './measure-policy';
 
 type Name = (string | number)[];
 
@@ -22,6 +23,11 @@ interface Props {
   withPieceWeights?: boolean;
   disabled?: boolean;
   /**
+   * P13-WX D3：出库计划行批次/等级是独立限制——批次留空表示不限，等级可不选批次直接指定。
+   * 入库行保持 false（等级依附批次：无批号=无等级，未选批次时等级禁用）。
+   */
+  allowGradeWithoutBatch?: boolean;
+  /**
    * 是否按货主当前能力解析默认/允许/商品覆盖。
    * 新单为 true；已建单据（出库计划编辑）必须为 false：旧单按建单时绑定版本，
    * Web 不得用当前能力改写或禁用原模式；需要变更时由服务端按绑定版本校验。
@@ -31,8 +37,9 @@ interface Props {
 
 /**
  * 单据行「批次 / 等级 / 计量模式（入库还含件重明细）」编辑区（P3-3a）。
- * 层级 = 商品/型号 → 批号 → 等级：批次可选，等级依附批次（无批号=无等级）；
- * 未选批次时等级禁用，切换/清空批次时清空等级；等级候选只是建议，允许自由输入。
+ * 层级 = 商品/型号 → 批号 → 等级：入库行批次可选、等级依附批次（无批号=无等级，未选批次时等级禁用，
+ * 切换/清空批次时清空等级）；出库计划行（allowGradeWithoutBatch）批次留空=不限，可仅指定等级，
+ * 切换/清空批次不清空等级。等级候选只是建议，允许自由输入。
  */
 export function LineMeasureFields({
   namePrefix,
@@ -41,6 +48,7 @@ export function LineMeasureFields({
   productCode,
   withPieceWeights,
   disabled,
+  allowGradeWithoutBatch,
   applyCapability = true,
 }: Props) {
   const form = Form.useFormInstance();
@@ -107,18 +115,20 @@ export function LineMeasureFields({
     const previous = previousBatch.current;
     if (previous === batchId) return;
     previousBatch.current = batchId;
-    // 首次从「无批次」到「有批次」是 hydrate（模板复制/编辑回填或用户首次选批）：
-    // 用户首次选批时等级尚不可编辑，无需清空；模板/编辑回填必须保留原等级，不能当作用户切换。
-    // 之后真正的切换/清空批次才把等级显式置 null（区分「未提交 undefined=保持原值」与「已清空 null」）。
-    if (previous === undefined && batchId != null) return;
+    if (!shouldClearGradeOnBatchChange(allowGradeWithoutBatch, previous, batchId)) return;
     form.setFieldValue([...watchPrefix, 'grade'], null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在批次变化时联动
-  }, [batchId]);
-  const gradeEnabled = Boolean(batchId);
+  }, [batchId, allowGradeWithoutBatch]);
+  const gradeEnabled = gradeFieldEnabled(allowGradeWithoutBatch, batchId);
   return (
     <div className="receipt-line-measure" role="group" aria-label={copy.section}>
       <ProForm.Item name={name('batchId')} label={copy.batch}>
-        <LineBatchSelect ownerCode={ownerCode} productCode={productCode} disabled={disabled} />
+        <LineBatchSelect
+          ownerCode={ownerCode}
+          productCode={productCode}
+          disabled={disabled}
+          placeholder={allowGradeWithoutBatch ? copy.batchAnyPlaceholder : undefined}
+        />
       </ProForm.Item>
       <ProForm.Item
         name={name('grade')}
@@ -128,7 +138,13 @@ export function LineMeasureFields({
         <AutoComplete
           options={batchGradeSuggestions.map((value) => ({ value }))}
           allowClear
-          placeholder={gradeEnabled ? copy.gradePlaceholder : copy.gradeNeedsBatch}
+          placeholder={
+            gradeEnabled
+              ? allowGradeWithoutBatch
+                ? copy.gradeAnyPlaceholder
+                : copy.gradePlaceholder
+              : copy.gradeNeedsBatch
+          }
           disabled={disabled || !gradeEnabled}
         />
       </ProForm.Item>

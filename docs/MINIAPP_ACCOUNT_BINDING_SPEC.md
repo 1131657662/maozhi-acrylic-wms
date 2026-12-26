@@ -1,6 +1,7 @@
 # 小程序 OpenID 账号绑定 · 规格（P12-4 冻结）
 
 > **状态：P12-4 端侧冻结（2026-12-11 P12 requirements 定稿）；不在 P12 本批实现。**
+> **P13-WX 解冻（2026-12-19，用户 D1）**：P12-4 的小程序端 `wx.login`、OpenID 首次绑定/静默登录、解绑、8h 会话过期回登录、退出、账号/绑定状态与“我的”页纳入 **P13-WX WX-1**；P12-5 PDA 端侧仍冻结。正式 appid/环境/平台材料未提供前，真实登录联调与真机验收阻塞，不以模拟登录冒充完成；施工合同见 [P13_WX_SPEC.md](P13_WX_SPEC.md) §4.1、`DECISION_LOG` P13WX-1；本文以下冻结表述保留为 P12 历史。
 > P12-1 只实现服务端绑定表/接口（`ACCOUNT_IDENTITY_SPEC` §3–§5）；小程序 `wx.login`、静默登录、绑定/解绑页、“我的”页与隐私文案均归 P12-4，解冻后另批实现与验收。B9 不在本批。
 > 目的：回答“账号新增/重置有没有做”“小程序 OpenID 绑定有没有做”，以及如果要做，账号、密码、PDA、小程序四者怎么接。
 > 依据：`apps/web/src/features/accounts/*`、`apps/api/src/features/auth/admin-account-*`、`apps/miniapp/pages/login/*`、`docs/MULTI_USER_SPEC.md`、`docs/DEVICE_ENDPOINT_SPEC.md`。
@@ -339,3 +340,5 @@ openid 未绑定 → 建立绑定
 定稿按“账号是主体、OpenID 是外部绑定、密码只在首次绑定/Web/PDA 使用”的方式做；密码重置必须同时解绑小程序，否则小程序静默登录会绕过重置。P12-1 先落服务端绑定能力，P12-4 解冻后再改端侧。
 
 > 本文为 P12-4 冻结规格，未改代码、未新增迁移；P12 本批只引用其服务端口径。
+>
+> **P13-WX WX-0 注记（2026-12-19）**：P12-4 已由用户 D1 解冻并纳入 P13-WX；当前 WX-0 只落规格，端侧实现/验证未开始。仍复用 P12-1 的 `/miniapp/login|bind|unbind` 与 059，服务端绑定接口存在不等于端侧已可用；待补 `GET /api/v1/miniapp/me` 账号/绑定状态读取（当前 `/auth/me` 无显示名/绑定状态）。
