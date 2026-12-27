@@ -123,6 +123,6 @@ test('P25 §3.3/§3.4 文案：抽屉双页签、件重入口、摘要与空态�
   assert.equal(copy.drawerTitle('腈纶短纤 · 1.2dtex'), '库存明细 · 腈纶短纤 · 1.2dtex');
   assert.equal(copy.viewBucketsInRow(2), '查看件重明细（2 件）');
   assert.equal(copy.summary(3, 12, '3.6600'), '共 3 个桶 · 12 件 · 3.6600 吨');
-  assert.equal(copy.empty, '当前行范围暂无实桶件重明细');
+  assert.equal(copy.empty, '当前行范围暂无件重明细');
   assert.match(copy.gapApplyHint, /仅此主动动作会改变主表范围/);
 });

@@ -47,7 +47,7 @@ export const stockRowScopeQuerySchema = z
   .preprocess(decodeRowScope, stockRowScopeSchema.optional())
   .meta({
     description:
-      'URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；字段见对象 schema，批号/等级 null 表示仅空值。',
+      'URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；属性见对象 schema，批号/等级 null 表示仅空值。',
   });
 
 /** 件重桶只读查询：实时库存（is_shadow=0），不参与出库扣减与影子切换。 */
