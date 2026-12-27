@@ -945,3 +945,28 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **监控空窗（证据限制，不改判）**：load monitor 18:27:51 因 6h（MaxSeconds=21600）上限自然 STOP；失败 19:45:40 落在空窗内 → **不能宣称 E2E 全窗口外部测试根=0**；18:27:51–20:04:10 无外部重型采样（只见 P25 截图 18:28、billing 合并 18:42–18:58、billing 定向单测 20:04:38 仅 1.2s）；但失败窗口 API 全 200/1–8ms、E2E 全程占用固定端口（main API 4313/4314 PID 24596、Web 5176 PID 33420；catalog 4312 PID 8664、5175 PID 43824）、无 `EADDRINUSE`/被抢/被杀、trace 直接显示浮层/滚动交互机制 → 记证据限制，**L3 未通过结论不变**。
 - **证据**：`.local/evidence/p13-wx/l3-final-integration-df9ea418-attempt2/`（**76 文件、17,447,508 bytes**、`SHA256SUMS.txt` **76/76** 复算一致、bad=0、manifest sha256 `98FEBEF7FE5F44355BB33F758C76DA17FE677E5A5E143B22978ABE9FA45FEE71`；含清单 77 files/17,455,196B）；attempt1 原目录未覆盖；main 自建临时库 `maozhi_test_2deabb11dd8a71158277554a` teardown dropped；initial 外部残留 10 个未手工清、post-unit 5 个无本次新增、pre-e2e/post-e2e/final `[]`；启动 `swept 9 stale test/restore databases` 为脚本内建；未人工 DROP/未杀外部。runner `.local/evidence/p13-wx/owner-fields-impl/l3-report-integration-r2.md`；独立审计 `.../l3-audit-report-integration-r2.md`（43.7KB，**verdict=PASS：确认 L3 未通过成立、无新增产品/测试回归证据、无 must-fix；审计 pass ≠ L3 通过**）；t1/t2 `.local/evidence/p13-wx/integration-fix2/{implementation-report.md,verify-report.md,verify/}`；本收口报告 `.local/evidence/p13-wx/integration-fix2/closeout-report.md`。记录落点：`P13_WX_SPEC` §24.27、`P13_WX_ACCEPTANCE` §29.18、`DECISION_LOG` P13WX-72、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`TEAM_TEST_GOVERNANCE` §31.61、本段与 §2 FL-04/FL-28 行。
 - **判定与边界**：**本轮完整 L3 @`df9ea418`（attempt2 唯一有效）未通过**；无新增运行期业务逻辑/接口/数据正确性回归证据；唯一失败既有 OPEN FL-04；FL-28 已修复验证通过、按 §1.1 暂留 OPEN 待用户决定；FL-26 OPEN；FL-27 已关闭；FL-09/FL-20 OPEN；**同 SHA 不重跑**。外部漂移：root `master` 由 `f1a275c8`→`4afe9987e51eb9a4572d281a2a4eb128e4ec2b0b`（P25 17:03 merge + 17:04 docs，非 `df9ea418` 祖先；merge-base 仍 `f1a275c8`），整合不基于最新 master；若要合并需先再整合 P25（候选 vs P25 重叠约 10 文件）→ 新 SHA → 新完整 L3；4311/5174 PID 16332→29840（17:15:14 外部重启；当前预览非 `df9ea418` 构建、不能作候选验收证据），4336 PID 28184 未变；candidate `c92122b7` clean；验收副本未动；未合并/未 push/未发布/未重建预览；用户未批准合并；D6 未完成。下一步未定（lead/用户决定）：可选 FL-04 测试侧加固 + 整合最新 master `4afe9987` + 新 SHA 完整 L3，或冻结候选/等待。**本次 docs-only 新 HEAD（直接父 `df9ea418`）不是新 L3 候选或通过依据。**
+
+## P25 库存查询页优化（2026-12-26 T12 阶段，append-only；不关闭 FL-09/FL-20）
+
+| 观察 | 用例/位置 | 首跑 | 隔离/重跑 | 归类与证据 | 结论/状态 |
+|---|---|---|---|---|---|
+| **FL-28（新观察；OPEN/待重复验证；未关闭）** | `tests/e2e/stock-three-pages.spec.ts` 的 P17 查询组合搜索长用例（T13 完整 spec 运行） | 默认单测 30s 下 35 passed / 1 failed，该 P17 用例耗时约 33.6s 撞 30s 超时，无稳定产品断言差异（`p25-t13-three-pages.log`） | 两次隔离在 30s 总超时下于不同等待点中断（`p25-t13-p17-isolate*.log`）；同文件不改测试/产品，以 runner `--timeout=60000` 重跑 36 passed（P17 30.2s，8.5m；`p25-t13-three-pages-t60.log`） | 测试/环境慢用例导致超时（非 V-04 产品回归证据，无代码/断言放宽、无 retries/固定 sleep）；T8 早前同文件 36/36 通过 | **OPEN/待验证**；未做 repeat5，不关闭/不称 L3；最终完整 L3 观察；当前只登记观察，不修改旧 spec、不增加 retries 或提高仓库默认阈值 |
+
+- 边界：本次 T13 的 P25 spec 18/18、回归 17/17、`check:preflight`/`build` 已通过；`stock-three-pages` 的 30s 超时观察仅作治理记录，不是 P25 产品缺陷，也不以 `--timeout=60000` 重跑结果替代最终 L3 或关闭 FL-28。历史 FL-09/FL-20 保持 OPEN，不继承例外。
+
+### FL-28 关闭（P25 T16，2026-12-26；append-only，不修改历史行）
+
+| 证据列 | 内容 |
+|---|---|
+| 首跑失败 | T13 默认 30s：`stock-three-pages.spec.ts` 35 passed / 1 failed，P17 用例 33.6s 撞 30s 超时；T14 独立默认 30s 两次 timeout（一次 32.94s），无稳定产品断言差异；旧日志 `.local/evidence/p25/t16-old-failure-*.log`、`p25-t13-three-pages.log`、`p25-t13-p17-isolate*.log`。 |
+| 重试/隔离 | 隔离同用例 60s 通过：T13 `--timeout=60000` 整文件 36/36；T14 60s 两次 pass（一次 25.329s）；不将这些重跑当 L3，仅归因测试超时。 |
+| 修复 | `b9c72bfd`（P25 T16）：仅 `tests/e2e/stock-three-pages.spec.ts` 的 P17 单条用例体加 `test.setTimeout(60_000)` + 注释（+3 行）；不改全局配置/产品/断言，不加 sleep/retries/放宽断言。 |
+| repeat5 | T16 修复后同用例 `--repeat-each=5` **5/5 pass**（27.0/20.3/23.8/17.1/17.4s，总 2.4m）；`stock-three-pages.spec.ts` 默认 runner 30s 下整文件 **36/36 pass**（5.6m，P17 22.6s），`.local/evidence/p25/t16-new-single.log`、`t16-new-repeat5.log`、`t16-new-three-pages.log`、`t16-summary.md`。 |
+| 状态 | **CLOSED（2026-12-26，test-only timeout 超时治理）**；FL-28 为旧长用例测试超时，无产品缺陷/无断言差异；不关闭 FL-09/FL-20；最终完整 L3 仍须在包含本修复的新候选 SHA 上执行，L3 未通过前不写 L3/验收/合并。 |
+
+### P25 R3 的 FL-20 观察（2026-12-27，append-only；不改 FL-20 状态）
+
+- 候选 `69eec3dd`；第三次完整 L3（预算例外）主套件唯一失败：`b6i4-resize-performance.spec.ts:27` outbound 连续十次拖拽/保存，断言 `:58` `longTask >50ms` 收到 `[{duration:104,startTime:8649.5}]`；同 spec inbound 通过，列宽/10次保存断言通过；主套件 840 passed/1 failed/0 flaky，目录 39/39，P25 spec 20/20，单测 1354/1354。证据 `.local/evidence/p25/l3-r3/e2e-artifacts/main/b6i4-resize-performance-*/`、`.local/evidence/p25/l3-r3/R3-summary.md`。
+- **FL-20 保持 OPEN，不关闭**；本次失败与既有 FL-20 同族（该 spec inbound/outbound 长任务 >50ms 性能阈值，历史已有多次观察）。P25 未改 outbound 拖拽/性能逻辑；无 P25 回归证据。用户 2026-12-27 批准方案 A：仅对本 R3 的 FL-20 作一次性例外验收，不写全绿、不关闭 FL-20、不延伸其他 FL/批次/第四次 L3；50ms 阈值/断言未改、未重试、未重跑同 SHA。
+
+- **2026-12-27 合并后记录**：用户批准合并并推送，最终验收基线 `4f99656a` 已以 `--no-ff` 合入 master（merge `e984e5d5`）并推送 origin/master（核对一致）；合并后仅 docs 收尾，不改产品/测试、不重跑 L3。FL-20 保持 OPEN、FL-09 OPEN；本 P25 R3 FL-20 观察不改写 R3 未通过记录。

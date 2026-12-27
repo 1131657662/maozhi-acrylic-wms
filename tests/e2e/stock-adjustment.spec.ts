@@ -32,11 +32,10 @@ async function submitStockAdjustment(page: Page, cell: StockCell, db: Database):
   await page.getByRole('button', { name: '展开最近流水' }).click();
   expect((await initialPeek).status()).toBe(200);
   await expect(page.getByTestId('stock-peek')).toContainText('该商品暂无流水');
-  await page
-    .getByTestId('stock-list')
-    .locator(`tbody tr[data-row-key*="${cell.productCode}"]`)
-    .getByRole('button', { name: '调整库存' })
-    .click();
+  // P25 §3.1.8：行内仅保留「核对」文字主操作，调整库存移入「更多」菜单。
+  const adjustRow = page.getByTestId('stock-list').locator(`tbody tr[data-row-key*="${cell.productCode}"]`);
+  await adjustRow.getByTestId('stock-row-more').click();
+  await page.getByRole('menuitem', { name: '调整库存', exact: true }).click();
   await page.getByLabel('包数调整量', { exact: true }).fill('2');
   await page.getByLabel('重量调整量（吨）', { exact: true }).fill('0.25');
   await page.getByLabel('调整原因', { exact: true }).fill('合成验收：核对调整流水与审计');

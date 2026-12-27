@@ -154,6 +154,11 @@ test('仓管员只保留作业入口：系统维护 403 中文说明，撤销/�
   await page.goto('/stock/query');
   await expect(page.getByTestId('stock-row-packages').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '调整库存', exact: true })).toHaveCount(0);
+  // P25 §3.1.8：调整库存移入行「更多」菜单；仓管员展开菜单仍不得出现该写入口。
+  const stockRow = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').first();
+  await stockRow.getByTestId('stock-row-more').click();
+  await expect(page.getByRole('menuitem', { name: '调整库存', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // 建单与确认入库仍属仓管作业。
   await page.goto('/inbound');

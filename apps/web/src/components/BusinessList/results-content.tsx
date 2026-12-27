@@ -41,6 +41,8 @@ interface Props<Row extends { id: Key }> {
   selectionHint?: string;
   hideEmptySelectionAlert?: boolean;
   disableSelection?: boolean;
+  resultToolbarExtra?: ReactNode;
+  columnSettingExtra?: ReactNode;
 }
 
 export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) {
@@ -123,6 +125,8 @@ export function BusinessListResults<Row extends { id: Key }>(props: Props<Row>) 
           emptyText={props.emptyText}
           rowHref={props.rowHref}
           preview={props.preview}
+          resultToolbarExtra={props.resultToolbarExtra}
+          columnSettingExtra={props.columnSettingExtra}
         />
       )}
       {props.children}

@@ -94,7 +94,10 @@ test('库龄明细五档与未知单列，调整后库龄和本页合计同步�
     await expect(page.getByRole('tooltip')).toContainText(`${label} 天：1.0000 吨`);
   await expect(page.getByTestId('stock-unaging')).toHaveCount(0);
   await screenshotWidths(page, 'b6f-2b-stock-aging');
-  await page.getByRole('button', { name: '调整库存', exact: true }).click();
+  // P25 §3.1.8：调整库存移入行「更多」菜单。
+  const agingRow = page.getByTestId('stock-list').locator('tbody tr[data-row-key]').filter({ has: page.getByTestId('stock-aging') }).first();
+  await agingRow.getByTestId('stock-row-more').click();
+  await page.getByRole('menuitem', { name: '调整库存', exact: true }).click();
   await page.getByLabel('包数调整量', { exact: true }).fill('2');
   await page.getByLabel('重量调整量（吨）', { exact: true }).fill('0.0001');
   await page.getByLabel('调整原因', { exact: true }).fill('库龄与本页合计刷新验收');
@@ -134,7 +137,8 @@ test('合计行跟随列显隐、重排、宽度和固定列；其他列表没�
     });
     expect(saved.status()).toBe(200);
     await page.goto('/stock/query');
-    await expect(summary(page, 'productName')).toHaveText('当前页合计');
+    // P25 §3.7.2：表底文案补当前页返回条数；本处侧重合计行跟随列显隐/重排/宽度/固定列。
+    await expect(summary(page, 'productName')).toHaveText(/^当前页合计（本页 \d+ 条）$/);
     await expect(summary(page, 'pending')).toHaveCount(0);
     await assertAlignment(page);
     await resizeColumn(page, 'weightGrams', 40);

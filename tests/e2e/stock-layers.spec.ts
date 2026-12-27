@@ -177,7 +177,9 @@ test('只有桶库存的仓品出现在全部库存；可查看件重桶，不�
   await expect(row.getByTestId('stock-row-packages')).toHaveText('2');
   await expect(row.getByTestId('stock-row-tonnes')).toHaveText(tonnes(611000));
   // 只有桶库存：没有 live 聚合行，不提供按包数和吨数登记「调整库存」。
-  await expect(row.getByRole('button', { name: '调整库存' })).toHaveCount(0);
+  await row.getByTestId('stock-row-more').click();
+  await expect(page.getByRole('menuitem', { name: '调整库存', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   await row.getByRole('button', { name: '展开最近流水' }).click();
   const breakdown = page.getByTestId('stock-layer-breakdown');
@@ -185,12 +187,22 @@ test('只有桶库存的仓品出现在全部库存；可查看件重桶，不�
   await expect(breakdown.getByTestId('stock-layer-bucket')).toContainText(`2 件 / ${tonnes(611000)} 吨`);
   await expect(breakdown.getByTestId('stock-layer-total')).toContainText(`2 包 / ${tonnes(611000)} 吨`);
 
-  // 次操作「查看件重桶」：跳件重桶视图并保留当前筛选。
-  await row.getByRole('button', { name: '查看件重明细' }).click();
-  await expect(page).toHaveURL(/layer=bucket/);
-  await expect(page.getByTestId('stock-bucket-layer')).toBeVisible();
-  await expect(page.getByTestId('stock-bucket-table')).toContainText(product.name);
-  await expect(page.getByTestId('stock-bucket-pieces')).toHaveText('2');
+  // P25 §3.1.8/§3.4：查看件重明细移入「更多」菜单，打开行级库存明细抽屉的件重明细页签（不再跳全量桶视图，不改主表筛选）。
+  const beforeDrawer = page.url();
+  await row.getByTestId('stock-row-more').click();
+  await page.getByRole('menuitem', { name: '查看件重明细', exact: true }).click();
+  await expect(page.getByTestId('stock-row-detail-drawer')).toBeVisible();
+  await expect(page.getByRole('tab', { name: '件重明细' })).toHaveAttribute('aria-selected', 'true');
+  const drawerTable = page.getByTestId('stock-row-buckets-table');
+  // 行抽屉列按 P25 §3.4.5 收窄为批号/等级/件重/件数/重量/粗位置；商品名在顶部“当前行范围”说明中。
+  await expect(page.getByTestId('stock-row-buckets-scope')).toContainText(product.name);
+  await expect(drawerTable).toContainText(batch.batchNo);
+  await expect(drawerTable.getByTestId('stock-bucket-pieces')).toHaveText('2');
+  await expect(page.getByTestId('stock-row-buckets-summary')).toHaveText('共 1 个桶 · 2 件 · 0.6110 吨');
+  expect(new URL(page.url()).searchParams.get('layer')).toBeNull();
+  expect(page.url()).toBe(beforeDrawer);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('stock-row-detail-drawer')).toHaveCount(0);
 
   // 空范围：全部库存合并列表给出空态，汇总按现有口径显示缺值。
   await page.goto('/stock/query?product=nonexistent-p3-3b2b2');
