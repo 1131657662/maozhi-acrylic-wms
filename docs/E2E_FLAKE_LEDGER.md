@@ -901,3 +901,5 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 
 - 候选 `69eec3dd`；第三次完整 L3（预算例外）主套件唯一失败：`b6i4-resize-performance.spec.ts:27` outbound 连续十次拖拽/保存，断言 `:58` `longTask >50ms` 收到 `[{duration:104,startTime:8649.5}]`；同 spec inbound 通过，列宽/10次保存断言通过；主套件 840 passed/1 failed/0 flaky，目录 39/39，P25 spec 20/20，单测 1354/1354。证据 `.local/evidence/p25/l3-r3/e2e-artifacts/main/b6i4-resize-performance-*/`、`.local/evidence/p25/l3-r3/R3-summary.md`。
 - **FL-20 保持 OPEN，不关闭**；本次失败与既有 FL-20 同族（该 spec inbound/outbound 长任务 >50ms 性能阈值，历史已有多次观察）。P25 未改 outbound 拖拽/性能逻辑；无 P25 回归证据。用户 2026-12-27 批准方案 A：仅对本 R3 的 FL-20 作一次性例外验收，不写全绿、不关闭 FL-20、不延伸其他 FL/批次/第四次 L3；50ms 阈值/断言未改、未重试、未重跑同 SHA。
+
+- **2026-12-27 合并后记录**：用户批准合并并推送，最终验收基线 `4f99656a` 已以 `--no-ff` 合入 master（merge `e984e5d5`）并推送 origin/master（核对一致）；合并后仅 docs 收尾，不改产品/测试、不重跑 L3。FL-20 保持 OPEN、FL-09 OPEN；本 P25 R3 FL-20 观察不改写 R3 未通过记录。

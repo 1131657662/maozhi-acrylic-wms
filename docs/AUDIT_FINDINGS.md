@@ -882,3 +882,8 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 | 残余/边界（延续 t27/t28/t38/t41/t48） | 保持 OPEN/边界 | F04 reports-details 满数据截图/长文本/筛选折行证据缺口；F05 F22 未知结果 ref 仅内存/弹窗锁闭；R2-T27-L01 双标点；R2-T27-L02 只读 print-templates 16 JSON 旧词（O-9；full仅扫TS/TSX，不称模板JSON清零）；L03 已由 t28 回填；2560×1440原生/真实125%、满数据打印/计费/count-variance满数据、B9-0/U-09/实体套打未实测；t39 26 main specs未全量动态重跑；**FL-09/FL-20 OPEN**；**第四次完整 L3 未执行/未通过**，本批已用3次（t33/t42/t49），第四次须用户另行明确批准并登记预算原因；不自动执行/不授权 merge/push/预览/迁移/发布。 |
 
 - 范围/强度：`1a831b06..f1ad144e` 仅 **1 file +15/−2**（`tests/e2e/analysis-dashboard.spec.ts`）；无产品/CSS/API/contracts/迁移/scripts/docs/其他测试/字体；无删 test/无 retry/sleep/fixme/force/放宽阈值；t51/t52 复核通过。新代码候选 `f1ad144ed5fd10cedd9269fbffb21565ddb5bc48`；t53 docs-only commit 基于该 HEAD，最终含 docs HEAD 由回传/台账登记。证据 `.local/review-rectification/{r2-l3-r3-report.md,r2-l3-r3-ledger.md,r2-l3-r3-fix-verify.md,r2-l3-r3-fix-review.md,R2-L3-R3-AUTHORIZATION-2026-12-23.md}`、`.local/evidence/review-rectification/r2/{l3-r3,l3-r3-fix-dashboard,l3-r3-fix-verify}/`。
+## P25 库存查询页优化合并后记录（2026-12-27）
+
+- P25 已实现/独立验证/评审（principle gap 0），R-01…R-07、V-01…V-05 及 FL-28 已按证据关闭；最终用户仅对 R3 唯一失败既有 **FL-20**（`b6i4-resize-performance.spec.ts:27` outbound 104ms>50ms）批准一次性例外验收。**FL-20 保持 OPEN**，FL-09 OPEN；R2 原 11 条非 P25 时序/共享状态观察未关闭（仅复核，无新 FL 登记）；不把 R3 写成通过/全绿。
+- 残余：FL-20/FL-09 OPEN；1280 页脚下方约 67px PageShell 留白；真实长货主/仓库显示名换行或多/长 chips 折行可能增高的后续边界；AD-10（覆盖移入 Tooltip）、AD-11（footer 紧凑）；L-02 low。
+- 2026-12-27 用户批准合并并推送：最终验收基线 `4f99656a` 以 `--no-ff` 合入 master（**e984e5d5**，parents f1a275c8+4f99656a），`git push origin master` exit0，`git ls-remote origin refs/heads/master` 核对一致；合并后仅 docs 收尾，不改产品/测试，未重建常驻预览。详见 `P25_ACCEPTANCE` §6、`DECISION_LOG` P25-19…P25-23。
