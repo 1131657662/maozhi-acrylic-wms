@@ -896,3 +896,8 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 | 修复 | `b9c72bfd`（P25 T16）：仅 `tests/e2e/stock-three-pages.spec.ts` 的 P17 单条用例体加 `test.setTimeout(60_000)` + 注释（+3 行）；不改全局配置/产品/断言，不加 sleep/retries/放宽断言。 |
 | repeat5 | T16 修复后同用例 `--repeat-each=5` **5/5 pass**（27.0/20.3/23.8/17.1/17.4s，总 2.4m）；`stock-three-pages.spec.ts` 默认 runner 30s 下整文件 **36/36 pass**（5.6m，P17 22.6s），`.local/evidence/p25/t16-new-single.log`、`t16-new-repeat5.log`、`t16-new-three-pages.log`、`t16-summary.md`。 |
 | 状态 | **CLOSED（2026-12-26，test-only timeout 超时治理）**；FL-28 为旧长用例测试超时，无产品缺陷/无断言差异；不关闭 FL-09/FL-20；最终完整 L3 仍须在包含本修复的新候选 SHA 上执行，L3 未通过前不写 L3/验收/合并。 |
+
+### P25 R3 的 FL-20 观察（2026-12-27，append-only；不改 FL-20 状态）
+
+- 候选 `69eec3dd`；第三次完整 L3（预算例外）主套件唯一失败：`b6i4-resize-performance.spec.ts:27` outbound 连续十次拖拽/保存，断言 `:58` `longTask >50ms` 收到 `[{duration:104,startTime:8649.5}]`；同 spec inbound 通过，列宽/10次保存断言通过；主套件 840 passed/1 failed/0 flaky，目录 39/39，P25 spec 20/20，单测 1354/1354。证据 `.local/evidence/p25/l3-r3/e2e-artifacts/main/b6i4-resize-performance-*/`、`.local/evidence/p25/l3-r3/R3-summary.md`。
+- **FL-20 保持 OPEN，不关闭**；本次失败与既有 FL-20 同族（该 spec inbound/outbound 长任务 >50ms 性能阈值，历史已有多次观察）。P25 未改 outbound 拖拽/性能逻辑；无 P25 回归证据。用户 2026-12-27 批准方案 A：仅对本 R3 的 FL-20 作一次性例外验收，不写全绿、不关闭 FL-20、不延伸其他 FL/批次/第四次 L3；50ms 阈值/断言未改、未重试、未重跑同 SHA。
