@@ -146,6 +146,16 @@ export function BusinessList<Row extends { id: Key }>(props: Props<Row>) {
           tableSummary={props.tableSummary}
           expandable={props.expandable}
           resultView={props.resultView}
+          resultToolbarExtra={config.resultToolbarExtra}
+          columnSettingExtra={
+            config.columnSettingExtra?.({
+              columns,
+              state,
+              defaultViewName: state.defaultActive
+                ? (views.defaultName ?? state.defaultView?.name ?? undefined)
+                : undefined,
+            })
+          }
         >
           {props.children}
         </BusinessListResults>

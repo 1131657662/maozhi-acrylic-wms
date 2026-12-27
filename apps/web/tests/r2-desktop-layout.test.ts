@@ -10,6 +10,7 @@ import {
   TABLE_MIN_BODY_ROWS,
   TABLE_REPORT_MIN_ROWS,
   TABLE_ROW_HEIGHT_FALLBACK,
+  TABLE_STOCK_MIN_ROWS,
   tableMinRowsFor,
   type TableHeightInput,
 } from '../src/components/BusinessList/use-table-height';
@@ -100,8 +101,11 @@ test('R2/U-10 V02 兼容：1280×800/1536×695 保留可见完整行数，页面
   }
 });
 
-test('R2/U-10 任务分类：入库/出库/库存查询保底 7 行，操作记录 4 行，报表保留 9 行容量', () => {
-  for (const kind of ['inbound', 'outbound', 'stock']) assert.equal(tableMinRowsFor(kind), TABLE_FIT_MIN_ROWS);
+test('R2/U-10 任务分类：入库/出库保底 7 行，库存查询按 P25 保底 5 行，操作记录 4 行，报表保留 9 行容量', () => {
+  for (const kind of ['inbound', 'outbound']) assert.equal(tableMinRowsFor(kind), TABLE_FIT_MIN_ROWS);
+  // P25（T11 V-04）：仅库存查询降为 5 行保底，使 1280×800 下表底与分页留在首屏；入库/出库仍 7 行。
+  assert.equal(tableMinRowsFor('stock'), TABLE_STOCK_MIN_ROWS);
+  assert.equal(TABLE_STOCK_MIN_ROWS, 5);
   assert.equal(tableMinRowsFor('audit'), TABLE_AUDIT_MIN_ROWS);
   for (const kind of ['report-details', 'report-stock-summary', 'report-turnover', 'report-aging', 'report-count-variance', 'stock-journal'])
     assert.equal(tableMinRowsFor(kind), TABLE_REPORT_MIN_ROWS);
@@ -130,8 +134,9 @@ test('R2/U-10 报表容量：1440×960 明细/流水仍 ≥9 行、汇总/库龄
 });
 
 test('R2/U-10 高频列表分页优先：库存查询与操作记录在 1920×945/1440×960 下合计与分页留在首屏', () => {
-  // 库存查询：行高 57、表体顶 386、合计+分页占高 109；1440 兼容阈值 ≥7 行。
-  const stock1920 = { viewportHeight: 945, bodyTop: 386, footerHeight: 109, rowHeight: 57, scrollbarHeight: 0, loadedRows: 50, minRows: TABLE_FIT_MIN_ROWS };
+  // 库存查询：行高 57、表体顶 386、合计+分页占高 109。
+  // P25 V-04：保底改为 5 行后，1440×960 仍按可用高度自然算得 7 行；1280×800 取 5 行且表底/分页留在首屏。
+  const stock1920 = { viewportHeight: 945, bodyTop: 386, footerHeight: 109, rowHeight: 57, scrollbarHeight: 0, loadedRows: 50, minRows: TABLE_STOCK_MIN_ROWS };
   const stock945 = computeTableBodyHeight(stock1920);
   assert.equal(stock945.rows, 7);
   assert.ok(pagerBottom(stock1920, stock945.maxHeight) <= 945 - TABLE_BOTTOM_GAP);
@@ -139,9 +144,11 @@ test('R2/U-10 高频列表分页优先：库存查询与操作记录在 1920×94
   const stock960 = computeTableBodyHeight(stock1440);
   assert.equal(stock960.rows, 7, '1440 compatibility keeps the ≥7 visible rows threshold');
   assert.ok(pagerBottom(stock1440, stock960.maxHeight) <= 960 - TABLE_BOTTOM_GAP);
-  // 1280×800：保底 7 行（既有 ≥5 可见门槛），允许页面滚动。
+  // 1280×800（P25 A02 门槛 ≥5）：保底 5 行；可用高度自然算得 5 行，表底合计/分页留在 800px 首屏内。
   const stock1280 = { ...stock1920, viewportHeight: 800 };
-  assert.equal(computeTableBodyHeight(stock1280).rows, 7);
+  const stock800 = computeTableBodyHeight(stock1280);
+  assert.equal(stock800.rows, 5);
+  assert.ok(pagerBottom(stock1280, stock800.maxHeight) <= 800 - TABLE_BOTTOM_GAP);
   // 操作记录：行高 57、首行 657（含 56px 常驻选择提示条）、表底占高 40；4 行时 1440 分页仍在首屏。
   const audit1440 = { viewportHeight: 960, bodyTop: 657, footerHeight: 40, rowHeight: 57, scrollbarHeight: 0, loadedRows: 50, minRows: TABLE_AUDIT_MIN_ROWS };
   const audit = computeTableBodyHeight(audit1440);

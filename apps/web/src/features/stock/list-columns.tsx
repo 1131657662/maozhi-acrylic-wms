@@ -16,12 +16,13 @@ import { roughLocationCopy } from '@wms/contracts';
 import { productDetailHref } from './detail-params';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { displayFieldValue } from './query-attributes';
+import { STOCK_RECOMMENDED_WIDTH } from './stock-column-layout';
 
-const ACTION_COLUMN_WIDTH = 128;
-const MERGED_ACTION_COLUMN_WIDTH = 128;
-// 合并视图列名带「合计」，需留足宽度避免表头省略。
-const MERGED_PACKAGES_WIDTH = 80;
-const MERGED_WEIGHT_WIDTH = 86;
+// P25 §3.1：行内只保留「核对」文字操作，其余进入更多；操作列按推荐布局 92px。
+const ACTION_COLUMN_WIDTH = STOCK_RECOMMENDED_WIDTH.action;
+// 分行表头文字较长（件数/按件重登记库存），保留独立宽度；其余布局使用推荐宽度。
+const SPLIT_PACKAGES_WIDTH = 128;
+const SPLIT_WEIGHT_WIDTH = 140;
 const SECONDARY_FIELD_KEYS = ['categoryCode', 'packageType', 'packageColor', 'strapColor', 'unit'] as const;
 
 export type StockLayerView = 'all' | 'aggregate' | 'bucket';
@@ -40,10 +41,12 @@ export interface StockColumnsConfig {
   split: StockSplit;
   canAdjust: boolean;
   onAdjust: (row: WebStockQueryRow) => void;
-  onViewBucket?: (row: WebStockQueryRow) => void;
+  /** P25：打开行级「件重明细」；trigger 用于关闭抽屉后回焦到触发按钮。 */
+  onViewBucket?: (row: WebStockQueryRow, trigger?: HTMLElement | null) => void;
   onRoughLocation?: (row: WebStockQueryRow) => void;
   /** 分仓核对：按当前行打开分仓抽屉（汇总行先回到明细分仓）。 */
-  onGap?: (row: WebStockQueryRow) => void;
+  /** P25：打开行级「分仓核对」；trigger 用于关闭抽屉后回焦到触发按钮。 */
+  onGap?: (row: WebStockQueryRow, trigger?: HTMLElement | null) => void;
   onToggleSelected?: (row: WebStockQueryRow) => void;
   isSelected?: (row: WebStockQueryRow) => boolean;
   show: ReadonlySet<string>;
@@ -66,7 +69,8 @@ export interface StockColumnsConfig {
 export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStockQueryRow>[] {
   const { layer, view, split, canAdjust, onAdjust, onViewBucket, onRoughLocation, onGap, onToggleSelected, isSelected, show, displayFields, displayLabels, search } = config;
   const merged = layer === 'all';
-  const showRough = layer !== 'all';
+  // P25 §3.1：全部层默认不显示粗位置列，但保留在列设置/显示方案中按需开启；聚合层保持既有默认显示。
+  const showRough = layer !== 'all' || show.has('rough');
   const splitRow = Boolean(split);
   const totalSuffix = merged ? '（合计）' : '';
   const highlightFor = (field: string) => (search && matchesSearchField(search.field, field) ? search : undefined);
@@ -78,34 +82,12 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     row.bucket.pieces === 0;
   return [
     {
-      title: '仓库',
-      dataIndex: 'warehouseCode',
-      width: 92,
-      sorter: true,
-      ellipsis: false,
-      render: (_, row) => {
-        if (view === 'by-product') return `覆盖 ${row.warehouseCount ?? 0} 个仓库`;
-        if (view === 'by-warehouse')
-          return (
-            <span data-testid="stock-warehouse-product-count" style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
-              {`${row.warehouseName || stockPageCopy.missing} · ${row.productCount ?? 0} 款商品`}
-            </span>
-          );
-        const text = row.warehouseName || stockPageCopy.missing;
-        return (
-          <span data-testid="stock-warehouse-name" style={{ display: 'block', overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
-            <Highlighted text={text} search={highlightFor('warehouseName')} />
-          </span>
-        );
-      },
-    },
-    {
       // P2-01：品名 / 完整型号 / 业务编码集中同列分行；用 dataIndex 数组避开默认的整格单行溢出，
       // 由 OverflowText 按行提供「实际截断才展示全文」的 Tooltip 兜底（hover-tooltip 断言同口径）。
       title: '商品名称',
       key: 'productName',
       dataIndex: ['productName'] as unknown as string,
-      width: 190,
+      width: STOCK_RECOMMENDED_WIDTH.productName,
       fixed: 'left',
       sorter: true,
       hideInSetting: true,
@@ -134,19 +116,44 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       },
     },
     {
+      title: '仓库',
+      dataIndex: 'warehouseCode',
+      width: STOCK_RECOMMENDED_WIDTH.warehouseCode,
+      sorter: true,
+      ellipsis: false,
+      render: (_, row) => {
+        if (view === 'by-product') return `覆盖 ${row.warehouseCount ?? 0} 个仓库`;
+        if (view === 'by-warehouse')
+          return (
+          <span data-testid="stock-warehouse-product-count" style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}>
+              {`${row.warehouseName || stockPageCopy.missing} · ${row.productCount ?? 0} 款商品`}
+            </span>
+          );
+        const text = row.warehouseName || stockPageCopy.missing;
+        return (
+          <span
+            data-testid="stock-warehouse-name"
+            style={{ display: 'block', lineHeight: '18px', overflowWrap: 'anywhere', whiteSpace: 'normal' }}
+          >
+            <Highlighted text={text} search={highlightFor('warehouseName')} />
+          </span>
+        );
+      },
+    },
+    {
+      title: '货主',
+      dataIndex: 'ownerName',
+      width: STOCK_RECOMMENDED_WIDTH.ownerName,
+      // 允许换行完整展示（不再默认单行省略）；旧测试要求 1440/1280 可见「货主」列。
+      ellipsis: false,
+    },
+    {
       // 保留既有列 key（保存视图/列设置兼容）：默认隐藏，型号已并入商品列分行；旧视图显式开启仍可恢复。
       title: '商品规格',
       dataIndex: 'productModel',
       width: 96,
       hideInTable: true,
       render: (_, row) => row.productModel ?? stockPageCopy.missing,
-    },
-    {
-      title: '货主',
-      dataIndex: 'ownerName',
-      width: 80,
-      // 允许换行完整展示（不再默认单行省略）；旧测试要求 1440/1280 可见「货主」列。
-      ellipsis: false,
     },
     {
       title: '业务编码',
@@ -195,27 +202,27 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
     {
       title: splitRow ? '件数（按件重登记库存）' : `库存包数${totalSuffix}`,
       dataIndex: 'packages',
-      width: merged || splitRow ? MERGED_PACKAGES_WIDTH : 88,
+      width: splitRow ? SPLIT_PACKAGES_WIDTH : STOCK_RECOMMENDED_WIDTH.packages,
       align: 'right',
       // F-DR-01：表头完整可辨（允许换行，不省略成「库存…」）。
       ellipsis: false,
       sorter: true,
-      render: (_, row) => <span data-testid="stock-row-packages">{row.packages}</span>,
+      render: (_, row) => <StockPackagesCell value={row.packages} />,
     },
     {
-      // F-DR-01：合并合计列用「重量（吨，合计）」两行可完整显示（宽度 86），不省略成「库存…」。
+      // F-DR-01：合并合计列用「重量（吨，合计）」两行可完整显示，不省略成「库存…」。
       title: splitRow ? '重量（吨，按件重登记库存）' : `重量（吨${merged ? '，合计' : ''}）`,
       dataIndex: 'weightGrams',
-      width: merged || splitRow ? MERGED_WEIGHT_WIDTH : 96,
+      width: splitRow ? SPLIT_WEIGHT_WIDTH : STOCK_RECOMMENDED_WIDTH.weightGrams,
       align: 'right',
       ellipsis: false,
       sorter: true,
-      render: (_, row) => <span data-testid="stock-row-tonnes">{tonnes(row.weightGrams)}</span>,
+      render: (_, row) => <StockWeightCell grams={row.weightGrams} />,
     },
     {
       title: `${stockBalanceCopy.pending}${splitRow ? '' : totalSuffix}`,
       dataIndex: 'pending',
-      width: 80,
+      width: STOCK_RECOMMENDED_WIDTH.pending,
       align: 'right',
       ellipsis: false,
       render: (_, row) =>
@@ -232,17 +239,13 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
             </span>
           </HintTooltip>
         ) : (
-          <span data-testid="stock-pending" style={{ whiteSpace: 'nowrap' }}>
-            {row.pending.packages} {stockBalanceCopy.packages}
-            <br />
-            {tonnes(row.pending.weightGrams)} {stockBalanceCopy.tonnes}
-          </span>
+          <StockPendingCell packages={row.pending.packages} weightGrams={row.pending.weightGrams} />
         ),
     },
     {
       title: `${stockBalanceCopy.available}${splitRow ? '' : totalSuffix}`,
       dataIndex: 'available',
-      width: 82,
+      width: STOCK_RECOMMENDED_WIDTH.available,
       align: 'right',
       ellipsis: false,
       render: (_, row) =>
@@ -278,31 +281,29 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       hideInTable: !show.has('gap'),
       render: (_, row) => <GapCell row={row} split={split} />,
     },
-    ...(showRough
-      ? [
-          {
-            title: roughLocationCopy.area,
-            dataIndex: 'roughArea',
-            width: 112,
-            render: (_: unknown, row: WebStockQueryRow) => (
-              <span data-testid="stock-rough-area">{row.roughArea ?? '—'}</span>
-            ),
-          },
-          {
-            title: roughLocationCopy.packagingTrait,
-            dataIndex: 'packagingTrait',
-            width: 120,
-            render: (_: unknown, row: WebStockQueryRow) => (
-              <span data-testid="stock-packaging-trait">{row.packagingTrait ?? '—'}</span>
-            ),
-          },
-        ]
-      : []),
+    {
+      title: roughLocationCopy.area,
+      dataIndex: 'roughArea',
+      width: 112,
+      hideInTable: !showRough,
+      render: (_: unknown, row: WebStockQueryRow) => (
+        <span data-testid="stock-rough-area">{row.roughArea ?? '—'}</span>
+      ),
+    },
+    {
+      title: roughLocationCopy.packagingTrait,
+      dataIndex: 'packagingTrait',
+      width: 120,
+      hideInTable: !showRough,
+      render: (_: unknown, row: WebStockQueryRow) => (
+        <span data-testid="stock-packaging-trait">{row.packagingTrait ?? '—'}</span>
+      ),
+    },
     {
       title: stockPageCopy.aging,
       dataIndex: 'agingBuckets',
       // F23/R2-T8-F01：库龄列需完整显示「不可归龄」状态与吨数，不靠省略号/Tooltip 兜底；较长的吨数在列内换行。
-      width: 168,
+      width: STOCK_RECOMMENDED_WIDTH.agingBuckets,
       hideInTable: !show.has('aging'),
       ellipsis: false,
       render: (_, row) =>
@@ -339,19 +340,46 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
       title: '操作',
       key: 'action',
       valueType: 'option',
-      width: merged ? MERGED_ACTION_COLUMN_WIDTH : ACTION_COLUMN_WIDTH,
+      width: ACTION_COLUMN_WIDTH,
       fixed: 'right',
       hideInSetting: true,
       render: (_, row) => {
         const showAdjust = canAdjust && view === 'rows' && adjustAllowed(row);
-        const showBucket = view === 'rows' && merged && row.bucket.pieces > 0 && onViewBucket !== undefined;
-        const showRoughLocation = view === 'rows' && showRough && onRoughLocation !== undefined;
+        const showBucket =
+          view === 'rows' &&
+          merged &&
+          row.bucket.pieces > 0 &&
+          (split !== 'bucket' || typeof row.pieceWeightGrams === 'number') &&
+          onViewBucket !== undefined;
+        // P25-11（T6 R-02）：split 行不提供按聚合层目标执行的「更新粗位置」入口（含全部层开启粗位置列时）；
+        // 桶级粗位置维护仍在全量桶层视图与行级件重明细抽屉内按权限保留。
+        const showRoughLocation = view === 'rows' && showRough && !splitRow && onRoughLocation !== undefined;
         const showGap = onGap !== undefined && view !== 'by-warehouse';
         const showSelect = onToggleSelected !== undefined && view === 'rows';
         const showDetail = view !== 'by-warehouse' && Boolean(row.productCode);
         const selected = isSelected?.(row) ?? false;
         if (!showAdjust && !showBucket && !showRoughLocation && !showGap && !showSelect && !showDetail) return null;
+        // 更多菜单项点击后回焦到「更多」触发按钮（行抽屉关闭时由工作区归还焦点）。
+        let moreTrigger: HTMLElement | null = null;
         const moreItems: MenuProps['items'] = [];
+        if (showBucket)
+          moreItems.push({
+            key: 'bucket',
+            label: bucketCopy.viewBucket,
+            onClick: () => onViewBucket!(row, moreTrigger),
+          });
+        if (showAdjust)
+          moreItems.push({
+            key: 'adjust',
+            label: '调整库存',
+            onClick: () => onAdjust(row),
+          });
+        if (showRoughLocation)
+          moreItems.push({
+            key: 'rough-location',
+            label: roughLocationCopy.update,
+            onClick: () => onRoughLocation!(row),
+          });
         if (showDetail)
           moreItems.push({
             key: 'detail',
@@ -372,25 +400,15 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
             onClick: () => onToggleSelected!(row),
           });
         return (
-          <Space size={0} wrap className="stock-row-actions">
+          <Space size={0} wrap={false} className="stock-row-actions">
             {showGap && (
-              <Button type="link" size="small" className="stock-row-action" onClick={() => onGap!(row)}>
+              <Button
+                type="link"
+                size="small"
+                className="stock-row-action"
+                onClick={(event) => onGap!(row, event.currentTarget)}
+              >
                 {stockPageCopy.gap.check}
-              </Button>
-            )}
-            {showAdjust && (
-              <Button type="link" size="small" className="stock-row-action" onClick={() => onAdjust(row)}>
-                调整库存
-              </Button>
-            )}
-            {showBucket && (
-              <Button type="link" size="small" className="stock-row-action" onClick={() => onViewBucket!(row)}>
-                {bucketCopy.viewBucket}
-              </Button>
-            )}
-            {showRoughLocation && (
-              <Button type="link" size="small" className="stock-row-action" onClick={() => onRoughLocation!(row)}>
-                {roughLocationCopy.update}
               </Button>
             )}
             {moreItems.length > 0 && (
@@ -399,6 +417,9 @@ export function stockListColumns(config: StockColumnsConfig): ProColumns<WebStoc
                 <span style={{ display: 'inline-flex' }}>
                   <Tooltip title={stockPageCopy.actionMore} trigger={['hover', 'focus']}>
                     <Button
+                      ref={(node) => {
+                        moreTrigger = node;
+                      }}
                       type="text"
                       size="small"
                       className="stock-row-more"
@@ -424,6 +445,69 @@ function matchesSearchField(field: string, column: string): boolean {
 
 function highlightByText(search: StockSearchHighlight | undefined): StockSearchHighlight | undefined {
   return search;
+}
+
+/** P25 §3.1.7：数值保持 14px、等宽数字；有效 0 用次色弱化但不隐藏、不替换为 — 或空串。 */
+function numericTone(token: ReturnType<typeof theme.useToken>['token'], value: number): string | undefined {
+  return value === 0 ? token.colorTextSecondary : undefined;
+}
+
+function StockPackagesCell({ value }: { value: number }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      data-testid="stock-row-packages"
+      style={{
+        color: numericTone(token, value),
+        fontSize: token.fontSize,
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {value}
+    </span>
+  );
+}
+
+function StockWeightCell({ grams }: { grams: number }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      data-testid="stock-row-tonnes"
+      style={{
+        color: numericTone(token, grams),
+        fontSize: token.fontSize,
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {tonnes(grams)}
+    </span>
+  );
+}
+
+function StockPendingCell({ packages, weightGrams }: { packages: number; weightGrams: number }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      data-testid="stock-pending"
+      style={{
+        display: 'inline-block',
+        lineHeight: '16px',
+        whiteSpace: 'nowrap',
+        fontSize: token.fontSize,
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      <span style={{ color: numericTone(token, packages) }}>
+        {packages} {stockBalanceCopy.packages}
+      </span>
+      <br />
+      <span style={{ color: numericTone(token, weightGrams) }}>
+        {tonnes(weightGrams)} {stockBalanceCopy.tonnes}
+      </span>
+    </span>
+  );
 }
 
 /** 安全高亮：只切分显示文本为 React 节点，不使用 dangerouslySetInnerHTML。 */

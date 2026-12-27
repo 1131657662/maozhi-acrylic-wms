@@ -5,6 +5,7 @@ import {
   computeTableBodyHeight,
   TABLE_BOTTOM_GAP,
   TABLE_REPORT_MIN_ROWS,
+  TABLE_STOCK_MIN_ROWS,
   tableMinRowsFor,
   type TableHeightInput,
 } from '../src/components/BusinessList/use-table-height';
@@ -142,21 +143,28 @@ test('R2-T8-F02 measurement wiring：inset 取内容坐标首行起点（含 scr
   assert.ok(source.includes('firstRowRect.top - bodyRect.top + body.scrollTop'), 'inset 必须加回 scrollTop，表体滚动后仍稳定');
   assert.ok(source.includes('contentInset,'));
   assert.ok(source.includes('Math.ceil(rows * rowHeight + contentInset + scrollbarHeight - FLOAT_EPSILON)'));
-  for (const kind of ['stock', 'report-stock-summary', 'report-aging', 'report-turnover']) {
+  for (const kind of ['report-stock-summary', 'report-aging', 'report-turnover']) {
     assert.ok(tableMinRowsFor(kind) >= 7, `${kind} 最小行数门槛不下调`);
   }
+  // P25（T11 V-04）：仅库存查询按 P25 调整保底为 5 行（14px 不可归龄两行后行高 57px，1280×800 需保表底/分页首屏可见）。
+  assert.equal(tableMinRowsFor('stock'), TABLE_STOCK_MIN_ROWS);
+  for (const kind of ['inbound', 'outbound']) assert.equal(tableMinRowsFor(kind), 7, `${kind} 仍保底 7 行`);
   assert.equal(TABLE_BOTTOM_GAP, 16);
 });
 
-test('R2-T8-F01 库存库龄列与 StockAgingCell：留足不可归龄状态+吨数宽度，去掉省略截断并允许换行', () => {
+test('P25-14 库存库龄列与 StockAgingCell：140px 列内以 14px 完整显示不可归龄状态与吨数（取代 R2-T8-F01 的 ≥160px 旧期望）', () => {
   const columns = readFileSync(new URL('../src/features/stock/list-columns.tsx', import.meta.url), 'utf8');
   const aging = readFileSync(new URL('../src/features/stock/aging-cell.tsx', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../src/features/stock/stock-column-layout.ts', import.meta.url), 'utf8');
   const block = columns.slice(columns.indexOf('title: stockPageCopy.aging'), columns.indexOf('title: \'最近变动\''));
-  const width = Number(/width:\s*(\d+)/.exec(block)?.[1]);
-  assert.ok(width >= 160, `库龄列宽至少容纳实测 152px 的不可归龄文本，当前 ${width}`);
+  // P25-14：列宽保持推荐预算 140px（总宽 1084 不破），由单元格内两行布局保证 14px 完整可读。
+  assert.ok(block.includes('width: STOCK_RECOMMENDED_WIDTH.agingBuckets'), '库龄列使用推荐预算宽度');
+  assert.match(layout, /agingBuckets:\s*140/);
   assert.equal(block.includes('ellipsis: false'), true, '列级不启用 antd ellipsis 截断');
-  assert.equal(aging.includes("textOverflow: 'ellipsis'"), false, '不可归龄状态/吨数不得再用省略号截断');
-  assert.equal(aging.includes("whiteSpace: 'nowrap'"), false, '不可归龄文本不得强制单行裁切');
+  assert.equal(aging.includes('textOverflow'), false, '不可归龄状态/吨数不得再用省略号截断');
+  assert.equal(aging.includes('fontSizeSM'), false, '不可归龄不得降为 12px（P25-14）');
+  assert.ok(aging.includes('fontSize: token.fontSize'), '主状态字号保持 14px');
+  assert.equal(aging.includes("whiteSpace: 'nowrap'"), false, '不可归龄文本不得强制单行裁切（可状态/吨数分两行完整显示）');
   assert.ok(aging.includes("whiteSpace: 'normal'") && aging.includes("overflowWrap: 'anywhere'"), '超长吨数时可在列内换行完整显示');
   assert.ok(aging.includes('stockPageCopy.unaging') && aging.includes('tonnes(props.unagingGrams)'), '状态与吨数仍完整渲染');
 });

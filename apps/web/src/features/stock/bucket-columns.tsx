@@ -1,5 +1,5 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { Button, Space } from 'antd';
+import { Button, Space, theme } from 'antd';
 import { roughLocationCopy, tonnes, type StockBucketRow } from '@wms/contracts';
 import { gramsToKilograms } from '../document-lines/measure-format';
 import { bucketCopy as copy } from './bucket-copy';
@@ -139,4 +139,104 @@ export function bucketColumns(
         ]
       : []),
   ];
+}
+
+/** 行级件重明细需要的列：批号、等级、单件重量、件数、重量、粗位置（区域/包装特征）与权限操作。 */
+const ROW_BUCKET_COLUMNS = [
+  'batchNo',
+  'grade',
+  'pieceWeightGrams',
+  'pieces',
+  'weightGrams',
+  'roughArea',
+  'packagingTrait',
+] as const;
+
+const ROW_BUCKET_WIDTH: Record<string, number> = {
+  batchNo: 112,
+  grade: 86,
+  pieceWeightGrams: 124,
+  pieces: 88,
+  weightGrams: 104,
+  roughArea: 116,
+  packagingTrait: 124,
+};
+
+/**
+ * P25 §3.4.5：行级「件重明细」列——复用 bucketColumns 的字段/排序/文案/数据口径，只收窄为当前行需要的一组列；
+ * 管理员可调整件数/更新粗位置，operator 不传操作即只读。数字保持 14px、右对齐、等宽，0 值次色不隐藏。
+ */
+export function rowBucketColumns(
+  sort: BucketSortState,
+  onAdjust?: (row: StockBucketRow) => void,
+  onRoughLocation?: (row: StockBucketRow) => void,
+): ProColumns<StockBucketRow>[] {
+  const fields = bucketColumns(sort)
+    .filter((column) => (ROW_BUCKET_COLUMNS as readonly string[]).includes(String(column.dataIndex)))
+    .map((column) => {
+      const key = String(column.dataIndex);
+      const width = ROW_BUCKET_WIDTH[key] ?? Number(column.width) ?? 100;
+      if (key === 'pieces') return { ...column, width, render: (_: unknown, row: StockBucketRow) => <BucketPiecesCell value={row.pieces} /> };
+      if (key === 'weightGrams') return { ...column, width, render: (_: unknown, row: StockBucketRow) => <BucketWeightCell grams={row.weightGrams} /> };
+      return { ...column, width };
+    });
+  if (!onAdjust && !onRoughLocation) return fields;
+  return [
+    ...fields,
+    {
+      title: '操作',
+      key: 'action',
+      width: Math.max(120, (onAdjust ? 86 : 0) + (onRoughLocation ? 92 : 0)),
+      fixed: 'right',
+      hideInSetting: true,
+      render: (_: unknown, row: StockBucketRow) => (
+        <Space size={0}>
+          {onAdjust && (
+            <Button type="link" size="small" data-testid="stock-row-bucket-adjust" onClick={() => onAdjust(row)}>
+              {copy.adjust}
+            </Button>
+          )}
+          {onRoughLocation && (
+            <Button type="link" size="small" data-testid="stock-row-bucket-rough" onClick={() => onRoughLocation(row)}>
+              {roughLocationCopy.update}
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+}
+
+function BucketPiecesCell({ value }: { value: number }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      data-testid="stock-bucket-pieces"
+      style={{
+        color: value === 0 ? token.colorTextSecondary : undefined,
+        fontSize: token.fontSize,
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {value}
+    </span>
+  );
+}
+
+function BucketWeightCell({ grams }: { grams: number }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      data-testid="stock-bucket-tonnes"
+      style={{
+        color: grams === 0 ? token.colorTextSecondary : undefined,
+        fontSize: token.fontSize,
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {tonnes(grams)}
+    </span>
+  );
 }

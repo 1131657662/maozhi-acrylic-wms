@@ -55,11 +55,24 @@ export function StockAgingCell(props: StockAging) {
             data-testid="stock-unaging"
             style={{
               color: token.colorWarningText,
+              // P25-14：不可归龄是主状态信息，保持 14px；140px 列内允许「状态」与「吨数」分两行完整显示（不缩字号、不省略）。
+              fontSize: token.fontSize,
+              lineHeight: '18px',
               whiteSpace: 'normal',
               overflowWrap: 'anywhere',
             }}
           >
-            <WarningOutlined /> {stockPageCopy.unaging} {tonnes(props.unagingGrams)} {stockPageCopy.tonnes}
+            <WarningOutlined /> {stockPageCopy.unaging}{' '}
+            <span
+              style={{
+                display: 'inline-block',
+                maxWidth: '100%',
+                whiteSpace: 'normal',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {tonnes(props.unagingGrams)} {stockPageCopy.tonnes}
+            </span>
           </span>
         )}
       </div>

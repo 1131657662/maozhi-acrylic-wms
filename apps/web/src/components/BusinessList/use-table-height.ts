@@ -2,8 +2,15 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /** 行高兜底：与 middle 密度两行单元格既有 44px 基线一致；有真实行时以渲染测量为准。 */
 export const TABLE_ROW_HEIGHT_FALLBACK = 44;
-/** 高频业务列表（入库/出库/库存查询）的稳定最小完整行数；更小视口允许页面纵向滚动，分页仍可达。 */
+/** 高频业务列表（入库/出库）的稳定最小完整行数；更小视口允许页面纵向滚动，分页仍可达。 */
 export const TABLE_FIT_MIN_ROWS = 7;
+/**
+ * P25（T11 V-04）：库存查询的保底最小完整行数。
+ * 库存主表在 14px「不可归龄」两行状态下实测行高更高；小视口若仍强制 7 行会把表底合计/分页推到首屏外。
+ * 这里只把保底降到 5 行；高视口/标准桌面仍由「可用高度 − 表底占高」自然算出 7 行及以上。
+ * 入库/出库继续使用 TABLE_FIT_MIN_ROWS（7 行），不受本常量影响。
+ */
+export const TABLE_STOCK_MIN_ROWS = 5;
 /** 操作记录行高较大且上方筛选/统计占高较大：最小 4 行，优先让合计/分页留在首屏。 */
 export const TABLE_AUDIT_MIN_ROWS = 4;
 /** 报表类（允许页面滚动）：保留既有报表首屏容量门槛的最小完整行数。 */
@@ -15,10 +22,11 @@ export const TABLE_BOTTOM_GAP = 16;
 /** 首次布局测量前的初始表体高度（等于稳定最小行数），不是长期上限。 */
 export const TABLE_INITIAL_BODY_HEIGHT = TABLE_FIT_MIN_ROWS * TABLE_ROW_HEIGHT_FALLBACK;
 
-/** 按列表任务类别确定最小完整行数：高频列表优先首屏分页，报表保留既有容量。 */
+/** 按列表任务类别确定保底最小完整行数：库存查询按 P25 允许 5 行保底，入库/出库保持 7 行，报表保留既有容量。 */
 export function tableMinRowsFor(kind: string): number {
   if (kind === 'audit') return TABLE_AUDIT_MIN_ROWS;
-  if (kind === 'inbound' || kind === 'outbound' || kind === 'stock') return TABLE_FIT_MIN_ROWS;
+  if (kind === 'inbound' || kind === 'outbound') return TABLE_FIT_MIN_ROWS;
+  if (kind === 'stock') return TABLE_STOCK_MIN_ROWS;
   return TABLE_REPORT_MIN_ROWS;
 }
 

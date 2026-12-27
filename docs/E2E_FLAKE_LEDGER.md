@@ -878,3 +878,26 @@ npx playwright test tests/e2e/<spec>.spec.ts:<line> --repeat-each=5
 - **状态说明**：FL-26/FL-27 均为 **OPEN/待复现**；关闭需按台账标准具备首跑/重试/隔离/repeat5/证据五列并完成 repeat5（现缺 repeat5，未关闭）；本次 t32 **18/18 定向 PASS**（主 17 + 目录 1；非完整 L3）不替代完整 L3 判定，也不改 FL-09/FL-20 的 OPEN 状态。
 - **非 FL 的 R1 处理（摘要）**：R1-02 根因为预期 HintTooltip focus（关闭 ImportDrawer 后 focus 回触发按钮开提示；首 Esc 只关提示、次 Esc 才关下层 BatchDrawer），非产品缺陷，t31 测试同步、t32 独立通过（CLOSED）；R1-03 旧 aria-label 断言按共享 HintTooltip 新语义同步（wrapper 名=导入客户、禁用原因由 focus Tooltip/aria-describedby 承载），t32 通过（CLOSED）；R1-04..R1-07 `scrollbar-overlay.spec` 按真实 `probeWidth=0` headless When-scrolling 分支适配，t32 独立 headless 11/11（CLOSED）；R1-08 sidebar-ia 按 probeWidth 等淡出收敛后原断言通过（CLOSED）；R1-09 为产品回归，t30 `1e53b651` 修 `stock/customer-image.tsx` 画布容器零 padding（390 显示宽 310→约 10.33px，原 9.8；1440/1280 自然宽 480 不变），t32 P19 通过（CLOSED；1280 未单测低残余）。
 - **边界**：t29 R1 为第一次完整最终 L3（@ `e3c60bf7`）失败，结果原样保留；`docs/E2E_FLAKE_LEDGER.md` 本节仅追加观察，未修改历史段/未关闭既有 FL；t32 为定向复验，不是第二次完整 L3；O8 docs-only 提交为新最终候选（父 `03da66d1`；SHA 见回传与 `.local/overlay-rectification/OVR-FINAL-CLOSE-OUT.md`），第二次（最后一次）完整 L3 待 verifier 对该 SHA 执行；未 merge/push/预览/服务器。
+
+## P25 库存查询页优化（2026-12-26 T12 阶段，append-only；不关闭 FL-09/FL-20）
+
+| 观察 | 用例/位置 | 首跑 | 隔离/重跑 | 归类与证据 | 结论/状态 |
+|---|---|---|---|---|---|
+| **FL-28（新观察；OPEN/待重复验证；未关闭）** | `tests/e2e/stock-three-pages.spec.ts` 的 P17 查询组合搜索长用例（T13 完整 spec 运行） | 默认单测 30s 下 35 passed / 1 failed，该 P17 用例耗时约 33.6s 撞 30s 超时，无稳定产品断言差异（`p25-t13-three-pages.log`） | 两次隔离在 30s 总超时下于不同等待点中断（`p25-t13-p17-isolate*.log`）；同文件不改测试/产品，以 runner `--timeout=60000` 重跑 36 passed（P17 30.2s，8.5m；`p25-t13-three-pages-t60.log`） | 测试/环境慢用例导致超时（非 V-04 产品回归证据，无代码/断言放宽、无 retries/固定 sleep）；T8 早前同文件 36/36 通过 | **OPEN/待验证**；未做 repeat5，不关闭/不称 L3；最终完整 L3 观察；当前只登记观察，不修改旧 spec、不增加 retries 或提高仓库默认阈值 |
+
+- 边界：本次 T13 的 P25 spec 18/18、回归 17/17、`check:preflight`/`build` 已通过；`stock-three-pages` 的 30s 超时观察仅作治理记录，不是 P25 产品缺陷，也不以 `--timeout=60000` 重跑结果替代最终 L3 或关闭 FL-28。历史 FL-09/FL-20 保持 OPEN，不继承例外。
+
+### FL-28 关闭（P25 T16，2026-12-26；append-only，不修改历史行）
+
+| 证据列 | 内容 |
+|---|---|
+| 首跑失败 | T13 默认 30s：`stock-three-pages.spec.ts` 35 passed / 1 failed，P17 用例 33.6s 撞 30s 超时；T14 独立默认 30s 两次 timeout（一次 32.94s），无稳定产品断言差异；旧日志 `.local/evidence/p25/t16-old-failure-*.log`、`p25-t13-three-pages.log`、`p25-t13-p17-isolate*.log`。 |
+| 重试/隔离 | 隔离同用例 60s 通过：T13 `--timeout=60000` 整文件 36/36；T14 60s 两次 pass（一次 25.329s）；不将这些重跑当 L3，仅归因测试超时。 |
+| 修复 | `b9c72bfd`（P25 T16）：仅 `tests/e2e/stock-three-pages.spec.ts` 的 P17 单条用例体加 `test.setTimeout(60_000)` + 注释（+3 行）；不改全局配置/产品/断言，不加 sleep/retries/放宽断言。 |
+| repeat5 | T16 修复后同用例 `--repeat-each=5` **5/5 pass**（27.0/20.3/23.8/17.1/17.4s，总 2.4m）；`stock-three-pages.spec.ts` 默认 runner 30s 下整文件 **36/36 pass**（5.6m，P17 22.6s），`.local/evidence/p25/t16-new-single.log`、`t16-new-repeat5.log`、`t16-new-three-pages.log`、`t16-summary.md`。 |
+| 状态 | **CLOSED（2026-12-26，test-only timeout 超时治理）**；FL-28 为旧长用例测试超时，无产品缺陷/无断言差异；不关闭 FL-09/FL-20；最终完整 L3 仍须在包含本修复的新候选 SHA 上执行，L3 未通过前不写 L3/验收/合并。 |
+
+### P25 R3 的 FL-20 观察（2026-12-27，append-only；不改 FL-20 状态）
+
+- 候选 `69eec3dd`；第三次完整 L3（预算例外）主套件唯一失败：`b6i4-resize-performance.spec.ts:27` outbound 连续十次拖拽/保存，断言 `:58` `longTask >50ms` 收到 `[{duration:104,startTime:8649.5}]`；同 spec inbound 通过，列宽/10次保存断言通过；主套件 840 passed/1 failed/0 flaky，目录 39/39，P25 spec 20/20，单测 1354/1354。证据 `.local/evidence/p25/l3-r3/e2e-artifacts/main/b6i4-resize-performance-*/`、`.local/evidence/p25/l3-r3/R3-summary.md`。
+- **FL-20 保持 OPEN，不关闭**；本次失败与既有 FL-20 同族（该 spec inbound/outbound 长任务 >50ms 性能阈值，历史已有多次观察）。P25 未改 outbound 拖拽/性能逻辑；无 P25 回归证据。用户 2026-12-27 批准方案 A：仅对本 R3 的 FL-20 作一次性例外验收，不写全绿、不关闭 FL-20、不延伸其他 FL/批次/第四次 L3；50ms 阈值/断言未改、未重试、未重跑同 SHA。

@@ -186,7 +186,8 @@
       "tests/e2e/stock-pending.spec.ts",
       "tests/e2e/stock-source.spec.ts",
       "tests/e2e/stock-three-pages.spec.ts",
-      "tests/e2e/p24-stock-search.spec.ts"
+      "tests/e2e/p24-stock-search.spec.ts",
+      "tests/e2e/p25-stock-query.spec.ts"
     ],
     "apps/web/config/routes.ts": [
       "tests/e2e/billing.spec.ts",
@@ -341,7 +342,8 @@
       "tests/e2e/list-ux-a-sort.spec.ts",
       "tests/e2e/web-list-preferences.spec.ts",
       "tests/e2e/web-list-states.spec.ts",
-      "tests/e2e/web-lists.spec.ts"
+      "tests/e2e/web-lists.spec.ts",
+      "tests/e2e/p25-stock-query.spec.ts"
     ],
     "apps/web/src/features/workbench/": [
       "tests/e2e/workbench-density.spec.ts",
@@ -387,7 +389,8 @@
       "tests/e2e/p21-container-w2.spec.ts",
       "tests/e2e/web-list-preferences.spec.ts",
       "tests/e2e/web-list-states.spec.ts",
-      "tests/e2e/web-lists.spec.ts"
+      "tests/e2e/web-lists.spec.ts",
+      "tests/e2e/p25-stock-query.spec.ts"
     ],
     "apps/web/src/components/form-protection/": [
       "tests/e2e/document-draft-conflicts.spec.ts",
@@ -665,7 +668,8 @@
       "tests/e2e/stock-movements.spec.ts",
       "tests/e2e/stock-p20.spec.ts",
       "tests/e2e/stock-pending.spec.ts",
-      "tests/e2e/stock-source.spec.ts"
+      "tests/e2e/stock-source.spec.ts",
+      "tests/e2e/p25-stock-query.spec.ts"
     ],
     "apps/api/src/features/stocktake/": [
       "tests/e2e/stocktake-blind.spec.ts",

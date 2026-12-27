@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { STOCK_ROW_SCOPE_MAX_LENGTH, stockBucketQuerySchema, stockRowScopeSchema } from '@wms/contracts';
 import { shareSchemas } from '../src/openapi-schemas.ts';
 import { shipmentOperations } from '../src/features/shipments/openapi.ts';
 import { openApiDocument, operations } from '../src/openapi.ts';
@@ -326,4 +328,114 @@ test('P23 Wave 4 F-01：handoff 时间字段（lastSeen/confirmedAt/context.reso
   const recordItem = resolve(detailItems.items)!;
   const context = unwrapObject(recordItem.properties!.context);
   assert.ok(isDateTime(context?.properties?.resolvedAt), 'context.resolvedAt 为 ISO date-time/null');
+});
+
+test('P25 T7A R-05：/stock/buckets rowScope 机器 schema 为字符串（URL 编码 JSON 对象），运行时仍严格解析 JSON', () => {
+  type Json = Record<string, any>;
+  type BucketParameter = { in?: string; name?: string; required?: boolean; schema?: Json };
+  type BucketDocument = {
+    paths: Record<string, { get?: { parameters?: BucketParameter[]; summary?: string } }>;
+    components: { schemas: Record<string, Json> };
+  };
+  const resolve = (document: BucketDocument, schema: Json | undefined): Json | undefined => {
+    const seen = new Set<string>();
+    let current = schema;
+    while (current?.$ref) {
+      const name = String(current.$ref).split('/').at(-1)!;
+      assert.ok(!seen.has(name), `schema 引用不得循环：${name}`);
+      seen.add(name);
+      current = document.components.schemas[name];
+    }
+    return current;
+  };
+  const rowScopeParam = (document: BucketDocument) =>
+    (document.paths['/stock/buckets']?.get?.parameters ?? []).find(
+      (parameter) => parameter.in === 'query' && parameter.name === 'rowScope',
+    );
+  const assertStringSchema = (document: BucketDocument, source: string) => {
+    const rowScope = rowScopeParam(document);
+    assert.ok(rowScope, `${source}: GET /stock/buckets 必须声明 rowScope query 参数`);
+    assert.equal(rowScope.required ?? false, false, `${source}: rowScope 仍为可选`);
+    const schema = resolve(document, rowScope.schema)!;
+    assert.equal(schema.type, 'string', `${source}: rowScope 机器类型必须是 string`);
+    assert.equal(schema.properties, undefined, `${source}: rowScope 不得再声明嵌套对象属性`);
+    assert.equal(schema.additionalProperties, undefined, `${source}: rowScope 不得声明 additionalProperties`);
+    assert.equal(schema.minLength, 1, `${source}: 空串在运行时 422`);
+    assert.equal(schema.maxLength, STOCK_ROW_SCOPE_MAX_LENGTH, `${source}: 整段 JSON 长度上限`);
+    assert.match(String(schema.description), /URL 编码/, `${source}: 说明 URL 编码`);
+    assert.match(String(schema.description), /JSON 对象字符串/, `${source}: 说明 JSON 对象字符串`);
+    assert.match(String(schema.description), /不是嵌套查询对象/, `${source}: 禁止嵌套对象`);
+    for (const field of ['warehouseCode', 'ownerCode', 'productCode', 'batchNo', 'grade', 'pieceWeightGrams'])
+      assert.ok(String(schema.description).includes(field), `${source}: 描述包含字段 ${field}`);
+    const examples = schema.examples;
+    assert.ok(
+      Array.isArray(examples) && examples.length > 0 && typeof examples[0] === 'string',
+      `${source}: 提供字符串示例`,
+    );
+    return examples[0] as string;
+  };
+
+  const generated = openApiDocument() as unknown as BucketDocument;
+  const example = assertStringSchema(generated, 'openApiDocument()');
+  const exampleScope = JSON.parse(example) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(exampleScope).sort(), [
+    'batchNo',
+    'grade',
+    'ownerCode',
+    'pieceWeightGrams',
+    'productCode',
+    'warehouseCode',
+  ]);
+  assert.equal(exampleScope.batchNo, null);
+  assert.equal(exampleScope.grade, null);
+  assert.equal(exampleScope.pieceWeightGrams, 300000);
+
+  // 落盘生成物与生成器一致：机器类型 string，不再 type:object 让客户端按嵌套对象序列化。
+  const committed = JSON.parse(
+    readFileSync(new URL('../../../docs/api/openapi.json', import.meta.url), 'utf8'),
+  ) as BucketDocument;
+  assert.equal(assertStringSchema(committed, 'docs/api/openapi.json'), example);
+
+  // 旧参数一个不丢；ENDPOINTS 摘要同步说明为单查询参数字符串。
+  const parameterNames = (generated.paths['/stock/buckets']?.get?.parameters ?? [])
+    .filter((parameter) => parameter.in === 'query')
+    .map((parameter) => parameter.name);
+  for (const name of [
+    'page',
+    'pageSize',
+    'owner',
+    'warehouseCodes',
+    'productCode',
+    'warehouse',
+    'product',
+    'batchNo',
+    'grade',
+    'pieceWeightGrams',
+    'rowScope',
+    'sortBy',
+    'direction',
+  ])
+    assert.ok(parameterNames.includes(name), `保留 query 参数 ${name}`);
+  const summary = String(generated.paths['/stock/buckets']?.get?.summary);
+  assert.match(summary, /单查询参数/);
+  assert.match(summary, /URL 编码后的严格 JSON 对象字符串/);
+  assert.match(summary, /非嵌套对象/);
+
+  // 运行时契约不变：仍只接受 URL 查询字符串并解析成对象；嵌套对象/非法 JSON/空串仍拒绝。
+  const parsed = stockBucketQuerySchema.parse({ rowScope: example });
+  assert.deepEqual(parsed.rowScope, exampleScope);
+  assert.equal(stockRowScopeSchema.safeParse(parsed.rowScope).success, true);
+  assert.equal(
+    stockBucketQuerySchema.safeParse({ rowScope: exampleScope }).success,
+    false,
+    '运行时只接受字符串，不接受嵌套对象',
+  );
+  assert.equal(stockBucketQuerySchema.safeParse({ rowScope: '{bad' }).success, false);
+  assert.equal(stockBucketQuerySchema.safeParse({ rowScope: '' }).success, false);
+  // OpenAPI 专用 query schema 仅用于文档，也按 string 校验，不接受嵌套对象。
+  for (const operation of operations.filter((item) => item.method === 'get' && item.path === '/stock/buckets')) {
+    assert.ok(operation.query);
+    assert.equal(operation.query.safeParse({ rowScope: example }).success, true);
+    assert.equal(operation.query.safeParse({ rowScope: exampleScope }).success, false);
+  }
 });

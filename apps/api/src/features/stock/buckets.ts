@@ -4,6 +4,7 @@ import {
   stockBucketListSchema,
   type StockBucketList,
   type StockBucketQuery,
+  type StockRowScope,
 } from '@wms/contracts';
 import type { Database, Row } from '../../db/mysql.ts';
 import { isoDate } from '../../db/dates.ts';
@@ -36,6 +37,29 @@ const sortColumns = {
 };
 const stable = 'b.warehouse_code,b.owner_code,b.product_id,b.batch_key,b.grade_key,b.piece_weight_grams';
 
+/**
+ * P25 §3.5：当前行件重明细的精确范围，全部条件下推到同一条 stock_buckets 查询（参数化）。
+ * 批号空值只认桶自身 `b.batch_id IS NULL`，不把 LEFT JOIN 缺主档（`pb.batch_no IS NULL`）误算为无批号。
+ */
+function rowScopeFilter(parts: Predicate, scope: StockRowScope): void {
+  parts.sql += ' AND b.warehouse_code=? AND b.owner_code=? AND p.code=?';
+  parts.values.push(scope.warehouseCode, scope.ownerCode, scope.productCode);
+  if (scope.batchNo === null) parts.sql += ' AND b.batch_id IS NULL';
+  else if (scope.batchNo !== undefined) {
+    parts.sql += ' AND pb.batch_no=?';
+    parts.values.push(scope.batchNo);
+  }
+  if (scope.grade === null) parts.sql += ' AND b.grade IS NULL';
+  else if (scope.grade !== undefined) {
+    parts.sql += ' AND b.grade=?';
+    parts.values.push(scope.grade);
+  }
+  if (scope.pieceWeightGrams !== undefined) {
+    parts.sql += ' AND b.piece_weight_grams=?';
+    parts.values.push(scope.pieceWeightGrams);
+  }
+}
+
 /** 件重桶筛选：只读实桶（is_shadow=0），默认货主范围只含启用货主，显式编码可查停用货主。 */
 export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Predicate {
   const parts: Predicate = { sql: '', values: [] };
@@ -63,7 +87,10 @@ export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Pr
     parts.sql += ' AND b.piece_weight_grams=?';
     parts.values.push(query.pieceWeightGrams);
   }
-  ownerScopeFilter(parts, 'b.owner_code', owners);
+  if (query.rowScope) rowScopeFilter(parts, query.rowScope);
+  // P25 §3.5：rowScope.ownerCode 本身就是显式货主范围（停用货主也按精确范围查询）；
+  // 未另传旧 owner 筛选时不再叠加默认「仅启用货主」范围。旧 owner 参数仍显式下推并与 rowScope 为 AND。
+  if (owners !== null || !query.rowScope) ownerScopeFilter(parts, 'b.owner_code', owners);
   return parts;
 }
 
