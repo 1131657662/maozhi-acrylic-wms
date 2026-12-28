@@ -1217,11 +1217,21 @@ test('P17 高级筛选多选商品：发送 productCodes/productMode 且不再 4
   await page.getByTestId('stock-advanced-open').click();
   const drawer = page.getByTestId('stock-advanced-filters');
   await expect(drawer).toBeVisible();
-  await drawer.getByTestId('stock-multi-product').click();
+  const multiProduct = drawer.getByTestId('stock-multi-product');
+  await multiProduct.click();
   const options = page.locator('.ant-select-item-option');
   await expect(options.first()).toBeVisible();
-  await options.nth(0).click();
-  await options.nth(1).click();
+  const searchInput = multiProduct.locator('input').first();
+  // FL-30：首次打开/浮层定位期间，鼠标点选项即使被 Playwright 判定 visible/stable 并完成 click，仍可能未提交选中
+  // （曾出现 productCodes 只收到 1 项 SRC-LOCAL，或首项 5s 内都未进入 selected）。改用 rc-select 的键盘选择通路
+  // （ArrowDown 定位 + Enter 提交），每次提交后断言已选选项数真实增加再继续，不依赖点击浮层坐标。
+  await searchInput.press('ArrowDown');
+  await searchInput.press('Enter');
+  const selectedOptions = page.locator('.ant-select-item-option-selected');
+  await expect(selectedOptions).toHaveCount(1);
+  await searchInput.press('ArrowDown');
+  await searchInput.press('Enter');
+  await expect(selectedOptions).toHaveCount(2);
   const response = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1/web/lists/stock');
   await page.getByTestId('stock-advanced-apply').click();
   const result = await response;
