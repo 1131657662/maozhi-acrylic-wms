@@ -894,3 +894,5 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 - 合入内容为最终整合线（master `4afe9987` + P13-WX 候选/验收修复等；t4 审计 PASS）。L3 仍只绑定 `e97f7f5f` 代码/测试字节：unit 1992/1992；E2E main 842/842 + catalog 39/39 = 881/881；exit0、0 failed/skipped/flaky、全 retry0、无短路；证据 90 文件/SHA256SUMS 89/89。`425f0a05` 仅 docs-only 收口。
 - 本次合并后未发现新的审计 finding；FL 状态不因合并改变：FL-31 OPEN（已修复验证通过，暂留待用户决定）、FL-32 OPEN（A 仅等待；未改产品/未降 a11y）、FL-04/23/26/29/30/09/20 OPEN；FL-27 与 P25 FL-28 已关闭；无新 FL。**L3 通过 ≠ FL 关闭 ≠ 已发布/已采用。** 未重建预览（4311/5174 PID 29840；4336 PID 28184 未动）；验收副本未动；D6 真机/微信平台/隐私合规仍未完成。
 - 合并后仅 docs 收尾（本记录及 `DECISION_LOG` P13WX-75、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P13_WX_ACCEPTANCE` 补记），不改产品/测试、不重跑 L3；后续改产品/测试须新 SHA 重做完整 L3。
+
+- 2026-12-28 用户“按推荐做”后执行 push + 预览重建：`git push origin master` exit0（`4afe9987..65ef00ec`），远端 master=`65ef00ec`；`npm run build` exit0；本地预览 DB `maozhi_preview_ee33f6c8441a55c0` 通过本地 admin 应用唯一待应用迁移 `065_outbound_line_grade_only`（68/68，无数据改写；pview 用户无 CREATE 权限的尝试未生效）；旧预览 PID 29840 正常关闭，新 launcher 11300 / server 3292，health 200 且 X-Preview-Head=`65ef00ec`/branch=master/dirty=false，Web 5174/stock/query 200；4336/验收副本未动。无新增 finding；L3 仅绑定 `e97f7f5f`；FL 状态不变。

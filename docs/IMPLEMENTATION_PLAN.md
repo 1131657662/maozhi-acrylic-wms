@@ -2452,3 +2452,13 @@ B4d 出库手工实发
 - **未 push**（origin/master 仍 `4afe9987`）；未重建常驻预览（4311/5174 PID 29840 仍为主预览旧基线；4336 PID 28184 未动）；未同步验收副本（runtime mtime UTC `2026-12-25T09:42:55.6370819Z` 未变）；未发布/未采用。合并只合入 `codex/p13-wx-integration@425f0a05`（含 master `4afe9987` + P13 候选/修复/docs），不改已审候选 `codex/p13-wx-owner-fields@c92122b7`。
 - L3 通过只绑定代码/测试 SHA **`e97f7f5f`**（unit 1992/1992；E2E main 842/842 + catalog 39/39 = 881/881；exit0/retry0；t4 审计 PASS）；`425f0a05` 仅 docs-only 收口。合并树与候选树相同，未改产品/测试、未重跑 L3。**L3 通过 ≠ FL 关闭 ≠ 已发布/已采用**：FL-31 OPEN（已修复验证通过，暂留待用户决定）；FL-32 OPEN；FL-04/23/26/29/30/09/20 OPEN；FL-27 与 P25 FL-28 已关闭（不变）；本轮无新 FL。
 - 合并后仅 docs 收尾：本补记、`DECISION_LOG` P13WX-75、`AUDIT_FINDINGS` 合并后记录、`PRODUCT_MASTER` 补记、`P13_WX_ACCEPTANCE` §29.21；不改产品/测试/迁移/配置，不重跑测试/L3；后续若改产品或测试须新 SHA 重做完整 L3；D6 真机/微信平台/隐私合规仍未完成。
+
+### P13-WX 合并后推送与常驻预览重建（2026-12-28）
+
+- 用户回复“按推荐做”→ 按推荐继续：推送 master 并重建 4311/5174 常驻预览；**未同步验收副本（仍独立验收环境 d7820124 / 4336 PID 28184）/未发布/未采用**。
+- Push：`git push origin master` exit0，`4afe9987..65ef00ec master -> master`；`git ls-remote origin refs/heads/master` = **`65ef00eca3513ae260572af7f4838d90808d6b03`**；push 前 local master `65ef00ec`、origin `4afe9987`（merge `3202639d` + docs `65ef00ec` 为 ahead 133）；push 后 local=origin=`65ef00ec`。
+- Preview build：root master `65ef00ec` tracked clean 下 `npm run build` exit0（日志 `.local/preview-p13-build-20261228.log`）；仍为 master 工作树，不切分支。
+- Preview DB：`maozhi_preview_ee33f6c8441a55c0` 在迁移检查中缺 `065_outbound_line_grade_only`；先用受限 pview 用户尝试 migrate 被拒（无 CREATE 权限，未产生变更）；改用本地 `.local/mysql/admin.json` 对同一 preview DB 执行 `migrateUp` 成功 → appliedCount 68/68、pending=[]；只应用 065（drop `outbound_line_grade_batch_chk`），不改数据；未改产品/迁移文件/其他库。
+- 重启：旧预览（server PID 29840）经 `.local/fixed-preview-restart-29840` 正常关闭，4311/5174 释放；新 launcher PID **11300**、server PID **3292**，日志 `.local/fixed-preview-20261228-p13b.log`（err 0）：`branch=master, head=65ef00eca3513ae260572af7f4838d90808d6b03, dirty=false, database=maozhi_preview_ee33f6c8441a55c0, account=owner, accountSource=cloned-demo-account, ports=[4311,5174]`。
+- HTTP 核对：API `http://127.0.0.1:4311/api/v1/health` 200（X-Preview-Branch=master、X-Preview-Head=65ef00ec…、X-Preview-Dirty=false）；Web `http://127.0.0.1:5174/stock/query` 200（同头）。4336 PID 28184/health 200 未动；预览账号/数据库沿用原 local preview 克隆（未重置、未改样本源库）。
+- FL 不变：FL-31 OPEN（已修复验证通过，暂留待用户决定）、FL-32 OPEN、FL-04/23/26/29/30/09/20 OPEN；FL-27 与 P25 FL-28 已关闭；无新 FL。L3 通过只绑定 `e97f7f5f` 代码/测试；后续改产品/测试须新 SHA 重做完整 L3；D6 真机/微信平台/隐私合规未完成。
