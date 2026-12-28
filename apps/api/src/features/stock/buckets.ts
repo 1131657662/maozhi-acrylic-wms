@@ -87,6 +87,13 @@ export function bucketPredicate(query: StockBucketQuery, owners: OwnerScope): Pr
     parts.sql += ' AND b.piece_weight_grams=?';
     parts.values.push(query.pieceWeightGrams);
   }
+  if (query.hasStock === '1') parts.sql += ' AND b.pieces>0';
+  if (query.label) {
+    // 按标签找货：批号/等级单框，忽略大小写包含匹配（与小程序综合搜索同口径）。
+    const pattern = contains(query.label.toLowerCase());
+    parts.sql += " AND (LOWER(COALESCE(pb.batch_no,'')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(b.grade,'')) LIKE ? ESCAPE '!')";
+    parts.values.push(pattern, pattern);
+  }
   if (query.rowScope) rowScopeFilter(parts, query.rowScope);
   // P25 §3.5：rowScope.ownerCode 本身就是显式货主范围（停用货主也按精确范围查询）；
   // 未另传旧 owner 筛选时不再叠加默认「仅启用货主」范围。旧 owner 参数仍显式下推并与 rowScope 为 AND。

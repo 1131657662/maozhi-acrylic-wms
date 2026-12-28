@@ -1,6 +1,7 @@
 # 微信小程序 V1 · 交互稿深度审查
 
 > **状态：审查定稿（2026-12-06），待开发登记；未改代码。**
+> **2026-12-19 P13-WX WX-0 注记**：本文为历史审查稿；接口缺口/冻结状态已由 P24/P12 合并与用户 D1–D7 更新，当前以 [P13_WX_SPEC.md](P13_WX_SPEC.md) 与 [P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md) 为准。WX-0 只改 docs。
 > 对象：`docs/WECHAT_DISPATCH_PREVIEW.html` 及五个专项交互稿。
 > 方式：在 320×568、390×844 实际走四入口和作业子页；对照 `HANDHELD_PAGE_REVIEW.md`、`DEVICE_ENDPOINT_SPEC.md`、`OUTBOUND_FACT_SPEC.md`、`P5_*` 与当前 API/小程序代码。
 > 演示资源一致性：`node scripts/sync-wechat-preview.mjs --check` 通过（15 个预览资源 + workbook 库）。

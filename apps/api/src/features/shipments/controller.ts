@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { idSchema } from '@wms/contracts';
+import { idSchema, sessionSchema } from '@wms/contracts';
 import type { Database } from '../../db/mysql.ts';
 import { actorFrom, ok } from '../../middleware/http.ts';
 import { confirmShipment } from './create.ts';
@@ -26,7 +26,14 @@ export function shipmentController(db: Database) {
     },
     bucketOptions: async (req: Request, res: Response) => {
       z.strictObject({}).parse(req.query);
-      ok(res, await outboundBucketOptions(db, idSchema.parse(req.params.id)));
+      const id = idSchema.parse(req.params.id);
+      const session = sessionSchema.parse(res.locals.session);
+      ok(
+        res,
+        session.channel === 'miniapp'
+          ? await outboundBucketOptions(db, id, { miniapp: true })
+          : await outboundBucketOptions(db, id),
+      );
     },
     create: async (req: Request, res: Response) => ok(res, await confirmShipment(db, command(req, res))),
     complete: async (req: Request, res: Response) => ok(res, await completeShipment(db, command(req, res))),

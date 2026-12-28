@@ -1,3 +1,81 @@
-<view class="page safe-bottom"><view class="title">茂智云仓 · 腈纶仓储管理系统</view><view class="description">Maozhi Acrylic Fiber WMS</view><view class="notice">本地合成环境；登录信息见项目 .local/demo-access.txt。仅提供查询。</view>
-<van-cell-group><van-field label="用户名" value="{{username}}" bind:change="usernameChanged" placeholder="用户名"/><van-field label="密码" type="password" value="{{password}}" bind:change="passwordChanged" placeholder="密码"/></van-cell-group>
-<view wx:if="{{error}}" class="error">{{error}}</view><view class="actions"><van-button type="primary" block loading="{{loading}}" bind:click="submit">登录</van-button></view></view>
+<view class="page login-page safe-bottom">
+  <view class="login-hero">
+    <view class="brand-eyebrow">小程序作业端</view>
+    <view class="brand-title">茂智云仓</view>
+    <view class="brand-subtitle">腈纶仓储管理系统</view>
+    <view class="hero-desc">在线登记装车、查询单据与核对本趟记录；实发确认与库存扣减由网页端完成。</view>
+  </view>
+
+  <view wx:if="{{phase === 'loading'}}" class="card login-card">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在登录…</text></view>
+    <view class="description login-loading-hint">正在通过微信登录，请稍候。</view>
+  </view>
+
+  <view wx:if="{{phase === 'loggedOut'}}" class="card login-card">
+    <view class="login-status-row">
+      <text class="card-title">已退出登录</text>
+      <text class="chip chip-info">未登录</text>
+    </view>
+    <view class="description">已退出当前账号，不会自动重新登录。如需继续使用，请点击下方按钮重新发起微信登录；若该微信尚未绑定账号，将进入首次绑定。</view>
+    <view class="btn-row">
+      <van-button type="primary" block bind:click="retry">重新微信登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{phase === 'error'}}" class="card">
+    <view class="login-status-row">
+      <text class="card-title">微信登录暂不可用</text>
+      <text class="chip chip-warning">待重试</text>
+    </view>
+    <view wx:if="{{error}}" class="banner banner-danger">{{error}}</view>
+    <view class="description">请稍后重试；如仍无法登录，请联系管理员确认账号绑定与小程序登录配置。</view>
+    <view class="btn-row">
+      <van-button type="primary" block loading="{{false}}" bind:click="retry">重试微信登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{phase === 'bind'}}" class="card">
+    <view class="login-status-row">
+      <text class="card-title">首次绑定账号</text>
+      <text class="chip chip-primary">首次绑定</text>
+    </view>
+    <view wx:if="{{error}}" class="banner banner-warning">{{error}}</view>
+    <view class="description">该微信尚未绑定系统账号，请输入账号和密码完成一次绑定。绑定成功后，下次可直接微信登录；密码只用于本次绑定，不会保存在本机。</view>
+    <view class="login-form mt-12">
+      <van-cell-group>
+        <van-field label="用户名" value="{{username}}" placeholder="请输入账号" clearable bind:change="usernameChanged" />
+        <van-field label="密码" type="password" value="{{password}}" placeholder="请输入密码" bind:change="passwordChanged" />
+      </van-cell-group>
+    </view>
+    <view class="btn-row">
+      <van-button type="primary" block loading="{{bindLoading}}" disabled="{{bindLoading}}" bind:click="submitBind">绑定并登录</van-button>
+    </view>
+    <view class="btn-row login-secondary">
+      <van-button size="small" plain block bind:click="retry" disabled="{{bindLoading}}">重新尝试微信登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{devAvailable && showDev}}" class="card dev-card">
+    <view class="login-status-row">
+      <text class="card-title">本地开发兼容登录</text>
+      <text class="chip chip-warning">仅本机</text>
+    </view>
+    <view class="banner banner-warning">仅用于本机开发环境：使用账号密码登录，不校验微信绑定；正式环境请使用微信登录。</view>
+    <view class="login-form">
+      <van-cell-group>
+        <van-field label="开发账号" value="{{devUsername}}" placeholder="本机开发账号" clearable bind:change="devUsernameChanged" />
+        <van-field label="开发密码" type="password" value="{{devPassword}}" placeholder="本机开发密码" bind:change="devPasswordChanged" />
+      </van-cell-group>
+    </view>
+    <view wx:if="{{error && phase !== 'bind'}}" class="error-box mt-8">{{error}}</view>
+    <view class="btn-row">
+      <van-button block loading="{{devLoading}}" disabled="{{devLoading}}" bind:click="submitDevLogin">本地开发登录</van-button>
+    </view>
+  </view>
+
+  <view wx:if="{{devAvailable}}" class="dev-toggle">
+    <text class="dev-toggle-text" bindtap="toggleDev">{{showDev ? '收起本地开发兼容登录' : '本地开发兼容登录（非微信绑定）'}}</text>
+  </view>
+  <view wx:if="{{devAvailable}}" class="notice">当前为本机开发环境；此入口仅在开发验证开启时显示。</view>
+  <view wx:else class="notice">正式环境请使用微信登录；如登录不可用，请联系管理员确认账号绑定与小程序配置。</view>
+</view>

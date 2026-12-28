@@ -28,6 +28,7 @@ import { guardBillingDown } from './billing-migration.ts';
 import { guardStocktakeSnapshotOwnerDown, preflightStocktakeOwnerUp } from './stocktake-owner-migration.ts';
 import { guardLineClosureRevisionDown, preflightLineClosureRevisionUp } from './line-closure-migration.ts';
 import { guardCorrectionNetZeroDown, preflightCorrectionNetZeroUp } from './correction-net-zero-migration.ts';
+import { guardOutboundLineGradeOnlyDown, preflightOutboundLineGradeOnlyUp } from './line-grade-only-migration.ts';
 import { preflightP5_2Up } from './statement-migration.ts';
 import { guardCapabilityDown, guardCatalogOwnerDown } from './p53-migration.ts';
 import {
@@ -242,8 +243,11 @@ const migrations = [
   { id: '063_print', guardedTables: [] },
   // 计费：唯一 064；业务表清空/柜型为空的 down 守卫由 billing-migration 负责。
   { id: '064_billing', guardedTables: [] },
+  // P13-WX D3 065（原 063 改名，集成时排在 064 之后）：仅放宽出库计划行“仅指定等级（批次不限）”，移除 outbound_lines 等级依附批次 CHECK；
+  // 入库约束不变。up preflight / down 守卫由 line-grade-only-migration 负责。
+  { id: '065_outbound_line_grade_only', guardedTables: [] },
   // R1 F01 盘点快照冻结商品实际货主：只加可空列/索引/FK，历史保持 NULL；up/down 守卫由 stocktake-owner-migration 负责。
-  // 065 保留给 P13-WX（不在 R1 注册/创建）；R1 迁移 066→067→068 按 064 之后顺序注册。
+  // R1 迁移 066→067→068 按 065 之后顺序注册。
   { id: '066_stocktake_owner', guardedTables: [] },
   // R1 F05 结束行修订表 + 放宽结束量 CHECK；up/down 守卫由 line-closure-migration 负责。
   { id: '067_outbound_line_closure_revisions', guardedTables: [] },
@@ -331,6 +335,7 @@ export async function migrateUp(db: Database, through?: string): Promise<void> {
       if (migration.id === '059_account_wechat_binding') await preflightWechatBindingUp(connection);
       if (migration.id === '061_outbound_trip_container_no') await preflightP21Up(connection);
       if (migration.id === '062_p24_barcode_catalog') await preflightP24Up(connection);
+      if (migration.id === '065_outbound_line_grade_only') await preflightOutboundLineGradeOnlyUp(connection);
       if (migration.id === '066_stocktake_owner') await preflightStocktakeOwnerUp(connection);
       if (migration.id === '067_outbound_line_closure_revisions') await preflightLineClosureRevisionUp(connection);
       if (migration.id === '068_correction_net_zero') await preflightCorrectionNetZeroUp(connection);
@@ -399,6 +404,7 @@ export async function migrateDown(db: Database): Promise<void> {
         if (migration.id === '062_p24_barcode_catalog') await guardP24CatalogDown(connection);
         if (migration.id === '063_print') await guardPrintDown(connection);
         if (migration.id === '064_billing') await guardBillingDown(connection);
+        if (migration.id === '065_outbound_line_grade_only') await guardOutboundLineGradeOnlyDown(connection);
         if (migration.id === '066_stocktake_owner') await guardStocktakeSnapshotOwnerDown(connection);
         if (migration.id === '067_outbound_line_closure_revisions') await guardLineClosureRevisionDown(connection);
         if (migration.id === '068_correction_net_zero') await guardCorrectionNetZeroDown(connection);

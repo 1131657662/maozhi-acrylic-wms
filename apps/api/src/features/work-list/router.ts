@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   idSchema,
   sessionSchema,
-  workListItemInputSchema,
+  workListAddItemInputSchema,
   workListReadQuerySchema,
   workListRemoveQuerySchema,
   workListReplaceInputSchema,
@@ -70,15 +70,17 @@ export function workListRouter(db: Database, origins: string[]) {
     );
   });
   router.post('/outbound/:id/work-sessions/:sessionId/items', endpoint, async (req, res) => {
+    const { expectedTripId, expectedTripVehicleNo, ...item } = workListAddItemInputSchema.parse(req.body);
     ok(
       res,
       await addWorkItem(
         db,
         idSchema.parse(req.params.id),
         z.uuid().parse(req.params.sessionId),
-        workListItemInputSchema.parse(req.body),
+        item,
         idempotencyKey(req),
         actorFrom(res),
+        { expectedTripId, expectedTripVehicleNo },
       ),
     );
   });
@@ -94,6 +96,7 @@ export function workListRouter(db: Database, origins: string[]) {
         query.reason?.trim() ? query.reason.trim() : null,
         idempotencyKey(req),
         actorFrom(res),
+        { expectedTripId: query.expectedTripId, expectedTripVehicleNo: query.expectedTripVehicleNo },
       ),
     );
   });
@@ -110,6 +113,7 @@ export function workListRouter(db: Database, origins: string[]) {
         input.item,
         idempotencyKey(req),
         actorFrom(res),
+        { expectedTripId: input.expectedTripId, expectedTripVehicleNo: input.expectedTripVehicleNo },
       ),
     );
   });

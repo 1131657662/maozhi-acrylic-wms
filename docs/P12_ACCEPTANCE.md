@@ -4,6 +4,8 @@
 > 基线：`master 2cd9ae8c`（P11 已合并；预览按队长口径 P11）。子批工作区 `.local/p12-work` / 分支 `codex/p12-system-mgmt`，最终子批 HEAD **`856f60d6`**（`4ffdabb8` 产品/测试修复 + T1 requirements docs）。
 > 候选：`master 2cd9ae8c` → `--no-ff` 合并 `codex/p12-system-mgmt@856f60d6`（合并提交 **`b099832d`**）→ closeout docs `bd0e50ff`（R1 候选）→ T10 测试修复 **`d8e2dbb6`**（仅 6 个 `tests/e2e/`）→ R2 closeout docs `912ec84f` → T12 FL-11 测试修复 **`3c164d08`**（仅 2 个 `tests/e2e/`）→ R3 closeout docs（本文件等）。**R3 候选 SHA 以 `codex/p12-candidate-r2` HEAD 为准；组级 L3 启动后冻结、不再追加提交（含 docs）。**
 > 证据边界：本记录只登记口径、结论与指针。组级 L3 执行数字、失败冻结与证据只落 `.local/p12-test-ledger.md` 与 `.local/evidence/p12-l3/`（均不进 Git）；设计审计报告与截图只落 `.local/p12-visual-audit.md` 与 `.local/evidence/p12-*`（不进 Git）。
+>
+> **P13-WX 后续注记（2026-12-19，用户 D1）**：本记录中“P12-4 冻结、不验收”是 P12 批次历史结论，继续保留；P12-4 小程序端侧随后由 **P13-WX WX-1** 解冻并另批验收（真实登录联调/真机受 D6 阻塞），P12-5 PDA 仍冻结。P13-WX 不改写本验收记录/证据、不并入 P12 候选。详见 [DECISION_LOG.md](DECISION_LOG.md) P13WX-1、[P13_WX_SPEC.md](P13_WX_SPEC.md) §4.1。
 
 ## 1. 范围与不变量
 

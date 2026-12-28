@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   WORK_LIST_LIMITS,
+  normalizeLineGrade,
   workListCopy,
   workListSaveInputSchema,
   workListWriteResultSchema,
@@ -20,13 +21,14 @@ import { AppError } from '../../shared/errors.ts';
 import { replayCommand, saveCommand } from '../../shared/idempotency.ts';
 import { barcodeEntry } from '../scan-workbench/catalog.ts';
 import { p51Ready, p53CatalogReady } from '../../db/schema-support.ts';
-import { assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
+import { activeTrip, assertBarcodeOwnedElsewhere, ensureActiveTripForOrder } from '../trips/policy.ts';
 import { loadDeclaredFactCatalog } from '../scan/context.ts';
 import { lookupOwnerBarcode, requireScannableOwnerBarcode } from '../scan/catalog-gate.ts';
 import { pendingReviewMap } from '../scan/review.ts';
 import { resolveSubjectReviewMarks } from '../scan/review-actions.ts';
 import {
   itemRowSchema,
+  itemSql,
   lineNoOf,
   loadLines,
   loadOrder,
@@ -36,6 +38,7 @@ import {
   type workLineRowSchema,
   type workOrderRowSchema,
 } from './store.ts';
+import { readWorkListContext } from './confirmed.ts';
 
 type Line = z.infer<typeof workLineRowSchema>;
 type Order = z.infer<typeof workOrderRowSchema>;
@@ -47,6 +50,66 @@ interface Context {
   lines: Line[];
   actor: Actor;
   channel: Channel;
+}
+
+/**
+ * P13-WX R3（§9.3）：原趟 guard（成对提供）。
+ * 两端都未提供 = 旧调用兼容（不校验，保持原活动趟/会话规则）；
+ * 两端都提供 = 写事务内要求当前活动趟 id 与车号均与 expected 一致，否则 409 WORK_TRIP_CHANGED 且不写任何作业项。
+ * P13-WX R4（§10.1）：guard 在 replayCommand 之后执行；原请求已执行（同键同正文）时直接重放原结果，
+ * 不再用当前趟覆盖原结果；只有已按原 key 查过且无既有命令记录时，WORK_TRIP_CHANGED 才带
+ * data.idempotencyChecked:true 作为“服务端明确拒绝且原请求未执行”的凭据。
+ */
+export interface WorkTripGuard {
+  expectedTripId?: string;
+  expectedTripVehicleNo?: string;
+}
+
+/**
+ * “已在同一写事务内按原 actor+scope+idempotencyKey 查过 idempotent_commands 且无既有记录”的证明。
+ * 只能由 replayOrProve() 在 replayCommand 未命中后产生；assertWorkTripGuard 要求显式传入，
+ * 避免未来调用点在未完成 replay/lookup 前误返回 idempotencyChecked:true。
+ */
+export interface WorkTripGuardProof {
+  readonly idempotencyChecked: true;
+}
+
+/**
+ * replay-first（§10.1）：同键同正文命中返回原结果；同键不同正文由 replayCommand 抛 IDEMPOTENCY_CONFLICT
+ * （不得被 guard 覆盖）；仅未命中时返回证明，供随后的原趟 guard 在拒绝时附带未执行证据。
+ */
+async function replayOrProve<T>(
+  db: Database,
+  scope: string,
+  key: string,
+  payload: unknown,
+  actor: Actor,
+  schema: z.ZodType<T>,
+): Promise<{ hit: true; result: T } | { hit: false; proof: WorkTripGuardProof }> {
+  const previous = await replayCommand(db, scope, key, payload, actor, schema);
+  if (previous !== undefined) return { hit: true, result: previous };
+  return { hit: false, proof: { idempotencyChecked: true } };
+}
+
+export async function assertWorkTripGuard(
+  db: Database,
+  orderId: string,
+  guard: WorkTripGuard,
+  sessionId: string | null,
+  proof: WorkTripGuardProof,
+): Promise<void> {
+  if (guard.expectedTripId === undefined || guard.expectedTripVehicleNo === undefined) return;
+  const active = (await p51Ready(db)) ? await activeTrip(db, orderId) : null;
+  if (active && active.id === guard.expectedTripId && active.vehicleNo === guard.expectedTripVehicleNo) return;
+  const context = await readWorkListContext(db, orderId);
+  throw new AppError('WORK_TRIP_CHANGED', workListCopy.tripChanged, 409, {
+    expectedTripId: guard.expectedTripId,
+    expectedTripVehicleNo: guard.expectedTripVehicleNo,
+    activeTrip: context.activeTrip,
+    latestSession: context.latestSession,
+    sessionId,
+    idempotencyChecked: proof.idempotencyChecked,
+  });
 }
 
 /**
@@ -135,9 +198,6 @@ function snapshot(order: Order, line: Line) {
     productCode: line.productCode,
     productName: line.productName,
     productModel: line.productModel,
-    batchId: line.batchId,
-    batchNo: line.batchNo,
-    grade: line.grade,
   };
 }
 
@@ -149,6 +209,61 @@ interface ResolvedWeight {
   catalogWeightGrams: number | null;
   /** 原始扫码 UUID 指向的既有事实已撤销：不得生成有效作业项。 */
   factRevoked: boolean;
+  /**
+   * P13-WX D3：实际库存桶来源（仅 entryMethod='select' 且无条码）。
+   * 扫码/手输没有可靠批号/等级来源 → null，不得复制计划行批次/等级冒充实物信息。
+   */
+  actual: { batchId: string | null; batchNo: string | null; grade: string | null } | null;
+}
+
+/** D3 实际件重桶：在写事务内按当前订单仓库/货主/商品 + 计划行限制重验正库存实桶。 */
+async function resolveActualBucket(
+  db: Database,
+  ctx: Context,
+  line: Line,
+  input: WorkListItemInput,
+): Promise<{ batchId: string | null; batchNo: string | null; grade: string | null; pieceWeightGrams: number }> {
+  const bucket = input.bucket;
+  if (!bucket) throw new AppError('BUCKET_NOT_ALLOWED', workListCopy.bucketRequiredForSelect, 422);
+  if (line.measureMode !== 'piece_weight')
+    throw new AppError('BUCKET_NOT_ALLOWED', '按包数和吨数登记的行不能选择按件重登记的库存', 422);
+  const batchId = bucket.batchId ?? null;
+  const grade = normalizeLineGrade(bucket.grade);
+  if (batchId === null && grade !== null)
+    throw new AppError('BUCKET_NOT_ALLOWED', workListCopy.bucketGradeRequiresBatch, 422);
+  const planGrade = normalizeLineGrade(line.grade);
+  // D3：计划明确指定的维度必须精确相等；未指定（null/空）的维度通配，不按 null-only 过滤。
+  if ((line.batchId != null && batchId !== line.batchId) || (planGrade != null && grade !== planGrade))
+    throw new AppError('BUCKET_NOT_ALLOWED', '所选按件重登记的库存，其批次/等级不符合该行计划限制', 422, {
+      lineNo: lineNoOf(line),
+    });
+  const row = await db.get(
+    `SELECT b.batch_id AS batchId,b.grade AS grade,b.piece_weight_grams AS pieceWeightGrams,
+      pb.batch_no AS batchNo
+    FROM stock_buckets b
+    LEFT JOIN product_batches pb ON pb.id=b.batch_id
+    WHERE b.warehouse_code=? AND b.owner_code=? AND b.product_id=? AND b.is_shadow=0 AND b.pieces>0
+      AND b.batch_key=IFNULL(?,'') AND b.grade_key=IFNULL(?,'') AND b.piece_weight_grams=?
+    LIMIT 1`,
+    [ctx.order.warehouseCode, ctx.order.ownerCode, line.productId, batchId ?? '', grade ?? '', bucket.pieceWeightGrams],
+  );
+  if (!row)
+    throw new AppError(
+      'BUCKET_NOT_ALLOWED',
+      '所选按件重登记的库存，在当前订单仓库/货主/商品下已无可用库存，请刷新候选后重试',
+      422,
+      { lineNo: lineNoOf(line) },
+    );
+  const actualBatchId = row.batchId == null ? null : String(row.batchId);
+  const actualGrade = normalizeLineGrade(row.grade == null ? null : String(row.grade));
+  if (actualBatchId !== batchId || actualGrade !== grade || Number(row.pieceWeightGrams) !== bucket.pieceWeightGrams)
+    throw new AppError('BUCKET_NOT_ALLOWED', '所选按件重登记的库存与当前库存不一致，请刷新候选后重试', 422);
+  return {
+    batchId: actualBatchId,
+    batchNo: row.batchNo == null ? null : String(row.batchNo),
+    grade: actualGrade,
+    pieceWeightGrams: Number(row.pieceWeightGrams),
+  };
 }
 
 async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInput, line: Line): Promise<ResolvedWeight> {
@@ -236,6 +351,7 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
         catalogVersion: Number(fact.catalogVersion),
         catalogWeightGrams: weightGrams,
         factRevoked: fact.revokedAt != null,
+        actual: null,
       };
     }
   }
@@ -251,10 +367,24 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
       catalogVersion: catalog.versionId,
       catalogWeightGrams: catalog.weightGrams,
       factRevoked: false,
+      // P13WX-10：目录/条码无批号等级来源，不得复制计划行值当实物信息。
+      actual: null,
     };
   }
-  if (input.entryMethod === 'select' && line.measureMode !== 'piece_weight')
-    throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请清除已选的件重。', 422);
+  if (input.entryMethod === 'select') {
+    if (line.measureMode !== 'piece_weight')
+      throw new AppError('BUCKET_NOT_ALLOWED', '这行按包数和吨数登记，请清除已选的件重。', 422);
+    const actual = await resolveActualBucket(db, ctx, line, input);
+    return {
+      barcode: null,
+      unitWeightGrams: actual.pieceWeightGrams,
+      weightSource: input.weightSource === 'line' ? 'line' : 'manual',
+      catalogVersion: null,
+      catalogWeightGrams: null,
+      factRevoked: false,
+      actual: { batchId: actual.batchId, batchNo: actual.batchNo, grade: actual.grade },
+    };
+  }
   return {
     barcode: null,
     unitWeightGrams: input.unitWeightGrams!,
@@ -262,6 +392,7 @@ async function resolveWeight(db: Database, ctx: Context, input: WorkListItemInpu
     catalogVersion: null,
     catalogWeightGrams: null,
     factRevoked: false,
+    actual: null,
   };
 }
 
@@ -272,6 +403,48 @@ async function activeCount(db: Database, sessionId: string): Promise<number> {
   );
 }
 
+type StoredItem = z.infer<typeof itemRowSchema>;
+
+/**
+ * P13WX-10：同一 clientKey 必须是同一动作、同一正文；正文不同必须冲突拒绝，绝不返回旧项当成功。
+ * 比较的是业务正文（行/条码/录入方式/件数/实际桶来源/扫码事实），不比较服务端解析出的目录重量。
+ */
+function sameClientKeyBody(input: WorkListItemInput, item: StoredItem): boolean {
+  if (input.lineId !== item.lineId) return false;
+  if (input.entryMethod !== item.entryMethod) return false;
+  if (input.pieceCount !== item.pieceCount) return false;
+  const inputScanFactId = input.scanFactId ?? null;
+  if (inputScanFactId !== item.scanFactId) return false;
+  const barcodeMatches =
+    (input.barcode ?? null) === item.barcode ||
+    // 旧 PDA 事实路径可省略 barcode（服务端按 fact.barcode 落库）。
+    (input.barcode == null && inputScanFactId != null && item.scanFactId === inputScanFactId);
+  if (!barcodeMatches) return false;
+  if (item.barcode != null) {
+    // 手输/扫码的件重由目录解析，客户端 unitWeightGrams 必须为空（schema 已限）；不比较解析值。
+    if (input.unitWeightGrams != null) return false;
+    const expectedSource = input.weightSource ?? 'catalog';
+    if (expectedSource !== item.weightSource) return false;
+    // F-07：条码/手输没有实物批次来源，客户端也不能提供 batch/grade；历史项可能带旧版复制的
+    // 计划行 batchId/batchNo/grade，不得拿服务端历史快照误判为“正文不同”。
+    return input.bucket == null;
+  }
+  if (input.unitWeightGrams == null || input.unitWeightGrams !== item.unitWeightGrams) return false;
+  const expectedSource = input.weightSource === 'line' ? 'line' : 'manual';
+  if (expectedSource !== item.weightSource) return false;
+  if (input.entryMethod === 'select') {
+    const bucket = input.bucket;
+    if (!bucket) return false;
+    return (
+      item.batchId === (bucket.batchId ?? null) &&
+      normalizeLineGrade(item.grade) === normalizeLineGrade(bucket.grade) &&
+      item.unitWeightGrams === bucket.pieceWeightGrams
+    );
+  }
+  // 同理：无条码手输的 batch/grade 客户端不可提供，历史快照不参与正文比较。
+  return input.bucket == null;
+}
+
 /** 重传/重试识别：同 clientKey 或同原始扫码 UUID 的项视作同一条记录，不复活、不重复。
  * 扫码 UUID 与条码在**整张出库单**范围内识别，避免分次作业重复登记同一件实物。 */
 async function existingItem(
@@ -279,17 +452,20 @@ async function existingItem(
   orderId: string,
   sessionId: string,
   input: WorkListItemInput,
-): Promise<{ id: string; status: 'active' | 'revoked' | 'replaced'; otherAttempt: boolean } | undefined> {
+): Promise<
+  | { item: StoredItem; otherAttempt: boolean; matchedBy: 'client_key' | 'scan_fact_id' }
+  | undefined
+> {
   const read = async (column: 'client_key' | 'scan_fact_id', value: string) => {
     const row = await db.get(
-      `SELECT id,status,session_id AS sessionId FROM outbound_work_items WHERE order_id=? AND ${column}=?`,
+      `${itemSql} WHERE order_id=? AND ${column}=? ORDER BY recorded_at,id LIMIT 1`,
       [orderId, value],
     );
     if (!row) return undefined;
     return {
-      id: String(row.id),
-      status: String(row.status) as 'active' | 'revoked' | 'replaced',
+      item: itemRowSchema.parse(row),
       otherAttempt: String(row.sessionId) !== sessionId,
+      matchedBy: column,
     };
   };
   if (input.clientKey) {
@@ -340,9 +516,9 @@ async function insertItem(
       row.productCode,
       row.productName,
       row.productModel,
-      row.batchId,
-      row.batchNo,
-      row.grade,
+      weight.actual?.batchId ?? null,
+      weight.actual?.batchNo ?? null,
+      weight.actual?.grade ?? null,
       weight.barcode,
       weight.unitWeightGrams,
       input.pieceCount,
@@ -376,14 +552,26 @@ async function applyAdd(
 ): Promise<ApplyResult> {
   const existing = await existingItem(db, ctx.orderId, sessionId, input);
   if (existing) {
+    // P13WX-10：同 clientKey 不同正文 → 409 冲突拒绝（不得返回旧项当成功）；同 key 同正文保持幂等。
+    if (existing.matchedBy === 'client_key' && !sameClientKeyBody(input, existing.item))
+      throw new AppError('CLIENT_KEY_CONFLICT', workListCopy.clientKeyConflict, 409, {
+        clientKey: input.clientKey,
+        originalItemId: existing.item.id,
+      });
     if (existing.otherAttempt) {
-      if (existing.status === 'active' && input.scanFactId)
+      if (existing.item.status === 'active' && input.scanFactId)
         throw new AppError('PACKAGE_ALREADY_COUNTED', workListCopy.duplicateInOtherAttempt, 422, {
           scanFactId: input.scanFactId,
         });
-      return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
+      return {
+        itemId: existing.item.id,
+        outcome: existing.item.status === 'active' ? 'duplicate' : 'not_active',
+      };
     }
-    return { itemId: existing.id, outcome: existing.status === 'active' ? 'duplicate' : 'not_active' };
+    return {
+      itemId: existing.item.id,
+      outcome: existing.item.status === 'active' ? 'duplicate' : 'not_active',
+    };
   }
   const line = ctx.lines.find((item) => item.id === input.lineId);
   if (!line) throw new AppError('LINE_NOT_IN_ORDER', workListCopy.lineNotInOrder, 422);
@@ -429,6 +617,10 @@ async function applyAdd(
       entryMethod: input.entryMethod,
       scanFactId: input.scanFactId,
       replacesItemId,
+      batchId: weight.actual?.batchId ?? null,
+      batchNo: weight.actual?.batchNo ?? null,
+      grade: weight.actual?.grade ?? null,
+      pieceWeightGrams: weight.actual ? weight.unitWeightGrams : null,
     },
   });
   return {
@@ -609,8 +801,10 @@ export async function createWorkSession(
   const input = workListSessionInputSchema.parse(rawInput ?? {});
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    const previous = await replayCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, workListWriteResultSchema);
-    if (previous) return previous;
+    const payload = { orderId, ...input };
+    const replay = await replayOrProve(tx, 'work-list.session', key, payload, actor, workListWriteResultSchema);
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, input, null, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     const p51 = await p51Ready(tx);
     const activeTrip = p51 ? await ensureActiveTripForOrder(tx, orderId, actor) : null;
@@ -670,7 +864,7 @@ export async function createWorkSession(
       );
     }
     const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.session', key, { orderId, ...input }, actor, result);
+    await saveCommand(tx, 'work-list.session', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -682,18 +876,21 @@ export async function addWorkItem(
   input: WorkListItemInput,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, item: input, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.add',
       key,
-      { orderId, sessionId, item: input },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -711,7 +908,7 @@ export async function addWorkItem(
       outcome: applied.outcome,
       list: await readWorkList(tx, orderId, sessionId),
     };
-    await saveCommand(tx, 'work-list.add', key, { orderId, sessionId, item: input }, actor, result);
+    await saveCommand(tx, 'work-list.add', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -724,18 +921,21 @@ export async function removeWorkItem(
   reason: string | null,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, itemId, reason, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.remove',
       key,
-      { orderId, sessionId, itemId, reason },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -749,7 +949,7 @@ export async function removeWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.remove', key, { orderId, sessionId, itemId, reason }, actor, result);
+    await saveCommand(tx, 'work-list.remove', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -763,18 +963,21 @@ export async function replaceWorkItem(
   input: WorkListItemInput,
   key: string,
   actor: Actor,
+  guard: WorkTripGuard = {},
 ) {
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, itemId, reason, item: input, ...guard };
+    const replay = await replayOrProve(
       tx,
       'work-list.replace',
       key,
-      { orderId, sessionId, itemId, reason, item: input },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, guard, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     await bindSessionTrip(tx, orderId, await lockSession(tx, orderId, sessionId), actor);
     const ctx: Context = { orderId, order, lines: await loadLines(tx, orderId), actor, channel: actor.channel ?? 'web' };
@@ -790,7 +993,7 @@ export async function replaceWorkItem(
       });
     }
     const result = { outcome: applied.outcome, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.replace', key, { orderId, sessionId, itemId, reason, item: input }, actor, result);
+    await saveCommand(tx, 'work-list.replace', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }
@@ -810,15 +1013,17 @@ export async function saveWorkList(
   const input: WorkListSaveInput = workListSaveInputSchema.parse(rawInput);
   return db.transaction(async (tx) => {
     await lockPlan(tx, orderId);
-    const previous = await replayCommand(
+    const payload = { orderId, sessionId, ...input };
+    const replay = await replayOrProve(
       tx,
       'work-list.save',
       key,
-      { orderId, sessionId, ...input },
+      payload,
       actor,
       workListWriteResultSchema,
     );
-    if (previous) return previous;
+    if (replay.hit) return replay.result;
+    await assertWorkTripGuard(tx, orderId, input, sessionId, replay.proof);
     const order = await writableWorkOrder(tx, orderId);
     const session = await lockSession(tx, orderId, sessionId);
     await bindSessionTrip(tx, orderId, session, actor);
@@ -852,7 +1057,7 @@ export async function saveWorkList(
       await writeAudit(tx, ctx, 'work-list.save', { version: input.version }, { version: input.version + 1 });
     }
     const result = { outcome: 'applied' as const, list: await readWorkList(tx, orderId, sessionId) };
-    await saveCommand(tx, 'work-list.save', key, { orderId, sessionId, ...input }, actor, result);
+    await saveCommand(tx, 'work-list.save', key, payload, actor, result);
     return workListWriteResultSchema.parse(result);
   });
 }

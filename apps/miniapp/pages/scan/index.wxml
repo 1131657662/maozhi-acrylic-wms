@@ -1,0 +1,185 @@
+<view class="page page-with-footer">
+  <view wx:if="{{loading && !context}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在加载原行信息...</text></view>
+  </view>
+  <view wx:elif="{{error && !context}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <view class="btn-row"><van-button size="small" type="primary" bind:click="retry">重试</van-button></view>
+  </view>
+
+  <view wx:if="{{pendingOtherAccount && pendingNotice}}" class="banner banner-warning">
+    <view class="banner-title">有其他账号的未确认作业</view>
+    <view>{{pendingNotice.text}}。请使用原账号登录后恢复处理。</view>
+  </view>
+  <view wx:if="{{pendingNotice && !pendingNotice.otherAccount}}" class="card pending-card">
+    <view class="banner banner-warning mt-0">
+      <view class="banner-title">上一笔操作结果未确认</view>
+      <view>{{pendingNotice.text}}。请先核对本趟记录或重试上一笔操作。</view>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{submitting}}" bind:click="verifyPending">核对结果</van-button>
+      <van-button size="small" class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" loading="{{submitting}}" bind:click="retryPending">重试上一笔</van-button>
+    </view>
+    <view wx:if="{{pendingReleasable}}" class="btn-row">
+      <van-button size="small" plain block="{{true}}" loading="{{submitting}}" disabled="{{submitting}}" bind:click="releasePending">已核对未提交，解除上一笔</van-button>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" plain block="{{true}}" bind:click="dismissPending">仅隐藏提示</van-button>
+    </view>
+  </view>
+  <view wx:if="{{pendingHidden && pendingCanRecover}}" class="card pending-card">
+    <view class="banner banner-warning mt-0">
+      <view class="banner-title">有一笔已隐藏的未确认作业</view>
+      <view>提示已隐藏，待确认状态仍保留；隐藏期间仍会阻止新的登记。</view>
+    </view>
+    <view class="btn-row">
+      <van-button size="small" type="primary" block="{{true}}" bind:click="reopenPending">重新打开未确认提示</van-button>
+    </view>
+  </view>
+  <view wx:if="{{contextChanged}}" class="banner banner-warning">
+    <view class="banner-title">原趟已变化，请重新确认</view>
+    <view>原趟已变化，请核对当前现场后重新确认；上一笔操作仍保留在原趟。</view>
+    <view wx:if="{{latestSite}}" class="mt-8">
+      当前现场：{{latestSite.tripLabel}} · 车号 {{latestSite.vehicleNo}} · 收货方 {{latestSite.customerName}} · 仓库 {{latestSite.warehouseName}}
+    </view>
+    <view class="btn-row">
+      <van-button size="small" plain block="{{true}}" bind:click="reconfirmContext">重新读取并按当前现场确认</van-button>
+    </view>
+  </view>
+
+  <block wx:if="{{context}}">
+    <view class="card ops-head">
+      <view class="row-between">
+        <text class="sub-title ellipsis grow">{{context.customerName}}</text>
+        <text wx:if="{{hasOtherSameVehicle}}" class="head-link" bindtap="openSwitchSheet">切换同车单据</text>
+      </view>
+      <view class="row gap-8 mt-8">
+        <text class="plate-badge">{{context.vehicleNo}}</text>
+        <text class="caption grow break">{{context.orderNo}}</text>
+        <text wx:if="{{hasOtherSameVehicle}}" class="chip chip-info">同车{{switchCandidates.length + 1}}单</text>
+      </view>
+      <view class="caption mt-4">{{context.ownerName}} · {{context.warehouseName}}</view>
+      <view class="row gap-8 wrap mt-8">
+        <text class="line-chip">{{context.lineChip}}</text>
+        <text class="chip chip-info">{{context.measureModeLabel}}</text>
+      </view>
+      <view class="row row-baseline wrap gap-8 mt-8">
+        <text class="sub-title">{{context.productName}}</text>
+        <text class="description">{{context.specText}}</text>
+      </view>
+      <view wx:if="{{context.goodsCodeText}}" class="goods-code">
+        <text class="goods-code-label">商品编码</text>
+        <text class="goods-code-value">{{context.goodsCodeText}}</text>
+      </view>
+      <view wx:if="{{context.fieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{context.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{context.productFieldRows.length}}" class="cf-block">
+        <text class="cf-title">商品字段</text>
+        <view wx:for="{{context.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{context.batchFieldRows.length}}" class="cf-block">
+        <text class="cf-title">批次字段</text>
+        <view wx:for="{{context.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{context.ownerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{context.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card scan-action">
+      <view
+        class="btn-primary btn-block {{scanning || submitting ? 'is-disabled' : ''}}"
+        bindtap="scan"
+      >{{scanning ? '正在扫码...' : '扫码记录'}}</view>
+      <view class="description mt-8">扫码成功即记 1 {{context.unit}}；取消或失败可改手输。</view>
+    </view>
+
+    <view wx:if="{{actionError}}" class="banner {{unknown ? 'banner-warning' : 'banner-danger'}}">
+      <view class="banner-title">{{unknown ? '结果未确认' : '本次未登记'}}</view>
+      <view>{{actionError}}</view>
+    </view>
+    <view wx:if="{{result}}" class="banner banner-{{result.tone}}">
+      <view class="banner-title">{{result.title}}</view>
+      <view>{{result.message}}</view>
+    </view>
+
+    <view class="card ops-card">
+      <view class="row row-baseline gap-8">
+        <text class="caption">本行已记</text>
+        <text class="kpi-number">{{progress.registeredPackagesText}}</text>
+        <text class="description">{{progress.registeredWeightText}}</text>
+      </view>
+      <view class="caption mt-4">计划 {{progress.planPackagesText}} / {{progress.planWeightText}}</view>
+      <view wx:if="{{progress.hasPending}}" class="chip chip-warning mt-8">{{progress.pendingText}}</view>
+      <view class="row-between mt-8">
+        <text class="sub-title">本行最近条码</text>
+        <text class="caption">最多 3 条</text>
+      </view>
+      <view wx:if="{{!recentBarcodes.length}}" class="description mt-8">本行尚无有效扫码或手输记录</view>
+      <view wx:for="{{recentBarcodes}}" wx:key="id" class="recent-row">
+        <view class="row-between gap-8">
+          <text class="mono break recent-code grow">{{item.barcode}}</text>
+          <text class="chip chip-primary">{{item.sourceLabel}}</text>
+        </view>
+        <view class="row-between mt-4">
+          <text class="caption">单{{progress.unit}} {{item.pieceWeightText}}</text>
+          <text class="caption">{{item.recordedAtText}}</text>
+        </view>
+      </view>
+      <view class="caption mt-8">待核对不计入已记；登记装车，实发由网页端确认。</view>
+    </view>
+
+    <view wx:if="{{unknown}}" class="card">
+      <view class="description">上一笔操作结果未确认，请先核对或重试；可只隐藏本机提示，待确认记录不会清除。</view>
+      <view class="btn-row">
+        <van-button size="small" plain block="{{true}}" bind:click="dismissPending">仅隐藏未确认提示</van-button>
+      </view>
+    </view>
+  </block>
+
+  <view class="footer-spacer-sm"></view>
+  <view class="footer-bar">
+    <view class="footer-links">
+      <view class="footer-link" bindtap="goManual">手输条码</view>
+      <view class="footer-link" bindtap="goBucket">选件重</view>
+      <view class="footer-link" bindtap="goLineRecord">查看本行记录</view>
+    </view>
+  </view>
+
+  <van-popup show="{{switchSheet.show}}" position="bottom" round bind:close="closeSwitchSheet">
+    <view class="popup-content switch-sheet">
+      <view class="row-between">
+        <view class="popup-title">切换同车单据</view>
+        <text class="btn-link" bindtap="closeSwitchSheet">关闭</text>
+      </view>
+      <view class="description mb-12">仅同车多单可选；选择后先进入目标单详情核对收货方与原行，再进入登记。</view>
+      <view
+        wx:for="{{switchCandidates}}"
+        wx:key="id"
+        class="switch-item tap-area"
+        data-id="{{item.id}}"
+        bindtap="chooseSwitchOrder"
+      >
+        <view class="grow">
+          <view class="row gap-8">
+            <text class="sub-title ellipsis grow">{{item.customerName}}</text>
+            <text class="status-pill status-pill-{{item.statusTone}}">{{item.statusLabel}}</text>
+          </view>
+          <view class="description mt-4">{{item.orderNo}} · {{item.vehicleNo}}</view>
+        </view>
+        <text class="head-link">去核对 ›</text>
+      </view>
+    </view>
+  </van-popup>
+</view>

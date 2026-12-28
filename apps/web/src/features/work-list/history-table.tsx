@@ -1,7 +1,7 @@
 import { Flex, Table, Tag, Typography } from 'antd';
 import { tonnes, workItemStatusLabels, type WorkListItem } from '@wms/contracts';
 import { formatTime } from '../../lib/format-time';
-import { batchGradeText, itemLabel, kilograms, modelText } from './format';
+import { batchGradeTitle, batchGradeText, itemLabel, kilograms, modelText } from './format';
 import { WORK_LIST_UI as ui, workListCopy as copy } from './copy';
 
 /**
@@ -30,21 +30,44 @@ export function WorkListHistory({ items }: { items: WorkListItem[] }) {
           {
             title: copy.columnProduct,
             width: ui.productWidth,
+            ellipsis: true,
             render: (_, item) => (
               <Flex vertical>
-                <span>{item.productName}</span>
-                <Typography.Text type="secondary">{modelText(item.productModel)}</Typography.Text>
+                <span className="work-list-cell-line" aria-label={item.productName}>
+                  {item.productName}
+                </span>
+                <Typography.Text type="secondary" className="work-list-cell-line" aria-label={modelText(item.productModel)}>
+                  {modelText(item.productModel)}
+                </Typography.Text>
               </Flex>
             ),
           },
-          { title: copy.columnBatch, width: ui.batchWidth, render: (_, item) => batchGradeText(item) },
+          {
+            title: copy.columnBatch,
+            width: ui.batchWidth,
+            ellipsis: true,
+            render: (_, item) => (
+              <span className="work-list-cell-line" aria-label={batchGradeTitle(item)}>
+                {batchGradeText(item)}
+              </span>
+            ),
+          },
           {
             title: copy.columnPackage,
             width: ui.packageWidth,
+            ellipsis: true,
             render: (_, item) => (
               <Flex vertical>
-                <span>{itemLabel(item)}</span>
-                <Typography.Text type="secondary">{copy.perPiece(kilograms(item.unitWeightGrams))}</Typography.Text>
+                <span className="work-list-cell-line" aria-label={itemLabel(item)}>
+                  {itemLabel(item)}
+                </span>
+                <Typography.Text
+                  type="secondary"
+                  className="work-list-cell-line"
+                  aria-label={copy.perPiece(kilograms(item.unitWeightGrams))}
+                >
+                  {copy.perPiece(kilograms(item.unitWeightGrams))}
+                </Typography.Text>
               </Flex>
             ),
           },
@@ -53,6 +76,7 @@ export function WorkListHistory({ items }: { items: WorkListItem[] }) {
             title: copy.columnTotal,
             width: ui.numberWidth,
             align: 'right',
+            ellipsis: true,
             render: (_, item) => `${tonnes(item.weightGrams)} ${copy.tonnesUnit}`,
           },
           {
@@ -65,10 +89,19 @@ export function WorkListHistory({ items }: { items: WorkListItem[] }) {
           {
             title: copy.columnOperator,
             width: ui.operatorWidth,
+            ellipsis: true,
             render: (_, item) => (
               <Flex vertical>
-                <span>{item.endedBy ?? copy.dash}</span>
-                <Typography.Text type="secondary">{item.endedAt ? formatTime(item.endedAt) : copy.dash}</Typography.Text>
+                <span className="work-list-cell-line" aria-label={item.endedBy ?? copy.dash}>
+                  {item.endedBy ?? copy.dash}
+                </span>
+                <Typography.Text
+                  type="secondary"
+                  className="work-list-cell-line"
+                  aria-label={item.endedAt ? formatTime(item.endedAt) : copy.dash}
+                >
+                  {item.endedAt ? formatTime(item.endedAt) : copy.dash}
+                </Typography.Text>
               </Flex>
             ),
           },

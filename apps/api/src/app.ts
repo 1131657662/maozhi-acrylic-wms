@@ -7,6 +7,7 @@ import { authRouter } from './features/auth/router.ts';
 import { accountRouter } from './features/auth/account-router.ts';
 import { adminAccountRouter } from './features/auth/admin-account-router.ts';
 import { miniappRouter } from './features/auth/miniapp-router.ts';
+import { miniappReadRouter } from './features/miniapp/read-router.ts';
 import { wechatRuntimeFromEnv, type WechatRuntime } from './features/auth/wechat.ts';
 import { businessRouter } from './routes.ts';
 import { trace, errors, ok } from './middleware/http.ts';
@@ -76,6 +77,7 @@ export function createApp(
   app.use('/api/v1/me', accountRouter(db, origins));
   app.use('/api/v1/accounts', adminAccountRouter(db, origins));
   app.use('/api/v1/miniapp', miniappRouter(db, wechat));
+  app.use('/api/v1/miniapp', miniappReadRouter(db));
   app.use('/api/v1/messages', messageRouter(db, origins));
   app.use('/api/v1/maintenance', maintenanceRouter(db, origins, maintenance));
   const bucketCommandBody = createBucketCommandBodyMiddleware(origins, largeBodyGate);

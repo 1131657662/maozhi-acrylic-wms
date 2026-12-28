@@ -1,0 +1,240 @@
+/* 选件重：只引用 app.wxss 主题 token；紧凑单头带状 + 批号→等级→具体件重分组 + 44–48px 步进触控。 */
+.pending-card .banner {
+  margin-top: 0;
+}
+
+/* D-01：紧凑单头带（不复用大卡内边距），390/320 同层级；批次/等级、重量、已选数、−/＋ 首屏完整可见。 */
+.bucket-head {
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-primary-soft);
+}
+
+.bucket-head-spec {
+  max-width: 46%;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.head-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+  flex-shrink: 0;
+}
+
+.bucket-group {
+  padding: var(--space-3) var(--space-card-inner);
+  margin-bottom: var(--space-4);
+}
+
+.group-head {
+  box-sizing: border-box;
+  min-height: var(--touch-target);
+  gap: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+}
+
+.group-batch {
+  font-size: var(--font-body);
+  font-weight: var(--weight-bold);
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.group-meta {
+  margin-top: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.bucket-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.bucket-search {
+  margin: var(--space-2) 0 0;
+}
+
+.bucket-hint {
+  display: block;
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-mini);
+  line-height: 1.35;
+}
+
+.toolbar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  font-weight: var(--weight-semibold);
+  flex-shrink: 0;
+}
+
+.group-state {
+  flex-shrink: 0;
+}
+
+.weight-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 0;
+}
+
+.weight-row + .weight-row {
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.weight-row-selected {
+  margin: 0 calc(-1 * var(--space-3));
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-soft);
+}
+
+.weight-title {
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.replace-context-card {
+  padding: var(--space-4) var(--space-card-inner);
+}
+
+.switch-sheet {
+  max-height: 70vh;
+}
+
+.switch-item {
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.page-with-footer .footer-bar {
+  padding-top: var(--space-3);
+  padding-bottom: calc(var(--space-4) + constant(safe-area-inset-bottom));
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
+.footer-bar-row .kpi-number,
+.footer-bar-row .caption {
+  white-space: nowrap;
+}
+
+.replace-stepper {
+  flex-shrink: 0;
+}
+
+.total-dialog {
+  width: 620rpx;
+  max-width: 88vw;
+}
+
+.total-field {
+  box-sizing: border-box;
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+/* 320×568（windowHeight 约 500）：压缩提示行占位，不减少重量行/触控尺寸；390 不回归。 */
+@media (max-height: 620px) {
+  .bucket-hint {
+    display: none;
+  }
+}
+
+/* P13-WX Phase 1A：当前行商品编码（只读增量） */
+.goods-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  margin-top: var(--space-2);
+}
+
+.goods-code-label {
+  flex: 0 0 auto;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+.goods-code-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* P13-WX Phase 1B：自定义字段（只读增量） */
+.cf-block {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.cf-title {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+.cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+
+.cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

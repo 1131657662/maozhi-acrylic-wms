@@ -150,8 +150,14 @@ test('P12-6 折叠 64：七组图标、hover/focus/click/键盘浮层、active �
   await inventory.focus();
   await expect(inventory).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(popupFor(page, '库存')).toBeVisible();
-  await expect(popupFor(page, '库存').getByRole('link', { name: '库存概览', exact: true })).toBeFocused();
+  const inventoryPopup = popupFor(page, '库存');
+  await expect(inventoryPopup).toBeVisible();
+  // FL-32：Space 经产品 Space→Enter shim 触发 rc-menu 的异步寻焦（浮层挂载 + 5 帧 rAF + zoom-big 入场动画）。
+  // 原断言在浮层刚进入 enter-prepare（Playwright 已判 visible）时立刻读焦点；先等入场动画结束、DOM 稳定后
+  // 再断言，仍要求 Space 打开浮层后焦点真实落在首项链接（保留原自动聚焦语义与断言）。这只是等界面稳定，
+  // 不是对 rc-menu 一帧 focus 竞态的产品修复。
+  await expect(inventoryPopup).not.toHaveClass(/ant-zoom-big-(enter|appear)/);
+  await expect(inventoryPopup.getByRole('link', { name: '库存概览', exact: true })).toBeFocused();
 });
 
 test('P12-6 展开记忆：当前组自动展开/保留手动组，折叠态按登录身份记忆', async ({ page }) => {

@@ -23,6 +23,7 @@ import { listPreferencesOperations } from './features/list-preferences/openapi.t
 import { auditOperations } from './features/audit/openapi.ts';
 import { scanWorkbenchOperations } from './features/scan-workbench/openapi.ts';
 import { workListOperations } from './features/work-list/openapi.ts';
+import { miniappReadOperations } from './features/miniapp/openapi.ts';
 import { shipmentOperations } from './features/shipments/openapi.ts';
 import { tripOperations } from './features/trips/openapi.ts';
 import { outboundChangeOperations } from './features/outbound/change-openapi.ts';
@@ -34,6 +35,7 @@ import {
   loginResultSchema,
   sessionSchema,
   listSchema,
+  miniappOutboundListSchema,
   listQuerySchema,
   detailSchema,
   webOutboundDetailSchema,
@@ -63,6 +65,11 @@ import {
   sourceJournalQuerySchema,
 } from '@wms/contracts';
 
+export interface OperationResponseVariant {
+  channels: ReadonlyArray<'web' | 'pda' | 'miniapp'>;
+  response: z.ZodType;
+}
+
 export interface Operation {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete';
   path: string;
@@ -72,11 +79,12 @@ export interface Operation {
   body?: z.ZodType;
   query?: z.ZodType;
   rawBody?: boolean;
-  channel?: 'web' | 'pda' | 'miniapp' | 'any' | 'web-pda';
+  channel?: 'web' | 'pda' | 'miniapp' | 'any' | 'web-pda' | 'web-miniapp';
   idempotent?: boolean;
   responseMedia?: string | string[];
   successStatus?: number;
   safeEnvelope?: boolean;
+  responseVariants?: ReadonlyArray<OperationResponseVariant>;
 }
 import { dashboardOperations } from './features/workbench/openapi.ts';
 import { analysisOperations } from './features/analysis/openapi.ts';
@@ -102,6 +110,7 @@ export const operations: Operation[] = [
   ...shipmentOperations,
   ...scanWorkbenchOperations,
   ...workListOperations,
+  ...miniappReadOperations,
   {
     method: 'post',
     path: '/outbound/{id}/scan-reopen',
@@ -219,10 +228,15 @@ export const operations: Operation[] = [
   {
     method: 'get',
     path: '/outbound',
-    summary: '出库列表；单号前缀筛选、服务端分页',
+    summary:
+      '出库列表；keyword 保持单号前缀兼容，加性 search 对单号/车号/收货方名称或编码/货主名称包含 OR 匹配，taskState（all/pending/working/confirmed）按当前活动趟作业项分类并与车号/收货方/货主/仓库/业务 status 组合；withFacets=1 时只读返回完整服务端 counts（应用其他筛选、排除 taskState、不含分页）及每条 taskState/sameVehicleCount（当前全部筛选、不含分页；空车号以单隔离）；服务端分页',
     query: listQuerySchema,
     response: listSchema,
     channel: 'any',
+    responseVariants: [
+      { channels: ['web', 'pda'], response: listSchema },
+      { channels: ['miniapp'], response: miniappOutboundListSchema },
+    ],
   },
   {
     method: 'post',
@@ -258,14 +272,14 @@ export const operations: Operation[] = [
     summary: '入库记录分页查询',
     query: inboundListQuerySchema,
     response: inboundListSchema,
-    channel: 'web',
+    channel: 'web-miniapp',
   },
   {
     method: 'get',
     path: '/inbound/{id}',
     summary: '入库单详情及商品总重量',
     response: inboundReceiptSchema,
-    channel: 'web',
+    channel: 'web-miniapp',
   },
   {
     method: 'post',
@@ -375,12 +389,23 @@ function parameters(operation: Operation): object[] {
   return result;
 }
 function operationDocument(operation: Operation): object {
-  const envelope = z.object({
-    code: z.literal('OK'),
-    message: z.string(),
-    data: operation.response,
-    ...(operation.safeEnvelope ? {} : { traceId: z.string() }),
-  });
+  const envelopeFor = (response: z.ZodType) =>
+    z.object({
+      code: z.literal('OK'),
+      message: z.string(),
+      data: response,
+      ...(operation.safeEnvelope ? {} : { traceId: z.string() }),
+    });
+  const variants = operation.responseVariants ?? [];
+  const variantEnvelopes = variants.map((variant) => envelopeFor(variant.response));
+  const successSchema =
+    variantEnvelopes.length === 0
+      ? z.toJSONSchema(envelopeFor(operation.response))
+      : variantEnvelopes.length === 1
+        ? z.toJSONSchema(variantEnvelopes[0]!)
+        : z.toJSONSchema(
+            z.union(variantEnvelopes as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]]),
+          );
   const error = z.toJSONSchema(
     z.object({
       code: z.string(),
@@ -407,6 +432,14 @@ function operationDocument(operation: Operation): object {
     'x-client-channel': operation.channel ?? 'public',
     parameters: parameters(operation),
     security: operation.channel ? [{ cookieAuth: [] }, { bearerAuth: [] }] : [],
+    ...(variants.length
+      ? {
+          'x-response-variants': variants.map((variant) => ({
+            channels: [...variant.channels],
+            schema: z.toJSONSchema(variant.response),
+          })),
+        }
+      : {}),
     ...(operation.rawBody
       ? {
           requestBody: {
@@ -436,7 +469,7 @@ function operationDocument(operation: Operation): object {
                 (media) => [media, { schema: { type: 'string', format: 'binary' } }],
               ),
             )
-          : { 'application/json': { schema: z.toJSONSchema(envelope) } },
+          : { 'application/json': { schema: successSchema } },
       },
       ...failures,
     },
@@ -445,8 +478,10 @@ function operationDocument(operation: Operation): object {
 export function openApiDocument(): object {
   const paths: OpenApiPaths = {};
   for (const operation of operations) {
-    paths[operation.path] ??= {};
-    paths[operation.path]![operation.method] = operationDocument(operation);
+    const bucket = (paths[operation.path] ??= {});
+    if (bucket[operation.method])
+      throw new Error(`Duplicate OpenAPI operation: ${operation.method.toUpperCase()} ${operation.path}`);
+    bucket[operation.method] = operationDocument(operation);
   }
   const shared = shareSchemas(paths);
   return {

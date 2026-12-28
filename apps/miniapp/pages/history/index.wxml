@@ -1,0 +1,94 @@
+<view class="page history-page">
+  <view class="card history-head">
+    <view class="row-between">
+      <text class="history-title">我的作业记录</text>
+      <text class="chip chip-primary">只读</text>
+    </view>
+    <view class="description mt-8">仅显示当前账号本人登记的作业及最新状态、时间；不代表 Web 已确认实发，也不会确认或扣减库存。</view>
+    <view wx:if="{{total > 0}}" class="history-stats">
+      <text class="history-stat">共 {{total}} 条本人记录</text>
+      <text wx:if="{{pendingText}}" class="chip chip-warning">{{pendingText}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{error && groupCount > 0}}" class="banner banner-danger">
+    {{error}} <text class="history-inline-link" bindtap="retry">重试</text>
+  </view>
+
+  <view wx:if="{{loading && groupCount === 0}}" class="state-box">
+    <view class="loading-row"><van-loading size="40rpx" /><text>正在读取作业记录...</text></view>
+  </view>
+  <view wx:elif="{{error && groupCount === 0}}" class="card state-card">
+    <view class="error-box">{{error}}</view>
+    <van-button size="small" type="primary" bind:click="retry">重试</van-button>
+  </view>
+  <view wx:elif="{{!loading && !error && groupCount === 0}}" class="card history-empty">
+    <van-empty description="当前账号还没有登记过作业" />
+    <view class="description history-empty-tip">在发货详情登记扫码、手输或选件重后，会按登记时间显示在这里。</view>
+    <van-button size="small" plain block bind:click="goOutbound">去发货列表</van-button>
+  </view>
+
+  <view wx:if="{{groupCount > 0}}" class="description history-result">已加载 {{loadedCount}} / {{total}} 条本人作业记录</view>
+
+  <block wx:if="{{groupCount > 0}}">
+    <view wx:for="{{timeline}}" wx:key="key" wx:for-item="section" class="history-day">
+      <view class="history-day-head">
+        <text class="history-day-label">{{section.dayLabel}}</text>
+        <text class="history-day-count">{{section.count}} 条</text>
+      </view>
+
+      <view wx:for="{{section.groups}}" wx:key="key" wx:for-item="group" class="card history-group">
+        <view class="history-group-head">
+          <view class="history-group-top">
+            <text class="history-order ellipsis">{{group.orderNo}}</text>
+            <text class="chip chip-{{group.statusTone}}">{{group.statusText}}</text>
+          </view>
+          <view class="history-group-sub ellipsis">收货方 {{group.customerName}} · 货主 {{group.ownerName}}</view>
+          <view class="history-group-sub">{{group.tripText}} · {{group.totalText}}</view>
+        </view>
+
+        <view class="history-timeline">
+          <view wx:for="{{group.items}}" wx:key="key" wx:for-item="record" class="history-item">
+            <view class="history-rail">
+              <text class="history-time">{{record.timeText}}</text>
+              <view class="history-dot"></view>
+            </view>
+            <view class="history-item-body">
+              <view class="history-item-top">
+                <text class="history-item-title ellipsis">第 {{record.lineNo}} 行 · {{record.productLabel}}</text>
+                <text class="chip chip-{{record.statusTone}}">{{record.statusLabel}}</text>
+              </view>
+              <view class="history-item-line">{{record.entryMethodLabel}} · {{record.quantityText}} · {{record.weightText}}</view>
+              <view wx:if="{{record.isSelect}}" class="history-item-line">批号 {{record.batchNoText}} · 等级 {{record.gradeText}} · 件重 {{record.pieceWeightText}}</view>
+              <view wx:else class="history-item-line">条码 {{record.barcodeText}}</view>
+              <view class="history-item-meta">来源 {{record.sourceLabel}} · 登记 {{record.recordedAtText}}</view>
+              <view wx:if="{{record.endedAtText}}" class="history-item-meta">结束 {{record.endedAtText}}</view>
+              <view wx:if="{{record.reviewReasons.length}}" class="history-review">
+                <view class="history-review-title">待核对原因</view>
+                <view wx:for="{{record.reviewReasons}}" wx:key="*this" wx:for-item="reason" class="history-review-line">· {{reason}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="history-group-foot">
+          <van-button
+            size="small"
+            plain
+            type="primary"
+            block
+            data-order-id="{{group.orderId}}"
+            data-session-id="{{group.sessionId}}"
+            bind:click="goDetail"
+          >查看本趟记录</van-button>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{loadingMore}}" class="loading-row"><van-loading size="32rpx" /><text>正在加载更多记录...</text></view>
+  <view wx:elif="{{hasMore && groupCount > 0}}" class="load-more">
+    <van-button size="small" plain type="primary" block bind:click="loadMore">加载更多</van-button>
+  </view>
+  <view wx:elif="{{groupCount > 0}}" class="list-end">已加载全部 {{total}} 条本人作业记录</view>
+</view>

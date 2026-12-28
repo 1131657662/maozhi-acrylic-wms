@@ -1,0 +1,494 @@
+<view class="page stock-page {{tab === 'inventory' ? 'stock-list-v2' : 'stock-subviews'}}{{tab === 'inventory' && labelActive ? ' stock-subviews' : ''}}">
+  <view class="tabs stock-tabs" role="group" aria-label="查询维度">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="value"
+      class="tab {{tab === item.value ? 'is-active' : ''}}"
+      data-tab="{{item.value}}"
+      bindtap="switchTab"
+    >{{item.label}}</view>
+  </view>
+
+  <!-- ======================= 实际库存 ======================= -->
+  <block wx:if="{{tab === 'inventory'}}">
+      <view class="stock-tools">
+        <view class="stock-search-row">
+          <view class="search-box stock-search grow">
+            <van-search
+              value="{{keyword}}"
+              placeholder="搜货主、仓库、编码、品名或型号"
+              maxlength="80"
+              clearable
+              bind:change="keywordChanged"
+              bind:search="searchNow"
+              bind:clear="clearSearch"
+            />
+          </view>
+          <view class="filter-trigger {{activeFilterCount > 0 ? 'is-applied' : ''}}" bindtap="toggleFilters">
+            <text>{{filterButtonText}}</text>
+            <view class="chevron {{filtersOpen ? 'is-up' : ''}}"></view>
+          </view>
+        </view>
+
+        <view wx:if="{{filtersOpen}}" class="filter-panel card">
+          <view class="filter-row">
+            <text class="filter-label">货主</text>
+            <picker class="filter-picker grow" mode="selector" range="{{ownerNames}}" value="{{ownerIndex}}" bindchange="ownerChange">
+              <view class="filter-value ellipsis">{{ownerDisplayName}}</view>
+            </picker>
+            <view class="chevron-down"></view>
+          </view>
+          <view class="filter-row">
+            <text class="filter-label">仓库</text>
+            <picker class="filter-picker grow" mode="selector" range="{{warehouseNames}}" value="{{warehouseIndex}}" bindchange="warehousePicked">
+              <view class="filter-value ellipsis">{{warehouseDisplayName}}</view>
+            </picker>
+            <view class="chevron-down"></view>
+          </view>
+          <view class="filter-panel-foot">
+            <text class="filter-scope ellipsis grow">{{appliedFilterText || '全部货主 · 全部仓库'}}</text>
+            <text wx:if="{{ownerHasMore}}" class="btn-link" bindtap="loadMoreOwners">{{ownerLoadingMore ? '加载中…' : '更多货主'}}</text>
+            <text wx:if="{{activeFilterCount > 0}}" class="btn-link" bindtap="resetFilters">重置</text>
+          </view>
+        </view>
+        <view wx:if="{{appliedFilterText && !filtersOpen}}" class="applied-line">
+          <text class="applied-text ellipsis grow">{{appliedFilterText}}</text>
+          <text class="btn-link" bindtap="resetFilters">清除</text>
+        </view>
+        <view wx:if="{{keywordDraftDirty}}" class="draft-hint">
+          <text class="draft-hint-text">关键词尚未应用，按搜索键查询</text>
+        </view>
+      </view>
+
+      <view wx:if="{{searchNotice}}" class="caption stock-search-notice">{{searchNotice}}</view>
+
+      <!-- 两类库存的服务端汇总：分列展示，不相加；只有完整一致快照才显示 -->
+      <view wx:if="{{snapshotReady}}" class="overview card">
+        <view class="ov-row">
+          <view class="ov-id">
+            <text class="ov-tag ov-tag-agg">按包/吨</text>
+            <text class="ov-count">{{overviewAggregateProductCountText}}</text>
+          </view>
+          <view wx:if="{{overviewView.aggregate.ok}}" class="ov-values">
+            <view class="ov-col ov-col--packages">
+              <text class="ov-num">{{overviewView.aggregate.packages.numberText}}</text>
+              <text class="ov-unit">{{overviewView.aggregate.packages.unitText}}</text>
+            </view>
+            <view class="ov-sep"></view>
+            <view class="ov-col ov-col--weight">
+              <text class="ov-num">{{overviewView.aggregate.weight.numberText}}</text>
+              <text class="ov-unit">{{overviewView.aggregate.weight.unitText}}</text>
+            </view>
+          </view>
+          <text wx:else class="ov-fallback">{{overviewView.aggregate.fallbackText}}</text>
+        </view>
+        <view class="ov-row">
+          <view class="ov-id">
+            <text class="ov-tag ov-tag-bucket">按件重</text>
+            <text class="ov-count">{{overviewBucketProductCountText}}</text>
+          </view>
+          <view wx:if="{{overviewView.buckets.ok}}" class="ov-values">
+            <view class="ov-col ov-col--pieces">
+              <text class="ov-num">{{overviewView.buckets.pieces.numberText}}</text>
+              <text class="ov-unit">{{overviewView.buckets.pieces.unitText}}</text>
+            </view>
+            <view class="ov-sep"></view>
+            <view class="ov-col ov-col--weight">
+              <text class="ov-num">{{overviewView.buckets.weight.numberText}}</text>
+              <text class="ov-unit">{{overviewView.buckets.weight.unitText}}</text>
+            </view>
+          </view>
+          <text wx:else class="ov-fallback">{{overviewView.buckets.fallbackText}}</text>
+        </view>
+        <view class="ov-foot">
+          <text class="ov-note">两类库存分别统计，不相加</text>
+          <text wx:if="{{overviewAsOfText !== '—'}}" class="ov-asof">更新 {{overviewAsOfText}}</text>
+        </view>
+      </view>
+
+      <!-- 结果头：商品卡数量 + 按标签找货 -->
+      <view class="list-head">
+        <view class="list-head-title">
+          <text>{{groupCountText}}</text>
+        </view>
+        <view class="label-trigger" bindtap="openLabelDialog">按标签找货</view>
+      </view>
+
+      <view wx:if="{{labelActive}}" class="label-applied">
+        <view class="label-applied-main grow">
+          <text class="label-applied-key">标签条件</text>
+          <text class="label-applied-text">{{labelCaption}}</text>
+        </view>
+        <text class="btn-link" bindtap="clearLabelFilter">清除条件</text>
+      </view>
+
+      <!-- 加载 / 错误 / 空 / 标签结果 -->
+      <view wx:if="{{loading && !listHasRows}}" class="state-box">
+        <view class="loading-row"><van-loading size="24px" /><text>正在加载库存</text></view>
+      </view>
+      <view wx:elif="{{error && !listHasRows}}" class="card state-card">
+        <view class="error-box">{{error}}</view>
+        <view class="btn-outline state-action" bindtap="retry">重试</view>
+      </view>
+      <view wx:elif="{{snapshotBlocked}}" class="card state-card snapshot-blocked">
+        <view class="state-title">{{snapshotBlockedTitle}}</view>
+        <view class="state-text">{{snapshotBlockedText}}</view>
+        <view class="state-actions">
+          <view wx:if="{{clearableEmpty}}" class="btn-outline state-action-btn" bindtap="resetFilters">清除筛选</view>
+          <view class="btn-outline state-action-btn" bindtap="openFilterPanel">缩小范围</view>
+          <view class="btn-primary state-action-btn" bindtap="retry">刷新重试</view>
+        </view>
+      </view>
+      <view wx:elif="{{labelActive && labelInvalid}}" class="card state-card">
+        <view class="error-box">{{labelInvalidText}}</view>
+        <view class="btn-row">
+          <view class="btn-outline btn-block" bindtap="clearLabelFilter">清除条件</view>
+        </view>
+      </view>
+      <view wx:elif="{{labelActive && labelLoading && !labelResult}}" class="state-box">
+        <view class="loading-row"><van-loading size="24px" /><text>正在核对库存明细</text></view>
+      </view>
+      <view wx:elif="{{labelActive && labelError}}" class="card state-card">
+        <view class="error-box">{{labelError}}</view>
+        <view class="btn-row state-card-actions">
+          <view class="btn-outline btn-grow" bindtap="clearLabelFilter">清除条件</view>
+          <view class="btn-primary btn-grow" bindtap="retryLabelSearch">重试</view>
+        </view>
+      </view>
+
+      <block wx:elif="{{labelActive && labelResult}}">
+        <view class="label-summary card">
+          <view class="label-summary-main">{{labelResult.matchText}}</view>
+          <view wx:if="{{labelResult.hasOther}}" class="label-summary-other">{{labelResult.reconciliation.otherText}}</view>
+          <view wx:if="{{labelResult.hasUnknown}}" class="label-summary-sub">{{labelResult.unknownTotalText}}</view>
+        </view>
+
+        <view wx:if="{{labelResult.emptyText}}" class="card state-card">
+          <view class="description">{{labelResult.emptyText}}</view>
+        </view>
+
+        <view
+          wx:for="{{labelResult.hits}}"
+          wx:key="key"
+          class="stock-card"
+          data-index="{{item.index}}"
+          bindtap="openGroup"
+        >
+          <view class="hit-owner">{{item.ownerName}}</view>
+          <view class="stock-card-name">{{item.productName}}</view>
+          <view class="stock-card-sub">{{item.subTitle}}</view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+            <text class="cf-title">货主字段</text>
+            <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+            <text class="cf-title">命中字段</text>
+            <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view class="hit-foot">
+            <text class="hit-breakdown">{{item.breakdownText}}</text>
+            <text class="hit-known">{{item.knownText}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{labelResult.hasUnresolved}}" class="card label-unknown">
+          <view class="label-unknown-head" bindtap="toggleLabelUnknown">
+            <text class="label-unknown-title grow">{{labelResult.unknownTotalText}}</text>
+            <text class="btn-link">{{labelUnknownOpen ? '收起' : '查看'}}</text>
+          </view>
+          <block wx:if="{{labelUnknownOpen}}">
+            <view
+              wx:for="{{labelResult.unresolved}}"
+              wx:key="key"
+              class="unknown-row"
+              data-index="{{item.index}}"
+              bindtap="openGroup"
+            >
+              <view class="unknown-scope">{{item.scopeLine}}</view>
+              <view class="unknown-product">{{item.productName}} · {{item.subTitle}}</view>
+              <view class="unknown-text">{{item.text}}</view>
+              <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+                <text class="cf-title">商品字段</text>
+                <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
+              <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+                <text class="cf-title">货主字段</text>
+                <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
+              <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+                <text class="cf-title">命中字段</text>
+                <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+                  <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+                </view>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <view class="check card">
+          <view class="check-head" bindtap="toggleLabelCheck">
+            <text class="check-title grow">核对账面合计</text>
+            <text class="btn-link">{{labelCheckOpen ? '收起' : '展开'}}</text>
+          </view>
+          <block wx:if="{{labelCheckOpen}}">
+            <view class="check-section-title">{{labelResult.reconciliation.bucketTitle}}</view>
+            <view class="check-line">{{labelResult.reconciliation.knownText}}</view>
+            <view class="check-line">{{labelResult.reconciliation.otherText}}</view>
+            <view class="check-line">{{labelResult.reconciliation.unknownText}}</view>
+            <view class="check-line check-line-strong">{{labelResult.reconciliation.totalText}}</view>
+            <view wx:if="{{labelResult.reconciliation.differenceText}}" class="check-diff">{{labelResult.reconciliation.differenceText}}</view>
+            <view class="check-section-title mt-8">{{labelResult.reconciliation.aggregateTitle}}</view>
+            <view class="check-line check-line-strong">{{labelResult.reconciliation.aggregateText}}</view>
+            <view class="check-line check-note">{{labelResult.reconciliation.aggregateNote}}</view>
+            <view class="check-note mt-4">{{labelResult.reconciliation.note}}</view>
+          </block>
+        </view>
+      </block>
+
+      <block wx:else>
+        <!-- 普通商品卡（搜索结果） -->
+        <view wx:if="{{error}}" class="inline-error">
+          <text class="inline-error-text">{{error}}</text>
+          <text class="inline-error-action" bindtap="retry">重试</text>
+        </view>
+
+        <view wx:if="{{!listHasRows && !loading}}" class="empty-wrap">
+          <van-empty description="没有符合条件的库存" />
+          <view wx:if="{{clearableEmpty}}" class="btn-link empty-reset" bindtap="clearAllFilters">清除筛选</view>
+        </view>
+
+        <view
+          wx:for="{{groups}}"
+          wx:key="key"
+          class="stock-card"
+          data-index="{{item.index}}"
+          bindtap="openGroup"
+        >
+          <view class="inv-head">
+            <text class="inv-name">{{item.productName}}</text>
+            <text class="inv-owner">{{item.ownerName}}</text>
+          </view>
+          <view class="inv-sub">{{item.subTitle}}</view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.ownerFieldRows.length}}" class="cf-block">
+            <text class="cf-title">货主字段</text>
+            <view wx:for="{{item.ownerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.matchedFieldRows.length}}" class="cf-block">
+            <text class="cf-title">命中字段</text>
+            <view wx:for="{{item.matchedFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view class="inv-layers">
+            <view wx:if="{{item.aggregateView}}" class="inv-layer">
+              <text class="inv-tag inv-tag-agg">按包/吨</text>
+              <view wx:if="{{item.aggregateView.ok}}" class="inv-amounts">
+                <view class="inv-col inv-col--first">
+                  <text class="inv-num">{{item.aggregateView.first.numberText}}</text>
+                  <text class="inv-unit">{{item.aggregateView.first.unitText}}</text>
+                </view>
+                <view class="inv-sep"></view>
+                <view class="inv-col inv-col--weight">
+                  <text class="inv-num">{{item.aggregateView.second.numberText}}</text>
+                  <text class="inv-unit">{{item.aggregateView.second.unitText}}</text>
+                </view>
+              </view>
+              <text wx:else class="inv-fallback">{{item.aggregateView.fallbackText}}</text>
+            </view>
+            <view wx:if="{{item.bucketsView}}" class="inv-layer">
+              <text class="inv-tag inv-tag-bucket">按件重</text>
+              <view wx:if="{{item.bucketsView.ok}}" class="inv-amounts">
+                <view class="inv-col inv-col--first">
+                  <text class="inv-num">{{item.bucketsView.first.numberText}}</text>
+                  <text class="inv-unit">{{item.bucketsView.first.unitText}}</text>
+                </view>
+                <view class="inv-sep"></view>
+                <view class="inv-col inv-col--weight">
+                  <text class="inv-num">{{item.bucketsView.second.numberText}}</text>
+                  <text class="inv-unit">{{item.bucketsView.second.unitText}}</text>
+                </view>
+              </view>
+              <text wx:else class="inv-fallback">{{item.bucketsView.fallbackText}}</text>
+            </view>
+          </view>
+          <view class="inv-foot">
+            <text class="inv-scope">仓库范围：{{item.warehouseText}}</text>
+            <text class="inv-more">明细 ›</text>
+          </view>
+        </view>
+
+        <view wx:if="{{listHasRows}}" class="list-end">已显示全部 {{groups.length}} 项商品</view>
+        <view wx:if="{{listHasRows}}" class="stock-readonly-note">库存仅查看，不在此调整；扣减以电脑端确认发货为准。</view>
+      </block>
+  </block>
+
+  <block wx:else>
+    <!-- ======================= 条码资料（D5 单码只读） ======================= -->
+    <view class="card catalog-intro">
+      <view class="catalog-intro-title">包装条码查询</view>
+      <view class="description">选择包装上标明的货主，输入完整条码，查询该货主的条码资料。</view>
+    </view>
+
+    <view class="card catalog-card">
+      <view class="card-title">选择货主</view>
+      <view class="catalog-search-row">
+        <view class="grow">
+          <van-field
+            value="{{catOwnerKeyword}}"
+            maxlength="80"
+            placeholder="输入货主名称关键词"
+            clearable
+            border="{{false}}"
+            bind:change="catOwnerKeywordChanged"
+          />
+        </view>
+        <view class="catalog-search-btn" bindtap="catSearchOwners">查询</view>
+      </view>
+      <view wx:if="{{catOwnersLoading}}" class="loading-row"><van-loading size="20px" /><text>正在加载货主</text></view>
+      <view wx:elif="{{catOwnersError}}" class="inline-error">
+        <text class="inline-error-text">{{catOwnersError}}</text>
+        <text class="inline-error-action" bindtap="catRetryOwners">重试</text>
+      </view>
+      <block wx:else>
+        <picker wx:if="{{catOwners.length}}" mode="selector" range="{{catOwnerNames}}" value="{{catOwnerIndex}}" bindchange="catOwnerChange">
+          <view class="picker-row">
+            <text class="picker-label">货主</text>
+            <text class="picker-value grow">{{catOwnerDisplayName}}</text>
+            <view class="chevron-down"></view>
+          </view>
+        </picker>
+        <view wx:if="{{!catOwners.length}}" class="state-inline">
+          <text class="state-inline-text">没有符合条件的货主</text>
+          <text wx:if="{{catOwnerKeyword}}" class="btn-link" bindtap="catResetOwnerSearch">清空关键词</text>
+        </view>
+        <view wx:if="{{catOwnersTotal > 0}}" class="catalog-count">货主共 {{catOwnersTotal}} 个，已显示 {{catOwners.length}} 个</view>
+        <view wx:if="{{catOwnersHasMore}}" class="btn-row catalog-more-row">
+          <van-button
+            size="small"
+            plain
+            type="primary"
+            loading="{{catOwnersLoadingMore}}"
+            disabled="{{catOwnersLoadingMore}}"
+            bind:click="catLoadMoreOwners"
+          >加载更多货主</van-button>
+        </view>
+      </block>
+    </view>
+
+    <view class="card catalog-card">
+      <view class="card-title">完整条码</view>
+      <van-field
+        value="{{catBarcode}}"
+        maxlength="{{catBarcodeMaxLength}}"
+        placeholder="输入或粘贴包装上的完整条码"
+        clearable
+        border="{{false}}"
+        bind:change="catBarcodeChanged"
+      />
+      <view class="description mt-8">保留条码全部字符（最多 {{catBarcodeMaxLength}} 个），不截断、不改大小写。</view>
+      <view wx:if="{{catError}}" class="inline-error">
+        <text class="inline-error-text">{{catError}}</text>
+        <text class="inline-error-action" bindtap="catRetry">重试</text>
+      </view>
+      <view class="btn-row catalog-submit-row">
+        <van-button
+          type="primary"
+          block
+          class="catalog-submit-btn"
+          custom-style="width:100% !important;min-width:0 !important;"
+          loading="{{catLoading}}"
+          disabled="{{catLoading || catOwnersLoading || !catOwners.length}}"
+          bind:click="catLookup"
+        >查询条码资料</van-button>
+      </view>
+    </view>
+
+    <view wx:if="{{catLoading}}" class="state-box">
+      <view class="loading-row"><van-loading size="24px" /><text>正在查询条码资料</text></view>
+    </view>
+    <view wx:elif="{{catResult}}" class="card catalog-result">
+      <view class="row-between">
+        <text class="card-title">查询结果</text>
+        <text class="chip chip-{{catResult.tone}}">{{catResult.statusText}}</text>
+      </view>
+      <view class="kv-row"><text class="kv-label">条码</text><text class="kv-value">{{catResult.barcode}}</text></view>
+      <view class="kv-row"><text class="kv-label">货主</text><text class="kv-value">{{catResult.ownerName}}</text></view>
+      <view wx:if="{{catResult.mapped}}" class="kv-row"><text class="kv-label">商品</text><text class="kv-value">{{catResult.productLabel}}</text></view>
+      <view wx:if="{{catResult.mapped}}" class="kv-row"><text class="kv-label">参考件重</text><text class="kv-value">{{catResult.weightText}}</text></view>
+      <view wx:if="{{catResult.mapped}}" class="kv-row"><text class="kv-label">原始规格</text><text class="kv-value">{{catResult.sourceSpecText}}</text></view>
+      <view wx:if="{{catResult.mapped && catResult.externalCodeText !== '—'}}" class="kv-row"><text class="kv-label">商品外部编码</text><text class="kv-value">{{catResult.externalCodeText}}</text></view>
+      <view wx:for="{{catResult.productFieldRows}}" wx:if="{{catResult.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">商品 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+      <view wx:for="{{catResult.ownerFieldRows}}" wx:if="{{catResult.mapped}}" wx:for-item="row" wx:key="key" class="kv-row"><text class="kv-label">货主 · {{row.label}}</text><text class="kv-value">{{row.valueText}}</text></view>
+      <view class="divider"></view>
+      <view class="description">{{catResult.remark}}</view>
+    </view>
+    <view class="stock-readonly-note">条码资料仅作参考，不代表实际库存；资料维护在电脑端完成。</view>
+  </block>
+
+  <!-- 按标签找货弹层 -->
+  <van-popup show="{{labelDialogOpen}}" position="bottom" round bind:close="closeLabelDialog">
+    <view class="popup-content label-sheet label-sheet-v2">
+      <view class="row-between">
+        <view class="popup-title">按标签找货</view>
+        <text class="btn-link" bindtap="closeLabelDialog">关闭</text>
+      </view>
+      <view class="sheet-field">
+        <text class="sheet-label">批号或等级</text>
+        <van-field
+          value="{{labelDraftBatch}}"
+          placeholder="如 APC6404C1 或 优等品"
+          maxlength="64"
+          clearable
+          border="{{false}}"
+          bind:change="labelDraftBatchChanged"
+        />
+      </view>
+      <view class="sheet-field">
+        <text class="sheet-label">单包件重（千克）</text>
+        <van-field
+          value="{{labelDraftKg}}"
+          placeholder="如 348.0"
+          maxlength="12"
+          clearable
+          border="{{false}}"
+          bind:change="labelDraftKgChanged"
+        />
+      </view>
+      <view wx:if="{{labelDialogError}}" class="field-error">{{labelDialogError}}</view>
+      <view class="sheet-actions">
+        <van-button plain class="btn-grow" block custom-style="width: 100% !important; min-width: 0 !important;" bind:click="closeLabelDialog">取消</van-button>
+        <van-button
+          type="primary"
+          block
+          custom-style="width: 100% !important; min-width: 0 !important;"
+          class="btn-grow"
+          loading="{{labelLoading}}"
+          disabled="{{labelLoading}}"
+          bind:click="submitLabelFind"
+        >查找库存</van-button>
+      </view>
+    </view>
+  </van-popup>
+</view>

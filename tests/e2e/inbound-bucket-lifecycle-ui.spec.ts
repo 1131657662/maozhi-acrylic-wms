@@ -115,6 +115,7 @@ test('P3-3b2c 入库件重桶更正：按原桶键填件数、二次确认、桶
   const rows = table.locator('tbody tr[data-row-key]');
   await expect(rows).toHaveCount(2);
   const row305 = rows.filter({ hasText: '305.5 kg' });
+  // 整合后的列序：具体件重(0)、原单件数(1)、当前有效件数(2)、批号(3)、等级(4)、更正后件数(5)。
   await expect(row305.locator('td').nth(1)).toHaveText('2');
   await expect(row305.locator('td').nth(2)).toHaveText('2');
   await expect(rows.filter({ hasText: '306 kg' }).locator('td').nth(1)).toHaveText('1');

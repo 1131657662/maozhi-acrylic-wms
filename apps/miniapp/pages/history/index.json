@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "作业记录",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 120
+}

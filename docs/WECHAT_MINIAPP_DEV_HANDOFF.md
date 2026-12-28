@@ -1,6 +1,7 @@
 # 微信小程序 V1 · 开发交接与登记包
 
 > **状态：方案定稿（2026-12-06），待开发登记排期；未实现、未改代码。**
+> **2026-12-19 P13-WX WX-0 注记**：本文为历史交接稿；当前决定/范围/接口矩阵/待补/阻塞以 [P13_WX_SPEC.md](P13_WX_SPEC.md) 与 [P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md) 为准（`DECISION_LOG` P13WX-1…P13WX-9、`IMPLEMENTATION_PLAN` P13-WX）。P12-4 已在 P13-WX 解冻，但真实 appid/环境未提供前真实登录与真机验收阻塞；WX-0 只改 docs。
 > 结论：**在原 `apps/miniapp` 工程上迭代**，不新建第二个小程序；技术栈保持微信原生 + Vant Weapp；设计主体保留，只做定稿补丁。
 > 审查依据：[WECHAT_MINIAPP_DEEP_REVIEW.md](WECHAT_MINIAPP_DEEP_REVIEW.md)
 > 技术栈：[MINIAPP_STACK_DECISION.md](MINIAPP_STACK_DECISION.md)

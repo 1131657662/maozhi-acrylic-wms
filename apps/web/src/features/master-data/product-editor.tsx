@@ -19,9 +19,10 @@ import { useCreateMasterItem } from './use-create-master-item';
 import { useUpdateMasterItem } from './use-update-master-item';
 import { MasterSelect } from './select';
 import { masterCopy as t, MASTER_DRAWER_SIZE } from './copy';
-import { CustomFieldForm } from '../custom-fields/fields';
+import { CustomFieldForm, CustomFieldLoadError } from '../custom-fields/fields';
 import { CustomFieldHistory } from '../custom-fields/values';
 import { customFieldPayload } from '../custom-fields/format';
+import { productCustomFieldFormState } from '../custom-fields/form-state';
 import { useCustomFieldDefinitions } from '../custom-fields/queries';
 import { useOwnerCapabilityEffective } from './owner-capability';
 import { ProductOptionSelect } from './dictionaries/product-option-select';
@@ -131,12 +132,9 @@ export function ProductEditor({
   const capabilityFields = new Map((effective.data?.fields ?? []).map((field) => [field.fieldKey, field]));
   const visible = (fieldKey: string, fallback = true) => capabilityFields.get(fieldKey)?.visible ?? fallback;
   const required = (fieldKey: string, fallback = false) => capabilityFields.get(fieldKey)?.required ?? fallback;
-  const customDefinitions = (definitions.data?.items ?? [])
-    .filter((definition) => definition.active && visible(`cf:${definition.fieldKey}`))
-    .map((definition) => ({
-      ...definition,
-      required: definition.required || required(`cf:${definition.fieldKey}`),
-    }));
+  // W1 F-03：商品定义查询失败时不能以空数组静默消失，按状态显示既有失败文案/重试读取。
+  const customFieldState = productCustomFieldFormState(definitions, effective.data?.fields ?? []);
+  const customDefinitions = customFieldState.kind === 'ready' ? customFieldState.definitions : [];
   const stepError = step?.kind === 'category' ? createCategory.error : createOption.error;
   async function save(values: ProductFormValues): Promise<boolean> {
     // R03 提交双检：不信任表单/草稿里的货主值，必须等于当前入口锁定值，否则不发请求。
@@ -396,7 +394,16 @@ export function ProductEditor({
               rules={required('memo') ? [{ required: true, whitespace: true, message: `请填写${t.memo}` }] : undefined}
             />
           )}
-          <CustomFieldForm objectType="product" namePrefix={['customFields']} heading definitions={customDefinitions} />
+          {customFieldState.kind === 'error' ? (
+            <CustomFieldLoadError heading onRetry={() => void definitions.refetch()} />
+          ) : (
+            <CustomFieldForm
+              objectType="product"
+              namePrefix={['customFields']}
+              heading
+              definitions={customDefinitions}
+            />
+          )}
           {editing && <CustomFieldHistory objectType="product" values={editing.customFields} />}
         </>
       )}

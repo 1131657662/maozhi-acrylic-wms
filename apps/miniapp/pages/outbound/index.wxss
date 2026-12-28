@@ -1,0 +1,889 @@
+/* 发货页 C+A 混合正式原型（P13-WX 视觉方向 C+A）：仅页面作用域，不改 app.wxss/app.json。 */
+
+.outbound-page {
+  padding: 0;
+  padding-bottom: calc(16px + constant(safe-area-inset-bottom));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+/* ============================== ① 整行搜索带（不吸顶） ============================== */
+
+.outbound-search {
+  margin: 0;
+  padding: 8px var(--space-page) 6px;
+  border-radius: 0;
+  background: var(--color-surface);
+}
+
+.outbound-search .van-search__content {
+  background-color: var(--color-bg);
+}
+
+/* ============================== ② 阶段轨（吸顶统计筛选） ============================== */
+
+.stage-rail {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: var(--control-height-lg);
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.stage-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 47px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.stage-count {
+  display: block;
+  font-size: var(--font-subtitle);
+  line-height: 20px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-label {
+  display: block;
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+}
+
+.stage-tab.is-active {
+  color: var(--color-primary-dark);
+}
+
+.stage-tab.is-active .stage-label {
+  font-weight: var(--weight-bold);
+}
+
+.stage-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 0 0;
+  background: var(--color-primary);
+}
+
+/* ============================== ③ 列表头 + 筛选入口 ============================== */
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 var(--space-page);
+  background: var(--color-bg);
+}
+
+.list-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.list-head-title {
+  font-size: var(--font-subtitle);
+  line-height: 23px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.list-head-total {
+  font-size: var(--font-desc);
+  line-height: 20px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-head-hint {
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.filter-entry {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 44px;
+  max-width: 48%;
+  min-height: 44px;
+  justify-content: flex-end;
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+}
+
+.filter-entry-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-entry.is-active .filter-entry-text {
+  border-bottom: 1px solid var(--color-primary);
+  padding-bottom: 1px;
+}
+
+.filter-entry-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.filter-entry-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-color);
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron-down {
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+/* ============================== ④ 生效条件摘要带（仅 filterCount>0） ============================== */
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 44px;
+  margin: 0 var(--space-page) 8px;
+  background: var(--color-bg);
+}
+
+.filter-chips {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  white-space: nowrap;
+}
+
+.filter-chips-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+}
+
+.filter-chip {
+  flex: none;
+  display: inline-block;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: var(--font-small);
+  line-height: 28px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.filter-clear {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary-dark);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* ============================== ⑤ 车次卡：车头 → 收货方子组 → 订单体 ============================== */
+
+.vehicle-card {
+  margin: 0 var(--space-page) var(--space-card);
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.vehicle-head {
+  padding: 8px 12px 6px;
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border-soft);
+}
+
+.vehicle-card.is-multi .vehicle-head {
+  background: var(--color-primary-soft);
+  border-bottom-color: var(--color-border);
+}
+
+.vehicle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 27px;
+}
+
+.vehicle-plate {
+  font-size: var(--font-display);
+  line-height: 27px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vehicle-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font-size: var(--font-small);
+  line-height: 20px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.vehicle-shared {
+  margin-top: 2px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.recv-group + .recv-group,
+.order-card + .order-card {
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.order-card {
+  position: relative;
+  box-sizing: border-box;
+  padding: 8px 12px 0;
+  background: var(--color-surface);
+}
+
+.order-card:active {
+  background: var(--color-bg);
+}
+
+/* 行1：收货方子组标题 + 业务状态胶囊 + 任务标记 */
+.order-ident {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 24px;
+}
+
+.order-recv-name {
+  font-size: var(--font-title);
+  line-height: 24px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.order-recv-cont {
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-marks {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 业务状态胶囊：复用 app.wxss .status-pill/.status-pill-*，页面仅把字号提升至 12px */
+.outbound-page .order-biz.status-pill {
+  font-size: var(--font-small);
+}
+
+.order-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  font-size: var(--font-small);
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.task-prefix {
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-task.is-pending {
+  color: var(--color-text-secondary);
+}
+
+.order-task.is-pending .task-word {
+  font-weight: var(--weight-semibold);
+}
+
+.order-task.is-working {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.order-task.is-working .task-prefix {
+  color: var(--color-text-secondary);
+}
+
+.order-task.is-working .task-word {
+  font-weight: var(--weight-bold);
+}
+
+.order-task.is-confirmed {
+  color: var(--color-primary-dark);
+}
+
+.order-task.is-confirmed .task-word {
+  font-weight: var(--weight-semibold);
+}
+
+.order-task-other {
+  font-size: var(--font-small);
+  line-height: 22px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.task-ring {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--color-text-secondary);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.task-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.task-check {
+  flex: none;
+  width: 8px;
+  height: 4px;
+  box-sizing: border-box;
+  border-left: 1.5px solid var(--color-primary-dark);
+  border-bottom: 1.5px solid var(--color-primary-dark);
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+/* 行2：A 式计划量双列右对齐大数字 + 小灰单位 */
+.order-plan-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin-top: 2px;
+}
+
+.order-plan-label {
+  flex: none;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.order-plan-cols {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.order-plan-col {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.order-plan-col--packages {
+  min-width: 68px;
+}
+
+.order-plan-col--weight {
+  min-width: 112px;
+}
+
+.order-plan-num {
+  font-size: var(--font-kpi);
+  line-height: 28px;
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-plan-unit {
+  margin-left: 2px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.order-plan-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  margin: 0 8px;
+  background: var(--color-border);
+}
+
+.order-plan-fallback {
+  font-size: var(--font-body);
+  line-height: 28px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+}
+
+/* 条件行：仅同车货主/仓库不一致时各订单体自显 */
+.order-own-aux {
+  margin-top: 2px;
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* 行3：底行 44px，单号/行数独立左列 + 数量明细独立控件 */
+.order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 2px 0;
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.order-foot-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.order-no {
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.order-lines {
+  font-size: var(--font-small);
+  line-height: 16px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.order-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 64px;
+  height: 44px;
+  padding-left: 4px;
+  box-sizing: border-box;
+  color: var(--color-primary);
+  font-size: var(--font-desc);
+  line-height: 18px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.chevron.is-up {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+/* 展开区：沿用四指标网格，补底部内边距与次级字号 */
+.order-metrics {
+  margin-top: 7px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-top: var(--border-width) solid var(--color-border-soft);
+}
+
+.order-metric-grid {
+  margin-top: 0;
+  gap: 6px;
+}
+
+.order-metric-grid .metric {
+  padding: 7px 8px;
+  border-radius: 7px;
+}
+
+.order-metric-grid .metric-value {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.order-estimate {
+  margin-top: 6px;
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
+/* ============================== ⑥ 分页进度 / 列表尾 / 状态提示 ============================== */
+
+.load-progress {
+  padding: 8px var(--space-page) 2px;
+  text-align: center;
+  font-size: var(--font-small);
+  line-height: 18px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.outbound-page .list-end {
+  color: var(--color-text-secondary);
+}
+
+.inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 var(--space-page) 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--font-small);
+  line-height: 18px;
+}
+
+.inline-error-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.inline-error-action {
+  flex-shrink: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  font-weight: var(--weight-semibold);
+}
+
+.inline-tip {
+  margin: 0 var(--space-page) 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--font-small);
+  line-height: 18px;
+}
+
+.state-box {
+  padding-top: 40px;
+}
+
+.state-action {
+  width: 144px;
+  margin: 8px auto 0;
+}
+
+.empty-wrap {
+  padding: 12px var(--space-page) 0;
+}
+
+.empty-reset {
+  margin: -6px auto 0;
+}
+
+.load-more,
+.list-end {
+  padding-left: var(--space-page);
+  padding-right: var(--space-page);
+}
+
+.load-more-btn {
+  width: 100%;
+}
+
+/* ============================== 筛选面板（原样保留） ============================== */
+
+.filter-popup {
+  background: var(--color-surface);
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+}
+
+.filter-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 2px;
+  flex-shrink: 0;
+}
+
+.filter-title {
+  font-size: 18px;
+  line-height: 25px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.filter-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  color: var(--color-text-muted);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.filter-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.filter-body .van-field {
+  padding: 9px 16px;
+}
+
+.filter-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.filter-picker-label {
+  width: 6.2em;
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.filter-picker-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-text);
+}
+
+.chevron-right {
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid var(--color-text-muted);
+  border-right: 1.5px solid var(--color-text-muted);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.filter-owner-more {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px 2px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.filter-note {
+  padding: 7px 16px 2px;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 4px;
+  flex-shrink: 0;
+}
+
+.filter-actions .btn-grow {
+  flex: 1;
+}
+
+/* P13-WX Phase 1B：发货列表表头自定义字段（只读增量） */
+.order-cf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: var(--space-2);
+}
+
+.order-cf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: var(--space-1) 0;
+}
+
+.order-cf-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+  font-size: var(--font-small);
+  line-height: 18px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.order-cf-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-desc);
+  line-height: 19px;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 320×568 空搜索结果态首屏可操作：仅窄屏（≤340px）压缩空态留白与装饰插图，
+ * 让 44px「清除筛选」完整位于首屏内（390 不命中媒体查询，保持原留白/层级）。
+ * Vant Empty 通过 addGlobalClass 接收页面级 .van-empty* 覆盖；不改 Vant 源码/资源。 */
+@media (max-width: 340px) {
+  .empty-wrap {
+    padding-top: var(--space-2);
+  }
+
+  .empty-wrap .van-empty {
+    padding: var(--space-2) 0;
+  }
+
+  .empty-wrap .van-empty__image {
+    width: 40px;
+    height: 40px;
+  }
+
+  .empty-wrap .van-empty__description {
+    margin-top: var(--space-1);
+    padding: 0 var(--space-5);
+    line-height: 1.4;
+  }
+
+  .empty-wrap .van-empty__bottom {
+    margin-top: 0;
+  }
+
+  .empty-reset {
+    margin-top: 0;
+  }
+}

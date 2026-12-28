@@ -47,7 +47,7 @@ export const stockRowScopeQuerySchema = z
   .preprocess(decodeRowScope, stockRowScopeSchema.optional())
   .meta({
     description:
-      'URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；字段见对象 schema，批号/等级 null 表示仅空值。',
+      'URL 编码后的 JSON 对象字符串（整段原始 JSON ≤2048 字符），非嵌套查询对象；属性见对象 schema，批号/等级 null 表示仅空值。',
   });
 
 /** 件重桶只读查询：实时库存（is_shadow=0），不参与出库扣减与影子切换。 */
@@ -61,6 +61,10 @@ export const stockBucketQuerySchema = z.strictObject({
   batchNo: text(64),
   grade: text(32),
   pieceWeightGrams: z.coerce.number().int().min(100).max(9_999_999_999).optional(),
+  /** P13-WX S2：仅看有库存实桶（pieces>0）；旧调用不传时行为不变（仍含零库存行）。 */
+  hasStock: z.literal('1').optional(),
+  /** P13-WX S2：按标签找货单框（批号或等级包含匹配）；与 batchNo/grade/pieceWeightGrams 等 AND。 */
+  label: text(64),
   /** P25：当前行件重明细精确范围（JSON 对象字符串）；未传时与历史行为完全一致。 */
   rowScope: stockRowScopeQuerySchema,
   sortBy: z

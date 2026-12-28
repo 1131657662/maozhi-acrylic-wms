@@ -94,7 +94,7 @@ export const stockPageCopy = {
     rowSplitNone: '本行不分行：覆盖本行范围内的全部批号、等级与单件重量。',
     loading: '正在读取当前行件重明细…',
     summary: (buckets: number, pieces: number, weight: string) => `共 ${buckets} 个桶 · ${pieces} 件 · ${weight} 吨`,
-    empty: '当前行范围暂无实桶件重明细',
+    empty: '当前行范围暂无件重明细',
     /** 主表行只带件数（pieces），不带桶行数；这里如实显示件数，桶数以抽屉内服务端 total 为准。 */
     viewBucketsInRow: (pieces: number) => `查看件重明细（${pieces} 件）`,
   },

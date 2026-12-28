@@ -3,6 +3,8 @@
 > 状态：2026-12-06 登记；**方案定稿，未实现、未改代码**。
 > 顺序：P12 系统管理/账号/端侧登录 → **P13 微信小程序 V1** → 全页面/真机验收。
 > 在原 `apps/miniapp` 迭代，不新建工程；微信原生 + `@vant/weapp 1.11.7`；原生 navigationBar + tabBar。
+>
+> **2026-12-19 P13-WX WX-0 注记**：本文为 2026-12-06 历史方案，部分接口/冻结状态已被 P24 P12 合并与用户 D1–D7 收敛取代；**当前范围、决定、接口矩阵、待补/阻塞以 [P13_WX_SPEC.md](P13_WX_SPEC.md) 与 [P13_WX_ACCEPTANCE.md](P13_WX_ACCEPTANCE.md) 为准**（`DECISION_LOG` P13WX-1…P13WX-9、`IMPLEMENTATION_PLAN` P13-WX）。WX-0 只改 docs，未改代码/测试/迁移。
 
 ## 1. 9 个工作流与排期
 

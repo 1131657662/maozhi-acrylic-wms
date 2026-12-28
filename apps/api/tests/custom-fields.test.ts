@@ -157,6 +157,7 @@ test('P2-3 036 建 custom_field_defs：16 列/唯一键/7 项 CHECK/索引就位
     await migrateDown(db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
     await migrateDown(db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
+    await migrateDown(db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     await migrateDown(db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(db); // 063 B9 print (empty)
     await migrateDown(db); // 062 P24 目录（空结构回退）

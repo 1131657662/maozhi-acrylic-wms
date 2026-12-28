@@ -84,6 +84,7 @@ test('P24 独立演练 M-01/M-02/M-03/M-05/M-06：061 旧库未迁移 409；062 
     await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
     await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); keep 062 applied for assertions below
     assert.equal(await p24CatalogReady(c.db), true);
@@ -206,6 +207,8 @@ test('P24 独立演练 M-04：down 守卫含 scan_fact_context 5 个快照列；
     await migrateDown(c.db); // 068 R1-F07 更正行非零约束放宽（空/无零差额行，结构回退）
     await migrateDown(c.db); // 067 R1-F05 结束行修订（空/仅原始快照且无 0/0 结束量，结构回退）
     await migrateDown(c.db); // 066 R1-F01 盘点快照货主（无新冻结 owner 证据，结构回退）
+    // 完整迁移链已应用到 068（063_print、064_billing、065 均已应用）；先逐级退回 066–068，再退回 065/064/063 才能验证 062 的 down 守卫。
+    await migrateDown(c.db); // 065 出库计划行仅指定等级（无仅等级行，恢复 042 约束）
     await migrateDown(c.db); // 064 计费（空表、空柜型，结构回退）
     await migrateDown(c.db); // 063 B9 print (empty); 062 guard exercised below
     const factEntry = (await c.db.get(

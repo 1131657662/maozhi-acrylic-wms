@@ -1,0 +1,179 @@
+<view class="page outbound-detail-v2">
+  <view wx:if="{{detailLoading && !detail}}" class="state-box">
+    <view class="loading-row"><van-loading size="24px" /><text>正在加载单据详情</text></view>
+  </view>
+  <view wx:elif="{{detailError && !detail}}" class="card state-card">
+    <view class="error-box">{{detailError}}</view>
+    <view class="btn-outline state-action" bindtap="retryDetail">重试</view>
+  </view>
+
+  <block wx:elif="{{detail}}">
+    <view wx:if="{{detailError}}" class="inline-error">
+      <text class="inline-error-text">{{detailError}}</text>
+      <text class="inline-error-action" bindtap="retryDetail">重试</text>
+    </view>
+    <view wx:if="{{detailWorkListWarning}}" class="doc-inline-tip">本趟作业记录暂不可读，现场已记与确认实发先显示待确认；下拉可重试。</view>
+
+    <view class="card doc-detail-head">
+      <view class="doc-card-top">
+        <text class="doc-detail-title">{{detail.titleRaw}}</text>
+        <text class="status-pill status-pill-{{detail.statusPillTone}}">{{detail.statusLabel}}</text>
+      </view>
+      <view class="doc-card-party">
+        <text class="doc-key">收货方</text>
+        <text class="doc-detail-party">{{detail.customerName}}</text>
+      </view>
+      <view class="doc-detail-scope">
+        <text class="doc-key">货主</text>
+        <text class="doc-scope-value">{{detail.ownerName}}</text>
+        <text class="doc-key doc-key-gap">仓库</text>
+        <text class="doc-scope-value">{{detail.warehouseName}}</text>
+      </view>
+
+      <view class="doc-detail-metrics">
+        <view class="doc-detail-metric">
+          <text class="doc-metric-label">计划包数</text>
+          <view wx:if="{{detail.qtyView.planPackages.ok}}" class="doc-metric-value"><text class="doc-metric-num">{{detail.qtyView.planPackages.numberText}}</text><text class="doc-metric-unit">{{detail.qtyView.planPackages.unitText}}</text></view>
+          <view wx:else class="doc-metric-value doc-metric-fallback">{{detail.metrics.plan.packagesText}}</view>
+        </view>
+        <view class="doc-detail-metric">
+          <text class="doc-metric-label">计划吨位</text>
+          <view wx:if="{{detail.qtyView.planWeight.ok}}" class="doc-metric-value"><text class="doc-metric-num">{{detail.qtyView.planWeight.numberText}}</text><text class="doc-metric-unit">{{detail.qtyView.planWeight.unitText}}</text></view>
+          <view wx:else class="doc-metric-value doc-metric-fallback">{{detail.metrics.plan.weightText}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{detail.headerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">自定义字段</text>
+        <view wx:for="{{detail.headerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+      <view wx:if="{{detail.headerOwnerFieldRows.length}}" class="cf-block">
+        <text class="cf-title">货主字段</text>
+        <view wx:for="{{detail.headerOwnerFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+          <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+        </view>
+      </view>
+
+      <view class="doc-reference" bindtap="toggleDetailDates">
+        <text class="doc-reference-no">{{detail.orderNo}}</text>
+        <view class="doc-reference-toggle">
+          <text>单据日期</text>
+          <view class="chevron {{detailDatesOpen ? 'is-up' : ''}}"></view>
+        </view>
+      </view>
+      <view wx:if="{{detailDatesOpen}}" class="doc-reference-body">
+        <view class="doc-date-line">
+          <text class="doc-date-key">计划日期</text>
+          <text class="doc-date-value">{{detail.planDateText}}</text>
+        </view>
+        <view class="doc-date-line">
+          <text class="doc-date-key">出库业务日期</text>
+          <text class="doc-date-value">{{detail.businessDateText}}</text>
+        </view>
+        <view class="doc-date-line">
+          <text class="doc-date-key">建单时间</text>
+          <text class="doc-date-value">{{detail.createdDateText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="doc-lines-head">
+      <view class="doc-lines-title-row">
+        <text class="doc-lines-title">出库明细</text>
+        <text class="doc-lines-count">{{detailCountText}}</text>
+        <view wx:if="{{detailHasQuery}}" class="doc-lines-clear" bindtap="clearDetailQuery">查看全单</view>
+      </view>
+      <view class="doc-find-toggle {{detailSearchOpen ? 'is-active' : ''}}" bindtap="toggleDetailSearch">
+        <van-icon name="search" size="18px" />
+      </view>
+    </view>
+    <view wx:if="{{detailSearchOpen}}" class="search-box doc-find-box">
+      <van-search
+        value="{{detailQuery}}"
+        placeholder="在本单查品名、型号、合同或批号"
+        maxlength="{{80}}"
+        clearable
+        bind:change="detailQueryChanged"
+        bind:search="detailSearchNow"
+        bind:clear="clearDetailQuery"
+      />
+    </view>
+
+    <view wx:if="{{detailTotalCount === 0}}" class="card state-card">
+      <view class="description">该单据没有可显示的原行明细。</view>
+    </view>
+    <view wx:elif="{{detailVisibleCount === 0}}" class="card state-card doc-no-hit">
+      <view class="description">本单没有匹配的商品行</view>
+      <view class="btn-link doc-no-hit-action" bindtap="clearDetailQuery">清除搜索词</view>
+    </view>
+    <view wx:else class="doc-line-list">
+      <view wx:for="{{detailLines}}" wx:key="key" class="card doc-line" id="doc-line-{{item.lineNo}}">
+        <view class="doc-line-head" data-key="{{item.key}}" bindtap="toggleDetailLine">
+          <text class="doc-line-no">{{item.lineNo}}</text>
+          <view class="doc-line-main">
+            <view class="doc-line-name">
+              <text wx:for="{{item.nameSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+            <view wx:if="{{item.modelText}}" class="doc-line-model">
+              <text wx:for="{{item.modelSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+            <view wx:if="{{item.goodsCodeText}}" class="goods-code">
+              <text class="goods-code-label">商品编码</text>
+              <text class="goods-code-value">{{item.goodsCodeText}}</text>
+            </view>
+            <view class="doc-line-sub">
+              <text wx:for="{{item.metaSegments}}" wx:for-item="seg" wx:key="key" class="{{seg.hit ? 'doc-mark' : ''}}">{{seg.text}}</text>
+            </view>
+            <view wx:if="{{!item.expanded}}" class="doc-line-qtyline">{{item.quantitySummary}}</view>
+          </view>
+          <view class="chevron {{item.expanded ? 'is-up' : ''}}"></view>
+        </view>
+        <view wx:if="{{item.expanded}}" class="doc-line-body">
+          <view class="doc-qty-row">
+            <text class="doc-qty-label">计划</text>
+            <view wx:if="{{item.qtyView && item.qtyView.plan.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.plan.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.plan.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.plan.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.plan.second.unitText}}</text></view>
+            <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.plan.displayText}}</view>
+          </view>
+          <view class="doc-qty-row">
+            <text class="doc-qty-label">本趟现场已记</text>
+            <view wx:if="{{item.qtyView && item.qtyView.registered.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.registered.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.registered.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.registered.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.registered.second.unitText}}</text></view>
+            <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.registered.displayText}}</view>
+          </view>
+          <view class="doc-qty-row {{item.metrics.actual.available ? 'is-actual' : ''}}">
+            <text class="doc-qty-label">{{item.metrics.actual.label}}</text>
+            <view wx:if="{{item.qtyView && item.qtyView.actual.ok}}" class="doc-qty-value"><text class="doc-qty-num">{{item.qtyView.actual.first.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.actual.first.unitText}}</text><text class="doc-qty-sep">/</text><text class="doc-qty-num">{{item.qtyView.actual.second.numberText}}</text><text class="doc-qty-unit">{{item.qtyView.actual.second.unitText}}</text></view>
+            <view wx:else class="doc-qty-value doc-qty-fallback">{{item.metrics.actual.displayText}}</view>
+          </view>
+          <view class="doc-line-extra">
+            <text>计量方式：{{item.measureModeLabel}}</text>
+            <text wx:if="{{item.batchNoText}}"> · 批号 {{item.batchNoText}}</text>
+            <text wx:if="{{item.gradeText}}"> · 等级 {{item.gradeText}}</text>
+          </view>
+          <view wx:if="{{item.memoText}}" class="doc-line-extra">备注：{{item.memoText}}</view>
+          <view wx:if="{{item.fieldRows.length}}" class="cf-block">
+            <text class="cf-title">自定义字段</text>
+            <view wx:for="{{item.fieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.productFieldRows.length}}" class="cf-block">
+            <text class="cf-title">商品字段</text>
+            <view wx:for="{{item.productFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+          <view wx:if="{{item.batchFieldRows.length}}" class="cf-block">
+            <text class="cf-title">批次字段</text>
+            <view wx:for="{{item.batchFieldRows}}" wx:for-item="row" wx:key="key" class="cf-row">
+              <text class="cf-label">{{row.label}}：</text><text class="cf-value">{{row.valueText}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="doc-readonly-note">只读查看 · 不修改单据，实发确认与库存扣减仅在网页端完成</view>
+  </block>
+</view>

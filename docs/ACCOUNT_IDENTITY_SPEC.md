@@ -3,6 +3,7 @@
 > **状态：P12-1 定稿（2026-12-11），未实现；基线 `master 2cd9ae8c`，工作区 `.local/p12-work` / 分支 `codex/p12-system-mgmt`。**
 > 范围：Web 账号、角色、密码、渠道会话 TTL、小程序 OpenID 绑定、PDA 会话服务端上限、离线队列账号归属、审计。
 > 本批只实现 P12-1 服务端；**P12-4 小程序端侧绑定、P12-5 PDA 端侧持久化登录冻结，不在本批实现**；B9 打印配置不在本批。
+> **P13-WX 注记（2026-12-19，用户 D1）**：P12-4 小程序端侧已解冻并纳入 **P13-WX WX-1**（`wx.login`/OpenID 绑定/静默登录/解绑/过期/退出）；P12-5 仍冻结。P12-1 服务端绑定/会话/059 规范继续生效；真实登录联调与真机受 appid/平台材料阻塞，详见 [P13_WX_SPEC.md](P13_WX_SPEC.md) §4.1 与 `DECISION_LOG` P13WX-1。
 > 关联：[MULTI_USER_SPEC.md](MULTI_USER_SPEC.md)、[MINIAPP_ACCOUNT_BINDING_SPEC.md](MINIAPP_ACCOUNT_BINDING_SPEC.md)、[PDA_PERSISTENT_LOGIN_SPEC.md](PDA_PERSISTENT_LOGIN_SPEC.md)、[SYSTEM_MANAGEMENT_GROUP_REVIEW.md](SYSTEM_MANAGEMENT_GROUP_REVIEW.md)、[SYSTEM_MGMT_P12_PLAN.md](SYSTEM_MGMT_P12_PLAN.md)。
 
 ---
