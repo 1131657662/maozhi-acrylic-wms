@@ -33,7 +33,7 @@
 
 - DevTools CLI `islogin --port 9222` → `{"login":false}`；IDE 日志 `main-ticket getNewTicket empty userInfo` / `already-logged-out`。
 - `cli open --project apps/miniapp`（`touristappid`）→ code 10「不存在此 AppID」；日志 `[automation_game] formatProject reject tourist/empty appid`。
-- 证据副本 appid `wx539425b4fa0aacac`（旧本地合成工程 appid，仅证据副本）→ `open` code 10「需要重新登录」；`auto` → `APPID_ERROR 需要重新登录`。
+- 证据副本 appid `wx5394…acac`（旧本地合成工程 appid，仅证据副本）→ `open` code 10「需要重新登录」；`auto` → `APPID_ERROR 需要重新登录`。
 - CUA `getApp('F:\\Install\\微信web开发者工具\\微信开发者工具.exe')` → `APP_ACCESS_TIMED_OUT`（用户未响应审批；按 CUA 规则不重试）。
 - 原始日志/摘录在 `.local/evidence/p13-wx/simulator-r3/blocker-evidence/`、`blocked-state.json`。本次 R4 仍未重新尝试登录/不重试 CUA；待用户完成上述准备后另开验证轮。
 
