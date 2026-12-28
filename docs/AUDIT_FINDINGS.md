@@ -887,3 +887,10 @@ MySQL 将历史判定表达式的零值返回为字符串，`c5214cd` 在列表�
 - P25 已实现/独立验证/评审（principle gap 0），R-01…R-07、V-01…V-05 及 FL-28 已按证据关闭；最终用户仅对 R3 唯一失败既有 **FL-20**（`b6i4-resize-performance.spec.ts:27` outbound 104ms>50ms）批准一次性例外验收。**FL-20 保持 OPEN**，FL-09 OPEN；R2 原 11 条非 P25 时序/共享状态观察未关闭（仅复核，无新 FL 登记）；不把 R3 写成通过/全绿。
 - 残余：FL-20/FL-09 OPEN；1280 页脚下方约 67px PageShell 留白；真实长货主/仓库显示名换行或多/长 chips 折行可能增高的后续边界；AD-10（覆盖移入 Tooltip）、AD-11（footer 紧凑）；L-02 low。
 - 2026-12-27 用户批准合并并推送：最终验收基线 `4f99656a` 以 `--no-ff` 合入 master（**e984e5d5**，parents f1a275c8+4f99656a），`git push origin master` exit0，`git ls-remote origin refs/heads/master` 核对一致；合并后仅 docs 收尾，不改产品/测试，未重建常驻预览。详见 `P25_ACCEPTANCE` §6、`DECISION_LOG` P25-19…P25-23。
+
+## P13-WX 最终整合合并后记录（2026-12-28）
+
+- 用户回复“按推荐走”仅批准合并到 master（不 push/不重建预览/不同步验收副本/不发布）。执行前 master=`origin/master`=`4afe9987`、tracked clean、原 3 untracked 保留；`git merge --no-ff 425f0a05` exit0，merge commit **`3202639d722e8a5b091b10a0609f95e9acc527d0`**（parents `4afe9987` + `425f0a05`），树 `e263d936…a5543` 与 `425f0a05^{tree}` 相同；未 push。
+- 合入内容为最终整合线（master `4afe9987` + P13-WX 候选/验收修复等；t4 审计 PASS）。L3 仍只绑定 `e97f7f5f` 代码/测试字节：unit 1992/1992；E2E main 842/842 + catalog 39/39 = 881/881；exit0、0 failed/skipped/flaky、全 retry0、无短路；证据 90 文件/SHA256SUMS 89/89。`425f0a05` 仅 docs-only 收口。
+- 本次合并后未发现新的审计 finding；FL 状态不因合并改变：FL-31 OPEN（已修复验证通过，暂留待用户决定）、FL-32 OPEN（A 仅等待；未改产品/未降 a11y）、FL-04/23/26/29/30/09/20 OPEN；FL-27 与 P25 FL-28 已关闭；无新 FL。**L3 通过 ≠ FL 关闭 ≠ 已发布/已采用。** 未重建预览（4311/5174 PID 29840；4336 PID 28184 未动）；验收副本未动；D6 真机/微信平台/隐私合规仍未完成。
+- 合并后仅 docs 收尾（本记录及 `DECISION_LOG` P13WX-75、`IMPLEMENTATION_PLAN`、`PRODUCT_MASTER`、`P13_WX_ACCEPTANCE` 补记），不改产品/测试、不重跑 L3；后续改产品/测试须新 SHA 重做完整 L3。
