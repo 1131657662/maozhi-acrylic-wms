@@ -89,12 +89,34 @@ async function expectSelectClosed(page: Page) {
 async function chooseSelectOption(page: Page, trigger: Locator, optionText: string) {
   await expectSelectClosed(page);
   await trigger.click();
-  const option = page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: optionText })
-    .first();
+  const dropdown = page.locator('.ant-select-dropdown:visible');
+  const options = dropdown.locator('.ant-select-item-option');
+  const option = options.filter({ hasText: optionText }).first();
   await expect(option).toBeVisible();
-  await option.click();
+  // FL-31：鼠标点选项时 Playwright 会先 scrollIntoView，rc-trigger 随即把绝对定位的下拉重锚定，
+  // 点击可能落在重锚后的非选项区（下拉仍展开、值未提交）。改用 rc-select 的键盘通路：在同一个
+  // select 的 combobox input 上以 ArrowDown 把高亮项移到目标选项，再以 Enter 提交，不依赖浮层坐标。
+  // 提交后断言显示值已更新且下拉关闭；调用方的摘要/核对弹窗/请求等业务断言保持不变。
+  const select = trigger.locator(
+    'xpath=ancestor-or-self::div[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]',
+  );
+  const combobox = select.locator('input[role="combobox"]');
+  const active = dropdown.locator('.ant-select-item-option-active');
+  const texts = (await options.allInnerTexts()).map((text) => text.trim());
+  const targetIndex = texts.indexOf(optionText);
+  expect(targetIndex, `下拉中应存在选项「${optionText}」`).toBeGreaterThanOrEqual(0);
+  // 打开后 rc-select 会把高亮项定位到当前值（无值时为首项）；先等 active 落到该起始项，再按固定步数移动。
+  const selected = dropdown.locator('.ant-select-item-option-selected');
+  const selectedText = (await selected.count()) === 1 ? (await selected.first().innerText()).trim() : undefined;
+  const startIndex = selectedText === undefined ? 0 : texts.indexOf(selectedText);
+  expect(startIndex, '当前选中项应属于本次下拉开项').toBeGreaterThanOrEqual(0);
+  await expect(active).toHaveText(texts[startIndex]);
+  for (let step = 0; step < (targetIndex - startIndex + texts.length) % texts.length; step += 1) {
+    await combobox.press('ArrowDown');
+  }
+  await expect(active).toHaveText(optionText);
+  await combobox.press('Enter');
+  await expect(select.locator('.ant-select-content')).toHaveText(optionText);
   await expectSelectClosed(page);
 }
 
