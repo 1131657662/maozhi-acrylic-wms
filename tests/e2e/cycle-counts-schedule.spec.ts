@@ -89,7 +89,11 @@ async function expectSelectClosed(page: Page) {
 async function chooseSelectOption(page: Page, trigger: Locator, optionText: string) {
   await expectSelectClosed(page);
   await trigger.click();
-  const dropdown = page.locator('.ant-select-dropdown:visible');
+  // FL-31 后续：下拉入场是 ant-slide-up-appear，基态 transform: scale(0)，根节点会短暂 0×0；
+  // 不能把 `:visible` 当作后续读取 options/active 的锚点（每次解析重算，动画中会匹配为空集）。
+  // 排除 rc-trigger 的隐藏类（.ant-select-dropdown-hidden{display:none}）即可稳定锚定当前打开的浮层：
+  // 入场动画全程保持匹配，后续键盘 ArrowDown/Enter 本身不依赖浮层坐标或视觉状态。
+  const dropdown = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
   const options = dropdown.locator('.ant-select-item-option');
   const option = options.filter({ hasText: optionText }).first();
   await expect(option).toBeVisible();
